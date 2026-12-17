@@ -3,6 +3,7 @@
 use lean_obj::{Int, LString};
 
 /// `Int.repr i`: `Nat.repr m` for `ofNat m`, `"-" ++ Nat.repr (m + 1)` for `negSucc m`.
+#[lean_obj::lean_export("Int.repr", boxed)]
 pub fn repr(i: &Int) -> LString {
     LString::new(&i.to_string())
 }
@@ -26,6 +27,7 @@ mod tests {
 
 /// `Int.instRepr`'s `reprPrec i prec` (`_lam_0`): `i.repr`, parenthesized at application
 /// precedence when negative (`Repr.addAppParen`).
+#[lean_obj::lean_export("Int.instRepr._lam_0", boxed)]
 pub fn int_inst_repr_lam(i: &lean_obj::Obj, prec: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value as _;
     int_repr_prec(Int::cast_ref(i), lean_obj::Nat::cast_ref(prec))

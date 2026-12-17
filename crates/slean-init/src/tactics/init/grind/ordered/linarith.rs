@@ -29,6 +29,7 @@ fn prepend(ts: Vec<(Int, Nat)>, tail: Poly) -> Poly {
 }
 
 /// `Poly.coeff p x`: the coefficient of `x` (its first term), `0` if there is none.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.coeff", boxed)]
 pub fn coeff(p: &Poly, x: &Nat) -> Int {
     let mut cur = p.clone();
     while let PolyView::Add { k, v, p } = cur.view() {
@@ -43,6 +44,7 @@ pub fn coeff(p: &Poly, x: &Nat) -> Int {
 
 /// `Poly.insert k v p`: `k * v` added to `p` before the first variable less than `v` (merged
 /// with an equal one, dropped when the sum is zero).
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.insert")]
 pub fn insert(k: Int, v: Nat, p: Poly) -> Poly {
     let ts = terms(&p);
     let mut out: Vec<(Int, Nat)> = Vec::with_capacity(ts.len() + 1);
@@ -68,6 +70,7 @@ pub fn insert(k: Int, v: Nat, p: Poly) -> Poly {
 }
 
 /// `Poly.norm p`: the terms of `p` inserted one by one, from the last.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.norm")]
 pub fn norm(p: Poly) -> Poly {
     terms(&p)
         .into_iter()
@@ -76,11 +79,13 @@ pub fn norm(p: Poly) -> Poly {
 }
 
 /// `Poly.append p₁ p₂`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.append", boxed)]
 pub fn append(p1: Poly, p2: &Poly) -> Poly {
     prepend(terms(&p1), p2.clone())
 }
 
 /// `Poly.combine p₁ p₂`: the sum of two normalized combinations.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.combine")]
 pub fn combine(p1: Poly, p2: Poly) -> Poly {
     let mut out: Vec<(Int, Nat)> = Vec::new();
     let (mut p1, mut p2) = (p1, p2);
@@ -124,6 +129,7 @@ pub fn combine(p1: Poly, p2: Poly) -> Poly {
 }
 
 /// `Expr.toPoly'.go coeff e p`: the terms of `coeff * e`, left to right, in front of `p`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Expr.toPoly'.go")]
 pub fn to_poly_prime_go(coeff: Int, e: Expr, p: Poly) -> Poly {
     go(&coeff, &e, p)
 }
@@ -153,16 +159,19 @@ fn go(coeff: &Int, e: &Expr, p: Poly) -> Poly {
 }
 
 /// `Expr.toPoly' e`: `go 1 e .nil`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Expr.toPoly'")]
 pub fn to_poly_prime(e: Expr) -> Poly {
     go(&int(1), &e, Poly::nil())
 }
 
 /// `Expr.norm e`: `e.toPoly'.norm`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Expr.norm")]
 pub fn expr_norm(e: Expr) -> Poly {
     norm(to_poly_prime(e))
 }
 
 /// `Poly.mul' p k`: each coefficient multiplied by `k`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.mul'", boxed)]
 pub fn mul_prime(p: Poly, k: &Int) -> Poly {
     prepend(
         terms(&p)
@@ -174,6 +183,7 @@ pub fn mul_prime(p: Poly, k: &Int) -> Poly {
 }
 
 /// `Poly.mul p k`: `.nil` for `k = 0`, else `p.mul' k`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.mul", boxed)]
 pub fn mul(p: Poly, k: &Int) -> Poly {
     if *k == int(0) {
         Poly::nil()
@@ -183,6 +193,7 @@ pub fn mul(p: Poly, k: &Int) -> Poly {
 }
 
 /// `Poly.leadCoeff p`: the first coefficient, `1` for `.nil`.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.leadCoeff", boxed)]
 pub fn lead_coeff(p: &Poly) -> Int {
     match p.view() {
         PolyView::Add { k, .. } => k.clone(),

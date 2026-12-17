@@ -62,82 +62,86 @@ macro_rules! shifts {
 
 shifts! { Timestamp:
     /// `Std.Time.Timestamp.addNanoseconds t s`: `⟨t.val + s⟩`.
-    timestamp_add_nanoseconds = NANOSECOND, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addNanoseconds", boxed)] timestamp_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.Timestamp.subNanoseconds t s`: `⟨t.val - s⟩`.
-    timestamp_sub_nanoseconds = NANOSECOND, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subNanoseconds", boxed)] timestamp_sub_nanoseconds = NANOSECOND, true;
     /// `Std.Time.Timestamp.addMilliseconds t s`.
-    timestamp_add_milliseconds = MILLISECOND, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addMilliseconds", boxed)] timestamp_add_milliseconds = MILLISECOND, false;
     /// `Std.Time.Timestamp.subMilliseconds t s`.
-    timestamp_sub_milliseconds = MILLISECOND, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subMilliseconds", boxed)] timestamp_sub_milliseconds = MILLISECOND, true;
     /// `Std.Time.Timestamp.addSeconds t s`.
-    timestamp_add_seconds = SECOND, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addSeconds", boxed)] timestamp_add_seconds = SECOND, false;
     /// `Std.Time.Timestamp.subSeconds t s`.
-    timestamp_sub_seconds = SECOND, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subSeconds", boxed)] timestamp_sub_seconds = SECOND, true;
     /// `Std.Time.Timestamp.addMinutes t m`.
-    timestamp_add_minutes = MINUTE, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addMinutes", boxed)] timestamp_add_minutes = MINUTE, false;
     /// `Std.Time.Timestamp.subMinutes t m`.
-    timestamp_sub_minutes = MINUTE, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subMinutes", boxed)] timestamp_sub_minutes = MINUTE, true;
     /// `Std.Time.Timestamp.addHours t h`.
-    timestamp_add_hours = HOUR, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addHours", boxed)] timestamp_add_hours = HOUR, false;
     /// `Std.Time.Timestamp.subHours t h`.
-    timestamp_sub_hours = HOUR, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subHours", boxed)] timestamp_sub_hours = HOUR, true;
     /// `Std.Time.Timestamp.addDays t d`.
-    timestamp_add_days = DAY, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addDays", boxed)] timestamp_add_days = DAY, false;
     /// `Std.Time.Timestamp.subDays t d`.
-    timestamp_sub_days = DAY, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subDays", boxed)] timestamp_sub_days = DAY, true;
     /// `Std.Time.Timestamp.addWeeks t w`.
-    timestamp_add_weeks = WEEK, false;
+    #[lean_obj::lean_export("Std.Time.Timestamp.addWeeks", boxed)] timestamp_add_weeks = WEEK, false;
     /// `Std.Time.Timestamp.subWeeks t w`.
-    timestamp_sub_weeks = WEEK, true;
+    #[lean_obj::lean_export("Std.Time.Timestamp.subWeeks", boxed)] timestamp_sub_weeks = WEEK, true;
 }
 
 shifts! { WallTime:
     /// `Std.Time.WallTime.addNanoseconds t s`: `⟨t.val + s⟩`.
-    wall_time_add_nanoseconds = NANOSECOND, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addNanoseconds", boxed)] wall_time_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.WallTime.subNanoseconds t s`.
-    wall_time_sub_nanoseconds = NANOSECOND, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subNanoseconds", boxed)] wall_time_sub_nanoseconds = NANOSECOND, true;
     /// `Std.Time.WallTime.addMilliseconds t s`.
-    wall_time_add_milliseconds = MILLISECOND, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addMilliseconds", boxed)] wall_time_add_milliseconds = MILLISECOND, false;
     /// `Std.Time.WallTime.subMilliseconds t s`.
-    wall_time_sub_milliseconds = MILLISECOND, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subMilliseconds", boxed)] wall_time_sub_milliseconds = MILLISECOND, true;
     /// `Std.Time.WallTime.addSeconds t s`.
-    wall_time_add_seconds = SECOND, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addSeconds", boxed)] wall_time_add_seconds = SECOND, false;
     /// `Std.Time.WallTime.subSeconds t s`.
-    wall_time_sub_seconds = SECOND, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subSeconds", boxed)] wall_time_sub_seconds = SECOND, true;
     /// `Std.Time.WallTime.addMinutes t m`.
-    wall_time_add_minutes = MINUTE, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addMinutes", boxed)] wall_time_add_minutes = MINUTE, false;
     /// `Std.Time.WallTime.subMinutes t m`.
-    wall_time_sub_minutes = MINUTE, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subMinutes", boxed)] wall_time_sub_minutes = MINUTE, true;
     /// `Std.Time.WallTime.addHours t h`.
-    wall_time_add_hours = HOUR, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addHours", boxed)] wall_time_add_hours = HOUR, false;
     /// `Std.Time.WallTime.subHours t h`.
-    wall_time_sub_hours = HOUR, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subHours", boxed)] wall_time_sub_hours = HOUR, true;
     /// `Std.Time.WallTime.addDays t d`.
-    wall_time_add_days = DAY, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addDays", boxed)] wall_time_add_days = DAY, false;
     /// `Std.Time.WallTime.subDays t d`.
-    wall_time_sub_days = DAY, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subDays", boxed)] wall_time_sub_days = DAY, true;
     /// `Std.Time.WallTime.addWeeks t w`.
-    wall_time_add_weeks = WEEK, false;
+    #[lean_obj::lean_export("Std.Time.WallTime.addWeeks", boxed)] wall_time_add_weeks = WEEK, false;
     /// `Std.Time.WallTime.subWeeks t w`.
-    wall_time_sub_weeks = WEEK, true;
+    #[lean_obj::lean_export("Std.Time.WallTime.subWeeks", boxed)] wall_time_sub_weeks = WEEK, true;
 }
 
 /// `Std.Time.Timestamp.addDuration t d`: `⟨t.val + d⟩`.
+#[lean_obj::lean_export("Std.Time.Timestamp.addDuration", boxed)]
 pub fn timestamp_add_duration(t: &Timestamp, d: &Duration) -> Timestamp {
     Timestamp::from_obj(plus(t.as_obj(), duration(d, false)))
 }
 
 /// `Std.Time.Timestamp.subDuration t d`: `⟨t.val - d⟩`.
+#[lean_obj::lean_export("Std.Time.Timestamp.subDuration", boxed)]
 pub fn timestamp_sub_duration(t: &Timestamp, d: &Duration) -> Timestamp {
     Timestamp::from_obj(plus(t.as_obj(), duration(d, true)))
 }
 
 /// `Std.Time.WallTime.addDuration t d`.
+#[lean_obj::lean_export("Std.Time.WallTime.addDuration", boxed)]
 pub fn wall_time_add_duration(t: &WallTime, d: &Duration) -> WallTime {
     WallTime::from_obj(plus(t.as_obj(), duration(d, false)))
 }
 
 /// `Std.Time.WallTime.subDuration t d`.
+#[lean_obj::lean_export("Std.Time.WallTime.subDuration", boxed)]
 pub fn wall_time_sub_duration(t: &WallTime, d: &Duration) -> WallTime {
     WallTime::from_obj(plus(t.as_obj(), duration(d, true)))
 }
@@ -172,21 +176,25 @@ fn val(n: &UnitVal) -> i64 {
 }
 
 /// `Std.Time.PlainDate.addDays date days`.
+#[lean_obj::lean_export("Std.Time.PlainDate.addDays", boxed)]
 pub fn plain_date_add_days(date: PlainDate, days: &UnitVal) -> PlainDate {
     date_plus(date, val(days))
 }
 
 /// `Std.Time.PlainDate.subDays date days`: `addDays date (-days)`.
+#[lean_obj::lean_export("Std.Time.PlainDate.subDays", boxed)]
 pub fn plain_date_sub_days(date: PlainDate, days: &UnitVal) -> PlainDate {
     date_plus(date, -val(days))
 }
 
 /// `Std.Time.PlainDate.addWeeks date weeks`: `weeks.toDays` days.
+#[lean_obj::lean_export("Std.Time.PlainDate.addWeeks", boxed)]
 pub fn plain_date_add_weeks(date: PlainDate, weeks: &UnitVal) -> PlainDate {
     date_plus(date, 7 * val(weeks))
 }
 
 /// `Std.Time.PlainDate.subWeeks date weeks`: `addWeeks date (-weeks)`.
+#[lean_obj::lean_export("Std.Time.PlainDate.subWeeks", boxed)]
 pub fn plain_date_sub_weeks(date: PlainDate, weeks: &UnitVal) -> PlainDate {
     date_plus(date, -7 * val(weeks))
 }
@@ -214,25 +222,27 @@ macro_rules! compares {
 
 compares! {
     /// `Std.Time.Day.instOrdOrdinal`'s `compare`.
-    day_ordinal_compare;
+    #[lean_obj::lean_export("Std.Time.Day.instOrdOrdinal._aux_1", boxed, ret_repr = u8)] day_ordinal_compare;
     /// `Std.Time.Hour.instOrdOrdinal`'s `compare`.
-    hour_ordinal_compare;
+    #[lean_obj::lean_export("Std.Time.Hour.instOrdOrdinal._aux_1", boxed, ret_repr = u8)] hour_ordinal_compare;
     /// `Std.Time.Minute.instOrdOrdinal`'s `compare`.
-    minute_ordinal_compare;
+    #[lean_obj::lean_export("Std.Time.Minute.instOrdOrdinal._aux_1", boxed, ret_repr = u8)] minute_ordinal_compare;
     /// `Std.Time.Month.instOrdOrdinal`'s `compare`.
-    month_ordinal_compare;
+    #[lean_obj::lean_export("Std.Time.Month.instOrdOrdinal._aux_1", boxed, ret_repr = u8)] month_ordinal_compare;
     /// `Std.Time.Nanosecond.instOrdOrdinal`'s `compare`.
-    nanosecond_ordinal_compare;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdOrdinal._aux_1", boxed, ret_repr = u8)] nanosecond_ordinal_compare;
     /// `Std.Time.Nanosecond.instOrdSpan`'s `compare`.
-    nanosecond_span_compare;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdSpan._aux_1", boxed, ret_repr = u8)] nanosecond_span_compare;
 }
 
 /// `Std.Time.Second.instOrdOffset`'s `compare`.
+#[lean_obj::lean_export("Std.Time.Second.instOrdOffset._aux_1", boxed, ret_repr = u8)]
 pub fn second_offset_compare(a: &UnitVal, b: &UnitVal) -> Ordering {
     compare(Int::cast_ref(a.as_obj()), Int::cast_ref(b.as_obj()))
 }
 
 /// `Std.Time.Year.instOrdOffset`'s `compare` (a year offset is an `Int`).
+#[lean_obj::lean_export("Std.Time.Year.instOrdOffset._aux_1", boxed, ret_repr = u8)]
 pub fn year_offset_compare(a: &Int, b: &Int) -> Ordering {
     compare(a, b)
 }
@@ -243,46 +253,49 @@ pub fn year_offset_compare(a: &Int, b: &Int) -> Ordering {
 
 shifts! { Duration:
     /// `Std.Time.Duration.addNanoseconds t s`: `t.add (ofNanoseconds s)`.
-    duration_add_nanoseconds = NANOSECOND, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addNanoseconds", boxed)] duration_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.Duration.subNanoseconds t s`: `t.sub (ofNanoseconds s)`.
-    duration_sub_nanoseconds = NANOSECOND, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subNanoseconds", boxed)] duration_sub_nanoseconds = NANOSECOND, true;
     /// `Std.Time.Duration.addMilliseconds t s`.
-    duration_add_milliseconds = MILLISECOND, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addMilliseconds", boxed)] duration_add_milliseconds = MILLISECOND, false;
     /// `Std.Time.Duration.subMilliseconds t s`.
-    duration_sub_milliseconds = MILLISECOND, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subMilliseconds", boxed)] duration_sub_milliseconds = MILLISECOND, true;
     /// `Std.Time.Duration.addSeconds t s`: `t.add (ofSeconds s)`.
-    duration_add_seconds = SECOND, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addSeconds", boxed)] duration_add_seconds = SECOND, false;
     /// `Std.Time.Duration.subSeconds t s`.
-    duration_sub_seconds = SECOND, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subSeconds", boxed)] duration_sub_seconds = SECOND, true;
     /// `Std.Time.Duration.addMinutes t m`: `t.addSeconds m.toSeconds`.
-    duration_add_minutes = MINUTE, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addMinutes", boxed)] duration_add_minutes = MINUTE, false;
     /// `Std.Time.Duration.subMinutes t m`.
-    duration_sub_minutes = MINUTE, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subMinutes", boxed)] duration_sub_minutes = MINUTE, true;
     /// `Std.Time.Duration.addHours t h`.
-    duration_add_hours = HOUR, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addHours", boxed)] duration_add_hours = HOUR, false;
     /// `Std.Time.Duration.subHours t h`.
-    duration_sub_hours = HOUR, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subHours", boxed)] duration_sub_hours = HOUR, true;
     /// `Std.Time.Duration.addDays t d`.
-    duration_add_days = DAY, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addDays", boxed)] duration_add_days = DAY, false;
     /// `Std.Time.Duration.subDays t d`.
-    duration_sub_days = DAY, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subDays", boxed)] duration_sub_days = DAY, true;
     /// `Std.Time.Duration.addWeeks t w`.
-    duration_add_weeks = WEEK, false;
+    #[lean_obj::lean_export("Std.Time.Duration.addWeeks", boxed)] duration_add_weeks = WEEK, false;
     /// `Std.Time.Duration.subWeeks t w`.
-    duration_sub_weeks = WEEK, true;
+    #[lean_obj::lean_export("Std.Time.Duration.subWeeks", boxed)] duration_sub_weeks = WEEK, true;
 }
 
 /// `Std.Time.Duration.add t₁ t₂`: `ofNanoseconds (toNanoseconds t₁ + toNanoseconds t₂)`.
+#[lean_obj::lean_export("Std.Time.Duration.add", boxed)]
 pub fn duration_add(t1: &Duration, t2: &Duration) -> Duration {
     Duration::from_obj(plus(t1.as_obj(), duration(t2, false)))
 }
 
 /// `Std.Time.Duration.sub t₁ t₂`: `t₁.add t₂.neg`.
+#[lean_obj::lean_export("Std.Time.Duration.sub", boxed)]
 pub fn duration_sub(t1: &Duration, t2: &Duration) -> Duration {
     Duration::from_obj(plus(t1.as_obj(), duration(t2, true)))
 }
 
 /// `Std.Time.Duration.ofSeconds s`: `s` seconds and no nanosecond.
+#[lean_obj::lean_export("Std.Time.Duration.ofSeconds")]
 pub fn duration_of_seconds(s: UnitVal) -> Duration {
     Duration::from_obj(Obj::new_ctor(0, [s.into_obj(), Int::from_i64(0).into_obj()], 0).finish())
 }
@@ -328,31 +341,33 @@ macro_rules! time_shifts {
 time_shifts! {
     /// `Std.Time.PlainTime.addSeconds time s`: `ofNanoseconds (time.toNanoseconds +
     /// s.toNanoseconds)`, wrapping around the day.
-    plain_time_add_seconds = SECOND, false;
+    #[lean_obj::lean_export("Std.Time.PlainTime.addSeconds", boxed)] plain_time_add_seconds = SECOND, false;
     /// `Std.Time.PlainTime.subSeconds time s`: `addSeconds time (-s)`.
-    plain_time_sub_seconds = SECOND, true;
+    #[lean_obj::lean_export("Std.Time.PlainTime.subSeconds", boxed)] plain_time_sub_seconds = SECOND, true;
     /// `Std.Time.PlainTime.addMinutes time m`.
-    plain_time_add_minutes = MINUTE, false;
+    #[lean_obj::lean_export("Std.Time.PlainTime.addMinutes", boxed)] plain_time_add_minutes = MINUTE, false;
     /// `Std.Time.PlainTime.subMinutes time m`.
-    plain_time_sub_minutes = MINUTE, true;
+    #[lean_obj::lean_export("Std.Time.PlainTime.subMinutes", boxed)] plain_time_sub_minutes = MINUTE, true;
     /// `Std.Time.PlainTime.addHours time h`.
-    plain_time_add_hours = HOUR, false;
+    #[lean_obj::lean_export("Std.Time.PlainTime.addHours", boxed)] plain_time_add_hours = HOUR, false;
     /// `Std.Time.PlainTime.subHours time h`.
-    plain_time_sub_hours = HOUR, true;
+    #[lean_obj::lean_export("Std.Time.PlainTime.subHours", boxed)] plain_time_sub_hours = HOUR, true;
     /// `Std.Time.PlainTime.addNanoseconds time n`.
-    plain_time_add_nanoseconds = NANOSECOND, false;
+    #[lean_obj::lean_export("Std.Time.PlainTime.addNanoseconds", boxed)] plain_time_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.PlainTime.subNanoseconds time n`.
-    plain_time_sub_nanoseconds = NANOSECOND, true;
+    #[lean_obj::lean_export("Std.Time.PlainTime.subNanoseconds", boxed)] plain_time_sub_nanoseconds = NANOSECOND, true;
 }
 
 /// `Std.Time.PlainTime.addMilliseconds time ms`: `ofMilliseconds (time.toMilliseconds + ms)`,
 /// which drops the time's nanoseconds below a millisecond.
+#[lean_obj::lean_export("Std.Time.PlainTime.addMilliseconds", boxed)]
 pub fn plain_time_add_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
     let total = plain_time_millis(time).add(Int::cast_ref(ms.as_obj()));
     plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
 }
 
 /// `Std.Time.PlainTime.subMilliseconds time ms`: `addMilliseconds time (-ms)`.
+#[lean_obj::lean_export("Std.Time.PlainTime.subMilliseconds", boxed)]
 pub fn plain_time_sub_milliseconds(time: &PlainTime, ms: &UnitVal) -> PlainTime {
     let total = plain_time_millis(time).sub(Int::cast_ref(ms.as_obj()));
     plain_time_of(&total.mul(&Int::from_i64(MILLISECOND)))
@@ -378,25 +393,25 @@ macro_rules! date_time_shifts {
 
 date_time_shifts! {
     /// `Std.Time.PlainDateTime.addNanoseconds dt n`: `ofWallTime (dt.toWallTime + n)`.
-    plain_date_time_add_nanoseconds = NANOSECOND, false;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.addNanoseconds", boxed)] plain_date_time_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.PlainDateTime.subNanoseconds dt n`.
-    plain_date_time_sub_nanoseconds = NANOSECOND, true;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.subNanoseconds", boxed)] plain_date_time_sub_nanoseconds = NANOSECOND, true;
     /// `Std.Time.PlainDateTime.addMilliseconds dt ms`.
-    plain_date_time_add_milliseconds = MILLISECOND, false;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.addMilliseconds", boxed)] plain_date_time_add_milliseconds = MILLISECOND, false;
     /// `Std.Time.PlainDateTime.subMilliseconds dt ms`.
-    plain_date_time_sub_milliseconds = MILLISECOND, true;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.subMilliseconds", boxed)] plain_date_time_sub_milliseconds = MILLISECOND, true;
     /// `Std.Time.PlainDateTime.addSeconds dt s`.
-    plain_date_time_add_seconds = SECOND, false;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.addSeconds", boxed)] plain_date_time_add_seconds = SECOND, false;
     /// `Std.Time.PlainDateTime.subSeconds dt s`.
-    plain_date_time_sub_seconds = SECOND, true;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.subSeconds", boxed)] plain_date_time_sub_seconds = SECOND, true;
     /// `Std.Time.PlainDateTime.addMinutes dt m`.
-    plain_date_time_add_minutes = MINUTE, false;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.addMinutes", boxed)] plain_date_time_add_minutes = MINUTE, false;
     /// `Std.Time.PlainDateTime.subMinutes dt m`.
-    plain_date_time_sub_minutes = MINUTE, true;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.subMinutes", boxed)] plain_date_time_sub_minutes = MINUTE, true;
     /// `Std.Time.PlainDateTime.addHours dt h`.
-    plain_date_time_add_hours = HOUR, false;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.addHours", boxed)] plain_date_time_add_hours = HOUR, false;
     /// `Std.Time.PlainDateTime.subHours dt h`.
-    plain_date_time_sub_hours = HOUR, true;
+    #[lean_obj::lean_export("Std.Time.PlainDateTime.subHours", boxed)] plain_date_time_sub_hours = HOUR, true;
 }
 
 /// `{ dt with date := f dt.date }`.
@@ -407,21 +422,25 @@ fn with_date(dt: &PlainDateTime, f: impl FnOnce(PlainDate) -> PlainDate) -> Plai
 }
 
 /// `Std.Time.PlainDateTime.addDays dt days`: `{ dt with date := dt.date.addDays days }`.
+#[lean_obj::lean_export("Std.Time.PlainDateTime.addDays", boxed)]
 pub fn plain_date_time_add_days(dt: PlainDateTime, days: &UnitVal) -> PlainDateTime {
     with_date(&dt, |d| date_plus(d, val(days)))
 }
 
 /// `Std.Time.PlainDateTime.subDays dt days`.
+#[lean_obj::lean_export("Std.Time.PlainDateTime.subDays", boxed)]
 pub fn plain_date_time_sub_days(dt: PlainDateTime, days: &UnitVal) -> PlainDateTime {
     with_date(&dt, |d| date_plus(d, -val(days)))
 }
 
 /// `Std.Time.PlainDateTime.addWeeks dt weeks`.
+#[lean_obj::lean_export("Std.Time.PlainDateTime.addWeeks", boxed)]
 pub fn plain_date_time_add_weeks(dt: PlainDateTime, weeks: &UnitVal) -> PlainDateTime {
     with_date(&dt, |d| date_plus(d, 7 * val(weeks)))
 }
 
 /// `Std.Time.PlainDateTime.subWeeks dt weeks`.
+#[lean_obj::lean_export("Std.Time.PlainDateTime.subWeeks", boxed)]
 pub fn plain_date_time_sub_weeks(dt: PlainDateTime, weeks: &UnitVal) -> PlainDateTime {
     with_date(&dt, |d| date_plus(d, -7 * val(weeks)))
 }
@@ -446,33 +465,33 @@ macro_rules! zoned_shifts {
 
 zoned_shifts! {
     /// `Std.Time.DateTime.addNanoseconds dt n`: `.ofTimestamp (dt.timestamp + n) dt.rules`.
-    date_time_add_nanoseconds = NANOSECOND, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addNanoseconds", boxed)] date_time_add_nanoseconds = NANOSECOND, false;
     /// `Std.Time.DateTime.subNanoseconds dt n`.
-    date_time_sub_nanoseconds = NANOSECOND, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subNanoseconds", boxed)] date_time_sub_nanoseconds = NANOSECOND, true;
     /// `Std.Time.DateTime.addMilliseconds dt ms`.
-    date_time_add_milliseconds = MILLISECOND, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addMilliseconds", boxed)] date_time_add_milliseconds = MILLISECOND, false;
     /// `Std.Time.DateTime.subMilliseconds dt ms`.
-    date_time_sub_milliseconds = MILLISECOND, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subMilliseconds", boxed)] date_time_sub_milliseconds = MILLISECOND, true;
     /// `Std.Time.DateTime.addSeconds dt s`.
-    date_time_add_seconds = SECOND, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addSeconds", boxed)] date_time_add_seconds = SECOND, false;
     /// `Std.Time.DateTime.subSeconds dt s`.
-    date_time_sub_seconds = SECOND, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subSeconds", boxed)] date_time_sub_seconds = SECOND, true;
     /// `Std.Time.DateTime.addMinutes dt m`.
-    date_time_add_minutes = MINUTE, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addMinutes", boxed)] date_time_add_minutes = MINUTE, false;
     /// `Std.Time.DateTime.subMinutes dt m`.
-    date_time_sub_minutes = MINUTE, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subMinutes", boxed)] date_time_sub_minutes = MINUTE, true;
     /// `Std.Time.DateTime.addHours dt h`.
-    date_time_add_hours = HOUR, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addHours", boxed)] date_time_add_hours = HOUR, false;
     /// `Std.Time.DateTime.subHours dt h`.
-    date_time_sub_hours = HOUR, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subHours", boxed)] date_time_sub_hours = HOUR, true;
     /// `Std.Time.DateTime.addDays dt d`.
-    date_time_add_days = DAY, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addDays", boxed)] date_time_add_days = DAY, false;
     /// `Std.Time.DateTime.subDays dt d`.
-    date_time_sub_days = DAY, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subDays", boxed)] date_time_sub_days = DAY, true;
     /// `Std.Time.DateTime.addWeeks dt w`.
-    date_time_add_weeks = WEEK, false;
+    #[lean_obj::lean_export("Std.Time.DateTime.addWeeks", boxed)] date_time_add_weeks = WEEK, false;
     /// `Std.Time.DateTime.subWeeks dt w`.
-    date_time_sub_weeks = WEEK, true;
+    #[lean_obj::lean_export("Std.Time.DateTime.subWeeks", boxed)] date_time_sub_weeks = WEEK, true;
 }
 
 macro_rules! conversions {
@@ -488,26 +507,28 @@ macro_rules! conversions {
 
 conversions! {
     /// `Std.Time.Day.Offset.toSeconds days`: `days.mul 86400`.
-    day_offset_to_seconds = 86_400;
+    #[lean_obj::lean_export("Std.Time.Day.Offset.toSeconds", boxed)] day_offset_to_seconds = 86_400;
     /// `Std.Time.Week.Offset.toDays weeks`: `weeks.mul 7`.
-    week_offset_to_days = 7;
+    #[lean_obj::lean_export("Std.Time.Week.Offset.toDays", boxed)] week_offset_to_days = 7;
     /// `Std.Time.Hour.Offset.toSeconds hours`: `hours.mul 3600`.
-    hour_offset_to_seconds = 3_600;
+    #[lean_obj::lean_export("Std.Time.Hour.Offset.toSeconds", boxed)] hour_offset_to_seconds = 3_600;
     /// `Std.Time.Minute.Offset.toSeconds minutes`: `minutes.mul 60`.
-    minute_offset_to_seconds = 60;
+    #[lean_obj::lean_export("Std.Time.Minute.Offset.toSeconds", boxed)] minute_offset_to_seconds = 60;
 }
 
 compares! {
     /// `Std.Time.Weekday.instOrdOrdinal`'s `compare` (`Bounded.LE 1 7`'s).
-    weekday_ordinal_compare;
+    #[lean_obj::lean_export("Std.Time.Weekday.instOrdOrdinal._aux_1", boxed, ret_repr = u8)] weekday_ordinal_compare;
 }
 
 /// `Std.Time.Second.instOrdOrdinal`'s `compare` (`Bounded.LE 0 _`'s, whatever `leap`).
+#[lean_obj::lean_export("Std.Time.Second.instOrdOrdinal._aux_1", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed, ret_repr = u8)]
 pub fn second_ordinal_compare(_leap: bool, a: &Obj, b: &Obj) -> Ordering {
     compare(Int::cast_ref(a), Int::cast_ref(b))
 }
 
 /// `Std.Time.Weekday.toOrdinal day`: Monday 1 … Sunday 7.
+#[lean_obj::lean_export("Std.Time.Weekday.toOrdinal", boxed, repr(x0 = u8))]
 pub fn weekday_to_ordinal(day: lean_types::lean_std::time::date::unit::weekday::Weekday) -> Obj {
     Int::from_i64(day as i64 + 1).into_obj()
 }

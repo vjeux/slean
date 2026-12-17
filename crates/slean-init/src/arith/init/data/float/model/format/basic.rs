@@ -77,6 +77,7 @@ pub(crate) fn total_exponent(mantissa: &Nat, exponent: &Int) -> Int {
 
 /// `Nat.cast` specialized in `totalExponent` (`Nat.cast._at_.Float.Model.totalExponent.spec_0`):
 /// `Int.ofNat a`.
+#[lean_obj::lean_export("Nat.cast._at_.Float.Model.totalExponent.spec_0")]
 pub fn nat_cast_at_total_exponent(a: Obj) -> Obj {
     of_nat(&Nat::from_obj(a)).into_obj()
 }

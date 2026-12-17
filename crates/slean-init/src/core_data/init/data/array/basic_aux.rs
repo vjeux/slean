@@ -42,6 +42,7 @@ fn go(inst: Obj, f: Obj, i: usize, xs: LArray<Obj>) -> Obj {
 /// `mapMonoMImp.go f i as` (`Array.mapMonoM`'s `implemented_by`): `f` applied in the monad to
 /// `as[i]`, `as[i+1]`, ..., each result stored unless pointer-equal to the element it replaces
 /// (an array none of whose elements changed is returned as is).
+#[lean_obj::lean_export("_private.Init.Data.Array.BasicAux.0.mapMonoMImp.go", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn map_mono_m_imp_go(inst: Monad<Obj>, f: Obj, i: Nat, xs: LArray<Obj>) -> Obj {
     go(inst.into_obj(), f, i.to_small().unwrap_or(usize::MAX), xs)
 }

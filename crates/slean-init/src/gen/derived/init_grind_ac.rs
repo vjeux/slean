@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Grind.AC.instBEqExpr.beq`.
+#[lean_obj::lean_export("Lean.Grind.AC.instBEqExpr.beq", boxed)]
 pub fn lean_grind_ac_inst_beq_expr_beq(a: &lean_types::init::grind::ac::Expr,
         b: &lean_types::init::grind::ac::Expr) -> bool {
     BEq::beq(a, b)
@@ -18,20 +19,24 @@ lean_obj::import! {
     pap fn lean_grind_ac_inst_beq_expr_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_instBEqExpr_beq___boxed" / 2;
 }
 /// `Lean.Grind.AC.instBEqExpr`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Grind.AC.instBEqExpr")]
 pub fn lean_grind_ac_inst_beq_expr() -> lean_types::init::prelude::BEq<lean_types::init::grind::ac::Expr> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ac::Expr> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ac::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_ac_inst_beq_expr_closure()))
 }
 /// `Lean.Grind.AC.instInhabitedExpr.default`.
+#[lean_obj::lean_export("Lean.Grind.AC.instInhabitedExpr.default")]
 pub fn lean_grind_ac_inst_inhabited_expr_default() -> lean_types::init::grind::ac::Expr {
     <lean_types::init::grind::ac::Expr as Inhabited>::default_value()
 }
 /// `Lean.Grind.AC.instInhabitedExpr`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Grind.AC.instInhabitedExpr")]
 pub fn lean_grind_ac_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Expr> {
     <lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ac::Expr>>::mk(
         <lean_types::init::grind::ac::Expr as Inhabited>::default_value())
 }
 /// `Lean.Grind.AC.instReprExpr.repr`.
+#[lean_obj::lean_export("Lean.Grind.AC.instReprExpr.repr", boxed)]
 pub fn lean_grind_ac_inst_repr_expr_repr(x: lean_types::init::grind::ac::Expr,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -41,11 +46,13 @@ lean_obj::import! {
     pap fn lean_grind_ac_inst_repr_expr_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_instReprExpr_repr___boxed" / 2;
 }
 /// `Lean.Grind.AC.instReprExpr`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Grind.AC.instReprExpr")]
 pub fn lean_grind_ac_inst_repr_expr() -> lean_types::init::data::repr::Repr<lean_types::init::grind::ac::Expr> {
     <lean_types::init::data::repr::Repr<lean_types::init::grind::ac::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ac::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_ac_inst_repr_expr_closure()))
 }
 /// `Lean.Grind.AC.instBEqSeq.beq`.
+#[lean_obj::lean_export("Lean.Grind.AC.instBEqSeq.beq", boxed)]
 pub fn lean_grind_ac_inst_beq_seq_beq(a: &lean_types::init::grind::ac::Seq,
         b: &lean_types::init::grind::ac::Seq) -> bool {
     BEq::beq(a, b)
@@ -55,20 +62,24 @@ lean_obj::import! {
     pap fn lean_grind_ac_inst_beq_seq_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_instBEqSeq_beq___boxed" / 2;
 }
 /// `Lean.Grind.AC.instBEqSeq`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Grind.AC.instBEqSeq")]
 pub fn lean_grind_ac_inst_beq_seq() -> lean_types::init::prelude::BEq<lean_types::init::grind::ac::Seq> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ac::Seq> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ac::Seq>>::mk(
         lean_obj::Value::into_obj(lean_grind_ac_inst_beq_seq_closure()))
 }
 /// `Lean.Grind.AC.instInhabitedSeq.default`.
+#[lean_obj::lean_export("Lean.Grind.AC.instInhabitedSeq.default")]
 pub fn lean_grind_ac_inst_inhabited_seq_default() -> lean_types::init::grind::ac::Seq {
     <lean_types::init::grind::ac::Seq as Inhabited>::default_value()
 }
 /// `Lean.Grind.AC.instInhabitedSeq`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Grind.AC.instInhabitedSeq")]
 pub fn lean_grind_ac_inst_inhabited_seq() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Seq> {
     <lean_types::init::prelude::Inhabited<lean_types::init::grind::ac::Seq> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ac::Seq>>::mk(
         <lean_types::init::grind::ac::Seq as Inhabited>::default_value())
 }
 /// `Lean.Grind.AC.instReprSeq.repr`.
+#[lean_obj::lean_export("Lean.Grind.AC.instReprSeq.repr", boxed)]
 pub fn lean_grind_ac_inst_repr_seq_repr(x: lean_types::init::grind::ac::Seq,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -78,6 +89,7 @@ lean_obj::import! {
     pap fn lean_grind_ac_inst_repr_seq_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_instReprSeq_repr___boxed" / 2;
 }
 /// `Lean.Grind.AC.instReprSeq`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Grind.AC.instReprSeq")]
 pub fn lean_grind_ac_inst_repr_seq() -> lean_types::init::data::repr::Repr<lean_types::init::grind::ac::Seq> {
     <lean_types::init::data::repr::Repr<lean_types::init::grind::ac::Seq> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ac::Seq>>::mk(
         lean_obj::Value::into_obj(lean_grind_ac_inst_repr_seq_closure()))

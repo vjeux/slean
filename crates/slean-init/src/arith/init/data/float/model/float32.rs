@@ -17,11 +17,13 @@ fn bits(f: &Unpacked) -> u32 {
 
 /// `Float32.Model.pack f`: `⟨UInt32.ofBitVec (UnpackedFloat.pack Format.binary32 f), _⟩`, a
 /// one-field structure, so its bits.
+#[lean_obj::lean_export("Float32.Model.pack", boxed)]
 pub fn pack(f: &UnpackedFloat) -> u32 {
     bits(&Unpacked::of(f))
 }
 
 /// `Float32.Model.ofNat n`: `pack (UnpackedFloat.ofNat Format.binary32 n)`.
+#[lean_obj::lean_export("Float32.Model.ofNat", boxed)]
 pub fn of_nat(n: Nat) -> u32 {
     bits(&of_nat_spec(&Spec::binary32(), &n))
 }
@@ -47,38 +49,45 @@ fn value(a: u32) -> f32 {
 }
 
 /// `Float32.Model.add a b`: `pack (UnpackedFloat.add Format.binary32 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float32.Model.add", boxed)]
 pub fn add(a: u32, b: u32) -> u32 {
     canonical(value(a) + value(b))
 }
 
 /// `Float32.Model.sub a b`: `pack (UnpackedFloat.sub Format.binary32 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float32.Model.sub", boxed)]
 pub fn sub(a: u32, b: u32) -> u32 {
     canonical(value(a) - value(b))
 }
 
 /// `Float32.Model.mul a b`: `pack (UnpackedFloat.mul Format.binary32 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float32.Model.mul", boxed)]
 pub fn mul(a: u32, b: u32) -> u32 {
     canonical(value(a) * value(b))
 }
 
 /// `Float32.Model.div a b`: `pack (UnpackedFloat.div Format.binary32 a.unpack b.unpack)`.
+#[lean_obj::lean_export("Float32.Model.div", boxed)]
 pub fn div(a: u32, b: u32) -> u32 {
     canonical(value(a) / value(b))
 }
 
 /// `Float32.Model.neg a`: `pack a.unpack.neg`, the sign flipped (`NaN` stays the canonical one).
+#[lean_obj::lean_export("Float32.Model.neg", boxed)]
 pub fn neg(a: u32) -> u32 {
     canonical(-value(a))
 }
 
 /// `Float32.Model.beq a b`: `a.unpack.beq b.unpack`, IEEE equality: `NaN` equals nothing and the
 /// zeros are equal.
+#[lean_obj::lean_export("Float32.Model.beq", boxed)]
 pub fn beq(a: u32, b: u32) -> bool {
     value(a) == value(b)
 }
 
 /// `Float32.Model.maximum a b`: `pack (a.unpack.maximum b.unpack)`, IEEE 754-2019's `maximum`:
 /// `NaN` if either is, `-0` below `+0`.
+#[lean_obj::lean_export("Float32.Model.maximum", boxed)]
 pub fn maximum(a: u32, b: u32) -> u32 {
     let (x, y) = (value(a), value(b));
     if x.is_nan() || y.is_nan() {
@@ -94,6 +103,7 @@ pub fn maximum(a: u32, b: u32) -> u32 {
 
 /// `Float32.Model.minimum a b`: `pack (a.unpack.minimum b.unpack)`, IEEE 754-2019's `minimum`:
 /// `NaN` if either is, `-0` below `+0`.
+#[lean_obj::lean_export("Float32.Model.minimum", boxed)]
 pub fn minimum(a: u32, b: u32) -> u32 {
     let (x, y) = (value(a), value(b));
     if x.is_nan() || y.is_nan() {

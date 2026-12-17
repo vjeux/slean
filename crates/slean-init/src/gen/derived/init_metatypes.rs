@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Meta.DSimp.instBEqConfig.beq`.
+#[lean_obj::lean_export("Lean.Meta.DSimp.instBEqConfig.beq", boxed)]
 pub fn lean_meta_dsimp_inst_beq_config_beq(a: &lean_types::init::meta_types::DSimpConfig,
         b: &lean_types::init::meta_types::DSimpConfig) -> bool {
     BEq::beq(a, b)
@@ -18,20 +19,24 @@ lean_obj::import! {
     pap fn lean_meta_dsimp_inst_beq_config_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_DSimp_instBEqConfig_beq___boxed" / 2;
 }
 /// `Lean.Meta.DSimp.instBEqConfig`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.DSimp.instBEqConfig")]
 pub fn lean_meta_dsimp_inst_beq_config() -> lean_types::init::prelude::BEq<lean_types::init::meta_types::DSimpConfig> {
     <lean_types::init::prelude::BEq<lean_types::init::meta_types::DSimpConfig> as lean_types::init::prelude::BEqApi<lean_types::init::meta_types::DSimpConfig>>::mk(
         lean_obj::Value::into_obj(lean_meta_dsimp_inst_beq_config_closure()))
 }
 /// `Lean.Meta.DSimp.instInhabitedConfig.default`.
+#[lean_obj::lean_export("Lean.Meta.DSimp.instInhabitedConfig.default")]
 pub fn lean_meta_dsimp_inst_inhabited_config_default() -> lean_types::init::meta_types::DSimpConfig {
     <lean_types::init::meta_types::DSimpConfig as Inhabited>::default_value()
 }
 /// `Lean.Meta.DSimp.instInhabitedConfig`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.DSimp.instInhabitedConfig")]
 pub fn lean_meta_dsimp_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::init::meta_types::DSimpConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::init::meta_types::DSimpConfig> as lean_types::init::prelude::InhabitedApi<lean_types::init::meta_types::DSimpConfig>>::mk(
         <lean_types::init::meta_types::DSimpConfig as Inhabited>::default_value())
 }
 /// `Lean.Meta.instBEqEtaStructMode.beq`.
+#[lean_obj::lean_export("Lean.Meta.instBEqEtaStructMode.beq", boxed, repr(x0 = u8, x1 = u8))]
 pub fn lean_meta_inst_beq_eta_struct_mode_beq(a: lean_types::init::meta_types::EtaStructMode,
         b: lean_types::init::meta_types::EtaStructMode) -> bool {
     BEq::beq(&a, &b)
@@ -41,19 +46,23 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_eta_struct_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqEtaStructMode_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqEtaStructMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqEtaStructMode")]
 pub fn lean_meta_inst_beq_eta_struct_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::meta_types::EtaStructMode>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::meta_types::EtaStructMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::init::meta_types::EtaStructMode>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_eta_struct_mode_closure()))
 }
 /// `Lean.Meta.instInhabitedEtaStructMode.default`: a scalar constant.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedEtaStructMode.default")]
 pub fn lean_meta_inst_inhabited_eta_struct_mode_default() -> u8 {
     <lean_types::init::meta_types::EtaStructMode as Inhabited>::default_value() as u8
 }
 /// `Lean.Meta.instInhabitedEtaStructMode`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedEtaStructMode")]
 pub fn lean_meta_inst_inhabited_eta_struct_mode() -> u8 {
     lean_meta_inst_inhabited_eta_struct_mode_default()
 }
 /// `Lean.Meta.instBEqOccurrences.beq`.
+#[lean_obj::lean_export("Lean.Meta.instBEqOccurrences.beq", boxed)]
 pub fn lean_meta_inst_beq_occurrences_beq(a: lean_types::init::meta_types::Occurrences,
         b: lean_types::init::meta_types::Occurrences) -> bool {
     BEq::beq(&a, &b)
@@ -63,20 +72,24 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_occurrences_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqOccurrences_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqOccurrences`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqOccurrences")]
 pub fn lean_meta_inst_beq_occurrences() -> lean_types::init::prelude::BEq<lean_types::init::meta_types::Occurrences> {
     <lean_types::init::prelude::BEq<lean_types::init::meta_types::Occurrences> as lean_types::init::prelude::BEqApi<lean_types::init::meta_types::Occurrences>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_occurrences_closure()))
 }
 /// `Lean.Meta.instInhabitedOccurrences.default`.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedOccurrences.default")]
 pub fn lean_meta_inst_inhabited_occurrences_default() -> lean_types::init::meta_types::Occurrences {
     <lean_types::init::meta_types::Occurrences as Inhabited>::default_value()
 }
 /// `Lean.Meta.instInhabitedOccurrences`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.instInhabitedOccurrences")]
 pub fn lean_meta_inst_inhabited_occurrences() -> lean_types::init::prelude::Inhabited<lean_types::init::meta_types::Occurrences> {
     <lean_types::init::prelude::Inhabited<lean_types::init::meta_types::Occurrences> as lean_types::init::prelude::InhabitedApi<lean_types::init::meta_types::Occurrences>>::mk(
         <lean_types::init::meta_types::Occurrences as Inhabited>::default_value())
 }
 /// `Lean.Meta.Simp.instBEqConfig.beq`.
+#[lean_obj::lean_export("Lean.Meta.Simp.instBEqConfig.beq", boxed)]
 pub fn lean_meta_simp_inst_beq_config_beq(a: &lean_types::init::meta_types::SimpConfig,
         b: &lean_types::init::meta_types::SimpConfig) -> bool {
     BEq::beq(a, b)
@@ -86,20 +99,24 @@ lean_obj::import! {
     pap fn lean_meta_simp_inst_beq_config_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instBEqConfig_beq___boxed" / 2;
 }
 /// `Lean.Meta.Simp.instBEqConfig`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.Simp.instBEqConfig")]
 pub fn lean_meta_simp_inst_beq_config() -> lean_types::init::prelude::BEq<lean_types::init::meta_types::SimpConfig> {
     <lean_types::init::prelude::BEq<lean_types::init::meta_types::SimpConfig> as lean_types::init::prelude::BEqApi<lean_types::init::meta_types::SimpConfig>>::mk(
         lean_obj::Value::into_obj(lean_meta_simp_inst_beq_config_closure()))
 }
 /// `Lean.Meta.Simp.instInhabitedConfig.default`.
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedConfig.default")]
 pub fn lean_meta_simp_inst_inhabited_config_default() -> lean_types::init::meta_types::SimpConfig {
     <lean_types::init::meta_types::SimpConfig as Inhabited>::default_value()
 }
 /// `Lean.Meta.Simp.instInhabitedConfig`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedConfig")]
 pub fn lean_meta_simp_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::init::meta_types::SimpConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::init::meta_types::SimpConfig> as lean_types::init::prelude::InhabitedApi<lean_types::init::meta_types::SimpConfig>>::mk(
         <lean_types::init::meta_types::SimpConfig as Inhabited>::default_value())
 }
 /// `Lean.Meta.instBEqTransparencyMode.beq`.
+#[lean_obj::lean_export("Lean.Meta.instBEqTransparencyMode.beq", boxed, repr(x0 = u8, x1 = u8))]
 pub fn lean_meta_inst_beq_transparency_mode_beq(a: lean_types::init::meta_types::TransparencyMode,
         b: lean_types::init::meta_types::TransparencyMode) -> bool {
     BEq::beq(&a, &b)
@@ -109,23 +126,28 @@ lean_obj::import! {
     pap fn lean_meta_inst_beq_transparency_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqTransparencyMode_beq___boxed" / 2;
 }
 /// `Lean.Meta.instBEqTransparencyMode`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Meta.instBEqTransparencyMode")]
 pub fn lean_meta_inst_beq_transparency_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::meta_types::TransparencyMode>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::meta_types::TransparencyMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::init::meta_types::TransparencyMode>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_beq_transparency_mode_closure()))
 }
 /// `Lean.Meta.instInhabitedTransparencyMode.default`: a scalar constant.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedTransparencyMode.default")]
 pub fn lean_meta_inst_inhabited_transparency_mode_default() -> u8 {
     <lean_types::init::meta_types::TransparencyMode as Inhabited>::default_value() as u8
 }
 /// `Lean.Meta.instInhabitedTransparencyMode`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Lean.Meta.instInhabitedTransparencyMode")]
 pub fn lean_meta_inst_inhabited_transparency_mode() -> u8 {
     lean_meta_inst_inhabited_transparency_mode_default()
 }
 /// `Lean.instInhabitedNameGenerator.default`.
+#[lean_obj::lean_export("Lean.instInhabitedNameGenerator.default")]
 pub fn lean_inst_inhabited_name_generator_default() -> lean_types::init::meta_types::NameGenerator {
     <lean_types::init::meta_types::NameGenerator as Inhabited>::default_value()
 }
 /// `Lean.instInhabitedNameGenerator`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.instInhabitedNameGenerator")]
 pub fn lean_inst_inhabited_name_generator() -> lean_types::init::prelude::Inhabited<lean_types::init::meta_types::NameGenerator> {
     <lean_types::init::prelude::Inhabited<lean_types::init::meta_types::NameGenerator> as lean_types::init::prelude::InhabitedApi<lean_types::init::meta_types::NameGenerator>>::mk(
         <lean_types::init::meta_types::NameGenerator as Inhabited>::default_value())

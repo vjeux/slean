@@ -16,6 +16,7 @@ fn bytes(a: &ByteArray) -> &[u8] {
 }
 
 /// `String.fromUTF8? a`: the string, when `a` is valid UTF-8.
+#[lean_obj::lean_export("String.fromUTF8?")]
 pub fn string_from_utf8_q(a: ByteArray) -> LOption<LString> {
     match std::str::from_utf8(bytes(&a)) {
         Ok(s) => LOption::some(LString::new(s)),
@@ -24,6 +25,7 @@ pub fn string_from_utf8_q(a: ByteArray) -> LOption<LString> {
 }
 
 /// `String.fromUTF8! a`: the string, else the panic `invalid UTF-8 string` and `""`.
+#[lean_obj::lean_export("String.fromUTF8!")]
 pub fn string_from_utf8_bang(a: ByteArray) -> LString {
     match std::str::from_utf8(bytes(&a)) {
         Ok(s) => LString::new(s),
@@ -37,6 +39,8 @@ pub fn string_from_utf8_bang(a: ByteArray) -> LString {
 }
 
 /// `String.Slice.copy s`: the slice's text.
+#[lean_obj::lean_export("String.Slice.toString", boxed)]
+#[lean_obj::lean_export("String.Slice.copy", boxed)]
 pub fn string_slice_copy(s: &Slice) -> LString {
     rt_string::utf8_extract(
         s.str(),
@@ -47,6 +51,7 @@ pub fn string_slice_copy(s: &Slice) -> LString {
 
 /// `String.pos! s off`: `off` when it is a character boundary of `s` (its end included), else
 /// the panic of `String.Slice.pos!` and the start.
+#[lean_obj::lean_export("String.pos!", boxed)]
 pub fn string_pos_bang(s: LString, off: &PosRaw) -> StringPos {
     let b = s.as_bytes();
     let valid = match off.byte_idx().to_small() {
@@ -69,6 +74,7 @@ pub fn string_pos_bang(s: LString, off: &PosRaw) -> StringPos {
 
 /// `String.firstDiffPos a b`: the first byte position where the characters differ, or the end of
 /// the shorter string.
+#[lean_obj::lean_export("String.firstDiffPos", boxed)]
 pub fn string_first_diff_pos(a: &LString, b: &LString) -> PosRaw {
     let (x, y) = (a.as_bytes(), b.as_bytes());
     let stop = x.len().min(y.len());
@@ -88,6 +94,7 @@ pub fn string_first_diff_pos(a: &LString, b: &LString) -> PosRaw {
 /// `String.Pos.Raw.offsetOfPos`): how many characters start before byte `pos`, at most the
 /// string's length (`offsetOfPosAux` walks from 0 by `Pos.Raw.next`, so only character starts
 /// count, and a position inside a character counts that character).
+#[lean_obj::lean_export("String.Internal.offsetOfPosImpl", symbol = "lean_string_offsetofpos")]
 pub fn string_offset_of_pos_impl(s: LString, pos: PosRaw) -> Nat {
     let t = s.as_str();
     let n = match pos.byte_idx().to_u64() {

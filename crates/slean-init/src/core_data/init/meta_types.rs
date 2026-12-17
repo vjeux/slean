@@ -54,11 +54,13 @@ static NEUTRAL_CONFIG: LeanLazy<SimpConfig> = LeanLazy::new(|| {
 
 /// `Lean.Meta.Simp.neutralConfig`: zeta, beta, eta, iota, proj, decide, arith, autoUnfold,
 /// ground, zetaDelta, zetaUnused and letToHave off.
+#[lean_obj::lean_export("Lean.Meta.Simp.neutralConfig")]
 pub fn simp_neutral_config() -> SimpConfig {
     NEUTRAL_CONFIG.get().clone()
 }
 
 /// `Meta.instCoeListNatOccurrences`'s `coe idxs` (`_lam_0`): `Occurrences.pos idxs`.
+#[lean_obj::lean_export("Lean.Meta.instCoeListNatOccurrences._lam_0")]
 pub fn inst_coe_list_nat_occurrences_lam(idxs: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
     Occurrences::pos(lean_types::List::<Nat>::from_obj(idxs)).into_obj()

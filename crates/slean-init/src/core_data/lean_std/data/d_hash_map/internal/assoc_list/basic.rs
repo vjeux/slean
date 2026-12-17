@@ -37,11 +37,13 @@ fn foldl_m_from(inst: Obj, f: Obj, d: Obj, l: Al) -> Obj {
 }
 
 /// `Std.DHashMap.Internal.AssocList.foldlM f init l`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.foldlM", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn assoc_list_foldl_m(inst: Monad<Obj>, f: Obj, init: Obj, l: Al) -> Obj {
     foldl_m_from(inst.into_obj(), f, init, l)
 }
 
 /// `Std.DHashMap.Internal.AssocList.get? a l`: the value of the first entry whose key equals `a`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.get?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn assoc_list_get_q(beq: BEq<Obj>, a: Obj, l: Al) -> lean_types::Option<Obj> {
     match al_find(&beq, &a, &l) {
         Some((_, v)) => lean_types::Option::some(v),
@@ -51,6 +53,7 @@ pub fn assoc_list_get_q(beq: BEq<Obj>, a: Obj, l: Al) -> lean_types::Option<Obj>
 
 /// `Std.DHashMap.Internal.AssocList.getD a fallback l`: the value of the first entry whose key
 /// equals `a`, else `fallback`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.getD", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn assoc_list_get_d(beq: BEq<Obj>, a: Obj, fallback: &Obj, l: Al) -> Obj {
     match al_find(&beq, &a, &l) {
         Some((_, v)) => v,
@@ -59,16 +62,19 @@ pub fn assoc_list_get_d(beq: BEq<Obj>, a: Obj, fallback: &Obj, l: Al) -> Obj {
 }
 
 /// `Std.DHashMap.Internal.AssocList.contains a l`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4), red_arg_boxed)]
 pub fn assoc_list_contains(beq: BEq<Obj>, a: Obj, l: Al) -> bool {
     al_contains(&beq, &a, &l)
 }
 
 /// `AssocList.length l`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.length", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn assoc_list_length(l: &AssocList<Obj, Obj>) -> lean_obj::Nat {
     crate::core_data::lean_std::data::hash_map::basic::assoc_list_length(l)
 }
 
 /// `AssocList.filter.go f acc l` (private): `l`'s entries `f` keeps, consed onto `acc`.
+#[lean_obj::lean_export("_private.Std.Data.DHashMap.Internal.AssocList.Basic.0.Std.DHashMap.Internal.AssocList.filter.go", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn assoc_list_filter_go(
     f: Obj,
     acc: AssocList<Obj, Obj>,

@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Internal.Parsec.instReprError.repr`.
+#[lean_obj::lean_export("Std.Internal.Parsec.instReprError.repr", boxed)]
 pub fn std_internal_parsec_inst_repr_error_repr(x: lean_types::lean_std::internal::parsec::basic::Error,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -18,6 +19,7 @@ lean_obj::import! {
     pap fn std_internal_parsec_inst_repr_error_closure() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_instReprError_repr___boxed" / 2;
 }
 /// `Std.Internal.Parsec.instReprError`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.Parsec.instReprError")]
 pub fn std_internal_parsec_inst_repr_error() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::parsec::basic::Error> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::parsec::basic::Error> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::parsec::basic::Error>>::mk(
         lean_obj::Value::into_obj(std_internal_parsec_inst_repr_error_closure()))

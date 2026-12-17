@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `IO.FS.instReprDirEntry.repr`.
+#[lean_obj::lean_export("IO.FS.instReprDirEntry.repr", boxed, red_arg(x0))]
 pub fn io_fs_inst_repr_dir_entry_repr(x: lean_types::init::system::io::DirEntry,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn io_fs_inst_repr_dir_entry_closure() -> lean_obj::closure::Closure = "l_IO_FS_instReprDirEntry_repr___boxed" / 2;
 }
 /// `IO.FS.instReprDirEntry`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instReprDirEntry")]
 pub fn io_fs_inst_repr_dir_entry() -> lean_types::init::data::repr::Repr<lean_types::init::system::io::DirEntry> {
     <lean_types::init::data::repr::Repr<lean_types::init::system::io::DirEntry> as lean_types::init::data::repr::ReprApi<lean_types::init::system::io::DirEntry>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_repr_dir_entry_closure()))
 }
 /// `IO.FS.instBEqFileType.beq`.
+#[lean_obj::lean_export("IO.FS.instBEqFileType.beq", boxed, repr(x0 = u8, x1 = u8))]
 pub fn io_fs_inst_beq_file_type_beq(a: lean_types::init::system::io::FileType,
         b: lean_types::init::system::io::FileType) -> bool {
     BEq::beq(&a, &b)
@@ -32,11 +35,13 @@ lean_obj::import! {
     pap fn io_fs_inst_beq_file_type_closure() -> lean_obj::closure::Closure = "l_IO_FS_instBEqFileType_beq___boxed" / 2;
 }
 /// `IO.FS.instBEqFileType`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instBEqFileType")]
 pub fn io_fs_inst_beq_file_type() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::system::io::FileType>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::init::system::io::FileType>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::init::system::io::FileType>>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_beq_file_type_closure()))
 }
 /// `IO.FS.instReprFileType.repr`.
+#[lean_obj::lean_export("IO.FS.instReprFileType.repr", boxed, repr(x0 = u8))]
 pub fn io_fs_inst_repr_file_type_repr(x: lean_types::init::system::io::FileType,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -46,11 +51,13 @@ lean_obj::import! {
     pap fn io_fs_inst_repr_file_type_closure() -> lean_obj::closure::Closure = "l_IO_FS_instReprFileType_repr___boxed" / 2;
 }
 /// `IO.FS.instReprFileType`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instReprFileType")]
 pub fn io_fs_inst_repr_file_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::system::io::FileType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::system::io::FileType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::system::io::FileType>>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_repr_file_type_closure()))
 }
 /// `IO.FS.instReprMetadata.repr`.
+#[lean_obj::lean_export("IO.FS.instReprMetadata.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn io_fs_inst_repr_metadata_repr(x: &lean_types::init::system::io::Metadata,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
@@ -60,11 +67,13 @@ lean_obj::import! {
     pap fn io_fs_inst_repr_metadata_closure() -> lean_obj::closure::Closure = "l_IO_FS_instReprMetadata_repr___boxed" / 2;
 }
 /// `IO.FS.instReprMetadata`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instReprMetadata")]
 pub fn io_fs_inst_repr_metadata() -> lean_types::init::data::repr::Repr<lean_types::init::system::io::Metadata> {
     <lean_types::init::data::repr::Repr<lean_types::init::system::io::Metadata> as lean_types::init::data::repr::ReprApi<lean_types::init::system::io::Metadata>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_repr_metadata_closure()))
 }
 /// `IO.FS.instBEqSystemTime.beq`.
+#[lean_obj::lean_export("IO.FS.instBEqSystemTime.beq", boxed)]
 pub fn io_fs_inst_beq_system_time_beq(a: &lean_types::init::system::io::SystemTime,
         b: &lean_types::init::system::io::SystemTime) -> bool {
     BEq::beq(a, b)
@@ -74,20 +83,24 @@ lean_obj::import! {
     pap fn io_fs_inst_beq_system_time_closure() -> lean_obj::closure::Closure = "l_IO_FS_instBEqSystemTime_beq___boxed" / 2;
 }
 /// `IO.FS.instBEqSystemTime`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instBEqSystemTime")]
 pub fn io_fs_inst_beq_system_time() -> lean_types::init::prelude::BEq<lean_types::init::system::io::SystemTime> {
     <lean_types::init::prelude::BEq<lean_types::init::system::io::SystemTime> as lean_types::init::prelude::BEqApi<lean_types::init::system::io::SystemTime>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_beq_system_time_closure()))
 }
 /// `IO.FS.instInhabitedSystemTime.default`.
+#[lean_obj::lean_export("IO.FS.instInhabitedSystemTime.default")]
 pub fn io_fs_inst_inhabited_system_time_default() -> lean_types::init::system::io::SystemTime {
     <lean_types::init::system::io::SystemTime as Inhabited>::default_value()
 }
 /// `IO.FS.instInhabitedSystemTime`: its default (a one-field class is its field).
+#[lean_obj::lean_export("IO.FS.instInhabitedSystemTime")]
 pub fn io_fs_inst_inhabited_system_time() -> lean_types::init::prelude::Inhabited<lean_types::init::system::io::SystemTime> {
     <lean_types::init::prelude::Inhabited<lean_types::init::system::io::SystemTime> as lean_types::init::prelude::InhabitedApi<lean_types::init::system::io::SystemTime>>::mk(
         <lean_types::init::system::io::SystemTime as Inhabited>::default_value())
 }
 /// `IO.FS.instOrdSystemTime.ord`.
+#[lean_obj::lean_export("IO.FS.instOrdSystemTime.ord", boxed, ret_repr = u8)]
 pub fn io_fs_inst_ord_system_time_ord(a: &lean_types::init::system::io::SystemTime,
         b: &lean_types::init::system::io::SystemTime) -> lean_types::init::data::ord::basic::Ordering {
     lean_types::derive::lean_ordering(LeanOrd::ord(a, b))
@@ -97,11 +110,13 @@ lean_obj::import! {
     pap fn io_fs_inst_ord_system_time_closure() -> lean_obj::closure::Closure = "l_IO_FS_instOrdSystemTime_ord___boxed" / 2;
 }
 /// `IO.FS.instOrdSystemTime`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instOrdSystemTime")]
 pub fn io_fs_inst_ord_system_time() -> lean_types::init::data::ord::basic::Ord<lean_types::init::system::io::SystemTime> {
     <lean_types::init::data::ord::basic::Ord<lean_types::init::system::io::SystemTime> as lean_types::init::data::ord::basic::OrdApi<lean_types::init::system::io::SystemTime>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_ord_system_time_closure()))
 }
 /// `IO.FS.instReprSystemTime.repr`.
+#[lean_obj::lean_export("IO.FS.instReprSystemTime.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn io_fs_inst_repr_system_time_repr(x: &lean_types::init::system::io::SystemTime,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
@@ -111,19 +126,23 @@ lean_obj::import! {
     pap fn io_fs_inst_repr_system_time_closure() -> lean_obj::closure::Closure = "l_IO_FS_instReprSystemTime_repr___boxed" / 2;
 }
 /// `IO.FS.instReprSystemTime`: the closure over its one method.
+#[lean_obj::lean_export("IO.FS.instReprSystemTime")]
 pub fn io_fs_inst_repr_system_time() -> lean_types::init::data::repr::Repr<lean_types::init::system::io::SystemTime> {
     <lean_types::init::data::repr::Repr<lean_types::init::system::io::SystemTime> as lean_types::init::data::repr::ReprApi<lean_types::init::system::io::SystemTime>>::mk(
         lean_obj::Value::into_obj(io_fs_inst_repr_system_time_closure()))
 }
 /// `IO.instInhabitedTaskState.default`: a scalar constant.
+#[lean_obj::lean_export("IO.instInhabitedTaskState.default")]
 pub fn io_inst_inhabited_task_state_default() -> u8 {
     <lean_types::init::system::io::TaskState as Inhabited>::default_value() as u8
 }
 /// `IO.instInhabitedTaskState`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("IO.instInhabitedTaskState")]
 pub fn io_inst_inhabited_task_state() -> u8 {
     io_inst_inhabited_task_state_default()
 }
 /// `IO.instOrdTaskState.ord`.
+#[lean_obj::lean_export("IO.instOrdTaskState.ord", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
 pub fn io_inst_ord_task_state_ord(a: lean_types::init::system::io::TaskState,
         b: lean_types::init::system::io::TaskState) -> lean_types::init::data::ord::basic::Ordering {
     lean_types::derive::lean_ordering(LeanOrd::ord(&a, &b))
@@ -133,11 +152,13 @@ lean_obj::import! {
     pap fn io_inst_ord_task_state_closure() -> lean_obj::closure::Closure = "l_IO_instOrdTaskState_ord___boxed" / 2;
 }
 /// `IO.instOrdTaskState`: the closure over its one method.
+#[lean_obj::lean_export("IO.instOrdTaskState")]
 pub fn io_inst_ord_task_state() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::init::system::io::TaskState>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::init::system::io::TaskState>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::init::system::io::TaskState>>>::mk(
         lean_obj::Value::into_obj(io_inst_ord_task_state_closure()))
 }
 /// `IO.instReprTaskState.repr`.
+#[lean_obj::lean_export("IO.instReprTaskState.repr", boxed, repr(x0 = u8))]
 pub fn io_inst_repr_task_state_repr(x: lean_types::init::system::io::TaskState,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -147,41 +168,48 @@ lean_obj::import! {
     pap fn io_inst_repr_task_state_closure() -> lean_obj::closure::Closure = "l_IO_instReprTaskState_repr___boxed" / 2;
 }
 /// `IO.instReprTaskState`: the closure over its one method.
+#[lean_obj::lean_export("IO.instReprTaskState")]
 pub fn io_inst_repr_task_state() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::system::io::TaskState>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::system::io::TaskState>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::system::io::TaskState>>>::mk(
         lean_obj::Value::into_obj(io_inst_repr_task_state_closure()))
 }
 /// `IO.FS.instInhabitedStream.default._lam_1`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("IO.FS.instInhabitedStream.default._lam_1", world, boxed)]
 pub fn io_fs_inst_inhabited_stream_default_lam_1() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
     x_3
 }
 /// `IO.FS.instInhabitedStream.default._lam_0`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("IO.FS.instInhabitedStream.default._lam_0", world, boxed)]
 pub fn io_fs_inst_inhabited_stream_default_lam_0() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_2.clone()], 0).finish();
     x_3
 }
 /// `IO.FS.instInhabitedStream.default._lam_4`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("IO.FS.instInhabitedStream.default._lam_4", world, boxed)]
 pub fn io_fs_inst_inhabited_stream_default_lam_4(_x_1: usize) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
     x_4
 }
 /// `IO.FS.instInhabitedStream.default._lam_2`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("IO.FS.instInhabitedStream.default._lam_2", world, boxed)]
 pub fn io_fs_inst_inhabited_stream_default_lam_2(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
     x_4
 }
 /// `IO.FS.instInhabitedStream.default._lam_3`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("IO.FS.instInhabitedStream.default._lam_3", world, boxed)]
 pub fn io_fs_inst_inhabited_stream_default_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_IO_FS_INSTINHABITEDSTREAM_DEFAULT___LAM__0___CLOSED__1.get().clone();
     let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
     x_4
 }
 /// `IO.FS.instInhabitedStream.default._lam_5`: a derived default's closure (its IR, straight-line).
+#[lean_obj::lean_export("IO.FS.instInhabitedStream.default._lam_5", world, boxed)]
 pub fn io_fs_inst_inhabited_stream_default_lam_5(x_1: u8) -> u8 {
     x_1
 }

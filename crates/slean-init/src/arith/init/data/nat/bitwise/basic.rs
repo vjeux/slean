@@ -5,6 +5,7 @@
 use lean_obj::Nat;
 
 /// `Nat.testBit m n`: `1 &&& (m >>> n) != 0`.
+#[lean_obj::lean_export("Nat.testBit", boxed)]
 pub fn test_bit(m: &Nat, n: &Nat) -> bool {
     crate::arith::num::test_bit(m, n)
 }

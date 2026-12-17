@@ -5,11 +5,13 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, PosRawApi};
 
 /// `String.Pos.Internal.subImpl p q` (`lean_string_pos_sub`): the truncated difference.
+#[lean_obj::lean_export("String.Pos.Internal.subImpl", symbol = "lean_string_pos_sub")]
 pub fn string_pos_sub_impl(p: PosRaw, q: PosRaw) -> PosRaw {
     PosRaw::mk(p.byte_idx().sub(q.byte_idx()))
 }
 
 /// `String.Pos.Raw.Internal.minImpl p q` (`lean_string_pos_min`).
+#[lean_obj::lean_export("String.Pos.Raw.Internal.minImpl", symbol = "lean_string_pos_min")]
 pub fn string_pos_min_impl(p: PosRaw, q: PosRaw) -> PosRaw {
     if p.byte_idx() <= q.byte_idx() { p } else { q }
 }
@@ -34,36 +36,43 @@ fn byte_size(s: &Obj) -> Nat {
 }
 
 /// `String.instHAddCharRaw`'s `c + p` (`_lam_0`): `⟨c.utf8Size + p.byteIdx⟩`.
+#[lean_obj::lean_export("String.instHAddCharRaw._lam_0", boxed)]
 pub fn inst_hadd_char_raw_lam(c: u32, p: &Obj) -> Obj {
     utf8_size(c).add(Nat::cast_ref(p)).into_obj()
 }
 
 /// `String.instHAddRawChar`'s `p + c` (`_lam_0`): `⟨p.byteIdx + c.utf8Size⟩`.
+#[lean_obj::lean_export("String.instHAddRawChar._lam_0", boxed)]
 pub fn inst_hadd_raw_char_lam(p: &Obj, c: u32) -> Obj {
     Nat::cast_ref(p).add(&utf8_size(c)).into_obj()
 }
 
 /// `String.instHSubRawChar`'s `p - c` (`_lam_0`): `⟨p.byteIdx - c.utf8Size⟩`.
+#[lean_obj::lean_export("String.instHSubRawChar._lam_0", boxed)]
 pub fn inst_hsub_raw_char_lam(p: &Obj, c: u32) -> Obj {
     Nat::cast_ref(p).sub(&utf8_size(c)).into_obj()
 }
 
 /// `String.instHAddRaw`'s `s + p` (`_lam_0`): `⟨s.utf8ByteSize + p.byteIdx⟩`.
+#[lean_obj::lean_export("String.instHAddRaw._lam_0", boxed)]
 pub fn inst_hadd_string_raw_lam(s: &Obj, p: &Obj) -> Obj {
     byte_size(s).add(Nat::cast_ref(p)).into_obj()
 }
 
 /// `String.instHAddRaw_1`'s `p + s` (`_lam_0`): `⟨p.byteIdx + s.utf8ByteSize⟩`.
+#[lean_obj::lean_export("String.instHAddRaw_1._lam_0", boxed)]
 pub fn inst_hadd_raw_string_lam(p: &Obj, s: &Obj) -> Obj {
     Nat::cast_ref(p).add(&byte_size(s)).into_obj()
 }
 
 /// `String.instHSubRaw`'s `p - s` (`_lam_0`): `⟨p.byteIdx - s.utf8ByteSize⟩`.
+#[lean_obj::lean_export("String.instHSubRaw._lam_0", boxed)]
 pub fn inst_hsub_raw_string_lam(p: &Obj, s: &Obj) -> Obj {
     Nat::cast_ref(p).sub(&byte_size(s)).into_obj()
 }
 
 /// `String.instDecidableLeRaw p q`: `p.byteIdx ≤ q.byteIdx`.
+#[lean_obj::lean_export("String.instDecidableLeRaw", boxed)]
 pub fn inst_decidable_le_raw(
     p: &lean_types::init::prelude::PosRaw,
     q: &lean_types::init::prelude::PosRaw,
@@ -73,6 +82,7 @@ pub fn inst_decidable_le_raw(
 }
 
 /// `String.instDecidableLtRaw p q`: `p.byteIdx < q.byteIdx`.
+#[lean_obj::lean_export("String.instDecidableLtRaw", boxed)]
 pub fn inst_decidable_lt_raw(
     p: &lean_types::init::prelude::PosRaw,
     q: &lean_types::init::prelude::PosRaw,

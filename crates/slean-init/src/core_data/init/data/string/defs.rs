@@ -6,6 +6,7 @@ use lean_types::init::data::string::defs::{Slice, SliceApi, StringPos};
 use lean_types::{List, ListApi};
 
 /// `String.toSlice s`: the slice of the whole string, `0` to its UTF-8 size.
+#[lean_obj::lean_export("String.toSlice")]
 pub fn string_to_slice(s: LString) -> Slice {
     let end = Nat::small(s.as_bytes().len());
     Slice::mk(
@@ -16,6 +17,7 @@ pub fn string_to_slice(s: LString) -> Slice {
 }
 
 /// `String.Internal.pushnImpl s c n` (`lean_string_pushn`): `c` pushed `n` times.
+#[lean_obj::lean_export("String.Internal.pushnImpl", symbol = "lean_string_pushn", boxed)]
 pub fn string_pushn_impl(s: LString, c: char, n: Nat) -> LString {
     let n = n.to_u64().unwrap_or(0) as usize;
     let mut t = s.as_str().to_string();
@@ -24,6 +26,7 @@ pub fn string_pushn_impl(s: LString, c: char, n: Nat) -> LString {
 }
 
 /// `String.Internal.isEmptyImpl s` (`lean_string_isempty`).
+#[lean_obj::lean_export("String.Internal.isEmptyImpl", symbol = "lean_string_isempty", boxed)]
 pub fn string_is_empty_impl(s: LString) -> bool {
     s.as_bytes().is_empty()
 }
@@ -41,22 +44,26 @@ fn slice_size(s: &lean_obj::Obj) -> Nat {
 }
 
 /// `String.instHAddRawSlice`'s `p + s` (`_lam_0`): `⟨p.byteIdx + s.utf8ByteSize⟩`.
+#[lean_obj::lean_export("String.instHAddRawSlice._lam_0", boxed)]
 pub fn inst_hadd_raw_slice_lam(p: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj::Obj {
     Nat::cast_ref(p).add(&slice_size(s)).into_obj()
 }
 
 /// `String.instHAddSliceRaw`'s `s + p` (`_lam_0`): `⟨s.utf8ByteSize + p.byteIdx⟩`.
+#[lean_obj::lean_export("String.instHAddSliceRaw._lam_0", boxed)]
 pub fn inst_hadd_slice_raw_lam(s: &lean_obj::Obj, p: &lean_obj::Obj) -> lean_obj::Obj {
     slice_size(s).add(Nat::cast_ref(p)).into_obj()
 }
 
 /// `String.instHSubRawSlice`'s `p - s` (`_lam_0`): `⟨p.byteIdx - s.utf8ByteSize⟩`.
+#[lean_obj::lean_export("String.instHSubRawSlice._lam_0", boxed)]
 pub fn inst_hsub_raw_slice_lam(p: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj::Obj {
     Nat::cast_ref(p).sub(&slice_size(s)).into_obj()
 }
 
 /// `String.Internal.intercalateImpl s l` (`lean_string_intercalate`, `String.intercalate`): the
 /// strings of `l` with `s` between each two of them (`""` for no strings).
+#[lean_obj::lean_export("String.Internal.intercalateImpl", symbol = "lean_string_intercalate")]
 pub fn string_intercalate_impl(s: LString, l: List<LString>) -> LString {
     let mut out = String::new();
     for (i, a) in l.iter().enumerate() {

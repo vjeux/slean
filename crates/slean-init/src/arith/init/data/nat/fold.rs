@@ -7,6 +7,7 @@ use lean_obj::{Nat, Obj, Value};
 
 /// `Nat.foldTR.loop n f j a` (private): `f (n - j) _ (… )` from `j` down to 1
 /// (`| 0, h, a => a | succ m, h, a => loop m _ (f (n - succ m) _ a)`), the proofs erased.
+#[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.foldTR.loop", erased = [0, 4], boxed, red_arg(x1 borrowed, x2, x3, x5), red_arg_boxed)]
 pub fn fold_tr_loop(n: &Nat, f: Obj, j: Nat, a: Obj) -> Obj {
     let f = Closure::from_obj(f);
     let mut j = j;

@@ -39,6 +39,7 @@ fn parts(x: &Dyadic) -> Option<(Int, Int)> {
 }
 
 /// `Dyadic.ofIntWithPrec i prec`: `i * 2^(-prec)`, `i`'s trailing zeros moved into the precision.
+#[lean_obj::lean_export("Dyadic.ofIntWithPrec", boxed)]
 pub fn dyadic_of_int_with_prec(i: Int, prec: &Int) -> Dyadic {
     if i == Int::from_i64(0) {
         return Dyadic::zero();
@@ -49,12 +50,14 @@ pub fn dyadic_of_int_with_prec(i: Int, prec: &Int) -> Dyadic {
 }
 
 /// `Dyadic.ofInt i`: `ofIntWithPrec i 0`.
+#[lean_obj::lean_export("Dyadic.ofInt")]
 pub fn dyadic_of_int(i: Int) -> Dyadic {
     dyadic_of_int_with_prec(i, &Int::from_i64(0))
 }
 
 /// `Dyadic.add x y`: at equal precisions `ofIntWithPrec (n₁ + n₂) k₁`, else the numerator of the
 /// coarser one shifted to the finer precision.
+#[lean_obj::lean_export("Dyadic.add")]
 pub fn dyadic_add(x: Dyadic, y: Dyadic) -> Dyadic {
     let (Some((n1, k1)), Some((n2, k2))) = (parts(&x), parts(&y)) else {
         return if parts(&x).is_none() { y } else { x };
@@ -71,6 +74,7 @@ pub fn dyadic_add(x: Dyadic, y: Dyadic) -> Dyadic {
 }
 
 /// `Dyadic.mul x y`: `ofOdd (n₁ * n₂) (k₁ + k₂)`.
+#[lean_obj::lean_export("Dyadic.mul", boxed)]
 pub fn dyadic_mul(x: &Dyadic, y: Dyadic) -> Dyadic {
     match (parts(x), parts(&y)) {
         (Some((n1, k1)), Some((n2, k2))) => of_odd(n1.mul(&n2), k1.add(&k2)),
@@ -79,6 +83,7 @@ pub fn dyadic_mul(x: &Dyadic, y: Dyadic) -> Dyadic {
 }
 
 /// `Dyadic.pow x i`: `zero ^ i` is `1` for `i = 0` and `0` otherwise; `ofOdd (n ^ i) (k * i)`.
+#[lean_obj::lean_export("Dyadic.pow")]
 pub fn dyadic_pow(x: Dyadic, i: Nat) -> Dyadic {
     match parts(&x) {
         None => {
@@ -104,6 +109,7 @@ pub fn dyadic_pow(x: Dyadic, i: Nat) -> Dyadic {
 }
 
 /// `Dyadic.neg x`: `ofOdd (-n) k`.
+#[lean_obj::lean_export("Dyadic.neg")]
 pub fn dyadic_neg(x: Dyadic) -> Dyadic {
     match parts(&x) {
         None => x,
@@ -112,11 +118,13 @@ pub fn dyadic_neg(x: Dyadic) -> Dyadic {
 }
 
 /// `Dyadic.sub x y`: `x + (- y)`.
+#[lean_obj::lean_export("Dyadic.sub")]
 pub fn dyadic_sub(x: Dyadic, y: Dyadic) -> Dyadic {
     dyadic_add(x, dyadic_neg(y))
 }
 
 /// `Dyadic.shiftLeft x i`: `ofOdd n (k - i)`.
+#[lean_obj::lean_export("Dyadic.shiftLeft", boxed)]
 pub fn dyadic_shift_left(x: Dyadic, i: &Int) -> Dyadic {
     match parts(&x) {
         None => x,
@@ -125,6 +133,7 @@ pub fn dyadic_shift_left(x: Dyadic, i: &Int) -> Dyadic {
 }
 
 /// `Dyadic.shiftRight x i`: `ofOdd n (k + i)`.
+#[lean_obj::lean_export("Dyadic.shiftRight", boxed)]
 pub fn dyadic_shift_right(x: Dyadic, i: &Int) -> Dyadic {
     match parts(&x) {
         None => x,
@@ -133,16 +142,19 @@ pub fn dyadic_shift_right(x: Dyadic, i: &Int) -> Dyadic {
 }
 
 /// `instance : NatCast Dyadic := ⟨fun x => ofInt x⟩` (`_lam_0`).
+#[lean_obj::lean_export("Dyadic.instNatCast._lam_0")]
 pub fn dyadic_nat_cast_lam(x: Obj) -> Obj {
     dyadic_of_int(Int::of_nat(&Nat::from_obj(x))).into_obj()
 }
 
 /// `instance : HShiftLeft Dyadic Nat Dyadic := ⟨fun x y => x <<< (y : Int)⟩` (`_lam_0`).
+#[lean_obj::lean_export("Dyadic.instHShiftLeftNat._lam_0")]
 pub fn dyadic_shift_left_nat_lam(x: Obj, y: Obj) -> Obj {
     dyadic_shift_left(Dyadic::from_obj(x), &Int::of_nat(&Nat::from_obj(y))).into_obj()
 }
 
 /// `instance : HShiftRight Dyadic Nat Dyadic := ⟨fun x y => x >>> (y : Int)⟩` (`_lam_0`).
+#[lean_obj::lean_export("Dyadic.instHShiftRightNat._lam_0")]
 pub fn dyadic_shift_right_nat_lam(x: Obj, y: Obj) -> Obj {
     dyadic_shift_right(Dyadic::from_obj(x), &Int::of_nat(&Nat::from_obj(y))).into_obj()
 }

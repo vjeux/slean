@@ -9,18 +9,22 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `instInhabitedBool.default`: a scalar constant.
+#[lean_obj::lean_export("instInhabitedBool.default")]
 pub fn inst_inhabited_bool_default() -> u8 {
     <lean_types::init::prelude::Bool as Inhabited>::default_value() as u8
 }
 /// `instInhabitedBool`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("instInhabitedBool")]
 pub fn inst_inhabited_bool() -> u8 {
     inst_inhabited_bool_default()
 }
 /// `Lean.Macro.instInhabitedState.default`.
+#[lean_obj::lean_export("Lean.Macro.instInhabitedState.default")]
 pub fn lean_macro_inst_inhabited_state_default() -> lean_types::init::prelude::State {
     <lean_types::init::prelude::State as Inhabited>::default_value()
 }
 /// `Lean.Macro.instInhabitedState`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Macro.instInhabitedState")]
 pub fn lean_macro_inst_inhabited_state() -> lean_types::init::prelude::Inhabited<lean_types::init::prelude::State> {
     <lean_types::init::prelude::Inhabited<lean_types::init::prelude::State> as lean_types::init::prelude::InhabitedApi<lean_types::init::prelude::State>>::mk(
         <lean_types::init::prelude::State as Inhabited>::default_value())

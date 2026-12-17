@@ -9,14 +9,17 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Time.Year.instInhabitedEra.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.Year.instInhabitedEra.default")]
 pub fn std_time_year_inst_inhabited_era_default() -> u8 {
     <lean_types::lean_std::time::date::unit::year::Era as Inhabited>::default_value() as u8
 }
 /// `Std.Time.Year.instInhabitedEra`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.Year.instInhabitedEra")]
 pub fn std_time_year_inst_inhabited_era() -> u8 {
     std_time_year_inst_inhabited_era_default()
 }
 /// `Std.Time.Year.instReprEra.repr`.
+#[lean_obj::lean_export("Std.Time.Year.instReprEra.repr", boxed, repr(x0 = u8))]
 pub fn std_time_year_inst_repr_era_repr(x: lean_types::lean_std::time::date::unit::year::Era,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -26,6 +29,7 @@ lean_obj::import! {
     pap fn std_time_year_inst_repr_era_closure() -> lean_obj::closure::Closure = "l_Std_Time_Year_instReprEra_repr___boxed" / 2;
 }
 /// `Std.Time.Year.instReprEra`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.Year.instReprEra")]
 pub fn std_time_year_inst_repr_era() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::date::unit::year::Era>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::date::unit::year::Era>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::date::unit::year::Era>>>::mk(
         lean_obj::Value::into_obj(std_time_year_inst_repr_era_closure()))

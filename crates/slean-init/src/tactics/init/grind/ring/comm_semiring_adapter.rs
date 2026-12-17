@@ -9,6 +9,7 @@ use lean_types::init::grind::ring::comm_solver::{
 };
 
 /// `Expr.toPolyS_nc e`: the non-commutative semiring normalization.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPolyS_nc")]
 pub fn to_poly_s_nc(e: Expr) -> Poly {
     go(&e)
 }

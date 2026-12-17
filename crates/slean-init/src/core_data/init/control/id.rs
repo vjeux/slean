@@ -20,52 +20,62 @@ fn erased() -> Obj {
 }
 
 /// `Id.instMonad`'s `map f x := f x` (its `_lam_0`).
+#[lean_obj::lean_export("Id.instMonad._lam_0", erased = [0, 1])]
 pub fn inst_monad_lam_0(f: Obj, x: Obj) -> Obj {
     Closure::from_obj(f).apply1(x)
 }
 
 /// `Id.instMonad`'s `mapConst a _ := a` (its `_lam_1`).
+#[lean_obj::lean_export("Id.instMonad._lam_1", erased = [0, 1], boxed)]
 pub fn inst_monad_lam_1(a: &Obj, _x: &Obj) -> Obj {
     a.clone()
 }
 
 /// `Id.instMonad`'s `pure a := a` (its `_lam_2`).
+#[lean_obj::lean_export("Id.instMonad._lam_2", erased = [0], boxed)]
 pub fn inst_monad_lam_2(a: &Obj) -> Obj {
     a.clone()
 }
 
 /// `Id.instMonad`'s `seq f x := f (x ())` (its `_lam_3`).
+#[lean_obj::lean_export("Id.instMonad._lam_3", erased = [0, 1])]
 pub fn inst_monad_lam_3(f: Obj, x: Obj) -> Obj {
     let v = Closure::from_obj(x).apply1(unit());
     Closure::from_obj(f).apply1(v)
 }
 
 /// `Id.instMonad`'s `seqLeft a _ := a` (its `_lam_4`).
+#[lean_obj::lean_export("Id.instMonad._lam_4", erased = [0, 1], boxed)]
 pub fn inst_monad_lam_4(a: &Obj, _x: &Obj) -> Obj {
     a.clone()
 }
 
 /// `Id.instMonad`'s `seqRight _ b := b ()` (its `_lam_5`).
+#[lean_obj::lean_export("Id.instMonad._lam_5", erased = [0, 1], boxed)]
 pub fn inst_monad_lam_5(_a: &Obj, b: Obj) -> Obj {
     Closure::from_obj(b).apply1(unit())
 }
 
 /// `Id.instMonad`'s `bind x f := f x` (its `_lam_6`).
+#[lean_obj::lean_export("Id.instMonad._lam_6", erased = [0, 1])]
 pub fn inst_monad_lam_6(x: Obj, f: Obj) -> Obj {
     Closure::from_obj(f).apply1(x)
 }
 
 /// `Id.instOfNat [OfNat α n] : OfNat (Id α) n`: the given instance.
+#[lean_obj::lean_export("Id.instOfNat", erased = [0], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn inst_of_nat(_n: &Nat, inst: &OfNat<Obj>) -> OfNat<Obj> {
     inst.clone()
 }
 
 /// `Id.instOfNat._aux_1`, the compiler's copy of the instance's value.
+#[lean_obj::lean_export("Id.instOfNat._aux_1", erased = [0], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn inst_of_nat_aux_1(_n: &Nat, inst: &OfNat<Obj>) -> OfNat<Obj> {
     inst.clone()
 }
 
 /// `Id.run x := x` (Id.lean:63).
+#[lean_obj::lean_export("Id.run", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn run(x: &Obj) -> Obj {
     x.clone()
 }
@@ -79,17 +89,20 @@ lean_obj::import! {
 
 /// `Id.instMonadLiftTOfPure [Pure m] : MonadLiftT Id m`: `monadLift x := pure x`, a closure over
 /// the `Pure` instance (a single-field structure: its `pure`).
+#[lean_obj::lean_export("Id.instMonadLiftTOfPure", erased = [0], red_arg(x1))]
 pub fn inst_monad_lift_t_of_pure(pure: Pure<Obj>) -> MonadLiftT<Obj, Obj> {
     MonadLiftT::from_obj(p_inst_monad_lift_t_of_pure_lam_0().apply1(pure.into_obj()))
 }
 
 /// `Id.instMonadLiftTOfPure`'s `monadLift x := pure x` (its `_redArg._lam_0`).
+#[lean_obj::lean_export("Id.instMonadLiftTOfPure._redArg._lam_0", erased = [1])]
 pub fn inst_monad_lift_t_of_pure_lam_0(pure: Obj, x: Obj) -> Obj {
     Closure::from_obj(pure).apply2(erased(), x)
 }
 
 /// `ForIn.toArray xs`: `ForIn.forIn xs #[] (fun a acc => pure (.yield (acc.push a))) |> Id.run`
 /// (Id.lean:85), the `ForIn Id` instance being its `forIn`.
+#[lean_obj::lean_export("ForIn.toArray", erased = [0, 1], red_arg(x2, x3))]
 pub fn for_in_to_array(for_in: ForIn<Obj, Obj>, xs: Obj) -> LArray<Obj> {
     let init = LArray::<Obj>::with_capacity(0);
     let step = p_for_in_to_array_lam_0();
@@ -102,11 +115,13 @@ pub fn for_in_to_array(for_in: ForIn<Obj, Obj>, xs: Obj) -> LArray<Obj> {
 }
 
 /// `ForIn.toArray`'s step `fun a acc => pure (.yield (acc.push a))` (its `_redArg._lam_0`).
+#[lean_obj::lean_export("ForIn.toArray._redArg._lam_0")]
 pub fn for_in_to_array_lam_0(a: Obj, acc: Obj) -> Obj {
     ForInStep::<LArray<Obj>>::r#yield(LArray::<Obj>::from_obj(acc).push(a)).into_obj()
 }
 
 /// `ForIn.toList xs := ForIn.toArray xs |>.toList` (Id.lean:89).
+#[lean_obj::lean_export("ForIn.toList", erased = [0, 1], red_arg(x2, x3))]
 pub fn for_in_to_list(for_in: ForIn<Obj, Obj>, xs: Obj) -> List<Obj> {
     let a = for_in_to_array(for_in, xs);
     List::from_vec(a.iter().cloned().collect())

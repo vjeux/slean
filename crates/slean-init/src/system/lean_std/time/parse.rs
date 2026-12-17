@@ -659,12 +659,14 @@ fn run_lean(p: &Obj, it: &It) -> R<Obj> {
 }
 
 /// `parseNum size` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum", boxed)]
 pub fn parse_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
     let r = parse_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
 /// `parseNum`'s digit parser (`satisfy Char.isDigit`, `parseNum._lam_0`).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum._lam_0")]
 pub fn parse_num_digit(it: Obj) -> Obj {
     let it = It::from_obj(it);
     let r = digit(it.fst().as_str(), offset(&it));
@@ -672,12 +674,14 @@ pub fn parse_num_digit(it: Obj) -> Obj {
 }
 
 /// `parseFlexibleNum size` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum", boxed)]
 pub fn parse_flexible_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
     let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
 /// `parseNatToBounded p` into `lo … hi` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNatToBounded")]
 pub fn parse_nat_to_bounded(lo: Nat, hi: Nat, p: Obj, it: It) -> ParseResult<Obj, It> {
     let r = run_lean(&p, &it).map(|(j, v)| (j, Nat::from_obj(v)));
     let (lo, hi) = (
@@ -688,6 +692,7 @@ pub fn parse_nat_to_bounded(lo: Nat, hi: Nat, p: Obj, it: It) -> ParseResult<Obj
 }
 
 /// `parseSigned p` (private).
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseSigned")]
 pub fn parse_signed(p: Obj, it: It) -> ParseResult<Int, It> {
     let s = it.fst().as_str();
     let r = parse_signed_r(s, offset(&it), |_, i| {
@@ -697,6 +702,7 @@ pub fn parse_signed(p: Obj, it: It) -> ParseResult<Int, It> {
 }
 
 /// `exactlyChars.go p size acc count` (private): `p` until `size` characters are read.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.exactlyChars.go", boxed)]
 pub fn exactly_chars_go(
     p: Obj,
     size: &Nat,
@@ -720,6 +726,7 @@ pub fn exactly_chars_go(
 }
 
 /// `parseWith config modifier` (private), run on `it`.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseWith")]
 pub fn parse_with(config_obj: FormatConfig, modifier: Modifier, it: It) -> ParseResult<Obj, It> {
     let cfg = config(config_obj.as_obj());
     let r = parse_with_r(&cfg, modifier.as_obj(), it.fst().as_str(), offset(&it));
@@ -728,6 +735,7 @@ pub fn parse_with(config_obj: FormatConfig, modifier: Modifier, it: It) -> Parse
 
 /// `builderParser.go format func` (private, for the builder `func`): each modifier parsed and
 /// given to `func`, each literal skipped, then `func`'s date and the end of the input.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.builderParser.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn builder_parser_go(
     config_obj: FormatConfig,
     format: List<FormatPart>,
@@ -770,6 +778,7 @@ pub fn builder_parser_go(
 }
 
 /// `GenericFormat.parseBuilder`'s parser (`parseBuilder._redArg._lam_0`): `builderParser.go`.
+#[lean_obj::lean_export("Std.Time.GenericFormat.parseBuilder._redArg._lam_0")]
 pub fn parse_builder_lam(config_obj: Obj, format: Obj, func: Obj, it: Obj) -> Obj {
     let (c, f) = (FormatConfig::from_obj(config_obj), List::from_obj(format));
     builder_parser_go(c, f, func, It::from_obj(it)).into_obj()
@@ -777,6 +786,7 @@ pub fn parse_builder_lam(config_obj: Obj, format: Obj, func: Obj, it: Obj) -> Ob
 
 /// `Std.Time.GenericFormat.parseBuilder format builder input`: the builder's date, or
 /// `offset N: <error>`.
+#[lean_obj::lean_export("Std.Time.GenericFormat.parseBuilder", erased = [1], boxed, red_arg(x2, x3, x4))]
 pub fn parse_builder(
     _aw: &Awareness,
     format: GenericFormat,

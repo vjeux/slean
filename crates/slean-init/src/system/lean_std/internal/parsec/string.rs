@@ -29,6 +29,10 @@ pub(crate) fn error_text(e: &Error) -> String {
 
 /// `skipWs it` (private): the position past the tabs, line feeds, carriage returns and spaces at
 /// `it`; `it` itself when there are none.
+#[lean_obj::lean_export(
+    "_private.Std.Internal.Parsec.String.0.Std.Internal.Parsec.String.skipWs",
+    boxed
+)]
 pub fn skip_ws(s: &LString, it: StringPos) -> StringPos {
     let bytes = s.as_str().as_bytes();
     let start = offset(it.as_obj());
@@ -41,6 +45,7 @@ pub fn skip_ws(s: &LString, it: StringPos) -> StringPos {
 
 /// `Std.Internal.Parsec.String.Parser.run p s`: `p` from the start of `s`; its value, or
 /// `offset N: <error>` with the byte offset where it failed.
+#[lean_obj::lean_export("Std.Internal.Parsec.String.Parser.run", erased = [0], red_arg(x1, x2))]
 pub fn parser_run(p: Obj, s: LString) -> Except<LString, Obj> {
     let it = Sigma::<LString, StringPos>::mk(s, position(0));
     let r = ParseResult::<Obj, Obj>::from_obj(Closure::cast_ref(&p).apply1(it.into_obj()));
@@ -56,6 +61,7 @@ pub fn parser_run(p: Obj, s: LString) -> Except<LString, Obj> {
 
 /// `Std.Internal.Parsec.String.pstring s`: `s` when the input continues with it (the position
 /// moved past it), else `expected: <s>` where the input stands.
+#[lean_obj::lean_export("Std.Internal.Parsec.String.pstring")]
 pub fn pstring(
     s: LString,
     it: Sigma<LString, StringPos>,
@@ -93,12 +99,17 @@ fn with_position(s: &LString, p: usize) -> Obj {
 }
 
 /// `pos it := it.2.offset`.
+#[lean_obj::lean_export(
+    "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_0",
+    boxed
+)]
 pub fn inst_input_sigma_string_pos_char_raw_lam_0(it: &Obj) -> Obj {
     it.ctor().expect("a Sigma String.Pos").field(1).clone()
 }
 
 /// `next it := ⟨it.1, it.2.next!⟩`: past the character; at the end, `Slice.Pos.next!`'s panic and
 /// the default position (the start).
+#[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_1")]
 pub fn inst_input_sigma_string_pos_char_raw_lam_1(it: Obj) -> Obj {
     let (s, i) = iterator(&it);
     match char_at(s, i) {
@@ -118,6 +129,10 @@ pub fn inst_input_sigma_string_pos_char_raw_lam_1(it: Obj) -> Obj {
 
 /// `curr it := it.2.get!`: the character; at the end, `Slice.Pos.get!`'s panic and `default`
 /// (`'A'`).
+#[lean_obj::lean_export(
+    "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_2",
+    boxed
+)]
 pub fn inst_input_sigma_string_pos_char_raw_lam_2(it: &Obj) -> u32 {
     let (s, i) = iterator(it);
     match char_at(s, i) {
@@ -136,12 +151,17 @@ pub fn inst_input_sigma_string_pos_char_raw_lam_2(it: &Obj) -> u32 {
 }
 
 /// `hasNext it := ¬it.2.IsAtEnd`: the position is before the end.
+#[lean_obj::lean_export(
+    "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_3",
+    boxed
+)]
 pub fn inst_input_sigma_string_pos_char_raw_lam_3(it: &Obj) -> u8 {
     let (s, i) = iterator(it);
     u8::from(i < s.as_str().len())
 }
 
 /// `next' it h := ⟨it.1, it.2.next h⟩`: past the character (not at the end, by `h`).
+#[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_4", erased = [1])]
 pub fn inst_input_sigma_string_pos_char_raw_lam_4(it: Obj) -> Obj {
     let (s, i) = iterator(&it);
     let len = char_at(s, i).map_or(0, char::len_utf8);
@@ -149,6 +169,7 @@ pub fn inst_input_sigma_string_pos_char_raw_lam_4(it: Obj) -> Obj {
 }
 
 /// `curr' it h := it.2.get h`: the character (not at the end, by `h`).
+#[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw._lam_5", erased = [1], boxed)]
 pub fn inst_input_sigma_string_pos_char_raw_lam_5(it: &Obj) -> u32 {
     let (s, i) = iterator(it);
     char_at(s, i).map_or(65, u32::from)

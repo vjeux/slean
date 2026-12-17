@@ -25,6 +25,7 @@ fn is_id_rest_ascii(c: u8) -> bool {
 }
 
 /// `Lean.isIdRest`.
+#[lean_obj::lean_export("Lean.isIdRest", boxed)]
 pub fn is_id_rest(c: char) -> bool {
     c.is_ascii_alphanumeric()
         || matches!(c, '_' | '\'' | '!' | '?')
@@ -50,6 +51,7 @@ fn escape(s: &str) -> LString {
 
 /// `Lean.Name.escapePart s force`: `s` as a round-trippable name component: unchanged when it is
 /// an identifier (unless `force`), else between `«»`, or `none` when it contains `»`.
+#[lean_obj::lean_export("Lean.Name.escapePart", boxed)]
 pub fn escape_part(s: LString, force: bool) -> LOption<LString> {
     LOption::from_option(escape_part_opt(s, force))
 }
@@ -143,6 +145,7 @@ pub fn to_string_with_token_fn(
 }
 
 /// `Lean.Name.toStringWithToken n escape isToken`.
+#[lean_obj::lean_export("Lean.Name.toStringWithToken", boxed)]
 pub fn name_to_string_with_token(n: Name, esc: bool, is_token: lean_obj::Obj) -> LString {
     let f = Closure::cast_ref(&is_token);
     to_string_with_token_fn(&n, esc, &mut |s| {
@@ -151,6 +154,7 @@ pub fn name_to_string_with_token(n: Name, esc: bool, is_token: lean_obj::Obj) ->
 }
 
 /// `Lean.Name.toString n escape`.
+#[lean_obj::lean_export("Lean.Name.toString", boxed)]
 pub fn name_to_string(n: Name, esc: bool) -> LString {
     to_string_with_token_fn(&n, esc, &mut |_| false)
 }
@@ -158,6 +162,10 @@ pub fn name_to_string(n: Name, esc: bool) -> LString {
 /// `Name.toStringWithSep sep escape n` specialized for `Name.toString`'s `toStringWithToken`
 /// (`toStringWithSep._at_.toStringWithToken._at_.toString.spec_0.spec_0`, untyped as
 /// compiler-made functions are): no name part is a token.
+#[lean_obj::lean_export(
+    "Lean.Name.toStringWithSep._at_.Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0.spec_0",
+    boxed
+)]
 pub fn to_string_with_sep_no_tokens(
     sep: &lean_obj::Obj,
     escape: u8,
@@ -171,6 +179,7 @@ pub fn to_string_with_sep_no_tokens(
 }
 
 /// `Lean.Name.toStringWithSep sep escape n isToken`.
+#[lean_obj::lean_export("Lean.Name.toStringWithSep", boxed)]
 pub fn name_to_string_with_sep(
     sep: &LString,
     escape: bool,
@@ -185,6 +194,10 @@ pub fn name_to_string_with_sep(
 
 /// `needsNoEscapeAsciiRest s i` (private): every byte of `s` from `i` on is an ASCII identifier
 /// byte (`isIdRestAscii`).
+#[lean_obj::lean_export(
+    "_private.Init.Data.ToString.Name.0.Lean.Name.needsNoEscapeAsciiRest",
+    boxed
+)]
 pub fn name_needs_no_escape_ascii_rest(s: &LString, i: Nat) -> bool {
     let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
     s.as_bytes()
@@ -194,6 +207,10 @@ pub fn name_needs_no_escape_ascii_rest(s: &LString, i: Nat) -> bool {
 
 /// `toStringWithSep.maybeEscape escape s force` (local): `s` escaped when `escape` (as
 /// `escapePart s force`, unchanged when that fails).
+#[lean_obj::lean_export(
+    "_private.Init.Data.ToString.Name.0.Lean.Name.toStringWithSep.maybeEscape",
+    boxed
+)]
 pub fn name_maybe_escape(escape: bool, s: LString, force: bool) -> LString {
     if !escape {
         return s;
@@ -202,17 +219,23 @@ pub fn name_maybe_escape(escape: bool, s: LString, force: bool) -> LString {
 }
 
 /// `toStringWithToken.maybePseudoSyntax n` (local).
+#[lean_obj::lean_export(
+    "_private.Init.Data.ToString.Name.0.Lean.Name.toStringWithToken.maybePseudoSyntax",
+    boxed
+)]
 pub fn name_maybe_pseudo_syntax(n: &Name) -> bool {
     maybe_pseudo_syntax(n)
 }
 
 /// `Name.toStringWithToken` specialized for `Name.toString` (`_at_.toString.spec_0 n escape`,
 /// untyped): no component is a token.
+#[lean_obj::lean_export("Lean.Name.toStringWithToken._at_.Lean.Name.toString.spec_0", boxed)]
 pub fn name_to_string_with_token_no_tokens(n: lean_obj::Obj, escape: u8) -> lean_obj::Obj {
     name_to_string(Name::from_obj(n), escape != 0).into_obj()
 }
 
 /// `Lean.Name.instToString`'s `toString n` (`_lam_0`): `n.toString` (escaped).
+#[lean_obj::lean_export("Lean.Name.instToString._lam_0")]
 pub fn name_inst_to_string_lam(n: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value as _;
     name_to_string(Name::from_obj(n), true).into_obj()

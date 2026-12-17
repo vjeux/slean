@@ -9,11 +9,13 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Omega.instDecidableEqLinearCombo.decEq`.
+#[lean_obj::lean_export("Lean.Omega.instDecidableEqLinearCombo.decEq", boxed)]
 pub fn lean_omega_inst_decidable_eq_linear_combo_dec_eq(a: lean_types::init::omega::linear_combo::LinearCombo,
         b: lean_types::init::omega::linear_combo::LinearCombo) -> bool {
     DecEq::dec_eq(&a, &b)
 }
 /// `Lean.Omega.instReprLinearCombo.repr`.
+#[lean_obj::lean_export("Lean.Omega.instReprLinearCombo.repr", boxed, red_arg(x0))]
 pub fn lean_omega_inst_repr_linear_combo_repr(x: lean_types::init::omega::linear_combo::LinearCombo,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -23,6 +25,7 @@ lean_obj::import! {
     pap fn lean_omega_inst_repr_linear_combo_closure() -> lean_obj::closure::Closure = "l_Lean_Omega_instReprLinearCombo_repr___boxed" / 2;
 }
 /// `Lean.Omega.instReprLinearCombo`: the closure over its one method.
+#[lean_obj::lean_export("Lean.Omega.instReprLinearCombo")]
 pub fn lean_omega_inst_repr_linear_combo() -> lean_types::init::data::repr::Repr<lean_types::init::omega::linear_combo::LinearCombo> {
     <lean_types::init::data::repr::Repr<lean_types::init::omega::linear_combo::LinearCombo> as lean_types::init::data::repr::ReprApi<lean_types::init::omega::linear_combo::LinearCombo>>::mk(
         lean_obj::Value::into_obj(lean_omega_inst_repr_linear_combo_closure()))

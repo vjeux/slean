@@ -9,10 +9,12 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Lean.Try.instInhabitedConfig.default`.
+#[lean_obj::lean_export("Lean.Try.instInhabitedConfig.default")]
 pub fn lean_try_inst_inhabited_config_default() -> lean_types::init::r#try::Config {
     <lean_types::init::r#try::Config as Inhabited>::default_value()
 }
 /// `Lean.Try.instInhabitedConfig`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Lean.Try.instInhabitedConfig")]
 pub fn lean_try_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::init::r#try::Config> {
     <lean_types::init::prelude::Inhabited<lean_types::init::r#try::Config> as lean_types::init::prelude::InhabitedApi<lean_types::init::r#try::Config>>::mk(
         <lean_types::init::r#try::Config as Inhabited>::default_value())

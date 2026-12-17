@@ -81,6 +81,9 @@ impl ExtendedMantissa {
 
 /// `Nat.repeatTR.loop` specialized to `ExtendedMantissa.shiftRightOne` in `shiftToExponent`
 /// (`em >>> n`).
+#[lean_obj::lean_export(
+    "_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop._at_.Float.Model.UnpackedFloat.shiftToExponent.spec_0"
+)]
 pub fn repeat_tr_loop_at_shift_to_exponent(n: Obj, em: Obj) -> Obj {
     ExtendedMantissa::of_obj(&em)
         .shift_right(&Nat::from_obj(n))
@@ -144,6 +147,7 @@ pub(crate) fn normalize_spec(
 
 /// `ExtendedMantissa.instHShiftRightNat`'s `hShiftRight em n` (`instHShiftRightNat._lam_0`): `em >>> n`, i.e.
 /// `n.repeat shiftRightOne em`, at once.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat._lam_0")]
 pub fn extended_mantissa_inst_hshift_right_nat_lam_0(em: Obj, n: Obj) -> Obj {
     ExtendedMantissa::of_obj(&em)
         .shift_right(&<Nat as lean_obj::Value>::from_obj(n))
@@ -151,6 +155,7 @@ pub fn extended_mantissa_inst_hshift_right_nat_lam_0(em: Obj, n: Obj) -> Obj {
 }
 
 /// `UnpackedFloat.normalize spec mantissa exponent zeroSign`.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.normalize", boxed, repr(x3 = u8))]
 pub fn normalize(spec: &Format, mantissa: &Int, exponent: &Int, zero_sign: Sign) -> UnpackedFloat {
     normalize_spec(&Spec::of(spec), mantissa, exponent, zero_sign).into_lean()
 }

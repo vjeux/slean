@@ -25,6 +25,7 @@ pub fn aig_empty<T: Value>() -> AIG<T> {
 
 /// `AIG.empty` as compiled code calls it (`Std.Sat.AIG.empty`, its type erased and its instances
 /// borrowed and not used).
+#[lean_obj::lean_export("Std.Sat.AIG.empty", erased = [0], boxed, red_arg(void), red_arg_boxed)]
 pub fn aig_empty_with(_hashable: &Hashable<Obj>, _dec_eq: &Obj) -> AIG<Obj> {
     aig_empty()
 }
@@ -41,6 +42,7 @@ fn inv_edge_style(is_inv: bool) -> &'static str {
 /// `toGraphviz entry`: the edges of the nodes below `entry`'s in depth-first order (`go`), then
 /// each visited node's label in the visited set's order (`toGraphvizString`), an atom's by `α`'s
 /// `ToString`.
+#[lean_obj::lean_export("Std.Sat.AIG.toGraphviz", erased = [0], boxed, red_arg(x2, x4))]
 pub fn to_graphviz(
     _inst1: &Obj,
     inst2: ToString<Obj>,

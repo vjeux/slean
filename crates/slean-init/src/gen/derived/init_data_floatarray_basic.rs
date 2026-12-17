@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `FloatArray.instBEq.beq`: lean-types' `derive_hand::float_array_beq`.
+#[lean_obj::lean_export("FloatArray.instBEq.beq", boxed)]
 pub fn float_array_inst_beq_beq(a: lean_types::FloatArray, b: lean_types::FloatArray) -> bool {
     lean_types::derive_hand::float_array_beq(&a, &b)
 }
@@ -17,6 +18,7 @@ lean_obj::import! {
     pap fn float_array_inst_beq_closure() -> lean_obj::closure::Closure = "l_FloatArray_instBEq_beq___boxed" / 2;
 }
 /// `FloatArray.instBEq`: the closure over its one method.
+#[lean_obj::lean_export("FloatArray.instBEq")]
 pub fn float_array_inst_beq() -> lean_types::init::prelude::BEq<lean_types::FloatArray> {
     <lean_types::init::prelude::BEq<lean_types::FloatArray> as lean_types::init::prelude::BEqApi<lean_types::FloatArray>>::mk(
         lean_obj::Value::into_obj(float_array_inst_beq_closure()))

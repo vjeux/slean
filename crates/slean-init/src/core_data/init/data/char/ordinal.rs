@@ -20,6 +20,7 @@ fn of_ordinal(f: u32) -> u32 {
 }
 
 /// `Char.succ? c`: the next character, skipping the surrogates; `none` after `0x10ffff`.
+#[lean_obj::lean_export("Char.succ?", boxed)]
 pub fn char_succ_q(c: char) -> LOption<Boxed<u32>> {
     let v = c as u32;
     if v < 0xd7ff {
@@ -34,6 +35,7 @@ pub fn char_succ_q(c: char) -> LOption<Boxed<u32>> {
 }
 
 /// `Char.succMany? m c`: `c.ordinal.addNat? m |>.map Char.ofOrdinal`, the `m`-th next character.
+#[lean_obj::lean_export("Char.succMany?", boxed)]
 pub fn char_succ_many_q(m: &lean_obj::Nat, c: char) -> LOption<Boxed<u32>> {
     let o = ordinal(c as u32) as u64;
     match m.to_u64().and_then(|m| m.checked_add(o)) {

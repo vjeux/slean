@@ -198,6 +198,7 @@ impl ExprCache for LeanCache<'_> {
 }
 
 /// `BVPred.bitblast aig ⟨pred, cache⟩`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.bitblast")]
 pub fn bitblast(aig: AIG<BVBit>, input: WithCache<BVPred>) -> Return {
     bitblast_pred(aig, input.val(), input.cache().clone())
 }

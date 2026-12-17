@@ -51,6 +51,7 @@ fn sort(f: &Closure, xs: &mut [Obj], mut lo: usize, hi: usize) {
 /// `Array.qsort as lt lo hi` (`_redArg`): `as[lo..=hi]` sorted by `lt`, in place when `as` is
 /// exclusive (else on a copy, as `Array.swap` does), the bounds clamped to the array
 /// (`lo := min lo (as.size - 1)`, `hi := max lo (min hi (as.size - 1))`).
+#[lean_obj::lean_export("Array.qsort._redArg")]
 pub fn array_qsort_red_arg(xs: Obj, lt: Obj, lo: Obj, hi: Obj) -> Obj {
     let mut xs = LArray::<Obj>::from_obj(xs);
     let n = xs.len();

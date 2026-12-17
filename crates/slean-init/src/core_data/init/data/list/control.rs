@@ -26,11 +26,13 @@ fn for_m_from(inst: Obj, l: List<Obj>, f: Obj) -> Obj {
 }
 
 /// `List.forM l f`.
+#[lean_obj::lean_export("List.forM", erased = [0, 2], red_arg(x1, x3, x4))]
 pub fn list_for_m(inst: Monad<Obj>, l: List<Obj>, f: Obj) -> Obj {
     for_m_from(inst.into_obj(), l, f)
 }
 
 /// `List.anyM p l`: `p a` for each element until one is `true`; `pure false` at the end.
+#[lean_obj::lean_export("List.anyM", erased = [0, 2], red_arg(x1, x3, x4))]
 pub fn list_any_m(inst: Monad<Obj>, p: Obj, l: List<Obj>) -> Obj {
     let inst = inst.into_obj();
     let m = Monad::<Obj>::from_obj(inst.clone());
@@ -59,6 +61,7 @@ pub fn list_any_m(inst: Monad<Obj>, p: Obj, l: List<Obj>) -> Obj {
 
 /// `List.mapM.loop f l acc`: `f a` for each element, consed onto `acc`; `pure acc.reverse` at
 /// the end.
+#[lean_obj::lean_export("List.mapM.loop", erased = [0, 2, 3], red_arg(x1, x4, x5, x6))]
 pub fn list_map_m_loop(inst: Monad<Obj>, f: Obj, l: List<Obj>, acc: List<Obj>) -> Obj {
     let inst = inst.into_obj();
     let m = Monad::<Obj>::from_obj(inst.clone());
@@ -99,6 +102,7 @@ fn for_in_step(step: &Obj) -> (bool, Obj) {
 
 /// `List.forIn'.loop as f as' b`: `f a _ b` for each element of `as'` (a suffix of `as`), stopping
 /// at `done`.
+#[lean_obj::lean_export("List.forIn'.loop", erased = [0, 1, 2, 8], boxed, red_arg(x3, x5, x6 borrowed, x7), red_arg_boxed)]
 pub fn list_for_in_prime_loop(
     inst: Monad<Obj>,
     _as: &List<Obj>,
@@ -144,6 +148,7 @@ fn for_in_step_continue(inst: Obj, f: Obj, rest: &List<Obj>, step: Obj) -> Obj {
 
 /// `List.forIn'.loop`'s continuation (`_redArg._lam_0 pure inst f rest step`, untyped): `pure b`
 /// on `done b`, the loop on the rest on `yield b`.
+#[lean_obj::lean_export("List.forIn'.loop._redArg._lam_0", boxed)]
 pub fn list_for_in_prime_loop_lam(pure: Obj, inst: Obj, f: Obj, rest: &Obj, step: Obj) -> Obj {
     match for_in_step(&step) {
         (true, b) => Closure::cast_ref(&pure).apply2(Obj::boxed(0), b),
@@ -153,6 +158,7 @@ pub fn list_for_in_prime_loop_lam(pure: Obj, inst: Obj, f: Obj, rest: &Obj, step
 
 /// `List.instFunctor`'s `mapConst a l` (`_lam_0`): `l.map (Function.const _ a)`, `a` once per
 /// element.
+#[lean_obj::lean_export("List.instFunctor._lam_0", erased = [0, 1])]
 pub fn list_inst_functor_map_const_lam(a: Obj, l: Obj) -> Obj {
     let n = List::<Obj>::cast_ref(&l).len();
     List::from_vec(vec![a; n]).into_obj()

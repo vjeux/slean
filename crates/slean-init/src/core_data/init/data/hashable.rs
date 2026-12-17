@@ -6,6 +6,7 @@ use lean_obj::{Obj, Value};
 use lean_types::{Boxed, BoxedApi, Prod, ProdApi};
 
 /// `instHashableProd`'s `hash (a, b)` (`_redArg._lam_0`): `mixHash (hash a) (hash b)`.
+#[lean_obj::lean_export("instHashableProd._redArg._lam_0", boxed)]
 pub fn inst_hashable_prod_lam(h1: Obj, h2: Obj, p: Obj) -> u64 {
     let p = Prod::<Obj, Obj>::from_obj(p);
     let a = Boxed::<u64>::from_obj(Closure::cast_ref(&h1).apply1(p.fst().clone())).get();
@@ -14,6 +15,7 @@ pub fn inst_hashable_prod_lam(h1: Obj, h2: Obj, p: Obj) -> u64 {
 }
 
 /// `instHashableBool`'s `hash` (`_lam_0`): `true` hashes to 11, `false` to 13.
+#[lean_obj::lean_export("instHashableBool._lam_0", boxed)]
 pub fn inst_hashable_bool_lam(b: u8) -> u64 {
     if b == 0 { 13 } else { 11 }
 }
@@ -25,6 +27,7 @@ fn uint64_of_nat(n: &lean_obj::Nat) -> u64 {
 
 /// `instHashableInt`'s `hash` (`_lam_0`): `UInt64.ofNat (2 * n)` for `Int.ofNat n`,
 /// `UInt64.ofNat (2 * n + 1)` for `Int.negSucc n`.
+#[lean_obj::lean_export("instHashableInt._lam_0", boxed)]
 pub fn inst_hashable_int_lam(i: &Obj) -> u64 {
     use lean_obj::{Int, Nat};
     let i = Int::cast_ref(i);
@@ -39,16 +42,19 @@ pub fn inst_hashable_int_lam(i: &Obj) -> u64 {
 }
 
 /// `instHashablePEmpty`'s `hash` (`_lam_0`): `nomatch x`, never called (`PEmpty` has no value).
+#[lean_obj::lean_export("instHashablePEmpty._lam_0", boxed)]
 pub fn inst_hashable_pempty_lam(_x: u8) -> u64 {
     unreachable!("instHashablePEmpty: PEmpty has no value")
 }
 
 /// `instHashablePUnit`'s `hash` (`_lam_0`): 11.
+#[lean_obj::lean_export("instHashablePUnit._lam_0", boxed)]
 pub fn inst_hashable_punit_lam(_u: Obj) -> u64 {
     11
 }
 
 /// `instHashableUInt64`'s `hash` (`_lam_0`): the number itself (`UInt64.toUInt64`).
+#[lean_obj::lean_export("instHashableUInt64._lam_0", boxed)]
 pub fn inst_hashable_uint64_lam(n: u64) -> u64 {
     n
 }

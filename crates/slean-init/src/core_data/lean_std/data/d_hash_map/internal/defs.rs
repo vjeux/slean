@@ -12,6 +12,7 @@ use lean_types::prelude::*;
 /// `Std.DHashMap.Internal.Raw₀.insert m a b`: `(a, b)` in its bucket, replacing an equal key's
 /// entry in place, else consed and the buckets doubled past three quarters full. (A `Raw₀` is its
 /// `Raw`, the bucket count's proof erased.)
+#[lean_obj::lean_export("Std.DHashMap.Internal.Raw₀.insert", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn raw0_insert(beq: BEq<Obj>, hash: Hashable<Obj>, m: Obj, a: Obj, b: Obj) -> Obj {
     let m = Raw::<Obj, Obj>::from_obj(m);
     insert(
@@ -27,6 +28,7 @@ pub fn raw0_insert(beq: BEq<Obj>, hash: Hashable<Obj>, m: Obj, a: Obj, b: Obj) -
 }
 
 /// `Std.DHashMap.Internal.Raw₀.contains m a`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.Raw₀.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn raw0_contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Obj, a: Obj) -> bool {
     let m = Raw::<Obj, Obj>::cast_ref(m);
     contains(
@@ -40,6 +42,7 @@ pub fn raw0_contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: &Obj, a: Obj) -> boo
 }
 
 /// `Std.DHashMap.Internal.Raw₀.insertIfNew m a b`: `(a, b)` unless `a` is already a key.
+#[lean_obj::lean_export("Std.DHashMap.Internal.Raw₀.insertIfNew", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn raw0_insert_if_new(beq: BEq<Obj>, hash: Hashable<Obj>, m: Obj, a: Obj, b: Obj) -> Obj {
     let m = Raw::<Obj, Obj>::from_obj(m);
     insert_if_new(
@@ -55,6 +58,7 @@ pub fn raw0_insert_if_new(beq: BEq<Obj>, hash: Hashable<Obj>, m: Obj, a: Obj, b:
 }
 
 /// `Std.DHashMap.Internal.Raw₀.Const.get? m a`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.Raw₀.Const.get?", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn raw0_const_get_q(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -77,6 +81,7 @@ pub fn raw0_const_get_q(
 
 /// `Std.DHashMap.Internal.Raw₀.filter f m`: each bucket filtered (`AssocList.filter`), the size
 /// recomputed.
+#[lean_obj::lean_export("Std.DHashMap.Internal.Raw₀.filter", erased = [0, 1], red_arg(x2, x3))]
 pub fn raw0_filter(f: Obj, m: Obj) -> Obj {
     let f = lean_obj::closure::Closure::cast_ref(&f);
     let m = Raw::<Obj, Obj>::from_obj(m);
@@ -84,6 +89,10 @@ pub fn raw0_filter(f: Obj, m: Obj) -> Obj {
 }
 
 /// `numBucketsForCapacity capacity` (private): `capacity * 4 / 3`.
+#[lean_obj::lean_export(
+    "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.numBucketsForCapacity",
+    boxed
+)]
 pub fn num_buckets_for_capacity(capacity: &lean_obj::Nat) -> lean_obj::Nat {
     capacity
         .mul(&lean_obj::Nat::small(4))
@@ -92,6 +101,7 @@ pub fn num_buckets_for_capacity(capacity: &lean_obj::Nat) -> lean_obj::Nat {
 
 /// `Raw₀.expand.go hash i source target` (private): `source[i:]`'s entries reinserted into
 /// `target`, each bucket's head first (`reinsertAux`).
+#[lean_obj::lean_export("_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn raw0_expand_go(
     hash: Hashable<Obj>,
     i: lean_obj::Nat,
@@ -112,11 +122,13 @@ type Buckets = lean_obj::LArray<
 use lean_types::init::prelude::Subtype;
 
 /// `Raw₀.filter`'s bucket step (`_redArg._lam_0 f bucket`, untyped): `AssocList.filter f`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.Raw₀.filter._redArg._lam_0")]
 pub fn raw0_filter_lam_0(f: Obj, bucket: Obj) -> Obj {
     crate::core_data::lean_std::data::hash_map::basic::raw0_filter_lam_0(f, bucket)
 }
 
 /// `computeSize`'s step (`_redArg._lam_0 d b`, untyped): `d + b.length`.
+#[lean_obj::lean_export("Std.DHashMap.Internal.computeSize._redArg._lam_0", boxed)]
 pub fn compute_size_lam_0(d: &Obj, b: &Obj) -> Obj {
     crate::core_data::lean_std::data::hash_map::basic::compute_size_lam_0(d, b)
 }

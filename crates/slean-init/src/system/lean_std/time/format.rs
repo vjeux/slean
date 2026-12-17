@@ -830,6 +830,7 @@ fn format_parts(parts: &[Part], f: &Fields) -> String {
 
 /// `Std.Time.DateTime.format data format`: the date formatted by the format string, or
 /// `error: <message>` when the string is no format.
+#[lean_obj::lean_export("Std.Time.DateTime.format")]
 pub fn date_time_format(data: DateTime, format: LString) -> LString {
     match spec_parse(format.as_str()) {
         Err(e) => LString::new(&format!("error: {e}")),
@@ -838,6 +839,7 @@ pub fn date_time_format(data: DateTime, format: LString) -> LString {
 }
 
 /// `Std.Time.PlainDate.toLeanDateString input`: `uuuu-MM-dd`.
+#[lean_obj::lean_export("Std.Time.PlainDate.toLeanDateString")]
 pub fn to_lean_date_string(input: PlainDate) -> LString {
     let y = input.year().to_i64().unwrap_or(0);
     let (m, d) = (int(input.month()), int(input.day()));
@@ -936,6 +938,7 @@ fn parse_sql(s: &str) -> Result<(i64, i64, i64), ParseError> {
 
 /// `Std.Time.PlainDate.parse input`: `fromAmericanDateString input <|> fromSQLDateString input`,
 /// the second's error when both fail.
+#[lean_obj::lean_export("Std.Time.PlainDate.parse")]
 pub fn plain_date_parse(input: LString) -> Except<LString, PlainDate> {
     let s = input.as_str();
     let r = parse_american(s).or_else(|_| parse_sql(s));
@@ -951,6 +954,7 @@ pub fn plain_date_parse(input: LString) -> Except<LString, PlainDate> {
 
 /// `Std.Time.PlainDate.fromSQLDateString`'s builder (`fun y m d => PlainDate.ofYearMonthDay? y m
 /// d`): the date when `d` fits `m` of `y`.
+#[lean_obj::lean_export("Std.Time.PlainDate.fromSQLDateString._lam_0")]
 pub fn from_sql_date_string_lam(year: Obj, month: Obj, day: Obj) -> Obj {
     let (y, m, d) = (
         Int::cast_ref(&year).to_i64().unwrap_or(0),
@@ -1111,12 +1115,14 @@ fn format_spec(spec: &str, f: &Fields) -> String {
 
 /// `Std.Time.DateTime.toISO8601String date`: `Formats.iso8601.format date`
 /// (`uuuu-MM-dd'T'HH:mm:ssXXX`).
+#[lean_obj::lean_export("Std.Time.DateTime.toISO8601String")]
 pub fn to_iso8601_string(date: DateTime) -> LString {
     LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ssXXX", &Fields::of(&date)))
 }
 
 /// `Std.Time.PlainTime.toLeanTime24Hour input`: `HH:mm:ss.SSSSSSSSS`
 /// (`Formats.leanTime24Hour.formatBuilder` of the hour, minute, second and nanosecond).
+#[lean_obj::lean_export("Std.Time.PlainTime.toLeanTime24Hour")]
 pub fn to_lean_time24_hour(input: PlainTime) -> LString {
     LString::new(&format_spec(
         "HH:mm:ss.SSSSSSSSS",
@@ -1126,6 +1132,7 @@ pub fn to_lean_time24_hour(input: PlainTime) -> LString {
 
 /// `Std.Time.PlainDateTime.toLeanDateTimeString pdt`: `uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS`
 /// (`Formats.leanDateTime24Hour.formatBuilder`).
+#[lean_obj::lean_export("Std.Time.PlainDateTime.toLeanDateTimeString")]
 pub fn to_lean_date_time_string(pdt: PlainDateTime) -> LString {
     let f = plain_fields(Some(pdt.date()), pdt.time());
     LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS", &f))
@@ -1134,6 +1141,7 @@ pub fn to_lean_date_time_string(pdt: PlainDateTime) -> LString {
 /// `Std.Time.DateTime.toLeanDateTimeWithIdentifierString zdt`:
 /// `uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS'['zzzz']'` (`formatBuilder` given the zone's name, which it
 /// prints as it is).
+#[lean_obj::lean_export("Std.Time.DateTime.toLeanDateTimeWithIdentifierString")]
 pub fn to_lean_date_time_with_identifier_string(zdt: DateTime) -> LString {
     let f = Fields::of(&zdt);
     LString::new(&format!(
@@ -1146,12 +1154,14 @@ pub fn to_lean_date_time_with_identifier_string(zdt: DateTime) -> LString {
 /// `Std.Time.DateTime.toLeanDateTimeWithZoneString zdt`: `Formats.leanDateTimeWithZone`
 /// (`uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSSZZZZZ`) of its fields (Format.lean; IR, Dec 15: for
 /// `instance : Repr DateTime`).
+#[lean_obj::lean_export("Std.Time.DateTime.toLeanDateTimeWithZoneString")]
 pub fn to_lean_date_time_with_zone_string(zdt: DateTime) -> LString {
     let f = Fields::of(&zdt);
     LString::new(&format_spec("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSSZZZZZ", &f))
 }
 
 /// `Std.Time.DateTime.fromISO8601String input`: `Formats.iso8601.parse input`.
+#[lean_obj::lean_export("Std.Time.DateTime.fromISO8601String")]
 pub fn from_iso8601_string(input: LString) -> Except<LString, DateTime> {
     let format = crate::gen_constants::c_l_std_time_formats_iso8601();
     match super::parse::generic_parse(&format, None, input.as_str()) {

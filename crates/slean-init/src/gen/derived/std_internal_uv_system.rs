@@ -9,15 +9,18 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Internal.UV.System.instInhabitedCPUInfo.default`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedCPUInfo.default")]
 pub fn std_internal_uv_system_inst_inhabited_cpuinfo_default() -> lean_types::lean_std::internal::uv::system::CPUInfo {
     <lean_types::lean_std::internal::uv::system::CPUInfo as Inhabited>::default_value()
 }
 /// `Std.Internal.UV.System.instInhabitedCPUInfo`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedCPUInfo")]
 pub fn std_internal_uv_system_inst_inhabited_cpuinfo() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::CPUInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::CPUInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::internal::uv::system::CPUInfo>>::mk(
         <lean_types::lean_std::internal::uv::system::CPUInfo as Inhabited>::default_value())
 }
 /// `Std.Internal.UV.System.instReprCPUInfo.repr`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprCPUInfo.repr", boxed, red_arg(x0))]
 pub fn std_internal_uv_system_inst_repr_cpuinfo_repr(x: lean_types::lean_std::internal::uv::system::CPUInfo,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -27,20 +30,24 @@ lean_obj::import! {
     pap fn std_internal_uv_system_inst_repr_cpuinfo_closure() -> lean_obj::closure::Closure = "l_Std_Internal_UV_System_instReprCPUInfo_repr___boxed" / 2;
 }
 /// `Std.Internal.UV.System.instReprCPUInfo`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprCPUInfo")]
 pub fn std_internal_uv_system_inst_repr_cpuinfo() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::CPUInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::CPUInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::uv::system::CPUInfo>>::mk(
         lean_obj::Value::into_obj(std_internal_uv_system_inst_repr_cpuinfo_closure()))
 }
 /// `Std.Internal.UV.System.instInhabitedCPUTimes.default`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedCPUTimes.default")]
 pub fn std_internal_uv_system_inst_inhabited_cputimes_default() -> lean_types::lean_std::internal::uv::system::CPUTimes {
     <lean_types::lean_std::internal::uv::system::CPUTimes as Inhabited>::default_value()
 }
 /// `Std.Internal.UV.System.instInhabitedCPUTimes`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedCPUTimes")]
 pub fn std_internal_uv_system_inst_inhabited_cputimes() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::CPUTimes> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::CPUTimes> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::internal::uv::system::CPUTimes>>::mk(
         <lean_types::lean_std::internal::uv::system::CPUTimes as Inhabited>::default_value())
 }
 /// `Std.Internal.UV.System.instReprCPUTimes.repr`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprCPUTimes.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn std_internal_uv_system_inst_repr_cputimes_repr(x: &lean_types::lean_std::internal::uv::system::CPUTimes,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
@@ -50,20 +57,24 @@ lean_obj::import! {
     pap fn std_internal_uv_system_inst_repr_cputimes_closure() -> lean_obj::closure::Closure = "l_Std_Internal_UV_System_instReprCPUTimes_repr___boxed" / 2;
 }
 /// `Std.Internal.UV.System.instReprCPUTimes`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprCPUTimes")]
 pub fn std_internal_uv_system_inst_repr_cputimes() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::CPUTimes> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::CPUTimes> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::uv::system::CPUTimes>>::mk(
         lean_obj::Value::into_obj(std_internal_uv_system_inst_repr_cputimes_closure()))
 }
 /// `Std.Internal.UV.System.instInhabitedGroupInfo.default`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedGroupInfo.default")]
 pub fn std_internal_uv_system_inst_inhabited_group_info_default() -> lean_types::lean_std::internal::uv::system::GroupInfo {
     <lean_types::lean_std::internal::uv::system::GroupInfo as Inhabited>::default_value()
 }
 /// `Std.Internal.UV.System.instInhabitedGroupInfo`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedGroupInfo")]
 pub fn std_internal_uv_system_inst_inhabited_group_info() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::GroupInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::GroupInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::internal::uv::system::GroupInfo>>::mk(
         <lean_types::lean_std::internal::uv::system::GroupInfo as Inhabited>::default_value())
 }
 /// `Std.Internal.UV.System.instReprGroupInfo.repr`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprGroupInfo.repr", boxed, red_arg(x0))]
 pub fn std_internal_uv_system_inst_repr_group_info_repr(x: lean_types::lean_std::internal::uv::system::GroupInfo,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -73,20 +84,24 @@ lean_obj::import! {
     pap fn std_internal_uv_system_inst_repr_group_info_closure() -> lean_obj::closure::Closure = "l_Std_Internal_UV_System_instReprGroupInfo_repr___boxed" / 2;
 }
 /// `Std.Internal.UV.System.instReprGroupInfo`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprGroupInfo")]
 pub fn std_internal_uv_system_inst_repr_group_info() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::GroupInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::GroupInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::uv::system::GroupInfo>>::mk(
         lean_obj::Value::into_obj(std_internal_uv_system_inst_repr_group_info_closure()))
 }
 /// `Std.Internal.UV.System.instInhabitedPasswdInfo.default`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedPasswdInfo.default")]
 pub fn std_internal_uv_system_inst_inhabited_passwd_info_default() -> lean_types::lean_std::internal::uv::system::PasswdInfo {
     <lean_types::lean_std::internal::uv::system::PasswdInfo as Inhabited>::default_value()
 }
 /// `Std.Internal.UV.System.instInhabitedPasswdInfo`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedPasswdInfo")]
 pub fn std_internal_uv_system_inst_inhabited_passwd_info() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::PasswdInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::PasswdInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::internal::uv::system::PasswdInfo>>::mk(
         <lean_types::lean_std::internal::uv::system::PasswdInfo as Inhabited>::default_value())
 }
 /// `Std.Internal.UV.System.instReprPasswdInfo.repr`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprPasswdInfo.repr", boxed, red_arg(x0))]
 pub fn std_internal_uv_system_inst_repr_passwd_info_repr(x: lean_types::lean_std::internal::uv::system::PasswdInfo,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -96,20 +111,24 @@ lean_obj::import! {
     pap fn std_internal_uv_system_inst_repr_passwd_info_closure() -> lean_obj::closure::Closure = "l_Std_Internal_UV_System_instReprPasswdInfo_repr___boxed" / 2;
 }
 /// `Std.Internal.UV.System.instReprPasswdInfo`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprPasswdInfo")]
 pub fn std_internal_uv_system_inst_repr_passwd_info() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::PasswdInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::PasswdInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::uv::system::PasswdInfo>>::mk(
         lean_obj::Value::into_obj(std_internal_uv_system_inst_repr_passwd_info_closure()))
 }
 /// `Std.Internal.UV.System.instInhabitedRUsage.default`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedRUsage.default")]
 pub fn std_internal_uv_system_inst_inhabited_rusage_default() -> lean_types::lean_std::internal::uv::system::RUsage {
     <lean_types::lean_std::internal::uv::system::RUsage as Inhabited>::default_value()
 }
 /// `Std.Internal.UV.System.instInhabitedRUsage`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedRUsage")]
 pub fn std_internal_uv_system_inst_inhabited_rusage() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::RUsage> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::RUsage> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::internal::uv::system::RUsage>>::mk(
         <lean_types::lean_std::internal::uv::system::RUsage as Inhabited>::default_value())
 }
 /// `Std.Internal.UV.System.instReprRUsage.repr`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprRUsage.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
 pub fn std_internal_uv_system_inst_repr_rusage_repr(x: &lean_types::lean_std::internal::uv::system::RUsage,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
@@ -119,20 +138,24 @@ lean_obj::import! {
     pap fn std_internal_uv_system_inst_repr_rusage_closure() -> lean_obj::closure::Closure = "l_Std_Internal_UV_System_instReprRUsage_repr___boxed" / 2;
 }
 /// `Std.Internal.UV.System.instReprRUsage`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprRUsage")]
 pub fn std_internal_uv_system_inst_repr_rusage() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::RUsage> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::RUsage> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::uv::system::RUsage>>::mk(
         lean_obj::Value::into_obj(std_internal_uv_system_inst_repr_rusage_closure()))
 }
 /// `Std.Internal.UV.System.instInhabitedUnameInfo.default`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedUnameInfo.default")]
 pub fn std_internal_uv_system_inst_inhabited_uname_info_default() -> lean_types::lean_std::internal::uv::system::UnameInfo {
     <lean_types::lean_std::internal::uv::system::UnameInfo as Inhabited>::default_value()
 }
 /// `Std.Internal.UV.System.instInhabitedUnameInfo`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Internal.UV.System.instInhabitedUnameInfo")]
 pub fn std_internal_uv_system_inst_inhabited_uname_info() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::UnameInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::internal::uv::system::UnameInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::internal::uv::system::UnameInfo>>::mk(
         <lean_types::lean_std::internal::uv::system::UnameInfo as Inhabited>::default_value())
 }
 /// `Std.Internal.UV.System.instReprUnameInfo.repr`.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprUnameInfo.repr", boxed, red_arg(x0))]
 pub fn std_internal_uv_system_inst_repr_uname_info_repr(x: lean_types::lean_std::internal::uv::system::UnameInfo,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -142,6 +165,7 @@ lean_obj::import! {
     pap fn std_internal_uv_system_inst_repr_uname_info_closure() -> lean_obj::closure::Closure = "l_Std_Internal_UV_System_instReprUnameInfo_repr___boxed" / 2;
 }
 /// `Std.Internal.UV.System.instReprUnameInfo`: the closure over its one method.
+#[lean_obj::lean_export("Std.Internal.UV.System.instReprUnameInfo")]
 pub fn std_internal_uv_system_inst_repr_uname_info() -> lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::UnameInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::internal::uv::system::UnameInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::internal::uv::system::UnameInfo>>::mk(
         lean_obj::Value::into_obj(std_internal_uv_system_inst_repr_uname_info_closure()))

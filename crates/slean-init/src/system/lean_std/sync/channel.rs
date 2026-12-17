@@ -563,6 +563,7 @@ fn bounded_recv(ch: Obj, m: Obj) -> Obj {
 // ----- `Std.Channel`
 
 /// `Std.Channel.new capacity` (BaseIO): `⟨← CloseableChannel.new capacity⟩`.
+#[lean_obj::lean_export("Std.Channel.new", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn new(capacity: lean_types::Option<Nat>) -> Channel<Obj> {
     use lean_types::OptionApi as _;
     let cap = capacity.get().map(|n| {
@@ -574,6 +575,7 @@ pub fn new(capacity: lean_types::Option<Nat>) -> Channel<Obj> {
 
 /// `Std.Channel.send ch v` (BaseIO): a task of `()` once `v` is sent (`CloseableChannel.send`'s
 /// error unreachable: a `Channel` is never closed).
+#[lean_obj::lean_export("Std.Channel.send", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn send(ch: Channel<Obj>, v: Obj) -> lean_types::Task<Obj> {
     let t = closeable_send(ch.inner().clone(), v);
     lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, Vec::new(), |_, res| {
@@ -585,6 +587,7 @@ pub fn send(ch: Channel<Obj>, v: Obj) -> lean_types::Task<Obj> {
 
 /// `Std.Channel.recv ch` (BaseIO): a task of the next value (`none` unreachable: a `Channel` is
 /// never closed).
+#[lean_obj::lean_export("Std.Channel.recv", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn recv(_inst: Inhabited<Obj>, ch: Channel<Obj>) -> lean_types::Task<Obj> {
     let t = closeable_recv(ch.inner().clone());
     lean_types::Task::from_obj(bind_task(t, Nat::small(0), true, Vec::new(), |_, res| {
@@ -593,11 +596,13 @@ pub fn recv(_inst: Inhabited<Obj>, ch: Channel<Obj>) -> lean_types::Task<Obj> {
 }
 
 /// `Std.Channel.sync ch`: the channel itself (`Channel.Sync α := Channel α`).
+#[lean_obj::lean_export("Std.Channel.sync", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn sync(ch: &Channel<Obj>) -> Obj {
     ch.as_obj().clone()
 }
 
 /// `Std.Channel.Sync.send ch v` (BaseIO): `IO.wait (← Channel.send ch v)`.
+#[lean_obj::lean_export("Std.Channel.Sync.send", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn sync_send(ch: Obj, v: Obj) {
     let t = send(Channel::from_obj(ch), v);
     let _ = lean_calls::init::system::io::io_wait(t);
@@ -605,6 +610,7 @@ pub fn sync_send(ch: Obj, v: Obj) {
 
 /// `Std.Channel.forAsync f ch prio` (BaseIO): `f` called on every value received, each after the
 /// last, in tasks of priority `prio`.
+#[lean_obj::lean_export("Std.Channel.forAsync", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn for_async(
     inst: Inhabited<Obj>,
     f: Obj,
@@ -630,6 +636,7 @@ pub fn for_async(
 
 /// `instance : ToString Error`'s `toString` (`CloseableChannel.instToStringError._lam_0`), of the
 /// error's index (`closed`, `alreadyClosed`).
+#[lean_obj::lean_export("Std.CloseableChannel.instToStringError._lam_0", boxed)]
 pub fn inst_to_string_error_lam_0(e: u8) -> Obj {
     lean_obj::LString::new(match e {
         0 => "trying to send on an already closed channel",
@@ -641,6 +648,7 @@ pub fn inst_to_string_error_lam_0(e: u8) -> Obj {
 /// `instance : MonadLift (EIO Error) IO`'s `monadLift x`
 /// (`CloseableChannel.instMonadLiftEIOErrorIO._lam_0`): `EIO.toIO (.userError <| toString ·) x`,
 /// run: `x`'s value, or its error as `IO.userError` of its message.
+#[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_eioerror_io_lam_0(x: Obj) -> Obj {
     let r = lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
     lean_obj::closure::est_out(r.map_err(|e| {

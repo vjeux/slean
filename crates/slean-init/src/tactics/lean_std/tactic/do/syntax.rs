@@ -143,6 +143,7 @@ fn parse_with<T: Value>(
 }
 
 /// `Lean.Parser.Tactic.MCasesPat.parse`.
+#[lean_obj::lean_export("Lean.Parser.Tactic.MCasesPat.parse", boxed)]
 pub fn m_cases_pat_parse(
     pat: TSyntax,
     ctx: &MacroContext,
@@ -152,6 +153,7 @@ pub fn m_cases_pat_parse(
 }
 
 /// `Lean.Parser.Tactic.MRefinePat.parse`.
+#[lean_obj::lean_export("Lean.Parser.Tactic.MRefinePat.parse", boxed)]
 pub fn m_refine_pat_parse(
     pat: TSyntax,
     ctx: &MacroContext,

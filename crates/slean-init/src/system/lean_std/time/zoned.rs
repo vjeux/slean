@@ -39,6 +39,10 @@ fn iso_offset(seconds: i128) -> String {
 
 /// `transitionUtcSeconds rule year wallOffset` (private): the UTC second of `rule`'s transition in
 /// `year`, `(rule.spec.toEpochDay year).toSeconds + rule.time - wallOffset.second`.
+#[lean_obj::lean_export(
+    "_private.Std.Time.Zoned.ZoneRules.0.Std.Time.TimeZone.RecurringRule.transitionUtcSeconds",
+    boxed
+)]
 pub fn transition_utc_seconds(rule: TransitionRule, year: Int, wall_offset: &Offset) -> UnitVal {
     let day =
         lean_calls::lean_std::time::zoned::recurring_rule::to_epoch_day(rule.spec().clone(), year);
@@ -51,6 +55,7 @@ pub fn transition_utc_seconds(rule: TransitionRule, year: Int, wall_offset: &Off
 
 /// `Std.Time.TimeZone.ZoneRules.fixedOffsetZone second identifier abbreviation`: no transitions,
 /// one standard UT local time type at `second`, named `±HH:MM` when no name is given.
+#[lean_obj::lean_export("Std.Time.TimeZone.ZoneRules.fixedOffsetZone")]
 pub fn fixed_offset_zone(
     second: UnitVal,
     identifier: Option<LString>,
@@ -71,6 +76,10 @@ pub fn fixed_offset_zone(
 }
 
 /// `toLocalTime res` (`Windows.getZoneRules`'s helper): the zone as a wall-clock local time type.
+#[lean_obj::lean_export(
+    "_private.Std.Time.Zoned.Database.Windows.0.Std.Time.Database.Windows.getZoneRules.toLocalTime",
+    boxed
+)]
 pub fn windows_to_local_time(res: &TimeZone) -> LocalTimeType {
     LocalTimeType::mk(
         res.offset().clone(),
@@ -106,6 +115,7 @@ mod tests {
 
 /// `Std.Time.TimeZone.Offset.toIsoString offset colon`: `±HH:MM`, or `±HHMM` without the colon
 /// (the hours `time.toHours`, the minutes `(time.tmod 3600).ediv 60` of the offset's magnitude).
+#[lean_obj::lean_export("Std.Time.TimeZone.Offset.toIsoString", boxed)]
 pub fn offset_to_iso_string(offset: Offset, colon: bool) -> LString {
     let s = iso_offset(int(offset.as_obj()));
     LString::new(&if colon { s } else { s.replacen(':', "", 1) })
@@ -113,6 +123,7 @@ pub fn offset_to_iso_string(offset: Offset, colon: bool) -> LString {
 
 /// `Std.Time.TimeZone.TransitionSpec.toEpochDay spec year`: the epoch day of the spec's
 /// transition in `year` (`toEpochDayMWD`, `toEpochDayJulian`, `toEpochDayJulian0`).
+#[lean_obj::lean_export("Std.Time.TimeZone.TransitionSpec.toEpochDay")]
 pub fn transition_spec_to_epoch_day(spec: TransitionSpec, year: Int) -> UnitVal {
     use super::format::{days_in_month, is_leap, to_epoch_day, weekday};
     let y = year.to_i64().unwrap_or(0);

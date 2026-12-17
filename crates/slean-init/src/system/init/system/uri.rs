@@ -54,6 +54,7 @@ fn decode(raw: &[u8]) -> Vec<u8> {
 
 /// `System.Uri.UriEscape.decodeUri uri`: `%HH` escapes decoded (a sequence of them may encode one
 /// character in UTF-8); `String.fromUTF8!` panics on bytes that are not UTF-8, giving `""`.
+#[lean_obj::lean_export("System.Uri.UriEscape.decodeUri")]
 pub fn decode_uri(uri: LString) -> LString {
     match String::from_utf8(decode(uri.as_str().as_bytes())) {
         Ok(s) => LString::new(&s),
@@ -74,6 +75,7 @@ pub fn decode_uri(uri: LString) -> LString {
 }
 
 /// `System.Uri.unescapeUri s`: `UriEscape.decodeUri s`.
+#[lean_obj::lean_export("System.Uri.unescapeUri")]
 pub fn unescape_uri(s: LString) -> LString {
     decode_uri(s)
 }
@@ -95,6 +97,7 @@ fn escape_char(out: &mut String, c: char) {
 }
 
 /// `System.Uri.UriEscape.uriEscapeAsciiChar c`.
+#[lean_obj::lean_export("System.Uri.UriEscape.uriEscapeAsciiChar", boxed)]
 pub fn uri_escape_ascii_char(c: char) -> LString {
     let mut out = String::new();
     escape_char(&mut out, c);
@@ -111,6 +114,7 @@ fn escape(s: &str) -> String {
 }
 
 /// `System.Uri.escapeUri uri`: each character through `uriEscapeAsciiChar`.
+#[lean_obj::lean_export("System.Uri.escapeUri", boxed)]
 pub fn escape_uri(uri: &LString) -> LString {
     LString::new(&escape(uri.as_str()))
 }
@@ -131,6 +135,7 @@ fn normalize_drive_letter(uri: &str) -> String {
 
 /// `System.Uri.pathToUri fname`: the normalized path, escaped, as `file:///…` (`file://` before a
 /// path that starts with `/`); on Windows with its drive letter lowered and `\` made `/`.
+#[lean_obj::lean_export("System.Uri.pathToUri")]
 pub fn path_to_uri(fname: FilePath) -> LString {
     let p = super::file_path::normalize(fname);
     let mut uri = p.to_string().as_str().to_string();
@@ -165,6 +170,7 @@ fn normalize_drive_expression(p: &str) -> String {
 
 /// `System.Uri.fileUriToPath? uri`: the unescaped URI without its `file://` prefix and host name
 /// (up to the first `/`); `none` for another scheme.
+#[lean_obj::lean_export("System.Uri.fileUriToPath?")]
 pub fn file_uri_to_path_q(uri: LString) -> Option<FilePath> {
     let s = unescape_uri(uri);
     let Some(p) = s.as_str().strip_prefix("file://") else {

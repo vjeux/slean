@@ -9,10 +9,12 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Nat.Internal.SOM.instInhabitedExpr.default`.
+#[lean_obj::lean_export("Nat.Internal.SOM.instInhabitedExpr.default")]
 pub fn nat_internal_som_inst_inhabited_expr_default() -> lean_types::init::data::nat::internal::som::Expr {
     <lean_types::init::data::nat::internal::som::Expr as Inhabited>::default_value()
 }
 /// `Nat.Internal.SOM.instInhabitedExpr`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Nat.Internal.SOM.instInhabitedExpr")]
 pub fn nat_internal_som_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::init::data::nat::internal::som::Expr> {
     <lean_types::init::prelude::Inhabited<lean_types::init::data::nat::internal::som::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::init::data::nat::internal::som::Expr>>::mk(
         <lean_types::init::data::nat::internal::som::Expr as Inhabited>::default_value())

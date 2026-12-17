@@ -13,6 +13,7 @@ use lean_types::{List, Prod};
 
 /// `Mon.cancelInv x y m`: `x ^ a * y ^ b` in `m` (`y` denoting `x⁻¹`) cancelled down to the
 /// difference of the exponents.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.cancelInv")]
 pub fn mon_cancel_inv(x: Nat, y: Nat, m: Mon) -> Mon {
     cancel_inv_mon(&x, &y, m)
 }
@@ -50,16 +51,19 @@ fn cancel_inv_go(x: &Nat, y: &Nat, p: &Poly, acc: Poly) -> Poly {
 }
 
 /// `Poly.cancelInv.go`'s C entry signature.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.cancelInv.go")]
 pub fn poly_cancel_inv_go(x: Nat, y: Nat, p: Poly, acc: Poly) -> Poly {
     cancel_inv_go(&x, &y, &p, acc)
 }
 
 /// `Poly.cancelInv x y p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.cancelInv")]
 pub fn poly_cancel_inv(x: Nat, y: Nat, p: Poly) -> Poly {
     cancel_inv_go(&x, &y, &p, Poly::num(Int::from_i64(0)))
 }
 
 /// `Poly.cancelInvs p ainvs`: `cancelInv x y` for each `(y, x)` of `ainvs`, in order.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.cancelInvs")]
 pub fn cancel_invs(p: Poly, ainvs: List<Prod<Nat, Nat>>) -> Poly {
     ainvs.iter().fold(p, |p, yx| {
         cancel_inv_go(yx.snd(), yx.fst(), &p, Poly::num(Int::from_i64(0)))
@@ -68,6 +72,7 @@ pub fn cancel_invs(p: Poly, ainvs: List<Prod<Nat, Nat>>) -> Poly {
 
 /// `Poly.substInv p x c`: `x` (denoting `c⁻¹`) eliminated, `p` multiplied by `c ^ n` (`n` the
 /// largest degree of `x`); `⟨p, 1⟩` for `c = 0`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.substInv", boxed)]
 pub fn poly_subst_inv(p: Poly, x: &Nat, c: Nat) -> PolyQ {
     subst_inv(p, x, &c)
 }
@@ -83,6 +88,7 @@ fn subst_inv(p: Poly, x: &Nat, c: &Nat) -> PolyQ {
 }
 
 /// `PolyQ.substInv q x c`: the numerator's `substInv`, the denominators multiplied.
+#[lean_obj::lean_export("Lean.Grind.CommRing.PolyQ.substInv", boxed)]
 pub fn poly_q_subst_inv(q: PolyQ, x: &Nat, c: Nat) -> PolyQ {
     q_subst_inv(q, x, &c)
 }
@@ -142,6 +148,7 @@ fn poly_eq(a: &Poly, b: &Poly) -> bool {
 }
 
 /// `PolyQ.reduce q`: numerator and denominator divided by their gcd, when that is exact.
+#[lean_obj::lean_export("Lean.Grind.CommRing.PolyQ.reduce")]
 pub fn poly_q_reduce(q: PolyQ) -> PolyQ {
     let g = cs::gcd_coeffs(q.num()).gcd(q.den());
     if g <= Nat::small(1) {
@@ -159,6 +166,7 @@ pub fn poly_q_reduce(q: PolyQ) -> PolyQ {
 
 /// `Poly.toPolyQ p invs ainvs`: the inverse atoms cancelled, the numeral inverses substituted, the
 /// result reduced.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toPolyQ")]
 pub fn poly_to_poly_q(p: Poly, invs: List<Prod<Nat, Nat>>, ainvs: List<Prod<Nat, Nat>>) -> PolyQ {
     let q0 = PolyQ::mk(cancel_invs(p, ainvs), Nat::small(1));
     poly_q_reduce(

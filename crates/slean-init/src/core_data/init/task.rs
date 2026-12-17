@@ -34,6 +34,7 @@ fn reversed(acc: Obj) -> Obj {
 
 /// `Task.mapList.go f prio sync tasks acc` (private, `_redArg`): the results so far in `acc`
 /// (last first), the rest of `tasks` bound one after the other, `f` over all of them at the end.
+#[lean_obj::lean_export("_private.Init.Task.0.Task.mapList.go._redArg", boxed)]
 pub fn task_map_list_go(f: Obj, prio: Obj, sync: u8, tasks: Obj, acc: Obj) -> Obj {
     go(
         f,
@@ -77,23 +78,27 @@ fn go(f: Obj, prio: Obj, sync: bool, tasks: List<Obj>, acc: List<Obj>) -> Obj {
 }
 
 /// `go`'s last step for no tasks (`_lam_0 acc f ()`): `f acc.reverse`.
+#[lean_obj::lean_export("_private.Init.Task.0.Task.mapList.go._redArg._lam_0")]
 pub fn task_map_list_go_lam_0(acc: Obj, f: Obj, _unit: Obj) -> Obj {
     Closure::cast_ref(&f).apply1(reversed(acc))
 }
 
 /// `go`'s last step (`_lam_1 acc f a`): `f (a :: acc).reverse`.
+#[lean_obj::lean_export("_private.Init.Task.0.Task.mapList.go._redArg._lam_1")]
 pub fn task_map_list_go_lam_1(acc: Obj, f: Obj, a: Obj) -> Obj {
     let acc = List::cons(a, List::<Obj>::from_obj(acc)).into_obj();
     Closure::cast_ref(&f).apply1(reversed(acc))
 }
 
 /// `go`'s step (`_lam_2 acc f prio sync ts a`): `go f prio sync ts (a :: acc)`.
+#[lean_obj::lean_export("_private.Init.Task.0.Task.mapList.go._redArg._lam_2", boxed)]
 pub fn task_map_list_go_lam_2(acc: Obj, f: Obj, prio: Obj, sync: u8, ts: Obj, a: Obj) -> Obj {
     let acc = List::cons(a, List::<Obj>::from_obj(acc));
     go(f, prio, sync != 0, List::from_obj(ts), acc)
 }
 
 /// `Task.mapList f tasks prio sync` (`_redArg`): `f` over the results of `tasks`, in order.
+#[lean_obj::lean_export("Task.mapList._redArg", boxed)]
 pub fn task_map_list(f: Obj, tasks: Obj, prio: Obj, sync: u8) -> Obj {
     go(f, prio, sync != 0, List::from_obj(tasks), List::nil())
 }

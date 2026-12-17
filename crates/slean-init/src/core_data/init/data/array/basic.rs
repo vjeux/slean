@@ -8,11 +8,13 @@ use lean_types::init::data::repr::{Repr, ReprApi};
 use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
 
 /// `Array.append as bs`: `bs` pushed onto `as`.
+#[lean_obj::lean_export("Array.append", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn array_append(xs: LArray<Obj>, ys: &LArray<Obj>) -> LArray<Obj> {
     ys.iter().fold(xs, |acc, y| acc.push(y.clone()))
 }
 
 /// `Array.eraseIdxIfInBounds xs i`: `xs` without its `i`th element, when it has one.
+#[lean_obj::lean_export("Array.eraseIdxIfInBounds", erased = [0], red_arg(x1, x2))]
 pub fn array_erase_idx_if_in_bounds(xs: LArray<Obj>, i: Nat) -> LArray<Obj> {
     match i.to_small() {
         Some(i) if i < xs.len() => {
@@ -25,6 +27,7 @@ pub fn array_erase_idx_if_in_bounds(xs: LArray<Obj>, i: Nat) -> LArray<Obj> {
 }
 
 /// `Array.repr xs`: `#[]`, or `#[a, b, ...]` in a fill group.
+#[lean_obj::lean_export("Array.repr", erased = [0], red_arg(x1, x2))]
 pub fn array_repr(inst: Repr<Obj>, xs: LArray<Obj>) -> Format {
     if xs.is_empty() {
         return Format::text(LString::new("#[]"));
@@ -113,6 +116,7 @@ fn foldl_fold(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize, stop: usize, b: Obj)
 }
 
 /// `Array.foldlMUnsafe.fold`.
+#[lean_obj::lean_export("_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn array_foldl_m_unsafe_fold(
     inst: Monad<Obj>,
     f: Obj,
@@ -167,6 +171,7 @@ fn foldr_fold(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize, stop: usize, b: Obj)
 }
 
 /// `Array.foldrMUnsafe.fold`.
+#[lean_obj::lean_export("_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn array_foldr_m_unsafe_fold(
     inst: Monad<Obj>,
     f: Obj,
@@ -179,6 +184,7 @@ pub fn array_foldr_m_unsafe_fold(
 }
 
 /// `Array.forM f as start stop`: `as.foldlM (fun _ => f) ⟨⟩ start stop`.
+#[lean_obj::lean_export("Array.forM", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed), red_arg_boxed)]
 pub fn array_for_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
     let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
         Closure::cast_ref(&c[0]).apply1(args.remove(1))
@@ -187,6 +193,7 @@ pub fn array_for_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, start: &Nat, stop:
 }
 
 /// `Array.filterM p as start stop`: the elements of `as[start:stop]` whose `p` is `true`.
+#[lean_obj::lean_export("Array.filterM", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed), red_arg_boxed)]
 pub fn array_filter_m(inst: Monad<Obj>, p: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
     let inst_obj = inst.clone().into_obj();
     let g = Closure::from_fn_with(vec![inst_obj, p], 2, |c, mut args| {
@@ -251,6 +258,7 @@ fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, sz: usize, i: usize, b: Obj) 
 }
 
 /// `Array.forIn'Unsafe.loop` (private; compiled code's closed terms partially apply it).
+#[lean_obj::lean_export("_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5, x6, x7, x8), red_arg_boxed)]
 pub fn array_for_in_prime_unsafe_loop(
     inst: Monad<Obj>,
     xs: LArray<Obj>,
@@ -263,6 +271,7 @@ pub fn array_for_in_prime_unsafe_loop(
 }
 
 /// `Array.forIn'Unsafe as b f`.
+#[lean_obj::lean_export("Array.forIn'Unsafe", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn array_for_in_prime_unsafe(inst: Monad<Obj>, xs: LArray<Obj>, b: Obj, f: Obj) -> Obj {
     let sz = xs.len();
     for_in_loop(inst.into_obj(), xs, f, sz, 0, b)
@@ -293,6 +302,7 @@ fn map_m_map(inst: Obj, f: Obj, sz: usize, i: usize, bs: LArray<Obj>) -> Obj {
 }
 
 /// `Array.mapMUnsafe.map`.
+#[lean_obj::lean_export("_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5, x6, x7), red_arg_boxed)]
 pub fn array_map_m_unsafe_map(
     inst: Monad<Obj>,
     f: Obj,
@@ -304,6 +314,7 @@ pub fn array_map_m_unsafe_map(
 }
 
 /// `Array.mapMUnsafe f as`.
+#[lean_obj::lean_export("Array.mapMUnsafe", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn array_map_m_unsafe(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>) -> Obj {
     let sz = xs.len();
     map_m_map(inst.into_obj(), f, sz, 0, xs)
@@ -346,11 +357,13 @@ fn zip_with_m_aux(
 }
 
 /// `Array.zipWithM f as bs`: `zipWithMAux as bs f 0 #[]`.
+#[lean_obj::lean_export("Array.zipWithM", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn array_zip_with_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, ys: LArray<Obj>) -> Obj {
     zip_with_m_aux(inst.into_obj(), xs, ys, f, 0, LArray::new())
 }
 
 /// `Array.instFunctor`'s `mapConst b as` (`_lam_1`): `as` with every element replaced by `b`.
+#[lean_obj::lean_export("Array.instFunctor._lam_1", erased = [0, 1])]
 pub fn array_inst_functor_map_const_lam(b: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
     let n = LArray::<lean_obj::Obj>::cast_ref(&a).len();
     LArray::from_vec(vec![b; n]).into_obj()
@@ -359,6 +372,7 @@ pub fn array_inst_functor_map_const_lam(b: lean_obj::Obj, a: lean_obj::Obj) -> l
 /// `Array.appendList as bs` (Init/Data/Array/Basic.lean: `bs.foldl (init := as) fun result b =>
 /// result.push b`): `bs`'s elements pushed onto `as`, in order, in place while `as` is exclusive
 /// (a copy of `as` on every call made appending in a loop quadratic: tests/elab/12676.lean).
+#[lean_obj::lean_export("Array.appendList", erased = [0])]
 pub fn array_append_list(xs: LArray<Obj>, bs: lean_types::List<Obj>) -> LArray<Obj> {
     use lean_types::ListApi as _;
     let mut acc = xs;
@@ -370,11 +384,13 @@ pub fn array_append_list(xs: LArray<Obj>, bs: lean_types::List<Obj>) -> LArray<O
 
 /// `List.foldl._at_.Array.appendList.spec_0._redArg acc bs`: the fold `Array.appendList` inlines into
 /// its callers (Init/Data/Array/Basic.lean), `bs`'s elements pushed onto `acc` in place.
+#[lean_obj::lean_export("List.foldl._at_.Array.appendList.spec_0._redArg")]
 pub fn list_foldl_append_list_spec_red_arg(acc: Obj, bs: Obj) -> Obj {
     array_append_list(LArray::from_obj(acc), lean_types::List::from_obj(bs)).into_obj()
 }
 
 /// `Array.appendList._redArg as bs`.
+#[lean_obj::lean_export("Array.appendList._redArg")]
 pub fn array_append_list_red_arg(xs: Obj, bs: Obj) -> Obj {
     array_append_list(LArray::from_obj(xs), lean_types::List::from_obj(bs)).into_obj()
 }
@@ -382,6 +398,7 @@ pub fn array_append_list_red_arg(xs: Obj, bs: Obj) -> Obj {
 // ---- spec 002 FR28: Array functions slean's Rust calls ----
 
 /// `Array.map f as`: `f` applied to each element, in order (in place when `as` is exclusive).
+#[lean_obj::lean_export("Array.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn array_map(f: Obj, xs: LArray<Obj>) -> LArray<Obj> {
     let f = Closure::cast_ref(&f);
     let mut xs = xs;
@@ -396,12 +413,14 @@ pub fn array_map(f: Obj, xs: LArray<Obj>) -> LArray<Obj> {
 }
 
 /// `Array.singleton v`: `#[v]`.
+#[lean_obj::lean_export("Array.singleton", erased = [0], red_arg(x1))]
 pub fn array_singleton(v: Obj) -> LArray<Obj> {
     LArray::from_vec(vec![v])
 }
 
 /// `Array.isEqvAux xs ys p i`: `p xs[j] ys[j]` for every `j < i`, from `j = i - 1` down, stopping
 /// at the first `false`.
+#[lean_obj::lean_export("Array.isEqvAux", erased = [0, 3, 6], boxed, red_arg(x1 borrowed, x2 borrowed, x4, x5), red_arg_boxed)]
 pub fn array_is_eqv_aux(xs: &LArray<Obj>, ys: &LArray<Obj>, p: Obj, i: Nat) -> bool {
     let p = Closure::cast_ref(&p);
     let i = i
@@ -418,6 +437,7 @@ pub fn array_is_eqv_aux(xs: &LArray<Obj>, ys: &LArray<Obj>, p: Obj, i: Nat) -> b
 
 /// `Array.instBEq._redArg._lam_0 beq xs ys` (`fun xs ys => isEqv xs ys BEq.beq`): equal sizes
 /// and equal elements.
+#[lean_obj::lean_export("Array.instBEq._redArg._lam_0", boxed)]
 pub fn array_inst_beq_lam(beq: Obj, xs: &Obj, ys: &Obj) -> u8 {
     let (xs, ys) = (LArray::<Obj>::cast_ref(xs), LArray::<Obj>::cast_ref(ys));
     (xs.len() == ys.len() && array_is_eqv_aux(xs, ys, beq, Nat::small(xs.len()))) as u8
@@ -429,6 +449,7 @@ lean_obj::import! {
 
 /// `instance [BEq α] : BEq (Array α) := ⟨fun xs ys => isEqv xs ys BEq.beq⟩` (a `BEq` is its
 /// `beq`).
+#[lean_obj::lean_export("Array.instBEq", erased = [0], red_arg(x1))]
 pub fn array_inst_beq(
     beq: lean_types::init::prelude::BEq<Obj>,
 ) -> lean_types::init::prelude::BEq<LArray<Obj>> {

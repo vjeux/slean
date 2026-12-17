@@ -33,6 +33,7 @@ fn quote_core(c: char, in_string: bool, out: &mut String) {
 }
 
 /// `Char.quote c`: `c` as a character literal.
+#[lean_obj::lean_export("Char.quote", boxed)]
 pub fn char_quote(c: char) -> LString {
     let mut s = String::from("'");
     quote_core(c, false, &mut s);
@@ -41,6 +42,7 @@ pub fn char_quote(c: char) -> LString {
 }
 
 /// `String.quote s`: `s` as a string literal.
+#[lean_obj::lean_export("String.quote")]
 pub fn string_quote(s: LString) -> LString {
     let mut out = String::from("\"");
     for c in s.as_str().chars() {
@@ -51,11 +53,13 @@ pub fn string_quote(s: LString) -> LString {
 }
 
 /// `Nat.reprFast n`: the decimal digits of `n`.
+#[lean_obj::lean_export("Nat.reprFast")]
 pub fn nat_repr_fast(n: Nat) -> LString {
     LString::new(&n.to_string())
 }
 
 /// `Nat.toSuperscriptString n`: the decimal digits of `n` as Unicode superscripts.
+#[lean_obj::lean_export("Nat.toSuperscriptString")]
 pub fn nat_to_superscript_string(n: Nat) -> LString {
     const SUPER: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
     let s: String = n
@@ -72,6 +76,7 @@ pub fn nat_to_superscript_string(n: Nat) -> LString {
 const MAX_PREC: u64 = 1024;
 
 /// `Repr.addAppParen f prec`: `f` in parentheses at application precedence.
+#[lean_obj::lean_export("Repr.addAppParen", boxed)]
 pub fn repr_add_app_paren(f: Format, prec: &Nat) -> Format {
     if prec.to_u64().is_none_or(|p| p >= MAX_PREC) {
         paren(f)
@@ -87,6 +92,7 @@ fn repr_prec_with(inst: &Obj, a: Obj, prec: u64) -> Format {
 }
 
 /// `repr a`: `reprPrec a 0`.
+#[lean_obj::lean_export("repr", erased = [0], red_arg(x1, x2))]
 pub fn repr(inst: Repr<Obj>, a: Obj) -> Format {
     repr_prec_with(inst.as_obj(), a, 0)
 }
@@ -99,26 +105,31 @@ fn text(s: LString) -> lean_obj::Obj {
 }
 
 /// `instReprChar`'s `reprPrec c _` (`_lam_0`): `Char.quote c`.
+#[lean_obj::lean_export("instReprChar._lam_0", boxed)]
 pub fn inst_repr_char_lam(c: u32, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(char_quote(char::from_u32(c).unwrap_or('\u{0}')))
 }
 
 /// `instReprEmpty`'s `reprPrec` (`_lam_0`): unreachable, `Empty` having no values.
+#[lean_obj::lean_export("instReprEmpty._lam_0", boxed)]
 pub fn inst_repr_empty_lam(_x: u8, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     unreachable!("instReprEmpty: unreachable code has been reached")
 }
 
 /// `instReprPUnit`'s `reprPrec` (`_lam_0`): `PUnit.unit`.
+#[lean_obj::lean_export("instReprPUnit._lam_0", boxed)]
 pub fn inst_repr_punit_lam(_x: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(LString::new("PUnit.unit"))
 }
 
 /// `instReprUnit`'s `reprPrec` (`_lam_0`): `()`.
+#[lean_obj::lean_export("instReprUnit._lam_0", boxed)]
 pub fn inst_repr_unit_lam(_x: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(LString::new("()"))
 }
 
 /// `instReprRaw` (`String.Pos.Raw`)'s `reprPrec p _` (`_lam_0`): `{ byteIdx := n }`.
+#[lean_obj::lean_export("instReprRaw._lam_0", boxed)]
 pub fn inst_repr_pos_raw_lam(n: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     let f = Format::append(
         Format::append(
@@ -131,6 +142,7 @@ pub fn inst_repr_pos_raw_lam(n: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_ob
 }
 
 /// `instReprRaw_1` (`Substring.Raw`)'s `reprPrec s _` (`_lam_0`): `"<s>".toRawSubstring`.
+#[lean_obj::lean_export("instReprRaw_1._lam_0", boxed)]
 pub fn inst_repr_substring_raw_lam(ss: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::prelude::{PosRawApi, SubstringRaw, SubstringRawApi};
     let ss = SubstringRaw::from_obj(ss);
@@ -153,37 +165,44 @@ pub fn inst_repr_substring_raw_lam(ss: lean_obj::Obj, _prec: &lean_obj::Obj) -> 
 }
 
 /// `instReprString`'s `reprPrec s _` (`_lam_0`): `String.quote s`.
+#[lean_obj::lean_export("instReprString._lam_0", boxed)]
 pub fn inst_repr_string_lam(s: lean_obj::Obj, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(string_quote(LString::from_obj(s)))
 }
 
 /// `instReprUInt8`'s `reprPrec` (`_lam_0`): the decimal digits.
+#[lean_obj::lean_export("instReprUInt8._lam_0", boxed)]
 pub fn inst_repr_uint8_lam(x: u8, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(nat_repr_fast(Nat::from_u64(x as u64)))
 }
 
 /// `instReprUInt16`'s `reprPrec` (`_lam_0`).
+#[lean_obj::lean_export("instReprUInt16._lam_0", boxed)]
 pub fn inst_repr_uint16_lam(x: u16, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(nat_repr_fast(Nat::from_u64(x as u64)))
 }
 
 /// `instReprUInt32`'s `reprPrec` (`_lam_0`).
+#[lean_obj::lean_export("instReprUInt32._lam_0", boxed)]
 pub fn inst_repr_uint32_lam(x: u32, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(nat_repr_fast(Nat::from_u64(x as u64)))
 }
 
 /// `instReprUInt64`'s `reprPrec` (`_lam_0`).
+#[lean_obj::lean_export("instReprUInt64._lam_0", boxed)]
 pub fn inst_repr_uint64_lam(x: u64, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(nat_repr_fast(Nat::from_u64(x)))
 }
 
 /// `instReprUSize`'s `reprPrec` (`_lam_0`).
+#[lean_obj::lean_export("instReprUSize._lam_0", boxed)]
 pub fn inst_repr_usize_lam(x: usize, _prec: &lean_obj::Obj) -> lean_obj::Obj {
     text(nat_repr_fast(Nat::from_u64(x as u64)))
 }
 
 /// `Char.quoteCore c inString`: `c` escaped as in a character literal (in a string literal with
 /// `inString`, where `'` stays).
+#[lean_obj::lean_export("Char.quoteCore", boxed)]
 pub fn char_quote_core(c: char, in_string: bool) -> LString {
     let mut out = String::new();
     quote_core(c, in_string, &mut out);
@@ -191,6 +210,7 @@ pub fn char_quote_core(c: char, in_string: bool) -> LString {
 }
 
 /// `Nat.superDigitChar n`: the superscript digit of `n < 10`, else `*`.
+#[lean_obj::lean_export("Nat.superDigitChar", boxed)]
 pub fn nat_super_digit_char(n: &Nat) -> char {
     const DIGITS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
     n.to_u64()
@@ -199,6 +219,7 @@ pub fn nat_super_digit_char(n: &Nat) -> char {
 }
 
 /// `Nat.toSuperDigitsAux n ds`: `n`'s superscript digits before `ds`.
+#[lean_obj::lean_export("Nat.toSuperDigitsAux")]
 pub fn nat_to_super_digits_aux(
     n: Nat,
     ds: lean_types::List<lean_types::Boxed<u32>>,
@@ -217,6 +238,7 @@ pub fn nat_to_super_digits_aux(
 }
 
 /// `reprStr a`: `reprPrec a 0` rendered at the default width.
+#[lean_obj::lean_export("reprStr", erased = [0], red_arg(x1, x2))]
 pub fn repr_str(inst: Repr<Obj>, a: Obj) -> LString {
     let f = repr_prec_with(inst.as_obj(), a, 0);
     let w = crate::core_data::init::data::format::basic::def_width();
@@ -226,6 +248,7 @@ pub fn repr_str(inst: Repr<Obj>, a: Obj) -> LString {
 // ---- spec 002 FR28: Repr functions slean's Rust calls ----
 
 /// `Bool.repr b prec`: `"true"` or `"false"`.
+#[lean_obj::lean_export("Bool.repr", boxed, red_arg(x0), red_arg_boxed)]
 pub fn bool_repr(b: bool, _prec: &Nat) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     Format::text(LString::new(if b { "true" } else { "false" }))
@@ -241,6 +264,7 @@ lean_obj::import! {
 }
 
 /// `instReprTupleOfRepr : [Repr α] → ReprTuple α`: `reprTuple a xs := repr a :: xs`.
+#[lean_obj::lean_export("instReprTupleOfRepr", erased = [0], red_arg(x1))]
 pub fn inst_repr_tuple_of_repr(
     inst: lean_types::init::data::repr::Repr<lean_obj::Obj>,
 ) -> lean_types::init::data::repr::ReprTuple<lean_obj::Obj> {
@@ -254,6 +278,7 @@ pub fn inst_repr_tuple_of_repr(
 
 /// `Prod.repr (a, b) prec`: `Format.bracket "(" (Format.joinSep (reprTuple b [repr a]).reverse
 /// ("," ++ Format.line)) ")"`.
+#[lean_obj::lean_export("Prod.repr", erased = [0, 1], boxed, red_arg(x2, x3, x4))]
 pub fn prod_repr(
     repr_a: lean_types::init::data::repr::Repr<lean_obj::Obj>,
     tuple_b: lean_types::init::data::repr::ReprTuple<lean_obj::Obj>,
@@ -281,6 +306,7 @@ pub fn prod_repr(
 
 /// `instReprProdOfReprTuple : [Repr α] [ReprTuple β] → Repr (α × β)`: `⟨Prod.repr⟩`, the partial
 /// application compiled code builds.
+#[lean_obj::lean_export("instReprProdOfReprTuple", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_repr_prod_of_repr_tuple(
     repr_a: lean_types::init::data::repr::Repr<lean_obj::Obj>,
     tuple_b: lean_types::init::data::repr::ReprTuple<lean_obj::Obj>,
@@ -291,12 +317,14 @@ pub fn inst_repr_prod_of_repr_tuple(
 }
 
 /// `instReprNat`'s `reprPrec n _` (`_lam_0`): `Format.text (Nat.repr n)`.
+#[lean_obj::lean_export("instReprNat._lam_0", boxed)]
 pub fn inst_repr_nat_lam(n: Obj, _prec: &Obj) -> Obj {
     Format::text(nat_repr_fast(Nat::from_obj(n))).into_obj()
 }
 
 /// `List.mapTR.loop` specialized to `Nat.reprArray`'s `(·.toUSize.repr)` (`spec_0`):
 /// `acc.reverse ++ as.map (·.toUSize.repr)`, a number's decimal digits modulo `2^64`.
+#[lean_obj::lean_export("List.mapTR.loop._at_._private.Init.Data.Repr.0.Nat.reprArray.spec_0")]
 pub fn list_map_tr_loop_usize_repr_spec(xs: Obj, acc: Obj) -> Obj {
     use lean_types::List;
     let usize_repr = |n: &Obj| {
@@ -311,6 +339,7 @@ pub fn list_map_tr_loop_usize_repr_spec(xs: Obj, acc: Obj) -> Obj {
 }
 
 /// `instReprTupleOfRepr`'s `reprTuple a xs` (`_redArg._lam_0`): `repr a :: xs`.
+#[lean_obj::lean_export("instReprTupleOfRepr._redArg._lam_0")]
 pub fn inst_repr_tuple_of_repr_lam(inst: Obj, a: Obj, xs: Obj) -> Obj {
     let r = Closure::cast_ref(&inst).apply2(a, Nat::small(0).into_obj());
     Obj::new_ctor(1, [r, xs], 0).finish()
@@ -318,6 +347,7 @@ pub fn inst_repr_tuple_of_repr_lam(inst: Obj, a: Obj, xs: Obj) -> Obj {
 
 /// `List.repr l` (`_redArg`, the precedence unused): `"[]"`, or `Format.bracket "[" (joinSep
 /// (l.map repr) ("," ++ line)) "]"`.
+#[lean_obj::lean_export("List.repr._redArg")]
 pub fn list_repr_red_arg(inst: Obj, l: Obj) -> Obj {
     use crate::core_data::init::data::format::basic::bracket;
     let l = lean_types::List::<Obj>::cast_ref(&l);

@@ -6,12 +6,14 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 
 /// `Nat.blt a b`: `ble a.succ b`, so `a < b`.
+#[lean_obj::lean_export("Nat.blt", boxed)]
 pub fn blt(a: &Nat, b: &Nat) -> bool {
     a < b
 }
 
 /// `Nat.repeatTR.loop f n a` (private): `f` applied `n` times to `a`
 /// (`| 0, a => a | succ n, a => loop n (f a)`).
+#[lean_obj::lean_export("_private.Init.Data.Nat.Basic.0.Nat.repeatTR.loop", erased = [0], red_arg(x1, x2, x3))]
 pub fn repeat_tr_loop(f: Obj, n: Nat, a: Obj) -> Obj {
     let f = Closure::from_obj(f);
     let mut k = n;
@@ -54,6 +56,7 @@ mod tests {
 
 /// `Nat.instMax`'s `max` (`_lam_0`, Init/Data/Nat/Basic.lean): `if x ≤ y then y else x`
 /// (spec 002 FR28; frontend, at the coordinator's request).
+#[lean_obj::lean_export("Nat.instMax._lam_0", boxed)]
 pub fn nat_inst_max_lam(x: &Obj, y: &Obj) -> Obj {
     if Nat::cast_ref(x) <= Nat::cast_ref(y) {
         y.clone()

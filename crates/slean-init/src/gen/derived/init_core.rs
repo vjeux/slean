@@ -9,24 +9,29 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `instInhabitedNonScalar.default`.
+#[lean_obj::lean_export("instInhabitedNonScalar.default")]
 pub fn inst_inhabited_non_scalar_default() -> lean_types::init::core::NonScalar {
     <lean_types::init::core::NonScalar as Inhabited>::default_value()
 }
 /// `instInhabitedNonScalar`: its default (a one-field class is its field).
+#[lean_obj::lean_export("instInhabitedNonScalar")]
 pub fn inst_inhabited_non_scalar() -> lean_types::init::prelude::Inhabited<lean_types::init::core::NonScalar> {
     <lean_types::init::prelude::Inhabited<lean_types::init::core::NonScalar> as lean_types::init::prelude::InhabitedApi<lean_types::init::core::NonScalar>>::mk(
         <lean_types::init::core::NonScalar as Inhabited>::default_value())
 }
 /// `instInhabitedPNonScalar.default`.
+#[lean_obj::lean_export("instInhabitedPNonScalar.default")]
 pub fn inst_inhabited_pnon_scalar_default() -> lean_types::init::core::PNonScalar {
     <lean_types::init::core::PNonScalar as Inhabited>::default_value()
 }
 /// `instInhabitedPNonScalar`: its default (a one-field class is its field).
+#[lean_obj::lean_export("instInhabitedPNonScalar")]
 pub fn inst_inhabited_pnon_scalar() -> lean_types::init::prelude::Inhabited<lean_types::init::core::PNonScalar> {
     <lean_types::init::prelude::Inhabited<lean_types::init::core::PNonScalar> as lean_types::init::prelude::InhabitedApi<lean_types::init::core::PNonScalar>>::mk(
         <lean_types::init::core::PNonScalar as Inhabited>::default_value())
 }
 /// `instBEqOption.beq`: lean-types' `derive_hand::option_beq_by_inst`.
+#[lean_obj::lean_export("instBEqOption.beq", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
 pub fn inst_beq_option_beq(inst: lean_types::init::prelude::BEq<lean_obj::Obj>, a: lean_types::Option<lean_obj::Obj>,
         b: lean_types::Option<lean_obj::Obj>) -> bool {
     lean_types::derive_hand::option_beq_by_inst(&inst, &a, &b)

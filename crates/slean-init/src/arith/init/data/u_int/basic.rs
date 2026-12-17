@@ -22,26 +22,31 @@ pub(crate) fn wrapping_pow<T: Copy>(x: T, n: &Nat, one: T, mul: impl Fn(T, T) ->
 }
 
 /// `UInt8.pow x n`.
+#[lean_obj::lean_export("UInt8.pow", boxed)]
 pub fn u_int8_pow(x: u8, n: &Nat) -> u8 {
     wrapping_pow(x, n, 1, u8::wrapping_mul)
 }
 
 /// `UInt16.pow x n`.
+#[lean_obj::lean_export("UInt16.pow", boxed)]
 pub fn u_int16_pow(x: u16, n: &Nat) -> u16 {
     wrapping_pow(x, n, 1, u16::wrapping_mul)
 }
 
 /// `UInt32.pow x n`.
+#[lean_obj::lean_export("UInt32.pow", boxed)]
 pub fn u_int32_pow(x: u32, n: &Nat) -> u32 {
     wrapping_pow(x, n, 1, u32::wrapping_mul)
 }
 
 /// `UInt64.pow x n`.
+#[lean_obj::lean_export("UInt64.pow", boxed)]
 pub fn u_int64_pow(x: u64, n: &Nat) -> u64 {
     wrapping_pow(x, n, 1, u64::wrapping_mul)
 }
 
 /// `USize.pow x n`.
+#[lean_obj::lean_export("USize.pow", boxed)]
 pub fn u_size_pow(x: usize, n: &Nat) -> usize {
     wrapping_pow(x, n, 1, usize::wrapping_mul)
 }
@@ -56,31 +61,37 @@ fn modn(a: u64, n: &Nat) -> u64 {
 }
 
 /// `UInt8.modn a n`.
+#[lean_obj::lean_export("UInt8.modn", boxed)]
 pub fn u_int8_modn(a: u8, n: &Nat) -> u8 {
     modn(u64::from(a), n) as u8
 }
 
 /// `UInt16.modn a n`.
+#[lean_obj::lean_export("UInt16.modn", boxed)]
 pub fn u_int16_modn(a: u16, n: &Nat) -> u16 {
     modn(u64::from(a), n) as u16
 }
 
 /// `UInt32.modn a n`.
+#[lean_obj::lean_export("UInt32.modn", boxed)]
 pub fn u_int32_modn(a: u32, n: &Nat) -> u32 {
     modn(u64::from(a), n) as u32
 }
 
 /// `UInt64.modn a n`.
+#[lean_obj::lean_export("UInt64.modn", boxed)]
 pub fn u_int64_modn(a: u64, n: &Nat) -> u64 {
     modn(a, n)
 }
 
 /// `USize.modn a n`.
+#[lean_obj::lean_export("USize.modn", boxed)]
 pub fn u_size_modn(a: usize, n: &Nat) -> usize {
     modn(a as u64, n) as usize
 }
 
 /// `instMinUSize`'s function: `if x ≤ y then x else y`.
+#[lean_obj::lean_export("instMinUSize._lam_0", boxed)]
 pub fn inst_min_usize_lam(x: usize, y: usize) -> usize {
     if x <= y { x } else { y }
 }
@@ -138,36 +149,43 @@ mod tests {
 // at the coordinator's request). ----
 
 /// `instMaxUInt8`'s `max` (`_lam_0`).
+#[lean_obj::lean_export("instMaxUInt8._lam_0", boxed)]
 pub fn inst_max_uint8_lam(x: u8, y: u8) -> u8 {
     x.max(y)
 }
 
 /// `instMinUInt8`'s `min` (`_lam_0`).
+#[lean_obj::lean_export("instMinUInt8._lam_0", boxed)]
 pub fn inst_min_uint8_lam(x: u8, y: u8) -> u8 {
     x.min(y)
 }
 
 /// `instMaxUInt16`'s `max` (`_lam_0`).
+#[lean_obj::lean_export("instMaxUInt16._lam_0", boxed)]
 pub fn inst_max_uint16_lam(x: u16, y: u16) -> u16 {
     x.max(y)
 }
 
 /// `instMinUInt16`'s `min` (`_lam_0`).
+#[lean_obj::lean_export("instMinUInt16._lam_0", boxed)]
 pub fn inst_min_uint16_lam(x: u16, y: u16) -> u16 {
     x.min(y)
 }
 
 /// `instMaxUInt64`'s `max` (`_lam_0`).
+#[lean_obj::lean_export("instMaxUInt64._lam_0", boxed)]
 pub fn inst_max_uint64_lam(x: u64, y: u64) -> u64 {
     x.max(y)
 }
 
 /// `instMinUInt64`'s `min` (`_lam_0`).
+#[lean_obj::lean_export("instMinUInt64._lam_0", boxed)]
 pub fn inst_min_uint64_lam(x: u64, y: u64) -> u64 {
     x.min(y)
 }
 
 /// `instMaxUSize`'s `max` (`_lam_0`).
+#[lean_obj::lean_export("instMaxUSize._lam_0", boxed)]
 pub fn inst_max_usize_lam(x: usize, y: usize) -> usize {
     x.max(y)
 }

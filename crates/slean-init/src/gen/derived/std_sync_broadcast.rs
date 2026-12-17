@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Broadcast.instHashableError.hash`.
+#[lean_obj::lean_export("Std.Broadcast.instHashableError.hash", boxed, repr(x0 = u8))]
 pub fn std_broadcast_inst_hashable_error_hash(x: lean_types::lean_std::sync::broadcast::Error) -> u64 {
     Hashable::hash(&x)
 }
@@ -17,11 +18,13 @@ lean_obj::import! {
     pap fn std_broadcast_inst_hashable_error_closure() -> lean_obj::closure::Closure = "l_Std_Broadcast_instHashableError_hash___boxed" / 1;
 }
 /// `Std.Broadcast.instHashableError`: the closure over its one method.
+#[lean_obj::lean_export("Std.Broadcast.instHashableError")]
 pub fn std_broadcast_inst_hashable_error() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>>>::mk(
         lean_obj::Value::into_obj(std_broadcast_inst_hashable_error_closure()))
 }
 /// `Std.Broadcast.instReprError.repr`.
+#[lean_obj::lean_export("Std.Broadcast.instReprError.repr", boxed, repr(x0 = u8))]
 pub fn std_broadcast_inst_repr_error_repr(x: lean_types::lean_std::sync::broadcast::Error,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -31,6 +34,7 @@ lean_obj::import! {
     pap fn std_broadcast_inst_repr_error_closure() -> lean_obj::closure::Closure = "l_Std_Broadcast_instReprError_repr___boxed" / 2;
 }
 /// `Std.Broadcast.instReprError`: the closure over its one method.
+#[lean_obj::lean_export("Std.Broadcast.instReprError")]
 pub fn std_broadcast_inst_repr_error() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::sync::broadcast::Error>>>::mk(
         lean_obj::Value::into_obj(std_broadcast_inst_repr_error_closure()))

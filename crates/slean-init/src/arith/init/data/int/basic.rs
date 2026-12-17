@@ -6,11 +6,13 @@ use lean_obj::{Int, Nat, Value};
 use lean_types::init::prelude::OfNat;
 
 /// `instOfNat : OfNat Int n`: `⟨Int.ofNat n⟩`, a one-field structure, so the integer itself.
+#[lean_obj::lean_export("instOfNat")]
 pub fn inst_of_nat(n: Nat) -> OfNat<Int> {
     OfNat::from_obj(Int::of_nat(&n).into_obj())
 }
 
 /// `Int.pow m n`: `ofNat (m ^ n)` for `m ≥ 0`; for `m < 0`, `|m| ^ n`, negated when `n` is odd.
+#[lean_obj::lean_export("Int.pow", boxed)]
 pub fn pow(m: &Int, n: &Nat) -> Int {
     int_pow(m, n)
 }
@@ -45,6 +47,7 @@ mod tests {
 // frontend, at the coordinator's request). ----
 
 /// `Int.instMax`'s `max` (`_lam_0`): `if x ≤ y then y else x`.
+#[lean_obj::lean_export("Int.instMax._lam_0", boxed)]
 pub fn int_inst_max_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
     if Int::cast_ref(x) <= Int::cast_ref(y) {
         y.clone()
@@ -54,6 +57,7 @@ pub fn int_inst_max_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `Int.instMin`'s `min` (`_lam_0`): `if x ≤ y then x else y`.
+#[lean_obj::lean_export("Int.instMin._lam_0", boxed)]
 pub fn int_inst_min_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
     if Int::cast_ref(x) <= Int::cast_ref(y) {
         x.clone()
@@ -63,6 +67,7 @@ pub fn int_inst_min_lam(x: &lean_obj::Obj, y: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `instIntCastInt`'s `intCast n` (`_lam_0`): `n`.
+#[lean_obj::lean_export("instIntCastInt._lam_0", boxed)]
 pub fn inst_int_cast_int_lam(n: &lean_obj::Obj) -> lean_obj::Obj {
     n.clone()
 }

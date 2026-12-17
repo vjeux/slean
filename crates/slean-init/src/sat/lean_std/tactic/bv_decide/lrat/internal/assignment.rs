@@ -38,6 +38,7 @@ impl KeyOps for NatKeys {
 }
 
 /// `AssignValue.ofBool b`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ofBool", boxed, ret_repr = u8)]
 pub fn assign_value_of_bool(b: bool) -> AssignValue {
     if b {
         AssignValue::True
@@ -65,6 +66,7 @@ fn of_index(i: u8) -> AssignValue {
 }
 
 /// `AssignValue.toOption v`: `none`, `some true`, `some false`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.AssignValue.toOption", boxed, repr(x0 = u8))]
 pub fn assign_value_to_option(v: AssignValue) -> LOption<Boxed<bool>> {
     match v {
         AssignValue::True => LOption::some(Boxed::new(true)),
@@ -74,41 +76,61 @@ pub fn assign_value_to_option(v: AssignValue) -> LOption<Boxed<bool>> {
 }
 
 /// `AssignValue.ctorElim`: compiled code's case on a known constructor, its minor premise.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ctorElim", erased = [0, 3], boxed, repr(x2 = u8))]
 pub fn assign_value_ctor_elim(_ctor_idx: &Nat, _t: AssignValue, k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.ctorElim._redArg`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.LRAT.Internal.AssignValue.ctorElim._redArg",
+    boxed
+)]
 pub fn assign_value_ctor_elim_red_arg(k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.unassigned.elim`: its minor premise.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.AssignValue.unassigned.elim", erased = [0, 2], boxed, repr(x1 = u8))]
 pub fn unassigned_elim(_t: AssignValue, k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.true.elim`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.AssignValue.true.elim", erased = [0, 2], boxed, repr(x1 = u8))]
 pub fn true_elim(_t: AssignValue, k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.false.elim`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.AssignValue.false.elim", erased = [0, 2], boxed, repr(x1 = u8))]
 pub fn false_elim(_t: AssignValue, k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.unassigned.elim._redArg`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.LRAT.Internal.AssignValue.unassigned.elim._redArg",
+    boxed
+)]
 pub fn unassigned_elim_red_arg(k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.true.elim._redArg`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.LRAT.Internal.AssignValue.true.elim._redArg",
+    boxed
+)]
 pub fn true_elim_red_arg(k: &Obj) -> Obj {
     k.clone()
 }
 
 /// `AssignValue.false.elim._redArg`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.LRAT.Internal.AssignValue.false.elim._redArg",
+    boxed
+)]
 pub fn false_elim_red_arg(k: &Obj) -> Obj {
     k.clone()
 }
@@ -133,21 +155,25 @@ fn insert_raw(a: Obj, atom: Obj, b: bool) -> Obj {
 }
 
 /// `Assignment.get a atom`: `a.assign.getD atom .unassigned`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.get", boxed, ret_repr = u8)]
 pub fn get(a: &Assignment, atom: Nat) -> AssignValue {
     of_index(get_raw(a.as_obj(), atom.as_obj()))
 }
 
 /// `Assignment.get? a atom`: `(a.get atom).toOption`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.get?", boxed)]
 pub fn get_q(a: &Assignment, atom: Nat) -> LOption<Boxed<bool>> {
     assign_value_to_option(get(a, atom))
 }
 
 /// `Assignment.insert a atom b`: the atom set to `ofBool b`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.insert", boxed)]
 pub fn insert(a: Assignment, atom: Nat, b: bool) -> Assignment {
     Assignment::from_obj(insert_raw(a.into_obj(), atom.into_obj(), b))
 }
 
 /// `Assignment.erase a atom`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.erase")]
 pub fn erase(a: Assignment, atom: Nat) -> Assignment {
     Assignment::from_obj(raw::erase(&NatKeys, a.into_obj(), atom.as_obj()))
 }
@@ -164,6 +190,7 @@ fn literals(c: &Clause<Nat>) -> Vec<(Obj, bool)> {
 
 /// `Assignment.toCNF a`: a unit clause `atom ↦ pol` for each assigned atom, in the map's order
 /// (`toList`, its buckets in turn, each from its head), on `CNF.empty`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.toCNF", boxed)]
 pub fn to_cnf(a: &Assignment) -> CNF<Nat> {
     let clauses: Vec<Clause<Nat>> = raw::fold(a.as_obj(), Vec::new(), |mut acc, atom, v| {
         let pol = match v.unbox().expect("an AssignValue") as u8 {
@@ -204,12 +231,17 @@ fn extend(mut assign: Obj, c: &Clause<Nat>, skip: Option<(&Obj, bool)>) -> LOpti
 
 /// `Assignment.ofClause clause`: the assignment falsifying every literal, or `none` when an atom
 /// occurs in both polarities.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.ofClause", boxed)]
 pub fn of_clause(c: &Clause<Nat>) -> LOption<Assignment> {
     extend(raw::empty(8), c, None)
 }
 
 /// `Assignment.extendOfClauseWithout assign c lit`: `assign` extended to falsify every literal of
 /// `c` but `lit` (a `Literal Nat`, an atom and its polarity), or `none` when that is impossible.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.LRAT.Internal.Assignment.extendOfClauseWithout",
+    boxed
+)]
 pub fn extend_of_clause_without(
     assign: Assignment,
     c: &Clause<Nat>,

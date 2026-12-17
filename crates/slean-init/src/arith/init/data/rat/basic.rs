@@ -31,6 +31,7 @@ fn normalize(num: Int, den: Nat) -> Rat {
 }
 
 /// `mkRat num den`: `0` if `den = 0`, else `Rat.normalize num den`.
+#[lean_obj::lean_export("mkRat")]
 pub fn mk_rat(num: Int, den: Nat) -> Rat {
     if den.is_zero() {
         mk(int(0), nat(1))
@@ -41,6 +42,7 @@ pub fn mk_rat(num: Int, den: Nat) -> Rat {
 
 /// `Rat.ofScientific m s e`: `Rat.normalize m (10 ^ e)` for `s`, else the natural number `m * 10 ^ e`
 /// (`{ num := m * 10 ^ e, den := 1 }`).
+#[lean_obj::lean_export("Rat.ofScientific", boxed)]
 pub fn of_scientific(m: Nat, s: bool, e: &Nat) -> Rat {
     let p = nat(10).pow(e);
     if s {
@@ -51,12 +53,14 @@ pub fn of_scientific(m: Nat, s: bool, e: &Nat) -> Rat {
 }
 
 /// `Rat.ofInt num`: `{ num, den := 1 }`.
+#[lean_obj::lean_export("Rat.ofInt")]
 pub fn of_int(num: Int) -> Rat {
     mk(num, nat(1))
 }
 
 /// `Rat.instNatCast`'s `natCast n` (`Rat.instNatCast._lam_0`, untyped as compiled lambdas are):
 /// `Rat.ofInt n`.
+#[lean_obj::lean_export("Rat.instNatCast._lam_0")]
 pub fn inst_nat_cast_lam(n: Obj) -> Obj {
     of_int(of_nat(&Nat::from_obj(n))).into_obj()
 }
@@ -76,11 +80,13 @@ fn blt(a: &Rat, b: &Rat) -> bool {
 }
 
 /// `Decidable (a < b)`: `a.blt b`.
+#[lean_obj::lean_export("Rat.instDecidableLt", boxed)]
 pub fn inst_decidable_lt(a: Rat, b: Rat) -> bool {
     blt(&a, &b)
 }
 
 /// `Decidable (a ≤ b)`: `b.blt a = false`.
+#[lean_obj::lean_export("Rat.instDecidableLe", boxed)]
 pub fn inst_decidable_le(a: Rat, b: Rat) -> bool {
     !blt(&b, &a)
 }
@@ -91,6 +97,7 @@ pub fn dec_eq(x: &Rat, y: &Rat) -> bool {
 }
 
 /// `Rat.mul a b`: the cross gcds cancelled before multiplying.
+#[lean_obj::lean_export("Rat.mul", boxed)]
 pub fn mul(a: &Rat, b: Rat) -> Rat {
     let g1 = a.num().nat_abs().gcd(b.den());
     let g2 = b.num().nat_abs().gcd(a.den());
@@ -101,6 +108,7 @@ pub fn mul(a: &Rat, b: Rat) -> Rat {
 
 /// `Rat.inv a`: `{ num := -den, den := |num| }` for a negative `a`, `{ num := den, den := num }` for
 /// a positive one, `a` for `0`.
+#[lean_obj::lean_export("Rat.inv")]
 pub fn inv(a: Rat) -> Rat {
     match sign(a.num()) {
         Ordering::Less => mk(of_nat(a.den()).neg(), a.num().nat_abs()),
@@ -110,11 +118,13 @@ pub fn inv(a: Rat) -> Rat {
 }
 
 /// `Rat.pow q n`: `{ num := q.num ^ n, den := q.den ^ n }`.
+#[lean_obj::lean_export("Rat.pow", boxed)]
 pub fn pow(q: Rat, n: &Nat) -> Rat {
     mk(int_pow(q.num(), n), q.den().pow(n))
 }
 
 /// `Rat.zpow q i`: `q ^ i` for `i ≥ 0`, `(q ^ (n + 1))⁻¹` for `i = -[n+1]`.
+#[lean_obj::lean_export("Rat.zpow", boxed)]
 pub fn zpow(q: Rat, i: &Int) -> Rat {
     if is_neg(i) {
         inv(pow(q, &i.nat_abs()))
@@ -124,6 +134,7 @@ pub fn zpow(q: Rat, i: &Int) -> Rat {
 }
 
 /// `Rat.div a b`: `a * b.inv`.
+#[lean_obj::lean_export("Rat.div", boxed)]
 pub fn div(a: &Rat, b: Rat) -> Rat {
     mul(a, inv(b))
 }
@@ -149,21 +160,25 @@ fn add_sub(a: &Rat, b: &Rat, op: fn(&Int, &Int) -> Int) -> Rat {
 }
 
 /// `Rat.add a b`.
+#[lean_obj::lean_export("Rat.add")]
 pub fn add(a: Rat, b: Rat) -> Rat {
     add_sub(&a, &b, Int::add)
 }
 
 /// `Rat.sub a b`.
+#[lean_obj::lean_export("Rat.sub")]
 pub fn sub(a: Rat, b: Rat) -> Rat {
     add_sub(&a, &b, Int::sub)
 }
 
 /// `Rat.neg a`: `{ a with num := -a.num }`.
+#[lean_obj::lean_export("Rat.neg")]
 pub fn neg(a: Rat) -> Rat {
     mk(a.num().neg(), a.den().clone())
 }
 
 /// `Rat.floor a`: `a.num` if `a.den = 1`, else `a.num / a.den` (`/` Euclidean).
+#[lean_obj::lean_export("Rat.floor")]
 pub fn floor(a: Rat) -> Int {
     if *a.den() == nat(1) {
         a.num().clone()
@@ -173,6 +188,7 @@ pub fn floor(a: Rat) -> Int {
 }
 
 /// `Rat.ceil a`: `a.num` if `a.den = 1`, else `a.num / a.den + 1`.
+#[lean_obj::lean_export("Rat.ceil")]
 pub fn ceil(a: Rat) -> Int {
     if *a.den() == nat(1) {
         a.num().clone()
@@ -287,6 +303,7 @@ mod tests {
 // frontend, at the coordinator's request). ----
 
 /// `Rat.instMax`'s `max` (`_lam_0`): `if x ≤ y then y else x`.
+#[lean_obj::lean_export("Rat.instMax._lam_0")]
 pub fn rat_inst_max_lam(x: Obj, y: Obj) -> Obj {
     if inst_decidable_le(Rat::cast_ref(&x).clone(), Rat::cast_ref(&y).clone()) {
         y
@@ -296,6 +313,7 @@ pub fn rat_inst_max_lam(x: Obj, y: Obj) -> Obj {
 }
 
 /// `Rat.instMin`'s `min` (`_lam_0`): `if x ≤ y then x else y`.
+#[lean_obj::lean_export("Rat.instMin._lam_0")]
 pub fn rat_inst_min_lam(x: Obj, y: Obj) -> Obj {
     if inst_decidable_le(Rat::cast_ref(&x).clone(), Rat::cast_ref(&y).clone()) {
         x
@@ -305,6 +323,7 @@ pub fn rat_inst_min_lam(x: Obj, y: Obj) -> Obj {
 }
 
 /// `instToStringRat`'s `toString a` (`_lam_0`): `num`, or `num/den` when `den ≠ 1`.
+#[lean_obj::lean_export("instToStringRat._lam_0")]
 pub fn inst_to_string_rat_lam(a: Obj) -> Obj {
     let a = Rat::cast_ref(&a);
     let num = crate::arith::init::data::int::repr::repr(a.num());
@@ -317,6 +336,7 @@ pub fn inst_to_string_rat_lam(a: Obj) -> Obj {
 }
 
 /// `instReprRat`'s `reprPrec a _` (`_lam_0`): `repr num`, or `(num : Rat)/den` when `den ≠ 1`.
+#[lean_obj::lean_export("instReprRat._lam_0", boxed)]
 pub fn inst_repr_rat_lam(a: Obj, _prec: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let a = Rat::cast_ref(&a);

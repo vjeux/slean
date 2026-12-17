@@ -98,6 +98,7 @@ fn digit(c: char, zero: char) -> u64 {
 
 /// `Lean.isLetterLike`: the Greek, Coptic, letter-like and Latin-1/Extended-A letters an
 /// identifier may contain.
+#[lean_obj::lean_export("Lean.isLetterLike", boxed)]
 pub fn is_letter_like(c: char) -> bool {
     let v = c as u32;
     (0x3b1..=0x3c9).contains(&v) && v != 0x3bb
@@ -111,6 +112,7 @@ pub fn is_letter_like(c: char) -> bool {
 }
 
 /// `Lean.isSubScriptAlnum`.
+#[lean_obj::lean_export("Lean.isSubScriptAlnum", boxed)]
 pub fn is_sub_script_alnum(c: char) -> bool {
     let v = c as u32;
     (0x2080..=0x2089).contains(&v)
@@ -120,6 +122,7 @@ pub fn is_sub_script_alnum(c: char) -> bool {
 }
 
 /// `Lean.isIdFirst`: an ASCII letter, `_` or a letter-like character.
+#[lean_obj::lean_export("Lean.isIdFirst", boxed)]
 pub fn is_id_first(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_' || is_letter_like(c)
 }
@@ -127,6 +130,7 @@ pub fn is_id_first(c: char) -> bool {
 // ----- Names -----
 
 /// `Lean.Name.getRoot`: the first component.
+#[lean_obj::lean_export("Lean.Name.getRoot", boxed)]
 pub fn name_get_root(n: &Name) -> Name {
     let mut n = n;
     loop {
@@ -143,6 +147,7 @@ pub fn name_get_root(n: &Name) -> Name {
 }
 
 /// `Lean.Name.isInaccessibleUserName`: a component containing `✝`, or `_inaccessible`.
+#[lean_obj::lean_export("Lean.Name.isInaccessibleUserName", boxed)]
 pub fn name_is_inaccessible_user_name(n: Name) -> bool {
     let mut n = &n;
     loop {
@@ -169,6 +174,7 @@ fn capitalize_string(s: LString) -> LString {
 }
 
 /// `Lean.Name.capitalize`: the last string component capitalized.
+#[lean_obj::lean_export("Lean.Name.capitalize")]
 pub fn name_capitalize(n: Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => Name::str(pre.clone(), capitalize_string(str.clone())),
@@ -177,6 +183,7 @@ pub fn name_capitalize(n: Name) -> Name {
 }
 
 /// `Lean.Name.replacePrefix n queryP newP`.
+#[lean_obj::lean_export("Lean.Name.replacePrefix", boxed)]
 pub fn name_replace_prefix(n: Name, query_p: &Name, new_p: &Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => {
@@ -207,6 +214,7 @@ pub fn name_replace_prefix(n: Name, query_p: &Name, new_p: &Name) -> Name {
 }
 
 /// `Lean.Name.eraseSuffix? n s`: `n'` when `n = n' ++ s`.
+#[lean_obj::lean_export("Lean.Name.eraseSuffix?", boxed)]
 pub fn name_erase_suffix_q(n: Name, s: &Name) -> LOption<Name> {
     let mut n = n;
     let mut s = s.clone();
@@ -240,6 +248,7 @@ fn modify_base(n: Name, f: impl FnOnce(Name) -> Name) -> Name {
 }
 
 /// `Lean.Name.appendAfter n suffix` (`@[export lean_name_append_after]`).
+#[lean_obj::lean_export("Lean.Name.appendAfter", symbol = "lean_name_append_after")]
 pub fn name_append_after(n: Name, suffix: LString) -> Name {
     modify_base(n, |n| match n.view() {
         NameView::Str { pre, str } => Name::str(pre.clone(), str.clone().append(suffix.as_str())),
@@ -259,12 +268,14 @@ fn append_index_after_base(digits: &LString, n: Name) -> Name {
 }
 
 /// `Lean.Name.appendIndexAfter n idx` (`@[export lean_name_append_index_after]`).
+#[lean_obj::lean_export("Lean.Name.appendIndexAfter", symbol = "lean_name_append_index_after")]
 pub fn name_append_index_after(n: Name, idx: Nat) -> Name {
     let digits = nat_to_string(&idx);
     modify_base(n, |n| append_index_after_base(&digits, n))
 }
 
 /// `appendIndexAfter`'s base function as compiled (`_lam_0 idx n`, untyped).
+#[lean_obj::lean_export("Lean.Name.appendIndexAfter._lam_0")]
 pub fn name_append_index_after_lam(idx: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
     append_index_after_base(&nat_to_string(&Nat::from_obj(idx)), Name::from_obj(n)).into_obj()
 }
@@ -280,11 +291,13 @@ fn append_before_base(pre: LString, n: Name) -> Name {
 }
 
 /// `Lean.Name.appendBefore n pre`.
+#[lean_obj::lean_export("Lean.Name.appendBefore")]
 pub fn name_append_before(n: Name, pre: LString) -> Name {
     modify_base(n, |n| append_before_base(pre, n))
 }
 
 /// `appendBefore`'s base function as compiled (`_lam_0 pre n`, untyped).
+#[lean_obj::lean_export("Lean.Name.appendBefore._lam_0")]
 pub fn name_append_before_lam(pre: lean_obj::Obj, n: lean_obj::Obj) -> lean_obj::Obj {
     append_before_base(LString::from_obj(pre), Name::from_obj(n)).into_obj()
 }
@@ -295,17 +308,20 @@ fn nat_to_string(n: &Nat) -> LString {
 }
 
 /// `Lean.NameGenerator.curr`.
+#[lean_obj::lean_export("Lean.NameGenerator.curr")]
 pub fn name_generator_curr(g: NameGenerator) -> Name {
     Name::num(g.name_prefix().clone(), g.idx().clone())
 }
 
 /// `Lean.NameGenerator.next`.
+#[lean_obj::lean_export("Lean.NameGenerator.next")]
 pub fn name_generator_next(g: NameGenerator) -> NameGenerator {
     let idx = g.idx().add(&Nat::small(1));
     g.with_idx(idx)
 }
 
 /// `Lean.NameGenerator.mkChild`: a generator below the current name, and the next generator.
+#[lean_obj::lean_export("Lean.NameGenerator.mkChild")]
 pub fn name_generator_mk_child(g: NameGenerator) -> Prod<NameGenerator, NameGenerator> {
     let child = NameGenerator::mk(
         Name::num(g.name_prefix().clone(), g.idx().clone()),
@@ -355,6 +371,7 @@ fn preresolved_beq(a: &Preresolved, b: &Preresolved) -> bool {
 }
 
 /// `Lean.Syntax.structEq`: equality ignoring source information.
+#[lean_obj::lean_export("Lean.Syntax.structEq", boxed)]
 pub fn syntax_struct_eq(a: &Syntax, b: &Syntax) -> bool {
     match (a.view(), b.view()) {
         (SyntaxView::Missing, SyntaxView::Missing) => true,
@@ -404,6 +421,7 @@ pub fn syntax_struct_eq(a: &Syntax, b: &Syntax) -> bool {
 
 /// `Lean.Syntax.getTailInfo?`: the source information of the last token, or of the last node
 /// that has some.
+#[lean_obj::lean_export("Lean.Syntax.getTailInfo?", boxed)]
 pub fn syntax_get_tail_info_q(stx: &Syntax) -> LOption<SourceInfo> {
     match stx.view() {
         SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
@@ -427,6 +445,7 @@ pub fn syntax_get_tail_info_q(stx: &Syntax) -> LOption<SourceInfo> {
 }
 
 /// `Lean.Syntax.getTailInfo`.
+#[lean_obj::lean_export("Lean.Syntax.getTailInfo", boxed)]
 pub fn syntax_get_tail_info(stx: &Syntax) -> SourceInfo {
     syntax_get_tail_info_q(stx)
         .get()
@@ -435,6 +454,7 @@ pub fn syntax_get_tail_info(stx: &Syntax) -> SourceInfo {
 }
 
 /// `Lean.Syntax.getTrailingSize`: the byte size of the trailing whitespace.
+#[lean_obj::lean_export("Lean.Syntax.getTrailingSize", boxed)]
 pub fn syntax_get_trailing_size(stx: &Syntax) -> Nat {
     match syntax_get_tail_info_q(stx).get().map(|i| i.view()) {
         Some(SourceInfoView::Original { trailing, .. }) => {
@@ -453,11 +473,13 @@ fn source_info_get_trailing_q(info: &SourceInfo) -> LOption<SubstringRaw> {
 }
 
 /// `Lean.Syntax.getTrailing?`.
+#[lean_obj::lean_export("Lean.Syntax.getTrailing?", boxed)]
 pub fn syntax_get_trailing_q(stx: &Syntax) -> LOption<SubstringRaw> {
     source_info_get_trailing_q(&syntax_get_tail_info(stx))
 }
 
 /// `Lean.Syntax.getTrailingTailPos? stx canonicalOnly`.
+#[lean_obj::lean_export("Lean.Syntax.getTrailingTailPos?", boxed)]
 pub fn syntax_get_trailing_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
     let info = syntax_get_tail_info(stx);
     match source_info_get_trailing_q(&info).get() {
@@ -467,6 +489,7 @@ pub fn syntax_get_trailing_tail_pos_q(stx: &Syntax, canonical_only: bool) -> LOp
 }
 
 /// `Lean.Syntax.getSubstring? stx withLeading withTrailing`: the source text of `stx`.
+#[lean_obj::lean_export("Lean.Syntax.getSubstring?", boxed)]
 pub fn syntax_get_substring_q(
     stx: &Syntax,
     with_leading: bool,
@@ -536,11 +559,13 @@ fn set_tail_info_aux(info: &SourceInfo, stx: &Syntax) -> Option<Syntax> {
 }
 
 /// `Lean.Syntax.setTailInfo`.
+#[lean_obj::lean_export("Lean.Syntax.setTailInfo")]
 pub fn syntax_set_tail_info(stx: Syntax, info: SourceInfo) -> Syntax {
     set_tail_info_aux(&info, &stx).unwrap_or(stx)
 }
 
 /// `Lean.Syntax.unsetTrailing`: the trailing whitespace made empty.
+#[lean_obj::lean_export("Lean.Syntax.unsetTrailing")]
 pub fn syntax_unset_trailing(stx: Syntax) -> Syntax {
     let info = syntax_get_tail_info(&stx);
     match info.view() {
@@ -593,11 +618,13 @@ fn set_head_info_aux(info: &SourceInfo, stx: &Syntax) -> Option<Syntax> {
 }
 
 /// `Lean.Syntax.setHeadInfo`.
+#[lean_obj::lean_export("Lean.Syntax.setHeadInfo")]
 pub fn syntax_set_head_info(stx: Syntax, info: SourceInfo) -> Syntax {
     set_head_info_aux(&info, &stx).unwrap_or(stx)
 }
 
 /// `Lean.Syntax.setInfo info stx`: the outermost source information replaced.
+#[lean_obj::lean_export("Lean.Syntax.setInfo")]
 pub fn syntax_set_info(info: SourceInfo, stx: Syntax) -> Syntax {
     match stx.view() {
         SyntaxView::Atom { val, .. } => Syntax::atom(info, val.clone()),
@@ -614,6 +641,7 @@ pub fn syntax_set_info(info: SourceInfo, stx: Syntax) -> Syntax {
 
 /// `Lean.Syntax.getHead?`: the first token with a position, or the first node with source
 /// information.
+#[lean_obj::lean_export("Lean.Syntax.getHead?")]
 pub fn syntax_get_head_q(stx: Syntax) -> LOption<Syntax> {
     match stx.view() {
         SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
@@ -641,12 +669,14 @@ pub fn syntax_get_head_q(stx: Syntax) -> LOption<Syntax> {
 }
 
 /// `Lean.Syntax.copyHeadTailInfoFrom target source`.
+#[lean_obj::lean_export("Lean.Syntax.copyHeadTailInfoFrom", boxed)]
 pub fn syntax_copy_head_tail_info_from(target: Syntax, source: &Syntax) -> Syntax {
     let target = syntax_set_head_info(target, syntax_get_head_info(source));
     syntax_set_tail_info(target, syntax_get_tail_info(source))
 }
 
 /// `Lean.Syntax.mkSynthetic`: synthetic head information spanning `stx`.
+#[lean_obj::lean_export("Lean.Syntax.mkSynthetic")]
 pub fn syntax_mk_synthetic(stx: Syntax) -> Syntax {
     let info = source_info_from_ref(&stx, false);
     syntax_set_head_info(stx, info)
@@ -655,11 +685,13 @@ pub fn syntax_mk_synthetic(stx: Syntax) -> Syntax {
 // ----- Syntax builders -----
 
 /// `Lean.mkGroupNode args`.
+#[lean_obj::lean_export("Lean.mkGroupNode")]
 pub fn mk_group_node(args: LArray<Syntax>) -> Syntax {
     mk_node(group_kind(), args).raw().clone()
 }
 
 /// `Lean.mkSepArray as sep`: `sep` between the elements.
+#[lean_obj::lean_export("Lean.mkSepArray", boxed)]
 pub fn mk_sep_array(xs: &LArray<Syntax>, sep: Syntax) -> LArray<Syntax> {
     let mut r: LArray<Syntax> = LArray::new();
     for (i, a) in xs.iter().enumerate() {
@@ -672,6 +704,7 @@ pub fn mk_sep_array(xs: &LArray<Syntax>, sep: Syntax) -> LArray<Syntax> {
 }
 
 /// `Lean.mkOptionalNode arg`.
+#[lean_obj::lean_export("Lean.mkOptionalNode")]
 pub fn mk_optional_node(arg: LOption<Syntax>) -> Syntax {
     match arg.get() {
         Some(a) => mk_null_node(LArray::from_vec(vec![a.clone()])),
@@ -680,17 +713,20 @@ pub fn mk_optional_node(arg: LOption<Syntax>) -> Syntax {
 }
 
 /// `Lean.mkHole ref canonical`: `_`.
+#[lean_obj::lean_export("Lean.mkHole", boxed)]
 pub fn mk_hole(r: &Syntax, canonical: bool) -> TSyntax {
     let atom = mk_atom_from(r, S_UNDERSCORE.get().clone(), canonical);
     mk_node(HOLE_KIND.get().clone(), LArray::from_vec(vec![atom]))
 }
 
 /// `Lean.Syntax.mkSep a sep`.
+#[lean_obj::lean_export("Lean.Syntax.mkSep", boxed)]
 pub fn syntax_mk_sep(a: &LArray<Syntax>, sep: Syntax) -> Syntax {
     mk_null_node(mk_sep_array(a, sep))
 }
 
 /// `Lean.Syntax.SepArray.ofElems sep elems`.
+#[lean_obj::lean_export("Lean.Syntax.SepArray.ofElems", boxed)]
 pub fn sep_array_of_elems(sep: LString, elems: &LArray<Syntax>) -> SepArray {
     let sep = if sep.as_bytes().is_empty() {
         mk_null_node(LArray::new())
@@ -701,27 +737,32 @@ pub fn sep_array_of_elems(sep: LString, elems: &LArray<Syntax>) -> SepArray {
 }
 
 /// `Lean.Syntax.mkLit kind val info`: a node of `kind` around the atom `val`.
+#[lean_obj::lean_export("Lean.Syntax.mkLit")]
 pub fn syntax_mk_lit(kind: Name, val: LString, info: SourceInfo) -> TSyntax {
     let atom = Syntax::atom(info, val);
     mk_node(kind, LArray::from_vec(vec![atom]))
 }
 
 /// `Lean.Syntax.mkNumLit`.
+#[lean_obj::lean_export("Lean.Syntax.mkNumLit")]
 pub fn syntax_mk_num_lit(val: LString, info: SourceInfo) -> TSyntax {
     syntax_mk_lit(num_lit_kind(), val, info)
 }
 
 /// `Lean.Syntax.mkNatLit`.
+#[lean_obj::lean_export("Lean.Syntax.mkNatLit")]
 pub fn syntax_mk_nat_lit(val: Nat, info: SourceInfo) -> TSyntax {
     syntax_mk_lit(num_lit_kind(), nat_to_string(&val), info)
 }
 
 /// `Lean.Syntax.mkScientificLit`.
+#[lean_obj::lean_export("Lean.Syntax.mkScientificLit")]
 pub fn syntax_mk_scientific_lit(val: LString, info: SourceInfo) -> TSyntax {
     syntax_mk_lit(scientific_lit_kind(), val, info)
 }
 
 /// `Lean.Syntax.mkNameLit`.
+#[lean_obj::lean_export("Lean.Syntax.mkNameLit")]
 pub fn syntax_mk_name_lit(val: LString, info: SourceInfo) -> TSyntax {
     syntax_mk_lit(name_lit_kind(), val, info)
 }
@@ -816,6 +857,7 @@ fn decode_decimal_lit_aux(s: &LString, mut i: usize, mut val: Nat) -> Option<Nat
 
 /// `Lean.Syntax.decodeNatLitVal? s`: a decimal, hexadecimal (`0x`), binary (`0b`) or octal
 /// (`0o`) numeral, with `_` separators.
+#[lean_obj::lean_export("Lean.Syntax.decodeNatLitVal?", boxed)]
 pub fn decode_nat_lit_val_q(s: &LString) -> LOption<Nat> {
     LOption::from_option(decode_nat_lit_val(s))
 }
@@ -850,6 +892,7 @@ fn decode_nat_lit_val(s: &LString) -> Option<Nat> {
 }
 
 /// `Lean.Syntax.isLit? litKind stx`: the atom of a one-atom node of `litKind`.
+#[lean_obj::lean_export("Lean.Syntax.isLit?", boxed)]
 pub fn syntax_is_lit_q(lit_kind: &Name, stx: &Syntax) -> LOption<LString> {
     LOption::from_option(is_lit(lit_kind, stx))
 }
@@ -872,22 +915,26 @@ fn is_nat_lit_aux(lit_kind: &Name, stx: &Syntax) -> Option<Nat> {
 }
 
 /// `Lean.Syntax.isNatLit?`.
+#[lean_obj::lean_export("Lean.Syntax.isNatLit?", boxed)]
 pub fn syntax_is_nat_lit_q(s: &Syntax) -> LOption<Nat> {
     LOption::from_option(is_nat_lit_aux(&num_lit_kind(), s))
 }
 
 /// `Lean.Syntax.isFieldIdx?`.
+#[lean_obj::lean_export("Lean.Syntax.isFieldIdx?", boxed)]
 pub fn syntax_is_field_idx_q(s: &Syntax) -> LOption<Nat> {
     LOption::from_option(is_nat_lit_aux(&field_idx_kind(), s))
 }
 
 /// `Lean.Syntax.toNat`: a numeral's value, else 0.
+#[lean_obj::lean_export("Lean.Syntax.toNat", boxed)]
 pub fn syntax_to_nat(stx: &Syntax) -> Nat {
     is_nat_lit_aux(&num_lit_kind(), stx).unwrap_or_else(|| Nat::small(0))
 }
 
 /// `Lean.Syntax.decodeScientificLitVal? s`: the mantissa, whether the exponent is negative,
 /// and its magnitude.
+#[lean_obj::lean_export("Lean.Syntax.decodeScientificLitVal?", boxed)]
 pub fn decode_scientific_lit_val_q(s: &LString) -> LOption<Prod<Nat, Prod<Boxed<bool>, Nat>>> {
     let r = decode_scientific(s).map(|(m, sign, e)| Prod::new(m, Prod::new(Boxed::new(sign), e)));
     LOption::from_option(r)
@@ -986,6 +1033,7 @@ fn sci_after_exp(
 }
 
 /// `Lean.Syntax.isScientificLit?`.
+#[lean_obj::lean_export("Lean.Syntax.isScientificLit?", boxed)]
 pub fn syntax_is_scientific_lit_q(stx: &Syntax) -> LOption<Prod<Nat, Prod<Boxed<bool>, Nat>>> {
     match is_lit(&scientific_lit_kind(), stx) {
         Some(val) => decode_scientific_lit_val_q(&val),
@@ -994,6 +1042,7 @@ pub fn syntax_is_scientific_lit_q(stx: &Syntax) -> LOption<Prod<Nat, Prod<Boxed<
 }
 
 /// `Lean.Syntax.isIdOrAtom?`: an atom's text or an identifier's source text.
+#[lean_obj::lean_export("Lean.Syntax.isIdOrAtom?")]
 pub fn syntax_is_id_or_atom_q(stx: Syntax) -> LOption<LString> {
     match stx.view() {
         SyntaxView::Atom { val, .. } => LOption::some(val.clone()),
@@ -1095,6 +1144,7 @@ fn decode_raw_str_lit_aux(s: &LString, mut i: usize, mut num: usize) -> LString 
 }
 
 /// `Lean.Syntax.decodeStrLit s`: a string literal's value, escapes and gaps decoded.
+#[lean_obj::lean_export("Lean.Syntax.decodeStrLit")]
 pub fn decode_str_lit(s: LString) -> LOption<LString> {
     LOption::from_option(decode_str_lit_opt(&s))
 }
@@ -1108,6 +1158,7 @@ fn decode_str_lit_opt(s: &LString) -> Option<LString> {
 }
 
 /// `Lean.Syntax.isStrLit?`.
+#[lean_obj::lean_export("Lean.Syntax.isStrLit?", boxed)]
 pub fn syntax_is_str_lit_q(stx: &Syntax) -> LOption<LString> {
     LOption::from_option(is_lit(&str_lit_kind(), stx).and_then(|v| decode_str_lit_opt(&v)))
 }
@@ -1123,17 +1174,20 @@ fn decode_char_lit(s: &LString) -> Option<char> {
 }
 
 /// `Lean.Syntax.isCharLit?`.
+#[lean_obj::lean_export("Lean.Syntax.isCharLit?", boxed)]
 pub fn syntax_is_char_lit_q(stx: &Syntax) -> LOption<Boxed<u32>> {
     let c = is_lit(&char_lit_kind(), stx).and_then(|v| decode_char_lit(&v));
     LOption::from_option(c.map(|c| Boxed::new(c as u32)))
 }
 
 /// `Lean.Syntax.isAtom`.
+#[lean_obj::lean_export("Lean.Syntax.isAtom", boxed)]
 pub fn syntax_is_atom(stx: &Syntax) -> bool {
     matches!(stx.view(), SyntaxView::Atom { .. })
 }
 
 /// `Lean.Syntax.isNone`: an empty null node, or `missing`.
+#[lean_obj::lean_export("Lean.Syntax.isNone", boxed)]
 pub fn syntax_is_none(stx: &Syntax) -> bool {
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => *kind == null_kind() && args.is_empty(),
@@ -1145,11 +1199,13 @@ pub fn syntax_is_none(stx: &Syntax) -> bool {
 // ----- TSyntax accessors -----
 
 /// `Lean.TSyntax.getNat`.
+#[lean_obj::lean_export("Lean.TSyntax.getNat", boxed)]
 pub fn tsyntax_get_nat(s: &TSyntax) -> Nat {
     syntax_to_nat(s.raw())
 }
 
 /// `Lean.TSyntax.getHexNumVal`.
+#[lean_obj::lean_export("Lean.TSyntax.getHexNumVal", boxed)]
 pub fn tsyntax_get_hex_num_val(s: &TSyntax) -> Nat {
     is_lit(&hexnum_kind(), s.raw())
         .and_then(|val| decode_hex_lit_aux(&val, 0, Nat::small(0)))
@@ -1157,6 +1213,7 @@ pub fn tsyntax_get_hex_num_val(s: &TSyntax) -> Nat {
 }
 
 /// `Lean.TSyntax.getHexNumSize`: the number of hexadecimal digits.
+#[lean_obj::lean_export("Lean.TSyntax.getHexNumSize", boxed)]
 pub fn tsyntax_get_hex_num_size(s: &TSyntax) -> Nat {
     match is_lit(&hexnum_kind(), s.raw()) {
         Some(val) => {
@@ -1174,11 +1231,13 @@ pub fn tsyntax_get_hex_num_size(s: &TSyntax) -> Nat {
 }
 
 /// `Lean.TSyntax.getId`.
+#[lean_obj::lean_export("Lean.TSyntax.getId", boxed)]
 pub fn tsyntax_get_id(s: &TSyntax) -> Name {
     syntax_get_id(s.raw())
 }
 
 /// `Lean.TSyntax.getString`.
+#[lean_obj::lean_export("Lean.TSyntax.getString", boxed)]
 pub fn tsyntax_get_string(s: &TSyntax) -> LString {
     is_lit(&str_lit_kind(), s.raw())
         .and_then(|v| decode_str_lit_opt(&v))
@@ -1186,11 +1245,13 @@ pub fn tsyntax_get_string(s: &TSyntax) -> LString {
 }
 
 /// `Lean.TSyntax.getHygieneInfo`.
+#[lean_obj::lean_export("Lean.TSyntax.getHygieneInfo", boxed)]
 pub fn tsyntax_get_hygiene_info(s: &TSyntax) -> Name {
     syntax_get_id(&syntax_get_arg(s.raw(), &Nat::small(0)))
 }
 
 /// `Lean.Syntax.getSepArgs`: the arguments at even positions (`getSepElems`).
+#[lean_obj::lean_export("Lean.Syntax.getSepArgs", boxed)]
 pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
     let args = syntax_get_args(stx);
     let mut r: LArray<Syntax> = LArray::new();
@@ -1205,6 +1266,7 @@ pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
 /// `Lean.TSyntax.getDocString`: the text of a doc comment.
 /// On <= v4.35, `stx.raw[1]` is `Syntax.atom _ val` (with trailing `-/`, stripped by 2 bytes);
 /// from v4.36, it is `.node _ Lean.Parser.Command.commentBody #[.atom _ text, _]`.
+#[lean_obj::lean_export("Lean.TSyntax.getDocString", boxed)]
 pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
     let body = syntax_get_arg(stx.raw(), &Nat::small(1));
     {
@@ -1239,6 +1301,7 @@ fn lean_name(cs: &[&str]) -> Name {
 }
 
 /// `Lean.Name.Internal.Meta.toString n escape` (Init.Meta's private copy of `Name.toString`).
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString", boxed)]
 pub fn name_internal_meta_to_string(n: Name, escape: bool) -> LString {
     name_to_string(n, escape)
 }
@@ -1250,11 +1313,13 @@ fn ident(info: SourceInfo, text_of: Name, id: Name, pre: List<Preresolved>) -> T
 }
 
 /// `Lean.mkIdent val`.
+#[lean_obj::lean_export("Lean.mkIdent")]
 pub fn mk_ident(val: Name) -> TSyntax {
     ident(SourceInfo::none(), val.clone(), val, List::nil())
 }
 
 /// `Lean.mkIdentFrom src val canonical`.
+#[lean_obj::lean_export("Lean.mkIdentFrom", boxed)]
 pub fn mk_ident_from(src: &Syntax, val: Name, canonical: bool) -> TSyntax {
     ident(
         source_info_from_ref(src, canonical),
@@ -1266,6 +1331,7 @@ pub fn mk_ident_from(src: &Syntax, val: Name, canonical: bool) -> TSyntax {
 
 /// `Lean.mkCIdentFrom src c canonical`: `c` under the reserved macro scope, preresolved to the
 /// declaration `c`.
+#[lean_obj::lean_export("Lean.mkCIdentFrom", boxed)]
 pub fn mk_c_ident_from(src: &Syntax, c: Name, canonical: bool) -> TSyntax {
     let id = add_macro_scope(INTERNAL.get().clone(), c.clone(), Nat::small(0));
     let pre = List::cons(Preresolved::decl(c, List::nil()), List::nil());
@@ -1273,11 +1339,13 @@ pub fn mk_c_ident_from(src: &Syntax, c: Name, canonical: bool) -> TSyntax {
 }
 
 /// `Lean.mkCIdent c`.
+#[lean_obj::lean_export("Lean.mkCIdent")]
 pub fn mk_c_ident(c: Name) -> TSyntax {
     mk_c_ident_from(&Syntax::missing(), c, false)
 }
 
 /// `Lean.HygieneInfo.mkIdent s val canonical`: `val` with the macro scopes of the hygiene info.
+#[lean_obj::lean_export("Lean.HygieneInfo.mkIdent", boxed)]
 pub fn hygiene_info_mk_ident(s: &TSyntax, val: Name, canonical: bool) -> TSyntax {
     let src = syntax_get_arg(s.raw(), &Nat::small(0));
     let view = extract_macro_scopes(syntax_get_id(&src)).with_name(name_erase_macro_scopes(&val));
@@ -1286,6 +1354,7 @@ pub fn hygiene_info_mk_ident(s: &TSyntax, val: Name, canonical: bool) -> TSyntax
 }
 
 /// `Lean.Syntax.mkApp fn args`: `fn` itself without arguments.
+#[lean_obj::lean_export("Lean.Syntax.mkApp")]
 pub fn syntax_mk_app(f: TSyntax, args: lean_obj::Obj) -> TSyntax {
     let args = LArray::<Syntax>::from_obj(args);
     if args.is_empty() {
@@ -1299,21 +1368,25 @@ pub fn syntax_mk_app(f: TSyntax, args: lean_obj::Obj) -> TSyntax {
 }
 
 /// `Lean.Syntax.mkCApp fn args`.
+#[lean_obj::lean_export("Lean.Syntax.mkCApp")]
 pub fn syntax_mk_c_app(f: Name, args: lean_obj::Obj) -> TSyntax {
     syntax_mk_app(mk_c_ident(f), args)
 }
 
 /// `Lean.Syntax.mkCharLit val info`.
+#[lean_obj::lean_export("Lean.Syntax.mkCharLit", boxed)]
 pub fn syntax_mk_char_lit(val: char, info: SourceInfo) -> TSyntax {
     syntax_mk_lit(char_lit_kind(), char_quote(val), info)
 }
 
 /// `Lean.Syntax.mkStrLit val info`.
+#[lean_obj::lean_export("Lean.Syntax.mkStrLit")]
 pub fn syntax_mk_str_lit(val: LString, info: SourceInfo) -> TSyntax {
     syntax_mk_lit(str_lit_kind(), string_quote(val), info)
 }
 
 /// `Lean.Syntax.isToken token stx`: an atom equal to `token` up to surrounding whitespace.
+#[lean_obj::lean_export("Lean.Syntax.isToken", boxed)]
 pub fn syntax_is_token(token: LString, stx: Syntax) -> bool {
     let trim = |s: &str| -> String { s.trim_matches(is_whitespace).to_string() };
     match stx.view() {
@@ -1323,6 +1396,7 @@ pub fn syntax_is_token(token: LString, stx: Syntax) -> bool {
 }
 
 /// `Lean.quoteNameMk n`: the term `Name.mkStr (Name.mkNum ... Name.anonymous ...) "s"`.
+#[lean_obj::lean_export("Lean.quoteNameMk")]
 pub fn quote_name_mk(n: Name) -> TSyntax {
     match n.view() {
         NameView::Str { pre, str } => {
@@ -1355,6 +1429,7 @@ pub fn quote_name_mk(n: Name) -> TSyntax {
 
 /// `getEscapedNameParts? acc n`: the escaped string components of `n` before `acc`, or `none`
 /// for a numeric component, an unescapable one or an empty result.
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.getEscapedNameParts?")]
 pub fn get_escaped_name_parts_q(acc: List<LString>, n: Name) -> LOption<List<LString>> {
     let mut acc = acc;
     let mut n = n;
@@ -1516,6 +1591,7 @@ fn split_name_lit_aux(ss: Sub, acc: Vec<Sub>) -> Vec<Sub> {
 }
 
 /// `Lean.Syntax.splitNameLit ss`: the components of a name literal, in order.
+#[lean_obj::lean_export("Lean.Syntax.splitNameLit")]
 pub fn syntax_split_name_lit(ss: SubstringRaw) -> List<SubstringRaw> {
     let parts = split_name_lit_aux(Sub::of(&ss), Vec::new());
     List::from_vec(parts.iter().map(Sub::raw).collect())
@@ -1549,12 +1625,14 @@ fn substring_to_name(ss: Sub) -> Name {
 }
 
 /// `String.toName s`.
+#[lean_obj::lean_export("String.toName")]
 pub fn string_to_name(s: LString) -> Name {
     let e = s.as_bytes().len();
     substring_to_name(Sub { s, b: 0, e })
 }
 
 /// `Lean.Syntax.decodeNameLit s`: the name of a literal `` `n ``.
+#[lean_obj::lean_export("Lean.Syntax.decodeNameLit")]
 pub fn syntax_decode_name_lit(s: LString) -> LOption<Name> {
     LOption::from_option(decode_name_lit(&s))
 }
@@ -1579,6 +1657,7 @@ fn decode_name_lit(s: &LString) -> Option<Name> {
 }
 
 /// `Lean.Syntax.isNameLit?`.
+#[lean_obj::lean_export("Lean.Syntax.isNameLit?", boxed)]
 pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
     LOption::from_option(is_lit(&name_lit_kind(), stx).and_then(|v| decode_name_lit(&v)))
 }
@@ -1602,11 +1681,13 @@ static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| {
 });
 
 /// `Lean.githash`: the commit of the Lean release.
+#[lean_obj::lean_export("Lean.githash")]
 pub fn githash() -> LString {
     GITHASH.get().clone()
 }
 
 /// `Lean.versionString`: `major.minor.patch`, with the special description after a `-`.
+#[lean_obj::lean_export("Lean.versionString")]
 pub fn version_string() -> LString {
     VERSION_STRING.get().clone()
 }
@@ -1625,6 +1706,7 @@ fn name_has_num(n: &Name) -> bool {
 
 /// `Lean.Name.reprPrec n prec`: `` `a.b ``, or `Lean.Name.mkStr`/`mkNum` applications once a
 /// numeric component is involved.
+#[lean_obj::lean_export("Lean.Name.reprPrec", boxed)]
 pub fn name_repr_prec(n: Name, prec: &Nat) -> Format {
     let text = |s: &str| Format::text(LString::new(s));
     let app = |head: &str, p: &Name, arg: Format| -> Format {
@@ -1656,6 +1738,7 @@ pub fn name_repr_prec(n: Name, prec: &Nat) -> Format {
 
 /// `Lean.mkFreshId`: the generator's current name, the generator advanced
 /// (`let ngen ← getNGen; setNGen ngen.next; pure ngen.curr`).
+#[lean_obj::lean_export("Lean.mkFreshId", erased = [0], red_arg(x1, x2))]
 pub fn mk_fresh_id(
     inst: Monad<lean_obj::Obj>,
     inst_gen: MonadNameGenerator<lean_obj::Obj>,
@@ -1761,6 +1844,7 @@ fn r_cast<A: Value, B: Value>(r: MacroResult<A>) -> MacroResult<B> {
 }
 
 /// `Lean.expandMacros stx p`.
+#[lean_obj::lean_export("Lean.expandMacros")]
 pub fn expand_macros(
     stx: Syntax,
     p: lean_obj::Obj,
@@ -1791,11 +1875,13 @@ fn eval_num(stx: Syntax, msg: &str, ctx: &MacroContext, s: MacroState) -> MacroR
 }
 
 /// `Lean.evalPrec stx`.
+#[lean_obj::lean_export("Lean.evalPrec", boxed)]
 pub fn eval_prec(stx: Syntax, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
     eval_num(stx, "unexpected precedence", ctx, s)
 }
 
 /// `Lean.evalPrio stx`.
+#[lean_obj::lean_export("Lean.evalPrio", boxed)]
 pub fn eval_prio(stx: Syntax, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
     eval_num(stx, "unexpected priority", ctx, s)
 }
@@ -1824,6 +1910,7 @@ fn get_config_items(c: &Syntax, out: &mut Vec<Syntax>) {
 }
 
 /// `Lean.Parser.Tactic.appendConfig cfg cfg'`: an `optConfig` of both configurations' items.
+#[lean_obj::lean_export("Lean.Parser.Tactic.appendConfig")]
 pub fn tactic_append_config(cfg: Syntax, cfg2: Syntax) -> TSyntax {
     let mut items = Vec::new();
     get_config_items(&cfg, &mut items);
@@ -1849,6 +1936,7 @@ static TO_RAW_SUBSTRING: LeanLazy<Name> =
 
 /// `instQuoteNameMkStr1`'s `quote n` (`_lam_0`): the name literal `` `a.b `` when the name prints
 /// with escapes (`getEscapedNameParts?`), in a `quotedName` node, else `quoteNameMk n`.
+#[lean_obj::lean_export("Lean.instQuoteNameMkStr1._lam_0")]
 pub fn inst_quote_name_lam(n: lean_obj::Obj) -> lean_obj::Obj {
     let n = Name::from_obj(n);
     match get_escaped_name_parts_q(List::nil(), n.clone()).get() {
@@ -1870,18 +1958,21 @@ pub fn inst_quote_name_lam(n: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `instQuoteNatNumLitKind`'s `quote n` (`_lam_0`): `Syntax.mkNumLit (Nat.reprFast n)`.
+#[lean_obj::lean_export("Lean.instQuoteNatNumLitKind._lam_0")]
 pub fn inst_quote_nat_lam(n: lean_obj::Obj) -> lean_obj::Obj {
     let digits = crate::core_data::init::data::repr::nat_repr_fast(Nat::from_obj(n));
     syntax_mk_num_lit(digits, SourceInfo::none()).into_obj()
 }
 
 /// `instQuoteCharCharLitKind`'s `quote c` (`_lam_0`): `Syntax.mkCharLit c`.
+#[lean_obj::lean_export("Lean.instQuoteCharCharLitKind._lam_0", boxed)]
 pub fn inst_quote_char_lam(c: u32) -> lean_obj::Obj {
     let c = char::from_u32(c).unwrap_or('\u{0}');
     syntax_mk_char_lit(c, SourceInfo::none()).into_obj()
 }
 
 /// `instQuoteBoolMkStr1`'s `quote b` (`_lam_0`): the identifier `Bool.false` or `Bool.true`.
+#[lean_obj::lean_export("Lean.instQuoteBoolMkStr1._lam_0", boxed)]
 pub fn inst_quote_bool_lam(b: u8) -> lean_obj::Obj {
     let c = if b != 0 {
         BOOL_TRUE.get()
@@ -1892,6 +1983,7 @@ pub fn inst_quote_bool_lam(b: u8) -> lean_obj::Obj {
 }
 
 /// `instQuoteRawMkStr1`'s `quote s` (`_lam_0`): `String.toRawSubstring' "<s>"`.
+#[lean_obj::lean_export("Lean.instQuoteRawMkStr1._lam_0")]
 pub fn inst_quote_raw_lam(ss: lean_obj::Obj) -> lean_obj::Obj {
     let ss = SubstringRaw::from_obj(ss);
     let bytes = ss.str().as_bytes();
@@ -1904,12 +1996,14 @@ pub fn inst_quote_raw_lam(ss: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `TSyntax.instCoeConsSyntaxNodeKindNil`'s `coe` (`_lam_0`): the syntax itself.
+#[lean_obj::lean_export("Lean.TSyntax.instCoeConsSyntaxNodeKindNil._redArg._lam_0", boxed)]
 pub fn tsyntax_coe_lam(x: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
 
 /// `Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil`'s `coe id` (`_lam_0`): the
 /// `declId` node of the identifier without universe parameters.
+#[lean_obj::lean_export("Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil._lam_0")]
 pub fn ident_to_decl_id_lam(id: lean_obj::Obj) -> lean_obj::Obj {
     let args = vec![
         Syntax::from_obj(id),
@@ -1924,6 +2018,7 @@ pub fn ident_to_decl_id_lam(id: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `Lean.evalOptPrio p`: `evalPrio p`, or the default priority 1000 without one.
+#[lean_obj::lean_export("Lean.evalOptPrio", boxed)]
 pub fn eval_opt_prio(p: LOption<TSyntax>, ctx: &MacroContext, s: MacroState) -> MacroResult<Nat> {
     match p.get() {
         None => MacroResult::ok(Nat::small(1000), s),
@@ -1940,6 +2035,7 @@ fn pos_idx(p: &PosRaw) -> usize {
 
 /// `Lean.Syntax.decodeQuotedChar s i`: the escape sequence at `i` (after the backslash) and the
 /// position after it.
+#[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar", boxed)]
 pub fn syntax_decode_quoted_char(
     s: &LString,
     i: &PosRaw,
@@ -1954,6 +2050,7 @@ pub fn syntax_decode_quoted_char(
 }
 
 /// `Lean.Syntax.decodeStringGap s i`: the position after a string gap at `i`.
+#[lean_obj::lean_export("Lean.Syntax.decodeStringGap", boxed)]
 pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
     match decode_string_gap(&s, pos_idx(i)) {
         Some(j) => LOption::some(PosRaw::mk(Nat::small(j))),
@@ -1962,6 +2059,7 @@ pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
 }
 
 /// `Lean.Syntax.decodeStrLitAux s i acc`: the rest of a string literal from `i`, after `acc`.
+#[lean_obj::lean_export("Lean.Syntax.decodeStrLitAux")]
 pub fn syntax_decode_str_lit_aux(s: LString, i: PosRaw, acc: LString) -> LOption<LString> {
     match decode_str_lit_aux(&s, pos_idx(&i), acc) {
         Some(r) => LOption::some(r),
@@ -1970,6 +2068,7 @@ pub fn syntax_decode_str_lit_aux(s: LString, i: PosRaw, acc: LString) -> LOption
 }
 
 /// `Lean.Syntax.decodeCharLit s`: the character of a character literal's source.
+#[lean_obj::lean_export("Lean.Syntax.decodeCharLit", boxed)]
 pub fn syntax_decode_char_lit(s: &LString) -> LOption<lean_types::Boxed<u32>> {
     match decode_char_lit(s) {
         Some(c) => LOption::some(lean_types::Boxed::new(c as u32)),
@@ -1978,6 +2077,7 @@ pub fn syntax_decode_char_lit(s: &LString) -> LOption<lean_types::Boxed<u32>> {
 }
 
 /// `Lean.Syntax.setHeadInfoAux info stx`: `stx` with its first token's info replaced, if any.
+#[lean_obj::lean_export("Lean.Syntax.setHeadInfoAux")]
 pub fn syntax_set_head_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax> {
     match set_head_info_aux(&info, &stx) {
         Some(s) => LOption::some(s),
@@ -1986,6 +2086,7 @@ pub fn syntax_set_head_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax
 }
 
 /// `Lean.Syntax.setTailInfoAux info stx`: `stx` with its last token's info replaced, if any.
+#[lean_obj::lean_export("Lean.Syntax.setTailInfoAux")]
 pub fn syntax_set_tail_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax> {
     match set_tail_info_aux(&info, &stx) {
         Some(s) => LOption::some(s),
@@ -1999,6 +2100,7 @@ fn byte_idx(p: &PosRaw) -> usize {
 }
 
 /// `decodeHexDigit s i` (private): the digit's value and the position after it.
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeHexDigit", boxed)]
 pub fn syntax_decode_hex_digit(s: &LString, i: &PosRaw) -> LOption<Prod<Nat, PosRaw>> {
     LOption::from_option(
         decode_hex_digit(s, byte_idx(i))
@@ -2007,22 +2109,26 @@ pub fn syntax_decode_hex_digit(s: &LString, i: &PosRaw) -> LOption<Prod<Nat, Pos
 }
 
 /// `decodeHexLitAux s i val` (private).
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeHexLitAux", boxed)]
 pub fn syntax_decode_hex_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
     LOption::from_option(decode_hex_lit_aux(s, byte_idx(&i), val))
 }
 
 /// `decodeDecimalLitAux s i val` (private).
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux", boxed)]
 pub fn syntax_decode_decimal_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
     LOption::from_option(decode_decimal_lit_aux(s, byte_idx(&i), val))
 }
 
 /// `isNatLitAux litKind stx` (private).
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.isNatLitAux", boxed)]
 pub fn syntax_is_nat_lit_aux(lit_kind: &Name, stx: &Syntax) -> LOption<Nat> {
     LOption::from_option(is_nat_lit_aux(lit_kind, stx))
 }
 
 /// `splitNameLitAux ss acc` (private): `acc` (the components so far, last first) with the rest of
 /// the name literal's components on top, or `[]` when it is not one.
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux")]
 pub fn syntax_split_name_lit_aux(ss: SubstringRaw, acc: List<SubstringRaw>) -> List<SubstringRaw> {
     let mut before: Vec<Sub> = acc.iter().map(Sub::of).collect();
     before.reverse();
@@ -2034,26 +2140,43 @@ pub fn syntax_split_name_lit_aux(ss: SubstringRaw, acc: List<SubstringRaw>) -> L
 // Init.Data.ToString.Name is imported): the same functions, under its names.
 
 /// `needsNoEscapeAsciiRest s i` (Init.Meta.Defs' private copy).
+#[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Name.needsNoEscapeAsciiRest", boxed)]
 pub fn meta_name_needs_no_escape_ascii_rest(s: &LString, i: Nat) -> bool {
     crate::core_data::init::data::to_string::name::name_needs_no_escape_ascii_rest(s, i)
 }
 
 /// `Name.Internal.Meta.toStringWithSep.maybeEscape`.
+#[lean_obj::lean_export(
+    "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep.maybeEscape",
+    boxed
+)]
 pub fn meta_name_maybe_escape(escape: bool, s: LString, force: bool) -> LString {
     crate::core_data::init::data::to_string::name::name_maybe_escape(escape, s, force)
 }
 
 /// `Name.Internal.Meta.toStringWithToken.maybePseudoSyntax`.
+#[lean_obj::lean_export(
+    "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken.maybePseudoSyntax",
+    boxed
+)]
 pub fn meta_name_maybe_pseudo_syntax(n: &Name) -> bool {
     crate::core_data::init::data::to_string::name::name_maybe_pseudo_syntax(n)
 }
 
 /// `Name.Internal.Meta.toStringWithToken` specialized for `Name.Internal.Meta.toString` (untyped).
+#[lean_obj::lean_export(
+    "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0",
+    boxed
+)]
 pub fn meta_name_to_string_with_token_no_tokens(n: lean_obj::Obj, escape: u8) -> lean_obj::Obj {
     crate::core_data::init::data::to_string::name::name_to_string_with_token_no_tokens(n, escape)
 }
 
 /// `Name.Internal.Meta.toStringWithSep` specialized for `Name.Internal.Meta.toString` (untyped).
+#[lean_obj::lean_export(
+    "_private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithSep._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toStringWithToken._at_._private.Init.Meta.Defs.0.Lean.Name.Internal.Meta.toString.spec_0.spec_0",
+    boxed
+)]
 pub fn meta_name_to_string_with_sep_no_tokens(
     sep: &lean_obj::Obj,
     escape: u8,
@@ -2064,12 +2187,14 @@ pub fn meta_name_to_string_with_sep_no_tokens(
 
 /// `Lean.Syntax.SepArray.getElems sa`: the elements, every other entry of `elemsAndSeps` from the
 /// first (`Array.getSepElems`).
+#[lean_obj::lean_export("Lean.Syntax.SepArray.getElems", boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn sep_array_get_elems(_sep: &LString, sa: &SepArray) -> LArray<Syntax> {
     let all = LArray::<Syntax>::cast_ref(sa.elems_and_seps().as_obj());
     LArray::from_vec(all.as_slice().iter().step_by(2).cloned().collect())
 }
 
 /// `Substring.Raw.toName s`: a name literal's name, `anonymous` when it is not one.
+#[lean_obj::lean_export("Substring.Raw.toName")]
 pub fn substring_raw_to_name(s: SubstringRaw) -> Name {
     substring_to_name(Sub::of(&s))
 }
@@ -2120,6 +2245,7 @@ mod tests {
 
 /// `instance [Quote α k] [CoeHTCT (TSyntax k) (TSyntax [k'])] : Quote α k'`: `⟨fun a => quote a⟩`,
 /// the quotation coerced (`coe (quote a)`; a `Quote` is its `quote`, a `CoeHTCT` its `coe`).
+#[lean_obj::lean_export("Lean.instQuoteOfCoeHTCTTSyntaxConsSyntaxNodeKindNil", erased = [0], boxed, red_arg(x3, x4))]
 pub fn inst_quote_of_coe_htct(
     _k: &Name,
     _k2: &Name,
@@ -2134,11 +2260,13 @@ pub fn inst_quote_of_coe_htct(
 }
 
 /// `Lean.TSyntax.instCoeIdentTerm`'s coercion (`_lam_0`): the identifier itself.
+#[lean_obj::lean_export("Lean.TSyntax.instCoeIdentTerm._lam_0", boxed)]
 pub fn tsyntax_inst_coe_ident_term_lam(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
 /// `Lean.instQuoteStringStrLitKind`'s `quote s` (`_lam_0`): `Syntax.mkStrLit s`.
+#[lean_obj::lean_export("Lean.instQuoteStringStrLitKind._lam_0")]
 pub fn inst_quote_string_lam(val: lean_obj::Obj) -> lean_obj::Obj {
     syntax_mk_str_lit(LString::from_obj(val), SourceInfo::none()).into_obj()
 }

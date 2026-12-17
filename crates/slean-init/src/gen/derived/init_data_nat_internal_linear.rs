@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Nat.Internal.Linear.instBEqExpr.beq`.
+#[lean_obj::lean_export("Nat.Internal.Linear.instBEqExpr.beq", boxed)]
 pub fn nat_internal_linear_inst_beq_expr_beq(a: &lean_types::init::data::nat::internal::linear::Expr,
         b: &lean_types::init::data::nat::internal::linear::Expr) -> bool {
     BEq::beq(a, b)
@@ -18,20 +19,24 @@ lean_obj::import! {
     pap fn nat_internal_linear_inst_beq_expr_closure() -> lean_obj::closure::Closure = "l_Nat_Internal_Linear_instBEqExpr_beq___boxed" / 2;
 }
 /// `Nat.Internal.Linear.instBEqExpr`: the closure over its one method.
+#[lean_obj::lean_export("Nat.Internal.Linear.instBEqExpr")]
 pub fn nat_internal_linear_inst_beq_expr() -> lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::Expr> {
     <lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::Expr> as lean_types::init::prelude::BEqApi<lean_types::init::data::nat::internal::linear::Expr>>::mk(
         lean_obj::Value::into_obj(nat_internal_linear_inst_beq_expr_closure()))
 }
 /// `Nat.Internal.Linear.instInhabitedExpr.default`.
+#[lean_obj::lean_export("Nat.Internal.Linear.instInhabitedExpr.default")]
 pub fn nat_internal_linear_inst_inhabited_expr_default() -> lean_types::init::data::nat::internal::linear::Expr {
     <lean_types::init::data::nat::internal::linear::Expr as Inhabited>::default_value()
 }
 /// `Nat.Internal.Linear.instInhabitedExpr`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Nat.Internal.Linear.instInhabitedExpr")]
 pub fn nat_internal_linear_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::init::data::nat::internal::linear::Expr> {
     <lean_types::init::prelude::Inhabited<lean_types::init::data::nat::internal::linear::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::init::data::nat::internal::linear::Expr>>::mk(
         <lean_types::init::data::nat::internal::linear::Expr as Inhabited>::default_value())
 }
 /// `Nat.Internal.Linear.instBEqPolyCnstr.beq`.
+#[lean_obj::lean_export("Nat.Internal.Linear.instBEqPolyCnstr.beq", boxed)]
 pub fn nat_internal_linear_inst_beq_poly_cnstr_beq(a: &lean_types::init::data::nat::internal::linear::PolyCnstr,
         b: &lean_types::init::data::nat::internal::linear::PolyCnstr) -> bool {
     BEq::beq(a, b)
@@ -41,6 +46,7 @@ lean_obj::import! {
     pap fn nat_internal_linear_inst_beq_poly_cnstr_closure() -> lean_obj::closure::Closure = "l_Nat_Internal_Linear_instBEqPolyCnstr_beq___boxed" / 2;
 }
 /// `Nat.Internal.Linear.instBEqPolyCnstr`: the closure over its one method.
+#[lean_obj::lean_export("Nat.Internal.Linear.instBEqPolyCnstr")]
 pub fn nat_internal_linear_inst_beq_poly_cnstr() -> lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::PolyCnstr> {
     <lean_types::init::prelude::BEq<lean_types::init::data::nat::internal::linear::PolyCnstr> as lean_types::init::prelude::BEqApi<lean_types::init::data::nat::internal::linear::PolyCnstr>>::mk(
         lean_obj::Value::into_obj(nat_internal_linear_inst_beq_poly_cnstr_closure()))

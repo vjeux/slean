@@ -5,6 +5,7 @@ use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::Inhabited;
 
 /// `mkPanicMessage modName line col msg`: `PANIC at <mod>:<line>:<col>: <msg>`.
+#[lean_obj::lean_export("mkPanicMessage", boxed)]
 pub fn mk_panic_message(mod_name: &LString, line: Nat, col: Nat, msg: &LString) -> LString {
     LString::new(&format!(
         "PANIC at {}:{}:{}: {}",
@@ -16,6 +17,7 @@ pub fn mk_panic_message(mod_name: &LString, line: Nat, col: Nat, msg: &LString) 
 }
 
 /// `panicWithPos modName line col msg`: `panic` with that message.
+#[lean_obj::lean_export("panicWithPos", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed)]
 pub fn panic_with_pos(
     inst: &Inhabited<Obj>,
     mod_name: &LString,
@@ -28,6 +30,7 @@ pub fn panic_with_pos(
 
 /// `mkPanicMessageWithDecl modName declName line col msg`:
 /// `PANIC at <decl> <mod>:<line>:<col>: <msg>`.
+#[lean_obj::lean_export("mkPanicMessageWithDecl", boxed)]
 pub fn mk_panic_message_with_decl(
     mod_name: &LString,
     decl_name: &LString,
@@ -46,6 +49,7 @@ pub fn mk_panic_message_with_decl(
 }
 
 /// `panicWithPosWithDecl modName declName line col msg`: `panic` with that message.
+#[lean_obj::lean_export("panicWithPosWithDecl", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4, x5, x6 borrowed), red_arg_boxed)]
 pub fn panic_with_pos_with_decl(
     inst: &Inhabited<Obj>,
     mod_name: &LString,

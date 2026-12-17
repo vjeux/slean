@@ -9,15 +9,18 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Time.instInhabitedDayPeriodSymbols.default`.
+#[lean_obj::lean_export("Std.Time.instInhabitedDayPeriodSymbols.default")]
 pub fn std_time_inst_inhabited_day_period_symbols_default() -> lean_types::lean_std::time::format::date_format::DayPeriodSymbols {
     <lean_types::lean_std::time::format::date_format::DayPeriodSymbols as Inhabited>::default_value()
 }
 /// `Std.Time.instInhabitedDayPeriodSymbols`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Time.instInhabitedDayPeriodSymbols")]
 pub fn std_time_inst_inhabited_day_period_symbols() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::date_format::DayPeriodSymbols> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::date_format::DayPeriodSymbols> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::format::date_format::DayPeriodSymbols>>::mk(
         <lean_types::lean_std::time::format::date_format::DayPeriodSymbols as Inhabited>::default_value())
 }
 /// `Std.Time.instReprDayPeriodSymbols.repr`.
+#[lean_obj::lean_export("Std.Time.instReprDayPeriodSymbols.repr", boxed, red_arg(x0))]
 pub fn std_time_inst_repr_day_period_symbols_repr(x: lean_types::lean_std::time::format::date_format::DayPeriodSymbols,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -27,6 +30,7 @@ lean_obj::import! {
     pap fn std_time_inst_repr_day_period_symbols_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprDayPeriodSymbols_repr___boxed" / 2;
 }
 /// `Std.Time.instReprDayPeriodSymbols`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprDayPeriodSymbols")]
 pub fn std_time_inst_repr_day_period_symbols() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::date_format::DayPeriodSymbols> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::date_format::DayPeriodSymbols> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::date_format::DayPeriodSymbols>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_day_period_symbols_closure()))

@@ -12,6 +12,7 @@ fn panic_default(inst: &Inhabited<Obj>, msg: &str) -> Obj {
 }
 
 /// `List.head!`: the first element, else the panic `empty list`.
+#[lean_obj::lean_export("List.head!", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn list_head_bang(inst: &Inhabited<Obj>, l: &List<Obj>) -> Obj {
     match l.iter().next() {
         Some(a) => a.clone(),
@@ -23,6 +24,7 @@ pub fn list_head_bang(inst: &Inhabited<Obj>, l: &List<Obj>) -> Obj {
 }
 
 /// `List.getLast!`: the last element, else the panic `empty list`.
+#[lean_obj::lean_export("List.getLast!", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn list_get_last_bang(inst: &Inhabited<Obj>, l: &List<Obj>) -> Obj {
     match l.iter().last() {
         Some(a) => a.clone(),

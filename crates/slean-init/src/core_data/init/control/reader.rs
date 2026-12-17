@@ -9,6 +9,7 @@ use lean_types::init::prelude::Monad;
 /// `instance [Alternative m] [Monad m] : Alternative (ReaderT ρ m)`: `ReaderT`'s applicative over
 /// the monad, `failure := fun _ => failure` (`ReaderT.failure`) and `orElse x₁ x₂ := fun r =>
 /// x₁ r <|> x₂ () r` (`ReaderT.orElse`).
+#[lean_obj::lean_export("ReaderT.instAlternativeOfMonad", erased = [0, 1], red_arg(x2, x3))]
 pub fn reader_t_inst_alternative_of_monad(
     alt: Alternative<Obj>,
     monad: Monad<Obj>,

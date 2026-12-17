@@ -6,6 +6,7 @@ use lean_obj::{Obj, Value};
 
 /// `runST x`: `x Unit (Void.mk ())`, whose result is the computation's value (an `ST` result's
 /// state is a `Void`, erased).
+#[lean_obj::lean_export("runST", erased = [0], red_arg(x1))]
 pub fn run_st(x: Obj) -> Obj {
     // the type argument (erased) and the world (`Void.mk ()`, `lean_void_mk`'s `box(0)`)
     Closure::from_obj(x).apply2(Obj::boxed(0), Obj::boxed(0))
@@ -14,12 +15,14 @@ pub fn run_st(x: Obj) -> Obj {
 use lean_types::init::system::st::Ref;
 
 /// `ST.Prim.Ref.set r a`: `discard <| Ref.swap r a`.
+#[lean_obj::lean_export("ST.Prim.Ref.set", erased = [0, 1], world, boxed, red_arg(x2 borrowed, x3, void), red_arg_boxed)]
 pub fn prim_ref_set(r: &Ref<Obj, Obj>, a: Obj) {
     let _ = lean_calls::init::system::st::r_ref_swap(r, a);
 }
 
 /// `ST.Prim.Ref.modifyUnsafe r f`: the value taken (`Ref.take`, the cell left empty so `f` can
 /// update it in place), `f` applied, and the result put back.
+#[lean_obj::lean_export("ST.Prim.Ref.modifyUnsafe", erased = [0, 1], world, boxed, red_arg(x2 borrowed, x3, void), red_arg_boxed)]
 pub fn prim_ref_modify_unsafe(r: &Ref<Obj, Obj>, f: Obj) {
     let v = lean_calls::init::system::st::r_ref_take(r);
     let _ = lean_calls::init::system::st::r_ref_put_(r, Closure::from_obj(f).apply1(v));
@@ -27,6 +30,7 @@ pub fn prim_ref_modify_unsafe(r: &Ref<Obj, Obj>, f: Obj) {
 
 /// `ST.Prim.Ref.modifyGetUnsafe r f`: the value taken, `(b, a) := f v`, `a` put back, `b`
 /// returned.
+#[lean_obj::lean_export("ST.Prim.Ref.modifyGetUnsafe", erased = [0, 1, 2], world, boxed, red_arg(x3 borrowed, x4, void), red_arg_boxed)]
 pub fn prim_ref_modify_get_unsafe(r: &Ref<Obj, Obj>, f: Obj) -> Obj {
     let v = lean_calls::init::system::st::r_ref_take(r);
     let pair = Closure::from_obj(f).apply1(v);

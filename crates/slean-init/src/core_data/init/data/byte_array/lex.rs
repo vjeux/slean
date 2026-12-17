@@ -11,16 +11,19 @@ fn bytes(b: &Obj) -> &[u8] {
 
 /// `ByteArray.instDecidableLT a b` (`ByteArray.decidableLT`, `lean_byte_array_dec_lt`):
 /// `a.data < b.data`.
+#[lean_obj::lean_export("ByteArray.instDecidableLT", boxed)]
 pub fn byte_array_inst_decidable_lt(a: &ByteArray, b: &ByteArray) -> bool {
     bytes(a.as_obj()) < bytes(b.as_obj())
 }
 
 /// `ByteArray.instDecidableLE a b`: `¬ b < a`.
+#[lean_obj::lean_export("ByteArray.instDecidableLE", boxed)]
 pub fn byte_array_inst_decidable_le(a: &ByteArray, b: &ByteArray) -> bool {
     !(bytes(b.as_obj()) < bytes(a.as_obj()))
 }
 
 /// `instLinearOrderPackage`'s `min a b` (`_lam_0`): `if a ≤ b then a else b`.
+#[lean_obj::lean_export("ByteArray.instLinearOrderPackage._lam_0", boxed)]
 pub fn byte_array_linear_order_min_lam(a: &Obj, b: &Obj) -> Obj {
     if !(bytes(b) < bytes(a)) {
         a.clone()
@@ -30,6 +33,7 @@ pub fn byte_array_linear_order_min_lam(a: &Obj, b: &Obj) -> Obj {
 }
 
 /// `instLinearOrderPackage`'s `max a b` (`_lam_1`): `if b ≤ a then a else b`.
+#[lean_obj::lean_export("ByteArray.instLinearOrderPackage._lam_1", boxed)]
 pub fn byte_array_linear_order_max_lam(a: &Obj, b: &Obj) -> Obj {
     if !(bytes(a) < bytes(b)) {
         a.clone()

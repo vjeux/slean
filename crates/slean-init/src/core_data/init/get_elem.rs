@@ -5,6 +5,7 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi};
 
 /// `List.get?Internal as i`: the element at `i`, `none` past the end.
+#[lean_obj::lean_export("List.get?Internal", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn list_get_q_internal(as_: &List<Obj>, i: Nat) -> lean_types::Option<Obj> {
     // A position beyond `u64` is beyond the end of every list.
     let found = i
@@ -18,6 +19,7 @@ pub fn list_get_q_internal(as_: &List<Obj>, i: Nat) -> lean_types::Option<Obj> {
 }
 
 /// `Syntax.instGetElemNatTrue`'s `getElem stx i _` (`_lam_0`): `stx.getArg i`.
+#[lean_obj::lean_export("Lean.Syntax.instGetElemNatTrue._lam_0", erased = [2], boxed)]
 pub fn syntax_get_elem_lam(stx: &Obj, i: &Obj) -> Obj {
     use lean_types::init::prelude::Syntax;
     crate::core_data::init::prelude::syntax_get_arg(Syntax::cast_ref(stx), Nat::cast_ref(i))
@@ -25,6 +27,7 @@ pub fn syntax_get_elem_lam(stx: &Obj, i: &Obj) -> Obj {
 }
 
 /// `outOfBounds` (`_redArg`, over the `Inhabited` instance): `panic! "index out of bounds"`.
+#[lean_obj::lean_export("outOfBounds._redArg", boxed)]
 pub fn out_of_bounds_red_arg(inst: &Obj) -> Obj {
     lean_obj::lean_h::panic_fn_borrowed(
         inst,
@@ -34,6 +37,7 @@ pub fn out_of_bounds_red_arg(inst: &Obj) -> Obj {
 
 /// `List.get!Internal as i` (`_redArg`, over the `Inhabited` instance): `as[i]`, or
 /// `panic! "invalid index"`.
+#[lean_obj::lean_export("List.get!Internal._redArg", boxed)]
 pub fn list_get_bang_internal_red_arg(inst: &Obj, xs: &Obj, i: Obj) -> Obj {
     let i = Nat::from_obj(i).to_small().unwrap_or(usize::MAX);
     match List::<Obj>::cast_ref(xs).iter().nth(i) {

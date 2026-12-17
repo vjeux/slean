@@ -17,12 +17,14 @@ pub(crate) fn of_nat_spec(spec: &Spec, n: &Nat) -> Unpacked {
 }
 
 /// `UnpackedFloat.ofNat spec n`.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.ofNat", boxed)]
 pub fn of_nat(spec: &Format, n: Nat) -> UnpackedFloat {
     of_nat_spec(&Spec::of(spec), &n).into_lean()
 }
 
 /// `Nat.cast` specialized in `UnpackedFloat.ofNat` (`Nat.cast._at_.Float.Model.UnpackedFloat.ofNat.spec_0`):
 /// `Int.ofNat a`.
+#[lean_obj::lean_export("Nat.cast._at_.Float.Model.UnpackedFloat.ofNat.spec_0")]
 pub fn nat_cast_at_of_nat(a: Obj) -> Obj {
     of_nat_int(&Nat::from_obj(a)).into_obj()
 }

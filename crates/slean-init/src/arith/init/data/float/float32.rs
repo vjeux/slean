@@ -11,16 +11,19 @@ lean_obj::import! {
 }
 
 /// `Float32.nan`: `.ofModel .nan`.
+#[lean_obj::lean_export("Float32.nan")]
 pub fn nan() -> f32 {
     f32::from_bits(crate::gen_constants::c_l_float32_model_nan())
 }
 
 /// `Float32.inf`: `.ofModel .inf`.
+#[lean_obj::lean_export("Float32.inf")]
 pub fn inf() -> f32 {
     f32::from_bits(crate::gen_constants::c_l_float32_model_inf())
 }
 
 /// `instInhabitedFloat32`: `UInt64.toFloat32 0`.
+#[lean_obj::lean_export("instInhabitedFloat32")]
 pub fn inst_inhabited_float32() -> f32 {
     0.0
 }
@@ -31,6 +34,7 @@ pub fn abs(x: f32) -> f32 {
 }
 
 /// `Float32.repr n prec`: `toString n`, in parentheses at application precedence when `n < 0`.
+#[lean_obj::lean_export("Float32.repr", boxed)]
 pub fn repr(n: f32, prec: &Nat) -> Format {
     let text = Format::text(float32_to_string(n));
     if n < 0.0 {

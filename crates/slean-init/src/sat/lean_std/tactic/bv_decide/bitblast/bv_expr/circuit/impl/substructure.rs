@@ -42,6 +42,7 @@ fn cache_empty() -> Cache {
 }
 
 /// `BVLogicalExpr.bitblastWithCache expr aig cache`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache")]
 pub fn bitblast_with_cache(expr: BVLogicalExpr, aig: AIG<BVBit>, cache: Cache) -> Return {
     go(aig, expr, cache)
 }
@@ -65,6 +66,7 @@ enum Then {
 
 /// `bitblastWithCache.go aig expr cache`: subexpressions left to right, each a reference into the
 /// AIG that the next one extends, the term-level cache threaded through.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.go")]
 pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
     let (hash, deq) = instances();
     let (mut aig, mut cache) = (aig, cache);
@@ -150,6 +152,7 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
 }
 
 /// `BVLogicalExpr.bitblast expr`: bitblasted from the empty AIG and cache, the entrypoint alone.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblast")]
 pub fn bitblast(expr: BVLogicalExpr) -> Entrypoint<BVBit> {
     let ret = go(aig_empty(), expr, cache_empty());
     Entrypoint::from_obj(ret.result().clone())

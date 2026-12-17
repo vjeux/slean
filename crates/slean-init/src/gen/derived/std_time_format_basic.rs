@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Time.instReprFormatPart.repr`.
+#[lean_obj::lean_export("Std.Time.instReprFormatPart.repr", boxed)]
 pub fn std_time_inst_repr_format_part_repr(x: lean_types::lean_std::time::format::basic::FormatPart,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn std_time_inst_repr_format_part_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprFormatPart_repr___boxed" / 2;
 }
 /// `Std.Time.instReprFormatPart`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprFormatPart")]
 pub fn std_time_inst_repr_format_part() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::basic::FormatPart> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::basic::FormatPart> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::basic::FormatPart>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_format_part_closure()))
 }
 /// `_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason.beq`.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason.beq", boxed, repr(x0 = u8, x1 = u8))]
 pub fn _private_std_time_format_basic_0_std_time_inst_beq_reason_beq(a: lean_types::lean_std::time::format::basic::Reason,
         b: lean_types::lean_std::time::format::basic::Reason) -> bool {
     BEq::beq(&a, &b)
@@ -32,16 +35,31 @@ lean_obj::import! {
     pap fn _private_std_time_format_basic_0_std_time_inst_beq_reason_closure() -> lean_obj::closure::Closure = "l___private_Std_Time_Format_Basic_0__Std_Time_instBEqReason_beq___boxed" / 2;
 }
 /// `_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason`: the closure over its one method.
+#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.instBEqReason")]
 pub fn _private_std_time_format_basic_0_std_time_inst_beq_reason() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean_std::time::format::basic::Reason>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean_std::time::format::basic::Reason>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean_std::time::format::basic::Reason>>>::mk(
         lean_obj::Value::into_obj(_private_std_time_format_basic_0_std_time_inst_beq_reason_closure()))
 }
 /// `Std.Time.instInhabitedGenericFormat`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Time.instInhabitedGenericFormat",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::lean_std::time::format::basic::Awareness")
+)]
 pub fn std_time_inst_inhabited_generic_format<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Std.Time.instInhabitedGenericFormat.default`: a derived instance of a parametric type (its IR, straight-line).
+#[lean_obj::lean_export(
+    "Std.Time.instInhabitedGenericFormat.default",
+    boxed,
+    red_arg(void),
+    red_arg_boxed,
+    types(x0 = "&lean_types::lean_std::time::format::basic::Awareness")
+)]
 pub fn std_time_inst_inhabited_generic_format_default<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_STD_TIME_INSTINHABITEDGENERICFORMAT_DEFAULT___CLOSED__0.get().clone();
     x_2

@@ -5,6 +5,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 
 /// `instCoeTCOfCoe_1._redArg._lam_0 coe a`: `coe a` (untyped, as compiled lambdas are).
+#[lean_obj::lean_export("instCoeTCOfCoe_1._redArg._lam_0")]
 pub fn coe_apply_lam(coe: Obj, a: Obj) -> Obj {
     Closure::cast_ref(&coe).apply1(a)
 }
@@ -20,6 +21,7 @@ fn coe_link(inst: Obj) -> Obj {
 }
 
 /// `instCoeTCOfCoe_1 : [Coe β γ] → CoeTC β γ` (the `Coe` instance's link).
+#[lean_obj::lean_export("instCoeTCOfCoe_1", erased = [0, 1], red_arg(x2))]
 pub fn inst_coe_tc_of_coe_1(
     inst: lean_types::init::coe::Coe<Obj>,
 ) -> lean_types::init::coe::CoeTC<Obj, Obj> {
@@ -27,6 +29,7 @@ pub fn inst_coe_tc_of_coe_1(
 }
 
 /// `instCoeOTCOfCoeTC : [CoeTC α β] → CoeOTC α β`.
+#[lean_obj::lean_export("instCoeOTCOfCoeTC", erased = [0, 1], red_arg(x2))]
 pub fn inst_coe_otc_of_coe_tc(
     inst: lean_types::init::coe::CoeTC<Obj, Obj>,
 ) -> lean_types::init::coe::CoeOTC<Obj, Obj> {
@@ -34,6 +37,7 @@ pub fn inst_coe_otc_of_coe_tc(
 }
 
 /// `instCoeHTCOfCoeOTC : [CoeOTC α β] → CoeHTC α β`.
+#[lean_obj::lean_export("instCoeHTCOfCoeOTC", erased = [0, 1], red_arg(x2))]
 pub fn inst_coe_htc_of_coe_otc(
     inst: lean_types::init::coe::CoeOTC<Obj, Obj>,
 ) -> lean_types::init::coe::CoeHTC<Obj, Obj> {
@@ -41,6 +45,7 @@ pub fn inst_coe_htc_of_coe_otc(
 }
 
 /// `instCoeHTCTOfCoeHTC : [CoeHTC α β] → CoeHTCT α β`.
+#[lean_obj::lean_export("instCoeHTCTOfCoeHTC", erased = [0, 1], red_arg(x2))]
 pub fn inst_coe_htct_of_coe_htc(
     inst: lean_types::init::coe::CoeHTC<Obj, Obj>,
 ) -> lean_types::init::coe::CoeHTCT<Obj, Obj> {

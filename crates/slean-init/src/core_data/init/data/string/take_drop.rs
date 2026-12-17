@@ -14,6 +14,7 @@ fn count(n: &Nat) -> usize {
 }
 
 /// `String.Internal.dropImpl s n` (`lean_string_drop`): `s` without its first `n` characters.
+#[lean_obj::lean_export("String.Internal.dropImpl", symbol = "lean_string_drop")]
 pub fn string_drop_impl(s: LString, n: Nat) -> LString {
     let t = s.as_str();
     let start = t.char_indices().nth(count(&n)).map_or(t.len(), |(i, _)| i);
@@ -21,6 +22,7 @@ pub fn string_drop_impl(s: LString, n: Nat) -> LString {
 }
 
 /// `String.Internal.dropRightImpl s n` (`lean_string_dropright`): without its last `n`.
+#[lean_obj::lean_export("String.Internal.dropRightImpl", symbol = "lean_string_dropright")]
 pub fn string_drop_right_impl(s: LString, n: Nat) -> LString {
     let t = s.as_str();
     let keep = t.chars().count().saturating_sub(count(&n));
@@ -29,12 +31,18 @@ pub fn string_drop_right_impl(s: LString, n: Nat) -> LString {
 }
 
 /// `String.Internal.isPrefixOfImpl p s` (`lean_string_isprefixof`).
+#[lean_obj::lean_export(
+    "String.Internal.isPrefixOfImpl",
+    symbol = "lean_string_isprefixof",
+    boxed
+)]
 pub fn string_is_prefix_of_impl(p: LString, s: LString) -> bool {
     s.as_bytes().starts_with(p.as_bytes())
 }
 
 /// `String.Internal.trimImpl s` (`lean_string_trim`): `trimAscii`, the ASCII whitespace (space,
 /// tab, line feed, carriage return) at both ends removed.
+#[lean_obj::lean_export("String.Internal.trimImpl", symbol = "lean_string_trim")]
 pub fn string_trim_impl(s: LString) -> LString {
     LString::new(
         s.as_str()
@@ -44,6 +52,7 @@ pub fn string_trim_impl(s: LString) -> LString {
 
 /// `String.Internal.nextWhileImpl s p i` (`lean_string_nextwhile`): the first position from `i`
 /// whose character fails `p`, or the end.
+#[lean_obj::lean_export("String.Internal.nextWhileImpl", symbol = "lean_string_nextwhile")]
 pub fn string_next_while_impl(s: LString, p: Obj, i: PosRaw) -> PosRaw {
     let p = Closure::cast_ref(&p);
     let end = Nat::small(s.as_bytes().len());

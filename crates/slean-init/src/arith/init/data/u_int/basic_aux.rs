@@ -41,29 +41,29 @@ fn to_fin(x: u64) -> Fin {
 }
 
 macro_rules! width {
-    ($t:ty, $bits:expr, $to_fin:ident, $clamp:ident, $truncate:ident, $nat_to:ident, $of_nat:ident, $name:literal) => {
+    ($t:ty, $bits:expr, $(#[$to_fin_lean:meta])* $to_fin:ident, $(#[$clamp_lean:meta])* $clamp:ident, $(#[$truncate_lean:meta])* $truncate:ident, $(#[$nat_to_lean:meta])* $nat_to:ident, $(#[$of_nat_lean:meta])* $of_nat:ident, $name:literal) => {
         #[doc = concat!("`", $name, ".toFin x`: `x.toBitVec.toFin`.")]
-        pub fn $to_fin(x: $t) -> Fin {
+        $(#[$to_fin_lean])* pub fn $to_fin(x: $t) -> Fin {
             to_fin(x as u64)
         }
 
         #[doc = concat!("`", $name, ".ofNatClamp n`: `n`, or the largest `", $name, "` when `n` is too large.")]
-        pub fn $clamp(n: &Nat) -> $t {
+        $(#[$clamp_lean])* pub fn $clamp(n: &Nat) -> $t {
             clamp(n, $bits) as $t
         }
 
         #[doc = concat!("`", $name, ".ofNatTruncate n` (deprecated): `", $name, ".ofNatClamp n`.")]
-        pub fn $truncate(n: &Nat) -> $t {
+        $(#[$truncate_lean])* pub fn $truncate(n: &Nat) -> $t {
             clamp(n, $bits) as $t
         }
 
         #[doc = concat!("`Nat.to", $name, " n`: `", $name, ".ofNat n`, `n` modulo the width.")]
-        pub fn $nat_to(n: &Nat) -> $t {
+        $(#[$nat_to_lean])* pub fn $nat_to(n: &Nat) -> $t {
             wrap(n, $bits) as $t
         }
 
         #[doc = concat!("`", $name, ".instOfNat`'s `ofNat`: `", $name, ".ofNat n`.")]
-        pub fn $of_nat(n: &Nat) -> $t {
+        $(#[$of_nat_lean])* pub fn $of_nat(n: &Nat) -> $t {
             wrap(n, $bits) as $t
         }
     };
@@ -72,50 +72,75 @@ macro_rules! width {
 width!(
     u8,
     8,
+    #[lean_obj::lean_export("UInt8.toFin", boxed)]
     u_int8_to_fin,
+    #[lean_obj::lean_export("UInt8.ofNatClamp", boxed)]
     u_int8_of_nat_clamp,
+    #[lean_obj::lean_export("UInt8.ofNatTruncate", boxed)]
     u_int8_of_nat_truncate,
+    #[lean_obj::lean_export("Nat.toUInt8", boxed)]
     nat_to_u_int8,
+    #[lean_obj::lean_export("UInt8.instOfNat", boxed)]
     u_int8_inst_of_nat,
     "UInt8"
 );
 width!(
     u16,
     16,
+    #[lean_obj::lean_export("UInt16.toFin", boxed)]
     u_int16_to_fin,
+    #[lean_obj::lean_export("UInt16.ofNatClamp", boxed)]
     u_int16_of_nat_clamp,
+    #[lean_obj::lean_export("UInt16.ofNatTruncate", boxed)]
     u_int16_of_nat_truncate,
+    #[lean_obj::lean_export("Nat.toUInt16", boxed)]
     nat_to_u_int16,
+    #[lean_obj::lean_export("UInt16.instOfNat", boxed)]
     u_int16_inst_of_nat,
     "UInt16"
 );
 width!(
     u32,
     32,
+    #[lean_obj::lean_export("UInt32.toFin", boxed)]
     u_int32_to_fin,
+    #[lean_obj::lean_export("UInt32.ofNatClamp", boxed)]
     u_int32_of_nat_clamp,
+    #[lean_obj::lean_export("UInt32.ofNatTruncate", boxed)]
     u_int32_of_nat_truncate,
+    #[lean_obj::lean_export("Nat.toUInt32", boxed)]
     nat_to_u_int32,
+    #[lean_obj::lean_export("UInt32.instOfNat", boxed)]
     u_int32_inst_of_nat,
     "UInt32"
 );
 width!(
     u64,
     64,
+    #[lean_obj::lean_export("UInt64.toFin", boxed)]
     u_int64_to_fin,
+    #[lean_obj::lean_export("UInt64.ofNatClamp", boxed)]
     u_int64_of_nat_clamp,
+    #[lean_obj::lean_export("UInt64.ofNatTruncate", boxed)]
     u_int64_of_nat_truncate,
+    #[lean_obj::lean_export("Nat.toUInt64", boxed)]
     nat_to_u_int64,
+    #[lean_obj::lean_export("UInt64.instOfNat", boxed)]
     u_int64_inst_of_nat,
     "UInt64"
 );
 width!(
     usize,
     64,
+    #[lean_obj::lean_export("USize.toFin", boxed)]
     u_size_to_fin,
+    #[lean_obj::lean_export("USize.ofNatClamp", boxed)]
     u_size_of_nat_clamp,
+    #[lean_obj::lean_export("USize.ofNatTruncate", boxed)]
     u_size_of_nat_truncate,
+    #[lean_obj::lean_export("Nat.toUSize", boxed)]
     nat_to_u_size,
+    #[lean_obj::lean_export("USize.instOfNat", boxed)]
     u_size_inst_of_nat,
     "USize"
 );

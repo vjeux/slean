@@ -63,6 +63,7 @@ pub(crate) fn pack_spec(spec: &Spec, f: &Unpacked) -> Nat {
 }
 
 /// `UnpackedFloat.packComponents spec sign exponent mantissa`.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.packComponents", boxed, repr(x1 = u8))]
 pub fn pack_components(spec: &Format, sign: Sign, exponent: &BitVec, mantissa: &BitVec) -> BitVec {
     mk(components(
         &Spec::of(spec),
@@ -73,11 +74,13 @@ pub fn pack_components(spec: &Format, sign: Sign, exponent: &BitVec, mantissa: &
 }
 
 /// `UnpackedFloat.packedNaN spec`.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.packedNaN", boxed)]
 pub fn packed_na_n(spec: &Format) -> BitVec {
     mk(packed_nan(&Spec::of(spec)))
 }
 
 /// `UnpackedFloat.pack spec f`.
+#[lean_obj::lean_export("Float.Model.UnpackedFloat.pack", boxed)]
 pub fn pack(spec: Format, f: &UnpackedFloat) -> BitVec {
     mk(pack_spec(&Spec::of(&spec), &Unpacked::of(f)))
 }

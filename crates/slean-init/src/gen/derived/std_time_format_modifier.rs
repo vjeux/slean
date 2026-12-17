@@ -9,14 +9,17 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.Time.instInhabitedDayPeriod.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedDayPeriod.default")]
 pub fn std_time_inst_inhabited_day_period_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::DayPeriod as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedDayPeriod`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedDayPeriod")]
 pub fn std_time_inst_inhabited_day_period() -> u8 {
     std_time_inst_inhabited_day_period_default()
 }
 /// `Std.Time.instReprDayPeriod.repr`.
+#[lean_obj::lean_export("Std.Time.instReprDayPeriod.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_day_period_repr(x: lean_types::lean_std::time::format::modifier::DayPeriod,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -26,19 +29,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_day_period_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprDayPeriod_repr___boxed" / 2;
 }
 /// `Std.Time.instReprDayPeriod`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprDayPeriod")]
 pub fn std_time_inst_repr_day_period() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::DayPeriod>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::DayPeriod>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::DayPeriod>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_day_period_closure()))
 }
 /// `Std.Time.instInhabitedExtendedDayPeriod.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedExtendedDayPeriod.default")]
 pub fn std_time_inst_inhabited_extended_day_period_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::ExtendedDayPeriod as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedExtendedDayPeriod`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedExtendedDayPeriod")]
 pub fn std_time_inst_inhabited_extended_day_period() -> u8 {
     std_time_inst_inhabited_extended_day_period_default()
 }
 /// `Std.Time.instReprExtendedDayPeriod.repr`.
+#[lean_obj::lean_export("Std.Time.instReprExtendedDayPeriod.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_extended_day_period_repr(x: lean_types::lean_std::time::format::modifier::ExtendedDayPeriod,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -48,20 +55,24 @@ lean_obj::import! {
     pap fn std_time_inst_repr_extended_day_period_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprExtendedDayPeriod_repr___boxed" / 2;
 }
 /// `Std.Time.instReprExtendedDayPeriod`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprExtendedDayPeriod")]
 pub fn std_time_inst_repr_extended_day_period() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ExtendedDayPeriod>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ExtendedDayPeriod>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ExtendedDayPeriod>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_extended_day_period_closure()))
 }
 /// `Std.Time.instInhabitedFraction.default`.
+#[lean_obj::lean_export("Std.Time.instInhabitedFraction.default")]
 pub fn std_time_inst_inhabited_fraction_default() -> lean_types::lean_std::time::format::modifier::Fraction {
     <lean_types::lean_std::time::format::modifier::Fraction as Inhabited>::default_value()
 }
 /// `Std.Time.instInhabitedFraction`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Time.instInhabitedFraction")]
 pub fn std_time_inst_inhabited_fraction() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Fraction> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Fraction> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::format::modifier::Fraction>>::mk(
         <lean_types::lean_std::time::format::modifier::Fraction as Inhabited>::default_value())
 }
 /// `Std.Time.instReprFraction.repr`.
+#[lean_obj::lean_export("Std.Time.instReprFraction.repr", boxed)]
 pub fn std_time_inst_repr_fraction_repr(x: lean_types::lean_std::time::format::modifier::Fraction,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -71,20 +82,24 @@ lean_obj::import! {
     pap fn std_time_inst_repr_fraction_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprFraction_repr___boxed" / 2;
 }
 /// `Std.Time.instReprFraction`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprFraction")]
 pub fn std_time_inst_repr_fraction() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Fraction> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Fraction> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::modifier::Fraction>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_fraction_closure()))
 }
 /// `Std.Time.instInhabitedModifier.default`.
+#[lean_obj::lean_export("Std.Time.instInhabitedModifier.default")]
 pub fn std_time_inst_inhabited_modifier_default() -> lean_types::lean_std::time::format::modifier::Modifier {
     <lean_types::lean_std::time::format::modifier::Modifier as Inhabited>::default_value()
 }
 /// `Std.Time.instInhabitedModifier`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Time.instInhabitedModifier")]
 pub fn std_time_inst_inhabited_modifier() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Modifier> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Modifier> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::format::modifier::Modifier>>::mk(
         <lean_types::lean_std::time::format::modifier::Modifier as Inhabited>::default_value())
 }
 /// `Std.Time.instReprModifier.repr`.
+#[lean_obj::lean_export("Std.Time.instReprModifier.repr", boxed)]
 pub fn std_time_inst_repr_modifier_repr(x: lean_types::lean_std::time::format::modifier::Modifier,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -94,20 +109,24 @@ lean_obj::import! {
     pap fn std_time_inst_repr_modifier_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprModifier_repr___boxed" / 2;
 }
 /// `Std.Time.instReprModifier`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprModifier")]
 pub fn std_time_inst_repr_modifier() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Modifier> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Modifier> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::modifier::Modifier>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_modifier_closure()))
 }
 /// `Std.Time.instInhabitedNumber.default`.
+#[lean_obj::lean_export("Std.Time.instInhabitedNumber.default")]
 pub fn std_time_inst_inhabited_number_default() -> lean_types::lean_std::time::format::modifier::Number {
     <lean_types::lean_std::time::format::modifier::Number as Inhabited>::default_value()
 }
 /// `Std.Time.instInhabitedNumber`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Time.instInhabitedNumber")]
 pub fn std_time_inst_inhabited_number() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Number> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Number> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::format::modifier::Number>>::mk(
         <lean_types::lean_std::time::format::modifier::Number as Inhabited>::default_value())
 }
 /// `Std.Time.instReprNumber.repr`.
+#[lean_obj::lean_export("Std.Time.instReprNumber.repr", boxed, red_arg(x0))]
 pub fn std_time_inst_repr_number_repr(x: lean_types::lean_std::time::format::modifier::Number,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -117,19 +136,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_number_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprNumber_repr___boxed" / 2;
 }
 /// `Std.Time.instReprNumber`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprNumber")]
 pub fn std_time_inst_repr_number() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Number> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Number> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::modifier::Number>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_number_closure()))
 }
 /// `Std.Time.instInhabitedOffsetO.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedOffsetO.default")]
 pub fn std_time_inst_inhabited_offset_o_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::OffsetO as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedOffsetO`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedOffsetO")]
 pub fn std_time_inst_inhabited_offset_o() -> u8 {
     std_time_inst_inhabited_offset_o_default()
 }
 /// `Std.Time.instReprOffsetO.repr`.
+#[lean_obj::lean_export("Std.Time.instReprOffsetO.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_offset_o_repr(x: lean_types::lean_std::time::format::modifier::OffsetO,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -139,19 +162,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_offset_o_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprOffsetO_repr___boxed" / 2;
 }
 /// `Std.Time.instReprOffsetO`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprOffsetO")]
 pub fn std_time_inst_repr_offset_o() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetO>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetO>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetO>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_offset_o_closure()))
 }
 /// `Std.Time.instInhabitedOffsetX.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedOffsetX.default")]
 pub fn std_time_inst_inhabited_offset_x_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::OffsetX as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedOffsetX`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedOffsetX")]
 pub fn std_time_inst_inhabited_offset_x() -> u8 {
     std_time_inst_inhabited_offset_x_default()
 }
 /// `Std.Time.instReprOffsetX.repr`.
+#[lean_obj::lean_export("Std.Time.instReprOffsetX.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_offset_x_repr(x: lean_types::lean_std::time::format::modifier::OffsetX,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -161,19 +188,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_offset_x_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprOffsetX_repr___boxed" / 2;
 }
 /// `Std.Time.instReprOffsetX`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprOffsetX")]
 pub fn std_time_inst_repr_offset_x() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetX>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetX>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetX>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_offset_x_closure()))
 }
 /// `Std.Time.instInhabitedOffsetZ.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedOffsetZ.default")]
 pub fn std_time_inst_inhabited_offset_z_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::OffsetZ as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedOffsetZ`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedOffsetZ")]
 pub fn std_time_inst_inhabited_offset_z() -> u8 {
     std_time_inst_inhabited_offset_z_default()
 }
 /// `Std.Time.instReprOffsetZ.repr`.
+#[lean_obj::lean_export("Std.Time.instReprOffsetZ.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_offset_z_repr(x: lean_types::lean_std::time::format::modifier::OffsetZ,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -183,19 +214,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_offset_z_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprOffsetZ_repr___boxed" / 2;
 }
 /// `Std.Time.instReprOffsetZ`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprOffsetZ")]
 pub fn std_time_inst_repr_offset_z() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetZ>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetZ>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::OffsetZ>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_offset_z_closure()))
 }
 /// `Std.Time.instInhabitedText.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedText.default")]
 pub fn std_time_inst_inhabited_text_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::Text as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedText`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedText")]
 pub fn std_time_inst_inhabited_text() -> u8 {
     std_time_inst_inhabited_text_default()
 }
 /// `Std.Time.instReprText.repr`.
+#[lean_obj::lean_export("Std.Time.instReprText.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_text_repr(x: lean_types::lean_std::time::format::modifier::Text,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -205,20 +240,24 @@ lean_obj::import! {
     pap fn std_time_inst_repr_text_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprText_repr___boxed" / 2;
 }
 /// `Std.Time.instReprText`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprText")]
 pub fn std_time_inst_repr_text() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::Text>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::Text>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::Text>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_text_closure()))
 }
 /// `Std.Time.instInhabitedYear.default`.
+#[lean_obj::lean_export("Std.Time.instInhabitedYear.default")]
 pub fn std_time_inst_inhabited_year_default() -> lean_types::lean_std::time::format::modifier::Year {
     <lean_types::lean_std::time::format::modifier::Year as Inhabited>::default_value()
 }
 /// `Std.Time.instInhabitedYear`: its default (a one-field class is its field).
+#[lean_obj::lean_export("Std.Time.instInhabitedYear")]
 pub fn std_time_inst_inhabited_year() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Year> {
     <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::format::modifier::Year> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::format::modifier::Year>>::mk(
         <lean_types::lean_std::time::format::modifier::Year as Inhabited>::default_value())
 }
 /// `Std.Time.instReprYear.repr`.
+#[lean_obj::lean_export("Std.Time.instReprYear.repr", boxed)]
 pub fn std_time_inst_repr_year_repr(x: lean_types::lean_std::time::format::modifier::Year,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -228,19 +267,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_year_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprYear_repr___boxed" / 2;
 }
 /// `Std.Time.instReprYear`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprYear")]
 pub fn std_time_inst_repr_year() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Year> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::format::modifier::Year> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::format::modifier::Year>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_year_closure()))
 }
 /// `Std.Time.instInhabitedZoneId.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedZoneId.default")]
 pub fn std_time_inst_inhabited_zone_id_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::ZoneId as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedZoneId`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedZoneId")]
 pub fn std_time_inst_inhabited_zone_id() -> u8 {
     std_time_inst_inhabited_zone_id_default()
 }
 /// `Std.Time.instReprZoneId.repr`.
+#[lean_obj::lean_export("Std.Time.instReprZoneId.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_zone_id_repr(x: lean_types::lean_std::time::format::modifier::ZoneId,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -250,19 +293,23 @@ lean_obj::import! {
     pap fn std_time_inst_repr_zone_id_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprZoneId_repr___boxed" / 2;
 }
 /// `Std.Time.instReprZoneId`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprZoneId")]
 pub fn std_time_inst_repr_zone_id() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ZoneId>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ZoneId>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ZoneId>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_zone_id_closure()))
 }
 /// `Std.Time.instInhabitedZoneName.default`: a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedZoneName.default")]
 pub fn std_time_inst_inhabited_zone_name_default() -> u8 {
     <lean_types::lean_std::time::format::modifier::ZoneName as Inhabited>::default_value() as u8
 }
 /// `Std.Time.instInhabitedZoneName`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("Std.Time.instInhabitedZoneName")]
 pub fn std_time_inst_inhabited_zone_name() -> u8 {
     std_time_inst_inhabited_zone_name_default()
 }
 /// `Std.Time.instReprZoneName.repr`.
+#[lean_obj::lean_export("Std.Time.instReprZoneName.repr", boxed, repr(x0 = u8))]
 pub fn std_time_inst_repr_zone_name_repr(x: lean_types::lean_std::time::format::modifier::ZoneName,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -272,6 +319,7 @@ lean_obj::import! {
     pap fn std_time_inst_repr_zone_name_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprZoneName_repr___boxed" / 2;
 }
 /// `Std.Time.instReprZoneName`: the closure over its one method.
+#[lean_obj::lean_export("Std.Time.instReprZoneName")]
 pub fn std_time_inst_repr_zone_name() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ZoneName>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ZoneName>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::format::modifier::ZoneName>>>::mk(
         lean_obj::Value::into_obj(std_time_inst_repr_zone_name_closure()))

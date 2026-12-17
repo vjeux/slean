@@ -197,12 +197,14 @@ fn marks_of(aig: &AIG<Obj>, marks: &[bool]) -> Cache<Obj> {
 }
 
 /// `toCNF.State.empty aig`: no clauses, no node marked.
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF.State.empty", erased = [0], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn empty(_inst1: &Hashable<Obj>, _inst2: &Obj, aig: &AIG<Obj>) -> State<Obj> {
     let marks = vec![false; aig.decls().len()];
     State::mk(CNF::mk(LArray::new()), marks_of(aig, &marks))
 }
 
 /// `toCNF' entry state`: `state` extended with the CNF of the nodes below `entry`'s.
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF'", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4), red_arg_boxed)]
 pub fn to_cnf_prime(
     _inst1: &Hashable<Obj>,
     _inst2: &Obj,
@@ -224,6 +226,7 @@ pub fn to_cnf_prime(
 }
 
 /// `toCNF entry`: the CNF of the nodes below `entry`'s, and the unit clause asserting it.
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3), red_arg_boxed)]
 pub fn to_cnf(_inst1: &Hashable<Obj>, _inst2: &Obj, entry: Entrypoint<Obj>) -> CNF<Nat> {
     let aig = entry.aig();
     let decls = aig.decls();

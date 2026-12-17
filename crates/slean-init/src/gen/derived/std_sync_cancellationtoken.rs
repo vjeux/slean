@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `Std.instBEqCancellationReason.beq`.
+#[lean_obj::lean_export("Std.instBEqCancellationReason.beq", boxed)]
 pub fn std_inst_beq_cancellation_reason_beq(a: &lean_types::lean_std::sync::cancellation_token::CancellationReason,
         b: &lean_types::lean_std::sync::cancellation_token::CancellationReason) -> bool {
     BEq::beq(a, b)
@@ -18,11 +19,13 @@ lean_obj::import! {
     pap fn std_inst_beq_cancellation_reason_closure() -> lean_obj::closure::Closure = "l_Std_instBEqCancellationReason_beq___boxed" / 2;
 }
 /// `Std.instBEqCancellationReason`: the closure over its one method.
+#[lean_obj::lean_export("Std.instBEqCancellationReason")]
 pub fn std_inst_beq_cancellation_reason() -> lean_types::init::prelude::BEq<lean_types::lean_std::sync::cancellation_token::CancellationReason> {
     <lean_types::init::prelude::BEq<lean_types::lean_std::sync::cancellation_token::CancellationReason> as lean_types::init::prelude::BEqApi<lean_types::lean_std::sync::cancellation_token::CancellationReason>>::mk(
         lean_obj::Value::into_obj(std_inst_beq_cancellation_reason_closure()))
 }
 /// `Std.instReprCancellationReason.repr`.
+#[lean_obj::lean_export("Std.instReprCancellationReason.repr", boxed)]
 pub fn std_inst_repr_cancellation_reason_repr(x: lean_types::lean_std::sync::cancellation_token::CancellationReason,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -32,6 +35,7 @@ lean_obj::import! {
     pap fn std_inst_repr_cancellation_reason_closure() -> lean_obj::closure::Closure = "l_Std_instReprCancellationReason_repr___boxed" / 2;
 }
 /// `Std.instReprCancellationReason`: the closure over its one method.
+#[lean_obj::lean_export("Std.instReprCancellationReason")]
 pub fn std_inst_repr_cancellation_reason() -> lean_types::init::data::repr::Repr<lean_types::lean_std::sync::cancellation_token::CancellationReason> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::sync::cancellation_token::CancellationReason> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::sync::cancellation_token::CancellationReason>>::mk(
         lean_obj::Value::into_obj(std_inst_repr_cancellation_reason_closure()))

@@ -9,14 +9,17 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `instInhabitedOrdering.default`: a scalar constant.
+#[lean_obj::lean_export("instInhabitedOrdering.default")]
 pub fn inst_inhabited_ordering_default() -> u8 {
     <lean_types::init::data::ord::basic::Ordering as Inhabited>::default_value() as u8
 }
 /// `instInhabitedOrdering`: its default (a one-field class is its field), a scalar constant.
+#[lean_obj::lean_export("instInhabitedOrdering")]
 pub fn inst_inhabited_ordering() -> u8 {
     inst_inhabited_ordering_default()
 }
 /// `instReprOrdering.repr`.
+#[lean_obj::lean_export("instReprOrdering.repr", boxed, repr(x0 = u8))]
 pub fn inst_repr_ordering_repr(x: lean_types::init::data::ord::basic::Ordering,
         prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
@@ -26,6 +29,7 @@ lean_obj::import! {
     pap fn inst_repr_ordering_closure() -> lean_obj::closure::Closure = "l_instReprOrdering_repr___boxed" / 2;
 }
 /// `instReprOrdering`: the closure over its one method.
+#[lean_obj::lean_export("instReprOrdering")]
 pub fn inst_repr_ordering() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::data::ord::basic::Ordering>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::init::data::ord::basic::Ordering>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::init::data::ord::basic::Ordering>>>::mk(
         lean_obj::Value::into_obj(inst_repr_ordering_closure()))

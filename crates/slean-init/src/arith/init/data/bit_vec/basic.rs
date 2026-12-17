@@ -34,26 +34,31 @@ fn zero() -> BitVec {
 }
 
 /// `BitVec.allOnes n`: `2 ^ n - 1`.
+#[lean_obj::lean_export("BitVec.allOnes", boxed)]
 pub fn all_ones(n: &Nat) -> BitVec {
     mk(two_pow(n).sub(&nat(1)))
 }
 
 /// `BitVec.getLsbD x i`: `x.toNat.testBit i`.
+#[lean_obj::lean_export("BitVec.getLsbD", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn get_lsb_d(_w: &Nat, x: &BitVec, i: &Nat) -> bool {
     test_bit(val(x), i)
 }
 
 /// `BitVec.getMsbD x i`: `i < w && x.getLsbD (w - 1 - i)`.
+#[lean_obj::lean_export("BitVec.getMsbD", boxed)]
 pub fn get_msb_d(w: &Nat, x: &BitVec, i: &Nat) -> bool {
     i < w && test_bit(val(x), &w.sub(&nat(1)).sub(i))
 }
 
 /// `BitVec.msb x`: `x.getMsbD 0`.
+#[lean_obj::lean_export("BitVec.msb", boxed)]
 pub fn msb(n: &Nat, x: &BitVec) -> bool {
     get_msb_d(n, x, &nat(0))
 }
 
 /// `BitVec.toInt x`: `x.toNat` if `2 * x.toNat < 2 ^ n`, else `x.toNat - 2 ^ n`.
+#[lean_obj::lean_export("BitVec.toInt", boxed)]
 pub fn to_int(n: &Nat, x: BitVec) -> Int {
     to_int_ref(n, &x)
 }
@@ -74,36 +79,43 @@ fn of_nat_int(v: &Nat) -> Int {
 }
 
 /// `BitVec.ofInt n i`: `(i % (2 ^ n : Int)).toNat`, `%` Euclidean.
+#[lean_obj::lean_export("BitVec.ofInt", boxed)]
 pub fn of_int(n: &Nat, i: &Int) -> BitVec {
     mk(i.emod(&of_nat_int(&two_pow(n))).to_nat())
 }
 
 /// `BitVec.neg x`: `BitVec.ofNat n (2 ^ n - x.toNat)`.
+#[lean_obj::lean_export("BitVec.neg", boxed)]
 pub fn neg(n: &Nat, x: &BitVec) -> BitVec {
     of_nat(n, &two_pow(n).sub(val(x)))
 }
 
 /// `BitVec.abs x`: `if x.msb then .neg x else x`.
+#[lean_obj::lean_export("BitVec.abs", boxed)]
 pub fn abs(n: &Nat, x: &BitVec) -> BitVec {
     if msb(n, x) { neg(n, x) } else { x.clone() }
 }
 
 /// `BitVec.mul x y`: `BitVec.ofNat n (x.toNat * y.toNat)`.
+#[lean_obj::lean_export("BitVec.mul", boxed)]
 pub fn mul(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     of_nat(n, &val(x).mul(val(y)))
 }
 
 /// `BitVec.udiv x y`: `x.toNat / y.toNat` (`x / 0 = 0`).
+#[lean_obj::lean_export("BitVec.udiv", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn udiv(_n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     mk(val(x).div(val(y)))
 }
 
 /// `BitVec.umod x y`: `x.toNat % y.toNat` (`x % 0 = x`).
+#[lean_obj::lean_export("BitVec.umod", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn umod(_n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     mk(val(x).modulo(val(y)))
 }
 
 /// `BitVec.smtUDiv x y`: `if y = 0 then allOnes n else udiv x y`.
+#[lean_obj::lean_export("BitVec.smtUDiv", boxed)]
 pub fn smt_u_div(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     if val(y).is_zero() {
         all_ones(n)
@@ -113,6 +125,7 @@ pub fn smt_u_div(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
 }
 
 /// `BitVec.sdiv x y`: unsigned division of the magnitudes, negated when the signs differ.
+#[lean_obj::lean_export("BitVec.sdiv", boxed)]
 pub fn sdiv(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     match (msb(n, x), msb(n, y)) {
         (false, false) => udiv(n, x, y),
@@ -123,6 +136,7 @@ pub fn sdiv(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
 }
 
 /// `BitVec.smtSDiv x y`: as [`sdiv`] over [`smt_u_div`].
+#[lean_obj::lean_export("BitVec.smtSDiv", boxed)]
 pub fn smt_s_div(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     match (msb(n, x), msb(n, y)) {
         (false, false) => smt_u_div(n, x, y),
@@ -133,6 +147,7 @@ pub fn smt_s_div(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
 }
 
 /// `BitVec.srem x y`: the remainder of [`sdiv`], with the sign of `x`.
+#[lean_obj::lean_export("BitVec.srem", boxed)]
 pub fn srem(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     match (msb(n, x), msb(n, y)) {
         (false, false) => umod(n, x, y),
@@ -143,6 +158,7 @@ pub fn srem(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
 }
 
 /// `BitVec.smod x y`: the remainder of the floored signed division, with the sign of `y`.
+#[lean_obj::lean_export("BitVec.smod", boxed)]
 pub fn smod(m: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     match (msb(m, x), msb(m, y)) {
         (false, false) => umod(m, x, y),
@@ -159,82 +175,98 @@ pub fn smod(m: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
 }
 
 /// `BitVec.ult x y`: `x.toNat < y.toNat`.
+#[lean_obj::lean_export("BitVec.ult", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn ult(_n: &Nat, x: &BitVec, y: &BitVec) -> bool {
     val(x) < val(y)
 }
 
 /// `BitVec.ule x y`: `x.toNat ≤ y.toNat`.
+#[lean_obj::lean_export("BitVec.ule", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn ule(_n: &Nat, x: &BitVec, y: &BitVec) -> bool {
     val(x) <= val(y)
 }
 
 /// `BitVec.slt x y`: `x.toInt < y.toInt`.
+#[lean_obj::lean_export("BitVec.slt", boxed)]
 pub fn slt(n: &Nat, x: BitVec, y: BitVec) -> bool {
     to_int_ref(n, &x) < to_int_ref(n, &y)
 }
 
 /// `BitVec.sle x y`: `x.toInt ≤ y.toInt`.
+#[lean_obj::lean_export("BitVec.sle", boxed)]
 pub fn sle(n: &Nat, x: BitVec, y: BitVec) -> bool {
     to_int_ref(n, &x) <= to_int_ref(n, &y)
 }
 
 /// `BitVec.extractLsb' start len x`: `BitVec.ofNat len (x.toNat >>> start)`.
+#[lean_obj::lean_export("BitVec.extractLsb'", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn extract_lsb_prime(_n: &Nat, start: &Nat, len: &Nat, x: &BitVec) -> BitVec {
     of_nat(len, &val(x).shiftr(start))
 }
 
 /// `BitVec.extractLsb hi lo x`: `extractLsb' lo (hi - lo + 1) x`.
+#[lean_obj::lean_export("BitVec.extractLsb", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn extract_lsb(n: &Nat, hi: &Nat, lo: &Nat, x: &BitVec) -> BitVec {
     extract_lsb_prime(n, lo, &hi.sub(lo).add(&nat(1)), x)
 }
 
 /// `BitVec.setWidth' le x`: `x.toNat` at the wider width.
+#[lean_obj::lean_export("BitVec.setWidth'", erased = [2], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn set_width_prime(_n: &Nat, _w: &Nat, x: &BitVec) -> BitVec {
     x.clone()
 }
 
 /// `BitVec.shiftLeftZeroExtend msbs m`: `msbs.toNat <<< m` at width `w + m`.
+#[lean_obj::lean_export("BitVec.shiftLeftZeroExtend", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn shift_left_zero_extend(_w: &Nat, msbs: &BitVec, m: &Nat) -> BitVec {
     mk(val(msbs).shiftl(m))
 }
 
 /// `BitVec.setWidth v x`: `x` if `w ≤ v`, else `BitVec.ofNat v x.toNat`.
+#[lean_obj::lean_export("BitVec.setWidth", boxed)]
 pub fn set_width(w: &Nat, v: &Nat, x: &BitVec) -> BitVec {
     if w <= v { x.clone() } else { of_nat(v, val(x)) }
 }
 
 /// `BitVec.zeroExtend`, an abbreviation of [`set_width`].
+#[lean_obj::lean_export("BitVec.zeroExtend", boxed)]
 pub fn zero_extend(w: &Nat, v: &Nat, x: &BitVec) -> BitVec {
     set_width(w, v, x)
 }
 
 /// `BitVec.signExtend v x`: `BitVec.ofInt v x.toInt`.
+#[lean_obj::lean_export("BitVec.signExtend", boxed)]
 pub fn sign_extend(w: &Nat, v: &Nat, x: BitVec) -> BitVec {
     of_int(v, &to_int_ref(w, &x))
 }
 
 /// `BitVec.and x y`: `x.toNat &&& y.toNat`.
+#[lean_obj::lean_export("BitVec.and", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn and(_n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     mk(val(x).land(val(y)))
 }
 
 /// `BitVec.or x y`: `x.toNat ||| y.toNat`.
+#[lean_obj::lean_export("BitVec.or", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn or(_n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     mk(val(x).lor(val(y)))
 }
 
 /// `BitVec.xor x y`: `x.toNat ^^^ y.toNat`.
+#[lean_obj::lean_export("BitVec.xor", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn xor(_n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
     mk(val(x).lxor(val(y)))
 }
 
 /// `BitVec.not x`: `allOnes n ^^^ x`.
+#[lean_obj::lean_export("BitVec.not", boxed)]
 pub fn not(n: &Nat, x: &BitVec) -> BitVec {
     mk(val(&all_ones(n)).lxor(val(x)))
 }
 
 /// `BitVec.shiftLeft x s`: `BitVec.ofNat n (x.toNat <<< s)`. A shift by the width or more leaves
 /// no bit below `2 ^ n`, so the port does not build the shifted number then.
+#[lean_obj::lean_export("BitVec.shiftLeft", boxed)]
 pub fn shift_left(n: &Nat, x: &BitVec, s: &Nat) -> BitVec {
     if s >= n {
         return zero();
@@ -244,6 +276,7 @@ pub fn shift_left(n: &Nat, x: &BitVec, s: &Nat) -> BitVec {
 }
 
 /// `BitVec.ushiftRight x s`: `x.toNat >>> s`.
+#[lean_obj::lean_export("BitVec.ushiftRight", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn ushift_right(_n: &Nat, x: &BitVec, s: &Nat) -> BitVec {
     mk(val(x).shiftr(s))
 }
@@ -254,11 +287,13 @@ fn int_shift_right(i: &Int, s: &Nat) -> Int {
 }
 
 /// `BitVec.sshiftRight x s`: `BitVec.ofInt n (x.toInt >>> s)`.
+#[lean_obj::lean_export("BitVec.sshiftRight", boxed)]
 pub fn sshift_right(n: &Nat, x: BitVec, s: &Nat) -> BitVec {
     of_int(n, &int_shift_right(&to_int_ref(n, &x), s))
 }
 
 /// `BitVec.sshiftRight' a s`: `a.sshiftRight s.toNat`.
+#[lean_obj::lean_export("BitVec.sshiftRight'", boxed, red_arg(x0 borrowed, x2, x3 borrowed), red_arg_boxed)]
 pub fn sshift_right_prime(n: &Nat, _m: &Nat, a: BitVec, s: &BitVec) -> BitVec {
     sshift_right(n, a, val(s))
 }
@@ -269,6 +304,7 @@ fn rotate_left_aux(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
 }
 
 /// `BitVec.rotateLeft x n`: `rotateLeftAux x (n % w)`.
+#[lean_obj::lean_export("BitVec.rotateLeft", boxed)]
 pub fn rotate_left(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
     rotate_left_aux(w, x, &n.modulo(w))
 }
@@ -279,17 +315,20 @@ fn rotate_right_aux(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
 }
 
 /// `BitVec.rotateRight x n`: `rotateRightAux x (n % w)`.
+#[lean_obj::lean_export("BitVec.rotateRight", boxed)]
 pub fn rotate_right(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
     rotate_right_aux(w, x, &n.modulo(w))
 }
 
 /// `BitVec.append msbs lsbs`: `shiftLeftZeroExtend msbs m ||| setWidth' _ lsbs`.
+#[lean_obj::lean_export("BitVec.append", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn append(_n: &Nat, m: &Nat, msbs: &BitVec, lsbs: &BitVec) -> BitVec {
     mk(val(msbs).shiftl(m).lor(val(lsbs)))
 }
 
 /// `BitVec.replicate i x`: `0#0` for `i = 0`, `x ++ replicate (i - 1) x` after it (`x` in the
 /// high bits).
+#[lean_obj::lean_export("BitVec.replicate", boxed)]
 pub fn replicate(w: &Nat, i: &Nat, a: &BitVec) -> BitVec {
     let count = i
         .to_u64()
@@ -307,6 +346,7 @@ pub fn replicate(w: &Nat, i: &Nat, a: &BitVec) -> BitVec {
 /// `BitVec.clz x`: `clzAuxRec x (w - 1)`, the number of zeros above the highest set bit below
 /// `w`: `w - 1 - i` for the highest set bit `i ≤ w - 1`, else `BitVec.ofNat w w` (also for
 /// `w = 0`, where it is `0`).
+#[lean_obj::lean_export("BitVec.clz", boxed)]
 pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
     // The bits `clzAuxRec` reads: `w - 1` down to 0 (bit 0 alone when `w = 0`).
     let top = w.sub(&nat(1));
@@ -320,6 +360,7 @@ pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
 }
 
 /// `BitVec.cpop x`: `BitVec.ofNat w (cpopNatRec x w 0)`, the number of set bits below `w`.
+#[lean_obj::lean_export("BitVec.cpop", boxed)]
 pub fn cpop(w: Nat, x: &BitVec) -> BitVec {
     let low = mod_two_pow(val(x), &w);
     let ones: u64 = match low.to_u64() {
@@ -364,6 +405,7 @@ fn to_hex(n: &Nat, x: &BitVec) -> String {
 }
 
 /// `BitVec.repr a`: `"0x" ++ (a.toHex : Format) ++ "#" ++ repr n`.
+#[lean_obj::lean_export("BitVec.repr")]
 pub fn repr(n: Nat, a: BitVec) -> Format {
     let text = |s: &str| Format::text(LString::new(s));
     Format::append(
@@ -373,6 +415,7 @@ pub fn repr(n: Nat, a: BitVec) -> Format {
 }
 
 /// `Nat.cast` specialized in `BitVec.toInt` (`Nat.cast._at_.BitVec.toInt.spec_0`): `Int.ofNat a`.
+#[lean_obj::lean_export("Nat.cast._at_.BitVec.toInt.spec_0")]
 pub fn nat_cast_at_to_int(a: lean_obj::Obj) -> lean_obj::Obj {
     Int::of_nat(&Nat::from_obj(a)).into_obj()
 }

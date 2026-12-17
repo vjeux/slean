@@ -9,6 +9,7 @@ use crate::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
 /// `instDecidableEqDyadic.decEq`.
+#[lean_obj::lean_export("instDecidableEqDyadic.decEq", boxed)]
 pub fn inst_decidable_eq_dyadic_dec_eq(a: &lean_types::init::data::dyadic::basic::Dyadic,
         b: &lean_types::init::data::dyadic::basic::Dyadic) -> bool {
     DecEq::dec_eq(a, b)

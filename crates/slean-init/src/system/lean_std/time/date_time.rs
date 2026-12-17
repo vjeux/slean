@@ -189,6 +189,7 @@ fn date_time(pdt: PlainDateTime, tm: Timestamp, rules: ZoneRules, tz: TimeZone) 
 
 /// `Std.Time.DateTime.ofTimestamp tm rules`: the zone in effect at `tm`, and the civil date-time
 /// of `tm` in it.
+#[lean_obj::lean_export("Std.Time.DateTime.ofTimestamp")]
 pub fn of_timestamp(tm: Timestamp, rules: ZoneRules) -> DateTime {
     let secs = duration_seconds(tm.as_obj());
     let tz = zone_db::get_time_zone(&zone_db::local_time_type_at(&rules, secs));
@@ -231,11 +232,13 @@ fn plain_date_time(dt: &DateTime) -> &PlainDateTime {
 }
 
 /// `Std.Time.DateTime.toPlainDate dt`.
+#[lean_obj::lean_export("Std.Time.DateTime.toPlainDate", boxed)]
 pub fn to_plain_date(dt: &DateTime) -> PlainDate {
     plain_date_time(dt).date().clone()
 }
 
 /// `Std.Time.DateTime.now`: the current time in the local zone (`Database.defaultGetLocalZoneRules`).
+#[lean_obj::lean_export("Std.Time.DateTime.now", io, boxed)]
 pub fn now() -> IoResult<DateTime> {
     let tm = timestamp_now()?;
     let rules = zone_db::default_get_local_zone_rules()?;
@@ -243,6 +246,7 @@ pub fn now() -> IoResult<DateTime> {
 }
 
 /// `Std.Time.PlainDate.now`: `PlainDateTime.now`'s date (the current wall time in the local zone).
+#[lean_obj::lean_export("Std.Time.PlainDate.now", io, boxed)]
 pub fn plain_date_now() -> IoResult<PlainDate> {
     let tm = timestamp_now()?;
     let rules = zone_db::default_get_local_zone_rules()?;

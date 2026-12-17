@@ -18,6 +18,7 @@ fn int(n: i64) -> Int {
 }
 
 /// `mkStdGen s` (Random.lean:40): `⟨s % 2147483562 + 1, s / 2147483562 % 2147483398 + 1⟩`.
+#[lean_obj::lean_export("mkStdGen", boxed)]
 pub fn mk_std_gen(s: &Nat) -> StdGen {
     let q = s.div(&nat(2147483562));
     let s1 = s.modulo(&nat(2147483562));
@@ -35,6 +36,7 @@ fn wrap(x: &Int, m: i64) -> Nat {
 }
 
 /// `stdNext ⟨s1, s2⟩` (Random.lean:58): L'Ecuyer's combined generator, one step.
+#[lean_obj::lean_export("stdNext")]
 pub fn std_next(g: StdGen) -> Prod<Nat, StdGen> {
     let (s1, s2) = (g.s1().clone(), g.s2().clone());
     let k = s1.div(&nat(53668)).to_int();
@@ -57,6 +59,7 @@ pub fn std_next(g: StdGen) -> Prod<Nat, StdGen> {
 }
 
 /// `stdSplit g@⟨s1, s2⟩` (Random.lean:73).
+#[lean_obj::lean_export("stdSplit")]
 pub fn std_split(g: StdGen) -> Prod<StdGen, StdGen> {
     let (s1, s2) = (g.s1().clone(), g.s2().clone());
     let new_s1 = if s1 == nat(2147483562) {
@@ -139,6 +142,7 @@ fn inst_range(inst: &RandomGen<Obj>) -> impl Fn(&Obj) -> (Nat, Nat) {
 }
 
 /// `randNatAux genLo genMag r (v, g)` over the instance `inst` (`[RandomGen gen]`).
+#[lean_obj::lean_export("_private.Init.Data.Random.0.randNatAux", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4, x5), red_arg_boxed)]
 pub fn rand_nat_aux(
     inst: RandomGen<Obj>,
     gen_lo: &Nat,
@@ -153,6 +157,7 @@ pub fn rand_nat_aux(
 }
 
 /// `randNat g lo hi` over the instance `inst`.
+#[lean_obj::lean_export("randNat", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed), red_arg_boxed)]
 pub fn rand_nat(inst: RandomGen<Obj>, g: Obj, lo: &Nat, hi: &Nat) -> Prod<Nat, Obj> {
     let (range, next) = (inst_range(&inst), inst_next(&inst));
     let (v, g) = rand_nat_with(&range, &next, g, lo, hi);
@@ -160,6 +165,7 @@ pub fn rand_nat(inst: RandomGen<Obj>, g: Obj, lo: &Nat, hi: &Nat) -> Prod<Nat, O
 }
 
 /// `randBool g` (Random.lean:120): `randNat g 0 1`, true for 1.
+#[lean_obj::lean_export("randBool", erased = [0], red_arg(x1, x2))]
 pub fn rand_bool(inst: RandomGen<Obj>, g: Obj) -> Prod<Boxed<bool>, Obj> {
     let p = rand_nat(inst, g, &nat(0), &nat(1));
     Prod::new(Boxed::new(*p.fst() == nat(1)), p.snd().clone())
@@ -178,12 +184,14 @@ fn rand_nat_std(g: StdGen, lo: &Nat, hi: &Nat) -> (Nat, StdGen) {
 }
 
 /// `instRandomGenStdGen`'s `range := fun _ => stdRange`.
+#[lean_obj::lean_export("instRandomGenStdGen._lam_0", boxed)]
 pub fn inst_random_gen_std_gen_lam_0(_g: &Obj) -> Obj {
     crate::gen_constants::c_l_stdrange()
 }
 
 /// `instReprStdGen`'s `reprPrec | ⟨s1, s2⟩, _ => Std.Format.bracket "⟨" (repr s1 ++ ", " ++ repr
 /// s2) "⟩"` (Random.lean:52); `bracket l f r` is `group (nest l.length (l ++ f ++ r))`.
+#[lean_obj::lean_export("instReprStdGen._lam_0", boxed)]
 pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
     let g = StdGen::from_obj(g);
     let text = |s: &str| Format::text(LString::new(s));
@@ -195,6 +203,11 @@ pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
 
 /// `initialize IO.stdGenRef : IO.Ref StdGen ← let seed := UInt64.toNat (ByteArray.toUInt64LE!
 /// (← IO.getRandomBytes 8)); IO.mkRef (mkStdGen seed)` (Random.lean:124): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Random.0.initFn._@.Init.Data.Random.2456098205._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_std_gen_ref() -> Result<Obj, IoError> {
     let bytes = lean_calls::init::system::io::get_random_bytes(8)?; // lean-calls: IO.getRandomBytes, Init.System.IO (runtime's lane)
     let seed = lean_calls::init::data::byte_array::extra::to_u_int64_le_bang(&bytes); // lean-calls: ByteArray.toUInt64LE!, Init.Data.ByteArray.Extra (frontend's slice)
@@ -215,12 +228,14 @@ fn std_gen_ref() -> lean_obj::monad::LeanRef<Obj> {
 }
 
 /// `IO.setRandSeed n` (Random.lean:131): `IO.stdGenRef.set (mkStdGen n)`.
+#[lean_obj::lean_export("IO.setRandSeed", world, boxed)]
 pub fn io_set_rand_seed(n: &Nat) {
     std_gen_ref().set(mk_std_gen(n).into_obj());
 }
 
 /// `IO.rand lo hi` (Random.lean:140): a number in `[lo, hi]` from the saved generator, which it
 /// advances.
+#[lean_obj::lean_export("IO.rand", world, boxed)]
 pub fn io_rand(lo: &Nat, hi: &Nat) -> Nat {
     let r = std_gen_ref();
     let state = StdGen::from_obj(r.get());

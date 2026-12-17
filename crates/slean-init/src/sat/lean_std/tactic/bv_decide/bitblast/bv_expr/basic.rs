@@ -324,26 +324,31 @@ pub fn packed_bit_vec_eq(a: &PackedBitVec, b: &PackedBitVec) -> bool {
 // `BVExpr` constructors are Rust), so its functions are defined here.
 
 /// `BVBinOp.toString`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinOp.toString", boxed, repr(x0 = u8))]
 pub fn to_string_bv_bin_op(op: BVBinOp) -> lean_obj::LString {
     lean_obj::LString::new(bin_op_to_string(op))
 }
 
 /// `BVBinPred.toString`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinPred.toString", boxed, repr(x0 = u8))]
 pub fn to_string_bv_bin_pred(op: BVBinPred) -> lean_obj::LString {
     lean_obj::LString::new(bin_pred_to_string(op))
 }
 
 /// `BVUnOp.toString`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVUnOp.toString")]
 pub fn to_string_bv_un_op(op: BVUnOp) -> lean_obj::LString {
     lean_obj::LString::new(&un_op_to_string(&op))
 }
 
 /// `BVPred.toString`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.toString")]
 pub fn to_string_bv_pred(p: BVPred) -> lean_obj::LString {
     lean_obj::LString::new(&bv_pred_to_string(&p))
 }
 
 /// `instToStringBVBit`'s `toString` (`instToStringBVBit._lam_0`): `x{var}[{idx}]`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit._lam_0")]
 pub fn inst_to_string_bv_bit_lam_0(b: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::LString::new(&bv_bit_to_string(BVBit::cast_ref(&b))).into_obj()
 }

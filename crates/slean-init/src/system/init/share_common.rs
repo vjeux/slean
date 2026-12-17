@@ -18,18 +18,21 @@ lean_obj::import! {
 
 /// `ShareCommon.mkStateImpl σ` (unsafe): `σ.get.mkState ()`, the fresh map and set of the factory
 /// (a `StateFactoryImpl`, whose first object field is `mkState`).
+#[lean_obj::lean_export("ShareCommon.mkStateImpl")]
 pub fn mk_state_impl(factory: Obj) -> Obj {
     let mk_state = factory.ctor().expect("a StateFactoryImpl").field(0).clone();
     Closure::from_obj(mk_state).apply1(Obj::boxed(0))
 }
 
 /// `ShareCommon.Object.ptrEq a b` (unsafe): `ptrAddrUnsafe a == ptrAddrUnsafe b`.
+#[lean_obj::lean_export("ShareCommon.Object.ptrEq", boxed)]
 pub fn object_ptr_eq(a: &NonScalar, b: &NonScalar) -> bool {
     a.as_obj().addr() == b.as_obj().addr()
 }
 
 /// `ShareCommon.Object.ptrHash a` (unsafe), `StateFactory.mkImpl`'s `_lam_0`:
 /// `ptrAddrUnsafe a |>.toUInt64`.
+#[lean_obj::lean_export("ShareCommon.StateFactory.mkImpl._lam_0", boxed)]
 pub fn mk_impl_lam_0(a: &Obj) -> u64 {
     a.addr() as u64
 }
@@ -37,6 +40,7 @@ pub fn mk_impl_lam_0(a: &Obj) -> u64 {
 /// `fun _ => (mkMap 1024, mkSet 1024)`, `StateFactory.mkImpl`'s `_lam_2` (the factory's
 /// `mkState`): a pointer-keyed map (`Object.ptrEq`, the given `Object.ptrHash`) and a structural
 /// set (`Object.eq`, `Object.hash`), each of capacity 1024.
+#[lean_obj::lean_export("ShareCommon.StateFactory.mkImpl._lam_2")]
 pub fn mk_impl_lam_2(mk_map: Obj, ptr_hash: Obj, mk_set: Obj, _unit: Obj) -> Obj {
     let erased = Obj::boxed(0);
     let capacity = Nat::small(1024).into_obj();
@@ -59,6 +63,7 @@ pub fn mk_impl_lam_2(mk_map: Obj, ptr_hash: Obj, mk_set: Obj, _unit: Obj) -> Obj
 /// `ShareCommon.StateFactory.mkImpl b` (unsafe): the factory over the builder's map and set types
 /// (a `StateFactoryImpl`: `mkState`, then the map's `find?` and `insert`, keyed by pointer, and the
 /// set's, by structure, each applied to its instances).
+#[lean_obj::lean_export("ShareCommon.StateFactory.mkImpl")]
 pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
     let b = b.into_obj();
     let field = |i: usize| b.ctor().expect("a StateFactoryBuilder").field(i).clone();
@@ -87,6 +92,7 @@ pub fn state_factory_mk_impl(b: StateFactoryBuilder) -> Obj {
 
 /// `withShareCommon a` over the `MonadShareCommon` instance `self` (a single-method class: the
 /// instance is its `withShareCommon`), its `_redArg`.
+#[lean_obj::lean_export("withShareCommon._redArg")]
 pub fn with_share_common(self_: Obj, a: Obj) -> Obj {
     Closure::from_obj(self_).apply(vec![Obj::boxed(0), a])
 }

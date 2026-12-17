@@ -5,6 +5,7 @@ use lean_obj::{LFloatArray, Nat, Obj, Value};
 use lean_types::{Boxed, BoxedApi as _, List, ListApi as _};
 
 /// `instance : GetElem FloatArray Nat Float _`'s `getElem xs i _` (`_lam_0`): `xs.get i`.
+#[lean_obj::lean_export("FloatArray.instGetElemNatFloatLtSize._lam_0", erased = [2], boxed)]
 pub fn float_array_get_elem_nat_lam(xs: &Obj, i: &Obj) -> f64 {
     let i = Nat::cast_ref(i)
         .to_small()
@@ -13,12 +14,14 @@ pub fn float_array_get_elem_nat_lam(xs: &Obj, i: &Obj) -> f64 {
 }
 
 /// `instance : GetElem FloatArray USize Float _`'s `getElem xs i _` (`_lam_0`): `xs.uget i`.
+#[lean_obj::lean_export("FloatArray.instGetElemUSizeFloatLtNatToNatSize._lam_0", erased = [2], boxed)]
 pub fn float_array_get_elem_usize_lam(xs: &Obj, i: usize) -> f64 {
     LFloatArray::cast_ref(xs).as_slice()[i]
 }
 
 /// `instance : ToString FloatArray := ⟨fun ds => ds.toList.toString⟩` (`_lam_0`, over the closed
 /// `ToString Float` instance).
+#[lean_obj::lean_export("instToStringFloatArray._lam_0", boxed)]
 pub fn inst_to_string_float_array_lam(inst: Obj, ds: &Obj) -> Obj {
     let l = List::from_vec(
         LFloatArray::cast_ref(ds)

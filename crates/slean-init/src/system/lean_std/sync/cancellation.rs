@@ -318,6 +318,7 @@ fn cancel_children(state: Obj, id: u64, reason: &Obj) -> Obj {
 /// `Std.CancellationContext.cancel x reason` (BaseIO): this context's tree of tokens cancelled
 /// with `reason` and erased, and the context removed from its parent's children; nothing when its
 /// token is cancelled already.
+#[lean_obj::lean_export("Std.CancellationContext.cancel", world, boxed)]
 pub fn cancel(
     x: lean_types::lean_std::sync::cancellation_context::CancellationContext,
     reason: lean_types::lean_std::sync::cancellation_token::CancellationReason,
@@ -494,6 +495,7 @@ mod tests {
 /// `instance : ToString CancellationReason` (Std/Sync/CancellationToken.lean): `deadline`,
 /// `shutdown`, `cancel`, or `custom("<msg>")` (the nullary constructors are the scalars 0 to 2,
 /// `custom` constructor 3).
+#[lean_obj::lean_export("Std.instToStringCancellationReason._lam_0", boxed)]
 pub fn inst_to_string_cancellation_reason_lam_0(r: &Obj) -> Obj {
     let s = match r.unbox() {
         Some(0) => "deadline".to_owned(),

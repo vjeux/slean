@@ -859,15 +859,15 @@ lean_obj::global! {
 
 use lean_obj::cst::{boxed, ctor, nat, obj, s};
 
-lean_obj::lean_const! { pub c_l_array_back_auto_1 "Array.back._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
-lean_obj::lean_const! { pub c_l_array_eraseidx_auto_1 "Array.eraseIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
-lean_obj::lean_const! { pub c_l_array_insertidx_auto_1 "Array.insertIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
-lean_obj::lean_const! { pub c_l_array_instfunctor "Array.instFunctor" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.back._auto_1")] pub c_l_array_back_auto_1 "Array.back._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.eraseIdx._auto_1")] pub c_l_array_eraseidx_auto_1 "Array.eraseIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.insertIdx._auto_1")] pub c_l_array_insertidx_auto_1 "Array.insertIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.instFunctor")] pub c_l_array_instfunctor "Array.instFunctor" = {
     let v3_x_1 = obj(p_l_array_instfunctor_lam_1_0());
     let v3_x_2 = obj(p_l_array_map_0());
     ctor(0, [v3_x_2.clone(), v3_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_array_qpartition_auto_1 "Array.qpartition._auto_1" = { c_l_array_qpartition_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_1")] pub c_l_array_qpartition_auto_1 "Array.qpartition._auto_1" = { c_l_array_qpartition_auto_1_closed_26() } }
 lean_obj::lean_const! { c_l_array_qpartition_auto_1_closed_0 "Array.qpartition._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_array_qpartition_auto_1_closed_1 "Array.qpartition._auto_1._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_array_qpartition_auto_1_closed_10 "Array.qpartition._auto_1._closed_10" = { s("omega") } }
@@ -930,9 +930,9 @@ lean_obj::lean_const! { c_l_array_qpartition_auto_1_closed_7 "Array.qpartition._
     f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
 } }
 lean_obj::lean_const! { c_l_array_qpartition_auto_1_closed_9 "Array.qpartition._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_array_qpartition_auto_3 "Array.qpartition._auto_3" = { c_l_array_qpartition_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_array_qpartition_auto_5 "Array.qpartition._auto_5" = { c_l_array_qpartition_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_array_qsort_auto_1 "Array.qsort._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_3")] pub c_l_array_qpartition_auto_3 "Array.qpartition._auto_3" = { c_l_array_qpartition_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.qpartition._auto_5")] pub c_l_array_qpartition_auto_5 "Array.qpartition._auto_5" = { c_l_array_qpartition_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.qsort._auto_1")] pub c_l_array_qsort_auto_1 "Array.qsort._auto_1" = {
     let v52_x_1 = s(")");
     let v53_x_1 = f_l_lean_mkatom(v52_x_1.clone());
     let v48_x_1 = c_l_array_qsort_auto_1_closed_30();
@@ -1032,7 +1032,7 @@ lean_obj::lean_const! { c_l_array_qsort_auto_1_closed_30 "Array.qsort._auto_1._c
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_array_qsort_auto_1_closed_4 "Array.qsort._auto_1._closed_4" = { s("Term") } }
-lean_obj::lean_const! { pub c_l_array_swap_auto_1 "Array.swap._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_1")] pub c_l_array_swap_auto_1 "Array.swap._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
 lean_obj::lean_const! { c_l_array_swap_auto_1_closed_0 "Array.swap._auto_1._closed_0" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_array_swap_auto_1_closed_17 "Array.swap._auto_1._closed_17" = {
     let v82_x_1 = s("get_elem_tactic");
@@ -1069,8 +1069,8 @@ lean_obj::lean_const! { c_l_array_swap_auto_1_closed_17 "Array.swap._auto_1._clo
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_array_swap_auto_1_closed_3 "Array.swap._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_array_swap_auto_3 "Array.swap._auto_3" = { c_l_array_swap_auto_1_closed_17() } }
-lean_obj::lean_const! { pub c_l_array_swapat_auto_1 "Array.swapAt._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_3")] pub c_l_array_swap_auto_3 "Array.swap._auto_3" = { c_l_array_swap_auto_1_closed_17() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Array.swapAt._auto_1")] pub c_l_array_swapat_auto_1 "Array.swapAt._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
 lean_obj::lean_const! { c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_0 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_1 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_aux_init_getelem_macrorules_term_x5b_x5d_1_closed_0 "«_aux_Init_GetElem___macroRules_term__[_]_1»._closed_0" = { s("Lean") } }
@@ -1099,13 +1099,13 @@ lean_obj::lean_const! { c_l_aux_init_notation_macrorules_stx_x3c_x7c_x3e_1_close
     f_l_lean_name_mkstr1(x_1.clone())
 } }
 lean_obj::lean_const! { c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2 "_aux_Init_Notation___macroRules_stx_?_1._closed_2" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_bitvec_nil "BitVec.nil" = { let v104_x_1 = nat(0); f_l_bitvec_ofnat(&v104_x_1, &v104_x_1) } }
-lean_obj::lean_const! { pub c_l_bitvec_tohex_boxed_const_1 "BitVec.toHex._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_bool_instle "Bool.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_bool_instlt "Bool.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_bool_instmax "Bool.instMax" = { obj(p_l_bool_instmax_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bool_instmin "Bool.instMin" = { obj(p_l_bool_instmin_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_boolifthenelse "boolIfThenElse" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("BitVec.nil")] pub c_l_bitvec_nil "BitVec.nil" = { let v104_x_1 = nat(0); f_l_bitvec_ofnat(&v104_x_1, &v104_x_1) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("BitVec.toHex._boxed_const_1")] pub c_l_bitvec_tohex_boxed_const_1 "BitVec.toHex._boxed_const_1" = { let x_1 = 48u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Bool.instLE")] pub c_l_bool_instle "Bool.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Bool.instLT")] pub c_l_bool_instlt "Bool.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Bool.instMax")] pub c_l_bool_instmax "Bool.instMax" = { obj(p_l_bool_instmax_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Bool.instMin")] pub c_l_bool_instmin "Bool.instMin" = { obj(p_l_bool_instmin_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("boolIfThenElse")] pub c_l_boolifthenelse "boolIfThenElse" = {
     let v110_x_1 = c_l_termdepifthenelse_closed_30();
     let v109_x_1 = c_l_termdepifthenelse_closed_25();
     let v119_x_1 = c_l_termdepifthenelse_closed_14();
@@ -1137,26 +1137,26 @@ lean_obj::lean_const! { pub c_l_boolifthenelse "boolIfThenElse" = {
     let v112_x_3 = f_l_lean_name_mkstr1(v108_x_1.clone());
     ctor(3, [v112_x_3.clone(), v112_x_2.clone(), v112_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_booltoprop "boolToProp" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_booltosort "boolToSort" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_bytearray_get_auto_1 "ByteArray.get._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
-lean_obj::lean_const! { pub c_l_bytearray_instappend "ByteArray.instAppend" = { obj(p_l_bytearray_fastappend_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bytearray_instbeq "ByteArray.instBEq" = { obj(p_l_bytearray_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bytearray_instemptycollection "ByteArray.instEmptyCollection" = { G_L_BYTEARRAY_EMPTY.get().clone() } }
-lean_obj::lean_const! { pub c_l_bytearray_instgetelemnatuint8ltsize "ByteArray.instGetElemNatUInt8LtSize" = { obj(p_l_bytearray_instgetelemnatuint8ltsize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bytearray_instgetelemusizeuint8ltnatvaltofinsize "ByteArray.instGetElemUSizeUInt8LtNatValToFinSize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("boolToProp")] pub c_l_booltoprop "boolToProp" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("boolToSort")] pub c_l_booltosort "boolToSort" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.get._auto_1")] pub c_l_bytearray_get_auto_1 "ByteArray.get._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instAppend")] pub c_l_bytearray_instappend "ByteArray.instAppend" = { obj(p_l_bytearray_fastappend_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instBEq")] pub c_l_bytearray_instbeq "ByteArray.instBEq" = { obj(p_l_bytearray_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instEmptyCollection")] pub c_l_bytearray_instemptycollection "ByteArray.instEmptyCollection" = { G_L_BYTEARRAY_EMPTY.get().clone() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instGetElemNatUInt8LtSize")] pub c_l_bytearray_instgetelemnatuint8ltsize "ByteArray.instGetElemNatUInt8LtSize" = { obj(p_l_bytearray_instgetelemnatuint8ltsize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instGetElemUSizeUInt8LtNatValToFinSize")] pub c_l_bytearray_instgetelemusizeuint8ltnatvaltofinsize "ByteArray.instGetElemUSizeUInt8LtNatValToFinSize" = {
     obj(p_l_bytearray_instgetelemusizeuint8ltnatvaltofinsize_lam_0_boxed_0())
 } }
-lean_obj::lean_const! { pub c_l_bytearray_insthashable "ByteArray.instHashable" = { obj(p_l_bytearray_hash_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bytearray_instinhabited "ByteArray.instInhabited" = { G_L_BYTEARRAY_EMPTY.get().clone() } }
-lean_obj::lean_const! { pub c_l_bytearray_instinhabitediterator "ByteArray.instInhabitedIterator" = { c_l_bytearray_instinhabitediterator_default() } }
-lean_obj::lean_const! { pub c_l_bytearray_instinhabitediterator_default "ByteArray.instInhabitedIterator.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instHashable")] pub c_l_bytearray_insthashable "ByteArray.instHashable" = { obj(p_l_bytearray_hash_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instInhabited")] pub c_l_bytearray_instinhabited "ByteArray.instInhabited" = { G_L_BYTEARRAY_EMPTY.get().clone() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instInhabitedIterator")] pub c_l_bytearray_instinhabitediterator "ByteArray.instInhabitedIterator" = { c_l_bytearray_instinhabitediterator_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instInhabitedIterator.default")] pub c_l_bytearray_instinhabitediterator_default "ByteArray.instInhabitedIterator.default" = {
     let v126_x_1 = nat(0);
     let v126_x_2 = G_L_BYTEARRAY_EMPTY.get().clone();
     ctor(0, [v126_x_2.clone(), v126_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_bytearray_instle "ByteArray.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_bytearray_instlinearorderpackage "ByteArray.instLinearOrderPackage" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLE")] pub c_l_bytearray_instle "ByteArray.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLinearOrderPackage")] pub c_l_bytearray_instlinearorderpackage "ByteArray.instLinearOrderPackage" = {
     let v132_x_1 = obj(p_l_bytearray_instlinearorderpackage_lam_1_boxed_0());
     let v132_x_2 = obj(p_l_bytearray_instlinearorderpackage_lam_0_boxed_0());
     let v131_x_1 = c_l_bytearray_instord_closed_0();
@@ -1169,12 +1169,12 @@ lean_obj::lean_const! { pub c_l_bytearray_instlinearorderpackage "ByteArray.inst
     let v132_x_3 = ctor(0, [v131_x_2.clone(), v131_x_1.clone()], 0).finish();
     ctor(0, [v132_x_3.clone(), v132_x_2.clone(), v132_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_bytearray_instlt "ByteArray.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_bytearray_instord "ByteArray.instOrd" = { c_l_bytearray_instord_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLT")] pub c_l_bytearray_instlt "ByteArray.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instOrd")] pub c_l_bytearray_instord "ByteArray.instOrd" = { c_l_bytearray_instord_closed_0() } }
 lean_obj::lean_const! { c_l_bytearray_instord_closed_0 "ByteArray.instOrd._closed_0" = { obj(p_l_bytearray_compare_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bytearray_instsizeofiterator "ByteArray.instSizeOfIterator" = { obj(p_l_bytearray_instsizeofiterator_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_bytearray_set_auto_1 "ByteArray.set._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
-lean_obj::lean_const! { pub c_l_bytearray_uget_auto_1 "ByteArray.uget._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instSizeOfIterator")] pub c_l_bytearray_instsizeofiterator "ByteArray.instSizeOfIterator" = { obj(p_l_bytearray_instsizeofiterator_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.set._auto_1")] pub c_l_bytearray_set_auto_1 "ByteArray.set._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.uget._auto_1")] pub c_l_bytearray_uget_auto_1 "ByteArray.uget._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
 lean_obj::lean_const! { c_l_bytearray_uget_auto_1_closed_0 "ByteArray.uget._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_bytearray_uget_auto_1_closed_1 "ByteArray.uget._auto_1._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_bytearray_uget_auto_1_closed_2 "ByteArray.uget._auto_1._closed_2" = { s("Tactic") } }
@@ -1213,28 +1213,29 @@ lean_obj::lean_const! { c_l_bytearray_uget_auto_1_closed_21 "ByteArray.uget._aut
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_bytearray_uget_auto_1_closed_5 "ByteArray.uget._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_bytearray_uset_auto_1 "ByteArray.uset._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
-lean_obj::lean_const! { pub c_l_char_insthassize "Char.instHasSize" = { obj(p_l_char_insthassize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_char_insthassize_1 "Char.instHasSize_1" = { obj(p_l_char_insthassize_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_char_insthassize_2 "Char.instHasSize_2" = { obj(p_l_char_insthassize_2_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.uset._auto_1")] pub c_l_bytearray_uset_auto_1 "ByteArray.uset._auto_1" = { c_l_bytearray_uget_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize")] pub c_l_char_insthassize "Char.instHasSize" = { obj(p_l_char_insthassize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize_1")] pub c_l_char_insthassize_1 "Char.instHasSize_1" = { obj(p_l_char_insthassize_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instHasSize_2")] pub c_l_char_insthassize_2 "Char.instHasSize_2" = { obj(p_l_char_insthassize_2_lam_0_boxed_0()) } }
 /// `Char.instInhabited`
+#[lean_obj::lean_export("Char.instInhabited")]
 pub fn c_l_char_instinhabited() -> u32 {
     65u32
 }
 
-lean_obj::lean_const! { pub c_l_char_instle "Char.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_char_instleast_x3f "Char.instLeast?" = { let v154_x_1 = c_l_char_instleast_x3f_closed_0_boxed_const_1(); ctor(1, [v154_x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_char_instleast_x3f_closed_0_boxed_const_1 "Char.instLeast?._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_char_instlt "Char.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_char_instupwardenumerable "Char.instUpwardEnumerable" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLE")] pub c_l_char_instle "Char.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLeast?")] pub c_l_char_instleast_x3f "Char.instLeast?" = { let v154_x_1 = c_l_char_instleast_x3f_closed_0_boxed_const_1(); ctor(1, [v154_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLeast?._closed_0._boxed_const_1")] pub c_l_char_instleast_x3f_closed_0_boxed_const_1 "Char.instLeast?._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLT")] pub c_l_char_instlt "Char.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.instUpwardEnumerable")] pub c_l_char_instupwardenumerable "Char.instUpwardEnumerable" = {
     let v157_x_1 = obj(p_l_char_succmany_x3f_boxed_0());
     let v157_x_2 = obj(p_l_char_succ_x3f_boxed_0());
     ctor(0, [v157_x_2.clone(), v157_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_char_numcodepoints "Char.numCodePoints" = { nat(1112064) } }
-lean_obj::lean_const! { pub c_l_char_numsurrogates "Char.numSurrogates" = { nat(2048) } }
-lean_obj::lean_const! { pub c_l_char_succ_x3f_closed_0_boxed_const_1 "Char.succ?._closed_0._boxed_const_1" = { let x_1 = 57344u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_coefunnotation "coeFunNotation" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.numCodePoints")] pub c_l_char_numcodepoints "Char.numCodePoints" = { nat(1112064) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.numSurrogates")] pub c_l_char_numsurrogates "Char.numSurrogates" = { nat(2048) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Char.succ?._closed_0._boxed_const_1")] pub c_l_char_succ_x3f_closed_0_boxed_const_1 "Char.succ?._closed_0._boxed_const_1" = { let x_1 = 57344u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("coeFunNotation")] pub c_l_coefunnotation "coeFunNotation" = {
     let v162_x_1 = c_l_coenotation_closed_8();
     let v161_x_1 = s("⇑");
     let v162_x_2 = ctor(5, [v161_x_1.clone()], 0).finish();
@@ -1245,7 +1246,7 @@ lean_obj::lean_const! { pub c_l_coefunnotation "coeFunNotation" = {
     let v163_x_3 = f_l_lean_name_mkstr1(v159_x_1.clone());
     ctor(3, [v163_x_3.clone(), v163_x_2.clone(), v163_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_coenotation "coeNotation" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("coeNotation")] pub c_l_coenotation "coeNotation" = {
     let v172_x_1 = c_l_coenotation_closed_8();
     let v169_x_1 = s("↑");
     let v172_x_2 = ctor(5, [v169_x_1.clone()], 0).finish();
@@ -1263,7 +1264,7 @@ lean_obj::lean_const! { c_l_coenotation_closed_8 "coeNotation._closed_8" = {
     let x_2 = f_l_lean_name_mkstr1(v171_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_coesortnotation "coeSortNotation" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("coeSortNotation")] pub c_l_coesortnotation "coeSortNotation" = {
     let v177_x_1 = c_l_coenotation_closed_8();
     let v176_x_1 = s("↥");
     let v177_x_2 = ctor(5, [v176_x_1.clone()], 0).finish();
@@ -1274,19 +1275,19 @@ lean_obj::lean_const! { pub c_l_coesortnotation "coeSortNotation" = {
     let v178_x_3 = f_l_lean_name_mkstr1(v174_x_1.clone());
     ctor(3, [v178_x_3.clone(), v178_x_2.clone(), v178_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_dyadic_instadd "Dyadic.instAdd" = { obj(p_l_dyadic_add_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_insthshiftleftint "Dyadic.instHShiftLeftInt" = { obj(p_l_dyadic_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_insthshiftleftnat "Dyadic.instHShiftLeftNat" = { obj(p_l_dyadic_insthshiftleftnat_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_insthshiftrightint "Dyadic.instHShiftRightInt" = { obj(p_l_dyadic_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_insthshiftrightnat "Dyadic.instHShiftRightNat" = { obj(p_l_dyadic_insthshiftrightnat_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_instintcast "Dyadic.instIntCast" = { obj(p_l_dyadic_ofint_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_instle "Dyadic.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_dyadic_instlt "Dyadic.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_dyadic_instmul "Dyadic.instMul" = { obj(p_l_dyadic_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_instnatcast "Dyadic.instNatCast" = { obj(p_l_dyadic_instnatcast_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_instneg "Dyadic.instNeg" = { obj(p_l_dyadic_neg_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_instpownat "Dyadic.instPowNat" = { obj(p_l_dyadic_pow_0()) } }
-lean_obj::lean_const! { pub c_l_dyadic_instsub "Dyadic.instSub" = { obj(p_l_dyadic_sub_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instAdd")] pub c_l_dyadic_instadd "Dyadic.instAdd" = { obj(p_l_dyadic_add_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftLeftInt")] pub c_l_dyadic_insthshiftleftint "Dyadic.instHShiftLeftInt" = { obj(p_l_dyadic_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftLeftNat")] pub c_l_dyadic_insthshiftleftnat "Dyadic.instHShiftLeftNat" = { obj(p_l_dyadic_insthshiftleftnat_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftRightInt")] pub c_l_dyadic_insthshiftrightint "Dyadic.instHShiftRightInt" = { obj(p_l_dyadic_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftRightNat")] pub c_l_dyadic_insthshiftrightnat "Dyadic.instHShiftRightNat" = { obj(p_l_dyadic_insthshiftrightnat_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instIntCast")] pub c_l_dyadic_instintcast "Dyadic.instIntCast" = { obj(p_l_dyadic_ofint_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instLE")] pub c_l_dyadic_instle "Dyadic.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instLT")] pub c_l_dyadic_instlt "Dyadic.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instMul")] pub c_l_dyadic_instmul "Dyadic.instMul" = { obj(p_l_dyadic_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instNatCast")] pub c_l_dyadic_instnatcast "Dyadic.instNatCast" = { obj(p_l_dyadic_instnatcast_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instNeg")] pub c_l_dyadic_instneg "Dyadic.instNeg" = { obj(p_l_dyadic_neg_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instPowNat")] pub c_l_dyadic_instpownat "Dyadic.instPowNat" = { obj(p_l_dyadic_pow_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instSub")] pub c_l_dyadic_instsub "Dyadic.instSub" = { obj(p_l_dyadic_sub_0()) } }
 lean_obj::lean_const! { c_l_estatem_instmonad_redarg_closed_9 "EStateM.instMonad._redArg._closed_9" = {
     let x_1 = obj(p_l_estatem_bind_2(boxed(0), boxed(0)));
     let v197_x_1 = obj(p_l_estatem_seqright_2(boxed(0), boxed(0)));
@@ -1299,7 +1300,7 @@ lean_obj::lean_const! { c_l_estatem_instmonad_redarg_closed_9 "EStateM.instMonad
     let x_2 = ctor(0, [v197_x_5.clone(), v197_x_4.clone(), v197_x_3.clone(), v197_x_2.clone(), v197_x_1.clone()], 0).finish();
     ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften "Float32.exactlyRepresentablePowersOfTen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen")] pub c_l_float32_exactlyrepresentablepowersoften "Float32.exactlyRepresentablePowersOfTen" = {
     let _x_1 = nat(11);
     let v202_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
     let v202_x_3 = c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_11();
@@ -1325,91 +1326,94 @@ lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften "Float32
     let v202_x_23 = c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_1();
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v202_x_22.clone()).push(v202_x_23.clone()))
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_1 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_1")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_1 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_1" = {
     let v201_x_1 = 1343554297u32;
     let x_1 = f_lean_float32_of_bits(v201_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_10 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_10" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_10")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_10 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_10" = {
     let v200_x_1 = 1092616192u32;
     let x_1 = f_lean_float32_of_bits(v200_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_11 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_11" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_11")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_11 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_11" = {
     let v199_x_1 = 1065353216u32;
     let x_1 = f_lean_float32_of_bits(v199_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_2 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_2" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_2")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_2 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_2" = {
     let v210_x_1 = 1315859240u32;
     let x_1 = f_lean_float32_of_bits(v210_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_3 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_3" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_3")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_3 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_3" = {
     let v209_x_1 = 1287568416u32;
     let x_1 = f_lean_float32_of_bits(v209_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_4 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_4" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_4")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_4 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_4" = {
     let v208_x_1 = 1259902592u32;
     let x_1 = f_lean_float32_of_bits(v208_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_5 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_5" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_5")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_5 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_5" = {
     let v207_x_1 = 1232348160u32;
     let x_1 = f_lean_float32_of_bits(v207_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_6 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_6" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_6")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_6 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_6" = {
     let v206_x_1 = 1203982336u32;
     let x_1 = f_lean_float32_of_bits(v206_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_7 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_7" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_7")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_7 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_7" = {
     let v205_x_1 = 1176256512u32;
     let x_1 = f_lean_float32_of_bits(v205_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_8 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_8" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_8")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_8 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_8" = {
     let v204_x_1 = 1148846080u32;
     let x_1 = f_lean_float32_of_bits(v204_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_9 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_9" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_9")] pub c_l_float32_exactlyrepresentablepowersoften_closed_11_boxed_const_9 "Float32.exactlyRepresentablePowersOfTen._closed_11._boxed_const_9" = {
     let v203_x_1 = 1120403456u32;
     let x_1 = f_lean_float32_of_bits(v203_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
 /// `Float32.Model.inf`
+#[lean_obj::lean_export("Float32.Model.inf")]
 pub fn c_l_float32_model_inf() -> u32 {
     let v211_x_1 = 1u8;
     let v212_x_1 = lean_obj::Obj::new_ctor(0, [], 1).u8(0, v211_x_1).finish();
     f_l_float32_model_pack(&v212_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_float32_model_instadd "Float32.Model.instAdd" = { obj(p_l_float32_model_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float32_model_instbeq "Float32.Model.instBEq" = { obj(p_l_float32_model_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float32_model_instdiv "Float32.Model.instDiv" = { obj(p_l_float32_model_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instAdd")] pub c_l_float32_model_instadd "Float32.Model.instAdd" = { obj(p_l_float32_model_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instBEq")] pub c_l_float32_model_instbeq "Float32.Model.instBEq" = { obj(p_l_float32_model_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instDiv")] pub c_l_float32_model_instdiv "Float32.Model.instDiv" = { obj(p_l_float32_model_div_boxed_0()) } }
 /// `Float32.Model.instInhabited`
+#[lean_obj::lean_export("Float32.Model.instInhabited")]
 pub fn c_l_float32_model_instinhabited() -> u32 {
     let v216_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     f_l_float32_model_ofnat(v216_x_1.clone())
 }
 
-lean_obj::lean_const! { pub c_l_float32_model_instle "Float32.Model.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_float32_model_instlt "Float32.Model.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_float32_model_instmax "Float32.Model.instMax" = { obj(p_l_float32_model_maximum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float32_model_instmin "Float32.Model.instMin" = { obj(p_l_float32_model_minimum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float32_model_instmul "Float32.Model.instMul" = { obj(p_l_float32_model_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float32_model_instneg "Float32.Model.instNeg" = { obj(p_l_float32_model_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float32_model_instsub "Float32.Model.instSub" = { obj(p_l_float32_model_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instLE")] pub c_l_float32_model_instle "Float32.Model.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instLT")] pub c_l_float32_model_instlt "Float32.Model.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instMax")] pub c_l_float32_model_instmax "Float32.Model.instMax" = { obj(p_l_float32_model_maximum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instMin")] pub c_l_float32_model_instmin "Float32.Model.instMin" = { obj(p_l_float32_model_minimum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instMul")] pub c_l_float32_model_instmul "Float32.Model.instMul" = { obj(p_l_float32_model_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instNeg")] pub c_l_float32_model_instneg "Float32.Model.instNeg" = { obj(p_l_float32_model_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instSub")] pub c_l_float32_model_instsub "Float32.Model.instSub" = { obj(p_l_float32_model_sub_boxed_0()) } }
 /// `Float32.Model.nan`
+#[lean_obj::lean_export("Float32.Model.nan")]
 pub fn c_l_float32_model_nan() -> u32 {
     let v222_x_1 = lean_obj::Obj::boxed(1);
     f_l_float32_model_pack(&v222_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften "Float.exactlyRepresentablePowersOfTen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen")] pub c_l_float_exactlyrepresentablepowersoften "Float.exactlyRepresentablePowersOfTen" = {
     let _x_1 = nat(23);
     let v239_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
     let v239_x_3 = c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_23();
@@ -1459,125 +1463,125 @@ lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften "Float.exa
     let v239_x_47 = c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_1();
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v239_x_46.clone()).push(v239_x_47.clone()))
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_1 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_1")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_1 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_1" = {
     let v238_x_1 = 4936209963552724370u64;
     let x_1 = f_lean_float_of_bits(v238_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_10 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_10" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_10")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_10 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_10" = {
     let v228_x_1 = 4801453603149578240u64;
     let x_1 = f_lean_float_of_bits(v228_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_11 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_11" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_11")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_11 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_11" = {
     let v227_x_1 = 4786511204640096256u64;
     let x_1 = f_lean_float_of_bits(v227_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_12 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_12" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_12")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_12 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_12" = {
     let v226_x_1 = 4771362005757984768u64;
     let x_1 = f_lean_float_of_bits(v226_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_13 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_13" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_13")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_13 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_13" = {
     let v225_x_1 = 4756540486875873280u64;
     let x_1 = f_lean_float_of_bits(v225_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_14 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_14" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_14")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_14 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_14" = {
     let v246_x_1 = 4741671816366391296u64;
     let x_1 = f_lean_float_of_bits(v246_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_15 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_15" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_15")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_15 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_15" = {
     let v245_x_1 = 4726483295884279808u64;
     let x_1 = f_lean_float_of_bits(v245_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_16 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_16" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_16")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_16 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_16" = {
     let v244_x_1 = 4711630319722168320u64;
     let x_1 = f_lean_float_of_bits(v244_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_17 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_17" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_17")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_17 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_17" = {
     let v243_x_1 = 4696837146684686336u64;
     let x_1 = f_lean_float_of_bits(v243_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_18 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_18" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_18")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_18 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_18" = {
     let v242_x_1 = 4681608360884174848u64;
     let x_1 = f_lean_float_of_bits(v242_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_19 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_19" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_19")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_19 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_19" = {
     let v241_x_1 = 4666723172467343360u64;
     let x_1 = f_lean_float_of_bits(v241_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_2 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_2" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_2")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_2 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_2" = {
     let v237_x_1 = 4921056587992461136u64;
     let x_1 = f_lean_float_of_bits(v237_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_20 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_20" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_20")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_20 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_20" = {
     let v240_x_1 = 4652007308841189376u64;
     let x_1 = f_lean_float_of_bits(v240_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_21 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_21" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_21")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_21 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_21" = {
     let v235_x_1 = 4636737291354636288u64;
     let x_1 = f_lean_float_of_bits(v235_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_22 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_22" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_22")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_22 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_22" = {
     let v224_x_1 = 4621819117588971520u64;
     let x_1 = f_lean_float_of_bits(v224_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_23 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_23" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_23")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_23 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_23" = {
     let v223_x_1 = 4607182418800017408u64;
     let x_1 = f_lean_float_of_bits(v223_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_3 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_3" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_3")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_3 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_3" = {
     let v236_x_1 = 4906019910204099648u64;
     let x_1 = f_lean_float_of_bits(v236_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_4 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_4" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_4")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_4 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_4" = {
     let v234_x_1 = 4891288408196988160u64;
     let x_1 = f_lean_float_of_bits(v234_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_5 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_5" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_5")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_5 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_5" = {
     let v233_x_1 = 4876203697187506176u64;
     let x_1 = f_lean_float_of_bits(v233_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_6 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_6" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_6")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_6 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_6" = {
     let v232_x_1 = 4861130398305394688u64;
     let x_1 = f_lean_float_of_bits(v232_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_7 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_7" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_7")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_7 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_7" = {
     let v231_x_1 = 4846369599423283200u64;
     let x_1 = f_lean_float_of_bits(v231_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_8 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_8" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_8")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_8 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_8" = {
     let v230_x_1 = 4831355200913801216u64;
     let x_1 = f_lean_float_of_bits(v230_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_9 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_9" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_9")] pub c_l_float_exactlyrepresentablepowersoften_closed_23_boxed_const_9 "Float.exactlyRepresentablePowersOfTen._closed_23._boxed_const_9" = {
     let v229_x_1 = 4816244402031689728u64;
     let x_1 = f_lean_float_of_bits(v229_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_float_model_format_binary32 "Float.Model.Format.binary32" = { let v247_x_1 = nat(8); let v247_x_2 = nat(23); ctor(0, [v247_x_2.clone(), v247_x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_float_model_format_binary64 "Float.Model.Format.binary64" = { let v248_x_1 = nat(11); let v248_x_2 = nat(52); ctor(0, [v248_x_2.clone(), v248_x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_float_model_format_he_autoparam "Float.Model.Format.he._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
-lean_obj::lean_const! { pub c_l_float_model_format_hm_autoparam "Float.Model.Format.hm._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary32")] pub c_l_float_model_format_binary32 "Float.Model.Format.binary32" = { let v247_x_1 = nat(8); let v247_x_2 = nat(23); ctor(0, [v247_x_2.clone(), v247_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.binary64")] pub c_l_float_model_format_binary64 "Float.Model.Format.binary64" = { let v248_x_1 = nat(11); let v248_x_2 = nat(52); ctor(0, [v248_x_2.clone(), v248_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.he._autoParam")] pub c_l_float_model_format_he_autoparam "Float.Model.Format.he._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.Format.hm._autoParam")] pub c_l_float_model_format_hm_autoparam "Float.Model.Format.hm._autoParam" = { c_l_float_model_format_hm_autoparam_closed_26() } }
 lean_obj::lean_const! { c_l_float_model_format_hm_autoparam_closed_0 "Float.Model.Format.hm._autoParam._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_float_model_format_hm_autoparam_closed_1 "Float.Model.Format.hm._autoParam._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_float_model_format_hm_autoparam_closed_10 "Float.Model.Format.hm._autoParam._closed_10" = { s("decide") } }
@@ -1635,44 +1639,47 @@ lean_obj::lean_const! { c_l_float_model_format_hm_autoparam_closed_26 "Float.Mod
 lean_obj::lean_const! { c_l_float_model_format_hm_autoparam_closed_5 "Float.Model.Format.hm._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 lean_obj::lean_const! { c_l_float_model_format_hm_autoparam_closed_9 "Float.Model.Format.hm._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
 /// `Float.Model.inf`
+#[lean_obj::lean_export("Float.Model.inf")]
 pub fn c_l_float_model_inf() -> u64 {
     let v269_x_1 = 1u8;
     let v270_x_1 = lean_obj::Obj::new_ctor(0, [], 1).u8(0, v269_x_1).finish();
     f_l_float_model_pack(&v270_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_float_model_instadd "Float.Model.instAdd" = { obj(p_l_float_model_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_instbeq "Float.Model.instBEq" = { obj(p_l_float_model_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_instdiv "Float.Model.instDiv" = { obj(p_l_float_model_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instAdd")] pub c_l_float_model_instadd "Float.Model.instAdd" = { obj(p_l_float_model_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instBEq")] pub c_l_float_model_instbeq "Float.Model.instBEq" = { obj(p_l_float_model_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instDiv")] pub c_l_float_model_instdiv "Float.Model.instDiv" = { obj(p_l_float_model_div_boxed_0()) } }
 /// `Float.Model.instInhabited`
+#[lean_obj::lean_export("Float.Model.instInhabited")]
 pub fn c_l_float_model_instinhabited() -> u64 {
     let v274_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     f_l_float_model_ofnat(v274_x_1.clone())
 }
 
-lean_obj::lean_const! { pub c_l_float_model_instle "Float.Model.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_float_model_instlt "Float.Model.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_float_model_instmax "Float.Model.instMax" = { obj(p_l_float_model_maximum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_instmin "Float.Model.instMin" = { obj(p_l_float_model_minimum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_instmul "Float.Model.instMul" = { obj(p_l_float_model_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_instneg "Float.Model.instNeg" = { obj(p_l_float_model_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_instsub "Float.Model.instSub" = { obj(p_l_float_model_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLE")] pub c_l_float_model_instle "Float.Model.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLT")] pub c_l_float_model_instlt "Float.Model.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMax")] pub c_l_float_model_instmax "Float.Model.instMax" = { obj(p_l_float_model_maximum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMin")] pub c_l_float_model_instmin "Float.Model.instMin" = { obj(p_l_float_model_minimum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMul")] pub c_l_float_model_instmul "Float.Model.instMul" = { obj(p_l_float_model_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instNeg")] pub c_l_float_model_instneg "Float.Model.instNeg" = { obj(p_l_float_model_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instSub")] pub c_l_float_model_instsub "Float.Model.instSub" = { obj(p_l_float_model_sub_boxed_0()) } }
 /// `Float.Model.nan`
+#[lean_obj::lean_export("Float.Model.nan")]
 pub fn c_l_float_model_nan() -> u64 {
     let v280_x_1 = lean_obj::Obj::boxed(1);
     f_l_float_model_pack(&v280_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat "Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat")] pub c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat "Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat" = {
     obj(p_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat_lam_0_0())
 } }
-lean_obj::lean_const! { pub c_l_float_model_unpackedfloat_sign_instdiv "Float.Model.UnpackedFloat.Sign.instDiv" = { c_l_float_model_unpackedfloat_sign_instmul_closed_0() } }
-lean_obj::lean_const! { pub c_l_float_model_unpackedfloat_sign_instmul "Float.Model.UnpackedFloat.Sign.instMul" = { c_l_float_model_unpackedfloat_sign_instmul_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instDiv")] pub c_l_float_model_unpackedfloat_sign_instdiv "Float.Model.UnpackedFloat.Sign.instDiv" = { c_l_float_model_unpackedfloat_sign_instmul_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instMul")] pub c_l_float_model_unpackedfloat_sign_instmul "Float.Model.UnpackedFloat.Sign.instMul" = { c_l_float_model_unpackedfloat_sign_instmul_closed_0() } }
 lean_obj::lean_const! { c_l_float_model_unpackedfloat_sign_instmul_closed_0 "Float.Model.UnpackedFloat.Sign.instMul._closed_0" = { obj(p_l_float_model_unpackedfloat_sign_instmul_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_unpackedfloat_sign_instneg "Float.Model.UnpackedFloat.Sign.instNeg" = { obj(p_l_float_model_unpackedfloat_sign_instneg_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_float_model_unpackedfloat_sign_instord "Float.Model.UnpackedFloat.Sign.instOrd" = { obj(p_l_float_model_unpackedfloat_sign_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_floatarray_empty "FloatArray.empty" = { let v284_x_1 = nat(0); f_lean_mk_empty_float_array(&v284_x_1) } }
-lean_obj::lean_const! { pub c_l_floatarray_get_auto_1 "FloatArray.get._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instNeg")] pub c_l_float_model_unpackedfloat_sign_instneg "Float.Model.UnpackedFloat.Sign.instNeg" = { obj(p_l_float_model_unpackedfloat_sign_instneg_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.Sign.instOrd")] pub c_l_float_model_unpackedfloat_sign_instord "Float.Model.UnpackedFloat.Sign.instOrd" = { obj(p_l_float_model_unpackedfloat_sign_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.empty")] pub c_l_floatarray_empty "FloatArray.empty" = { let v284_x_1 = nat(0); f_lean_mk_empty_float_array(&v284_x_1) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.get._auto_1")] pub c_l_floatarray_get_auto_1 "FloatArray.get._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
 lean_obj::lean_const! { c_l_floatarray_get_auto_1_closed_0 "FloatArray.get._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_floatarray_get_auto_1_closed_1 "FloatArray.get._auto_1._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_floatarray_get_auto_1_closed_2 "FloatArray.get._auto_1._closed_2" = { s("Tactic") } }
@@ -1711,17 +1718,17 @@ lean_obj::lean_const! { c_l_floatarray_get_auto_1_closed_21 "FloatArray.get._aut
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_floatarray_get_auto_1_closed_5 "FloatArray.get._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_floatarray_instemptycollection "FloatArray.instEmptyCollection" = { c_l_floatarray_empty() } }
-lean_obj::lean_const! { pub c_l_floatarray_instgetelemnatfloatltsize "FloatArray.instGetElemNatFloatLtSize" = { obj(p_l_floatarray_instgetelemnatfloatltsize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_floatarray_instgetelemusizefloatltnattonatsize "FloatArray.instGetElemUSizeFloatLtNatToNatSize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instEmptyCollection")] pub c_l_floatarray_instemptycollection "FloatArray.instEmptyCollection" = { c_l_floatarray_empty() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instGetElemNatFloatLtSize")] pub c_l_floatarray_instgetelemnatfloatltsize "FloatArray.instGetElemNatFloatLtSize" = { obj(p_l_floatarray_instgetelemnatfloatltsize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instGetElemUSizeFloatLtNatToNatSize")] pub c_l_floatarray_instgetelemusizefloatltnattonatsize "FloatArray.instGetElemUSizeFloatLtNatToNatSize" = {
     obj(p_l_floatarray_instgetelemusizefloatltnattonatsize_lam_0_boxed_0())
 } }
-lean_obj::lean_const! { pub c_l_floatarray_instinhabited "FloatArray.instInhabited" = { c_l_floatarray_empty() } }
-lean_obj::lean_const! { pub c_l_floatarray_set_auto_1 "FloatArray.set._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
-lean_obj::lean_const! { pub c_l_floatarray_uset_auto_1 "FloatArray.uset._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
-lean_obj::lean_const! { pub c_l_id_finally "Id.finally" = { obj(p_l_id_finally_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_id_hasbind "Id.hasBind" = { c_l_id_instmonad_closed_6() } }
-lean_obj::lean_const! { pub c_l_id_instmonad "Id.instMonad" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instInhabited")] pub c_l_floatarray_instinhabited "FloatArray.instInhabited" = { c_l_floatarray_empty() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.set._auto_1")] pub c_l_floatarray_set_auto_1 "FloatArray.set._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.uset._auto_1")] pub c_l_floatarray_uset_auto_1 "FloatArray.uset._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Id.finally")] pub c_l_id_finally "Id.finally" = { obj(p_l_id_finally_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Id.hasBind")] pub c_l_id_hasbind "Id.hasBind" = { c_l_id_instmonad_closed_6() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonad")] pub c_l_id_instmonad "Id.instMonad" = {
     let v312_x_1 = c_l_id_instmonad_closed_6();
     let v311_x_1 = obj(p_l_id_instmonad_lam_5_boxed_0());
     let v311_x_2 = obj(p_l_id_instmonad_lam_4_boxed_0());
@@ -1735,105 +1742,108 @@ lean_obj::lean_const! { pub c_l_id_instmonad "Id.instMonad" = {
 } }
 lean_obj::lean_const! { c_l_id_instmonad_closed_2 "Id.instMonad._closed_2" = { obj(p_l_id_instmonad_lam_2_boxed_0()) } }
 lean_obj::lean_const! { c_l_id_instmonad_closed_6 "Id.instMonad._closed_6" = { obj(p_l_id_instmonad_lam_6_0()) } }
-lean_obj::lean_const! { pub c_l_id_instmonadattach "Id.instMonadAttach" = { c_l_id_instmonad_closed_2() } }
-lean_obj::lean_const! { pub c_l_instaddfloat "instAddFloat" = { obj(p_l_float_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddfloat32 "instAddFloat32" = { obj(p_l_float32_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddint16 "instAddInt16" = { obj(p_l_int16_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddint32 "instAddInt32" = { obj(p_l_int32_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddint64 "instAddInt64" = { obj(p_l_int64_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddint8 "instAddInt8" = { obj(p_l_int8_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddisize "instAddISize" = { obj(p_l_isize_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddnat "instAddNat" = { obj(p_l_nat_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instadduint16 "instAddUInt16" = { obj(p_l_uint16_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instadduint32 "instAddUInt32" = { obj(p_l_uint32_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instadduint64 "instAddUInt64" = { obj(p_l_uint64_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instadduint8 "instAddUInt8" = { obj(p_l_uint8_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instaddusize "instAddUSize" = { obj(p_l_usize_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instalternativeoption "instAlternativeOption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Id.instMonadAttach")] pub c_l_id_instmonadattach "Id.instMonadAttach" = { c_l_id_instmonad_closed_2() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddFloat")] pub c_l_instaddfloat "instAddFloat" = { obj(p_l_float_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddFloat32")] pub c_l_instaddfloat32 "instAddFloat32" = { obj(p_l_float32_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt16")] pub c_l_instaddint16 "instAddInt16" = { obj(p_l_int16_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt32")] pub c_l_instaddint32 "instAddInt32" = { obj(p_l_int32_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt64")] pub c_l_instaddint64 "instAddInt64" = { obj(p_l_int64_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddInt8")] pub c_l_instaddint8 "instAddInt8" = { obj(p_l_int8_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddISize")] pub c_l_instaddisize "instAddISize" = { obj(p_l_isize_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddNat")] pub c_l_instaddnat "instAddNat" = { obj(p_l_nat_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt16")] pub c_l_instadduint16 "instAddUInt16" = { obj(p_l_uint16_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt32")] pub c_l_instadduint32 "instAddUInt32" = { obj(p_l_uint32_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt64")] pub c_l_instadduint64 "instAddUInt64" = { obj(p_l_uint64_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddUInt8")] pub c_l_instadduint8 "instAddUInt8" = { obj(p_l_uint8_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAddUSize")] pub c_l_instaddusize "instAddUSize" = { obj(p_l_usize_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAlternativeOption")] pub c_l_instalternativeoption "instAlternativeOption" = {
     let v328_x_1 = obj(p_l_instalternativeoption_lam_1_boxed_0());
     let v328_x_2 = obj(p_l_instalternativeoption_lam_0_0());
     let v328_x_3 = c_l_instmonadoption_closed_4();
     ctor(0, [v328_x_3.clone(), v328_x_2.clone(), v328_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_instandopint16 "instAndOpInt16" = { obj(p_l_int16_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopint32 "instAndOpInt32" = { obj(p_l_int32_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopint64 "instAndOpInt64" = { obj(p_l_int64_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopint8 "instAndOpInt8" = { obj(p_l_int8_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopisize "instAndOpISize" = { obj(p_l_isize_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopuint16 "instAndOpUInt16" = { obj(p_l_uint16_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopuint32 "instAndOpUInt32" = { obj(p_l_uint32_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopuint64 "instAndOpUInt64" = { obj(p_l_uint64_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopuint8 "instAndOpUInt8" = { obj(p_l_uint8_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instandopusize "instAndOpUSize" = { obj(p_l_usize_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instappendstring "instAppendString" = { obj(p_l_string_append_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instbeqfloat "instBEqFloat" = { obj(p_l_float_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instbeqfloat32 "instBEqFloat32" = { obj(p_l_float32_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcoestringerror "instCoeStringError" = { obj(p_lean_mk_io_user_error_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementint16 "instComplementInt16" = { obj(p_l_int16_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementint32 "instComplementInt32" = { obj(p_l_int32_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementint64 "instComplementInt64" = { obj(p_l_int64_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementint8 "instComplementInt8" = { obj(p_l_int8_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementisize "instComplementISize" = { obj(p_l_isize_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementuint16 "instComplementUInt16" = { obj(p_l_uint16_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementuint32 "instComplementUInt32" = { obj(p_l_uint32_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementuint64 "instComplementUInt64" = { obj(p_l_uint64_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementuint8 "instComplementUInt8" = { obj(p_l_uint8_complement_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instcomplementusize "instComplementUSize" = { obj(p_l_usize_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt16")] pub c_l_instandopint16 "instAndOpInt16" = { obj(p_l_int16_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt32")] pub c_l_instandopint32 "instAndOpInt32" = { obj(p_l_int32_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt64")] pub c_l_instandopint64 "instAndOpInt64" = { obj(p_l_int64_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpInt8")] pub c_l_instandopint8 "instAndOpInt8" = { obj(p_l_int8_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpISize")] pub c_l_instandopisize "instAndOpISize" = { obj(p_l_isize_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt16")] pub c_l_instandopuint16 "instAndOpUInt16" = { obj(p_l_uint16_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt32")] pub c_l_instandopuint32 "instAndOpUInt32" = { obj(p_l_uint32_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt64")] pub c_l_instandopuint64 "instAndOpUInt64" = { obj(p_l_uint64_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUInt8")] pub c_l_instandopuint8 "instAndOpUInt8" = { obj(p_l_uint8_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAndOpUSize")] pub c_l_instandopusize "instAndOpUSize" = { obj(p_l_usize_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instAppendString")] pub c_l_instappendstring "instAppendString" = { obj(p_l_string_append_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instBEqFloat")] pub c_l_instbeqfloat "instBEqFloat" = { obj(p_l_float_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instBEqFloat32")] pub c_l_instbeqfloat32 "instBEqFloat32" = { obj(p_l_float32_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instCoeStringError")] pub c_l_instcoestringerror "instCoeStringError" = { obj(p_lean_mk_io_user_error_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt16")] pub c_l_instcomplementint16 "instComplementInt16" = { obj(p_l_int16_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt32")] pub c_l_instcomplementint32 "instComplementInt32" = { obj(p_l_int32_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt64")] pub c_l_instcomplementint64 "instComplementInt64" = { obj(p_l_int64_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementInt8")] pub c_l_instcomplementint8 "instComplementInt8" = { obj(p_l_int8_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementISize")] pub c_l_instcomplementisize "instComplementISize" = { obj(p_l_isize_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt16")] pub c_l_instcomplementuint16 "instComplementUInt16" = { obj(p_l_uint16_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt32")] pub c_l_instcomplementuint32 "instComplementUInt32" = { obj(p_l_uint32_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt64")] pub c_l_instcomplementuint64 "instComplementUInt64" = { obj(p_l_uint64_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUInt8")] pub c_l_instcomplementuint8 "instComplementUInt8" = { obj(p_l_uint8_complement_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instComplementUSize")] pub c_l_instcomplementusize "instComplementUSize" = { obj(p_l_usize_complement_boxed_0()) } }
 /// `instDecidableFalse`
+#[lean_obj::lean_export("instDecidableFalse")]
 pub fn c_l_instdecidablefalse() -> u8 {
     0u8
 }
 
 /// `instDecidableTrue`
+#[lean_obj::lean_export("instDecidableTrue")]
 pub fn c_l_instdecidabletrue() -> u8 {
     1u8
 }
 
-lean_obj::lean_const! { pub c_l_instdivfloat "instDivFloat" = { obj(p_l_float_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivfloat32 "instDivFloat32" = { obj(p_l_float32_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivint16 "instDivInt16" = { obj(p_l_int16_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivint32 "instDivInt32" = { obj(p_l_int32_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivint64 "instDivInt64" = { obj(p_l_int64_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivint8 "instDivInt8" = { obj(p_l_int8_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivisize "instDivISize" = { obj(p_l_isize_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivuint16 "instDivUInt16" = { obj(p_l_uint16_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivuint32 "instDivUInt32" = { obj(p_l_uint32_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivuint64 "instDivUInt64" = { obj(p_l_uint64_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivuint8 "instDivUInt8" = { obj(p_l_uint8_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instdivusize "instDivUSize" = { obj(p_l_usize_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instfunctoroption "instFunctorOption" = { c_l_instfunctoroption_closed_2() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivFloat")] pub c_l_instdivfloat "instDivFloat" = { obj(p_l_float_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivFloat32")] pub c_l_instdivfloat32 "instDivFloat32" = { obj(p_l_float32_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt16")] pub c_l_instdivint16 "instDivInt16" = { obj(p_l_int16_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt32")] pub c_l_instdivint32 "instDivInt32" = { obj(p_l_int32_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt64")] pub c_l_instdivint64 "instDivInt64" = { obj(p_l_int64_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivInt8")] pub c_l_instdivint8 "instDivInt8" = { obj(p_l_int8_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivISize")] pub c_l_instdivisize "instDivISize" = { obj(p_l_isize_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt16")] pub c_l_instdivuint16 "instDivUInt16" = { obj(p_l_uint16_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt32")] pub c_l_instdivuint32 "instDivUInt32" = { obj(p_l_uint32_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt64")] pub c_l_instdivuint64 "instDivUInt64" = { obj(p_l_uint64_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivUInt8")] pub c_l_instdivuint8 "instDivUInt8" = { obj(p_l_uint8_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instDivUSize")] pub c_l_instdivusize "instDivUSize" = { obj(p_l_usize_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instFunctorOption")] pub c_l_instfunctoroption "instFunctorOption" = { c_l_instfunctoroption_closed_2() } }
 lean_obj::lean_const! { c_l_instfunctoroption_closed_2 "instFunctorOption._closed_2" = {
     let x_1 = obj(p_l_instfunctoroption_lam_0_0());
     let x_2 = obj(p_l_option_map_0());
     ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_insthashablebool "instHashableBool" = { obj(p_l_insthashablebool_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashablechar "instHashableChar" = { c_l_insthashableuint32_closed_0() } }
-lean_obj::lean_const! { pub c_l_insthashableint "instHashableInt" = { obj(p_l_insthashableint_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableint16 "instHashableInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableint32 "instHashableInt32" = { obj(p_l_uint32_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableint64 "instHashableInt64" = { obj(p_l_insthashableint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableint8 "instHashableInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableisize "instHashableISize" = { obj(p_l_usize_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashablenat "instHashableNat" = { obj(p_l_uint64_ofnat_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashablepempty "instHashablePEmpty" = { obj(p_l_insthashablepempty_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashablepunit "instHashablePUnit" = { obj(p_l_insthashablepunit_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashablestring "instHashableString" = { obj(p_l_string_hash_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableuint16 "instHashableUInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableuint32 "instHashableUInt32" = { c_l_insthashableuint32_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableBool")] pub c_l_insthashablebool "instHashableBool" = { obj(p_l_insthashablebool_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableChar")] pub c_l_insthashablechar "instHashableChar" = { c_l_insthashableuint32_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt")] pub c_l_insthashableint "instHashableInt" = { obj(p_l_insthashableint_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt16")] pub c_l_insthashableint16 "instHashableInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt32")] pub c_l_insthashableint32 "instHashableInt32" = { obj(p_l_uint32_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt64")] pub c_l_insthashableint64 "instHashableInt64" = { obj(p_l_insthashableint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableInt8")] pub c_l_insthashableint8 "instHashableInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableISize")] pub c_l_insthashableisize "instHashableISize" = { obj(p_l_usize_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableNat")] pub c_l_insthashablenat "instHashableNat" = { obj(p_l_uint64_ofnat_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePEmpty")] pub c_l_insthashablepempty "instHashablePEmpty" = { obj(p_l_insthashablepempty_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashablePUnit")] pub c_l_insthashablepunit "instHashablePUnit" = { obj(p_l_insthashablepunit_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableString")] pub c_l_insthashablestring "instHashableString" = { obj(p_l_string_hash_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt16")] pub c_l_insthashableuint16 "instHashableUInt16" = { obj(p_l_uint16_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt32")] pub c_l_insthashableuint32 "instHashableUInt32" = { c_l_insthashableuint32_closed_0() } }
 lean_obj::lean_const! { c_l_insthashableuint32_closed_0 "instHashableUInt32._closed_0" = { obj(p_l_uint32_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableuint64 "instHashableUInt64" = { obj(p_l_insthashableuint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableuint8 "instHashableUInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthashableusize "instHashableUSize" = { obj(p_l_usize_touint64_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthmoduint16nat "instHModUInt16Nat" = { obj(p_l_uint16_modn_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthmoduint32nat "instHModUInt32Nat" = { obj(p_l_uint32_modn_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthmoduint64nat "instHModUInt64Nat" = { obj(p_l_uint64_modn_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthmoduint8nat "instHModUInt8Nat" = { obj(p_l_uint8_modn_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthmodusizenat "instHModUSizeNat" = { obj(p_l_usize_modn_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthomogeneouspowfloat "instHomogeneousPowFloat" = { obj(p_l_float_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insthomogeneouspowfloat32 "instHomogeneousPowFloat32" = { obj(p_l_float32_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instinhabitederror "instInhabitedError" = { let v391_x_1 = s("(`Inhabited.default` for `IO.Error`)"); ctor(18, [v391_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt64")] pub c_l_insthashableuint64 "instHashableUInt64" = { obj(p_l_insthashableuint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUInt8")] pub c_l_insthashableuint8 "instHashableUInt8" = { obj(p_l_uint8_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHashableUSize")] pub c_l_insthashableusize "instHashableUSize" = { obj(p_l_usize_touint64_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt16Nat")] pub c_l_insthmoduint16nat "instHModUInt16Nat" = { obj(p_l_uint16_modn_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt32Nat")] pub c_l_insthmoduint32nat "instHModUInt32Nat" = { obj(p_l_uint32_modn_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt64Nat")] pub c_l_insthmoduint64nat "instHModUInt64Nat" = { obj(p_l_uint64_modn_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHModUInt8Nat")] pub c_l_insthmoduint8nat "instHModUInt8Nat" = { obj(p_l_uint8_modn_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHModUSizeNat")] pub c_l_insthmodusizenat "instHModUSizeNat" = { obj(p_l_usize_modn_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat")] pub c_l_insthomogeneouspowfloat "instHomogeneousPowFloat" = { obj(p_l_float_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat32")] pub c_l_insthomogeneouspowfloat32 "instHomogeneousPowFloat32" = { obj(p_l_float32_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedError")] pub c_l_instinhabitederror "instInhabitedError" = { let v391_x_1 = s("(`Inhabited.default` for `IO.Error`)"); ctor(18, [v391_x_1.clone()], 0).finish() } }
 /// `instInhabitedInt16`
+#[lean_obj::lean_export("instInhabitedInt16")]
 pub fn c_l_instinhabitedint16() -> u16 {
     let v392_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     ({
@@ -1843,6 +1853,7 @@ pub fn c_l_instinhabitedint16() -> u16 {
 }
 
 /// `instInhabitedInt32`
+#[lean_obj::lean_export("instInhabitedInt32")]
 pub fn c_l_instinhabitedint32() -> u32 {
     let v393_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     ({
@@ -1852,6 +1863,7 @@ pub fn c_l_instinhabitedint32() -> u32 {
 }
 
 /// `instInhabitedInt64`
+#[lean_obj::lean_export("instInhabitedInt64")]
 pub fn c_l_instinhabitedint64() -> u64 {
     let v394_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     ({
@@ -1861,6 +1873,7 @@ pub fn c_l_instinhabitedint64() -> u64 {
 }
 
 /// `instInhabitedInt8`
+#[lean_obj::lean_export("instInhabitedInt8")]
 pub fn c_l_instinhabitedint8() -> u8 {
     let v395_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     ({
@@ -1870,6 +1883,7 @@ pub fn c_l_instinhabitedint8() -> u8 {
 }
 
 /// `instInhabitedISize`
+#[lean_obj::lean_export("instInhabitedISize")]
 pub fn c_l_instinhabitedisize() -> usize {
     let v396_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     ({
@@ -1878,47 +1892,52 @@ pub fn c_l_instinhabitedisize() -> usize {
     }) as usize
 }
 
-lean_obj::lean_const! { pub c_l_instinhabitednat "instInhabitedNat" = { nat(0) } }
-lean_obj::lean_const! { pub c_l_instinhabitednonemptytype "instInhabitedNonemptyType" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instinhabitedprop "instInhabitedProp" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instinhabitedpunit "instInhabitedPUnit" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instinhabitedrat "instInhabitedRat" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNat")] pub c_l_instinhabitednat "instInhabitedNat" = { nat(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedNonemptyType")] pub c_l_instinhabitednonemptytype "instInhabitedNonemptyType" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedProp")] pub c_l_instinhabitedprop "instInhabitedProp" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedPUnit")] pub c_l_instinhabitedpunit "instInhabitedPUnit" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRat")] pub c_l_instinhabitedrat "instInhabitedRat" = {
     let v397_x_1 = nat(1);
     let v377_x_1 = nat(0);
     let v397_x_2 = f_lean_nat_to_int(v377_x_1.clone());
     ctor(0, [v397_x_2.clone(), v397_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_instinhabitedraw "instInhabitedRaw" = { nat(0) } }
-lean_obj::lean_const! { pub c_l_instinhabitedraw_1 "instInhabitedRaw_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw")] pub c_l_instinhabitedraw "instInhabitedRaw" = { nat(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedRaw_1")] pub c_l_instinhabitedraw_1 "instInhabitedRaw_1" = {
     let v398_x_1 = nat(0);
     let v398_x_2 = c_l_instinhabitedraw_1_closed_0();
     ctor(0, [v398_x_2.clone(), v398_x_1.clone(), v398_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_instinhabitedraw_1_closed_0 "instInhabitedRaw_1._closed_0" = { s("") } }
-lean_obj::lean_const! { pub c_l_instinhabitedsort "instInhabitedSort" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instinhabitedstdgen "instInhabitedStdGen" = { let v399_x_1 = nat(0); f_l_mkstdgen(&v399_x_1) } }
-lean_obj::lean_const! { pub c_l_instinhabitedtrue "instInhabitedTrue" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedSort")] pub c_l_instinhabitedsort "instInhabitedSort" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedStdGen")] pub c_l_instinhabitedstdgen "instInhabitedStdGen" = { let v399_x_1 = nat(0); f_l_mkstdgen(&v399_x_1) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedTrue")] pub c_l_instinhabitedtrue "instInhabitedTrue" = { boxed(0) } }
 /// `instInhabitedUInt16`
+#[lean_obj::lean_export("instInhabitedUInt16")]
 pub fn c_l_instinhabiteduint16() -> u16 {
     0u16
 }
 
 /// `instInhabitedUInt32`
+#[lean_obj::lean_export("instInhabitedUInt32")]
 pub fn c_l_instinhabiteduint32() -> u32 {
     0u32
 }
 
 /// `instInhabitedUInt64`
+#[lean_obj::lean_export("instInhabitedUInt64")]
 pub fn c_l_instinhabiteduint64() -> u64 {
     0u64
 }
 
 /// `instInhabitedUInt8`
+#[lean_obj::lean_export("instInhabitedUInt8")]
 pub fn c_l_instinhabiteduint8() -> u8 {
     0u8
 }
 
 /// `instInhabitedUSize`
+#[lean_obj::lean_export("instInhabitedUSize")]
 pub fn c_l_instinhabitedusize() -> usize {
     let v400_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
     ({
@@ -1927,70 +1946,70 @@ pub fn c_l_instinhabitedusize() -> usize {
     }) as usize
 }
 
-lean_obj::lean_const! { pub c_l_instintcastint "instIntCastInt" = { obj(p_l_instintcastint_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instlefloat "instLEFloat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instlefloat32 "instLEFloat32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleint16 "instLEInt16" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleint32 "instLEInt32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleint64 "instLEInt64" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleint8 "instLEInt8" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleisize "instLEISize" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instlenat "instLENat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleuint16 "instLEUInt16" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleuint64 "instLEUInt64" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleuint8 "instLEUInt8" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instleusize "instLEUSize" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltfloat "instLTFloat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltfloat32 "instLTFloat32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltint16 "instLTInt16" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltint32 "instLTInt32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltint64 "instLTInt64" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltint8 "instLTInt8" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltisize "instLTISize" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltnat "instLTNat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltuint16 "instLTUInt16" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltuint32 "instLTUInt32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltuint64 "instLTUInt64" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltuint8 "instLTUInt8" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instltusize "instLTUSize" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instmaxfloat "instMaxFloat" = { obj(p_l_float_maximum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxfloat32 "instMaxFloat32" = { obj(p_l_float32_maximum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxint16 "instMaxInt16" = { obj(p_l_instmaxint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxint32 "instMaxInt32" = { obj(p_l_instmaxint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxint64 "instMaxInt64" = { obj(p_l_instmaxint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxint8 "instMaxInt8" = { obj(p_l_instmaxint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxisize "instMaxISize" = { obj(p_l_instmaxisize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxuint16 "instMaxUInt16" = { obj(p_l_instmaxuint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxuint32 "instMaxUInt32" = { obj(p_l_instmaxuint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxuint64 "instMaxUInt64" = { obj(p_l_instmaxuint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxuint8 "instMaxUInt8" = { obj(p_l_instmaxuint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmaxusize "instMaxUSize" = { obj(p_l_instmaxusize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminfloat "instMinFloat" = { obj(p_l_float_minimum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminfloat32 "instMinFloat32" = { obj(p_l_float32_minimum_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminint16 "instMinInt16" = { obj(p_l_instminint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminint32 "instMinInt32" = { obj(p_l_instminint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminint64 "instMinInt64" = { obj(p_l_instminint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminint8 "instMinInt8" = { obj(p_l_instminint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminisize "instMinISize" = { obj(p_l_instminisize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminnat "instMinNat" = { obj(p_l_instminnat_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminuint16 "instMinUInt16" = { obj(p_l_instminuint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminuint32 "instMinUInt32" = { obj(p_l_instminuint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminuint64 "instMinUInt64" = { obj(p_l_instminuint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminuint8 "instMinUInt8" = { obj(p_l_instminuint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instminusize "instMinUSize" = { obj(p_l_instminusize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmodint16 "instModInt16" = { obj(p_l_int16_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmodint32 "instModInt32" = { obj(p_l_int32_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmodint64 "instModInt64" = { obj(p_l_int64_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmodint8 "instModInt8" = { obj(p_l_int8_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmodisize "instModISize" = { obj(p_l_isize_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmoduint16 "instModUInt16" = { obj(p_l_uint16_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmoduint32 "instModUInt32" = { obj(p_l_uint32_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmoduint64 "instModUInt64" = { obj(p_l_uint64_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmoduint8 "instModUInt8" = { obj(p_l_uint8_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmodusize "instModUSize" = { obj(p_l_usize_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmonadattachbaseio "instMonadAttachBaseIO" = { obj(p_l_instmonadattachbaseio_aux_3_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmonadbaseio "instMonadBaseIO" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instIntCastInt")] pub c_l_instintcastint "instIntCastInt" = { obj(p_l_instintcastint_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat")] pub c_l_instlefloat "instLEFloat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat32")] pub c_l_instlefloat32 "instLEFloat32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt16")] pub c_l_instleint16 "instLEInt16" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt32")] pub c_l_instleint32 "instLEInt32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt64")] pub c_l_instleint64 "instLEInt64" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEInt8")] pub c_l_instleint8 "instLEInt8" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEISize")] pub c_l_instleisize "instLEISize" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLENat")] pub c_l_instlenat "instLENat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt16")] pub c_l_instleuint16 "instLEUInt16" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt32")] pub c_l_instleuint32 "instLEUInt32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt64")] pub c_l_instleuint64 "instLEUInt64" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEUInt8")] pub c_l_instleuint8 "instLEUInt8" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLEUSize")] pub c_l_instleusize "instLEUSize" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat")] pub c_l_instltfloat "instLTFloat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat32")] pub c_l_instltfloat32 "instLTFloat32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt16")] pub c_l_instltint16 "instLTInt16" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt32")] pub c_l_instltint32 "instLTInt32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt64")] pub c_l_instltint64 "instLTInt64" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTInt8")] pub c_l_instltint8 "instLTInt8" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTISize")] pub c_l_instltisize "instLTISize" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTNat")] pub c_l_instltnat "instLTNat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt16")] pub c_l_instltuint16 "instLTUInt16" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt32")] pub c_l_instltuint32 "instLTUInt32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt64")] pub c_l_instltuint64 "instLTUInt64" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTUInt8")] pub c_l_instltuint8 "instLTUInt8" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instLTUSize")] pub c_l_instltusize "instLTUSize" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat")] pub c_l_instmaxfloat "instMaxFloat" = { obj(p_l_float_maximum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat32")] pub c_l_instmaxfloat32 "instMaxFloat32" = { obj(p_l_float32_maximum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt16")] pub c_l_instmaxint16 "instMaxInt16" = { obj(p_l_instmaxint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt32")] pub c_l_instmaxint32 "instMaxInt32" = { obj(p_l_instmaxint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt64")] pub c_l_instmaxint64 "instMaxInt64" = { obj(p_l_instmaxint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxInt8")] pub c_l_instmaxint8 "instMaxInt8" = { obj(p_l_instmaxint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxISize")] pub c_l_instmaxisize "instMaxISize" = { obj(p_l_instmaxisize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt16")] pub c_l_instmaxuint16 "instMaxUInt16" = { obj(p_l_instmaxuint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt32")] pub c_l_instmaxuint32 "instMaxUInt32" = { obj(p_l_instmaxuint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt64")] pub c_l_instmaxuint64 "instMaxUInt64" = { obj(p_l_instmaxuint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUInt8")] pub c_l_instmaxuint8 "instMaxUInt8" = { obj(p_l_instmaxuint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMaxUSize")] pub c_l_instmaxusize "instMaxUSize" = { obj(p_l_instmaxusize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat")] pub c_l_instminfloat "instMinFloat" = { obj(p_l_float_minimum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat32")] pub c_l_instminfloat32 "instMinFloat32" = { obj(p_l_float32_minimum_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt16")] pub c_l_instminint16 "instMinInt16" = { obj(p_l_instminint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt32")] pub c_l_instminint32 "instMinInt32" = { obj(p_l_instminint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt64")] pub c_l_instminint64 "instMinInt64" = { obj(p_l_instminint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinInt8")] pub c_l_instminint8 "instMinInt8" = { obj(p_l_instminint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinISize")] pub c_l_instminisize "instMinISize" = { obj(p_l_instminisize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinNat")] pub c_l_instminnat "instMinNat" = { obj(p_l_instminnat_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt16")] pub c_l_instminuint16 "instMinUInt16" = { obj(p_l_instminuint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt32")] pub c_l_instminuint32 "instMinUInt32" = { obj(p_l_instminuint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt64")] pub c_l_instminuint64 "instMinUInt64" = { obj(p_l_instminuint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinUInt8")] pub c_l_instminuint8 "instMinUInt8" = { obj(p_l_instminuint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMinUSize")] pub c_l_instminusize "instMinUSize" = { obj(p_l_instminusize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModInt16")] pub c_l_instmodint16 "instModInt16" = { obj(p_l_int16_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModInt32")] pub c_l_instmodint32 "instModInt32" = { obj(p_l_int32_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModInt64")] pub c_l_instmodint64 "instModInt64" = { obj(p_l_int64_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModInt8")] pub c_l_instmodint8 "instModInt8" = { obj(p_l_int8_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModISize")] pub c_l_instmodisize "instModISize" = { obj(p_l_isize_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt16")] pub c_l_instmoduint16 "instModUInt16" = { obj(p_l_uint16_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt32")] pub c_l_instmoduint32 "instModUInt32" = { obj(p_l_uint32_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt64")] pub c_l_instmoduint64 "instModUInt64" = { obj(p_l_uint64_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModUInt8")] pub c_l_instmoduint8 "instModUInt8" = { obj(p_l_uint8_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instModUSize")] pub c_l_instmodusize "instModUSize" = { obj(p_l_usize_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMonadAttachBaseIO")] pub c_l_instmonadattachbaseio "instMonadAttachBaseIO" = { obj(p_l_instmonadattachbaseio_aux_3_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMonadBaseIO")] pub c_l_instmonadbaseio "instMonadBaseIO" = {
     let v447_x_1 = obj(p_l_instmonadbaseio_aux_13_boxed_0());
     let v445_x_1 = obj(p_l_instmonadbaseio_aux_11_boxed_0());
     let v445_x_2 = obj(p_l_instmonadbaseio_aux_9_boxed_0());
@@ -2002,13 +2021,13 @@ lean_obj::lean_const! { pub c_l_instmonadbaseio "instMonadBaseIO" = {
     let v447_x_2 = ctor(0, [v445_x_5.clone(), v445_x_4.clone(), v445_x_3.clone(), v445_x_2.clone(), v445_x_1.clone()], 0).finish();
     ctor(0, [v447_x_2.clone(), v447_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_instmonadexceptofunitoption "instMonadExceptOfUnitOption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instMonadExceptOfUnitOption")] pub c_l_instmonadexceptofunitoption "instMonadExceptOfUnitOption" = {
     let v450_x_1 = obj(p_l_option_trycatch_boxed_0());
     let v450_x_2 = obj(p_l_instmonadexceptofunitoption_lam_0_0());
     ctor(0, [v450_x_2.clone(), v450_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_instmonadfinallybaseio "instMonadFinallyBaseIO" = { obj(p_l_instmonadfinallybaseio_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmonadoption "instMonadOption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instMonadFinallyBaseIO")] pub c_l_instmonadfinallybaseio "instMonadFinallyBaseIO" = { obj(p_l_instmonadfinallybaseio_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMonadOption")] pub c_l_instmonadoption "instMonadOption" = {
     let v457_x_1 = obj(p_l_option_bind_0());
     let v457_x_2 = c_l_instmonadoption_closed_4();
     ctor(0, [v457_x_2.clone(), v457_x_1.clone()], 0).finish()
@@ -2021,183 +2040,184 @@ lean_obj::lean_const! { c_l_instmonadoption_closed_4 "instMonadOption._closed_4"
     let x_5 = c_l_instfunctoroption_closed_2();
     ctor(0, [x_5.clone(), x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_instmulfloat "instMulFloat" = { obj(p_l_float_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulfloat32 "instMulFloat32" = { obj(p_l_float32_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulint16 "instMulInt16" = { obj(p_l_int16_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulint32 "instMulInt32" = { obj(p_l_int32_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulint64 "instMulInt64" = { obj(p_l_int64_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulint8 "instMulInt8" = { obj(p_l_int8_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulisize "instMulISize" = { obj(p_l_isize_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulnat "instMulNat" = { obj(p_l_nat_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmuluint16 "instMulUInt16" = { obj(p_l_uint16_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmuluint32 "instMulUInt32" = { obj(p_l_uint32_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmuluint64 "instMulUInt64" = { obj(p_l_uint64_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmuluint8 "instMulUInt8" = { obj(p_l_uint8_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instmulusize "instMulUSize" = { obj(p_l_usize_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instnatcastint "instNatCastInt" = { obj(p_l_int_ofnat_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instnatpownat "instNatPowNat" = { obj(p_l_nat_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instnegfloat "instNegFloat" = { obj(p_l_float_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instnegfloat32 "instNegFloat32" = { obj(p_l_float32_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instneguint16 "instNegUInt16" = { obj(p_l_uint16_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instneguint32 "instNegUInt32" = { obj(p_l_uint32_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instneguint64 "instNegUInt64" = { obj(p_l_uint64_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instneguint8 "instNegUInt8" = { obj(p_l_uint8_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instnegusize "instNegUSize" = { obj(p_l_usize_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instofscientificfloat "instOfScientificFloat" = { obj(p_l_float_ofscientific_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instofscientificfloat32 "instOfScientificFloat32" = { obj(p_l_float32_ofscientific_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instordbool "instOrdBool" = { obj(p_l_instordbool_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instordchar "instOrdChar" = { obj(p_l_instordchar_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instordint "instOrdInt" = { obj(p_l_instordint_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instordnat "instOrdNat" = { c_l_instordnat_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat")] pub c_l_instmulfloat "instMulFloat" = { obj(p_l_float_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat32")] pub c_l_instmulfloat32 "instMulFloat32" = { obj(p_l_float32_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt16")] pub c_l_instmulint16 "instMulInt16" = { obj(p_l_int16_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt32")] pub c_l_instmulint32 "instMulInt32" = { obj(p_l_int32_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt64")] pub c_l_instmulint64 "instMulInt64" = { obj(p_l_int64_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulInt8")] pub c_l_instmulint8 "instMulInt8" = { obj(p_l_int8_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulISize")] pub c_l_instmulisize "instMulISize" = { obj(p_l_isize_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulNat")] pub c_l_instmulnat "instMulNat" = { obj(p_l_nat_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt16")] pub c_l_instmuluint16 "instMulUInt16" = { obj(p_l_uint16_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt32")] pub c_l_instmuluint32 "instMulUInt32" = { obj(p_l_uint32_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt64")] pub c_l_instmuluint64 "instMulUInt64" = { obj(p_l_uint64_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulUInt8")] pub c_l_instmuluint8 "instMulUInt8" = { obj(p_l_uint8_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instMulUSize")] pub c_l_instmulusize "instMulUSize" = { obj(p_l_usize_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNatCastInt")] pub c_l_instnatcastint "instNatCastInt" = { obj(p_l_int_ofnat_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNatPowNat")] pub c_l_instnatpownat "instNatPowNat" = { obj(p_l_nat_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat")] pub c_l_instnegfloat "instNegFloat" = { obj(p_l_float_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat32")] pub c_l_instnegfloat32 "instNegFloat32" = { obj(p_l_float32_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt16")] pub c_l_instneguint16 "instNegUInt16" = { obj(p_l_uint16_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt32")] pub c_l_instneguint32 "instNegUInt32" = { obj(p_l_uint32_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt64")] pub c_l_instneguint64 "instNegUInt64" = { obj(p_l_uint64_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegUInt8")] pub c_l_instneguint8 "instNegUInt8" = { obj(p_l_uint8_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instNegUSize")] pub c_l_instnegusize "instNegUSize" = { obj(p_l_usize_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOfScientificFloat")] pub c_l_instofscientificfloat "instOfScientificFloat" = { obj(p_l_float_ofscientific_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOfScientificFloat32")] pub c_l_instofscientificfloat32 "instOfScientificFloat32" = { obj(p_l_float32_ofscientific_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrdBool")] pub c_l_instordbool "instOrdBool" = { obj(p_l_instordbool_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrdChar")] pub c_l_instordchar "instOrdChar" = { obj(p_l_instordchar_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrdInt")] pub c_l_instordint "instOrdInt" = { obj(p_l_instordint_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrdNat")] pub c_l_instordnat "instOrdNat" = { c_l_instordnat_closed_0() } }
 lean_obj::lean_const! { c_l_instordnat_closed_0 "instOrdNat._closed_0" = { obj(p_l_instordnat_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instordordering "instOrdOrdering" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrdOrdering")] pub c_l_instordordering "instOrdOrdering" = {
     let v485_x_1 = obj(p_l_instordordering_lam_0_boxed_0());
     let v485_x_2 = c_l_instordnat_closed_0();
     obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v485_x_2.clone(), v485_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_instoropint16 "instOrOpInt16" = { obj(p_l_int16_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropint32 "instOrOpInt32" = { obj(p_l_int32_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropint64 "instOrOpInt64" = { obj(p_l_int64_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropint8 "instOrOpInt8" = { obj(p_l_int8_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropisize "instOrOpISize" = { obj(p_l_isize_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropuint16 "instOrOpUInt16" = { obj(p_l_uint16_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropuint32 "instOrOpUInt32" = { obj(p_l_uint32_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropuint64 "instOrOpUInt64" = { obj(p_l_uint64_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropuint8 "instOrOpUInt8" = { obj(p_l_uint8_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instoropusize "instOrOpUSize" = { obj(p_l_usize_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowint16nat "instPowInt16Nat" = { obj(p_l_int16_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowint32nat "instPowInt32Nat" = { obj(p_l_int32_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowint64nat "instPowInt64Nat" = { obj(p_l_int64_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowint8nat "instPowInt8Nat" = { obj(p_l_int8_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowisizenat "instPowISizeNat" = { obj(p_l_isize_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowuint16nat "instPowUInt16Nat" = { obj(p_l_uint16_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowuint32nat "instPowUInt32Nat" = { obj(p_l_uint32_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowuint64nat "instPowUInt64Nat" = { obj(p_l_uint64_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowuint8nat "instPowUInt8Nat" = { obj(p_l_uint8_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instpowusizenat "instPowUSizeNat" = { obj(p_l_usize_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instrandomgenstdgen "instRandomGenStdGen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt16")] pub c_l_instoropint16 "instOrOpInt16" = { obj(p_l_int16_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt32")] pub c_l_instoropint32 "instOrOpInt32" = { obj(p_l_int32_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt64")] pub c_l_instoropint64 "instOrOpInt64" = { obj(p_l_int64_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpInt8")] pub c_l_instoropint8 "instOrOpInt8" = { obj(p_l_int8_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpISize")] pub c_l_instoropisize "instOrOpISize" = { obj(p_l_isize_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt16")] pub c_l_instoropuint16 "instOrOpUInt16" = { obj(p_l_uint16_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt32")] pub c_l_instoropuint32 "instOrOpUInt32" = { obj(p_l_uint32_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt64")] pub c_l_instoropuint64 "instOrOpUInt64" = { obj(p_l_uint64_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUInt8")] pub c_l_instoropuint8 "instOrOpUInt8" = { obj(p_l_uint8_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instOrOpUSize")] pub c_l_instoropusize "instOrOpUSize" = { obj(p_l_usize_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt16Nat")] pub c_l_instpowint16nat "instPowInt16Nat" = { obj(p_l_int16_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt32Nat")] pub c_l_instpowint32nat "instPowInt32Nat" = { obj(p_l_int32_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt64Nat")] pub c_l_instpowint64nat "instPowInt64Nat" = { obj(p_l_int64_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowInt8Nat")] pub c_l_instpowint8nat "instPowInt8Nat" = { obj(p_l_int8_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowISizeNat")] pub c_l_instpowisizenat "instPowISizeNat" = { obj(p_l_isize_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt16Nat")] pub c_l_instpowuint16nat "instPowUInt16Nat" = { obj(p_l_uint16_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt32Nat")] pub c_l_instpowuint32nat "instPowUInt32Nat" = { obj(p_l_uint32_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt64Nat")] pub c_l_instpowuint64nat "instPowUInt64Nat" = { obj(p_l_uint64_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowUInt8Nat")] pub c_l_instpowuint8nat "instPowUInt8Nat" = { obj(p_l_uint8_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instPowUSizeNat")] pub c_l_instpowusizenat "instPowUSizeNat" = { obj(p_l_usize_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instRandomGenStdGen")] pub c_l_instrandomgenstdgen "instRandomGenStdGen" = {
     let v509_x_1 = obj(p_l_stdsplit_0());
     let v509_x_2 = obj(p_l_stdnext_0());
     let v509_x_3 = obj(p_l_instrandomgenstdgen_lam_0_boxed_0());
     ctor(0, [v509_x_3.clone(), v509_x_2.clone(), v509_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_instrepratombool "instReprAtomBool" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomchar "instReprAtomChar" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomfloat "instReprAtomFloat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomfloat32 "instReprAtomFloat32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomint "instReprAtomInt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomint16 "instReprAtomInt16" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomint32 "instReprAtomInt32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomint64 "instReprAtomInt64" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomint8 "instReprAtomInt8" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomisize "instReprAtomISize" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomnat "instReprAtomNat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomstring "instReprAtomString" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomuint16 "instReprAtomUInt16" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomuint32 "instReprAtomUInt32" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomuint64 "instReprAtomUInt64" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomuint8 "instReprAtomUInt8" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instrepratomusize "instReprAtomUSize" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instreprbool "instReprBool" = { obj(p_l_bool_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprchar "instReprChar" = { obj(p_l_instreprchar_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprempty "instReprEmpty" = { obj(p_l_instreprempty_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprfloat "instReprFloat" = { obj(p_l_float_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprfloat32 "instReprFloat32" = { obj(p_l_float32_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprint16 "instReprInt16" = { obj(p_l_instreprint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprint32 "instReprInt32" = { obj(p_l_instreprint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprint64 "instReprInt64" = { obj(p_l_instreprint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprint8 "instReprInt8" = { obj(p_l_instreprint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprisize "instReprISize" = { obj(p_l_instreprisize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprnat "instReprNat" = { obj(p_l_instreprnat_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprpunit "instReprPUnit" = { obj(p_l_instreprpunit_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprrat "instReprRat" = { obj(p_l_instreprrat_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprraw "instReprRaw" = { obj(p_l_instreprraw_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprraw_1 "instReprRaw_1" = { obj(p_l_instreprraw_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprstdgen "instReprStdGen" = { obj(p_l_instreprstdgen_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprstring "instReprString" = { obj(p_l_instreprstring_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instrepruint16 "instReprUInt16" = { obj(p_l_instrepruint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instrepruint32 "instReprUInt32" = { obj(p_l_instrepruint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instrepruint64 "instReprUInt64" = { obj(p_l_instrepruint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instrepruint8 "instReprUInt8" = { obj(p_l_instrepruint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprunit "instReprUnit" = { obj(p_l_instreprunit_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instreprusize "instReprUSize" = { obj(p_l_instreprusize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftint16 "instShiftLeftInt16" = { obj(p_l_int16_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftint32 "instShiftLeftInt32" = { obj(p_l_int32_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftint64 "instShiftLeftInt64" = { obj(p_l_int64_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftint8 "instShiftLeftInt8" = { obj(p_l_int8_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftisize "instShiftLeftISize" = { obj(p_l_isize_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftuint16 "instShiftLeftUInt16" = { obj(p_l_uint16_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftuint32 "instShiftLeftUInt32" = { obj(p_l_uint32_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftuint64 "instShiftLeftUInt64" = { obj(p_l_uint64_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftuint8 "instShiftLeftUInt8" = { obj(p_l_uint8_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftleftusize "instShiftLeftUSize" = { obj(p_l_usize_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightint16 "instShiftRightInt16" = { obj(p_l_int16_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightint32 "instShiftRightInt32" = { obj(p_l_int32_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightint64 "instShiftRightInt64" = { obj(p_l_int64_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightint8 "instShiftRightInt8" = { obj(p_l_int8_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightisize "instShiftRightISize" = { obj(p_l_isize_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightuint16 "instShiftRightUInt16" = { obj(p_l_uint16_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightuint32 "instShiftRightUInt32" = { obj(p_l_uint32_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightuint64 "instShiftRightUInt64" = { obj(p_l_uint64_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightuint8 "instShiftRightUInt8" = { obj(p_l_uint8_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instshiftrightusize "instShiftRightUSize" = { obj(p_l_usize_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubfloat "instSubFloat" = { obj(p_l_float_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubfloat32 "instSubFloat32" = { obj(p_l_float32_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubint16 "instSubInt16" = { obj(p_l_int16_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubint32 "instSubInt32" = { obj(p_l_int32_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubint64 "instSubInt64" = { obj(p_l_int64_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubint8 "instSubInt8" = { obj(p_l_int8_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubisize "instSubISize" = { obj(p_l_isize_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubnat "instSubNat" = { obj(p_l_nat_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubuint16 "instSubUInt16" = { obj(p_l_uint16_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubuint32 "instSubUInt32" = { obj(p_l_uint32_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubuint64 "instSubUInt64" = { obj(p_l_uint64_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubuint8 "instSubUInt8" = { obj(p_l_uint8_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instsubusize "instSubUSize" = { obj(p_l_usize_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttoboolbool "instToBoolBool" = { obj(p_l_insttoboolbool_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttoformatraw "instToFormatRaw" = { obj(p_l_insttoformatraw_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringbytearray "instToStringByteArray" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomBool")] pub c_l_instrepratombool "instReprAtomBool" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomChar")] pub c_l_instrepratomchar "instReprAtomChar" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat")] pub c_l_instrepratomfloat "instReprAtomFloat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat32")] pub c_l_instrepratomfloat32 "instReprAtomFloat32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt")] pub c_l_instrepratomint "instReprAtomInt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt16")] pub c_l_instrepratomint16 "instReprAtomInt16" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt32")] pub c_l_instrepratomint32 "instReprAtomInt32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt64")] pub c_l_instrepratomint64 "instReprAtomInt64" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomInt8")] pub c_l_instrepratomint8 "instReprAtomInt8" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomISize")] pub c_l_instrepratomisize "instReprAtomISize" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomNat")] pub c_l_instrepratomnat "instReprAtomNat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomString")] pub c_l_instrepratomstring "instReprAtomString" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt16")] pub c_l_instrepratomuint16 "instReprAtomUInt16" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt32")] pub c_l_instrepratomuint32 "instReprAtomUInt32" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt64")] pub c_l_instrepratomuint64 "instReprAtomUInt64" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUInt8")] pub c_l_instrepratomuint8 "instReprAtomUInt8" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomUSize")] pub c_l_instrepratomusize "instReprAtomUSize" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprBool")] pub c_l_instreprbool "instReprBool" = { obj(p_l_bool_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprChar")] pub c_l_instreprchar "instReprChar" = { obj(p_l_instreprchar_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprEmpty")] pub c_l_instreprempty "instReprEmpty" = { obj(p_l_instreprempty_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprFloat")] pub c_l_instreprfloat "instReprFloat" = { obj(p_l_float_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprFloat32")] pub c_l_instreprfloat32 "instReprFloat32" = { obj(p_l_float32_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt16")] pub c_l_instreprint16 "instReprInt16" = { obj(p_l_instreprint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt32")] pub c_l_instreprint32 "instReprInt32" = { obj(p_l_instreprint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt64")] pub c_l_instreprint64 "instReprInt64" = { obj(p_l_instreprint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprInt8")] pub c_l_instreprint8 "instReprInt8" = { obj(p_l_instreprint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprISize")] pub c_l_instreprisize "instReprISize" = { obj(p_l_instreprisize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprNat")] pub c_l_instreprnat "instReprNat" = { obj(p_l_instreprnat_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprPUnit")] pub c_l_instreprpunit "instReprPUnit" = { obj(p_l_instreprpunit_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprRat")] pub c_l_instreprrat "instReprRat" = { obj(p_l_instreprrat_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprRaw")] pub c_l_instreprraw "instReprRaw" = { obj(p_l_instreprraw_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprRaw_1")] pub c_l_instreprraw_1 "instReprRaw_1" = { obj(p_l_instreprraw_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprStdGen")] pub c_l_instreprstdgen "instReprStdGen" = { obj(p_l_instreprstdgen_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprString")] pub c_l_instreprstring "instReprString" = { obj(p_l_instreprstring_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt16")] pub c_l_instrepruint16 "instReprUInt16" = { obj(p_l_instrepruint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt32")] pub c_l_instrepruint32 "instReprUInt32" = { obj(p_l_instrepruint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt64")] pub c_l_instrepruint64 "instReprUInt64" = { obj(p_l_instrepruint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprUInt8")] pub c_l_instrepruint8 "instReprUInt8" = { obj(p_l_instrepruint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprUnit")] pub c_l_instreprunit "instReprUnit" = { obj(p_l_instreprunit_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instReprUSize")] pub c_l_instreprusize "instReprUSize" = { obj(p_l_instreprusize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt16")] pub c_l_instshiftleftint16 "instShiftLeftInt16" = { obj(p_l_int16_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt32")] pub c_l_instshiftleftint32 "instShiftLeftInt32" = { obj(p_l_int32_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt64")] pub c_l_instshiftleftint64 "instShiftLeftInt64" = { obj(p_l_int64_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftInt8")] pub c_l_instshiftleftint8 "instShiftLeftInt8" = { obj(p_l_int8_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftISize")] pub c_l_instshiftleftisize "instShiftLeftISize" = { obj(p_l_isize_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt16")] pub c_l_instshiftleftuint16 "instShiftLeftUInt16" = { obj(p_l_uint16_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt32")] pub c_l_instshiftleftuint32 "instShiftLeftUInt32" = { obj(p_l_uint32_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt64")] pub c_l_instshiftleftuint64 "instShiftLeftUInt64" = { obj(p_l_uint64_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUInt8")] pub c_l_instshiftleftuint8 "instShiftLeftUInt8" = { obj(p_l_uint8_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftLeftUSize")] pub c_l_instshiftleftusize "instShiftLeftUSize" = { obj(p_l_usize_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt16")] pub c_l_instshiftrightint16 "instShiftRightInt16" = { obj(p_l_int16_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt32")] pub c_l_instshiftrightint32 "instShiftRightInt32" = { obj(p_l_int32_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt64")] pub c_l_instshiftrightint64 "instShiftRightInt64" = { obj(p_l_int64_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightInt8")] pub c_l_instshiftrightint8 "instShiftRightInt8" = { obj(p_l_int8_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightISize")] pub c_l_instshiftrightisize "instShiftRightISize" = { obj(p_l_isize_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt16")] pub c_l_instshiftrightuint16 "instShiftRightUInt16" = { obj(p_l_uint16_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt32")] pub c_l_instshiftrightuint32 "instShiftRightUInt32" = { obj(p_l_uint32_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt64")] pub c_l_instshiftrightuint64 "instShiftRightUInt64" = { obj(p_l_uint64_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUInt8")] pub c_l_instshiftrightuint8 "instShiftRightUInt8" = { obj(p_l_uint8_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instShiftRightUSize")] pub c_l_instshiftrightusize "instShiftRightUSize" = { obj(p_l_usize_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubFloat")] pub c_l_instsubfloat "instSubFloat" = { obj(p_l_float_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubFloat32")] pub c_l_instsubfloat32 "instSubFloat32" = { obj(p_l_float32_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt16")] pub c_l_instsubint16 "instSubInt16" = { obj(p_l_int16_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt32")] pub c_l_instsubint32 "instSubInt32" = { obj(p_l_int32_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt64")] pub c_l_instsubint64 "instSubInt64" = { obj(p_l_int64_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubInt8")] pub c_l_instsubint8 "instSubInt8" = { obj(p_l_int8_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubISize")] pub c_l_instsubisize "instSubISize" = { obj(p_l_isize_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubNat")] pub c_l_instsubnat "instSubNat" = { obj(p_l_nat_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt16")] pub c_l_instsubuint16 "instSubUInt16" = { obj(p_l_uint16_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt32")] pub c_l_instsubuint32 "instSubUInt32" = { obj(p_l_uint32_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt64")] pub c_l_instsubuint64 "instSubUInt64" = { obj(p_l_uint64_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubUInt8")] pub c_l_instsubuint8 "instSubUInt8" = { obj(p_l_uint8_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instSubUSize")] pub c_l_instsubusize "instSubUSize" = { obj(p_l_usize_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToBoolBool")] pub c_l_insttoboolbool "instToBoolBool" = { obj(p_l_insttoboolbool_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToFormatRaw")] pub c_l_insttoformatraw "instToFormatRaw" = { obj(p_l_insttoformatraw_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringBool")] pub c_l_insttostringbool "instToStringBool" = { obj(p_l_insttostringbool_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringByteArray")] pub c_l_insttostringbytearray "instToStringByteArray" = {
     let v570_x_1 = obj(p_l_insttostringuint8_lam_0_boxed_0());
     obj(p_l_insttostringbytearray_lam_0_boxed_1(v570_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_insttostringchar "instToStringChar" = { obj(p_l_insttostringchar_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringfloat "instToStringFloat" = { obj(p_l_float_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringfloat32 "instToStringFloat32" = { obj(p_l_float32_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringfloatarray "instToStringFloatArray" = { let v575_x_1 = obj(p_l_float_tostring_boxed_0()); obj(p_l_insttostringfloatarray_lam_0_boxed_1(v575_x_1.clone())) } }
-lean_obj::lean_const! { pub c_l_insttostringformat "instToStringFormat" = { obj(p_l_insttostringformat_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringint "instToStringInt" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringint16 "instToStringInt16" = { obj(p_l_insttostringint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringint32 "instToStringInt32" = { obj(p_l_insttostringint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringint64 "instToStringInt64" = { obj(p_l_insttostringint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringint8 "instToStringInt8" = { obj(p_l_insttostringint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringisize "instToStringISize" = { obj(p_l_insttostringisize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringChar")] pub c_l_insttostringchar "instToStringChar" = { obj(p_l_insttostringchar_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloat")] pub c_l_insttostringfloat "instToStringFloat" = { obj(p_l_float_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloat32")] pub c_l_insttostringfloat32 "instToStringFloat32" = { obj(p_l_float32_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloatArray")] pub c_l_insttostringfloatarray "instToStringFloatArray" = { let v575_x_1 = obj(p_l_float_tostring_boxed_0()); obj(p_l_insttostringfloatarray_lam_0_boxed_1(v575_x_1.clone())) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFormat")] pub c_l_insttostringformat "instToStringFormat" = { obj(p_l_insttostringformat_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt")] pub c_l_insttostringint "instToStringInt" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt16")] pub c_l_insttostringint16 "instToStringInt16" = { obj(p_l_insttostringint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt32")] pub c_l_insttostringint32 "instToStringInt32" = { obj(p_l_insttostringint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt64")] pub c_l_insttostringint64 "instToStringInt64" = { obj(p_l_insttostringint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringInt8")] pub c_l_insttostringint8 "instToStringInt8" = { obj(p_l_insttostringint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringISize")] pub c_l_insttostringisize "instToStringISize" = { obj(p_l_insttostringisize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringNat")] pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
 lean_obj::lean_const! { c_l_insttostringnat_closed_0 "instToStringNat._closed_0" = { obj(p_l_nat_reprfast_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringrat "instToStringRat" = { obj(p_l_insttostringrat_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
-lean_obj::lean_const! { pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringuint16 "instToStringUInt16" = { obj(p_l_insttostringuint16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringuint32 "instToStringUInt32" = { obj(p_l_insttostringuint32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringuint64 "instToStringUInt64" = { obj(p_l_insttostringuint64_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringuint8 "instToStringUInt8" = { obj(p_l_insttostringuint8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttostringusize "instToStringUSize" = { obj(p_l_insttostringusize_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_insttransiff "instTransIff" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_instxoropint16 "instXorOpInt16" = { obj(p_l_int16_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropint32 "instXorOpInt32" = { obj(p_l_int32_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropint64 "instXorOpInt64" = { obj(p_l_int64_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropint8 "instXorOpInt8" = { obj(p_l_int8_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropisize "instXorOpISize" = { obj(p_l_isize_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropuint16 "instXorOpUInt16" = { obj(p_l_uint16_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropuint32 "instXorOpUInt32" = { obj(p_l_uint32_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropuint64 "instXorOpUInt64" = { obj(p_l_uint64_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropuint8 "instXorOpUInt8" = { obj(p_l_uint8_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_instxoropusize "instXorOpUSize" = { obj(p_l_usize_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int16_instneg "Int16.instNeg" = { obj(p_l_int16_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int16_instord "Int16.instOrd" = { obj(p_l_int16_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringPUnit")] pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRat")] pub c_l_insttostringrat "instToStringRat" = { obj(p_l_insttostringrat_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw")] pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw_1")] pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringString")] pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt16")] pub c_l_insttostringuint16 "instToStringUInt16" = { obj(p_l_insttostringuint16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt32")] pub c_l_insttostringuint32 "instToStringUInt32" = { obj(p_l_insttostringuint32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt64")] pub c_l_insttostringuint64 "instToStringUInt64" = { obj(p_l_insttostringuint64_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUInt8")] pub c_l_insttostringuint8 "instToStringUInt8" = { obj(p_l_insttostringuint8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUSize")] pub c_l_insttostringusize "instToStringUSize" = { obj(p_l_insttostringusize_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instTransIff")] pub c_l_insttransiff "instTransIff" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt16")] pub c_l_instxoropint16 "instXorOpInt16" = { obj(p_l_int16_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt32")] pub c_l_instxoropint32 "instXorOpInt32" = { obj(p_l_int32_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt64")] pub c_l_instxoropint64 "instXorOpInt64" = { obj(p_l_int64_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpInt8")] pub c_l_instxoropint8 "instXorOpInt8" = { obj(p_l_int8_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpISize")] pub c_l_instxoropisize "instXorOpISize" = { obj(p_l_isize_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt16")] pub c_l_instxoropuint16 "instXorOpUInt16" = { obj(p_l_uint16_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt32")] pub c_l_instxoropuint32 "instXorOpUInt32" = { obj(p_l_uint32_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt64")] pub c_l_instxoropuint64 "instXorOpUInt64" = { obj(p_l_uint64_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUInt8")] pub c_l_instxoropuint8 "instXorOpUInt8" = { obj(p_l_uint8_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("instXorOpUSize")] pub c_l_instxoropusize "instXorOpUSize" = { obj(p_l_usize_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int16.instNeg")] pub c_l_int16_instneg "Int16.instNeg" = { obj(p_l_int16_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int16.instOrd")] pub c_l_int16_instord "Int16.instOrd" = { obj(p_l_int16_instord_lam_0_boxed_0()) } }
 /// `Int16.maxValue`
+#[lean_obj::lean_export("Int16.maxValue")]
 pub fn c_l_int16_maxvalue() -> u16 {
     let v604_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32767));
     ({
@@ -2207,6 +2227,7 @@ pub fn c_l_int16_maxvalue() -> u16 {
 }
 
 /// `Int16.minValue`
+#[lean_obj::lean_export("Int16.minValue")]
 pub fn c_l_int16_minvalue() -> u16 {
     let v605_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32768));
     let v606_x_1 = ({
@@ -2216,10 +2237,11 @@ pub fn c_l_int16_minvalue() -> u16 {
     f_lean_int16_neg(v606_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_int16_size "Int16.size" = { nat(65536) } }
-lean_obj::lean_const! { pub c_l_int32_instneg "Int32.instNeg" = { obj(p_l_int32_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int32_instord "Int32.instOrd" = { obj(p_l_int32_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int16.size")] pub c_l_int16_size "Int16.size" = { nat(65536) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int32.instNeg")] pub c_l_int32_instneg "Int32.instNeg" = { obj(p_l_int32_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int32.instOrd")] pub c_l_int32_instord "Int32.instOrd" = { obj(p_l_int32_instord_lam_0_boxed_0()) } }
 /// `Int32.maxValue`
+#[lean_obj::lean_export("Int32.maxValue")]
 pub fn c_l_int32_maxvalue() -> u32 {
     let v609_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483647));
     ({
@@ -2229,6 +2251,7 @@ pub fn c_l_int32_maxvalue() -> u32 {
 }
 
 /// `Int32.minValue`
+#[lean_obj::lean_export("Int32.minValue")]
 pub fn c_l_int32_minvalue() -> u32 {
     let v610_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(2147483648));
     let v611_x_1 = ({
@@ -2238,10 +2261,11 @@ pub fn c_l_int32_minvalue() -> u32 {
     f_lean_int32_neg(v611_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_int32_size "Int32.size" = { nat(4294967296) } }
-lean_obj::lean_const! { pub c_l_int64_instneg "Int64.instNeg" = { obj(p_l_int64_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int64_instord "Int64.instOrd" = { obj(p_l_int64_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int32.size")] pub c_l_int32_size "Int32.size" = { nat(4294967296) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int64.instNeg")] pub c_l_int64_instneg "Int64.instNeg" = { obj(p_l_int64_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int64.instOrd")] pub c_l_int64_instord "Int64.instOrd" = { obj(p_l_int64_instord_lam_0_boxed_0()) } }
 /// `Int64.maxValue`
+#[lean_obj::lean_export("Int64.maxValue")]
 pub fn c_l_int64_maxvalue() -> u64 {
     let v614_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9223372036854775807));
     ({
@@ -2251,6 +2275,7 @@ pub fn c_l_int64_maxvalue() -> u64 {
 }
 
 /// `Int64.minValue`
+#[lean_obj::lean_export("Int64.minValue")]
 pub fn c_l_int64_minvalue() -> u64 {
     let v616_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(9223372036854775808));
     let v617_x_1 = ({
@@ -2260,10 +2285,11 @@ pub fn c_l_int64_minvalue() -> u64 {
     f_lean_int64_neg(v617_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_int64_size "Int64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
-lean_obj::lean_const! { pub c_l_int8_instneg "Int8.instNeg" = { obj(p_l_int8_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int8_instord "Int8.instOrd" = { obj(p_l_int8_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int64.size")] pub c_l_int64_size "Int64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int8.instNeg")] pub c_l_int8_instneg "Int8.instNeg" = { obj(p_l_int8_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int8.instOrd")] pub c_l_int8_instord "Int8.instOrd" = { obj(p_l_int8_instord_lam_0_boxed_0()) } }
 /// `Int8.maxValue`
+#[lean_obj::lean_export("Int8.maxValue")]
 pub fn c_l_int8_maxvalue() -> u8 {
     let v621_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(127));
     ({
@@ -2273,6 +2299,7 @@ pub fn c_l_int8_maxvalue() -> u8 {
 }
 
 /// `Int8.minValue`
+#[lean_obj::lean_export("Int8.minValue")]
 pub fn c_l_int8_minvalue() -> u8 {
     let v622_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(128));
     let v623_x_1 = ({
@@ -2282,32 +2309,32 @@ pub fn c_l_int8_minvalue() -> u8 {
     f_lean_int8_neg(v623_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_int8_size "Int8.size" = { nat(256) } }
-lean_obj::lean_const! { pub c_l_int_instadd "Int.instAdd" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instcomplement "Int.instComplement" = { obj(p_l_int_not_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instdiv "Int.instDiv" = { obj(p_l_int_ediv_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instdvd "Int.instDvd" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_insthshiftleftnat "Int.instHShiftLeftNat" = { obj(p_l_int_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_insthshiftrightnat "Int.instHShiftRightNat" = { obj(p_l_int_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instinhabited "Int.instInhabited" = { let v629_x_1 = nat(0); f_lean_nat_to_int(v629_x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_int_instleint "Int.instLEInt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_instltint "Int.instLTInt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_instmax "Int.instMax" = { obj(p_l_int_instmax_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instmin "Int.instMin" = { obj(p_l_int_instmin_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instmod "Int.instMod" = { obj(p_l_int_emod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instmul "Int.instMul" = { obj(p_l_int_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instnatpow "Int.instNatPow" = { obj(p_l_int_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instnegint "Int.instNegInt" = { obj(p_l_int_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instrepr "Int.instRepr" = { obj(p_l_int_instrepr_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_instsub "Int.instSub" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_int_insttransle "Int.instTransLe" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_insttranslelt "Int.instTransLeLt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_insttranslt "Int.instTransLt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_insttransltle "Int.instTransLtLe" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_int_internal_linear_hugefuel "Int.Internal.Linear.hugeFuel" = { nat(100000000) } }
-lean_obj::lean_const! { pub c_l_io_error_insttostring "IO.Error.instToString" = { obj(p_lean_io_error_to_string_0()) } }
-lean_obj::lean_const! { pub c_l_io_fs_instinhabitedstream "IO.FS.instInhabitedStream" = { c_l_io_fs_instinhabitedstream_default() } }
-lean_obj::lean_const! { pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInhabitedStream.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Int8.size")] pub c_l_int8_size "Int8.size" = { nat(256) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instAdd")] pub c_l_int_instadd "Int.instAdd" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instComplement")] pub c_l_int_instcomplement "Int.instComplement" = { obj(p_l_int_not_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDiv")] pub c_l_int_instdiv "Int.instDiv" = { obj(p_l_int_ediv_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instDvd")] pub c_l_int_instdvd "Int.instDvd" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftLeftNat")] pub c_l_int_insthshiftleftnat "Int.instHShiftLeftNat" = { obj(p_l_int_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftRightNat")] pub c_l_int_insthshiftrightnat "Int.instHShiftRightNat" = { obj(p_l_int_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instInhabited")] pub c_l_int_instinhabited "Int.instInhabited" = { let v629_x_1 = nat(0); f_lean_nat_to_int(v629_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instLEInt")] pub c_l_int_instleint "Int.instLEInt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instLTInt")] pub c_l_int_instltint "Int.instLTInt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMax")] pub c_l_int_instmax "Int.instMax" = { obj(p_l_int_instmax_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMin")] pub c_l_int_instmin "Int.instMin" = { obj(p_l_int_instmin_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMod")] pub c_l_int_instmod "Int.instMod" = { obj(p_l_int_emod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instMul")] pub c_l_int_instmul "Int.instMul" = { obj(p_l_int_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instNatPow")] pub c_l_int_instnatpow "Int.instNatPow" = { obj(p_l_int_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instNegInt")] pub c_l_int_instnegint "Int.instNegInt" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instRepr")] pub c_l_int_instrepr "Int.instRepr" = { obj(p_l_int_instrepr_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instSub")] pub c_l_int_instsub "Int.instSub" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instTransLe")] pub c_l_int_insttransle "Int.instTransLe" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instTransLeLt")] pub c_l_int_insttranslelt "Int.instTransLeLt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instTransLt")] pub c_l_int_insttranslt "Int.instTransLt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.instTransLtLe")] pub c_l_int_insttransltle "Int.instTransLtLe" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Int.Internal.Linear.hugeFuel")] pub c_l_int_internal_linear_hugefuel "Int.Internal.Linear.hugeFuel" = { nat(100000000) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.Error.instToString")] pub c_l_io_error_insttostring "IO.Error.instToString" = { obj(p_lean_io_error_to_string_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream")] pub c_l_io_fs_instinhabitedstream "IO.FS.instInhabitedStream" = { c_l_io_fs_instinhabitedstream_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream.default")] pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInhabitedStream.default" = {
     let v644_x_1 = 0u8;
     let v644_x_2 = boxed(v644_x_1 as usize);
     let v645_x_1 = obj(p_l_io_fs_instinhabitedstream_default_lam_5_boxed_1(v644_x_2.clone()));
@@ -2318,16 +2345,16 @@ lean_obj::lean_const! { pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInh
     let v645_x_6 = obj(p_l_io_fs_instinhabitedstream_default_lam_1_boxed_0());
     ctor(0, [v645_x_6.clone(), v645_x_5.clone(), v645_x_4.clone(), v645_x_3.clone(), v645_x_2.clone(), v645_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_io_fs_instlesystemtime "IO.FS.instLESystemTime" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_io_fs_instltsystemtime "IO.FS.instLTSystemTime" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_io_instletaskstate "IO.instLETaskState" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_io_instlttaskstate "IO.instLTTaskState" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_io_instmaxtaskstate "IO.instMaxTaskState" = { obj(p_l_io_instmaxtaskstate_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_io_instmintaskstate "IO.instMinTaskState" = { obj(p_l_io_instmintaskstate_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_io_instmonadliftstrealworldbaseio "IO.instMonadLiftSTRealWorldBaseIO" = { obj(p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_io_insttostringtaskstate "IO.instToStringTaskState" = { obj(p_l_io_taskstate_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_io_realworld_nonemptytype "IO.RealWorld.nonemptyType" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_io_waitany_auto_1 "IO.waitAny._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLESystemTime")] pub c_l_io_fs_instlesystemtime "IO.FS.instLESystemTime" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLTSystemTime")] pub c_l_io_fs_instltsystemtime "IO.FS.instLTSystemTime" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLETaskState")] pub c_l_io_instletaskstate "IO.instLETaskState" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLTTaskState")] pub c_l_io_instlttaskstate "IO.instLTTaskState" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMaxTaskState")] pub c_l_io_instmaxtaskstate "IO.instMaxTaskState" = { obj(p_l_io_instmaxtaskstate_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMinTaskState")] pub c_l_io_instmintaskstate "IO.instMinTaskState" = { obj(p_l_io_instmintaskstate_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO")] pub c_l_io_instmonadliftstrealworldbaseio "IO.instMonadLiftSTRealWorldBaseIO" = { obj(p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.instToStringTaskState")] pub c_l_io_insttostringtaskstate "IO.instToStringTaskState" = { obj(p_l_io_taskstate_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.RealWorld.nonemptyType")] pub c_l_io_realworld_nonemptytype "IO.RealWorld.nonemptyType" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny._auto_1")] pub c_l_io_waitany_auto_1 "IO.waitAny._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
 lean_obj::lean_const! { c_l_io_waitany_auto_1_closed_0 "IO.waitAny._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_io_waitany_auto_1_closed_1 "IO.waitAny._auto_1._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_io_waitany_auto_1_closed_10 "IO.waitAny._auto_1._closed_10" = { s("exact") } }
@@ -2408,10 +2435,11 @@ lean_obj::lean_const! { c_l_io_waitany_auto_1_closed_41 "IO.waitAny._auto_1._clo
 } }
 lean_obj::lean_const! { c_l_io_waitany_auto_1_closed_5 "IO.waitAny._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 lean_obj::lean_const! { c_l_io_waitany_auto_1_closed_9 "IO.waitAny._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
-lean_obj::lean_const! { pub c_l_isize_instneg "ISize.instNeg" = { obj(p_l_isize_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_isize_instord "ISize.instOrd" = { obj(p_l_isize_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny'._auto_1")] pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ISize.instNeg")] pub c_l_isize_instneg "ISize.instNeg" = { obj(p_l_isize_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ISize.instOrd")] pub c_l_isize_instord "ISize.instOrd" = { obj(p_l_isize_instord_lam_0_boxed_0()) } }
 /// `ISize.maxValue`
+#[lean_obj::lean_export("ISize.maxValue")]
 pub fn c_l_isize_maxvalue() -> usize {
     let v688_x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
     let v689_x_1 = f_lean_nat_to_int(v688_x_1.clone());
@@ -2429,14 +2457,15 @@ lean_obj::lean_const! { c_l_isize_maxvalue_closed_2 "ISize.maxValue._closed_2" =
     f_l_int_pow(&x_2, &x_1)
 } }
 /// `ISize.minValue`
+#[lean_obj::lean_export("ISize.minValue")]
 pub fn c_l_isize_minvalue() -> usize {
     let v691_x_1 = c_l_isize_maxvalue_closed_2();
     let v692_x_1 = f_lean_int_neg(&v691_x_1);
     f_lean_isize_of_int(&v692_x_1)
 }
 
-lean_obj::lean_const! { pub c_l_isize_size "ISize.size" = { let v693_x_1 = G_L_SYSTEM_PLATFORM_NUMBITS.get().clone(); let v693_x_2 = nat(2); f_lean_nat_pow(&v693_x_2, &v693_x_1) } }
-lean_obj::lean_const! { pub c_l_lawfulgetelem_getelem_x21_def_autoparam "LawfulGetElem.getElem!_def._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("ISize.size")] pub c_l_isize_size "ISize.size" = { let v693_x_1 = G_L_SYSTEM_PLATFORM_NUMBITS.get().clone(); let v693_x_2 = nat(2); f_lean_nat_pow(&v693_x_2, &v693_x_1) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("LawfulGetElem.getElem!_def._autoParam")] pub c_l_lawfulgetelem_getelem_x21_def_autoparam "LawfulGetElem.getElem!_def._autoParam" = {
     let v708_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_5();
     let v704_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_44();
     let v698_x_1 = boxed(0);
@@ -2509,7 +2538,7 @@ lean_obj::lean_const! { pub c_l_lawfulgetelem_getelem_x21_def_autoparam "LawfulG
 } }
 lean_obj::lean_const! { c_l_lawfulgetelem_getelem_x21_def_autoparam_closed_10 "LawfulGetElem.getElem!_def._autoParam._closed_10" = { s("outOfBounds_eq_default") } }
 lean_obj::lean_const! { c_l_lawfulgetelem_getelem_x21_def_autoparam_closed_6 "LawfulGetElem.getElem!_def._autoParam._closed_6" = { let x_1 = s(","); f_l_lean_mkatom(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lawfulgetelem_getelem_x3f_def_autoparam "LawfulGetElem.getElem?_def._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("LawfulGetElem.getElem?_def._autoParam")] pub c_l_lawfulgetelem_getelem_x3f_def_autoparam "LawfulGetElem.getElem?_def._autoParam" = {
     let v763_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_5();
     let v761_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_54();
     let v762_x_1 = f_l_lean_mkatom(v761_x_1.clone());
@@ -2700,7 +2729,7 @@ lean_obj::lean_const! { c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_9 "La
     let x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v783_x_2.clone()).push(v783_x_1.clone()));
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_lean_attr_coe "Lean.Attr.coe" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Attr.coe")] pub c_l_lean_attr_coe "Lean.Attr.coe" = {
     let v786_x_1 = 0u8;
     let v786_x_2 = c_l_lean_attr_coe_closed_1();
     let v787_x_1 = ctor(6, [v786_x_2.clone()], 1).u8(0, v786_x_1).finish();
@@ -2712,7 +2741,7 @@ lean_obj::lean_const! { pub c_l_lean_attr_coe "Lean.Attr.coe" = {
     ctor(3, [v787_x_3.clone(), v787_x_2.clone(), v787_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_attr_coe_closed_1 "Lean.Attr.coe._closed_1" = { s("coe") } }
-lean_obj::lean_const! { pub c_l_lean_binderident "Lean.binderIdent" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.binderIdent")] pub c_l_lean_binderident "Lean.binderIdent" = {
     let v795_x_1 = s("hole");
     let v796_x_1 = f_l_lean_name_mkstr1(v795_x_1.clone());
     let v797_x_1 = ctor(0, [v796_x_1.clone()], 0).finish();
@@ -2727,7 +2756,7 @@ lean_obj::lean_const! { pub c_l_lean_binderident "Lean.binderIdent" = {
 } }
 lean_obj::lean_const! { c_l_lean_binderident_closed_0 "Lean.binderIdent._closed_0" = { s("binderIdent") } }
 lean_obj::lean_const! { c_l_lean_binderident_closed_2 "Lean.binderIdent._closed_2" = { let v103_x_1 = s("ident"); let x_1 = f_l_lean_name_mkstr1(v103_x_1.clone()); ctor(0, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_bracketedexplicitbinders "Lean.bracketedExplicitBinders" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.bracketedExplicitBinders")] pub c_l_lean_bracketedexplicitbinders "Lean.bracketedExplicitBinders" = {
     let v805_x_1 = s(")");
     let v806_x_1 = ctor(5, [v805_x_1.clone()], 0).finish();
     let v801_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
@@ -2759,7 +2788,7 @@ lean_obj::lean_const! { pub c_l_lean_bracketedexplicitbinders "Lean.bracketedExp
     ctor(9, [v807_x_3.clone(), v807_x_2.clone(), v807_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_bracketedexplicitbinders_closed_0 "Lean.bracketedExplicitBinders._closed_0" = { s("bracketedExplicitBinders") } }
-lean_obj::lean_const! { pub c_l_lean_builtin_command_code_action "Lean.builtin_command_code_action" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.builtin_command_code_action")] pub c_l_lean_builtin_command_code_action "Lean.builtin_command_code_action" = {
     let v818_x_1 = c_l_lean_univ_out_params_closed_3();
     let v817_x_1 = 0u8;
     let v817_x_2 = c_l_lean_builtin_command_code_action_closed_0();
@@ -2773,7 +2802,7 @@ lean_obj::lean_const! { pub c_l_lean_builtin_command_code_action "Lean.builtin_c
     ctor(3, [v819_x_3.clone(), v819_x_2.clone(), v819_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_builtin_command_code_action_closed_0 "Lean.builtin_command_code_action._closed_0" = { s("builtin_command_code_action") } }
-lean_obj::lean_const! { pub c_l_lean_byelab "Lean.byElab" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.byElab")] pub c_l_lean_byelab "Lean.byElab" = {
     let v826_x_1 = c_l_lean_byelab_closed_6();
     let v823_x_1 = s("by_elab ");
     let v826_x_2 = ctor(5, [v823_x_1.clone()], 0).finish();
@@ -2786,7 +2815,7 @@ lean_obj::lean_const! { pub c_l_lean_byelab "Lean.byElab" = {
     ctor(3, [v827_x_3.clone(), v827_x_2.clone(), v827_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_byelab_closed_6 "Lean.byElab._closed_6" = { let v825_x_1 = s("doSeq"); let x_1 = f_l_lean_name_mkstr1(v825_x_1.clone()); ctor(0, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_calc "Lean.calc" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.calc")] pub c_l_lean_calc "Lean.calc" = {
     let v830_x_1 = c_l_lean_calcsteps();
     let v829_x_1 = c_l_lean_calc_closed_0();
     let v830_x_2 = ctor(5, [v829_x_1.clone()], 0).finish();
@@ -2799,7 +2828,7 @@ lean_obj::lean_const! { pub c_l_lean_calc "Lean.calc" = {
     ctor(3, [v831_x_3.clone(), v831_x_2.clone(), v831_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_calc_closed_0 "Lean.calc._closed_0" = { s("calc") } }
-lean_obj::lean_const! { pub c_l_lean_calcfirststep "Lean.calcFirstStep" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.calcFirstStep")] pub c_l_lean_calcfirststep "Lean.calcFirstStep" = {
     let v837_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v837_x_2 = c_l_lean_calcfirststep_closed_6();
     let v837_x_3 = c_l_lean_unbracketedexplicitbinders_closed_4();
@@ -2826,7 +2855,7 @@ lean_obj::lean_const! { c_l_lean_calcfirststep_closed_4 "Lean.calcFirstStep._clo
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_calcfirststep_closed_6 "Lean.calcFirstStep._closed_6" = { let x_1 = s(" := "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_calcstep "Lean.calcStep" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.calcStep")] pub c_l_lean_calcstep "Lean.calcStep" = {
     let v842_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v841_x_1 = c_l_lean_calcfirststep_closed_6();
     let v841_x_2 = c_l_lean_calcfirststep_closed_4();
@@ -2843,7 +2872,7 @@ lean_obj::lean_const! { pub c_l_lean_calcstep "Lean.calcStep" = {
     ctor(9, [v844_x_3.clone(), v844_x_2.clone(), v844_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_calcstep_closed_0 "Lean.calcStep._closed_0" = { s("calcStep") } }
-lean_obj::lean_const! { pub c_l_lean_calcsteps "Lean.calcSteps" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.calcSteps")] pub c_l_lean_calcsteps "Lean.calcSteps" = {
     let v847_x_1 = c_l_lean_calcstep();
     let v857_x_1 = s("linebreak");
     let v858_x_1 = f_l_lean_name_mkstr1(v857_x_1.clone());
@@ -2873,7 +2902,7 @@ lean_obj::lean_const! { pub c_l_lean_calcsteps "Lean.calcSteps" = {
 } }
 lean_obj::lean_const! { c_l_lean_calcsteps_closed_0 "Lean.calcSteps._closed_0" = { s("calcSteps") } }
 lean_obj::lean_const! { c_l_lean_calcsteps_closed_4 "Lean.calcSteps._closed_4" = { let v853_x_1 = s("ppLine"); let x_1 = f_l_lean_name_mkstr1(v853_x_1.clone()); ctor(0, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_calctactic "Lean.calcTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.calcTactic")] pub c_l_lean_calctactic "Lean.calcTactic" = {
     let v862_x_1 = c_l_lean_calctactic_closed_3();
     let v862_x_2 = nat(1022);
     let v860_x_1 = s("calcTactic");
@@ -2889,7 +2918,7 @@ lean_obj::lean_const! { c_l_lean_calctactic_closed_3 "Lean.calcTactic._closed_3"
     let x_3 = c_l_lean_unbracketedexplicitbinders_closed_4();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_cdot "Lean.cdot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.cdot")] pub c_l_lean_cdot "Lean.cdot" = {
     let v866_x_1 = s("tacticSeqIndentGt");
     let v867_x_1 = f_l_lean_name_mkstr1(v866_x_1.clone());
     let v868_x_1 = ctor(0, [v867_x_1.clone()], 0).finish();
@@ -2902,7 +2931,7 @@ lean_obj::lean_const! { pub c_l_lean_cdot "Lean.cdot" = {
     let v869_x_3 = f_l_lean_name_mkstr2(v864_x_2.clone(), v864_x_1.clone());
     ctor(3, [v869_x_3.clone(), v869_x_2.clone(), v869_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_cdottk "Lean.cdotTk" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.cdotTk")] pub c_l_lean_cdottk "Lean.cdotTk" = {
     let v873_x_1 = 0u8;
     let v873_x_2 = s(". ");
     let v873_x_3 = s("· ");
@@ -2914,7 +2943,7 @@ lean_obj::lean_const! { pub c_l_lean_cdottk "Lean.cdotTk" = {
     ctor(9, [v874_x_3.clone(), v874_x_2.clone(), v874_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_cdottk_closed_0 "Lean.cdotTk._closed_0" = { s("cdotTk") } }
-lean_obj::lean_const! { pub c_l_lean_command_code_action "Lean.command_code_action" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.command_code_action")] pub c_l_lean_command_code_action "Lean.command_code_action" = {
     let v877_x_1 = c_l_lean_univ_out_params_closed_3();
     let v876_x_1 = 0u8;
     let v876_x_2 = c_l_lean_command_code_action_closed_0();
@@ -2940,7 +2969,7 @@ lean_obj::lean_const! { c_l_lean_command_unif_hint_where_x7c_x2d_u22a2_00_closed
     let x_1 = s("group");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_lean_convcalc "Lean.convCalc_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.convCalc_")] pub c_l_lean_convcalc "Lean.convCalc_" = {
     let v887_x_1 = c_l_lean_calctactic_closed_3();
     let v887_x_2 = nat(1022);
     let v886_x_1 = s("convCalc_");
@@ -2948,8 +2977,8 @@ lean_obj::lean_const! { pub c_l_lean_convcalc "Lean.convCalc_" = {
     let v887_x_3 = f_l_lean_name_mkstr2(v886_x_2.clone(), v886_x_1.clone());
     ctor(3, [v887_x_3.clone(), v887_x_2.clone(), v887_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_defaultmaxrecdepth "Lean.defaultMaxRecDepth" = { nat(512) } }
-lean_obj::lean_const! { pub c_l_lean_deprecated "Lean.deprecated" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.defaultMaxRecDepth")] pub c_l_lean_defaultmaxrecdepth "Lean.defaultMaxRecDepth" = { nat(512) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated")] pub c_l_lean_deprecated "Lean.deprecated" = {
     let v905_x_1 = c_l_lean_deprecated_closed_18();
     let v897_x_1 = c_l_lean_deprecatedtypechanged();
     let v897_x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
@@ -2973,7 +3002,7 @@ lean_obj::lean_const! { pub c_l_lean_deprecated "Lean.deprecated" = {
     let v907_x_3 = f_l_lean_name_mkstr2(v896_x_2.clone(), v896_x_1.clone());
     ctor(3, [v907_x_3.clone(), v907_x_2.clone(), v907_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_deprecated_arg "Lean.deprecated_arg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated_arg")] pub c_l_lean_deprecated_arg "Lean.deprecated_arg" = {
     let v894_x_1 = c_l_lean_deprecated_closed_18();
     let v893_x_1 = c_l_lean_deprecated_closed_8();
     let v892_x_1 = c_l_lean_deprecated_closed_4();
@@ -3039,7 +3068,7 @@ lean_obj::lean_const! { c_l_lean_deprecated_closed_8 "Lean.deprecated._closed_8"
     let x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_deprecatedtypechanged "Lean.deprecatedTypeChanged" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecatedTypeChanged")] pub c_l_lean_deprecatedtypechanged "Lean.deprecatedTypeChanged" = {
     let v921_x_1 = c_l_prec_x28_x29_closed_7();
     let v920_x_1 = c_l_lean_deprecatedtypechanged_closed_20();
     let v917_x_1 = c_l_termiflet_closed_7();
@@ -3087,7 +3116,7 @@ lean_obj::lean_const! { c_l_lean_deprecatedtypechanged_closed_20 "Lean.deprecate
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
 lean_obj::lean_const! { c_l_lean_deprecatedtypechanged_closed_3 "Lean.deprecatedTypeChanged._closed_3" = { let x_1 = s("group"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_explicitbinders "Lean.explicitBinders" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.explicitBinders")] pub c_l_lean_explicitbinders "Lean.explicitBinders" = {
     let v936_x_1 = c_l_lean_unbracketedexplicitbinders();
     let v934_x_1 = c_l_lean_bracketedexplicitbinders();
     let v934_x_2 = c_l_lean_unbracketedexplicitbinders_closed_9();
@@ -3105,9 +3134,9 @@ lean_obj::lean_const! { pub c_l_lean_explicitbinders "Lean.explicitBinders" = {
     ctor(9, [v937_x_3.clone(), v937_x_2.clone(), v937_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_explicitbinders_closed_0 "Lean.explicitBinders._closed_0" = { s("explicitBinders") } }
-lean_obj::lean_const! { pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
-lean_obj::lean_const! { pub c_l_lean_grind_commring_hugefuel "Lean.Grind.CommRing.hugeFuel" = { nat(1000000) } }
-lean_obj::lean_const! { pub c_l_lean_grind_commsemiring_mul_zero_autoparam "Lean.Grind.CommSemiring.mul_zero._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.AC.hugeFuel")] pub c_l_lean_grind_ac_hugefuel "Lean.Grind.AC.hugeFuel" = { nat(1000000) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommRing.hugeFuel")] pub c_l_lean_grind_commring_hugefuel "Lean.Grind.CommRing.hugeFuel" = { nat(1000000) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.mul_zero._autoParam")] pub c_l_lean_grind_commsemiring_mul_zero_autoparam "Lean.Grind.CommSemiring.mul_zero._autoParam" = {
     let v941_x_1 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_14();
     let v956_x_1 = c_l_lean_grind_commsemiring_one_mul_autoparam_closed_51();
     let v950_x_1 = boxed(0);
@@ -3158,7 +3187,7 @@ lean_obj::lean_const! { pub c_l_lean_grind_commsemiring_mul_zero_autoparam "Lean
     ctor(1, [v948_x_3.clone(), v948_x_2.clone(), v948_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_grind_commsemiring_mul_zero_autoparam_closed_0 "Lean.Grind.CommSemiring.mul_zero._autoParam._closed_0" = { s("zero_mul") } }
-lean_obj::lean_const! { pub c_l_lean_grind_commsemiring_one_mul_autoparam "Lean.Grind.CommSemiring.one_mul._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.one_mul._autoParam")] pub c_l_lean_grind_commsemiring_one_mul_autoparam "Lean.Grind.CommSemiring.one_mul._autoParam" = {
     let v991_x_1 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_14();
     let v988_x_1 = c_l_lean_grind_commsemiring_one_mul_autoparam_closed_51();
     let v980_x_1 = boxed(0);
@@ -3325,7 +3354,7 @@ lean_obj::lean_const! { c_l_lean_grind_commsemiring_one_mul_autoparam_closed_8 "
     let x_2 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_5();
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_lean_grind_commsemiring_right_distrib_autoparam "Lean.Grind.CommSemiring.right_distrib._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.right_distrib._autoParam")] pub c_l_lean_grind_commsemiring_right_distrib_autoparam "Lean.Grind.CommSemiring.right_distrib._autoParam" = {
     let v1035_x_1 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_14();
     let v1031_x_1 = c_l_lean_grind_commsemiring_one_mul_autoparam_closed_51();
     let v1028_x_1 = c_l_lean_grind_commsemiring_right_distrib_autoparam_closed_32();
@@ -3445,7 +3474,7 @@ lean_obj::lean_const! { c_l_lean_grind_commsemiring_right_distrib_autoparam_clos
     let x_4 = boxed(2);
     ctor(3, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_grind_grindlintcheck "Lean.Grind.grindLintCheck" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintCheck")] pub c_l_lean_grind_grindlintcheck "Lean.Grind.grindLintCheck" = {
     let v1069_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
     let v1059_x_1 = 0u8;
     let v1059_x_2 = s("module");
@@ -3517,7 +3546,7 @@ lean_obj::lean_const! { c_l_lean_grind_grindlintcheck_closed_35 "Lean.Grind.grin
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_grind_grindlintcheck_closed_5 "Lean.Grind.grindLintCheck._closed_5" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_grind_grindlintinspect "Lean.Grind.grindLintInspect" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintInspect")] pub c_l_lean_grind_grindlintinspect "Lean.Grind.grindLintInspect" = {
     let v1084_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
     let v1083_x_1 = c_l_lean_grind_grindlintcheck_closed_18();
     let v1081_x_1 = 0u8;
@@ -3537,7 +3566,7 @@ lean_obj::lean_const! { pub c_l_lean_grind_grindlintinspect "Lean.Grind.grindLin
     let v1085_x_3 = f_l_lean_name_mkstr3(v1079_x_3.clone(), v1079_x_2.clone(), v1079_x_1.clone());
     ctor(3, [v1085_x_3.clone(), v1085_x_2.clone(), v1085_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_grind_grindlintmute "Lean.Grind.grindLintMute" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintMute")] pub c_l_lean_grind_grindlintmute "Lean.Grind.grindLintMute" = {
     let v1091_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
     let v1089_x_1 = 0u8;
     let v1089_x_2 = s("mute");
@@ -3554,7 +3583,7 @@ lean_obj::lean_const! { pub c_l_lean_grind_grindlintmute "Lean.Grind.grindLintMu
     let v1092_x_3 = f_l_lean_name_mkstr3(v1087_x_3.clone(), v1087_x_2.clone(), v1087_x_1.clone());
     ctor(3, [v1092_x_3.clone(), v1092_x_2.clone(), v1092_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_grind_grindlintskip "Lean.Grind.grindLintSkip" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.grindLintSkip")] pub c_l_lean_grind_grindlintskip "Lean.Grind.grindLintSkip" = {
     let v1095_x_1 = c_l_lean_grind_grindlintcheck_closed_35();
     let v1101_x_1 = 0u8;
     let v1101_x_2 = s("suffix");
@@ -3581,7 +3610,7 @@ lean_obj::lean_const! { pub c_l_lean_grind_grindlintskip "Lean.Grind.grindLintSk
     let v1096_x_3 = f_l_lean_name_mkstr3(v1094_x_3.clone(), v1094_x_2.clone(), v1094_x_1.clone());
     ctor(3, [v1096_x_3.clone(), v1096_x_2.clone(), v1096_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_grind_instcommringint "Lean.Grind.instCommRingInt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.instCommRingInt")] pub c_l_lean_grind_instcommringint "Lean.Grind.instCommRingInt" = {
     let v1116_x_1 = c_l_lean_grind_instcommringint_closed_2();
     let v1109_x_1 = obj(p_l_instsmulofmul_redarg_lam_0_1(v1116_x_1.clone()));
     let v1109_x_2 = obj(p_l_instintcastint_lam_0_boxed_0());
@@ -3599,12 +3628,12 @@ lean_obj::lean_const! { pub c_l_lean_grind_instcommringint "Lean.Grind.instCommR
     ctor(0, [v1109_x_5.clone(), v1109_x_4.clone(), v1109_x_3.clone(), v1109_x_2.clone(), v1109_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_grind_instcommringint_closed_2 "Lean.Grind.instCommRingInt._closed_2" = { obj(p_l_int_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_grind_ring_intcast_neg_autoparam "Lean.Grind.Ring.intCast_neg._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-lean_obj::lean_const! { pub c_l_lean_grind_ring_intcast_ofnat_autoparam "Lean.Grind.Ring.intCast_ofNat._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-lean_obj::lean_const! { pub c_l_lean_grind_ring_zsmul_natcast_eq_nsmul_autoparam "Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-lean_obj::lean_const! { pub c_l_lean_grind_semiring_nsmul_eq_natcast_mul_autoparam "Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-lean_obj::lean_const! { pub c_l_lean_grind_semiring_ofnat_eq_natcast_autoparam "Lean.Grind.Semiring.ofNat_eq_natCast._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-lean_obj::lean_const! { pub c_l_lean_grind_semiring_ofnat_succ_autoparam "Lean.Grind.Semiring.ofNat_succ._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.intCast_neg._autoParam")] pub c_l_lean_grind_ring_intcast_neg_autoparam "Lean.Grind.Ring.intCast_neg._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.intCast_ofNat._autoParam")] pub c_l_lean_grind_ring_intcast_ofnat_autoparam "Lean.Grind.Ring.intCast_ofNat._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam")] pub c_l_lean_grind_ring_zsmul_natcast_eq_nsmul_autoparam "Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam")] pub c_l_lean_grind_semiring_nsmul_eq_natcast_mul_autoparam "Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.ofNat_eq_natCast._autoParam")] pub c_l_lean_grind_semiring_ofnat_eq_natcast_autoparam "Lean.Grind.Semiring.ofNat_eq_natCast._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.ofNat_succ._autoParam")] pub c_l_lean_grind_semiring_ofnat_succ_autoparam "Lean.Grind.Semiring.ofNat_succ._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
 lean_obj::lean_const! { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_0 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_1 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_10 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_10" = { s("intros") } }
@@ -3676,7 +3705,7 @@ lean_obj::lean_const! { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_7 "L
     f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
 } }
 lean_obj::lean_const! { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_9 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgscmd "Lean.guardMsgsCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsCmd")] pub c_l_lean_guardmsgscmd "Lean.guardMsgsCmd" = {
     let v1151_x_1 = c_l_lean_guardmsgscmd_closed_21();
     let v1147_x_1 = c_l_lean_guardmsgscmd_closed_17();
     let v1144_x_1 = c_l_lean_guardmsgscmd_closed_13();
@@ -3721,7 +3750,7 @@ lean_obj::lean_const! { c_l_lean_guardmsgscmd_closed_21 "Lean.guardMsgsCmd._clos
     let x_2 = f_l_lean_name_mkstr1(v1150_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsfilter "Lean.guardMsgsFilter" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilter")] pub c_l_lean_guardmsgsfilter "Lean.guardMsgsFilter" = {
     let v1162_x_1 = c_l_lean_guardmsgsfilterseverity();
     let v1161_x_1 = c_l_lean_guardmsgsfilteraction();
     let v1161_x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
@@ -3735,7 +3764,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgsfilter "Lean.guardMsgsFilter" = {
     ctor(9, [v1163_x_3.clone(), v1163_x_2.clone(), v1163_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgsfilter_closed_0 "Lean.guardMsgsFilter._closed_0" = { s("guardMsgsFilter") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsfilteraction "Lean.guardMsgsFilterAction" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilterAction")] pub c_l_lean_guardmsgsfilteraction "Lean.guardMsgsFilterAction" = {
     let v1167_x_1 = 0u8;
     let v1167_x_2 = c_l_lean_guardmsgsfilteraction_closed_11();
     let v1168_x_1 = ctor(6, [v1167_x_2.clone()], 1).u8(0, v1167_x_1).finish();
@@ -3775,7 +3804,7 @@ lean_obj::lean_const! { c_l_lean_guardmsgsfilteraction_closed_11 "Lean.guardMsgs
 lean_obj::lean_const! { c_l_lean_guardmsgsfilteraction_closed_2 "Lean.guardMsgsFilterAction._closed_2" = { s("check") } }
 lean_obj::lean_const! { c_l_lean_guardmsgsfilteraction_closed_3 "Lean.guardMsgsFilterAction._closed_3" = { s("token") } }
 lean_obj::lean_const! { c_l_lean_guardmsgsfilteraction_closed_7 "Lean.guardMsgsFilterAction._closed_7" = { s("drop") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsfilterseverity "Lean.guardMsgsFilterSeverity" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsFilterSeverity")] pub c_l_lean_guardmsgsfilterseverity "Lean.guardMsgsFilterSeverity" = {
     let v1185_x_1 = 0u8;
     let v1185_x_2 = c_l_lean_guardmsgsfilterseverity_closed_18();
     let v1186_x_1 = ctor(6, [v1185_x_2.clone()], 1).u8(0, v1185_x_1).finish();
@@ -3836,7 +3865,7 @@ lean_obj::lean_const! { c_l_lean_guardmsgsfilterseverity_closed_14 "Lean.guardMs
 lean_obj::lean_const! { c_l_lean_guardmsgsfilterseverity_closed_18 "Lean.guardMsgsFilterSeverity._closed_18" = { s("all") } }
 lean_obj::lean_const! { c_l_lean_guardmsgsfilterseverity_closed_2 "Lean.guardMsgsFilterSeverity._closed_2" = { s("trace") } }
 lean_obj::lean_const! { c_l_lean_guardmsgsfilterseverity_closed_6 "Lean.guardMsgsFilterSeverity._closed_6" = { s("info") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsordering "Lean.guardMsgsOrdering" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsOrdering")] pub c_l_lean_guardmsgsordering "Lean.guardMsgsOrdering" = {
     let v1202_x_1 = c_l_lean_guardmsgsorderingarg();
     let v1201_x_1 = c_l_termiflet_closed_7();
     let v1200_x_1 = 0u8;
@@ -3853,7 +3882,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgsordering "Lean.guardMsgsOrdering" 
     ctor(9, [v1203_x_3.clone(), v1203_x_2.clone(), v1203_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgsordering_closed_0 "Lean.guardMsgsOrdering._closed_0" = { s("guardMsgsOrdering") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsorderingarg "Lean.guardMsgsOrderingArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsOrderingArg")] pub c_l_lean_guardmsgsorderingarg "Lean.guardMsgsOrderingArg" = {
     let v1206_x_1 = 0u8;
     let v1206_x_2 = c_l_lean_guardmsgsorderingarg_closed_2();
     let v1207_x_1 = ctor(6, [v1206_x_2.clone()], 1).u8(0, v1206_x_1).finish();
@@ -3873,7 +3902,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgsorderingarg "Lean.guardMsgsOrderin
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgsorderingarg_closed_0 "Lean.guardMsgsOrderingArg._closed_0" = { s("guardMsgsOrderingArg") } }
 lean_obj::lean_const! { c_l_lean_guardmsgsorderingarg_closed_2 "Lean.guardMsgsOrderingArg._closed_2" = { s("sorted") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgspositions "Lean.guardMsgsPositions" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsPositions")] pub c_l_lean_guardmsgspositions "Lean.guardMsgsPositions" = {
     let v1214_x_1 = c_l_lean_guardmsgspositionsarg();
     let v1213_x_1 = c_l_termiflet_closed_7();
     let v1212_x_1 = 0u8;
@@ -3890,7 +3919,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgspositions "Lean.guardMsgsPositions
     ctor(9, [v1215_x_3.clone(), v1215_x_2.clone(), v1215_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgspositions_closed_0 "Lean.guardMsgsPositions._closed_0" = { s("guardMsgsPositions") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgspositionsarg "Lean.guardMsgsPositionsArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsPositionsArg")] pub c_l_lean_guardmsgspositionsarg "Lean.guardMsgsPositionsArg" = {
     let v1222_x_1 = c_l_lean_guardmsgspositionsarg_closed_8();
     let v1216_x_1 = c_l_lean_guardmsgspositionsarg_closed_0();
     let v1216_x_2 = c_l_lean_parser_syntax_addprec_closed_0();
@@ -3918,7 +3947,7 @@ lean_obj::lean_const! { c_l_lean_guardmsgspositionsarg_closed_8 "Lean.guardMsgsP
     let x_3 = c_l_aux_init_notation_macrorules_stx_x3c_x7c_x3e_1_closed_4();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsspec "Lean.guardMsgsSpec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSpec")] pub c_l_lean_guardmsgsspec "Lean.guardMsgsSpec" = {
     let v1229_x_1 = c_l_prec_x28_x29_closed_7();
     let v1227_x_1 = 0u8;
     let v1226_x_1 = s(", ");
@@ -3939,7 +3968,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgsspec "Lean.guardMsgsSpec" = {
     ctor(9, [v1230_x_3.clone(), v1230_x_2.clone(), v1230_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgsspec_closed_0 "Lean.guardMsgsSpec._closed_0" = { s("guardMsgsSpec") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgsspecelt "Lean.guardMsgsSpecElt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSpecElt")] pub c_l_lean_guardmsgsspecelt "Lean.guardMsgsSpecElt" = {
     let v1232_x_1 = c_l_lean_guardmsgssubstring();
     let v1232_x_2 = c_l_lean_guardmsgspositions();
     let v1232_x_3 = c_l_aux_init_notation_macrorules_stx_x3c_x7c_x3e_1_closed_4();
@@ -3960,7 +3989,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgsspecelt "Lean.guardMsgsSpecElt" = 
     ctor(9, [v1236_x_3.clone(), v1236_x_2.clone(), v1236_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgsspecelt_closed_0 "Lean.guardMsgsSpecElt._closed_0" = { s("guardMsgsSpecElt") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgssubstring "Lean.guardMsgsSubstring" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsSubstring")] pub c_l_lean_guardmsgssubstring "Lean.guardMsgsSubstring" = {
     let v1241_x_1 = c_l_lean_guardmsgspositionsarg_closed_8();
     let v1240_x_1 = c_l_termiflet_closed_7();
     let v1239_x_1 = 0u8;
@@ -3977,7 +4006,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgssubstring "Lean.guardMsgsSubstring
     ctor(9, [v1242_x_3.clone(), v1242_x_2.clone(), v1242_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgssubstring_closed_0 "Lean.guardMsgsSubstring._closed_0" = { s("guardMsgsSubstring") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgswhitespace "Lean.guardMsgsWhitespace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsWhitespace")] pub c_l_lean_guardmsgswhitespace "Lean.guardMsgsWhitespace" = {
     let v1247_x_1 = c_l_lean_guardmsgswhitespacearg();
     let v1246_x_1 = c_l_termiflet_closed_7();
     let v1245_x_1 = 0u8;
@@ -3994,7 +4023,7 @@ lean_obj::lean_const! { pub c_l_lean_guardmsgswhitespace "Lean.guardMsgsWhitespa
     ctor(9, [v1248_x_3.clone(), v1248_x_2.clone(), v1248_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgswhitespace_closed_0 "Lean.guardMsgsWhitespace._closed_0" = { s("guardMsgsWhitespace") } }
-lean_obj::lean_const! { pub c_l_lean_guardmsgswhitespacearg "Lean.guardMsgsWhitespaceArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardMsgsWhitespaceArg")] pub c_l_lean_guardmsgswhitespacearg "Lean.guardMsgsWhitespaceArg" = {
     let v1251_x_1 = 0u8;
     let v1251_x_2 = c_l_lean_guardmsgswhitespacearg_closed_10();
     let v1252_x_1 = ctor(6, [v1251_x_2.clone()], 1).u8(0, v1251_x_1).finish();
@@ -4036,7 +4065,7 @@ lean_obj::lean_const! { c_l_lean_guardmsgswhitespacearg_closed_5 "Lean.guardMsgs
     ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_guardmsgswhitespacearg_closed_6 "Lean.guardMsgsWhitespaceArg._closed_6" = { s("normalized") } }
-lean_obj::lean_const! { pub c_l_lean_guardpaniccmd "Lean.guardPanicCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.guardPanicCmd")] pub c_l_lean_guardpaniccmd "Lean.guardPanicCmd" = {
     let v1267_x_1 = c_l_lean_guardmsgscmd_closed_21();
     let v1266_x_1 = c_l_lean_guardmsgscmd_closed_17();
     let v1265_x_1 = c_l_lean_guardmsgscmd_closed_13();
@@ -4055,16 +4084,18 @@ lean_obj::lean_const! { pub c_l_lean_guardpaniccmd "Lean.guardPanicCmd" = {
     ctor(3, [v1268_x_3.clone(), v1268_x_2.clone(), v1268_x_1.clone()], 0).finish()
 } }
 /// `Lean.idBeginEscape`
+#[lean_obj::lean_export("Lean.idBeginEscape")]
 pub fn c_l_lean_idbeginescape() -> u32 {
     171u32
 }
 
 /// `Lean.idEndEscape`
+#[lean_obj::lean_export("Lean.idEndEscape")]
 pub fn c_l_lean_idendescape() -> u32 {
     187u32
 }
 
-lean_obj::lean_const! { pub c_l_lean_includestr "Lean.includeStr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.includeStr")] pub c_l_lean_includestr "Lean.includeStr" = {
     let v1273_x_1 = c_l_termdepifthenelse_closed_14();
     let v1272_x_1 = s("include_str ");
     let v1273_x_2 = ctor(5, [v1272_x_1.clone()], 0).finish();
@@ -4076,7 +4107,7 @@ lean_obj::lean_const! { pub c_l_lean_includestr "Lean.includeStr" = {
     let v1274_x_3 = f_l_lean_name_mkstr2(v1270_x_2.clone(), v1270_x_1.clone());
     ctor(3, [v1274_x_3.clone(), v1274_x_2.clone(), v1274_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_infotreescmd "Lean.infoTreesCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.infoTreesCmd")] pub c_l_lean_infotreescmd "Lean.infoTreesCmd" = {
     let v1281_x_1 = c_l_lean_guardmsgscmd_closed_21();
     let v1280_x_1 = c_l_lean_guardmsgscmd_closed_17();
     let v1279_x_1 = c_l_lean_guardmsgscmd_closed_13();
@@ -4094,28 +4125,28 @@ lean_obj::lean_const! { pub c_l_lean_infotreescmd "Lean.infoTreesCmd" = {
     let v1282_x_3 = f_l_lean_name_mkstr2(v1276_x_2.clone(), v1276_x_1.clone());
     ctor(3, [v1282_x_3.clone(), v1282_x_2.clone(), v1282_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_instappendname "Lean.instAppendName" = { obj(p_l_lean_name_append_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instcoesyntaxnodekindsyntaxnodekinds "Lean.instCoeSyntaxNodeKindSyntaxNodeKinds" = { obj(p_l_lean_instcoesyntaxnodekindsyntaxnodekinds_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instcoesyntaxtsyntaxconssyntaxnodekindmkstr1nil "Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instAppendName")] pub c_l_lean_instappendname "Lean.instAppendName" = { obj(p_l_lean_name_append_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxNodeKindSyntaxNodeKinds")] pub c_l_lean_instcoesyntaxnodekindsyntaxnodekinds "Lean.instCoeSyntaxNodeKindSyntaxNodeKinds" = { obj(p_l_lean_instcoesyntaxnodekindsyntaxnodekinds_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil")] pub c_l_lean_instcoesyntaxtsyntaxconssyntaxnodekindmkstr1nil "Lean.instCoeSyntaxTSyntaxConsSyntaxNodeKindMkStr1Nil" = {
     obj(p_l_lean_instcoeouttsyntaxsyntax_redarg_lam_0_boxed_0())
 } }
-lean_obj::lean_const! { pub c_l_lean_insthashablename "Lean.instHashableName" = { obj(p_l_lean_name_hash_override_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instinhabitedmacroscopesview "Lean.instInhabitedMacroScopesView" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableName")] pub c_l_lean_insthashablename "Lean.instHashableName" = { obj(p_l_lean_name_hash_override_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMacroScopesView")] pub c_l_lean_instinhabitedmacroscopesview "Lean.instInhabitedMacroScopesView" = {
     let v1287_x_1 = boxed(0);
     let v1287_x_2 = boxed(0);
     ctor(0, [v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_2.clone(), v1287_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_instinhabitedparserdescr "Lean.instInhabitedParserDescr" = { let v1288_x_1 = c_l_instinhabitedraw_1_closed_0(); ctor(5, [v1288_x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_instinhabitedsourceinfo "Lean.instInhabitedSourceInfo" = { boxed(2) } }
-lean_obj::lean_const! { pub c_l_lean_instquoteboolmkstr1 "Lean.instQuoteBoolMkStr1" = { obj(p_l_lean_instquoteboolmkstr1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instquotecharcharlitkind "Lean.instQuoteCharCharLitKind" = { obj(p_l_lean_instquotecharcharlitkind_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instquotenamemkstr1 "Lean.instQuoteNameMkStr1" = { obj(p_l_lean_instquotenamemkstr1_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instquotenatnumlitkind "Lean.instQuoteNatNumLitKind" = { obj(p_l_lean_instquotenatnumlitkind_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instquoterawmkstr1 "Lean.instQuoteRawMkStr1" = { obj(p_l_lean_instquoterawmkstr1_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instquotestringstrlitkind "Lean.instQuoteStringStrLitKind" = { obj(p_l_lean_instquotestringstrlitkind_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_instquotetermmkstr1 "Lean.instQuoteTermMkStr1" = { obj(p_l_id_boxed_1(boxed(0))) } }
-lean_obj::lean_const! { pub c_l_lean_macro_instinhabitedmethods "Lean.Macro.instInhabitedMethods" = { c_l_lean_macro_instinhabitedmethods_default() } }
-lean_obj::lean_const! { pub c_l_lean_macro_instinhabitedmethods_default "Lean.Macro.instInhabitedMethods.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedParserDescr")] pub c_l_lean_instinhabitedparserdescr "Lean.instInhabitedParserDescr" = { let v1288_x_1 = c_l_instinhabitedraw_1_closed_0(); ctor(5, [v1288_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedSourceInfo")] pub c_l_lean_instinhabitedsourceinfo "Lean.instInhabitedSourceInfo" = { boxed(2) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteBoolMkStr1")] pub c_l_lean_instquoteboolmkstr1 "Lean.instQuoteBoolMkStr1" = { obj(p_l_lean_instquoteboolmkstr1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteCharCharLitKind")] pub c_l_lean_instquotecharcharlitkind "Lean.instQuoteCharCharLitKind" = { obj(p_l_lean_instquotecharcharlitkind_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteNameMkStr1")] pub c_l_lean_instquotenamemkstr1 "Lean.instQuoteNameMkStr1" = { obj(p_l_lean_instquotenamemkstr1_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteNatNumLitKind")] pub c_l_lean_instquotenatnumlitkind "Lean.instQuoteNatNumLitKind" = { obj(p_l_lean_instquotenatnumlitkind_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteRawMkStr1")] pub c_l_lean_instquoterawmkstr1 "Lean.instQuoteRawMkStr1" = { obj(p_l_lean_instquoterawmkstr1_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteStringStrLitKind")] pub c_l_lean_instquotestringstrlitkind "Lean.instQuoteStringStrLitKind" = { obj(p_l_lean_instquotestringstrlitkind_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instQuoteTermMkStr1")] pub c_l_lean_instquotetermmkstr1 "Lean.instQuoteTermMkStr1" = { obj(p_l_id_boxed_1(boxed(0))) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods")] pub c_l_lean_macro_instinhabitedmethods "Lean.Macro.instInhabitedMethods" = { c_l_lean_macro_instinhabitedmethods_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethods.default")] pub c_l_lean_macro_instinhabitedmethods_default "Lean.Macro.instInhabitedMethods.default" = {
     let v1301_x_1 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_4_boxed_0());
     let v1301_x_2 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_3_boxed_0());
     let v1301_x_3 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_2_boxed_0());
@@ -4123,15 +4154,15 @@ lean_obj::lean_const! { pub c_l_lean_macro_instinhabitedmethods_default "Lean.Ma
     let v1301_x_5 = obj(p_l_lean_macro_instinhabitedmethods_default_lam_0_boxed_0());
     ctor(0, [v1301_x_5.clone(), v1301_x_4.clone(), v1301_x_3.clone(), v1301_x_2.clone(), v1301_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_macro_instinhabitedmethodsref "Lean.Macro.instInhabitedMethodsRef" = { c_l_lean_macro_instinhabitedmethods_default() } }
-lean_obj::lean_const! { pub c_l_lean_macro_instmonadquotationmacrom "Lean.Macro.instMonadQuotationMacroM" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instInhabitedMethodsRef")] pub c_l_lean_macro_instinhabitedmethodsref "Lean.Macro.instInhabitedMethodsRef" = { c_l_lean_macro_instinhabitedmethods_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadQuotationMacroM")] pub c_l_lean_macro_instmonadquotationmacrom "Lean.Macro.instMonadQuotationMacroM" = {
     let v1305_x_1 = obj(p_l_lean_macro_withfreshmacroscope_boxed_0());
     let v1305_x_2 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_1_boxed_0());
     let v1305_x_3 = obj(p_l_lean_macro_instmonadquotationmacrom_lam_0_boxed_0());
     let v1305_x_4 = c_l_lean_macro_instmonadrefmacrom();
     ctor(0, [v1305_x_4.clone(), v1305_x_3.clone(), v1305_x_2.clone(), v1305_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMonadRefMacroM" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.instMonadRefMacroM")] pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMonadRefMacroM" = {
     let v1310_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_1_boxed_0());
     let v1309_x_1 = obj(p_l_lean_macro_instmonadrefmacrom_lam_0_boxed_0());
     let v1308_x_1 = c_l_estatem_instmonad_redarg_closed_9();
@@ -4140,10 +4171,10 @@ lean_obj::lean_const! { pub c_l_lean_macro_instmonadrefmacrom "Lean.Macro.instMo
     let v1310_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v1309_x_3.clone(), boxed(0), boxed(0), v1309_x_2.clone(), v1309_x_1.clone()));
     ctor(0, [v1310_x_2.clone(), v1310_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_macro_methodsrefpointed "Lean.Macro.MethodsRefPointed" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_meta_instcoelistnatoccurrences "Lean.Meta.instCoeListNatOccurrences" = { obj(p_l_lean_meta_instcoelistnatoccurrences_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_meta_simp_defaultmaxsteps "Lean.Meta.Simp.defaultMaxSteps" = { nat(100000) } }
-lean_obj::lean_const! { pub c_l_lean_modcast "Lean.modCast" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Macro.MethodsRefPointed")] pub c_l_lean_macro_methodsrefpointed "Lean.Macro.MethodsRefPointed" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instCoeListNatOccurrences")] pub c_l_lean_meta_instcoelistnatoccurrences "Lean.Meta.instCoeListNatOccurrences" = { obj(p_l_lean_meta_instcoelistnatoccurrences_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Simp.defaultMaxSteps")] pub c_l_lean_meta_simp_defaultmaxsteps "Lean.Meta.Simp.defaultMaxSteps" = { nat(100000) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.modCast")] pub c_l_lean_modcast "Lean.modCast" = {
     let v1316_x_1 = c_l_termdepifthenelse_closed_14();
     let v1315_x_1 = s("mod_cast ");
     let v1316_x_2 = ctor(5, [v1315_x_1.clone()], 0).finish();
@@ -4155,11 +4186,11 @@ lean_obj::lean_const! { pub c_l_lean_modcast "Lean.modCast" = {
     let v1317_x_3 = f_l_lean_name_mkstr2(v1313_x_2.clone(), v1313_x_1.clone());
     ctor(3, [v1317_x_3.clone(), v1317_x_2.clone(), v1317_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_name_anonymous_override "Lean.Name.anonymous._override" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_name_instbeq "Lean.Name.instBEq" = { obj(p_l_lean_name_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_name_instrepr "Lean.Name.instRepr" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_name_insttostring "Lean.Name.instToString" = { obj(p_l_lean_name_insttostring_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_constraint_impossible "Lean.Omega.Constraint.impossible" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.anonymous._override")] pub c_l_lean_name_anonymous_override "Lean.Name.anonymous._override" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instBEq")] pub c_l_lean_name_instbeq "Lean.Name.instBEq" = { obj(p_l_lean_name_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instRepr")] pub c_l_lean_name_instrepr "Lean.Name.instRepr" = { obj(p_l_lean_name_reprprec_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instToString")] pub c_l_lean_name_insttostring "Lean.Name.instToString" = { obj(p_l_lean_name_insttostring_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.impossible")] pub c_l_lean_omega_constraint_impossible "Lean.Omega.Constraint.impossible" = {
     let v5445_x_1 = nat(0);
     let v1323_x_1 = f_lean_nat_to_int(v5445_x_1.clone());
     let v1324_x_1 = ctor(1, [v1323_x_1.clone()], 0).finish();
@@ -4168,29 +4199,29 @@ lean_obj::lean_const! { pub c_l_lean_omega_constraint_impossible "Lean.Omega.Con
     let v1324_x_2 = ctor(1, [v1322_x_1.clone()], 0).finish();
     ctor(0, [v1324_x_2.clone(), v1324_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_omega_constraint_insttostring "Lean.Omega.Constraint.instToString" = { obj(p_l_lean_omega_constraint_insttostring_private_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_constraint_trivial "Lean.Omega.Constraint.trivial" = { let v1326_x_1 = boxed(0); ctor(0, [v1326_x_1.clone(), v1326_x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_omega_intlist_instadd "Lean.Omega.IntList.instAdd" = { obj(p_l_lean_omega_intlist_add_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_intlist_insthmulint "Lean.Omega.IntList.instHMulInt" = { obj(p_l_lean_omega_intlist_insthmulint_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_intlist_instmul "Lean.Omega.IntList.instMul" = { obj(p_l_lean_omega_intlist_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_intlist_instneg "Lean.Omega.IntList.instNeg" = { obj(p_l_lean_omega_intlist_neg_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_intlist_instsub "Lean.Omega.IntList.instSub" = { obj(p_l_lean_omega_intlist_sub_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_linearcombo_instadd "Lean.Omega.LinearCombo.instAdd" = { obj(p_l_lean_omega_linearcombo_add_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_linearcombo_insthmulint "Lean.Omega.LinearCombo.instHMulInt" = { obj(p_l_lean_omega_linearcombo_insthmulint_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_linearcombo_instinhabited "Lean.Omega.LinearCombo.instInhabited" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.instToString")] pub c_l_lean_omega_constraint_insttostring "Lean.Omega.Constraint.instToString" = { obj(p_l_lean_omega_constraint_insttostring_private_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.Constraint.trivial")] pub c_l_lean_omega_constraint_trivial "Lean.Omega.Constraint.trivial" = { let v1326_x_1 = boxed(0); ctor(0, [v1326_x_1.clone(), v1326_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instAdd")] pub c_l_lean_omega_intlist_instadd "Lean.Omega.IntList.instAdd" = { obj(p_l_lean_omega_intlist_add_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instHMulInt")] pub c_l_lean_omega_intlist_insthmulint "Lean.Omega.IntList.instHMulInt" = { obj(p_l_lean_omega_intlist_insthmulint_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instMul")] pub c_l_lean_omega_intlist_instmul "Lean.Omega.IntList.instMul" = { obj(p_l_lean_omega_intlist_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instNeg")] pub c_l_lean_omega_intlist_instneg "Lean.Omega.IntList.instNeg" = { obj(p_l_lean_omega_intlist_neg_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.IntList.instSub")] pub c_l_lean_omega_intlist_instsub "Lean.Omega.IntList.instSub" = { obj(p_l_lean_omega_intlist_sub_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instAdd")] pub c_l_lean_omega_linearcombo_instadd "Lean.Omega.LinearCombo.instAdd" = { obj(p_l_lean_omega_linearcombo_add_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instHMulInt")] pub c_l_lean_omega_linearcombo_insthmulint "Lean.Omega.LinearCombo.instHMulInt" = { obj(p_l_lean_omega_linearcombo_insthmulint_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instInhabited")] pub c_l_lean_omega_linearcombo_instinhabited "Lean.Omega.LinearCombo.instInhabited" = {
     let v1335_x_1 = boxed(0);
     let v1334_x_1 = nat(1);
     let v1335_x_2 = f_lean_nat_to_int(v1334_x_1.clone());
     ctor(0, [v1335_x_2.clone(), v1335_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_omega_linearcombo_instneg "Lean.Omega.LinearCombo.instNeg" = { obj(p_l_lean_omega_linearcombo_neg_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_linearcombo_instsub "Lean.Omega.LinearCombo.instSub" = { obj(p_l_lean_omega_linearcombo_sub_0()) } }
-lean_obj::lean_const! { pub c_l_lean_omega_linearcombo_insttostring "Lean.Omega.LinearCombo.instToString" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instNeg")] pub c_l_lean_omega_linearcombo_instneg "Lean.Omega.LinearCombo.instNeg" = { obj(p_l_lean_omega_linearcombo_neg_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instSub")] pub c_l_lean_omega_linearcombo_instsub "Lean.Omega.LinearCombo.instSub" = { obj(p_l_lean_omega_linearcombo_sub_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instToString")] pub c_l_lean_omega_linearcombo_insttostring "Lean.Omega.LinearCombo.instToString" = {
     let v1338_x_1 = obj(p_l_lean_omega_linearcombo_insttostring_private_1_lam_0_boxed_0());
     obj(p_l_lean_omega_linearcombo_insttostring_lam_1_1(v1338_x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_lean_order_term_u2293_00_closed_3 "Lean.Order.«term_⊓_»._closed_3" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_order_term_u22a4 "Lean.Order.«term⊤»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⊤")] pub c_l_lean_order_term_u22a4 "Lean.Order.«term⊤»" = {
     let v1346_x_1 = s("⊤");
     let v1347_x_1 = ctor(5, [v1346_x_1.clone()], 0).finish();
     let v1347_x_2 = nat(1024);
@@ -4202,7 +4233,7 @@ lean_obj::lean_const! { pub c_l_lean_order_term_u22a4 "Lean.Order.«term⊤»" =
 } }
 lean_obj::lean_const! { c_l_lean_order_term_u22a4_closed_0 "Lean.Order.«term⊤»._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_lean_order_term_u22a4_closed_1 "Lean.Order.«term⊤»._closed_1" = { s("Order") } }
-lean_obj::lean_const! { pub c_l_lean_order_term_u2a05_x2c "Lean.Order.«term⨅_,_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⨅_,_")] pub c_l_lean_order_term_u2a05_x2c "Lean.Order.«term⨅_,_»" = {
     let v1356_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_8();
     let v1355_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_6();
     let v1353_x_1 = G_L_LEAN_EXPLICITBINDERS.get().clone();
@@ -4228,7 +4259,7 @@ lean_obj::lean_const! { c_l_lean_order_term_u2a05_x2c_00_closed_8 "Lean.Order.«
     let x_2 = f_l_lean_name_mkstr1(v1342_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_order_term_u2a06_x2c "Lean.Order.«term⨆_,_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⨆_,_")] pub c_l_lean_order_term_u2a06_x2c "Lean.Order.«term⨆_,_»" = {
     let v1363_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_8();
     let v1362_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_6();
     let v1361_x_1 = G_L_LEAN_EXPLICITBINDERS.get().clone();
@@ -4247,9 +4278,9 @@ lean_obj::lean_const! { pub c_l_lean_order_term_u2a06_x2c "Lean.Order.«term⨆_
     let v1364_x_3 = f_l_lean_name_mkstr3(v1358_x_3.clone(), v1358_x_2.clone(), v1358_x_1.clone());
     ctor(3, [v1364_x_3.clone(), v1364_x_2.clone(), v1364_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_origin "Lean.origin" = { c_l_lean_origin_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.origin")] pub c_l_lean_origin "Lean.origin" = { c_l_lean_origin_closed_0() } }
 lean_obj::lean_const! { c_l_lean_origin_closed_0 "Lean.origin._closed_0" = { s("leanprover/lean4") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_cbv_eval "Lean.Parser.Attr.cbv_eval" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.cbv_eval")] pub c_l_lean_parser_attr_cbv_eval "Lean.Parser.Attr.cbv_eval" = {
     let v1368_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     let v1368_x_2 = c_l_lean_parser_tactic_withannotatestate_closed_10();
     let v1368_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -4273,7 +4304,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_cbv_eval "Lean.Parser.Attr.cbv_
     ctor(3, [v1371_x_3.clone(), v1371_x_2.clone(), v1371_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_cbv_eval_closed_0 "Lean.Parser.Attr.cbv_eval._closed_0" = { s("cbv_eval") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grind "Lean.Parser.Attr.grind" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grind")] pub c_l_lean_parser_attr_grind "Lean.Parser.Attr.grind" = {
     let v1375_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1373_x_1 = 0u8;
     let v1373_x_2 = c_l_lean_parser_attr_grind_closed_0();
@@ -4297,7 +4328,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_grind_closed_4 "Lean.Parser.Attr.gr
     let x_2 = c_l_lean_parser_attr_grindeq_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_mod_quot "Lean.Parser.Attr.grind_mod.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grind_mod.quot")] pub c_l_lean_parser_attr_grind_mod_quot "Lean.Parser.Attr.grind_mod.quot" = {
     let v1378_x_1 = s(")");
     let v1379_x_1 = ctor(5, [v1378_x_1.clone()], 0).finish();
     let v1379_x_2 = c_l_lean_parser_attr_grind_mod_quot_closed_8();
@@ -4328,7 +4359,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_grind_mod_quot_closed_8 "Lean.Parse
     let x_2 = f_l_lean_name_mkstr1(v1387_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_x21 "Lean.Parser.Attr.grind!" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grind!")] pub c_l_lean_parser_attr_grind_x21 "Lean.Parser.Attr.grind!" = {
     let v1391_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1390_x_1 = 0u8;
     let v1390_x_2 = c_l_lean_parser_attr_grind_x21_closed_0();
@@ -4344,7 +4375,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_x21 "Lean.Parser.Attr.gri
     ctor(3, [v1392_x_3.clone(), v1392_x_2.clone(), v1392_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grind_x21_closed_0 "Lean.Parser.Attr.grind!._closed_0" = { s("grind!") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_x21_x3f "Lean.Parser.Attr.grind!?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grind!?")] pub c_l_lean_parser_attr_grind_x21_x3f "Lean.Parser.Attr.grind!?" = {
     let v1395_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1394_x_1 = 0u8;
     let v1394_x_2 = c_l_lean_parser_attr_grind_x21_x3f_closed_0();
@@ -4360,7 +4391,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_x21_x3f "Lean.Parser.Attr
     ctor(3, [v1396_x_3.clone(), v1396_x_2.clone(), v1396_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grind_x21_x3f_closed_0 "Lean.Parser.Attr.grind!?._closed_0" = { s("grind!?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_x3f "Lean.Parser.Attr.grind?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grind?")] pub c_l_lean_parser_attr_grind_x3f "Lean.Parser.Attr.grind?" = {
     let v1399_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1398_x_1 = 0u8;
     let v1398_x_2 = c_l_lean_parser_attr_grind_x3f_closed_0();
@@ -4376,7 +4407,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grind_x3f "Lean.Parser.Attr.gri
     ctor(3, [v1400_x_3.clone(), v1400_x_2.clone(), v1400_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grind_x3f_closed_0 "Lean.Parser.Attr.grind?._closed_0" = { s("grind?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindbwd "Lean.Parser.Attr.grindBwd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindBwd")] pub c_l_lean_parser_attr_grindbwd "Lean.Parser.Attr.grindBwd" = {
     let v1409_x_1 = c_l_lean_parser_attr_grindeq_closed_6();
     let v1406_x_1 = c_l_lean_parser_attr_grindeqbwd_closed_14();
     let v1405_x_1 = c_l_lean_parser_attr_grindeqbwd_closed_13();
@@ -4406,7 +4437,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindbwd "Lean.Parser.Attr.grin
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindbwd_closed_0 "Lean.Parser.Attr.grindBwd._closed_0" = { s("grindBwd") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindbwd_closed_2 "Lean.Parser.Attr.grindBwd._closed_2" = { s("token") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindcases "Lean.Parser.Attr.grindCases" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindCases")] pub c_l_lean_parser_attr_grindcases "Lean.Parser.Attr.grindCases" = {
     let v1412_x_1 = c_l_lean_parser_attr_grindcases_closed_3();
     let v1410_x_1 = c_l_lean_parser_attr_grindcases_closed_0();
     let v1410_x_2 = c_l_lean_parser_attr_grindgen_closed_1();
@@ -4418,7 +4449,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindcases "Lean.Parser.Attr.gr
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindcases_closed_0 "Lean.Parser.Attr.grindCases._closed_0" = { s("grindCases") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindcases_closed_3 "Lean.Parser.Attr.grindCases._closed_3" = { let x_1 = 0u8; let x_2 = s("cases"); ctor(6, [x_2.clone()], 1).u8(0, x_1).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindcaseseager "Lean.Parser.Attr.grindCasesEager" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindCasesEager")] pub c_l_lean_parser_attr_grindcaseseager "Lean.Parser.Attr.grindCasesEager" = {
     let v1415_x_1 = 0u8;
     let v1415_x_2 = s("eager");
     let v1416_x_1 = ctor(6, [v1415_x_2.clone()], 1).u8(0, v1415_x_1).finish();
@@ -4436,7 +4467,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindcaseseager "Lean.Parser.At
     ctor(9, [v1418_x_3.clone(), v1418_x_2.clone(), v1418_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindcaseseager_closed_0 "Lean.Parser.Attr.grindCasesEager._closed_0" = { s("grindCasesEager") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grinddef "Lean.Parser.Attr.grindDef" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindDef")] pub c_l_lean_parser_attr_grinddef "Lean.Parser.Attr.grindDef" = {
     let v1422_x_1 = c_l_lean_parser_attr_grindeq_closed_6();
     let v1428_x_1 = c_l_lean_parser_attr_grinddef_closed_6();
     let v1429_x_1 = ctor(5, [v1428_x_1.clone()], 0).finish();
@@ -4469,7 +4500,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grinddef "Lean.Parser.Attr.grin
 lean_obj::lean_const! { c_l_lean_parser_attr_grinddef_closed_0 "Lean.Parser.Attr.grindDef._closed_0" = { s("grindDef") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grinddef_closed_2 "Lean.Parser.Attr.grindDef._closed_2" = { s(".") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grinddef_closed_6 "Lean.Parser.Attr.grindDef._closed_6" = { s("·") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindeq "Lean.Parser.Attr.grindEq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindEq")] pub c_l_lean_parser_attr_grindeq "Lean.Parser.Attr.grindEq" = {
     let v1433_x_1 = c_l_lean_parser_attr_grindeq_closed_6();
     let v1433_x_2 = c_l_lean_parser_attr_grindeq_closed_3();
     let v1433_x_3 = c_l_lean_parser_attr_grindgen_closed_4();
@@ -4490,7 +4521,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_grindeq_closed_6 "Lean.Parser.Attr.
     let x_2 = c_l_lean_parser_attr_grindeq_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindeqboth "Lean.Parser.Attr.grindEqBoth" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindEqBoth")] pub c_l_lean_parser_attr_grindeqboth "Lean.Parser.Attr.grindEqBoth" = {
     let v1439_x_1 = c_l_lean_parser_attr_grindeq_closed_6();
     let v1437_x_1 = c_l_lean_parser_attr_grindeqrhs_closed_5();
     let v1436_x_1 = c_l_lean_parser_attr_grindeq_closed_3();
@@ -4512,7 +4543,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindeqboth "Lean.Parser.Attr.g
     ctor(9, [v1440_x_3.clone(), v1440_x_2.clone(), v1440_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqboth_closed_0 "Lean.Parser.Attr.grindEqBoth._closed_0" = { s("grindEqBoth") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindeqbwd "Lean.Parser.Attr.grindEqBwd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindEqBwd")] pub c_l_lean_parser_attr_grindeqbwd "Lean.Parser.Attr.grindEqBwd" = {
     let v1445_x_1 = c_l_lean_parser_attr_grindeq_closed_3();
     let v1445_x_2 = c_l_lean_parser_attr_grindeqbwd_closed_14();
     let v1445_x_3 = c_l_lean_parser_attr_grindgen_closed_4();
@@ -4549,7 +4580,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_grindeqbwd_closed_5 "Lean.Parser.At
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqbwd_closed_7 "Lean.Parser.Attr.grindEqBwd._closed_7" = { let x_1 = s("group"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqbwd_closed_8 "Lean.Parser.Attr.grindEqBwd._closed_8" = { s("←") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqbwd_closed_9 "Lean.Parser.Attr.grindEqBwd._closed_9" = { let x_1 = c_l_lean_parser_attr_grindeqbwd_closed_8(); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindeqrhs "Lean.Parser.Attr.grindEqRhs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindEqRhs")] pub c_l_lean_parser_attr_grindeqrhs "Lean.Parser.Attr.grindEqRhs" = {
     let v1459_x_1 = c_l_lean_parser_attr_grindeq_closed_6();
     let v1457_x_1 = c_l_lean_parser_attr_grindeqrhs_closed_5();
     let v1457_x_2 = c_l_lean_parser_attr_grindeq_closed_3();
@@ -4570,7 +4601,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindeqrhs "Lean.Parser.Attr.gr
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqrhs_closed_0 "Lean.Parser.Attr.grindEqRhs._closed_0" = { s("grindEqRhs") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqrhs_closed_3 "Lean.Parser.Attr.grindEqRhs._closed_3" = { let x_1 = s("atomic"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindeqrhs_closed_5 "Lean.Parser.Attr.grindEqRhs._closed_5" = { let x_1 = s("_"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindext "Lean.Parser.Attr.grindExt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindExt")] pub c_l_lean_parser_attr_grindext "Lean.Parser.Attr.grindExt" = {
     let v1463_x_1 = 0u8;
     let v1463_x_2 = s("ext");
     let v1464_x_1 = ctor(6, [v1463_x_2.clone()], 1).u8(0, v1463_x_1).finish();
@@ -4583,7 +4614,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindext "Lean.Parser.Attr.grin
     ctor(9, [v1464_x_3.clone(), v1464_x_2.clone(), v1464_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindext_closed_0 "Lean.Parser.Attr.grindExt._closed_0" = { s("grindExt") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindfuncc "Lean.Parser.Attr.grindFunCC" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindFunCC")] pub c_l_lean_parser_attr_grindfuncc "Lean.Parser.Attr.grindFunCC" = {
     let v1467_x_1 = 0u8;
     let v1467_x_2 = s("funCC");
     let v1468_x_1 = ctor(6, [v1467_x_2.clone()], 1).u8(0, v1467_x_1).finish();
@@ -4596,7 +4627,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindfuncc "Lean.Parser.Attr.gr
     ctor(9, [v1468_x_3.clone(), v1468_x_2.clone(), v1468_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindfuncc_closed_0 "Lean.Parser.Attr.grindFunCC._closed_0" = { s("grindFunCC") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindfwd "Lean.Parser.Attr.grindFwd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindFwd")] pub c_l_lean_parser_attr_grindfwd "Lean.Parser.Attr.grindFwd" = {
     let v1477_x_1 = c_l_lean_parser_attr_grindfwd_closed_6();
     let v1478_x_1 = ctor(5, [v1477_x_1.clone()], 0).finish();
     let v1476_x_1 = c_l_lean_parser_attr_grindfwd_closed_6();
@@ -4626,7 +4657,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindfwd "Lean.Parser.Attr.grin
 lean_obj::lean_const! { c_l_lean_parser_attr_grindfwd_closed_0 "Lean.Parser.Attr.grindFwd._closed_0" = { s("grindFwd") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindfwd_closed_2 "Lean.Parser.Attr.grindFwd._closed_2" = { s("→") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindfwd_closed_6 "Lean.Parser.Attr.grindFwd._closed_6" = { s("->") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindgen "Lean.Parser.Attr.grindGen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindGen")] pub c_l_lean_parser_attr_grindgen "Lean.Parser.Attr.grindGen" = {
     let v1486_x_1 = 0u8;
     let v1486_x_2 = s("gen");
     let v1479_x_1 = ctor(6, [v1486_x_2.clone()], 1).u8(0, v1486_x_1).finish();
@@ -4649,7 +4680,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_grindgen_closed_7 "Lean.Parser.Attr
     let x_1 = f_l_lean_name_mkstr1(v1484_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindhom "Lean.Parser.Attr.grindHom" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHom")] pub c_l_lean_parser_attr_grindhom "Lean.Parser.Attr.grindHom" = {
     let v1489_x_1 = c_l_lean_parser_attr_grindhom_closed_3();
     let v1487_x_1 = c_l_lean_parser_attr_grindhom_closed_0();
     let v1487_x_2 = c_l_lean_parser_attr_grindgen_closed_1();
@@ -4661,7 +4692,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindhom "Lean.Parser.Attr.grin
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindhom_closed_0 "Lean.Parser.Attr.grindHom._closed_0" = { s("grindHom") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindhom_closed_3 "Lean.Parser.Attr.grindHom._closed_3" = { let x_1 = 0u8; let x_2 = s("hom"); ctor(6, [x_2.clone()], 1).u8(0, x_1).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindhomfallback "Lean.Parser.Attr.grindHomFallback" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHomFallback")] pub c_l_lean_parser_attr_grindhomfallback "Lean.Parser.Attr.grindHomFallback" = {
     let v1493_x_1 = 0u8;
     let v1493_x_2 = s("fallback");
     let v1494_x_1 = ctor(6, [v1493_x_2.clone()], 1).u8(0, v1493_x_1).finish();
@@ -4680,7 +4711,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindhomfallback "Lean.Parser.A
     ctor(9, [v1495_x_3.clone(), v1495_x_2.clone(), v1495_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindhomfallback_closed_0 "Lean.Parser.Attr.grindHomFallback._closed_0" = { s("grindHomFallback") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindhompred "Lean.Parser.Attr.grindHomPred" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHomPred")] pub c_l_lean_parser_attr_grindhompred "Lean.Parser.Attr.grindHomPred" = {
     let v1498_x_1 = 0u8;
     let v1498_x_2 = s("hom_pred");
     let v1499_x_1 = ctor(6, [v1498_x_2.clone()], 1).u8(0, v1498_x_1).finish();
@@ -4693,7 +4724,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindhompred "Lean.Parser.Attr.
     ctor(9, [v1499_x_3.clone(), v1499_x_2.clone(), v1499_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindhompred_closed_0 "Lean.Parser.Attr.grindHomPred._closed_0" = { s("grindHomPred") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindinj "Lean.Parser.Attr.grindInj" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindInj")] pub c_l_lean_parser_attr_grindinj "Lean.Parser.Attr.grindInj" = {
     let v1502_x_1 = 0u8;
     let v1502_x_2 = s("inj");
     let v1503_x_1 = ctor(6, [v1502_x_2.clone()], 1).u8(0, v1502_x_1).finish();
@@ -4706,7 +4737,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindinj "Lean.Parser.Attr.grin
     ctor(9, [v1503_x_3.clone(), v1503_x_2.clone(), v1503_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindinj_closed_0 "Lean.Parser.Attr.grindInj._closed_0" = { s("grindInj") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindintro "Lean.Parser.Attr.grindIntro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindIntro")] pub c_l_lean_parser_attr_grindintro "Lean.Parser.Attr.grindIntro" = {
     let v1506_x_1 = 0u8;
     let v1506_x_2 = s("intro");
     let v1507_x_1 = ctor(6, [v1506_x_2.clone()], 1).u8(0, v1506_x_1).finish();
@@ -4719,7 +4750,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindintro "Lean.Parser.Attr.gr
     ctor(9, [v1507_x_3.clone(), v1507_x_2.clone(), v1507_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindintro_closed_0 "Lean.Parser.Attr.grindIntro._closed_0" = { s("grindIntro") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindlr "Lean.Parser.Attr.grindLR" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindLR")] pub c_l_lean_parser_attr_grindlr "Lean.Parser.Attr.grindLR" = {
     let v1516_x_1 = c_l_lean_parser_attr_grindlr_closed_6();
     let v1517_x_1 = ctor(5, [v1516_x_1.clone()], 0).finish();
     let v1515_x_1 = c_l_lean_parser_attr_grindlr_closed_6();
@@ -4749,7 +4780,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindlr "Lean.Parser.Attr.grind
 lean_obj::lean_const! { c_l_lean_parser_attr_grindlr_closed_0 "Lean.Parser.Attr.grindLR._closed_0" = { s("grindLR") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindlr_closed_2 "Lean.Parser.Attr.grindLR._closed_2" = { s("⇒") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindlr_closed_6 "Lean.Parser.Attr.grindLR._closed_6" = { s("=>") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindmod "Lean.Parser.Attr.grindMod" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindMod")] pub c_l_lean_parser_attr_grindmod "Lean.Parser.Attr.grindMod" = {
     let v1519_x_1 = c_l_lean_parser_attr_grind_mod_quot_closed_8();
     let v1518_x_1 = c_l_lean_parser_attr_grindmod_closed_0();
     let v1518_x_2 = c_l_lean_parser_attr_grindgen_closed_1();
@@ -4760,7 +4791,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindmod "Lean.Parser.Attr.grin
     ctor(9, [v1519_x_3.clone(), v1519_x_2.clone(), v1519_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindmod_closed_0 "Lean.Parser.Attr.grindMod._closed_0" = { s("grindMod") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindnorm "Lean.Parser.Attr.grindNorm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindNorm")] pub c_l_lean_parser_attr_grindnorm "Lean.Parser.Attr.grindNorm" = {
     let v1523_x_1 = c_l_lean_parser_attr_grindnorm_closed_11();
     let v1524_x_1 = ctor(5, [v1523_x_1.clone()], 0).finish();
     let v1522_x_1 = c_l_lean_parser_attr_grindnorm_closed_11();
@@ -4805,7 +4836,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindnorm "Lean.Parser.Attr.gri
 lean_obj::lean_const! { c_l_lean_parser_attr_grindnorm_closed_0 "Lean.Parser.Attr.grindNorm._closed_0" = { s("grindNorm") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindnorm_closed_11 "Lean.Parser.Attr.grindNorm._closed_11" = { s(" <-") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindnorm_closed_7 "Lean.Parser.Attr.grindNorm._closed_7" = { s(" ←") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindrl "Lean.Parser.Attr.grindRL" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindRL")] pub c_l_lean_parser_attr_grindrl "Lean.Parser.Attr.grindRL" = {
     let v1545_x_1 = c_l_lean_parser_attr_grindrl_closed_6();
     let v1546_x_1 = ctor(5, [v1545_x_1.clone()], 0).finish();
     let v1544_x_1 = c_l_lean_parser_attr_grindrl_closed_6();
@@ -4835,7 +4866,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindrl "Lean.Parser.Attr.grind
 lean_obj::lean_const! { c_l_lean_parser_attr_grindrl_closed_0 "Lean.Parser.Attr.grindRL._closed_0" = { s("grindRL") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindrl_closed_2 "Lean.Parser.Attr.grindRL._closed_2" = { s("⇐") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindrl_closed_6 "Lean.Parser.Attr.grindRL._closed_6" = { s("<=") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindsym "Lean.Parser.Attr.grindSym" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindSym")] pub c_l_lean_parser_attr_grindsym "Lean.Parser.Attr.grindSym" = {
     let v1553_x_1 = nat(0);
     let v1552_x_1 = s("prio");
     let v1553_x_2 = f_l_lean_name_mkstr1(v1552_x_1.clone());
@@ -4857,7 +4888,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindsym "Lean.Parser.Attr.grin
     ctor(9, [v1555_x_3.clone(), v1555_x_2.clone(), v1555_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindsym_closed_0 "Lean.Parser.Attr.grindSym._closed_0" = { s("grindSym") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindunfold "Lean.Parser.Attr.grindUnfold" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindUnfold")] pub c_l_lean_parser_attr_grindunfold "Lean.Parser.Attr.grindUnfold" = {
     let v1558_x_1 = 0u8;
     let v1558_x_2 = s("unfold");
     let v1559_x_1 = ctor(6, [v1558_x_2.clone()], 1).u8(0, v1558_x_1).finish();
@@ -4870,7 +4901,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindunfold "Lean.Parser.Attr.g
     ctor(9, [v1559_x_3.clone(), v1559_x_2.clone(), v1559_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindunfold_closed_0 "Lean.Parser.Attr.grindUnfold._closed_0" = { s("grindUnfold") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_grindusr "Lean.Parser.Attr.grindUsr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindUsr")] pub c_l_lean_parser_attr_grindusr "Lean.Parser.Attr.grindUsr" = {
     let v1562_x_1 = 0u8;
     let v1562_x_2 = s("usr");
     let v1563_x_1 = ctor(6, [v1562_x_2.clone()], 1).u8(0, v1562_x_1).finish();
@@ -4883,7 +4914,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_grindusr "Lean.Parser.Attr.grin
     ctor(9, [v1563_x_3.clone(), v1563_x_2.clone(), v1563_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_grindusr_closed_0 "Lean.Parser.Attr.grindUsr._closed_0" = { s("grindUsr") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_lia "Lean.Parser.Attr.lia" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.lia")] pub c_l_lean_parser_attr_lia "Lean.Parser.Attr.lia" = {
     let v1566_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1565_x_1 = 0u8;
     let v1565_x_2 = c_l_lean_parser_attr_lia_closed_0();
@@ -4899,7 +4930,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_lia "Lean.Parser.Attr.lia" = {
     ctor(3, [v1567_x_3.clone(), v1567_x_2.clone(), v1567_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_lia_closed_0 "Lean.Parser.Attr.lia._closed_0" = { s("lia") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_lia_x21 "Lean.Parser.Attr.lia!" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.lia!")] pub c_l_lean_parser_attr_lia_x21 "Lean.Parser.Attr.lia!" = {
     let v1570_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1569_x_1 = 0u8;
     let v1569_x_2 = c_l_lean_parser_attr_lia_x21_closed_0();
@@ -4915,7 +4946,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_lia_x21 "Lean.Parser.Attr.lia!"
     ctor(3, [v1571_x_3.clone(), v1571_x_2.clone(), v1571_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_lia_x21_closed_0 "Lean.Parser.Attr.lia!._closed_0" = { s("lia!") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_lia_x21_x3f "Lean.Parser.Attr.lia!?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.lia!?")] pub c_l_lean_parser_attr_lia_x21_x3f "Lean.Parser.Attr.lia!?" = {
     let v1574_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1573_x_1 = 0u8;
     let v1573_x_2 = c_l_lean_parser_attr_lia_x21_x3f_closed_0();
@@ -4931,7 +4962,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_lia_x21_x3f "Lean.Parser.Attr.l
     ctor(3, [v1575_x_3.clone(), v1575_x_2.clone(), v1575_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_lia_x21_x3f_closed_0 "Lean.Parser.Attr.lia!?._closed_0" = { s("lia!?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_lia_x3f "Lean.Parser.Attr.lia?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.lia?")] pub c_l_lean_parser_attr_lia_x3f "Lean.Parser.Attr.lia?" = {
     let v1578_x_1 = c_l_lean_parser_attr_grind_closed_4();
     let v1577_x_1 = 0u8;
     let v1577_x_2 = c_l_lean_parser_attr_lia_x3f_closed_0();
@@ -4947,7 +4978,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_lia_x3f "Lean.Parser.Attr.lia?"
     ctor(3, [v1579_x_3.clone(), v1579_x_2.clone(), v1579_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_lia_x3f_closed_0 "Lean.Parser.Attr.lia?._closed_0" = { s("lia?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_method_specs_simp "Lean.Parser.Attr.method_specs_simp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.method_specs_simp")] pub c_l_lean_parser_attr_method_specs_simp "Lean.Parser.Attr.method_specs_simp" = {
     let v1584_x_1 = c_l_lean_parser_attr_simp_closed_12();
     let v1583_x_1 = c_l_lean_parser_attr_simp_closed_6();
     let v1582_x_1 = c_l_lean_parser_tactic_simplemma_closed_3();
@@ -4969,7 +5000,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_method_specs_simp "Lean.Parser.
     ctor(3, [v1585_x_3.clone(), v1585_x_2.clone(), v1585_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_method_specs_simp_closed_0 "Lean.Parser.Attr.method_specs_simp._closed_0" = { s("method_specs_simp") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_norm_cast "Lean.Parser.Attr.norm_cast" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.norm_cast")] pub c_l_lean_parser_attr_norm_cast "Lean.Parser.Attr.norm_cast" = {
     let v1590_x_1 = c_l_lean_parser_tactic_rotateleft_closed_10();
     let v1587_x_1 = c_l_lean_parser_attr_normcastlabel();
     let v1587_x_2 = c_l_lean_parser_tactic_withannotatestate_closed_10();
@@ -4992,7 +5023,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_norm_cast "Lean.Parser.Attr.nor
     let v1591_x_3 = f_l_lean_name_mkstr4(v1586_x_4.clone(), v1586_x_3.clone(), v1586_x_2.clone(), v1586_x_1.clone());
     ctor(3, [v1591_x_3.clone(), v1591_x_2.clone(), v1591_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_normcastlabel "Lean.Parser.Attr.normCastLabel" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.normCastLabel")] pub c_l_lean_parser_attr_normcastlabel "Lean.Parser.Attr.normCastLabel" = {
     let v1594_x_1 = 0u8;
     let v1594_x_2 = c_l_lean_parser_attr_normcastlabel_closed_9();
     let v1595_x_1 = ctor(6, [v1594_x_2.clone()], 1).u8(0, v1594_x_1).finish();
@@ -5032,7 +5063,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_normcastlabel "Lean.Parser.Attr
 lean_obj::lean_const! { c_l_lean_parser_attr_normcastlabel_closed_0 "Lean.Parser.Attr.normCastLabel._closed_0" = { s("normCastLabel") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_normcastlabel_closed_5 "Lean.Parser.Attr.normCastLabel._closed_5" = { s("move") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_normcastlabel_closed_9 "Lean.Parser.Attr.normCastLabel._closed_9" = { s("squash") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_sevalprocattr "Lean.Parser.Attr.sevalprocAttr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.sevalprocAttr")] pub c_l_lean_parser_attr_sevalprocattr "Lean.Parser.Attr.sevalprocAttr" = {
     let v1609_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
     let v1608_x_1 = 0u8;
     let v1608_x_2 = s("sevalproc");
@@ -5047,7 +5078,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_sevalprocattr "Lean.Parser.Attr
     let v1610_x_3 = f_l_lean_name_mkstr4(v1606_x_4.clone(), v1606_x_3.clone(), v1606_x_2.clone(), v1606_x_1.clone());
     ctor(3, [v1610_x_3.clone(), v1610_x_2.clone(), v1610_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_sevalprocbuiltinattr "Lean.Parser.Attr.sevalprocBuiltinAttr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.sevalprocBuiltinAttr")] pub c_l_lean_parser_attr_sevalprocbuiltinattr "Lean.Parser.Attr.sevalprocBuiltinAttr" = {
     let v1615_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
     let v1614_x_1 = 0u8;
     let v1614_x_2 = s("builtin_sevalproc");
@@ -5062,7 +5093,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_sevalprocbuiltinattr "Lean.Pars
     let v1616_x_3 = f_l_lean_name_mkstr4(v1612_x_4.clone(), v1612_x_3.clone(), v1612_x_2.clone(), v1612_x_1.clone());
     ctor(3, [v1616_x_3.clone(), v1616_x_2.clone(), v1616_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_simp "Lean.Parser.Attr.simp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simp")] pub c_l_lean_parser_attr_simp "Lean.Parser.Attr.simp" = {
     let v1620_x_1 = c_l_lean_parser_attr_simp_closed_12();
     let v1626_x_1 = c_l_lean_parser_attr_simp_closed_6();
     let v1622_x_1 = c_l_lean_parser_tactic_simplemma_closed_3();
@@ -5101,7 +5132,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_simp_closed_6 "Lean.Parser.Attr.sim
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_simprocattr "Lean.Parser.Attr.simprocAttr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simprocAttr")] pub c_l_lean_parser_attr_simprocattr "Lean.Parser.Attr.simprocAttr" = {
     let v1633_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
     let v1632_x_1 = 0u8;
     let v1632_x_2 = s("simproc");
@@ -5117,7 +5148,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_simprocattr "Lean.Parser.Attr.s
     ctor(3, [v1634_x_3.clone(), v1634_x_2.clone(), v1634_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_simprocattr_closed_0 "Lean.Parser.Attr.simprocAttr._closed_0" = { s("Attr") } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_simprocbuiltinattr "Lean.Parser.Attr.simprocBuiltinAttr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.simprocBuiltinAttr")] pub c_l_lean_parser_attr_simprocbuiltinattr "Lean.Parser.Attr.simprocBuiltinAttr" = {
     let v1639_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_22();
     let v1638_x_1 = 0u8;
     let v1638_x_2 = s("builtin_simproc");
@@ -5132,7 +5163,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_simprocbuiltinattr "Lean.Parser
     let v1640_x_3 = f_l_lean_name_mkstr4(v1636_x_4.clone(), v1636_x_3.clone(), v1636_x_2.clone(), v1636_x_1.clone());
     ctor(3, [v1640_x_3.clone(), v1640_x_2.clone(), v1640_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_spec "Lean.Parser.Attr.spec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.spec")] pub c_l_lean_parser_attr_spec "Lean.Parser.Attr.spec" = {
     let v1645_x_1 = nat(0);
     let v1644_x_1 = s("prio");
     let v1645_x_2 = f_l_lean_name_mkstr1(v1644_x_1.clone());
@@ -5165,7 +5196,7 @@ lean_obj::lean_const! { c_l_lean_parser_attr_spec_closed_12 "Lean.Parser.Attr.sp
 lean_obj::lean_const! { c_l_lean_parser_attr_spec_closed_3 "Lean.Parser.Attr.spec._closed_3" = { s("spec") } }
 lean_obj::lean_const! { c_l_lean_parser_attr_spec_closed_6 "Lean.Parser.Attr.spec._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_attr_spec_closed_9 "Lean.Parser.Attr.spec._closed_9" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_attr_wf_preprocess "Lean.Parser.Attr.wf_preprocess" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.wf_preprocess")] pub c_l_lean_parser_attr_wf_preprocess "Lean.Parser.Attr.wf_preprocess" = {
     let v1659_x_1 = c_l_lean_parser_attr_simp_closed_12();
     let v1658_x_1 = c_l_lean_parser_attr_simp_closed_6();
     let v1657_x_1 = c_l_lean_parser_tactic_simplemma_closed_3();
@@ -5187,28 +5218,28 @@ lean_obj::lean_const! { pub c_l_lean_parser_attr_wf_preprocess "Lean.Parser.Attr
     ctor(3, [v1660_x_3.clone(), v1660_x_2.clone(), v1660_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_attr_wf_preprocess_closed_0 "Lean.Parser.Attr.wf_preprocess._closed_0" = { s("wf_preprocess") } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_attr "Lean.Parser.Category.attr" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_command "Lean.Parser.Category.command" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_conv "Lean.Parser.Category.conv" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_doelem "Lean.Parser.Category.doElem" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_grind "Lean.Parser.Category.grind" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_grind_filter "Lean.Parser.Category.grind_filter" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_grind_mod "Lean.Parser.Category.grind_mod" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_grind_ref "Lean.Parser.Category.grind_ref" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_level "Lean.Parser.Category.level" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_mcasespat "Lean.Parser.Category.mcasesPat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_mintropat "Lean.Parser.Category.mintroPat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_mrefinepat "Lean.Parser.Category.mrefinePat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_mrevertpat "Lean.Parser.Category.mrevertPat" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_prec "Lean.Parser.Category.prec" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_prio "Lean.Parser.Category.prio" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_rawstx "Lean.Parser.Category.rawStx" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_structinstfielddecl "Lean.Parser.Category.structInstFieldDecl" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_stx "Lean.Parser.Category.stx" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_tactic "Lean.Parser.Category.tactic" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_term "Lean.Parser.Category.term" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_category_vcgendischarge "Lean.Parser.Category.vcgenDischarge" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_lean_parser_checksimp "Lean.Parser.checkSimp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.attr")] pub c_l_lean_parser_category_attr "Lean.Parser.Category.attr" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.command")] pub c_l_lean_parser_category_command "Lean.Parser.Category.command" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.conv")] pub c_l_lean_parser_category_conv "Lean.Parser.Category.conv" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.doElem")] pub c_l_lean_parser_category_doelem "Lean.Parser.Category.doElem" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.grind")] pub c_l_lean_parser_category_grind "Lean.Parser.Category.grind" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.grind_filter")] pub c_l_lean_parser_category_grind_filter "Lean.Parser.Category.grind_filter" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.grind_mod")] pub c_l_lean_parser_category_grind_mod "Lean.Parser.Category.grind_mod" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.grind_ref")] pub c_l_lean_parser_category_grind_ref "Lean.Parser.Category.grind_ref" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.level")] pub c_l_lean_parser_category_level "Lean.Parser.Category.level" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.mcasesPat")] pub c_l_lean_parser_category_mcasespat "Lean.Parser.Category.mcasesPat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.mintroPat")] pub c_l_lean_parser_category_mintropat "Lean.Parser.Category.mintroPat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.mrefinePat")] pub c_l_lean_parser_category_mrefinepat "Lean.Parser.Category.mrefinePat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.mrevertPat")] pub c_l_lean_parser_category_mrevertpat "Lean.Parser.Category.mrevertPat" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.prec")] pub c_l_lean_parser_category_prec "Lean.Parser.Category.prec" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.prio")] pub c_l_lean_parser_category_prio "Lean.Parser.Category.prio" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.rawStx")] pub c_l_lean_parser_category_rawstx "Lean.Parser.Category.rawStx" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.structInstFieldDecl")] pub c_l_lean_parser_category_structinstfielddecl "Lean.Parser.Category.structInstFieldDecl" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.stx")] pub c_l_lean_parser_category_stx "Lean.Parser.Category.stx" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.tactic")] pub c_l_lean_parser_category_tactic "Lean.Parser.Category.tactic" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.term")] pub c_l_lean_parser_category_term "Lean.Parser.Category.term" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.vcgenDischarge")] pub c_l_lean_parser_category_vcgendischarge "Lean.Parser.Category.vcgenDischarge" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkSimp")] pub c_l_lean_parser_checksimp "Lean.Parser.checkSimp" = {
     let v1666_x_1 = c_l_termdepifthenelse_closed_14();
     let v1665_x_1 = c_l_lean_parser_checktactic_closed_6();
     let v1665_x_2 = c_l_lean_parser_checksimp_closed_4();
@@ -5230,7 +5261,7 @@ lean_obj::lean_const! { c_l_lean_parser_checksimp_closed_4 "Lean.Parser.checkSim
     let x_3 = c_l_lean_parser_syntax_addprec_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_checksimpfailure "Lean.Parser.checkSimpFailure" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkSimpFailure")] pub c_l_lean_parser_checksimpfailure "Lean.Parser.checkSimpFailure" = {
     let v1671_x_1 = s("!~>");
     let v1672_x_1 = ctor(5, [v1671_x_1.clone()], 0).finish();
     let v1672_x_2 = c_l_lean_parser_checksimp_closed_4();
@@ -5243,7 +5274,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_checksimpfailure "Lean.Parser.checkS
     let v1673_x_3 = f_l_lean_name_mkstr3(v1669_x_3.clone(), v1669_x_2.clone(), v1669_x_1.clone());
     ctor(3, [v1673_x_3.clone(), v1673_x_2.clone(), v1673_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_checktactic "Lean.Parser.checkTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkTactic")] pub c_l_lean_parser_checktactic "Lean.Parser.checkTactic" = {
     let v1679_x_1 = c_l_lean_parser_checktactic_closed_14();
     let v1676_x_1 = c_l_lean_parser_checktactic_closed_10();
     let v1686_x_1 = c_l_termdepifthenelse_closed_14();
@@ -5276,7 +5307,7 @@ lean_obj::lean_const! { c_l_lean_parser_checktactic_closed_14 "Lean.Parser.check
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_checktactic_closed_6 "Lean.Parser.checkTactic._closed_6" = { let x_1 = s("~>"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_checktacticfailure "Lean.Parser.checkTacticFailure" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.checkTacticFailure")] pub c_l_lean_parser_checktacticfailure "Lean.Parser.checkTacticFailure" = {
     let v1694_x_1 = c_l_lean_parser_checktactic_closed_14();
     let v1693_x_1 = c_l_lean_parser_checktactic_closed_10();
     let v1692_x_1 = c_l_termdepifthenelse_closed_14();
@@ -5295,7 +5326,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_checktacticfailure "Lean.Parser.chec
     let v1695_x_3 = f_l_lean_name_mkstr3(v1689_x_3.clone(), v1689_x_2.clone(), v1689_x_1.clone());
     ctor(3, [v1695_x_3.clone(), v1695_x_2.clone(), v1695_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_builtin_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_dsimproc__[_]_(_):=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Builtin_dsimproc__[_]_(_):=_")] pub c_l_lean_parser_command_builtin_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_dsimproc__[_]_(_):=_»" = {
     let v1700_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
     let v1699_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
     let v1698_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -5332,7 +5363,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_builtin_dsimproc_x5b_x5d_x28
     let v1701_x_3 = f_l_lean_name_mkstr3(v1697_x_3.clone(), v1697_x_2.clone(), v1697_x_1.clone());
     ctor(3, [v1701_x_3.clone(), v1701_x_2.clone(), v1701_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_builtin_grind_propagator_x3a_x3d "Lean.Parser.«command_Builtin_grind_propagator____:=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command_Builtin_grind_propagator____:=_")] pub c_l_lean_parser_command_builtin_grind_propagator_x3a_x3d "Lean.Parser.«command_Builtin_grind_propagator____:=_»" = {
     let v1720_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_35();
     let v1719_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_31();
     let v1718_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_21();
@@ -5360,7 +5391,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_builtin_grind_propagator_x3a
     let v1712_x_3 = f_l_lean_name_mkstr3(v1711_x_3.clone(), v1711_x_2.clone(), v1711_x_1.clone());
     ctor(3, [v1712_x_3.clone(), v1712_x_2.clone(), v1712_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_builtin_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_simproc__[_]_(_):=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Builtin_simproc__[_]_(_):=_")] pub c_l_lean_parser_command_builtin_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Builtin_simproc__[_]_(_):=_»" = {
     let v1725_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
     let v1724_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
     let v1723_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -5397,7 +5428,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_builtin_simproc_x5b_x5d_x28_
     let v1726_x_3 = f_l_lean_name_mkstr3(v1722_x_3.clone(), v1722_x_2.clone(), v1722_x_1.clone());
     ctor(3, [v1726_x_3.clone(), v1726_x_2.clone(), v1726_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_classabbrev "Lean.Parser.Command.classAbbrev" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.classAbbrev")] pub c_l_lean_parser_command_classabbrev "Lean.Parser.Command.classAbbrev" = {
     let v1749_x_1 = s(",");
     let v1750_x_1 = ctor(5, [v1749_x_1.clone()], 0).finish();
     let v1750_x_2 = c_l_lean_unbracketedexplicitbinders_closed_13();
@@ -5457,7 +5488,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_classabbrev "Lean.Parser.Com
     let v1756_x_3 = f_l_lean_name_mkstr4(v1736_x_4.clone(), v1736_x_3.clone(), v1736_x_2.clone(), v1736_x_1.clone());
     ctor(3, [v1756_x_3.clone(), v1756_x_2.clone(), v1756_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Dsimproc__[_]_(_):=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Dsimproc__[_]_(_):=_")] pub c_l_lean_parser_command_dsimproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Dsimproc__[_]_(_):=_»" = {
     let v1768_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
     let v1767_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
     let v1766_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -5494,7 +5525,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_dsimproc_x5b_x5d_x28_x29_x3a
     let v1769_x_3 = f_l_lean_name_mkstr3(v1765_x_3.clone(), v1765_x_2.clone(), v1765_x_1.clone());
     ctor(3, [v1769_x_3.clone(), v1769_x_2.clone(), v1769_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d "Lean.Parser.«command_Grind_propagator___(_):=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command_Grind_propagator___(_):=_")] pub c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d "Lean.Parser.«command_Grind_propagator___(_):=_»" = {
     let v1801_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_35();
     let v1798_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_31();
     let v1794_x_1 = s(")");
@@ -5566,7 +5597,7 @@ lean_obj::lean_const! { c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d
     let x_1 = s("andthen");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_grindannotated "Lean.Parser.Command.grindAnnotated" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.grindAnnotated")] pub c_l_lean_parser_command_grindannotated "Lean.Parser.Command.grindAnnotated" = {
     let v1810_x_1 = s("str");
     let v1811_x_1 = f_l_lean_name_mkstr1(v1810_x_1.clone());
     let v1812_x_1 = ctor(0, [v1811_x_1.clone()], 0).finish();
@@ -5583,7 +5614,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_grindannotated "Lean.Parser.
     let v1813_x_3 = f_l_lean_name_mkstr4(v1816_x_4.clone(), v1816_x_3.clone(), v1816_x_2.clone(), v1816_x_1.clone());
     ctor(3, [v1813_x_3.clone(), v1813_x_2.clone(), v1813_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_registertrytactic "Lean.Parser.Command.registerTryTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerTryTactic")] pub c_l_lean_parser_command_registertrytactic "Lean.Parser.Command.registerTryTactic" = {
     let v1844_x_1 = c_l_lean_parser_tactic_trytracewith_closed_7();
     let v1840_x_1 = s(")");
     let v1841_x_1 = ctor(5, [v1840_x_1.clone()], 0).finish();
@@ -5629,7 +5660,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_command_registertrytactic "Lean.Pars
     ctor(3, [v1846_x_3.clone(), v1846_x_2.clone(), v1846_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_command_registertrytactic_closed_4 "Lean.Parser.Command.registerTryTactic._closed_4" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Simproc__[_]_(_):=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command__Simproc__[_]_(_):=_")] pub c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d "Lean.Parser.«command__Simproc__[_]_(_):=_»" = {
     let v1890_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
     let v1889_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_51();
     let v1887_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_48();
@@ -5738,7 +5769,7 @@ lean_obj::lean_const! { c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_
     let x_1 = s("optional");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_discrtreekeycmd "Lean.Parser.discrTreeKeyCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.discrTreeKeyCmd")] pub c_l_lean_parser_discrtreekeycmd "Lean.Parser.discrTreeKeyCmd" = {
     let v1899_x_1 = c_l_termdepifthenelse_closed_14();
     let v1898_x_1 = s("#discr_tree_key ");
     let v1899_x_2 = ctor(5, [v1898_x_1.clone()], 0).finish();
@@ -5751,7 +5782,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_discrtreekeycmd "Lean.Parser.discrTr
     let v1900_x_3 = f_l_lean_name_mkstr3(v1896_x_3.clone(), v1896_x_2.clone(), v1896_x_1.clone());
     ctor(3, [v1900_x_3.clone(), v1900_x_2.clone(), v1900_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_discrtreesimpkeycmd "Lean.Parser.discrTreeSimpKeyCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.discrTreeSimpKeyCmd")] pub c_l_lean_parser_discrtreesimpkeycmd "Lean.Parser.discrTreeSimpKeyCmd" = {
     let v1905_x_1 = c_l_termdepifthenelse_closed_14();
     let v1904_x_1 = s("#discr_tree_simp_key");
     let v1905_x_2 = ctor(5, [v1904_x_1.clone()], 0).finish();
@@ -5764,7 +5795,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_discrtreesimpkeycmd "Lean.Parser.dis
     let v1906_x_3 = f_l_lean_name_mkstr3(v1902_x_3.clone(), v1902_x_2.clone(), v1902_x_1.clone());
     ctor(3, [v1906_x_3.clone(), v1906_x_2.clone(), v1906_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_grindpropagatorbuiltinattr "Lean.Parser.grindPropagatorBuiltinAttr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.grindPropagatorBuiltinAttr")] pub c_l_lean_parser_grindpropagatorbuiltinattr "Lean.Parser.grindPropagatorBuiltinAttr" = {
     let v1912_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_21();
     let v1911_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_17();
     let v1910_x_1 = 0u8;
@@ -5781,7 +5812,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_grindpropagatorbuiltinattr "Lean.Par
     let v1913_x_3 = f_l_lean_name_mkstr3(v1908_x_3.clone(), v1908_x_2.clone(), v1908_x_1.clone());
     ctor(3, [v1913_x_3.clone(), v1913_x_2.clone(), v1913_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_resetgrindattrs "Lean.Parser.resetGrindAttrs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.resetGrindAttrs")] pub c_l_lean_parser_resetgrindattrs "Lean.Parser.resetGrindAttrs" = {
     let v1917_x_1 = s("reset_grind_attrs%");
     let v1918_x_1 = ctor(5, [v1917_x_1.clone()], 0).finish();
     let v1918_x_2 = nat(1024);
@@ -5793,7 +5824,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_resetgrindattrs "Lean.Parser.resetGr
 } }
 lean_obj::lean_const! { c_l_lean_parser_resetgrindattrs_closed_0 "Lean.Parser.resetGrindAttrs._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_lean_parser_resetgrindattrs_closed_1 "Lean.Parser.resetGrindAttrs._closed_1" = { s("Parser") } }
-lean_obj::lean_const! { pub c_l_lean_parser_simprocpattern "Lean.Parser.simprocPattern" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.simprocPattern")] pub c_l_lean_parser_simprocpattern "Lean.Parser.simprocPattern" = {
     let v1926_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_28();
     let v1925_x_1 = c_l_lean_parser_simprocpattern_closed_6();
     let v1923_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
@@ -5813,7 +5844,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_simprocpattern "Lean.Parser.simprocP
     ctor(3, [v1927_x_3.clone(), v1927_x_2.clone(), v1927_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_simprocpattern_closed_6 "Lean.Parser.simprocPattern._closed_6" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_simprocpatternbuiltin "Lean.Parser.simprocPatternBuiltin" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.simprocPatternBuiltin")] pub c_l_lean_parser_simprocpatternbuiltin "Lean.Parser.simprocPatternBuiltin" = {
     let v1934_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_28();
     let v1933_x_1 = c_l_lean_parser_simprocpattern_closed_6();
     let v1932_x_1 = c_l_lean_parser_command_simproc_x5b_x5d_x28_x29_x3a_x3d_00_closed_45();
@@ -5832,7 +5863,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_simprocpatternbuiltin "Lean.Parser.s
     let v1935_x_3 = f_l_lean_name_mkstr3(v1929_x_3.clone(), v1929_x_2.clone(), v1929_x_1.clone());
     ctor(3, [v1935_x_3.clone(), v1935_x_2.clone(), v1935_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_syntax_addprec "Lean.Parser.Syntax.addPrec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.addPrec")] pub c_l_lean_parser_syntax_addprec "Lean.Parser.Syntax.addPrec" = {
     let v1937_x_1 = c_l_lean_parser_syntax_addprec_closed_11();
     let v1937_x_2 = c_l_lean_parser_syntax_addprec_closed_8();
     let v1937_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -5857,7 +5888,7 @@ lean_obj::lean_const! { c_l_lean_parser_syntax_addprec_closed_11 "Lean.Parser.Sy
 lean_obj::lean_const! { c_l_lean_parser_syntax_addprec_closed_2 "Lean.Parser.Syntax.addPrec._closed_2" = { s("Syntax") } }
 lean_obj::lean_const! { c_l_lean_parser_syntax_addprec_closed_6 "Lean.Parser.Syntax.addPrec._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_syntax_addprec_closed_8 "Lean.Parser.Syntax.addPrec._closed_8" = { let x_1 = s(" + "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_syntax_addprio "Lean.Parser.Syntax.addPrio" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.addPrio")] pub c_l_lean_parser_syntax_addprio "Lean.Parser.Syntax.addPrio" = {
     let v1948_x_1 = c_l_lean_parser_syntax_addprio_closed_4();
     let v1948_x_2 = c_l_lean_parser_syntax_addprec_closed_8();
     let v1948_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -5877,7 +5908,7 @@ lean_obj::lean_const! { c_l_lean_parser_syntax_addprio_closed_4 "Lean.Parser.Syn
     let x_2 = f_l_lean_name_mkstr1(v1947_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_syntax_exact_x3f "Lean.Parser.Syntax.exact?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.exact?")] pub c_l_lean_parser_syntax_exact_x3f "Lean.Parser.Syntax.exact?" = {
     let v1953_x_1 = s("exact?%");
     let v1954_x_1 = ctor(5, [v1953_x_1.clone()], 0).finish();
     let v1954_x_2 = nat(1024);
@@ -5888,7 +5919,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_syntax_exact_x3f "Lean.Parser.Syntax
     let v1954_x_3 = f_l_lean_name_mkstr4(v1951_x_4.clone(), v1951_x_3.clone(), v1951_x_2.clone(), v1951_x_1.clone());
     ctor(3, [v1954_x_3.clone(), v1954_x_2.clone(), v1954_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_syntax_subprec "Lean.Parser.Syntax.subPrec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.subPrec")] pub c_l_lean_parser_syntax_subprec "Lean.Parser.Syntax.subPrec" = {
     let v1958_x_1 = c_l_lean_parser_syntax_addprec_closed_11();
     let v1958_x_2 = c_l_lean_parser_syntax_subprec_closed_3();
     let v1958_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -5903,7 +5934,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_syntax_subprec "Lean.Parser.Syntax.s
     ctor(4, [v1959_x_4.clone(), v1959_x_3.clone(), v1959_x_2.clone(), v1959_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_syntax_subprec_closed_3 "Lean.Parser.Syntax.subPrec._closed_3" = { let x_1 = s(" - "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_syntax_subprio "Lean.Parser.Syntax.subPrio" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Syntax.subPrio")] pub c_l_lean_parser_syntax_subprio "Lean.Parser.Syntax.subPrio" = {
     let v1962_x_1 = c_l_lean_parser_syntax_addprio_closed_4();
     let v1962_x_2 = c_l_lean_parser_syntax_subprec_closed_3();
     let v1962_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -5917,7 +5948,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_syntax_subprio "Lean.Parser.Syntax.s
     let v1963_x_4 = f_l_lean_name_mkstr4(v1961_x_4.clone(), v1961_x_3.clone(), v1961_x_2.clone(), v1961_x_1.clone());
     ctor(4, [v1963_x_4.clone(), v1963_x_3.clone(), v1963_x_2.clone(), v1963_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_acnf0 "Lean.Parser.Tactic.acNf0" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.acNf0")] pub c_l_lean_parser_tactic_acnf0 "Lean.Parser.Tactic.acNf0" = {
     let v1968_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v1967_x_1 = 0u8;
     let v1967_x_2 = s("ac_nf0");
@@ -5932,7 +5963,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_acnf0 "Lean.Parser.Tactic.acN
     let v1969_x_3 = f_l_lean_name_mkstr4(v1965_x_4.clone(), v1965_x_3.clone(), v1965_x_2.clone(), v1965_x_1.clone());
     ctor(3, [v1969_x_3.clone(), v1969_x_2.clone(), v1969_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_acrfl "Lean.Parser.Tactic.acRfl" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.acRfl")] pub c_l_lean_parser_tactic_acrfl "Lean.Parser.Tactic.acRfl" = {
     let v1973_x_1 = 0u8;
     let v1973_x_2 = s("ac_rfl");
     let v1974_x_1 = ctor(6, [v1973_x_2.clone()], 1).u8(0, v1973_x_1).finish();
@@ -5944,7 +5975,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_acrfl "Lean.Parser.Tactic.acR
     let v1974_x_3 = f_l_lean_name_mkstr4(v1971_x_4.clone(), v1971_x_3.clone(), v1971_x_2.clone(), v1971_x_1.clone());
     ctor(3, [v1974_x_3.clone(), v1974_x_2.clone(), v1974_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_allgoals "Lean.Parser.Tactic.allGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.allGoals")] pub c_l_lean_parser_tactic_allgoals "Lean.Parser.Tactic.allGoals" = {
     let v1979_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v1978_x_1 = 0u8;
     let v1978_x_2 = s("all_goals ");
@@ -5959,7 +5990,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_allgoals "Lean.Parser.Tactic.
     let v1980_x_3 = f_l_lean_name_mkstr4(v1976_x_4.clone(), v1976_x_3.clone(), v1976_x_2.clone(), v1976_x_1.clone());
     ctor(3, [v1980_x_3.clone(), v1980_x_2.clone(), v1980_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_anchor "Lean.Parser.Tactic.anchor" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.anchor")] pub c_l_lean_parser_tactic_anchor "Lean.Parser.Tactic.anchor" = {
     let v1984_x_1 = s("hexnum");
     let v1985_x_1 = f_l_lean_name_mkstr1(v1984_x_1.clone());
     let v1986_x_1 = ctor(0, [v1985_x_1.clone()], 0).finish();
@@ -5988,7 +6019,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_anchor_closed_11 "Lean.Parser.Tac
 lean_obj::lean_const! { c_l_lean_parser_tactic_anchor_closed_2 "Lean.Parser.Tactic.anchor._closed_2" = { s("Parser") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_anchor_closed_3 "Lean.Parser.Tactic.anchor._closed_3" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_anchor_closed_6 "Lean.Parser.Tactic.anchor._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_anygoals "Lean.Parser.Tactic.anyGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.anyGoals")] pub c_l_lean_parser_tactic_anygoals "Lean.Parser.Tactic.anyGoals" = {
     let v1997_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v1996_x_1 = 0u8;
     let v1996_x_2 = s("any_goals ");
@@ -6003,7 +6034,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_anygoals "Lean.Parser.Tactic.
     let v1998_x_3 = f_l_lean_name_mkstr4(v1994_x_4.clone(), v1994_x_3.clone(), v1994_x_2.clone(), v1994_x_1.clone());
     ctor(3, [v1998_x_3.clone(), v1998_x_2.clone(), v1998_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_apply "Lean.Parser.Tactic.apply" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.apply")] pub c_l_lean_parser_tactic_apply "Lean.Parser.Tactic.apply" = {
     let v2003_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v2002_x_1 = 0u8;
     let v2002_x_2 = s("apply ");
@@ -6018,7 +6049,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_apply "Lean.Parser.Tactic.app
     let v2004_x_3 = f_l_lean_name_mkstr4(v2000_x_4.clone(), v2000_x_3.clone(), v2000_x_2.clone(), v2000_x_1.clone());
     ctor(3, [v2004_x_3.clone(), v2004_x_2.clone(), v2004_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_apply_x3f "Lean.Parser.Tactic.apply?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.apply?")] pub c_l_lean_parser_tactic_apply_x3f "Lean.Parser.Tactic.apply?" = {
     let v2009_x_1 = 0u8;
     let v2009_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
     let v2009_x_3 = c_l_lean_parser_tactic_rwruleseq_closed_4();
@@ -6049,7 +6080,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_apply_x3f "Lean.Parser.Tactic
     ctor(3, [v2013_x_3.clone(), v2013_x_2.clone(), v2013_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_apply_x3f_closed_0 "Lean.Parser.Tactic.apply?._closed_0" = { s("apply?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_applyassumption "Lean.Parser.Tactic.applyAssumption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.applyAssumption")] pub c_l_lean_parser_tactic_applyassumption "Lean.Parser.Tactic.applyAssumption" = {
     let v2021_x_1 = c_l_lean_parser_tactic_solvebyelim_closed_10();
     let v2020_x_1 = c_l_lean_parser_tactic_solvebyelim_closed_8();
     let v2019_x_1 = c_l_lean_parser_tactic_simp_closed_8();
@@ -6073,7 +6104,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_applyassumption "Lean.Parser.
     let v2022_x_3 = f_l_lean_name_mkstr4(v2015_x_4.clone(), v2015_x_3.clone(), v2015_x_2.clone(), v2015_x_1.clone());
     ctor(3, [v2022_x_3.clone(), v2022_x_2.clone(), v2022_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_applyrfl "Lean.Parser.Tactic.applyRfl" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.applyRfl")] pub c_l_lean_parser_tactic_applyrfl "Lean.Parser.Tactic.applyRfl" = {
     let v2026_x_1 = 0u8;
     let v2026_x_2 = s("apply_rfl");
     let v2027_x_1 = ctor(6, [v2026_x_2.clone()], 1).u8(0, v2026_x_1).finish();
@@ -6085,7 +6116,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_applyrfl "Lean.Parser.Tactic.
     let v2027_x_3 = f_l_lean_name_mkstr4(v2024_x_4.clone(), v2024_x_3.clone(), v2024_x_2.clone(), v2024_x_1.clone());
     ctor(3, [v2027_x_3.clone(), v2027_x_2.clone(), v2027_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_applyrules "Lean.Parser.Tactic.applyRules" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.applyRules")] pub c_l_lean_parser_tactic_applyrules "Lean.Parser.Tactic.applyRules" = {
     let v2035_x_1 = c_l_lean_parser_tactic_solvebyelim_closed_10();
     let v2034_x_1 = c_l_lean_parser_tactic_solvebyelim_closed_8();
     let v2033_x_1 = c_l_lean_parser_tactic_simp_closed_8();
@@ -6109,7 +6140,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_applyrules "Lean.Parser.Tacti
     let v2036_x_3 = f_l_lean_name_mkstr4(v2029_x_4.clone(), v2029_x_3.clone(), v2029_x_2.clone(), v2029_x_1.clone());
     ctor(3, [v2036_x_3.clone(), v2036_x_2.clone(), v2036_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_as_aux_lemma "Lean.Parser.Tactic.as_aux_lemma" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.as_aux_lemma")] pub c_l_lean_parser_tactic_as_aux_lemma "Lean.Parser.Tactic.as_aux_lemma" = {
     let v2044_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2041_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_4();
     let v2039_x_1 = 0u8;
@@ -6134,7 +6165,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_as_aux_lemma_closed_8 "Lean.Parse
     let x_1 = f_l_lean_name_mkstr1(v2043_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_assumption "Lean.Parser.Tactic.assumption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.assumption")] pub c_l_lean_parser_tactic_assumption "Lean.Parser.Tactic.assumption" = {
     let v2046_x_1 = 0u8;
     let v2046_x_2 = c_l_lean_parser_tactic_assumption_closed_0();
     let v2047_x_1 = ctor(6, [v2046_x_2.clone()], 1).u8(0, v2046_x_1).finish();
@@ -6147,7 +6178,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_assumption "Lean.Parser.Tacti
     ctor(3, [v2047_x_3.clone(), v2047_x_2.clone(), v2047_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_assumption_closed_0 "Lean.Parser.Tactic.assumption._closed_0" = { s("assumption") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_attemptall "Lean.Parser.Tactic.attemptAll" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.attemptAll")] pub c_l_lean_parser_tactic_attemptall "Lean.Parser.Tactic.attemptAll" = {
     let v2067_x_1 = c_l_lean_parser_tactic_attemptall_closed_26();
     let v2069_x_1 = 0u8;
     let v2069_x_2 = s("attempt_all ");
@@ -6191,7 +6222,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_attemptall_closed_26 "Lean.Parser
     let x_2 = f_l_lean_name_mkstr1(v2071_x_1.clone());
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_attemptallpar "Lean.Parser.Tactic.attemptAllPar" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.attemptAllPar")] pub c_l_lean_parser_tactic_attemptallpar "Lean.Parser.Tactic.attemptAllPar" = {
     let v2080_x_1 = c_l_lean_parser_tactic_attemptall_closed_26();
     let v2079_x_1 = 0u8;
     let v2079_x_2 = s("attempt_all_par ");
@@ -6209,7 +6240,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_attemptallpar "Lean.Parser.Ta
 lean_obj::lean_const! { c_l_lean_parser_tactic_aux_init_tactics_macrorules_lean_parser_tactic_tacticexfalso_1_closed_6 "Lean.Parser.Tactic._aux_Init_Tactics___macroRules_Lean_Parser_Tactic_tacticExfalso_1._closed_6" = {
     s("elim")
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvcheck "Lean.Parser.Tactic.bvCheck" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvCheck")] pub c_l_lean_parser_tactic_bvcheck "Lean.Parser.Tactic.bvCheck" = {
     let v2093_x_1 = c_l_lean_parser_tactic_tracemessage_closed_6();
     let v2092_x_1 = c_l_lean_parser_tactic_withannotatestate_closed_10();
     let v2091_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
@@ -6238,7 +6269,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_bvcheck_closed_5 "Lean.Parser.Tac
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvdecide "Lean.Parser.Tactic.bvDecide" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvDecide")] pub c_l_lean_parser_tactic_bvdecide "Lean.Parser.Tactic.bvDecide" = {
     let v2100_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
     let v2099_x_1 = c_l_lean_parser_tactic_optconfig();
     let v2098_x_1 = 0u8;
@@ -6256,7 +6287,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvdecide "Lean.Parser.Tactic.
     let v2101_x_3 = f_l_lean_name_mkstr4(v2096_x_4.clone(), v2096_x_3.clone(), v2096_x_2.clone(), v2096_x_1.clone());
     ctor(3, [v2101_x_3.clone(), v2101_x_2.clone(), v2101_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvnormalize "Lean.Parser.Tactic.bvNormalize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvNormalize")] pub c_l_lean_parser_tactic_bvnormalize "Lean.Parser.Tactic.bvNormalize" = {
     let v2107_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
     let v2106_x_1 = c_l_lean_parser_tactic_optconfig();
     let v2105_x_1 = 0u8;
@@ -6274,7 +6305,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvnormalize "Lean.Parser.Tact
     let v2108_x_3 = f_l_lean_name_mkstr4(v2103_x_4.clone(), v2103_x_3.clone(), v2103_x_2.clone(), v2103_x_1.clone());
     ctor(3, [v2108_x_3.clone(), v2108_x_2.clone(), v2108_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvtrace "Lean.Parser.Tactic.bvTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvTrace")] pub c_l_lean_parser_tactic_bvtrace "Lean.Parser.Tactic.bvTrace" = {
     let v2114_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
     let v2113_x_1 = c_l_lean_parser_tactic_optconfig();
     let v2112_x_1 = 0u8;
@@ -6292,7 +6323,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvtrace "Lean.Parser.Tactic.b
     let v2115_x_3 = f_l_lean_name_mkstr4(v2110_x_4.clone(), v2110_x_3.clone(), v2110_x_2.clone(), v2110_x_1.clone());
     ctor(3, [v2115_x_3.clone(), v2115_x_2.clone(), v2115_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvtypes "Lean.Parser.Tactic.bvTypes" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvTypes")] pub c_l_lean_parser_tactic_bvtypes "Lean.Parser.Tactic.bvTypes" = {
     let v2121_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v2120_x_1 = c_l_lean_parser_tactic_solvebyelim_using_00_closed_2();
     let v2119_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_3();
@@ -6314,7 +6345,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_bvtypes "Lean.Parser.Tactic.b
     ctor(9, [v2122_x_3.clone(), v2122_x_2.clone(), v2122_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_bvtypes_closed_0 "Lean.Parser.Tactic.bvTypes._closed_0" = { s("bvTypes") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_by_x3f "Lean.Parser.Tactic.by?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.by?")] pub c_l_lean_parser_tactic_by_x3f "Lean.Parser.Tactic.by?" = {
     let v2125_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2124_x_1 = c_l_lean_parser_tactic_by_x3f_closed_0();
     let v2125_x_2 = ctor(5, [v2124_x_1.clone()], 0).finish();
@@ -6329,7 +6360,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_by_x3f "Lean.Parser.Tactic.by
     ctor(3, [v2126_x_3.clone(), v2126_x_2.clone(), v2126_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_by_x3f_closed_0 "Lean.Parser.Tactic.by?._closed_0" = { s("by?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_case "Lean.Parser.Tactic.case" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.case")] pub c_l_lean_parser_tactic_case "Lean.Parser.Tactic.case" = {
     let v2135_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2134_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_4();
     let v2133_x_1 = c_l_lean_parser_tactic_case_closed_6();
@@ -6359,7 +6390,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_case_closed_6 "Lean.Parser.Tactic
     let x_4 = G_L_LEAN_PARSER_TACTIC_CASEARG.get().clone();
     ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_case_x27 "Lean.Parser.Tactic.case'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.case'")] pub c_l_lean_parser_tactic_case_x27 "Lean.Parser.Tactic.case'" = {
     let v2142_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2141_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_4();
     let v2140_x_1 = c_l_lean_parser_tactic_case_closed_6();
@@ -6380,7 +6411,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_case_x27 "Lean.Parser.Tactic.
     let v2143_x_3 = f_l_lean_name_mkstr4(v2137_x_4.clone(), v2137_x_3.clone(), v2137_x_2.clone(), v2137_x_1.clone());
     ctor(3, [v2143_x_3.clone(), v2143_x_2.clone(), v2143_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_casearg "Lean.Parser.Tactic.caseArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.caseArg")] pub c_l_lean_parser_tactic_casearg "Lean.Parser.Tactic.caseArg" = {
     let v2148_x_1 = c_l_lean_binderident();
     let v2148_x_2 = c_l_lean_parser_tactic_casearg_closed_5();
     let v2148_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -6404,7 +6435,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_casearg_closed_5 "Lean.Parser.Tac
     let x_1 = f_l_lean_name_mkstr1(v2147_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_cases "Lean.Parser.Tactic.cases" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.cases")] pub c_l_lean_parser_tactic_cases "Lean.Parser.Tactic.cases" = {
     let v2158_x_1 = c_l_lean_parser_tactic_induction_closed_12();
     let v2157_x_1 = c_l_lean_parser_tactic_simpaargsrest_closed_10();
     let v2156_x_1 = c_l_lean_parser_tactic_induction_closed_4();
@@ -6425,7 +6456,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_cases "Lean.Parser.Tactic.cas
     let v2159_x_3 = f_l_lean_name_mkstr4(v2153_x_4.clone(), v2153_x_3.clone(), v2153_x_2.clone(), v2153_x_1.clone());
     ctor(3, [v2159_x_3.clone(), v2159_x_2.clone(), v2159_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_cbv "Lean.Parser.Tactic.cbv" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.cbv")] pub c_l_lean_parser_tactic_cbv "Lean.Parser.Tactic.cbv" = {
     let v2162_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v2161_x_1 = 0u8;
     let v2161_x_2 = c_l_lean_parser_tactic_cbv_closed_0();
@@ -6441,7 +6472,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_cbv "Lean.Parser.Tactic.cbv" 
     ctor(3, [v2163_x_3.clone(), v2163_x_2.clone(), v2163_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_cbv_closed_0 "Lean.Parser.Tactic.cbv._closed_0" = { s("cbv") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_change "Lean.Parser.Tactic.change" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.change")] pub c_l_lean_parser_tactic_change "Lean.Parser.Tactic.change" = {
     let v2169_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v2168_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v2167_x_1 = 0u8;
@@ -6464,7 +6495,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_change_closed_5 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_classical "Lean.Parser.Tactic.classical" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.classical")] pub c_l_lean_parser_tactic_classical "Lean.Parser.Tactic.classical" = {
     let v2173_x_1 = c_l_lean_parser_tactic_classical_closed_3();
     let v2172_x_1 = 0u8;
     let v2172_x_2 = c_l_lean_parser_tactic_classical_closed_0();
@@ -6485,7 +6516,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_classical_closed_3 "Lean.Parser.T
     let x_2 = c_l_lean_parser_tactic_first_closed_9();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_clear "Lean.Parser.Tactic.clear" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.clear")] pub c_l_lean_parser_tactic_clear "Lean.Parser.Tactic.clear" = {
     let v2177_x_1 = c_l_lean_parser_tactic_revert_closed_5();
     let v2176_x_1 = 0u8;
     let v2176_x_2 = c_l_lean_parser_tactic_clear_closed_0();
@@ -6501,7 +6532,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_clear "Lean.Parser.Tactic.cle
     ctor(3, [v2178_x_3.clone(), v2178_x_2.clone(), v2178_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_clear_closed_0 "Lean.Parser.Tactic.clear._closed_0" = { s("clear") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvalue "Lean.Parser.Tactic.clearValue" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.clearValue")] pub c_l_lean_parser_tactic_clearvalue "Lean.Parser.Tactic.clearValue" = {
     let v2183_x_1 = c_l_lean_parser_tactic_clearvaluearg();
     let v2183_x_2 = c_l_lean_parser_tactic_intro_closed_7();
     let v2183_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -6521,7 +6552,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvalue "Lean.Parser.Tacti
     let v2186_x_3 = f_l_lean_name_mkstr4(v2180_x_4.clone(), v2180_x_3.clone(), v2180_x_2.clone(), v2180_x_1.clone());
     ctor(3, [v2186_x_3.clone(), v2186_x_2.clone(), v2186_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvaluearg "Lean.Parser.Tactic.clearValueArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.clearValueArg")] pub c_l_lean_parser_tactic_clearvaluearg "Lean.Parser.Tactic.clearValueArg" = {
     let v2188_x_1 = c_l_lean_parser_tactic_intro_closed_8();
     let v2188_x_2 = c_l_lean_parser_tactic_clearvaluehyp();
     let v2188_x_3 = c_l_lean_parser_tactic_valconfigitem_closed_9();
@@ -6538,7 +6569,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvaluearg "Lean.Parser.Ta
     ctor(9, [v2190_x_3.clone(), v2190_x_2.clone(), v2190_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_clearvaluearg_closed_0 "Lean.Parser.Tactic.clearValueArg._closed_0" = { s("clearValueArg") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvaluehyp "Lean.Parser.Tactic.clearValueHyp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.clearValueHyp")] pub c_l_lean_parser_tactic_clearvaluehyp "Lean.Parser.Tactic.clearValueHyp" = {
     let v2195_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_35();
     let v2194_x_1 = c_l_lean_parser_tactic_clearvaluehyp_closed_8();
     let v2193_x_1 = c_l_lean_parser_tactic_clearvaluehyp_closed_11();
@@ -6576,7 +6607,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_clearvaluehyp_closed_8 "Lean.Pars
     let x_2 = c_l_lean_parser_tactic_valconfigitem_closed_30();
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvaluestar "Lean.Parser.Tactic.clearValueStar" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.clearValueStar")] pub c_l_lean_parser_tactic_clearvaluestar "Lean.Parser.Tactic.clearValueStar" = {
     let v2204_x_1 = c_l_lean_parser_tactic_clearvaluestar_closed_3();
     let v2202_x_1 = c_l_lean_parser_tactic_clearvaluestar_closed_0();
     let v2202_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
@@ -6588,7 +6619,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_clearvaluestar "Lean.Parser.T
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_clearvaluestar_closed_0 "Lean.Parser.Tactic.clearValueStar._closed_0" = { s("clearValueStar") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_clearvaluestar_closed_3 "Lean.Parser.Tactic.clearValueStar._closed_3" = { let x_1 = s("*"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_config "Lean.Parser.Tactic.config" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.config")] pub c_l_lean_parser_tactic_config "Lean.Parser.Tactic.config" = {
     let v2211_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_35();
     let v2210_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_32();
     let v2209_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_24();
@@ -6615,7 +6646,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_config "Lean.Parser.Tactic.co
     ctor(9, [v2212_x_3.clone(), v2212_x_2.clone(), v2212_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_config_closed_0 "Lean.Parser.Tactic.config._closed_0" = { s("config") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_configitem "Lean.Parser.Tactic.configItem" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.configItem")] pub c_l_lean_parser_tactic_configitem "Lean.Parser.Tactic.configItem" = {
     let v2214_x_1 = c_l_lean_parser_tactic_valconfigitem();
     let v2214_x_2 = c_l_lean_parser_tactic_negconfigitem();
     let v2214_x_3 = c_l_lean_parser_tactic_valconfigitem_closed_9();
@@ -6632,7 +6663,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_configitem "Lean.Parser.Tacti
     ctor(9, [v2216_x_3.clone(), v2216_x_2.clone(), v2216_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_configitem_closed_0 "Lean.Parser.Tactic.configItem._closed_0" = { s("configItem") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_congr "Lean.Parser.Tactic.congr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.congr")] pub c_l_lean_parser_tactic_congr "Lean.Parser.Tactic.congr" = {
     let v2219_x_1 = c_l_lean_parser_tactic_rotateleft_closed_10();
     let v2218_x_1 = 0u8;
     let v2218_x_2 = c_l_lean_parser_tactic_congr_closed_0();
@@ -6648,7 +6679,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_congr "Lean.Parser.Tactic.con
     ctor(3, [v2220_x_3.clone(), v2220_x_2.clone(), v2220_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_congr_closed_0 "Lean.Parser.Tactic.congr._closed_0" = { s("congr") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_constructor "Lean.Parser.Tactic.constructor" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.constructor")] pub c_l_lean_parser_tactic_constructor "Lean.Parser.Tactic.constructor" = {
     let v2223_x_1 = c_l_lean_parser_tactic_optconfig();
     let v2222_x_1 = 0u8;
     let v2222_x_2 = c_l_lean_parser_tactic_constructor_closed_0();
@@ -6664,7 +6695,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_constructor "Lean.Parser.Tact
     ctor(3, [v2224_x_3.clone(), v2224_x_2.clone(), v2224_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_constructor_closed_0 "Lean.Parser.Tactic.constructor._closed_0" = { s("constructor") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_constructorbang "Lean.Parser.Tactic.constructorBang" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.constructorBang")] pub c_l_lean_parser_tactic_constructorbang "Lean.Parser.Tactic.constructorBang" = {
     let v2229_x_1 = c_l_lean_parser_tactic_optconfig();
     let v2228_x_1 = 0u8;
     let v2228_x_2 = s("constructor!");
@@ -6679,7 +6710,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_constructorbang "Lean.Parser.
     let v2230_x_3 = f_l_lean_name_mkstr4(v2226_x_4.clone(), v2226_x_3.clone(), v2226_x_2.clone(), v2226_x_1.clone());
     ctor(3, [v2230_x_3.clone(), v2230_x_2.clone(), v2230_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_contradiction "Lean.Parser.Tactic.contradiction" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.contradiction")] pub c_l_lean_parser_tactic_contradiction "Lean.Parser.Tactic.contradiction" = {
     let v2232_x_1 = 0u8;
     let v2232_x_2 = c_l_lean_parser_tactic_contradiction_closed_0();
     let v2233_x_1 = ctor(6, [v2232_x_2.clone()], 1).u8(0, v2232_x_1).finish();
@@ -6692,7 +6723,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_contradiction "Lean.Parser.Ta
     ctor(3, [v2233_x_3.clone(), v2233_x_2.clone(), v2233_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_contradiction_closed_0 "Lean.Parser.Tactic.contradiction._closed_0" = { s("contradiction") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_allgoals "Lean.Parser.Tactic.Conv.allGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.allGoals")] pub c_l_lean_parser_tactic_conv_allgoals "Lean.Parser.Tactic.Conv.allGoals" = {
     let v2238_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2237_x_1 = 0u8;
     let v2237_x_2 = s("all_goals ");
@@ -6708,7 +6739,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_allgoals "Lean.Parser.Ta
     let v2239_x_3 = f_l_lean_name_mkstr5(v2235_x_5.clone(), v2235_x_4.clone(), v2235_x_3.clone(), v2235_x_2.clone(), v2235_x_1.clone());
     ctor(3, [v2239_x_3.clone(), v2239_x_2.clone(), v2239_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_anygoals "Lean.Parser.Tactic.Conv.anyGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.anyGoals")] pub c_l_lean_parser_tactic_conv_anygoals "Lean.Parser.Tactic.Conv.anyGoals" = {
     let v2244_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2243_x_1 = 0u8;
     let v2243_x_2 = s("any_goals ");
@@ -6724,7 +6755,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_anygoals "Lean.Parser.Ta
     let v2245_x_3 = f_l_lean_name_mkstr5(v2241_x_5.clone(), v2241_x_4.clone(), v2241_x_3.clone(), v2241_x_2.clone(), v2241_x_1.clone());
     ctor(3, [v2245_x_3.clone(), v2245_x_2.clone(), v2245_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_arg "Lean.Parser.Tactic.Conv.arg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.arg")] pub c_l_lean_parser_tactic_conv_arg "Lean.Parser.Tactic.Conv.arg" = {
     let v2250_x_1 = c_l_lean_parser_tactic_conv_argarg();
     let v2249_x_1 = 0u8;
     let v2249_x_2 = s("arg ");
@@ -6740,7 +6771,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_arg "Lean.Parser.Tactic.
     let v2251_x_3 = f_l_lean_name_mkstr5(v2247_x_5.clone(), v2247_x_4.clone(), v2247_x_3.clone(), v2247_x_2.clone(), v2247_x_1.clone());
     ctor(3, [v2251_x_3.clone(), v2251_x_2.clone(), v2251_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_argarg "Lean.Parser.Tactic.Conv.argArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.argArg")] pub c_l_lean_parser_tactic_conv_argarg "Lean.Parser.Tactic.Conv.argArg" = {
     let v2254_x_1 = c_l_lean_parser_tactic_conv_occsindexed_closed_6();
     let v2261_x_1 = s("-");
     let v2262_x_1 = ctor(5, [v2261_x_1.clone()], 0).finish();
@@ -6765,7 +6796,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_argarg "Lean.Parser.Tact
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_argarg_closed_0 "Lean.Parser.Tactic.Conv.argArg._closed_0" = { s("argArg") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_argarg_closed_3 "Lean.Parser.Tactic.Conv.argArg._closed_3" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_case "Lean.Parser.Tactic.Conv.case" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.case")] pub c_l_lean_parser_tactic_conv_case "Lean.Parser.Tactic.Conv.case" = {
     let v2272_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2271_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2270_x_1 = c_l_lean_parser_tactic_conv_case_closed_6();
@@ -6796,7 +6827,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_case_closed_6 "Lean.Parser.T
     let x_4 = G_L_LEAN_PARSER_TACTIC_CASEARG.get().clone();
     ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_case_x27 "Lean.Parser.Tactic.Conv.case'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.case'")] pub c_l_lean_parser_tactic_conv_case_x27 "Lean.Parser.Tactic.Conv.case'" = {
     let v2279_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2278_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2277_x_1 = c_l_lean_parser_tactic_conv_case_closed_6();
@@ -6818,7 +6849,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_case_x27 "Lean.Parser.Ta
     let v2280_x_3 = f_l_lean_name_mkstr5(v2274_x_5.clone(), v2274_x_4.clone(), v2274_x_3.clone(), v2274_x_2.clone(), v2274_x_1.clone());
     ctor(3, [v2280_x_3.clone(), v2280_x_2.clone(), v2280_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_cbv "Lean.Parser.Tactic.Conv.cbv" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.cbv")] pub c_l_lean_parser_tactic_conv_cbv "Lean.Parser.Tactic.Conv.cbv" = {
     let v2282_x_1 = 0u8;
     let v2282_x_2 = c_l_lean_parser_tactic_conv_cbv_closed_0();
     let v2283_x_1 = ctor(6, [v2282_x_2.clone()], 1).u8(0, v2282_x_1).finish();
@@ -6832,7 +6863,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_cbv "Lean.Parser.Tactic.
     ctor(3, [v2283_x_3.clone(), v2283_x_2.clone(), v2283_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_cbv_closed_0 "Lean.Parser.Tactic.Conv.cbv._closed_0" = { s("cbv") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_change "Lean.Parser.Tactic.Conv.change" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.change")] pub c_l_lean_parser_tactic_conv_change "Lean.Parser.Tactic.Conv.change" = {
     let v2289_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
     let v2287_x_1 = 0u8;
     let v2287_x_2 = s("change ");
@@ -6854,7 +6885,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_change_closed_6 "Lean.Parser
     let x_2 = c_l_lean_parser_tactic_conv_change_closed_5();
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_clear "Lean.Parser.Tactic.Conv.clear" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.clear")] pub c_l_lean_parser_tactic_conv_clear "Lean.Parser.Tactic.Conv.clear" = {
     let v2293_x_1 = nat(1024);
     let v2293_x_2 = c_l_lean_parser_tactic_conv_change_closed_5();
     let v2294_x_1 = ctor(7, [v2293_x_2.clone(), v2293_x_1.clone()], 0).finish();
@@ -6878,7 +6909,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_clear "Lean.Parser.Tacti
     ctor(3, [v2297_x_3.clone(), v2297_x_2.clone(), v2297_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_clear_closed_0 "Lean.Parser.Tactic.Conv.clear._closed_0" = { s("clear") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_congr "Lean.Parser.Tactic.Conv.congr" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.congr")] pub c_l_lean_parser_tactic_conv_congr "Lean.Parser.Tactic.Conv.congr" = {
     let v2299_x_1 = 0u8;
     let v2299_x_2 = c_l_lean_parser_tactic_conv_congr_closed_0();
     let v2300_x_1 = ctor(6, [v2299_x_2.clone()], 1).u8(0, v2299_x_1).finish();
@@ -6892,7 +6923,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_congr "Lean.Parser.Tacti
     ctor(3, [v2300_x_3.clone(), v2300_x_2.clone(), v2300_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_congr_closed_0 "Lean.Parser.Tactic.Conv.congr._closed_0" = { s("congr") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_conv "Lean.Parser.Tactic.Conv.conv" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv")] pub c_l_lean_parser_tactic_conv_conv "Lean.Parser.Tactic.Conv.conv" = {
     let v2306_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2305_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2315_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
@@ -6930,7 +6961,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_conv "Lean.Parser.Tactic
     let v2307_x_3 = f_l_lean_name_mkstr5(v2301_x_5.clone(), v2301_x_4.clone(), v2301_x_3.clone(), v2301_x_2.clone(), v2301_x_1.clone());
     ctor(3, [v2307_x_3.clone(), v2307_x_2.clone(), v2307_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_conv_quot "Lean.Parser.Tactic.Conv.conv.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv.quot")] pub c_l_lean_parser_tactic_conv_conv_quot "Lean.Parser.Tactic.Conv.conv.quot" = {
     let v2319_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_14();
     let v2319_x_2 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
     let v2319_x_3 = c_l_lean_parser_tactic_conv_conv_quot_closed_8();
@@ -6964,7 +6995,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_conv_quot_closed_14 "Lean.Pa
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_conv_quot_closed_3 "Lean.Parser.Tactic.Conv.conv.quot._closed_3" = { s("quot") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_conv_quot_closed_5 "Lean.Parser.Tactic.Conv.conv.quot._closed_5" = { s("conv") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_conv_quot_closed_8 "Lean.Parser.Tactic.Conv.conv.quot._closed_8" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_conv_xb7 "Lean.Parser.Tactic.Conv.«conv·_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.conv·_")] pub c_l_lean_parser_tactic_conv_conv_xb7 "Lean.Parser.Tactic.Conv.«conv·_»" = {
     let v2333_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2332_x_1 = 0u8;
     let v2332_x_2 = s(". ");
@@ -6981,7 +7012,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_conv_xb7 "Lean.Parser.Ta
     let v2334_x_3 = f_l_lean_name_mkstr5(v2329_x_5.clone(), v2329_x_4.clone(), v2329_x_3.clone(), v2329_x_2.clone(), v2329_x_1.clone());
     ctor(3, [v2334_x_3.clone(), v2334_x_2.clone(), v2334_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convapply "Lean.Parser.Tactic.Conv.convApply_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convApply_")] pub c_l_lean_parser_tactic_conv_convapply "Lean.Parser.Tactic.Conv.convApply_" = {
     let v2339_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
     let v2338_x_1 = 0u8;
     let v2338_x_2 = s("apply ");
@@ -6997,7 +7028,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convapply "Lean.Parser.T
     let v2340_x_3 = f_l_lean_name_mkstr5(v2336_x_5.clone(), v2336_x_4.clone(), v2336_x_3.clone(), v2336_x_2.clone(), v2336_x_1.clone());
     ctor(3, [v2340_x_3.clone(), v2340_x_2.clone(), v2340_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convargs "Lean.Parser.Tactic.Conv.convArgs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convArgs")] pub c_l_lean_parser_tactic_conv_convargs "Lean.Parser.Tactic.Conv.convArgs" = {
     let v2344_x_1 = 0u8;
     let v2344_x_2 = s("args");
     let v2345_x_1 = ctor(6, [v2344_x_2.clone()], 1).u8(0, v2344_x_1).finish();
@@ -7010,7 +7041,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convargs "Lean.Parser.Ta
     let v2345_x_3 = f_l_lean_name_mkstr5(v2342_x_5.clone(), v2342_x_4.clone(), v2342_x_3.clone(), v2342_x_2.clone(), v2342_x_1.clone());
     ctor(3, [v2345_x_3.clone(), v2345_x_2.clone(), v2345_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convconvseq "Lean.Parser.Tactic.Conv.convConvSeq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convConvSeq")] pub c_l_lean_parser_tactic_conv_convconvseq "Lean.Parser.Tactic.Conv.convConvSeq" = {
     let v2349_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2348_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2348_x_2 = c_l_lean_parser_tactic_conv_convconvseq_closed_2();
@@ -7032,7 +7063,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convconvseq_closed_2 "Lean.P
     let x_2 = c_l_lean_parser_tactic_conv_conv_quot_closed_5();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convdone "Lean.Parser.Tactic.Conv.convDone" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convDone")] pub c_l_lean_parser_tactic_conv_convdone "Lean.Parser.Tactic.Conv.convDone" = {
     let v2354_x_1 = 0u8;
     let v2354_x_2 = s("done");
     let v2355_x_1 = ctor(6, [v2354_x_2.clone()], 1).u8(0, v2354_x_1).finish();
@@ -7045,7 +7076,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convdone "Lean.Parser.Ta
     let v2355_x_3 = f_l_lean_name_mkstr5(v2352_x_5.clone(), v2352_x_4.clone(), v2352_x_3.clone(), v2352_x_2.clone(), v2352_x_1.clone());
     ctor(3, [v2355_x_3.clone(), v2355_x_2.clone(), v2355_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_converw "Lean.Parser.Tactic.Conv.convErw__" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convErw__")] pub c_l_lean_parser_tactic_conv_converw "Lean.Parser.Tactic.Conv.convErw__" = {
     let v2361_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
     let v2360_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2359_x_1 = 0u8;
@@ -7064,7 +7095,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_converw "Lean.Parser.Tac
     let v2362_x_3 = f_l_lean_name_mkstr5(v2357_x_5.clone(), v2357_x_4.clone(), v2357_x_3.clone(), v2357_x_2.clone(), v2357_x_1.clone());
     ctor(3, [v2362_x_3.clone(), v2362_x_2.clone(), v2362_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convintro "Lean.Parser.Tactic.Conv.convIntro___" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convIntro___")] pub c_l_lean_parser_tactic_conv_convintro "Lean.Parser.Tactic.Conv.convIntro___" = {
     let v2367_x_1 = c_l_lean_parser_tactic_conv_ext_closed_10();
     let v2366_x_1 = 0u8;
     let v2366_x_2 = s("intro");
@@ -7080,7 +7111,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convintro "Lean.Parser.T
     let v2368_x_3 = f_l_lean_name_mkstr5(v2364_x_5.clone(), v2364_x_4.clone(), v2364_x_3.clone(), v2364_x_2.clone(), v2364_x_1.clone());
     ctor(3, [v2368_x_3.clone(), v2368_x_2.clone(), v2368_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convleft "Lean.Parser.Tactic.Conv.convLeft" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convLeft")] pub c_l_lean_parser_tactic_conv_convleft "Lean.Parser.Tactic.Conv.convLeft" = {
     let v2372_x_1 = 0u8;
     let v2372_x_2 = s("left");
     let v2373_x_1 = ctor(6, [v2372_x_2.clone()], 1).u8(0, v2372_x_1).finish();
@@ -7093,7 +7124,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convleft "Lean.Parser.Ta
     let v2373_x_3 = f_l_lean_name_mkstr5(v2370_x_5.clone(), v2370_x_4.clone(), v2370_x_3.clone(), v2370_x_2.clone(), v2370_x_1.clone());
     ctor(3, [v2373_x_3.clone(), v2373_x_2.clone(), v2373_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convnext_x3d_x3e "Lean.Parser.Tactic.Conv.«convNext__=>_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convNext__=>_")] pub c_l_lean_parser_tactic_conv_convnext_x3d_x3e "Lean.Parser.Tactic.Conv.«convNext__=>_»" = {
     let v2382_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2381_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2378_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -7120,7 +7151,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convnext_x3d_x3e "Lean.P
     let v2383_x_3 = f_l_lean_name_mkstr5(v2375_x_5.clone(), v2375_x_4.clone(), v2375_x_3.clone(), v2375_x_2.clone(), v2375_x_1.clone());
     ctor(3, [v2383_x_3.clone(), v2383_x_2.clone(), v2383_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convrepeat "Lean.Parser.Tactic.Conv.convRepeat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRepeat_")] pub c_l_lean_parser_tactic_conv_convrepeat "Lean.Parser.Tactic.Conv.convRepeat_" = {
     let v2388_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2387_x_1 = 0u8;
     let v2387_x_2 = s("repeat ");
@@ -7136,7 +7167,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convrepeat "Lean.Parser.
     let v2389_x_3 = f_l_lean_name_mkstr5(v2385_x_5.clone(), v2385_x_4.clone(), v2385_x_3.clone(), v2385_x_2.clone(), v2385_x_1.clone());
     ctor(3, [v2389_x_3.clone(), v2389_x_2.clone(), v2389_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convrfl "Lean.Parser.Tactic.Conv.convRfl" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRfl")] pub c_l_lean_parser_tactic_conv_convrfl "Lean.Parser.Tactic.Conv.convRfl" = {
     let v2393_x_1 = 0u8;
     let v2393_x_2 = s("rfl");
     let v2394_x_1 = ctor(6, [v2393_x_2.clone()], 1).u8(0, v2393_x_1).finish();
@@ -7149,7 +7180,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convrfl "Lean.Parser.Tac
     let v2394_x_3 = f_l_lean_name_mkstr5(v2391_x_5.clone(), v2391_x_4.clone(), v2391_x_3.clone(), v2391_x_2.clone(), v2391_x_1.clone());
     ctor(3, [v2394_x_3.clone(), v2394_x_2.clone(), v2394_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convright "Lean.Parser.Tactic.Conv.convRight" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRight")] pub c_l_lean_parser_tactic_conv_convright "Lean.Parser.Tactic.Conv.convRight" = {
     let v2398_x_1 = 0u8;
     let v2398_x_2 = s("right");
     let v2399_x_1 = ctor(6, [v2398_x_2.clone()], 1).u8(0, v2398_x_1).finish();
@@ -7162,7 +7193,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convright "Lean.Parser.T
     let v2399_x_3 = f_l_lean_name_mkstr5(v2396_x_5.clone(), v2396_x_4.clone(), v2396_x_3.clone(), v2396_x_2.clone(), v2396_x_1.clone());
     ctor(3, [v2399_x_3.clone(), v2399_x_2.clone(), v2399_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convrw "Lean.Parser.Tactic.Conv.convRw__" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convRw__")] pub c_l_lean_parser_tactic_conv_convrw "Lean.Parser.Tactic.Conv.convRw__" = {
     let v2405_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
     let v2404_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2403_x_1 = 0u8;
@@ -7181,7 +7212,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convrw "Lean.Parser.Tact
     let v2406_x_3 = f_l_lean_name_mkstr5(v2401_x_5.clone(), v2401_x_4.clone(), v2401_x_3.clone(), v2401_x_2.clone(), v2401_x_1.clone());
     ctor(3, [v2406_x_3.clone(), v2406_x_2.clone(), v2406_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convseq "Lean.Parser.Tactic.Conv.convSeq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeq")] pub c_l_lean_parser_tactic_conv_convseq "Lean.Parser.Tactic.Conv.convSeq" = {
     let v2414_x_1 = c_l_lean_parser_tactic_conv_convseq1indented();
     let v2414_x_2 = c_l_lean_parser_tactic_conv_convseqbracketed();
     let v2414_x_3 = c_l_lean_parser_tactic_conv_convseq_closed_3();
@@ -7195,7 +7226,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convseq "Lean.Parser.Tac
     let v2415_x_3 = c_l_lean_parser_tactic_conv_convseq_closed_0();
     ctor(9, [v2415_x_3.clone(), v2415_x_2.clone(), v2415_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convseq1indented "Lean.Parser.Tactic.Conv.convSeq1Indented" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeq1Indented")] pub c_l_lean_parser_tactic_conv_convseq1indented "Lean.Parser.Tactic.Conv.convSeq1Indented" = {
     let v2410_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
     let v2409_x_1 = s("sepBy1IndentSemicolon");
     let v2410_x_2 = f_l_lean_name_mkstr1(v2409_x_1.clone());
@@ -7214,7 +7245,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convseq1indented_closed_1 "L
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convseq1indented_closed_2 "Lean.Parser.Tactic.Conv.convSeq1Indented._closed_2" = { s("Conv") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convseq_closed_0 "Lean.Parser.Tactic.Conv.convSeq._closed_0" = { s("convSeq") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convseq_closed_3 "Lean.Parser.Tactic.Conv.convSeq._closed_3" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convseqbracketed "Lean.Parser.Tactic.Conv.convSeqBracketed" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convSeqBracketed")] pub c_l_lean_parser_tactic_conv_convseqbracketed "Lean.Parser.Tactic.Conv.convSeqBracketed" = {
     let v2419_x_1 = s("}");
     let v2420_x_1 = ctor(5, [v2419_x_1.clone()], 0).finish();
     let v2427_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
@@ -7240,7 +7271,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convseqbracketed "Lean.P
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convseqbracketed_closed_0 "Lean.Parser.Tactic.Conv.convSeqBracketed._closed_0" = { s("convSeqBracketed") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_convseqbracketed_closed_5 "Lean.Parser.Tactic.Conv.convSeqBracketed._closed_5" = { let x_1 = s("withoutPosition"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convtactic "Lean.Parser.Tactic.Conv.convTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTactic")] pub c_l_lean_parser_tactic_conv_convtactic "Lean.Parser.Tactic.Conv.convTactic" = {
     let v2434_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2433_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2432_x_1 = 0u8;
@@ -7259,7 +7290,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convtactic "Lean.Parser.
     let v2435_x_3 = f_l_lean_name_mkstr5(v2430_x_5.clone(), v2430_x_4.clone(), v2430_x_3.clone(), v2430_x_2.clone(), v2430_x_1.clone());
     ctor(3, [v2435_x_3.clone(), v2435_x_2.clone(), v2435_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convtrace_state "Lean.Parser.Tactic.Conv.convTrace_state" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTrace_state")] pub c_l_lean_parser_tactic_conv_convtrace_state "Lean.Parser.Tactic.Conv.convTrace_state" = {
     let v2439_x_1 = 0u8;
     let v2439_x_2 = s("trace_state");
     let v2440_x_1 = ctor(6, [v2439_x_2.clone()], 1).u8(0, v2439_x_1).finish();
@@ -7272,7 +7303,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convtrace_state "Lean.Pa
     let v2440_x_3 = f_l_lean_name_mkstr5(v2437_x_5.clone(), v2437_x_4.clone(), v2437_x_3.clone(), v2437_x_2.clone(), v2437_x_1.clone());
     ctor(3, [v2440_x_3.clone(), v2440_x_2.clone(), v2440_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convtry "Lean.Parser.Tactic.Conv.convTry_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.convTry_")] pub c_l_lean_parser_tactic_conv_convtry "Lean.Parser.Tactic.Conv.convTry_" = {
     let v2445_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2444_x_1 = 0u8;
     let v2444_x_2 = s("try ");
@@ -7288,7 +7319,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_convtry "Lean.Parser.Tac
     let v2446_x_3 = f_l_lean_name_mkstr5(v2442_x_5.clone(), v2442_x_4.clone(), v2442_x_3.clone(), v2442_x_2.clone(), v2442_x_1.clone());
     ctor(3, [v2446_x_3.clone(), v2446_x_2.clone(), v2446_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_delta "Lean.Parser.Tactic.Conv.delta" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.delta")] pub c_l_lean_parser_tactic_conv_delta "Lean.Parser.Tactic.Conv.delta" = {
     let v2452_x_1 = c_l_lean_parser_tactic_conv_delta_closed_7();
     let v2448_x_1 = 0u8;
     let v2448_x_2 = c_l_lean_parser_tactic_conv_delta_closed_0();
@@ -7318,7 +7349,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_delta_closed_7 "Lean.Parser.
     let x_2 = c_l_lean_parser_tactic_conv_occsindexed_closed_3();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_dsimp "Lean.Parser.Tactic.Conv.dsimp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.dsimp")] pub c_l_lean_parser_tactic_conv_dsimp "Lean.Parser.Tactic.Conv.dsimp" = {
     let v2465_x_1 = c_l_lean_parser_tactic_conv_simp_closed_21();
     let v2462_x_1 = 0u8;
     let v2462_x_2 = c_l_lean_parser_tactic_conv_simp_closed_16();
@@ -7358,7 +7389,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_dsimp "Lean.Parser.Tacti
     ctor(3, [v2457_x_3.clone(), v2457_x_2.clone(), v2457_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_dsimp_closed_0 "Lean.Parser.Tactic.Conv.dsimp._closed_0" = { s("dsimp") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_dsimptrace "Lean.Parser.Tactic.Conv.dsimpTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.dsimpTrace")] pub c_l_lean_parser_tactic_conv_dsimptrace "Lean.Parser.Tactic.Conv.dsimpTrace" = {
     let v2472_x_1 = G_L_LEAN_PARSER_TACTIC_DSIMPARGS.get().clone();
     let v2472_x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
     let v2473_x_1 = ctor(1, [v2472_x_2.clone(), v2472_x_1.clone()], 0).finish();
@@ -7382,7 +7413,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_dsimptrace "Lean.Parser.
     let v2474_x_3 = f_l_lean_name_mkstr5(v2467_x_5.clone(), v2467_x_4.clone(), v2467_x_3.clone(), v2467_x_2.clone(), v2467_x_1.clone());
     ctor(3, [v2474_x_3.clone(), v2474_x_2.clone(), v2474_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_enter "Lean.Parser.Tactic.Conv.enter" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enter")] pub c_l_lean_parser_tactic_conv_enter "Lean.Parser.Tactic.Conv.enter" = {
     let v2481_x_1 = c_l_lean_parser_tactic_conv_simp_closed_21();
     let v2478_x_1 = 0u8;
     let v2478_x_2 = c_l_lean_parser_tactic_conv_simp_closed_16();
@@ -7411,7 +7442,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_enter "Lean.Parser.Tacti
     ctor(3, [v2482_x_3.clone(), v2482_x_2.clone(), v2482_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_enter_closed_0 "Lean.Parser.Tactic.Conv.enter._closed_0" = { s("enter") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_enterarg "Lean.Parser.Tactic.Conv.enterArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enterArg")] pub c_l_lean_parser_tactic_conv_enterarg "Lean.Parser.Tactic.Conv.enterArg" = {
     let v2484_x_1 = c_l_lean_parser_tactic_conv_enterpattern();
     let v2484_x_2 = c_l_lean_parser_tactic_conv_argarg();
     let v2484_x_3 = c_l_lean_parser_tactic_conv_convseq_closed_3();
@@ -7429,7 +7460,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_enterarg "Lean.Parser.Ta
     ctor(9, [v2486_x_3.clone(), v2486_x_2.clone(), v2486_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_enterarg_closed_0 "Lean.Parser.Tactic.Conv.enterArg._closed_0" = { s("enterArg") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_enterpattern "Lean.Parser.Tactic.Conv.enterPattern" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.enterPattern")] pub c_l_lean_parser_tactic_conv_enterpattern "Lean.Parser.Tactic.Conv.enterPattern" = {
     let v2491_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
     let v2490_x_1 = c_l_lean_parser_tactic_conv_pattern_closed_4();
     let v2489_x_1 = s("in ");
@@ -7448,7 +7479,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_enterpattern "Lean.Parse
     ctor(9, [v2492_x_3.clone(), v2492_x_2.clone(), v2492_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_enterpattern_closed_0 "Lean.Parser.Tactic.Conv.enterPattern._closed_0" = { s("enterPattern") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_ext "Lean.Parser.Tactic.Conv.ext" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.ext")] pub c_l_lean_parser_tactic_conv_ext "Lean.Parser.Tactic.Conv.ext" = {
     let v2494_x_1 = c_l_lean_parser_tactic_conv_ext_closed_10();
     let v2496_x_1 = 0u8;
     let v2496_x_2 = c_l_lean_parser_tactic_conv_ext_closed_0();
@@ -7482,7 +7513,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_ext_closed_8 "Lean.Parser.Ta
     let x_3 = c_l_lean_parser_tactic_conv_conv_quot_closed_8();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_extractlets "Lean.Parser.Tactic.Conv.extractLets" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.extractLets")] pub c_l_lean_parser_tactic_conv_extractlets "Lean.Parser.Tactic.Conv.extractLets" = {
     let v2509_x_1 = s("hole");
     let v2510_x_1 = f_l_lean_name_mkstr1(v2509_x_1.clone());
     let v2511_x_1 = ctor(0, [v2510_x_1.clone()], 0).finish();
@@ -7511,7 +7542,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_extractlets "Lean.Parser
     let v2505_x_3 = f_l_lean_name_mkstr5(v2503_x_5.clone(), v2503_x_4.clone(), v2503_x_3.clone(), v2503_x_2.clone(), v2503_x_1.clone());
     ctor(3, [v2505_x_3.clone(), v2505_x_2.clone(), v2505_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_failifsuccess "Lean.Parser.Tactic.Conv.failIfSuccess" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.failIfSuccess")] pub c_l_lean_parser_tactic_conv_failifsuccess "Lean.Parser.Tactic.Conv.failIfSuccess" = {
     let v2518_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2517_x_1 = 0u8;
     let v2517_x_2 = s("fail_if_success ");
@@ -7527,7 +7558,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_failifsuccess "Lean.Pars
     let v2519_x_3 = f_l_lean_name_mkstr5(v2515_x_5.clone(), v2515_x_4.clone(), v2515_x_3.clone(), v2515_x_2.clone(), v2515_x_1.clone());
     ctor(3, [v2519_x_3.clone(), v2519_x_2.clone(), v2519_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_first "Lean.Parser.Tactic.Conv.first" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.first")] pub c_l_lean_parser_tactic_conv_first "Lean.Parser.Tactic.Conv.first" = {
     let v2534_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2531_x_1 = s("| ");
     let v2533_x_1 = ctor(5, [v2531_x_1.clone()], 0).finish();
@@ -7568,7 +7599,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_first "Lean.Parser.Tacti
     let v2539_x_3 = f_l_lean_name_mkstr5(v2521_x_5.clone(), v2521_x_4.clone(), v2521_x_3.clone(), v2521_x_2.clone(), v2521_x_1.clone());
     ctor(3, [v2539_x_3.clone(), v2539_x_2.clone(), v2539_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_focus "Lean.Parser.Tactic.Conv.focus" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.focus")] pub c_l_lean_parser_tactic_conv_focus "Lean.Parser.Tactic.Conv.focus" = {
     let v2551_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2550_x_1 = 0u8;
     let v2550_x_2 = s("focus ");
@@ -7584,7 +7615,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_focus "Lean.Parser.Tacti
     let v2552_x_3 = f_l_lean_name_mkstr5(v2548_x_5.clone(), v2548_x_4.clone(), v2548_x_3.clone(), v2548_x_2.clone(), v2548_x_1.clone());
     ctor(3, [v2552_x_3.clone(), v2552_x_2.clone(), v2552_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_fun "Lean.Parser.Tactic.Conv.fun" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.fun")] pub c_l_lean_parser_tactic_conv_fun "Lean.Parser.Tactic.Conv.fun" = {
     let v2554_x_1 = 0u8;
     let v2554_x_2 = c_l_lean_parser_tactic_conv_fun_closed_0();
     let v2555_x_1 = ctor(6, [v2554_x_2.clone()], 1).u8(0, v2554_x_1).finish();
@@ -7598,7 +7629,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_fun "Lean.Parser.Tactic.
     ctor(3, [v2555_x_3.clone(), v2555_x_2.clone(), v2555_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_fun_closed_0 "Lean.Parser.Tactic.Conv.fun._closed_0" = { s("fun") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_lettohave "Lean.Parser.Tactic.Conv.letToHave" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.letToHave")] pub c_l_lean_parser_tactic_conv_lettohave "Lean.Parser.Tactic.Conv.letToHave" = {
     let v2559_x_1 = 0u8;
     let v2559_x_2 = s("let_to_have");
     let v2560_x_1 = ctor(6, [v2559_x_2.clone()], 1).u8(0, v2559_x_1).finish();
@@ -7611,7 +7642,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_lettohave "Lean.Parser.T
     let v2560_x_3 = f_l_lean_name_mkstr5(v2557_x_5.clone(), v2557_x_4.clone(), v2557_x_3.clone(), v2557_x_2.clone(), v2557_x_1.clone());
     ctor(3, [v2560_x_3.clone(), v2560_x_2.clone(), v2560_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_lhs "Lean.Parser.Tactic.Conv.lhs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.lhs")] pub c_l_lean_parser_tactic_conv_lhs "Lean.Parser.Tactic.Conv.lhs" = {
     let v2562_x_1 = 0u8;
     let v2562_x_2 = c_l_lean_parser_tactic_conv_lhs_closed_0();
     let v2563_x_1 = ctor(6, [v2562_x_2.clone()], 1).u8(0, v2562_x_1).finish();
@@ -7625,7 +7656,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_lhs "Lean.Parser.Tactic.
     ctor(3, [v2563_x_3.clone(), v2563_x_2.clone(), v2563_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_lhs_closed_0 "Lean.Parser.Tactic.Conv.lhs._closed_0" = { s("lhs") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_liftlets "Lean.Parser.Tactic.Conv.liftLets" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.liftLets")] pub c_l_lean_parser_tactic_conv_liftlets "Lean.Parser.Tactic.Conv.liftLets" = {
     let v2568_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2567_x_1 = 0u8;
     let v2567_x_2 = s("lift_lets ");
@@ -7641,7 +7672,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_liftlets "Lean.Parser.Ta
     let v2569_x_3 = f_l_lean_name_mkstr5(v2565_x_5.clone(), v2565_x_4.clone(), v2565_x_3.clone(), v2565_x_2.clone(), v2565_x_1.clone());
     ctor(3, [v2569_x_3.clone(), v2569_x_2.clone(), v2569_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_nestedconv "Lean.Parser.Tactic.Conv.nestedConv" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedConv")] pub c_l_lean_parser_tactic_conv_nestedconv "Lean.Parser.Tactic.Conv.nestedConv" = {
     let v2572_x_1 = c_l_lean_parser_tactic_conv_convseqbracketed();
     let v2572_x_2 = nat(1022);
     let v2571_x_1 = s("nestedConv");
@@ -7652,7 +7683,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_nestedconv "Lean.Parser.
     let v2572_x_3 = f_l_lean_name_mkstr5(v2571_x_5.clone(), v2571_x_4.clone(), v2571_x_3.clone(), v2571_x_2.clone(), v2571_x_1.clone());
     ctor(3, [v2572_x_3.clone(), v2572_x_2.clone(), v2572_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_nestedtactic "Lean.Parser.Tactic.Conv.nestedTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedTactic")] pub c_l_lean_parser_tactic_conv_nestedtactic "Lean.Parser.Tactic.Conv.nestedTactic" = {
     let v2578_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_9();
     let v2577_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2576_x_1 = 0u8;
@@ -7671,7 +7702,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_nestedtactic "Lean.Parse
     let v2579_x_3 = f_l_lean_name_mkstr5(v2574_x_5.clone(), v2574_x_4.clone(), v2574_x_3.clone(), v2574_x_2.clone(), v2574_x_1.clone());
     ctor(3, [v2579_x_3.clone(), v2579_x_2.clone(), v2579_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_nestedtacticcore "Lean.Parser.Tactic.Conv.nestedTacticCore" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.nestedTacticCore")] pub c_l_lean_parser_tactic_conv_nestedtacticcore "Lean.Parser.Tactic.Conv.nestedTacticCore" = {
     let v2582_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_9();
     let v2587_x_1 = c_l_lean_parser_tactic_conv_nestedtacticcore_closed_5();
     let v2585_x_1 = 0u8;
@@ -7696,7 +7727,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_nestedtacticcore_closed_9 "L
     let x_1 = f_l_lean_name_mkstr1(v2589_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_normcast "Lean.Parser.Tactic.Conv.normCast" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.normCast")] pub c_l_lean_parser_tactic_conv_normcast "Lean.Parser.Tactic.Conv.normCast" = {
     let v2593_x_1 = 0u8;
     let v2593_x_2 = s("norm_cast");
     let v2594_x_1 = ctor(6, [v2593_x_2.clone()], 1).u8(0, v2593_x_1).finish();
@@ -7709,7 +7740,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_normcast "Lean.Parser.Ta
     let v2594_x_3 = f_l_lean_name_mkstr5(v2591_x_5.clone(), v2591_x_4.clone(), v2591_x_3.clone(), v2591_x_2.clone(), v2591_x_1.clone());
     ctor(3, [v2594_x_3.clone(), v2594_x_2.clone(), v2594_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_occs "Lean.Parser.Tactic.Conv.occs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occs")] pub c_l_lean_parser_tactic_conv_occs "Lean.Parser.Tactic.Conv.occs" = {
     let v2601_x_1 = s(") ");
     let v2602_x_1 = ctor(5, [v2601_x_1.clone()], 0).finish();
     let v2598_x_1 = c_l_lean_parser_tactic_conv_occsindexed();
@@ -7745,7 +7776,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_occs "Lean.Parser.Tactic
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_occs_closed_0 "Lean.Parser.Tactic.Conv.occs._closed_0" = { s("occs") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_occs_closed_4 "Lean.Parser.Tactic.Conv.occs._closed_4" = { s("(") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_occsindexed "Lean.Parser.Tactic.Conv.occsIndexed" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occsIndexed")] pub c_l_lean_parser_tactic_conv_occsindexed "Lean.Parser.Tactic.Conv.occsIndexed" = {
     let v2615_x_1 = c_l_lean_parser_tactic_conv_occsindexed_closed_6();
     let v2615_x_2 = c_l_lean_parser_tactic_conv_occsindexed_closed_3();
     let v2616_x_1 = ctor(1, [v2615_x_2.clone(), v2615_x_1.clone()], 0).finish();
@@ -7765,7 +7796,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_occsindexed_closed_6 "Lean.P
     let x_1 = f_l_lean_name_mkstr1(v2614_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_occswildcard "Lean.Parser.Tactic.Conv.occsWildcard" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.occsWildcard")] pub c_l_lean_parser_tactic_conv_occswildcard "Lean.Parser.Tactic.Conv.occsWildcard" = {
     let v2619_x_1 = s("*");
     let v2620_x_1 = ctor(5, [v2619_x_1.clone()], 0).finish();
     let v2617_x_1 = c_l_lean_parser_tactic_conv_occswildcard_closed_0();
@@ -7778,7 +7809,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_occswildcard "Lean.Parse
     ctor(9, [v2620_x_3.clone(), v2620_x_2.clone(), v2620_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_occswildcard_closed_0 "Lean.Parser.Tactic.Conv.occsWildcard._closed_0" = { s("occsWildcard") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_paren "Lean.Parser.Tactic.Conv.paren" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.paren")] pub c_l_lean_parser_tactic_conv_paren "Lean.Parser.Tactic.Conv.paren" = {
     let v2626_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_14();
     let v2624_x_1 = c_l_lean_parser_tactic_conv_convseq();
     let v2624_x_2 = c_l_lean_parser_tactic_conv_convseqbracketed_closed_5();
@@ -7799,7 +7830,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_paren "Lean.Parser.Tacti
     let v2627_x_3 = f_l_lean_name_mkstr5(v2622_x_5.clone(), v2622_x_4.clone(), v2622_x_3.clone(), v2622_x_2.clone(), v2622_x_1.clone());
     ctor(3, [v2627_x_3.clone(), v2627_x_2.clone(), v2627_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_pattern "Lean.Parser.Tactic.Conv.pattern" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.pattern")] pub c_l_lean_parser_tactic_conv_pattern "Lean.Parser.Tactic.Conv.pattern" = {
     let v2633_x_1 = c_l_lean_parser_tactic_conv_change_closed_6();
     let v2632_x_1 = c_l_lean_parser_tactic_conv_pattern_closed_4();
     let v2631_x_1 = 0u8;
@@ -7823,7 +7854,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_pattern_closed_4 "Lean.Parse
     let x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_reduce "Lean.Parser.Tactic.Conv.reduce" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.reduce")] pub c_l_lean_parser_tactic_conv_reduce "Lean.Parser.Tactic.Conv.reduce" = {
     let v2636_x_1 = 0u8;
     let v2636_x_2 = c_l_lean_parser_tactic_conv_reduce_closed_0();
     let v2637_x_1 = ctor(6, [v2636_x_2.clone()], 1).u8(0, v2636_x_1).finish();
@@ -7837,7 +7868,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_reduce "Lean.Parser.Tact
     ctor(3, [v2637_x_3.clone(), v2637_x_2.clone(), v2637_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_reduce_closed_0 "Lean.Parser.Tactic.Conv.reduce._closed_0" = { s("reduce") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_rewrite "Lean.Parser.Tactic.Conv.rewrite" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.rewrite")] pub c_l_lean_parser_tactic_conv_rewrite "Lean.Parser.Tactic.Conv.rewrite" = {
     let v2641_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
     let v2640_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2639_x_1 = 0u8;
@@ -7857,7 +7888,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_rewrite "Lean.Parser.Tac
     ctor(3, [v2642_x_3.clone(), v2642_x_2.clone(), v2642_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_rewrite_closed_0 "Lean.Parser.Tactic.Conv.rewrite._closed_0" = { s("rewrite") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_rhs "Lean.Parser.Tactic.Conv.rhs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.rhs")] pub c_l_lean_parser_tactic_conv_rhs "Lean.Parser.Tactic.Conv.rhs" = {
     let v2644_x_1 = 0u8;
     let v2644_x_2 = c_l_lean_parser_tactic_conv_rhs_closed_0();
     let v2645_x_1 = ctor(6, [v2644_x_2.clone()], 1).u8(0, v2644_x_1).finish();
@@ -7871,7 +7902,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_rhs "Lean.Parser.Tactic.
     ctor(3, [v2645_x_3.clone(), v2645_x_2.clone(), v2645_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_rhs_closed_0 "Lean.Parser.Tactic.Conv.rhs._closed_0" = { s("rhs") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_simp "Lean.Parser.Tactic.Conv.simp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simp")] pub c_l_lean_parser_tactic_conv_simp "Lean.Parser.Tactic.Conv.simp" = {
     let v2655_x_1 = c_l_lean_parser_tactic_conv_simp_closed_21();
     let v2650_x_1 = 0u8;
     let v2650_x_2 = c_l_lean_parser_tactic_conv_simp_closed_16();
@@ -7936,7 +7967,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_simp_closed_8 "Lean.Parser.T
     let x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_simpmatch "Lean.Parser.Tactic.Conv.simpMatch" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simpMatch")] pub c_l_lean_parser_tactic_conv_simpmatch "Lean.Parser.Tactic.Conv.simpMatch" = {
     let v2667_x_1 = 0u8;
     let v2667_x_2 = s("simp_match");
     let v2668_x_1 = ctor(6, [v2667_x_2.clone()], 1).u8(0, v2667_x_1).finish();
@@ -7949,7 +7980,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_simpmatch "Lean.Parser.T
     let v2668_x_3 = f_l_lean_name_mkstr5(v2665_x_5.clone(), v2665_x_4.clone(), v2665_x_3.clone(), v2665_x_2.clone(), v2665_x_1.clone());
     ctor(3, [v2668_x_3.clone(), v2668_x_2.clone(), v2668_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_simptrace "Lean.Parser.Tactic.Conv.simpTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.simpTrace")] pub c_l_lean_parser_tactic_conv_simptrace "Lean.Parser.Tactic.Conv.simpTrace" = {
     let v2676_x_1 = G_L_LEAN_PARSER_TACTIC_SIMPARGS.get().clone();
     let v2676_x_2 = c_l_lean_parser_tactic_conv_argarg_closed_3();
     let v2677_x_1 = ctor(1, [v2676_x_2.clone(), v2676_x_1.clone()], 0).finish();
@@ -7976,7 +8007,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_simptrace "Lean.Parser.T
     let v2678_x_3 = f_l_lean_name_mkstr5(v2670_x_5.clone(), v2670_x_4.clone(), v2670_x_3.clone(), v2670_x_2.clone(), v2670_x_1.clone());
     ctor(3, [v2678_x_3.clone(), v2678_x_2.clone(), v2678_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_skip "Lean.Parser.Tactic.Conv.skip" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.skip")] pub c_l_lean_parser_tactic_conv_skip "Lean.Parser.Tactic.Conv.skip" = {
     let v2680_x_1 = 0u8;
     let v2680_x_2 = c_l_lean_parser_tactic_conv_skip_closed_0();
     let v2681_x_1 = ctor(6, [v2680_x_2.clone()], 1).u8(0, v2680_x_1).finish();
@@ -7990,7 +8021,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_skip "Lean.Parser.Tactic
     ctor(3, [v2681_x_3.clone(), v2681_x_2.clone(), v2681_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_skip_closed_0 "Lean.Parser.Tactic.Conv.skip._closed_0" = { s("skip") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_unfold "Lean.Parser.Tactic.Conv.unfold" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.unfold")] pub c_l_lean_parser_tactic_conv_unfold "Lean.Parser.Tactic.Conv.unfold" = {
     let v2684_x_1 = c_l_lean_parser_tactic_conv_delta_closed_7();
     let v2683_x_1 = 0u8;
     let v2683_x_2 = c_l_lean_parser_tactic_conv_unfold_closed_0();
@@ -8007,7 +8038,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_unfold "Lean.Parser.Tact
     ctor(3, [v2685_x_3.clone(), v2685_x_2.clone(), v2685_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_unfold_closed_0 "Lean.Parser.Tactic.Conv.unfold._closed_0" = { s("unfold") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_whnf "Lean.Parser.Tactic.Conv.whnf" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.whnf")] pub c_l_lean_parser_tactic_conv_whnf "Lean.Parser.Tactic.Conv.whnf" = {
     let v2687_x_1 = 0u8;
     let v2687_x_2 = c_l_lean_parser_tactic_conv_whnf_closed_0();
     let v2688_x_1 = ctor(6, [v2687_x_2.clone()], 1).u8(0, v2687_x_1).finish();
@@ -8021,7 +8052,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_whnf "Lean.Parser.Tactic
     ctor(3, [v2688_x_3.clone(), v2688_x_2.clone(), v2688_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_whnf_closed_0 "Lean.Parser.Tactic.Conv.whnf._closed_0" = { s("whnf") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_withannotatestate "Lean.Parser.Tactic.Conv.withAnnotateState" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.withAnnotateState")] pub c_l_lean_parser_tactic_conv_withannotatestate "Lean.Parser.Tactic.Conv.withAnnotateState" = {
     let v2692_x_1 = c_l_lean_parser_tactic_conv_conv_quot_closed_12();
     let v2691_x_1 = c_l_lean_parser_tactic_conv_withannotatestate_closed_10();
     let v2698_x_1 = nat(0);
@@ -8051,7 +8082,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_conv_withannotatestate_closed_10 
     let x_1 = f_l_lean_name_mkstr1(v2701_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_zeta "Lean.Parser.Tactic.Conv.zeta" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Conv.zeta")] pub c_l_lean_parser_tactic_conv_zeta "Lean.Parser.Tactic.Conv.zeta" = {
     let v2703_x_1 = 0u8;
     let v2703_x_2 = c_l_lean_parser_tactic_conv_zeta_closed_0();
     let v2704_x_1 = ctor(6, [v2703_x_2.clone()], 1).u8(0, v2703_x_1).finish();
@@ -8065,7 +8096,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_conv_zeta "Lean.Parser.Tactic
     ctor(3, [v2704_x_3.clone(), v2704_x_2.clone(), v2704_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_conv_zeta_closed_0 "Lean.Parser.Tactic.Conv.zeta._closed_0" = { s("zeta") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_cutsat "Lean.Parser.Tactic.cutsat" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.cutsat")] pub c_l_lean_parser_tactic_cutsat "Lean.Parser.Tactic.cutsat" = {
     let v2707_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2706_x_1 = 0u8;
     let v2706_x_2 = c_l_lean_parser_tactic_cutsat_closed_0();
@@ -8081,7 +8112,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_cutsat "Lean.Parser.Tactic.cu
     ctor(3, [v2708_x_3.clone(), v2708_x_2.clone(), v2708_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_cutsat_closed_0 "Lean.Parser.Tactic.cutsat._closed_0" = { s("cutsat") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_dbgtrace "Lean.Parser.Tactic.dbgTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.dbgTrace")] pub c_l_lean_parser_tactic_dbgtrace "Lean.Parser.Tactic.dbgTrace" = {
     let v2713_x_1 = c_l_lean_parser_tactic_tracemessage_closed_6();
     let v2712_x_1 = 0u8;
     let v2712_x_2 = s("dbg_trace ");
@@ -8096,7 +8127,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_dbgtrace "Lean.Parser.Tactic.
     let v2714_x_3 = f_l_lean_name_mkstr4(v2710_x_4.clone(), v2710_x_3.clone(), v2710_x_2.clone(), v2710_x_1.clone());
     ctor(3, [v2714_x_3.clone(), v2714_x_2.clone(), v2714_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_decide "Lean.Parser.Tactic.decide" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.decide")] pub c_l_lean_parser_tactic_decide "Lean.Parser.Tactic.decide" = {
     let v2720_x_1 = c_l_lean_parser_tactic_optconfig();
     let v2719_x_1 = 0u8;
     let v2719_x_2 = c_l_lean_parser_tactic_decide_closed_0();
@@ -8111,7 +8142,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_decide "Lean.Parser.Tactic.de
     let v2721_x_3 = f_l_lean_name_mkstr4(v2718_x_4.clone(), v2718_x_3.clone(), v2718_x_2.clone(), v2718_x_1.clone());
     ctor(3, [v2721_x_3.clone(), v2721_x_2.clone(), v2721_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_decide_cbv "Lean.Parser.Tactic.decide_cbv" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.decide_cbv")] pub c_l_lean_parser_tactic_decide_cbv "Lean.Parser.Tactic.decide_cbv" = {
     let v2716_x_1 = 0u8;
     let v2716_x_2 = c_l_lean_parser_tactic_decide_cbv_closed_0();
     let v2717_x_1 = ctor(6, [v2716_x_2.clone()], 1).u8(0, v2716_x_1).finish();
@@ -8125,7 +8156,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_decide_cbv "Lean.Parser.Tacti
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_decide_cbv_closed_0 "Lean.Parser.Tactic.decide_cbv._closed_0" = { s("decide_cbv") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_decide_closed_0 "Lean.Parser.Tactic.decide._closed_0" = { s("decide") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_delta "Lean.Parser.Tactic.delta" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.delta")] pub c_l_lean_parser_tactic_delta "Lean.Parser.Tactic.delta" = {
     let v2726_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v2725_x_1 = c_l_lean_parser_tactic_delta_closed_4();
     let v2723_x_1 = 0u8;
@@ -8152,7 +8183,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_delta_closed_4 "Lean.Parser.Tacti
     let x_2 = c_l_lean_parser_tactic_revert_closed_4();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_discharger "Lean.Parser.Tactic.discharger" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.discharger")] pub c_l_lean_parser_tactic_discharger "Lean.Parser.Tactic.discharger" = {
     let v2734_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_35();
     let v2733_x_1 = c_l_lean_parser_tactic_paren_closed_3();
     let v2732_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_24();
@@ -8178,7 +8209,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_discharger "Lean.Parser.Tacti
     let v2735_x_3 = c_l_lean_parser_tactic_valconfigitem_closed_10();
     ctor(9, [v2735_x_3.clone(), v2735_x_2.clone(), v2735_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_done "Lean.Parser.Tactic.done" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.done")] pub c_l_lean_parser_tactic_done "Lean.Parser.Tactic.done" = {
     let v2737_x_1 = 0u8;
     let v2737_x_2 = c_l_lean_parser_tactic_done_closed_0();
     let v2738_x_1 = ctor(6, [v2737_x_2.clone()], 1).u8(0, v2737_x_1).finish();
@@ -8191,7 +8222,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_done "Lean.Parser.Tactic.done
     ctor(3, [v2738_x_3.clone(), v2738_x_2.clone(), v2738_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_done_closed_0 "Lean.Parser.Tactic.done._closed_0" = { s("done") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimp "Lean.Parser.Tactic.dsimp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.dsimp")] pub c_l_lean_parser_tactic_dsimp "Lean.Parser.Tactic.dsimp" = {
     let v2745_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v2744_x_1 = c_l_lean_parser_tactic_simpall_closed_11();
     let v2743_x_1 = c_l_lean_parser_tactic_simp_closed_8();
@@ -8219,8 +8250,8 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimp "Lean.Parser.Tactic.dsi
     ctor(3, [v2746_x_3.clone(), v2746_x_2.clone(), v2746_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_dsimp_closed_0 "Lean.Parser.Tactic.dsimp._closed_0" = { s("dsimp") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimparg "Lean.Parser.Tactic.dsimpArg" = { c_l_lean_parser_tactic_simp_closed_10() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimpargs "Lean.Parser.Tactic.dsimpArgs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.dsimpArg")] pub c_l_lean_parser_tactic_dsimparg "Lean.Parser.Tactic.dsimpArg" = { c_l_lean_parser_tactic_simp_closed_10() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.dsimpArgs")] pub c_l_lean_parser_tactic_dsimpargs "Lean.Parser.Tactic.dsimpArgs" = {
     let v2750_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v2748_x_1 = 1u8;
     let v2748_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
@@ -8241,7 +8272,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimpargs "Lean.Parser.Tactic
     ctor(9, [v2751_x_3.clone(), v2751_x_2.clone(), v2751_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_dsimpargs_closed_0 "Lean.Parser.Tactic.dsimpArgs._closed_0" = { s("dsimpArgs") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimptrace "Lean.Parser.Tactic.dsimpTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.dsimpTrace")] pub c_l_lean_parser_tactic_dsimptrace "Lean.Parser.Tactic.dsimpTrace" = {
     let v2757_x_1 = c_l_lean_parser_tactic_dsimptraceargsrest();
     let v2756_x_1 = c_l_lean_parser_tactic_simptrace_closed_6();
     let v2755_x_1 = 0u8;
@@ -8259,7 +8290,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimptrace "Lean.Parser.Tacti
     let v2758_x_3 = f_l_lean_name_mkstr4(v2753_x_4.clone(), v2753_x_3.clone(), v2753_x_2.clone(), v2753_x_1.clone());
     ctor(3, [v2758_x_3.clone(), v2758_x_2.clone(), v2758_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_dsimptraceargsrest "Lean.Parser.Tactic.dsimpTraceArgsRest" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.dsimpTraceArgsRest")] pub c_l_lean_parser_tactic_dsimptraceargsrest "Lean.Parser.Tactic.dsimpTraceArgsRest" = {
     let v2763_x_1 = c_l_lean_parser_tactic_dsimptraceargsrest_closed_5();
     let v2761_x_1 = c_l_lean_parser_tactic_simpalltraceargsrest_closed_2();
     let v2760_x_1 = c_l_lean_parser_tactic_simp_closed_8();
@@ -8287,7 +8318,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_dsimptraceargsrest_closed_5 "Lean
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_elimtarget "Lean.Parser.Tactic.elimTarget" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.elimTarget")] pub c_l_lean_parser_tactic_elimtarget "Lean.Parser.Tactic.elimTarget" = {
     let v2769_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v2766_x_1 = c_l_lean_parser_tactic_clearvaluehyp_closed_6();
     let v2766_x_2 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -8308,7 +8339,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_elimtarget "Lean.Parser.Tacti
     ctor(9, [v2770_x_3.clone(), v2770_x_2.clone(), v2770_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_elimtarget_closed_0 "Lean.Parser.Tactic.elimTarget._closed_0" = { s("elimTarget") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_eqrefl "Lean.Parser.Tactic.eqRefl" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.eqRefl")] pub c_l_lean_parser_tactic_eqrefl "Lean.Parser.Tactic.eqRefl" = {
     let v2774_x_1 = 0u8;
     let v2774_x_2 = s("eq_refl");
     let v2775_x_1 = ctor(6, [v2774_x_2.clone()], 1).u8(0, v2774_x_1).finish();
@@ -8320,7 +8351,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_eqrefl "Lean.Parser.Tactic.eq
     let v2775_x_3 = f_l_lean_name_mkstr4(v2772_x_4.clone(), v2772_x_3.clone(), v2772_x_2.clone(), v2772_x_1.clone());
     ctor(3, [v2775_x_3.clone(), v2775_x_2.clone(), v2775_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_exact "Lean.Parser.Tactic.exact" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.exact")] pub c_l_lean_parser_tactic_exact "Lean.Parser.Tactic.exact" = {
     let v2780_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v2779_x_1 = 0u8;
     let v2779_x_2 = s("exact ");
@@ -8335,7 +8366,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_exact "Lean.Parser.Tactic.exa
     let v2781_x_3 = f_l_lean_name_mkstr4(v2777_x_4.clone(), v2777_x_3.clone(), v2777_x_2.clone(), v2777_x_1.clone());
     ctor(3, [v2781_x_3.clone(), v2781_x_2.clone(), v2781_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_exact_x3f "Lean.Parser.Tactic.exact?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.exact?")] pub c_l_lean_parser_tactic_exact_x3f "Lean.Parser.Tactic.exact?" = {
     let v2786_x_1 = 0u8;
     let v2786_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
     let v2786_x_3 = c_l_lean_parser_tactic_rwruleseq_closed_4();
@@ -8366,7 +8397,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_exact_x3f "Lean.Parser.Tactic
     ctor(3, [v2790_x_3.clone(), v2790_x_2.clone(), v2790_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_exact_x3f_closed_0 "Lean.Parser.Tactic.exact?._closed_0" = { s("exact?") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_exposenames "Lean.Parser.Tactic.exposeNames" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.exposeNames")] pub c_l_lean_parser_tactic_exposenames "Lean.Parser.Tactic.exposeNames" = {
     let v2794_x_1 = 0u8;
     let v2794_x_2 = s("expose_names");
     let v2795_x_1 = ctor(6, [v2794_x_2.clone()], 1).u8(0, v2794_x_1).finish();
@@ -8378,7 +8409,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_exposenames "Lean.Parser.Tact
     let v2795_x_3 = f_l_lean_name_mkstr4(v2792_x_4.clone(), v2792_x_3.clone(), v2792_x_2.clone(), v2792_x_1.clone());
     ctor(3, [v2795_x_3.clone(), v2795_x_2.clone(), v2795_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_extractlets "Lean.Parser.Tactic.extractLets" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.extractLets")] pub c_l_lean_parser_tactic_extractlets "Lean.Parser.Tactic.extractLets" = {
     let v2803_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v2802_x_1 = c_l_lean_parser_tactic_intros_closed_8();
     let v2801_x_1 = c_l_lean_parser_tactic_optconfig();
@@ -8402,7 +8433,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_extractlets "Lean.Parser.Tact
     let v2804_x_3 = f_l_lean_name_mkstr4(v2797_x_4.clone(), v2797_x_3.clone(), v2797_x_2.clone(), v2797_x_1.clone());
     ctor(3, [v2804_x_3.clone(), v2804_x_2.clone(), v2804_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_fail "Lean.Parser.Tactic.fail" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.fail")] pub c_l_lean_parser_tactic_fail "Lean.Parser.Tactic.fail" = {
     let v2807_x_1 = c_l_lean_parser_tactic_tracemessage_closed_6();
     let v2807_x_2 = c_l_lean_parser_tactic_withannotatestate_closed_10();
     let v2807_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -8423,7 +8454,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_fail "Lean.Parser.Tactic.fail
     ctor(3, [v2810_x_3.clone(), v2810_x_2.clone(), v2810_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_fail_closed_0 "Lean.Parser.Tactic.fail._closed_0" = { s("fail") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_failifsuccess "Lean.Parser.Tactic.failIfSuccess" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.failIfSuccess")] pub c_l_lean_parser_tactic_failifsuccess "Lean.Parser.Tactic.failIfSuccess" = {
     let v2815_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2814_x_1 = 0u8;
     let v2814_x_2 = s("fail_if_success ");
@@ -8438,7 +8469,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_failifsuccess "Lean.Parser.Ta
     let v2816_x_3 = f_l_lean_name_mkstr4(v2812_x_4.clone(), v2812_x_3.clone(), v2812_x_2.clone(), v2812_x_1.clone());
     ctor(3, [v2816_x_3.clone(), v2816_x_2.clone(), v2816_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_falseorbycontra "Lean.Parser.Tactic.falseOrByContra" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.falseOrByContra")] pub c_l_lean_parser_tactic_falseorbycontra "Lean.Parser.Tactic.falseOrByContra" = {
     let v2820_x_1 = 0u8;
     let v2820_x_2 = s("false_or_by_contra");
     let v2821_x_1 = ctor(6, [v2820_x_2.clone()], 1).u8(0, v2820_x_1).finish();
@@ -8450,7 +8481,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_falseorbycontra "Lean.Parser.
     let v2821_x_3 = f_l_lean_name_mkstr4(v2818_x_4.clone(), v2818_x_3.clone(), v2818_x_2.clone(), v2818_x_1.clone());
     ctor(3, [v2821_x_3.clone(), v2821_x_2.clone(), v2821_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_first "Lean.Parser.Tactic.first" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.first")] pub c_l_lean_parser_tactic_first "Lean.Parser.Tactic.first" = {
     let v2833_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2832_x_1 = c_l_lean_parser_tactic_first_closed_19();
     let v2829_x_1 = c_l_lean_parser_tactic_first_closed_16();
@@ -8496,7 +8527,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_first_closed_19 "Lean.Parser.Tact
 lean_obj::lean_const! { c_l_lean_parser_tactic_first_closed_5 "Lean.Parser.Tactic.first._closed_5" = { let x_1 = s("withPosition"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_first_closed_7 "Lean.Parser.Tactic.first._closed_7" = { let x_1 = s("group"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_first_closed_9 "Lean.Parser.Tactic.first._closed_9" = { let x_1 = s("ppDedent"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_firstpar "Lean.Parser.Tactic.firstPar" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.firstPar")] pub c_l_lean_parser_tactic_firstpar "Lean.Parser.Tactic.firstPar" = {
     let v2847_x_1 = c_l_lean_parser_tactic_attemptall_closed_26();
     let v2846_x_1 = 0u8;
     let v2846_x_2 = s("first_par ");
@@ -8511,7 +8542,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_firstpar "Lean.Parser.Tactic.
     let v2848_x_3 = f_l_lean_name_mkstr4(v2844_x_4.clone(), v2844_x_3.clone(), v2844_x_2.clone(), v2844_x_1.clone());
     ctor(3, [v2848_x_3.clone(), v2848_x_2.clone(), v2848_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_focus "Lean.Parser.Tactic.focus" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.focus")] pub c_l_lean_parser_tactic_focus "Lean.Parser.Tactic.focus" = {
     let v2853_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v2852_x_1 = 0u8;
     let v2852_x_2 = s("focus ");
@@ -8526,7 +8557,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_focus "Lean.Parser.Tactic.foc
     let v2854_x_3 = f_l_lean_name_mkstr4(v2850_x_4.clone(), v2850_x_3.clone(), v2850_x_2.clone(), v2850_x_1.clone());
     ctor(3, [v2854_x_3.clone(), v2854_x_2.clone(), v2854_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_framealt "Lean.Parser.Tactic.frameAlt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.frameAlt")] pub c_l_lean_parser_tactic_framealt "Lean.Parser.Tactic.frameAlt" = {
     let v2860_x_1 = c_l_lean_parser_tactic_invariantdotalt_closed_16();
     let v2859_x_1 = c_l_lean_parser_tactic_invariantcasealt_closed_7();
     let v2856_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -8567,7 +8598,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_framealt_closed_9 "Lean.Parser.Ta
     let x_3 = c_l_lean_parser_attr_spec_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_funcases "Lean.Parser.Tactic.funCases" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.funCases")] pub c_l_lean_parser_tactic_funcases "Lean.Parser.Tactic.funCases" = {
     let v2873_x_1 = c_l_lean_parser_tactic_induction_closed_12();
     let v2872_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v2871_x_1 = 0u8;
@@ -8585,7 +8616,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_funcases "Lean.Parser.Tactic.
     let v2874_x_3 = f_l_lean_name_mkstr4(v2869_x_4.clone(), v2869_x_3.clone(), v2869_x_2.clone(), v2869_x_1.clone());
     ctor(3, [v2874_x_3.clone(), v2874_x_2.clone(), v2874_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_funinduction "Lean.Parser.Tactic.funInduction" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.funInduction")] pub c_l_lean_parser_tactic_funinduction "Lean.Parser.Tactic.funInduction" = {
     let v2881_x_1 = c_l_lean_parser_tactic_induction_closed_12();
     let v2880_x_1 = c_l_lean_parser_tactic_induction_closed_10();
     let v2879_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
@@ -8606,7 +8637,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_funinduction "Lean.Parser.Tac
     let v2882_x_3 = f_l_lean_name_mkstr4(v2876_x_4.clone(), v2876_x_3.clone(), v2876_x_2.clone(), v2876_x_1.clone());
     ctor(3, [v2882_x_3.clone(), v2882_x_2.clone(), v2882_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_generalize "Lean.Parser.Tactic.generalize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.generalize")] pub c_l_lean_parser_tactic_generalize "Lean.Parser.Tactic.generalize" = {
     let v2889_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v2887_x_1 = 0u8;
     let v2887_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
@@ -8628,7 +8659,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_generalize "Lean.Parser.Tacti
     let v2890_x_3 = f_l_lean_name_mkstr4(v2884_x_4.clone(), v2884_x_3.clone(), v2884_x_2.clone(), v2884_x_1.clone());
     ctor(3, [v2890_x_3.clone(), v2890_x_2.clone(), v2890_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_generalizearg "Lean.Parser.Tactic.generalizeArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.generalizeArg")] pub c_l_lean_parser_tactic_generalizearg "Lean.Parser.Tactic.generalizeArg" = {
     let v2897_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     let v2896_x_1 = c_l_lean_parser_tactic_clearvaluehyp_closed_11();
     let v2895_x_1 = c_l_lean_parser_tactic_clearvaluehyp_closed_8();
@@ -8655,7 +8686,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_generalizearg "Lean.Parser.Ta
     ctor(9, [v2898_x_3.clone(), v2898_x_2.clone(), v2898_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_generalizearg_closed_0 "Lean.Parser.Tactic.generalizeArg._closed_0" = { s("generalizeArg") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind "Lean.Parser.Tactic.grind" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grind")] pub c_l_lean_parser_tactic_grind "Lean.Parser.Tactic.grind" = {
     let v2996_x_1 = G_L_LEAN_PARSER_TACTIC_GRIND_GRINDSEQ.get().clone();
     let v2996_x_2 = c_l_lean_parser_tactic_grind_closed_31();
     let v2996_x_3 = c_l_lean_parser_tactic_grind_closed_6();
@@ -8684,7 +8715,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind "Lean.Parser.Tactic.gri
     let v2999_x_3 = f_l_lean_name_mkstr4(v3000_x_4.clone(), v3000_x_3.clone(), v3000_x_2.clone(), v3000_x_1.clone());
     ctor(3, [v2999_x_3.clone(), v2999_x_2.clone(), v2999_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_ac "Lean.Parser.Tactic.Grind.ac" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.ac")] pub c_l_lean_parser_tactic_grind_ac "Lean.Parser.Tactic.Grind.ac" = {
     let v2900_x_1 = 0u8;
     let v2900_x_2 = c_l_lean_parser_tactic_grind_ac_closed_0();
     let v2901_x_1 = ctor(6, [v2900_x_2.clone()], 1).u8(0, v2900_x_1).finish();
@@ -8698,7 +8729,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_ac "Lean.Parser.Tactic.
     ctor(3, [v2901_x_3.clone(), v2901_x_2.clone(), v2901_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_ac_closed_0 "Lean.Parser.Tactic.Grind.ac._closed_0" = { s("ac") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_allgoals "Lean.Parser.Tactic.Grind.allGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.allGoals")] pub c_l_lean_parser_tactic_grind_allgoals "Lean.Parser.Tactic.Grind.allGoals" = {
     let v2906_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v2905_x_1 = 0u8;
     let v2905_x_2 = s("all_goals ");
@@ -8714,7 +8745,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_allgoals "Lean.Parser.T
     let v2907_x_3 = f_l_lean_name_mkstr5(v2903_x_5.clone(), v2903_x_4.clone(), v2903_x_3.clone(), v2903_x_2.clone(), v2903_x_1.clone());
     ctor(3, [v2907_x_3.clone(), v2907_x_2.clone(), v2907_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_anygoals "Lean.Parser.Tactic.Grind.anyGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.anyGoals")] pub c_l_lean_parser_tactic_grind_anygoals "Lean.Parser.Tactic.Grind.anyGoals" = {
     let v2912_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v2911_x_1 = 0u8;
     let v2911_x_2 = s("any_goals ");
@@ -8730,7 +8761,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_anygoals "Lean.Parser.T
     let v2913_x_3 = f_l_lean_name_mkstr5(v2909_x_5.clone(), v2909_x_4.clone(), v2909_x_3.clone(), v2909_x_2.clone(), v2909_x_1.clone());
     ctor(3, [v2913_x_3.clone(), v2913_x_2.clone(), v2913_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvcheck "Lean.Parser.Tactic.Grind.bvCheck" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.bvCheck")] pub c_l_lean_parser_tactic_grind_bvcheck "Lean.Parser.Tactic.Grind.bvCheck" = {
     let v2922_x_1 = c_l_lean_parser_tactic_grind_fail_closed_5();
     let v2921_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v2920_x_1 = c_l_lean_parser_tactic_grind_bvnormalize_closed_5();
@@ -8755,7 +8786,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvcheck "Lean.Parser.Ta
     let v2923_x_3 = f_l_lean_name_mkstr5(v2916_x_5.clone(), v2916_x_4.clone(), v2916_x_3.clone(), v2916_x_2.clone(), v2916_x_1.clone());
     ctor(3, [v2923_x_3.clone(), v2923_x_2.clone(), v2923_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvdecide "Lean.Parser.Tactic.Grind.bvDecide" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.bvDecide")] pub c_l_lean_parser_tactic_grind_bvdecide "Lean.Parser.Tactic.Grind.bvDecide" = {
     let v2929_x_1 = c_l_lean_parser_tactic_grind_bvnormalize_closed_5();
     let v2928_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2927_x_1 = 0u8;
@@ -8774,7 +8805,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvdecide "Lean.Parser.T
     let v2930_x_3 = f_l_lean_name_mkstr5(v2925_x_5.clone(), v2925_x_4.clone(), v2925_x_3.clone(), v2925_x_2.clone(), v2925_x_1.clone());
     ctor(3, [v2930_x_3.clone(), v2930_x_2.clone(), v2930_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvdecidepush "Lean.Parser.Tactic.Grind.bvDecidePush" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.bvDecidePush")] pub c_l_lean_parser_tactic_grind_bvdecidepush "Lean.Parser.Tactic.Grind.bvDecidePush" = {
     let v2935_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2934_x_1 = 0u8;
     let v2934_x_2 = s("bv_decide_push");
@@ -8790,7 +8821,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvdecidepush "Lean.Pars
     let v2936_x_3 = f_l_lean_name_mkstr5(v2932_x_5.clone(), v2932_x_4.clone(), v2932_x_3.clone(), v2932_x_2.clone(), v2932_x_1.clone());
     ctor(3, [v2936_x_3.clone(), v2936_x_2.clone(), v2936_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvnormalize "Lean.Parser.Tactic.Grind.bvNormalize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.bvNormalize")] pub c_l_lean_parser_tactic_grind_bvnormalize "Lean.Parser.Tactic.Grind.bvNormalize" = {
     let v2942_x_1 = c_l_lean_parser_tactic_grind_bvnormalize_closed_5();
     let v2941_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2940_x_1 = 0u8;
@@ -8814,7 +8845,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_bvnormalize_closed_5 "Lean.
     let x_2 = c_l_lean_parser_tactic_grindlemma_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvtrace "Lean.Parser.Tactic.Grind.bvTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.bvTrace")] pub c_l_lean_parser_tactic_grind_bvtrace "Lean.Parser.Tactic.Grind.bvTrace" = {
     let v2949_x_1 = c_l_lean_parser_tactic_grind_bvnormalize_closed_5();
     let v2948_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v2947_x_1 = 0u8;
@@ -8833,7 +8864,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_bvtrace "Lean.Parser.Ta
     let v2950_x_3 = f_l_lean_name_mkstr5(v2945_x_5.clone(), v2945_x_4.clone(), v2945_x_3.clone(), v2945_x_2.clone(), v2945_x_1.clone());
     ctor(3, [v2950_x_3.clone(), v2950_x_2.clone(), v2950_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_case "Lean.Parser.Tactic.Grind.case" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.case")] pub c_l_lean_parser_tactic_grind_case "Lean.Parser.Tactic.Grind.case" = {
     let v2960_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v2959_x_1 = c_l_lean_parser_tactic_grind_nestedtacticcore_closed_5();
     let v2957_x_1 = 0u8;
@@ -8861,7 +8892,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_case "Lean.Parser.Tacti
     ctor(3, [v2953_x_3.clone(), v2953_x_2.clone(), v2953_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_case_closed_4 "Lean.Parser.Tactic.Grind.case._closed_4" = { s(" | ") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_cases "Lean.Parser.Tactic.Grind.cases" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.cases")] pub c_l_lean_parser_tactic_grind_cases "Lean.Parser.Tactic.Grind.cases" = {
     let v2965_x_1 = c_l_lean_parser_tactic_grind_grind_ref_quot_closed_5();
     let v2964_x_1 = 0u8;
     let v2964_x_2 = s("cases ");
@@ -8877,7 +8908,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_cases "Lean.Parser.Tact
     let v2966_x_3 = f_l_lean_name_mkstr5(v2962_x_5.clone(), v2962_x_4.clone(), v2962_x_3.clone(), v2962_x_2.clone(), v2962_x_1.clone());
     ctor(3, [v2966_x_3.clone(), v2966_x_2.clone(), v2966_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_casesnext "Lean.Parser.Tactic.Grind.casesNext" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.casesNext")] pub c_l_lean_parser_tactic_grind_casesnext "Lean.Parser.Tactic.Grind.casesNext" = {
     let v2970_x_1 = 0u8;
     let v2970_x_2 = s("cases_next");
     let v2971_x_1 = ctor(6, [v2970_x_2.clone()], 1).u8(0, v2970_x_1).finish();
@@ -8890,7 +8921,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_casesnext "Lean.Parser.
     let v2971_x_3 = f_l_lean_name_mkstr5(v2968_x_5.clone(), v2968_x_4.clone(), v2968_x_3.clone(), v2968_x_2.clone(), v2968_x_1.clone());
     ctor(3, [v2971_x_3.clone(), v2971_x_2.clone(), v2971_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_casestrace "Lean.Parser.Tactic.Grind.casesTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.casesTrace")] pub c_l_lean_parser_tactic_grind_casestrace "Lean.Parser.Tactic.Grind.casesTrace" = {
     let v2976_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v2975_x_1 = 0u8;
     let v2975_x_2 = s("cases?");
@@ -8941,7 +8972,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_closed_28 "Lean.Parser.Tact
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_closed_3 "Lean.Parser.Tactic.grind._closed_3" = { s("grind") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_closed_31 "Lean.Parser.Tactic.grind._closed_31" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_closed_6 "Lean.Parser.Tactic.grind._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_done "Lean.Parser.Tactic.Grind.done" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.done")] pub c_l_lean_parser_tactic_grind_done "Lean.Parser.Tactic.Grind.done" = {
     let v3006_x_1 = 0u8;
     let v3006_x_2 = c_l_lean_parser_tactic_grind_done_closed_0();
     let v3007_x_1 = ctor(6, [v3006_x_2.clone()], 1).u8(0, v3006_x_1).finish();
@@ -8955,7 +8986,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_done "Lean.Parser.Tacti
     ctor(3, [v3007_x_3.clone(), v3007_x_2.clone(), v3007_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_done_closed_0 "Lean.Parser.Tactic.Grind.done._closed_0" = { s("done") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_exposenames "Lean.Parser.Tactic.Grind.exposeNames" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.exposeNames")] pub c_l_lean_parser_tactic_grind_exposenames "Lean.Parser.Tactic.Grind.exposeNames" = {
     let v3011_x_1 = 0u8;
     let v3011_x_2 = s("expose_names");
     let v3012_x_1 = ctor(6, [v3011_x_2.clone()], 1).u8(0, v3011_x_1).finish();
@@ -8968,7 +8999,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_exposenames "Lean.Parse
     let v3012_x_3 = f_l_lean_name_mkstr5(v3009_x_5.clone(), v3009_x_4.clone(), v3009_x_3.clone(), v3009_x_2.clone(), v3009_x_1.clone());
     ctor(3, [v3012_x_3.clone(), v3012_x_2.clone(), v3012_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_fail "Lean.Parser.Tactic.Grind.fail" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.fail")] pub c_l_lean_parser_tactic_grind_fail "Lean.Parser.Tactic.Grind.fail" = {
     let v3017_x_1 = c_l_lean_parser_tactic_grind_fail_closed_5();
     let v3017_x_2 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3017_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -8995,7 +9026,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_fail_closed_5 "Lean.Parser.
     let x_1 = f_l_lean_name_mkstr1(v3016_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_failifsuccess "Lean.Parser.Tactic.Grind.failIfSuccess" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.failIfSuccess")] pub c_l_lean_parser_tactic_grind_failifsuccess "Lean.Parser.Tactic.Grind.failIfSuccess" = {
     let v3025_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3024_x_1 = 0u8;
     let v3024_x_2 = s("fail_if_success ");
@@ -9011,7 +9042,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_failifsuccess "Lean.Par
     let v3026_x_3 = f_l_lean_name_mkstr5(v3022_x_5.clone(), v3022_x_4.clone(), v3022_x_3.clone(), v3022_x_2.clone(), v3022_x_1.clone());
     ctor(3, [v3026_x_3.clone(), v3026_x_2.clone(), v3026_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_finish "Lean.Parser.Tactic.Grind.finish" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.finish")] pub c_l_lean_parser_tactic_grind_finish "Lean.Parser.Tactic.Grind.finish" = {
     let v3033_x_1 = c_l_lean_parser_tactic_grind_finish_closed_16();
     let v3028_x_1 = c_l_lean_parser_tactic_grind_finish_closed_10();
     let v3038_x_1 = c_l_lean_parser_tactic_grind_finish_closed_6();
@@ -9070,7 +9101,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_finish_closed_6 "Lean.Parse
     let x_2 = c_l_lean_parser_tactic_grind_finish_closed_4();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_finishtrace "Lean.Parser.Tactic.Grind.finishTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.finishTrace")] pub c_l_lean_parser_tactic_grind_finishtrace "Lean.Parser.Tactic.Grind.finishTrace" = {
     let v3047_x_1 = c_l_lean_parser_tactic_grind_finish_closed_16();
     let v3046_x_1 = c_l_lean_parser_tactic_grind_finish_closed_10();
     let v3045_x_1 = c_l_lean_parser_tactic_grind_finish_closed_6();
@@ -9092,7 +9123,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_finishtrace "Lean.Parse
     let v3048_x_3 = f_l_lean_name_mkstr5(v3042_x_5.clone(), v3042_x_4.clone(), v3042_x_3.clone(), v3042_x_2.clone(), v3042_x_1.clone());
     ctor(3, [v3048_x_3.clone(), v3048_x_2.clone(), v3048_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_first "Lean.Parser.Tactic.Grind.first" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.first")] pub c_l_lean_parser_tactic_grind_first "Lean.Parser.Tactic.Grind.first" = {
     let v3064_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_10();
     let v3063_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3062_x_1 = c_l_lean_parser_tactic_grind_first_closed_20();
@@ -9140,7 +9171,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_first_closed_20 "Lean.Parse
     ctor(5, [x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_first_closed_7 "Lean.Parser.Tactic.Grind.first._closed_7" = { let x_1 = s("many1"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_focus "Lean.Parser.Tactic.Grind.focus" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.focus")] pub c_l_lean_parser_tactic_grind_focus "Lean.Parser.Tactic.Grind.focus" = {
     let v3080_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3079_x_1 = 0u8;
     let v3079_x_2 = s("focus ");
@@ -9156,7 +9187,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_focus "Lean.Parser.Tact
     let v3081_x_3 = f_l_lean_name_mkstr5(v3077_x_5.clone(), v3077_x_4.clone(), v3077_x_3.clone(), v3077_x_2.clone(), v3077_x_1.clone());
     ctor(3, [v3081_x_3.clone(), v3081_x_2.clone(), v3081_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filter "Lean.Parser.Tactic.Grind.grind_filter_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filter_")] pub c_l_lean_parser_tactic_grind_grind_filter "Lean.Parser.Tactic.Grind.grind_filter_" = {
     let v3084_x_1 = c_l_lean_parser_tactic_grinderase_closed_6();
     let v3084_x_2 = nat(1024);
     let v3083_x_1 = s("grind_filter_");
@@ -9168,7 +9199,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filter "Lean.Pars
     ctor(3, [v3084_x_3.clone(), v3084_x_2.clone(), v3084_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grind_filter_00_closed_0 "Lean.Parser.Tactic.Grind.grind_filter_._closed_0" = { s("Grind") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filter_quot "Lean.Parser.Tactic.Grind.grind_filter.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filter.quot")] pub c_l_lean_parser_tactic_grind_grind_filter_quot "Lean.Parser.Tactic.Grind.grind_filter.quot" = {
     let v3086_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_10();
     let v3086_x_2 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_8();
     let v3086_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -9205,7 +9236,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grind_filter_quot_closed_8 
     let x_2 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_7();
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filter_x21 "Lean.Parser.Tactic.Grind.grind_filter!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filter!_")] pub c_l_lean_parser_tactic_grind_grind_filter_x21 "Lean.Parser.Tactic.Grind.grind_filter!_" = {
     let v3097_x_1 = nat(40);
     let v3097_x_2 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_7();
     let v3098_x_1 = ctor(7, [v3097_x_2.clone(), v3097_x_1.clone()], 0).finish();
@@ -9224,7 +9255,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filter_x21 "Lean.
     ctor(3, [v3099_x_3.clone(), v3099_x_2.clone(), v3099_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grind_filter_x28_x29_closed_2 "Lean.Parser.Tactic.Grind.«grind_filter(_)»._closed_2" = { s("(") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_u2264 "Lean.Parser.Tactic.Grind.«grind_filterGen≤_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen≤_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_u2264 "Lean.Parser.Tactic.Grind.«grind_filterGen≤_»" = {
     let v3106_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3104_x_1 = s(" ≤ ");
     let v3105_x_1 = ctor(5, [v3104_x_1.clone()], 0).finish();
@@ -9242,7 +9273,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_u2264 "
     let v3107_x_3 = f_l_lean_name_mkstr5(v3102_x_5.clone(), v3102_x_4.clone(), v3102_x_3.clone(), v3102_x_2.clone(), v3102_x_1.clone());
     ctor(3, [v3107_x_3.clone(), v3107_x_2.clone(), v3107_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_u2265 "Lean.Parser.Tactic.Grind.«grind_filterGen≥_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen≥_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_u2265 "Lean.Parser.Tactic.Grind.«grind_filterGen≥_»" = {
     let v3113_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3111_x_1 = s(" ≥ ");
     let v3112_x_1 = ctor(5, [v3111_x_1.clone()], 0).finish();
@@ -9260,7 +9291,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_u2265 "
     let v3114_x_3 = f_l_lean_name_mkstr5(v3109_x_5.clone(), v3109_x_4.clone(), v3109_x_3.clone(), v3109_x_2.clone(), v3109_x_1.clone());
     ctor(3, [v3114_x_3.clone(), v3114_x_2.clone(), v3114_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x21_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen!=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen!=_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_x21_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen!=_»" = {
     let v3120_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3118_x_1 = s(" != ");
     let v3119_x_1 = ctor(5, [v3118_x_1.clone()], 0).finish();
@@ -9278,7 +9309,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x21_x3d
     let v3121_x_3 = f_l_lean_name_mkstr5(v3116_x_5.clone(), v3116_x_4.clone(), v3116_x_3.clone(), v3116_x_2.clone(), v3116_x_1.clone());
     ctor(3, [v3121_x_3.clone(), v3121_x_2.clone(), v3121_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3c "Lean.Parser.Tactic.Grind.«grind_filterGen<_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen<_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_x3c "Lean.Parser.Tactic.Grind.«grind_filterGen<_»" = {
     let v3124_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3128_x_1 = s(" < ");
     let v3129_x_1 = ctor(5, [v3128_x_1.clone()], 0).finish();
@@ -9306,7 +9337,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_clos
     let x_1 = f_l_lean_name_mkstr1(v3131_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3c_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen<=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen<=_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_x3c_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen<=_»" = {
     let v3137_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3135_x_1 = s(" <= ");
     let v3136_x_1 = ctor(5, [v3135_x_1.clone()], 0).finish();
@@ -9324,7 +9355,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3c_x3d
     let v3138_x_3 = f_l_lean_name_mkstr5(v3133_x_5.clone(), v3133_x_4.clone(), v3133_x_3.clone(), v3133_x_2.clone(), v3133_x_1.clone());
     ctor(3, [v3138_x_3.clone(), v3138_x_2.clone(), v3138_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen=_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen=_»" = {
     let v3144_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3142_x_1 = s(" = ");
     let v3143_x_1 = ctor(5, [v3142_x_1.clone()], 0).finish();
@@ -9342,7 +9373,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3d "Le
     let v3145_x_3 = f_l_lean_name_mkstr5(v3140_x_5.clone(), v3140_x_4.clone(), v3140_x_3.clone(), v3140_x_2.clone(), v3140_x_1.clone());
     ctor(3, [v3145_x_3.clone(), v3145_x_2.clone(), v3145_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3e "Lean.Parser.Tactic.Grind.«grind_filterGen>_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen>_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_x3e "Lean.Parser.Tactic.Grind.«grind_filterGen>_»" = {
     let v3151_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3149_x_1 = s(" > ");
     let v3150_x_1 = ctor(5, [v3149_x_1.clone()], 0).finish();
@@ -9360,7 +9391,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3e "Le
     let v3152_x_3 = f_l_lean_name_mkstr5(v3147_x_5.clone(), v3147_x_4.clone(), v3147_x_3.clone(), v3147_x_2.clone(), v3147_x_1.clone());
     ctor(3, [v3152_x_3.clone(), v3152_x_2.clone(), v3152_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3e_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen>=_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_filterGen>=_")] pub c_l_lean_parser_tactic_grind_grind_filtergen_x3e_x3d "Lean.Parser.Tactic.Grind.«grind_filterGen>=_»" = {
     let v3158_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3156_x_1 = s(" >= ");
     let v3157_x_1 = ctor(5, [v3156_x_1.clone()], 0).finish();
@@ -9378,7 +9409,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_filtergen_x3e_x3d
     let v3159_x_3 = f_l_lean_name_mkstr5(v3154_x_5.clone(), v3154_x_4.clone(), v3154_x_3.clone(), v3154_x_2.clone(), v3154_x_1.clone());
     ctor(3, [v3159_x_3.clone(), v3159_x_2.clone(), v3159_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_quot "Lean.Parser.Tactic.Grind.grind.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind.quot")] pub c_l_lean_parser_tactic_grind_grind_quot "Lean.Parser.Tactic.Grind.grind.quot" = {
     let v3164_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_10();
     let v3164_x_2 = c_l_lean_parser_tactic_grind_grind_quot_closed_5();
     let v3164_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -9403,7 +9434,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grind_quot_closed_5 "Lean.P
     let x_2 = f_l_lean_name_mkstr1(v3163_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_ref "Lean.Parser.Tactic.Grind.grind_ref_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_ref_")] pub c_l_lean_parser_tactic_grind_grind_ref "Lean.Parser.Tactic.Grind.grind_ref_" = {
     let v3170_x_1 = c_l_lean_parser_tactic_anchor();
     let v3170_x_2 = nat(1024);
     let v3169_x_1 = s("grind_ref_");
@@ -9414,7 +9445,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_ref "Lean.Parser.
     let v3170_x_3 = f_l_lean_name_mkstr5(v3169_x_5.clone(), v3169_x_4.clone(), v3169_x_3.clone(), v3169_x_2.clone(), v3169_x_1.clone());
     ctor(3, [v3170_x_3.clone(), v3170_x_2.clone(), v3170_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_ref_quot "Lean.Parser.Tactic.Grind.grind_ref.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind_ref.quot")] pub c_l_lean_parser_tactic_grind_grind_ref_quot "Lean.Parser.Tactic.Grind.grind_ref.quot" = {
     let v3175_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_10();
     let v3175_x_2 = c_l_lean_parser_tactic_grind_grind_ref_quot_closed_5();
     let v3175_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -9439,7 +9470,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grind_ref_quot_closed_5 "Le
     let x_2 = f_l_lean_name_mkstr1(v3174_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_xb7 "Lean.Parser.Tactic.Grind.«grind·_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grind·_")] pub c_l_lean_parser_tactic_grind_grind_xb7 "Lean.Parser.Tactic.Grind.«grind·_»" = {
     let v3184_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3183_x_1 = 0u8;
     let v3183_x_2 = s(". ");
@@ -9456,7 +9487,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grind_xb7 "Lean.Parser.
     let v3185_x_3 = f_l_lean_name_mkstr5(v3180_x_5.clone(), v3180_x_4.clone(), v3180_x_3.clone(), v3180_x_2.clone(), v3180_x_1.clone());
     ctor(3, [v3185_x_3.clone(), v3185_x_2.clone(), v3185_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindadmit "Lean.Parser.Tactic.Grind.grindAdmit" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindAdmit")] pub c_l_lean_parser_tactic_grind_grindadmit "Lean.Parser.Tactic.Grind.grindAdmit" = {
     let v3189_x_1 = 0u8;
     let v3189_x_2 = s("admit");
     let v3190_x_1 = ctor(6, [v3189_x_2.clone()], 1).u8(0, v3189_x_1).finish();
@@ -9469,7 +9500,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindadmit "Lean.Parser
     let v3190_x_3 = f_l_lean_name_mkstr5(v3187_x_5.clone(), v3187_x_4.clone(), v3187_x_3.clone(), v3187_x_2.clone(), v3187_x_1.clone());
     ctor(3, [v3190_x_3.clone(), v3190_x_2.clone(), v3190_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindexact "Lean.Parser.Tactic.Grind.grindExact_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindExact_")] pub c_l_lean_parser_tactic_grind_grindexact "Lean.Parser.Tactic.Grind.grindExact_" = {
     let v3195_x_1 = c_l_lean_parser_tactic_grindlemma_closed_13();
     let v3194_x_1 = 0u8;
     let v3194_x_2 = s("exact ");
@@ -9485,7 +9516,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindexact "Lean.Parser
     let v3196_x_3 = f_l_lean_name_mkstr5(v3192_x_5.clone(), v3192_x_4.clone(), v3192_x_3.clone(), v3192_x_2.clone(), v3192_x_1.clone());
     ctor(3, [v3196_x_3.clone(), v3196_x_2.clone(), v3196_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindfilter "Lean.Parser.Tactic.Grind.grindFilter" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindFilter")] pub c_l_lean_parser_tactic_grind_grindfilter "Lean.Parser.Tactic.Grind.grindFilter" = {
     let v3200_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_8();
     let v3200_x_2 = c_l_lean_parser_tactic_grind_grindfilter_closed_4();
     let v3200_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -9507,7 +9538,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grindfilter_closed_4 "Lean.
     let x_1 = f_l_lean_name_mkstr1(v3199_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindrepeat "Lean.Parser.Tactic.Grind.grindRepeat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindRepeat_")] pub c_l_lean_parser_tactic_grind_grindrepeat "Lean.Parser.Tactic.Grind.grindRepeat_" = {
     let v3207_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3206_x_1 = 0u8;
     let v3206_x_2 = s("repeat ");
@@ -9523,7 +9554,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindrepeat "Lean.Parse
     let v3208_x_3 = f_l_lean_name_mkstr5(v3204_x_5.clone(), v3204_x_4.clone(), v3204_x_3.clone(), v3204_x_2.clone(), v3204_x_1.clone());
     ctor(3, [v3208_x_3.clone(), v3208_x_2.clone(), v3208_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindseq "Lean.Parser.Tactic.Grind.grindSeq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindSeq")] pub c_l_lean_parser_tactic_grind_grindseq "Lean.Parser.Tactic.Grind.grindSeq" = {
     let v3215_x_1 = c_l_lean_parser_tactic_grind_grindseq1indented();
     let v3215_x_2 = c_l_lean_parser_tactic_grind_grindseqbracketed();
     let v3215_x_3 = c_l_lean_parser_tactic_grindparam_closed_3();
@@ -9537,7 +9568,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindseq "Lean.Parser.T
     let v3216_x_3 = c_l_lean_parser_tactic_grind_grindseq_closed_0();
     ctor(9, [v3216_x_3.clone(), v3216_x_2.clone(), v3216_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindseq1indented "Lean.Parser.Tactic.Grind.grindSeq1Indented" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindSeq1Indented")] pub c_l_lean_parser_tactic_grind_grindseq1indented "Lean.Parser.Tactic.Grind.grindSeq1Indented" = {
     let v3212_x_1 = c_l_lean_parser_tactic_grind_grindstep();
     let v3211_x_1 = s("sepBy1IndentSemicolon");
     let v3212_x_2 = f_l_lean_name_mkstr1(v3211_x_1.clone());
@@ -9553,7 +9584,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindseq1indented "Lean
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grindseq1indented_closed_0 "Lean.Parser.Tactic.Grind.grindSeq1Indented._closed_0" = { s("grindSeq1Indented") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grindseq_closed_0 "Lean.Parser.Tactic.Grind.grindSeq._closed_0" = { s("grindSeq") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindseqbracketed "Lean.Parser.Tactic.Grind.grindSeqBracketed" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindSeqBracketed")] pub c_l_lean_parser_tactic_grind_grindseqbracketed "Lean.Parser.Tactic.Grind.grindSeqBracketed" = {
     let v3220_x_1 = s("}");
     let v3221_x_1 = ctor(5, [v3220_x_1.clone()], 0).finish();
     let v3228_x_1 = c_l_lean_parser_tactic_grind_grindstep();
@@ -9582,7 +9613,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grindseqbracketed_closed_5 
     let x_1 = s("withoutPosition");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindstep "Lean.Parser.Tactic.Grind.grindStep" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindStep")] pub c_l_lean_parser_tactic_grind_grindstep "Lean.Parser.Tactic.Grind.grindStep" = {
     let v3237_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_8();
     let v3236_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3236_x_2 = c_l_lean_parser_tactic_grind_grindfilter_closed_4();
@@ -9614,7 +9645,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindstep "Lean.Parser.
     ctor(9, [v3232_x_3.clone(), v3232_x_2.clone(), v3232_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_grindstep_closed_0 "Lean.Parser.Tactic.Grind.grindStep._closed_0" = { s("grindStep") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindtry "Lean.Parser.Tactic.Grind.grindTry_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.grindTry_")] pub c_l_lean_parser_tactic_grind_grindtry "Lean.Parser.Tactic.Grind.grindTry_" = {
     let v3245_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3244_x_1 = 0u8;
     let v3244_x_2 = s("try ");
@@ -9630,7 +9661,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_grindtry "Lean.Parser.T
     let v3246_x_3 = f_l_lean_name_mkstr5(v3242_x_5.clone(), v3242_x_4.clone(), v3242_x_3.clone(), v3242_x_2.clone(), v3242_x_1.clone());
     ctor(3, [v3246_x_3.clone(), v3246_x_2.clone(), v3246_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_have "Lean.Parser.Tactic.Grind.have" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.have")] pub c_l_lean_parser_tactic_grind_have "Lean.Parser.Tactic.Grind.have" = {
     let v3249_x_1 = s("letDecl");
     let v3250_x_1 = f_l_lean_name_mkstr1(v3249_x_1.clone());
     let v3251_x_1 = ctor(0, [v3250_x_1.clone()], 0).finish();
@@ -9652,7 +9683,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_have_closed_2 "Lean.Parser.
     let x_2 = c_l_lean_parser_tactic_grind_have_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_havesilent "Lean.Parser.Tactic.Grind.haveSilent" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.haveSilent")] pub c_l_lean_parser_tactic_grind_havesilent "Lean.Parser.Tactic.Grind.haveSilent" = {
     let v3263_x_1 = c_l_lean_parser_tactic_grindlemma_closed_13();
     let v3261_x_1 = s(": ");
     let v3262_x_1 = ctor(5, [v3261_x_1.clone()], 0).finish();
@@ -9681,7 +9712,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_havesilent "Lean.Parser
     let v3255_x_3 = f_l_lean_name_mkstr5(v3254_x_5.clone(), v3254_x_4.clone(), v3254_x_3.clone(), v3254_x_2.clone(), v3254_x_1.clone());
     ctor(3, [v3255_x_3.clone(), v3255_x_2.clone(), v3255_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_instantiate "Lean.Parser.Tactic.Grind.instantiate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.instantiate")] pub c_l_lean_parser_tactic_grind_instantiate "Lean.Parser.Tactic.Grind.instantiate" = {
     let v3272_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_20();
     let v3269_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_17();
     let v3269_x_2 = c_l_lean_parser_tactic_grind_instantiate_closed_12();
@@ -9733,7 +9764,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_instantiate_closed_17 "Lean
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_instantiate_closed_20 "Lean.Parser.Tactic.Grind.instantiate._closed_20" = { let x_1 = s("]"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_lia "Lean.Parser.Tactic.Grind.lia" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.lia")] pub c_l_lean_parser_tactic_grind_lia "Lean.Parser.Tactic.Grind.lia" = {
     let v3284_x_1 = 0u8;
     let v3284_x_2 = c_l_lean_parser_tactic_grind_lia_closed_0();
     let v3285_x_1 = ctor(6, [v3284_x_2.clone()], 1).u8(0, v3284_x_1).finish();
@@ -9747,7 +9778,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_lia "Lean.Parser.Tactic
     ctor(3, [v3285_x_3.clone(), v3285_x_2.clone(), v3285_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_lia_closed_0 "Lean.Parser.Tactic.Grind.lia._closed_0" = { s("lia") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_linarith "Lean.Parser.Tactic.Grind.linarith" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.linarith")] pub c_l_lean_parser_tactic_grind_linarith "Lean.Parser.Tactic.Grind.linarith" = {
     let v3288_x_1 = 0u8;
     let v3288_x_2 = c_l_lean_parser_tactic_grind_linarith_closed_0();
     let v3290_x_1 = ctor(6, [v3288_x_2.clone()], 1).u8(0, v3288_x_1).finish();
@@ -9760,7 +9791,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_linarith "Lean.Parser.T
     let v3290_x_3 = f_l_lean_name_mkstr5(v3286_x_5.clone(), v3286_x_4.clone(), v3286_x_3.clone(), v3286_x_2.clone(), v3286_x_1.clone());
     ctor(3, [v3290_x_3.clone(), v3290_x_2.clone(), v3290_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_linarith_2 "Lean.Parser.Tactic.grind_linarith" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grind_linarith")] pub c_l_lean_parser_tactic_grind_linarith_2 "Lean.Parser.Tactic.grind_linarith" = {
     let v3291_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v3289_x_1 = 0u8;
     let v3289_x_2 = c_l_lean_parser_tactic_grind_linarith_closed_0_2();
@@ -9777,7 +9808,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_linarith_2 "Lean.Parser
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_linarith_closed_0 "Lean.Parser.Tactic.Grind.linarith._closed_0" = { s("linarith") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_linarith_closed_0_2 "Lean.Parser.Tactic.grind_linarith._closed_0" = { s("grind_linarith") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_mbtc "Lean.Parser.Tactic.Grind.mbtc" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.mbtc")] pub c_l_lean_parser_tactic_grind_mbtc "Lean.Parser.Tactic.Grind.mbtc" = {
     let v3294_x_1 = 0u8;
     let v3294_x_2 = c_l_lean_parser_tactic_grind_mbtc_closed_0();
     let v3295_x_1 = ctor(6, [v3294_x_2.clone()], 1).u8(0, v3294_x_1).finish();
@@ -9791,7 +9822,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_mbtc "Lean.Parser.Tacti
     ctor(3, [v3295_x_3.clone(), v3295_x_2.clone(), v3295_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_mbtc_closed_0 "Lean.Parser.Tactic.Grind.mbtc._closed_0" = { s("mbtc") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_nestedtacticcore "Lean.Parser.Tactic.Grind.nestedTacticCore" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.nestedTacticCore")] pub c_l_lean_parser_tactic_grind_nestedtacticcore "Lean.Parser.Tactic.Grind.nestedTacticCore" = {
     let v3305_x_1 = s("tacticSeq");
     let v3306_x_1 = f_l_lean_name_mkstr1(v3305_x_1.clone());
     let v3298_x_1 = ctor(0, [v3306_x_1.clone()], 0).finish();
@@ -9813,7 +9844,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_nestedtacticcore "Lean.
     ctor(3, [v3299_x_3.clone(), v3299_x_2.clone(), v3299_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_nestedtacticcore_closed_5 "Lean.Parser.Tactic.Grind.nestedTacticCore._closed_5" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_next "Lean.Parser.Tactic.Grind.next" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.next")] pub c_l_lean_parser_tactic_grind_next "Lean.Parser.Tactic.Grind.next" = {
     let v3314_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3313_x_1 = c_l_lean_parser_tactic_grind_nestedtacticcore_closed_5();
     let v3311_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -9837,7 +9868,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_next "Lean.Parser.Tacti
     let v3315_x_3 = f_l_lean_name_mkstr5(v3308_x_5.clone(), v3308_x_4.clone(), v3308_x_3.clone(), v3308_x_2.clone(), v3308_x_1.clone());
     ctor(3, [v3315_x_3.clone(), v3315_x_2.clone(), v3315_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_order "Lean.Parser.Tactic.grind_order" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grind_order")] pub c_l_lean_parser_tactic_grind_order "Lean.Parser.Tactic.grind_order" = {
     let v3318_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v3317_x_1 = 0u8;
     let v3317_x_2 = c_l_lean_parser_tactic_grind_order_closed_0();
@@ -9853,7 +9884,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_order "Lean.Parser.Tact
     ctor(3, [v3319_x_3.clone(), v3319_x_2.clone(), v3319_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_order_closed_0 "Lean.Parser.Tactic.grind_order._closed_0" = { s("grind_order") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_paren "Lean.Parser.Tactic.Grind.paren" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.paren")] pub c_l_lean_parser_tactic_grind_paren "Lean.Parser.Tactic.Grind.paren" = {
     let v3324_x_1 = c_l_lean_parser_tactic_grind_grind_filter_quot_closed_10();
     let v3322_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3322_x_2 = c_l_lean_parser_tactic_grind_grindseqbracketed_closed_5();
@@ -9874,7 +9905,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_paren "Lean.Parser.Tact
     let v3325_x_3 = f_l_lean_name_mkstr5(v3321_x_5.clone(), v3321_x_4.clone(), v3321_x_3.clone(), v3321_x_2.clone(), v3321_x_1.clone());
     ctor(3, [v3325_x_3.clone(), v3325_x_2.clone(), v3325_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_renamei "Lean.Parser.Tactic.Grind.renameI" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.renameI")] pub c_l_lean_parser_tactic_grind_renamei "Lean.Parser.Tactic.Grind.renameI" = {
     let v3330_x_1 = c_l_lean_parser_tactic_grind_renamei_closed_5();
     let v3330_x_2 = c_l_lean_parser_tactic_grind_first_closed_7();
     let v3331_x_1 = ctor(1, [v3330_x_2.clone(), v3330_x_1.clone()], 0).finish();
@@ -9904,7 +9935,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_renamei_closed_5 "Lean.Pars
     let x_3 = c_l_lean_parser_tactic_anchor_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_ring "Lean.Parser.Tactic.Grind.ring" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.ring")] pub c_l_lean_parser_tactic_grind_ring "Lean.Parser.Tactic.Grind.ring" = {
     let v3334_x_1 = 0u8;
     let v3334_x_2 = c_l_lean_parser_tactic_grind_ring_closed_0();
     let v3335_x_1 = ctor(6, [v3334_x_2.clone()], 1).u8(0, v3334_x_1).finish();
@@ -9918,7 +9949,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_ring "Lean.Parser.Tacti
     ctor(3, [v3335_x_3.clone(), v3335_x_2.clone(), v3335_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_ring_closed_0 "Lean.Parser.Tactic.Grind.ring._closed_0" = { s("ring") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_setconfig "Lean.Parser.Tactic.Grind.setConfig" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.setConfig")] pub c_l_lean_parser_tactic_grind_setconfig "Lean.Parser.Tactic.Grind.setConfig" = {
     let v3343_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3342_x_1 = c_l_lean_parser_tactic_grind_setoption_closed_18();
     let v3340_x_1 = G_L_LEAN_PARSER_TACTIC_CONFIGITEM.get().clone();
@@ -9942,7 +9973,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_setconfig "Lean.Parser.
     let v3344_x_3 = f_l_lean_name_mkstr5(v3337_x_5.clone(), v3337_x_4.clone(), v3337_x_3.clone(), v3337_x_2.clone(), v3337_x_1.clone());
     ctor(3, [v3344_x_3.clone(), v3344_x_2.clone(), v3344_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_setoption "Lean.Parser.Tactic.Grind.setOption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.setOption")] pub c_l_lean_parser_tactic_grind_setoption "Lean.Parser.Tactic.Grind.setOption" = {
     let v3357_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3355_x_1 = c_l_lean_parser_tactic_grind_setoption_closed_18();
     let v3351_x_1 = s("optionValue");
@@ -9988,7 +10019,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_setoption "Lean.Parser.
     ctor(3, [v3358_x_3.clone(), v3358_x_2.clone(), v3358_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_setoption_closed_18 "Lean.Parser.Tactic.Grind.setOption._closed_18" = { let x_1 = s(" in "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showasserted "Lean.Parser.Tactic.Grind.showAsserted" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showAsserted")] pub c_l_lean_parser_tactic_grind_showasserted "Lean.Parser.Tactic.Grind.showAsserted" = {
     let v3371_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v3370_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3369_x_1 = 0u8;
@@ -10007,7 +10038,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showasserted "Lean.Pars
     let v3372_x_3 = f_l_lean_name_mkstr5(v3367_x_5.clone(), v3367_x_4.clone(), v3367_x_3.clone(), v3367_x_2.clone(), v3367_x_1.clone());
     ctor(3, [v3372_x_3.clone(), v3372_x_2.clone(), v3372_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showcases "Lean.Parser.Tactic.Grind.showCases" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showCases")] pub c_l_lean_parser_tactic_grind_showcases "Lean.Parser.Tactic.Grind.showCases" = {
     let v3378_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v3377_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3376_x_1 = 0u8;
@@ -10026,7 +10057,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showcases "Lean.Parser.
     let v3379_x_3 = f_l_lean_name_mkstr5(v3374_x_5.clone(), v3374_x_4.clone(), v3374_x_3.clone(), v3374_x_2.clone(), v3374_x_1.clone());
     ctor(3, [v3379_x_3.clone(), v3379_x_2.clone(), v3379_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showeqcs "Lean.Parser.Tactic.Grind.showEqcs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showEqcs")] pub c_l_lean_parser_tactic_grind_showeqcs "Lean.Parser.Tactic.Grind.showEqcs" = {
     let v3385_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v3384_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3383_x_1 = 0u8;
@@ -10045,7 +10076,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showeqcs "Lean.Parser.T
     let v3386_x_3 = f_l_lean_name_mkstr5(v3381_x_5.clone(), v3381_x_4.clone(), v3381_x_3.clone(), v3381_x_2.clone(), v3381_x_1.clone());
     ctor(3, [v3386_x_3.clone(), v3386_x_2.clone(), v3386_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showfalse "Lean.Parser.Tactic.Grind.showFalse" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showFalse")] pub c_l_lean_parser_tactic_grind_showfalse "Lean.Parser.Tactic.Grind.showFalse" = {
     let v3392_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v3391_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3390_x_1 = 0u8;
@@ -10064,7 +10095,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showfalse "Lean.Parser.
     let v3393_x_3 = f_l_lean_name_mkstr5(v3388_x_5.clone(), v3388_x_4.clone(), v3388_x_3.clone(), v3388_x_2.clone(), v3388_x_1.clone());
     ctor(3, [v3393_x_3.clone(), v3393_x_2.clone(), v3393_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showgoals "Lean.Parser.Tactic.Grind.showGoals" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showGoals")] pub c_l_lean_parser_tactic_grind_showgoals "Lean.Parser.Tactic.Grind.showGoals" = {
     let v3397_x_1 = 0u8;
     let v3397_x_2 = s("show_goals");
     let v3398_x_1 = ctor(6, [v3397_x_2.clone()], 1).u8(0, v3397_x_1).finish();
@@ -10077,7 +10108,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showgoals "Lean.Parser.
     let v3398_x_3 = f_l_lean_name_mkstr5(v3395_x_5.clone(), v3395_x_4.clone(), v3395_x_3.clone(), v3395_x_2.clone(), v3395_x_1.clone());
     ctor(3, [v3398_x_3.clone(), v3398_x_2.clone(), v3398_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showlocalthms "Lean.Parser.Tactic.Grind.showLocalThms" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showLocalThms")] pub c_l_lean_parser_tactic_grind_showlocalthms "Lean.Parser.Tactic.Grind.showLocalThms" = {
     let v3402_x_1 = 0u8;
     let v3402_x_2 = s("show_local_thms");
     let v3403_x_1 = ctor(6, [v3402_x_2.clone()], 1).u8(0, v3402_x_1).finish();
@@ -10090,7 +10121,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showlocalthms "Lean.Par
     let v3403_x_3 = f_l_lean_name_mkstr5(v3400_x_5.clone(), v3400_x_4.clone(), v3400_x_3.clone(), v3400_x_2.clone(), v3400_x_1.clone());
     ctor(3, [v3403_x_3.clone(), v3403_x_2.clone(), v3403_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showstate "Lean.Parser.Tactic.Grind.showState" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showState")] pub c_l_lean_parser_tactic_grind_showstate "Lean.Parser.Tactic.Grind.showState" = {
     let v3409_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v3408_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3407_x_1 = 0u8;
@@ -10109,7 +10140,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showstate "Lean.Parser.
     let v3410_x_3 = f_l_lean_name_mkstr5(v3405_x_5.clone(), v3405_x_4.clone(), v3405_x_3.clone(), v3405_x_2.clone(), v3405_x_1.clone());
     ctor(3, [v3410_x_3.clone(), v3410_x_2.clone(), v3410_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showterm "Lean.Parser.Tactic.Grind.showTerm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showTerm")] pub c_l_lean_parser_tactic_grind_showterm "Lean.Parser.Tactic.Grind.showTerm" = {
     let v3415_x_1 = c_l_lean_parser_tactic_grind_grindseq();
     let v3414_x_1 = 0u8;
     let v3414_x_2 = s("show_term ");
@@ -10125,7 +10156,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showterm "Lean.Parser.T
     let v3416_x_3 = f_l_lean_name_mkstr5(v3412_x_5.clone(), v3412_x_4.clone(), v3412_x_3.clone(), v3412_x_2.clone(), v3412_x_1.clone());
     ctor(3, [v3416_x_3.clone(), v3416_x_2.clone(), v3416_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showtrue "Lean.Parser.Tactic.Grind.showTrue" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.showTrue")] pub c_l_lean_parser_tactic_grind_showtrue "Lean.Parser.Tactic.Grind.showTrue" = {
     let v3422_x_1 = c_l_lean_parser_tactic_grind_grindfilter();
     let v3421_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3420_x_1 = 0u8;
@@ -10144,7 +10175,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_showtrue "Lean.Parser.T
     let v3423_x_3 = f_l_lean_name_mkstr5(v3418_x_5.clone(), v3418_x_4.clone(), v3418_x_3.clone(), v3418_x_2.clone(), v3418_x_1.clone());
     ctor(3, [v3423_x_3.clone(), v3423_x_2.clone(), v3423_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_skip "Lean.Parser.Tactic.Grind.skip" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.skip")] pub c_l_lean_parser_tactic_grind_skip "Lean.Parser.Tactic.Grind.skip" = {
     let v3425_x_1 = 0u8;
     let v3425_x_2 = c_l_lean_parser_tactic_grind_skip_closed_0();
     let v3426_x_1 = ctor(6, [v3425_x_2.clone()], 1).u8(0, v3425_x_1).finish();
@@ -10158,7 +10189,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_skip "Lean.Parser.Tacti
     ctor(3, [v3426_x_3.clone(), v3426_x_2.clone(), v3426_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_skip_closed_0 "Lean.Parser.Tactic.Grind.skip._closed_0" = { s("skip") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_sorry "Lean.Parser.Tactic.Grind.sorry" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.sorry")] pub c_l_lean_parser_tactic_grind_sorry "Lean.Parser.Tactic.Grind.sorry" = {
     let v3428_x_1 = 0u8;
     let v3428_x_2 = c_l_lean_parser_tactic_grind_sorry_closed_0();
     let v3429_x_1 = ctor(6, [v3428_x_2.clone()], 1).u8(0, v3428_x_1).finish();
@@ -10172,7 +10203,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_sorry "Lean.Parser.Tact
     ctor(3, [v3429_x_3.clone(), v3429_x_2.clone(), v3429_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_sorry_closed_0 "Lean.Parser.Tactic.Grind.sorry._closed_0" = { s("sorry") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symapply "Lean.Parser.Tactic.Grind.symApply" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symApply")] pub c_l_lean_parser_tactic_grind_symapply "Lean.Parser.Tactic.Grind.symApply" = {
     let v3434_x_1 = c_l_lean_parser_tactic_grindlemma_closed_13();
     let v3433_x_1 = 0u8;
     let v3433_x_2 = s("apply ");
@@ -10188,7 +10219,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symapply "Lean.Parser.T
     let v3435_x_3 = f_l_lean_name_mkstr5(v3431_x_5.clone(), v3431_x_4.clone(), v3431_x_3.clone(), v3431_x_2.clone(), v3431_x_1.clone());
     ctor(3, [v3435_x_3.clone(), v3435_x_2.clone(), v3435_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symbycontra "Lean.Parser.Tactic.Grind.symByContra" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symByContra")] pub c_l_lean_parser_tactic_grind_symbycontra "Lean.Parser.Tactic.Grind.symByContra" = {
     let v3439_x_1 = 0u8;
     let v3439_x_2 = s("by_contra");
     let v3440_x_1 = ctor(6, [v3439_x_2.clone()], 1).u8(0, v3439_x_1).finish();
@@ -10201,7 +10232,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symbycontra "Lean.Parse
     let v3440_x_3 = f_l_lean_name_mkstr5(v3437_x_5.clone(), v3437_x_4.clone(), v3437_x_3.clone(), v3437_x_2.clone(), v3437_x_1.clone());
     ctor(3, [v3440_x_3.clone(), v3440_x_2.clone(), v3440_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symcbv "Lean.Parser.Tactic.Grind.symCbv" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symCbv")] pub c_l_lean_parser_tactic_grind_symcbv "Lean.Parser.Tactic.Grind.symCbv" = {
     let v3444_x_1 = 0u8;
     let v3444_x_2 = s("cbv");
     let v3445_x_1 = ctor(6, [v3444_x_2.clone()], 1).u8(0, v3444_x_1).finish();
@@ -10214,7 +10245,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symcbv "Lean.Parser.Tac
     let v3445_x_3 = f_l_lean_name_mkstr5(v3442_x_5.clone(), v3442_x_4.clone(), v3442_x_3.clone(), v3442_x_2.clone(), v3442_x_1.clone());
     ctor(3, [v3445_x_3.clone(), v3445_x_2.clone(), v3445_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symdsimp "Lean.Parser.Tactic.Grind.symDSimp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symDSimp")] pub c_l_lean_parser_tactic_grind_symdsimp "Lean.Parser.Tactic.Grind.symDSimp" = {
     let v3450_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_20();
     let v3448_x_1 = 0u8;
     let v3448_x_2 = c_l_lean_parser_tactic_grind_instantiate_closed_15();
@@ -10255,7 +10286,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symdsimp "Lean.Parser.T
     ctor(3, [v3453_x_3.clone(), v3453_x_2.clone(), v3453_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_symdsimp_closed_5 "Lean.Parser.Tactic.Grind.symDSimp._closed_5" = { s("*") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_syminternalize "Lean.Parser.Tactic.Grind.symInternalize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symInternalize")] pub c_l_lean_parser_tactic_grind_syminternalize "Lean.Parser.Tactic.Grind.symInternalize" = {
     let v3463_x_1 = c_l_lean_parser_tactic_grind_grind_filtergen_x3c_00_closed_9();
     let v3463_x_2 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3463_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -10274,7 +10305,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_syminternalize "Lean.Pa
     let v3466_x_3 = f_l_lean_name_mkstr5(v3462_x_5.clone(), v3462_x_4.clone(), v3462_x_3.clone(), v3462_x_2.clone(), v3462_x_1.clone());
     ctor(3, [v3466_x_3.clone(), v3466_x_2.clone(), v3466_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_syminternalizeall "Lean.Parser.Tactic.Grind.symInternalizeAll" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symInternalizeAll")] pub c_l_lean_parser_tactic_grind_syminternalizeall "Lean.Parser.Tactic.Grind.symInternalizeAll" = {
     let v3470_x_1 = 0u8;
     let v3470_x_2 = s("internalize_all");
     let v3471_x_1 = ctor(6, [v3470_x_2.clone()], 1).u8(0, v3470_x_1).finish();
@@ -10287,7 +10318,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_syminternalizeall "Lean
     let v3471_x_3 = f_l_lean_name_mkstr5(v3468_x_5.clone(), v3468_x_4.clone(), v3468_x_3.clone(), v3468_x_2.clone(), v3468_x_1.clone());
     ctor(3, [v3471_x_3.clone(), v3471_x_2.clone(), v3471_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symintro "Lean.Parser.Tactic.Grind.symIntro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symIntro")] pub c_l_lean_parser_tactic_grind_symintro "Lean.Parser.Tactic.Grind.symIntro" = {
     let v3486_x_1 = c_l_lean_parser_tactic_grind_symintro_closed_25();
     let v3485_x_1 = c_l_lean_parser_tactic_grind_symintro_closed_23();
     let v3485_x_2 = c_l_lean_parser_tactic_grind_symintro_closed_3();
@@ -10360,7 +10391,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_symintro_closed_6 "Lean.Par
     let x_2 = s("internalize");
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symintrolight "Lean.Parser.Tactic.Grind.symIntroLight" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symIntroLight")] pub c_l_lean_parser_tactic_grind_symintrolight "Lean.Parser.Tactic.Grind.symIntroLight" = {
     let v3498_x_1 = c_l_lean_parser_tactic_grind_symintro_closed_25();
     let v3497_x_1 = c_l_lean_parser_tactic_grind_symintrolight_closed_4();
     let v3495_x_1 = c_l_lean_parser_tactic_anchor_closed_11();
@@ -10381,7 +10412,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symintrolight "Lean.Par
     ctor(3, [v3499_x_3.clone(), v3499_x_2.clone(), v3499_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_symintrolight_closed_4 "Lean.Parser.Tactic.Grind.symIntroLight._closed_4" = { let x_1 = s("~"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symintros "Lean.Parser.Tactic.Grind.symIntros" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symIntros")] pub c_l_lean_parser_tactic_grind_symintros "Lean.Parser.Tactic.Grind.symIntros" = {
     let v3503_x_1 = c_l_lean_parser_tactic_grind_symintro_closed_23();
     let v3503_x_2 = c_l_lean_parser_tactic_grind_symintros_closed_3();
     let v3503_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -10400,7 +10431,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_symintros_closed_3 "Lean.Pa
     let x_2 = s("intros");
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symintroslight "Lean.Parser.Tactic.Grind.symIntrosLight" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symIntrosLight")] pub c_l_lean_parser_tactic_grind_symintroslight "Lean.Parser.Tactic.Grind.symIntrosLight" = {
     let v3508_x_1 = c_l_lean_parser_tactic_grind_symintrolight_closed_4();
     let v3507_x_1 = c_l_lean_parser_tactic_anchor_closed_11();
     let v3507_x_2 = c_l_lean_parser_tactic_grind_symintros_closed_3();
@@ -10417,7 +10448,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symintroslight "Lean.Pa
     let v3509_x_3 = f_l_lean_name_mkstr5(v3506_x_5.clone(), v3506_x_4.clone(), v3506_x_3.clone(), v3506_x_2.clone(), v3506_x_1.clone());
     ctor(3, [v3509_x_3.clone(), v3509_x_2.clone(), v3509_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symlettohave "Lean.Parser.Tactic.Grind.symLetToHave" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symLetToHave")] pub c_l_lean_parser_tactic_grind_symlettohave "Lean.Parser.Tactic.Grind.symLetToHave" = {
     let v3513_x_1 = 0u8;
     let v3513_x_2 = s("let_to_have");
     let v3514_x_1 = ctor(6, [v3513_x_2.clone()], 1).u8(0, v3513_x_1).finish();
@@ -10430,7 +10461,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symlettohave "Lean.Pars
     let v3514_x_3 = f_l_lean_name_mkstr5(v3511_x_5.clone(), v3511_x_4.clone(), v3511_x_3.clone(), v3511_x_2.clone(), v3511_x_1.clone());
     ctor(3, [v3514_x_3.clone(), v3514_x_2.clone(), v3514_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symliftlets "Lean.Parser.Tactic.Grind.symLiftLets" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symLiftLets")] pub c_l_lean_parser_tactic_grind_symliftlets "Lean.Parser.Tactic.Grind.symLiftLets" = {
     let v3518_x_1 = 0u8;
     let v3518_x_2 = s("lift_lets");
     let v3519_x_1 = ctor(6, [v3518_x_2.clone()], 1).u8(0, v3518_x_1).finish();
@@ -10443,7 +10474,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symliftlets "Lean.Parse
     let v3519_x_3 = f_l_lean_name_mkstr5(v3516_x_5.clone(), v3516_x_4.clone(), v3516_x_3.clone(), v3516_x_2.clone(), v3516_x_1.clone());
     ctor(3, [v3519_x_3.clone(), v3519_x_2.clone(), v3519_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symrw "Lean.Parser.Tactic.Grind.symRw" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symRw")] pub c_l_lean_parser_tactic_grind_symrw "Lean.Parser.Tactic.Grind.symRw" = {
     let v3524_x_1 = G_L_LEAN_PARSER_TACTIC_RWRULESEQ.get().clone();
     let v3523_x_1 = 0u8;
     let v3523_x_2 = s("rw ");
@@ -10459,7 +10490,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symrw "Lean.Parser.Tact
     let v3525_x_3 = f_l_lean_name_mkstr5(v3521_x_5.clone(), v3521_x_4.clone(), v3521_x_3.clone(), v3521_x_2.clone(), v3521_x_1.clone());
     ctor(3, [v3525_x_3.clone(), v3525_x_2.clone(), v3525_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_symsimp "Lean.Parser.Tactic.Grind.symSimp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.symSimp")] pub c_l_lean_parser_tactic_grind_symsimp "Lean.Parser.Tactic.Grind.symSimp" = {
     let v3537_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_20();
     let v3535_x_1 = 0u8;
     let v3535_x_2 = c_l_lean_parser_tactic_grind_instantiate_closed_15();
@@ -10498,7 +10529,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grind_symsimp_closed_5 "Lean.Pars
     let x_2 = c_l_lean_parser_tactic_grindlemma_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_thm "Lean.Parser.Tactic.Grind.thm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.thm")] pub c_l_lean_parser_tactic_grind_thm "Lean.Parser.Tactic.Grind.thm" = {
     let v3539_x_1 = c_l_lean_parser_tactic_grindlemma();
     let v3539_x_2 = c_l_lean_parser_tactic_grindlemmamin();
     let v3539_x_3 = c_l_lean_parser_tactic_grindparam_closed_3();
@@ -10519,7 +10550,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_thm "Lean.Parser.Tactic
     ctor(9, [v3542_x_3.clone(), v3542_x_2.clone(), v3542_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_thm_closed_0 "Lean.Parser.Tactic.Grind.thm._closed_0" = { s("thm") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_thmns "Lean.Parser.Tactic.Grind.thmNs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.thmNs")] pub c_l_lean_parser_tactic_grind_thmns "Lean.Parser.Tactic.Grind.thmNs" = {
     let v3546_x_1 = c_l_lean_parser_tactic_grinderase_closed_6();
     let v3545_x_1 = 0u8;
     let v3545_x_2 = s("namespace");
@@ -10536,7 +10567,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_thmns "Lean.Parser.Tact
     ctor(9, [v3547_x_3.clone(), v3547_x_2.clone(), v3547_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_thmns_closed_0 "Lean.Parser.Tactic.Grind.thmNs._closed_0" = { s("thmNs") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_use "Lean.Parser.Tactic.Grind.use" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.use")] pub c_l_lean_parser_tactic_grind_use "Lean.Parser.Tactic.Grind.use" = {
     let v3552_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_20();
     let v3551_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_17();
     let v3550_x_1 = c_l_lean_parser_tactic_grind_instantiate_closed_12();
@@ -10559,7 +10590,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_use "Lean.Parser.Tactic
     ctor(3, [v3553_x_3.clone(), v3553_x_2.clone(), v3553_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grind_use_closed_0 "Lean.Parser.Tactic.Grind.use._closed_0" = { s("use") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_vcgen "Lean.Parser.Tactic.Grind.vcgen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.vcgen")] pub c_l_lean_parser_tactic_grind_vcgen "Lean.Parser.Tactic.Grind.vcgen" = {
     let v3556_x_1 = c_l_lean_parser_tactic_vcgen_closed_51();
     let v3556_x_2 = nat(1022);
     let v3555_x_1 = c_l_lean_parser_tactic_vcgen_closed_0();
@@ -10570,7 +10601,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_vcgen "Lean.Parser.Tact
     let v3556_x_3 = f_l_lean_name_mkstr5(v3555_x_5.clone(), v3555_x_4.clone(), v3555_x_3.clone(), v3555_x_2.clone(), v3555_x_1.clone());
     ctor(3, [v3556_x_3.clone(), v3556_x_2.clone(), v3556_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_withannotatestate "Lean.Parser.Tactic.Grind.withAnnotateState" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.withAnnotateState")] pub c_l_lean_parser_tactic_grind_withannotatestate "Lean.Parser.Tactic.Grind.withAnnotateState" = {
     let v3567_x_1 = c_l_lean_parser_tactic_grind_grind_quot_closed_5();
     let v3566_x_1 = c_l_lean_parser_tactic_grindlemma_closed_8();
     let v3564_x_1 = nat(0);
@@ -10595,7 +10626,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grind_withannotatestate "Lean
     let v3559_x_3 = f_l_lean_name_mkstr5(v3558_x_5.clone(), v3558_x_4.clone(), v3558_x_3.clone(), v3558_x_2.clone(), v3558_x_1.clone());
     ctor(3, [v3559_x_3.clone(), v3559_x_2.clone(), v3559_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grinderase "Lean.Parser.Tactic.grindErase" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindErase")] pub c_l_lean_parser_tactic_grinderase "Lean.Parser.Tactic.grindErase" = {
     let v3573_x_1 = c_l_lean_parser_tactic_grinderase_closed_6();
     let v3570_x_1 = s("-");
     let v3573_x_2 = ctor(5, [v3570_x_1.clone()], 0).finish();
@@ -10615,7 +10646,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grinderase_closed_6 "Lean.Parser.
     let x_1 = f_l_lean_name_mkstr1(v3572_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindlemma "Lean.Parser.Tactic.grindLemma" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindLemma")] pub c_l_lean_parser_tactic_grindlemma "Lean.Parser.Tactic.grindLemma" = {
     let v3578_x_1 = c_l_lean_parser_tactic_grindlemma_closed_13();
     let v3578_x_2 = c_l_lean_parser_tactic_grindlemma_closed_10();
     let v3578_x_3 = c_l_lean_parser_tactic_anchor_closed_6();
@@ -10652,7 +10683,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_grindlemma_closed_8 "Lean.Parser.
     let x_1 = f_l_lean_name_mkstr1(v3584_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindlemmamin "Lean.Parser.Tactic.grindLemmaMin" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindLemmaMin")] pub c_l_lean_parser_tactic_grindlemmamin "Lean.Parser.Tactic.grindLemmaMin" = {
     let v3589_x_1 = c_l_lean_parser_tactic_grindlemma_closed_13();
     let v3588_x_1 = c_l_lean_parser_tactic_grindlemma_closed_10();
     let v3587_x_1 = c_l_lean_parser_tactic_grindlemmamin_closed_2();
@@ -10673,7 +10704,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindlemmamin "Lean.Parser.Ta
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindlemmamin_closed_0 "Lean.Parser.Tactic.grindLemmaMin._closed_0" = { s("grindLemmaMin") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindlemmamin_closed_2 "Lean.Parser.Tactic.grindLemmaMin._closed_2" = { s("!") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindnorm "Lean.Parser.Tactic.grindNorm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindNorm")] pub c_l_lean_parser_tactic_grindnorm "Lean.Parser.Tactic.grindNorm" = {
     let v3598_x_1 = 0u8;
     let v3598_x_2 = c_l_lean_parser_tactic_grindnorm_closed_15();
     let v3599_x_1 = ctor(6, [v3598_x_2.clone()], 1).u8(0, v3598_x_1).finish();
@@ -10719,7 +10750,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindnorm "Lean.Parser.Tactic
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindnorm_closed_10 "Lean.Parser.Tactic.grindNorm._closed_10" = { s(" sym") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindnorm_closed_11 "Lean.Parser.Tactic.grindNorm._closed_11" = { s("token") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindnorm_closed_15 "Lean.Parser.Tactic.grindNorm._closed_15" = { s(" check") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindparam "Lean.Parser.Tactic.grindParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindParam")] pub c_l_lean_parser_tactic_grindparam "Lean.Parser.Tactic.grindParam" = {
     let v3615_x_1 = c_l_lean_parser_tactic_anchor();
     let v3615_x_2 = c_l_lean_parser_tactic_grindlemma();
     let v3615_x_3 = c_l_lean_parser_tactic_grindparam_closed_3();
@@ -10740,7 +10771,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindparam "Lean.Parser.Tacti
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindparam_closed_0 "Lean.Parser.Tactic.grindParam._closed_0" = { s("grindParam") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grindparam_closed_3 "Lean.Parser.Tactic.grindParam._closed_3" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindtrace "Lean.Parser.Tactic.grindTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindTrace")] pub c_l_lean_parser_tactic_grindtrace "Lean.Parser.Tactic.grindTrace" = {
     let v3625_x_1 = c_l_lean_parser_tactic_grind_closed_28();
     let v3624_x_1 = c_l_lean_parser_tactic_grind_closed_13();
     let v3623_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
@@ -10761,7 +10792,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grindtrace "Lean.Parser.Tacti
     let v3626_x_3 = f_l_lean_name_mkstr4(v3620_x_4.clone(), v3620_x_3.clone(), v3620_x_2.clone(), v3620_x_1.clone());
     ctor(3, [v3626_x_3.clone(), v3626_x_2.clone(), v3626_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_grobner "Lean.Parser.Tactic.grobner" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grobner")] pub c_l_lean_parser_tactic_grobner "Lean.Parser.Tactic.grobner" = {
     let v3630_x_1 = c_l_lean_parser_tactic_grind_closed_28();
     let v3629_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v3628_x_1 = 0u8;
@@ -10780,7 +10811,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_grobner "Lean.Parser.Tactic.g
     ctor(3, [v3631_x_3.clone(), v3631_x_2.clone(), v3631_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_grobner_closed_0 "Lean.Parser.Tactic.grobner._closed_0" = { s("grobner") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_impossible "Lean.Parser.Tactic.impossible" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.impossible")] pub c_l_lean_parser_tactic_impossible "Lean.Parser.Tactic.impossible" = {
     let v3638_x_1 = c_l_lean_parser_tactic_classical_closed_3();
     let v3636_x_1 = s(" by ");
     let v3637_x_1 = ctor(5, [v3636_x_1.clone()], 0).finish();
@@ -10803,7 +10834,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_impossible "Lean.Parser.Tacti
     ctor(3, [v3639_x_3.clone(), v3639_x_2.clone(), v3639_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_impossible_closed_0 "Lean.Parser.Tactic.impossible._closed_0" = { s("impossible") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_induction "Lean.Parser.Tactic.induction" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.induction")] pub c_l_lean_parser_tactic_induction "Lean.Parser.Tactic.induction" = {
     let v3643_x_1 = c_l_lean_parser_tactic_induction_closed_12();
     let v3642_x_1 = c_l_lean_parser_tactic_induction_closed_10();
     let v3648_x_1 = c_l_lean_parser_tactic_simpaargsrest_closed_10();
@@ -10848,7 +10879,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_induction_closed_4 "Lean.Parser.T
     let x_4 = c_l_lean_parser_tactic_elimtarget();
     ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_inductionalt "Lean.Parser.Tactic.inductionAlt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.inductionAlt")] pub c_l_lean_parser_tactic_inductionalt "Lean.Parser.Tactic.inductionAlt" = {
     let v3657_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v3655_x_1 = s("syntheticHole");
     let v3656_x_1 = f_l_lean_name_mkstr1(v3655_x_1.clone());
@@ -10877,7 +10908,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_inductionalt "Lean.Parser.Tac
     ctor(9, [v3653_x_3.clone(), v3653_x_2.clone(), v3653_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_inductionalt_closed_0 "Lean.Parser.Tactic.inductionAlt._closed_0" = { s("inductionAlt") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_inductionaltlhs "Lean.Parser.Tactic.inductionAltLHS" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.inductionAltLHS")] pub c_l_lean_parser_tactic_inductionaltlhs "Lean.Parser.Tactic.inductionAltLHS" = {
     let v3675_x_1 = c_l_lean_parser_tactic_intros_closed_6();
     let v3675_x_2 = c_l_lean_parser_tactic_optconfig_closed_6();
     let v3675_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -10915,7 +10946,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_inductionaltlhs "Lean.Parser.
     ctor(9, [v3667_x_3.clone(), v3667_x_2.clone(), v3667_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_inductionaltlhs_closed_0 "Lean.Parser.Tactic.inductionAltLHS._closed_0" = { s("inductionAltLHS") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_inductionalts "Lean.Parser.Tactic.inductionAlts" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.inductionAlts")] pub c_l_lean_parser_tactic_inductionalts "Lean.Parser.Tactic.inductionAlts" = {
     let v3680_x_1 = c_l_lean_parser_tactic_inductionalt();
     let v3680_x_2 = c_l_lean_parser_tactic_first_closed_16();
     let v3680_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -10944,7 +10975,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_inductionalts "Lean.Parser.Ta
     ctor(9, [v3684_x_3.clone(), v3684_x_2.clone(), v3684_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_inductionalts_closed_0 "Lean.Parser.Tactic.inductionAlts._closed_0" = { s("inductionAlts") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_injection "Lean.Parser.Tactic.injection" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.injection")] pub c_l_lean_parser_tactic_injection "Lean.Parser.Tactic.injection" = {
     let v3693_x_1 = c_l_lean_parser_tactic_intros_closed_7();
     let v3693_x_2 = c_l_lean_parser_tactic_revert_closed_4();
     let v3694_x_1 = ctor(1, [v3693_x_2.clone(), v3693_x_1.clone()], 0).finish();
@@ -10970,7 +11001,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_injection "Lean.Parser.Tactic
     ctor(3, [v3688_x_3.clone(), v3688_x_2.clone(), v3688_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_injection_closed_6 "Lean.Parser.Tactic.injection._closed_6" = { let x_1 = s(" with"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_injections "Lean.Parser.Tactic.injections" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.injections")] pub c_l_lean_parser_tactic_injections "Lean.Parser.Tactic.injections" = {
     let v3698_x_1 = c_l_lean_parser_tactic_intros_closed_8();
     let v3697_x_1 = 0u8;
     let v3697_x_2 = c_l_lean_parser_tactic_injections_closed_0();
@@ -10986,7 +11017,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_injections "Lean.Parser.Tacti
     ctor(3, [v3699_x_3.clone(), v3699_x_2.clone(), v3699_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_injections_closed_0 "Lean.Parser.Tactic.injections._closed_0" = { s("injections") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_intro "Lean.Parser.Tactic.intro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.intro")] pub c_l_lean_parser_tactic_intro "Lean.Parser.Tactic.intro" = {
     let v3701_x_1 = c_l_lean_parser_tactic_intro_closed_9();
     let v3701_x_2 = c_l_lean_parser_tactic_optconfig_closed_3();
     let v3702_x_1 = ctor(1, [v3701_x_2.clone(), v3701_x_1.clone()], 0).finish();
@@ -11027,7 +11058,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_intro_closed_9 "Lean.Parser.Tacti
     let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_intros "Lean.Parser.Tactic.intros" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.intros")] pub c_l_lean_parser_tactic_intros "Lean.Parser.Tactic.intros" = {
     let v3713_x_1 = c_l_lean_parser_tactic_intros_closed_8();
     let v3710_x_1 = 0u8;
     let v3710_x_2 = c_l_lean_parser_tactic_intros_closed_0();
@@ -11065,7 +11096,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_intros_closed_8 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_optconfig_closed_3();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_invariantalts "Lean.Parser.Tactic.invariantAlts" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantAlts")] pub c_l_lean_parser_tactic_invariantalts "Lean.Parser.Tactic.invariantAlts" = {
     let v3719_x_1 = c_l_lean_parser_tactic_invariantcasealt();
     let v3719_x_2 = c_l_lean_parser_tactic_invariantdotalt();
     let v3719_x_3 = c_l_lean_parser_tactic_invariantskw_closed_3();
@@ -11091,7 +11122,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_invariantalts "Lean.Parser.Ta
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantalts_closed_0 "Lean.Parser.Tactic.invariantAlts._closed_0" = { s("invariantAlts") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantalts_closed_3 "Lean.Parser.Tactic.invariantAlts._closed_3" = { let x_1 = s("withPosition"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantalts_closed_5 "Lean.Parser.Tactic.invariantAlts._closed_5" = { let x_1 = s("many"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_invariantcasealt "Lean.Parser.Tactic.invariantCaseAlt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantCaseAlt")] pub c_l_lean_parser_tactic_invariantcasealt "Lean.Parser.Tactic.invariantCaseAlt" = {
     let v3730_x_1 = c_l_lean_parser_tactic_invariantdotalt_closed_16();
     let v3729_x_1 = c_l_lean_parser_tactic_invariantcasealt_closed_7();
     let v3727_x_1 = G_L_LEAN_PARSER_TACTIC_CASEARG.get().clone();
@@ -11119,7 +11150,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_invariantcasealt_closed_4 "Lean.P
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantcasealt_closed_7 "Lean.Parser.Tactic.invariantCaseAlt._closed_7" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_invariantdotalt "Lean.Parser.Tactic.invariantDotAlt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantDotAlt")] pub c_l_lean_parser_tactic_invariantdotalt "Lean.Parser.Tactic.invariantDotAlt" = {
     let v3735_x_1 = c_l_lean_parser_tactic_invariantdotalt_closed_16();
     let v3743_x_1 = G_L_LEAN_CDOTTK.get().clone();
     let v3743_x_2 = c_l_lean_parser_tactic_invariantdotalt_closed_8();
@@ -11162,7 +11193,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_invariantdotalt_closed_8 "Lean.Pa
     let x_2 = f_l_lean_name_mkstr1(v3739_x_1.clone());
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_invariantskw "Lean.Parser.Tactic.invariantsKW" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantsKW")] pub c_l_lean_parser_tactic_invariantskw "Lean.Parser.Tactic.invariantsKW" = {
     let v3746_x_1 = 0u8;
     let v3746_x_2 = c_l_lean_parser_tactic_invariantskw_closed_9();
     let v3747_x_1 = ctor(6, [v3746_x_2.clone()], 1).u8(0, v3746_x_1).finish();
@@ -11194,7 +11225,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_invariantskw_closed_3 "Lean.Parse
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantskw_closed_4 "Lean.Parser.Tactic.invariantsKW._closed_4" = { s("invariants ") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantskw_closed_5 "Lean.Parser.Tactic.invariantsKW._closed_5" = { s("token") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_invariantskw_closed_9 "Lean.Parser.Tactic.invariantsKW._closed_9" = { s("invariants? ") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_left "Lean.Parser.Tactic.left" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.left")] pub c_l_lean_parser_tactic_left "Lean.Parser.Tactic.left" = {
     let v3755_x_1 = 0u8;
     let v3755_x_2 = c_l_lean_parser_tactic_left_closed_0();
     let v3756_x_1 = ctor(6, [v3755_x_2.clone()], 1).u8(0, v3755_x_1).finish();
@@ -11207,7 +11238,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_left "Lean.Parser.Tactic.left
     ctor(3, [v3756_x_3.clone(), v3756_x_2.clone(), v3756_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_left_closed_0 "Lean.Parser.Tactic.left._closed_0" = { s("left") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_letrec "Lean.Parser.Tactic.letrec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.letrec")] pub c_l_lean_parser_tactic_letrec "Lean.Parser.Tactic.letrec" = {
     let v3770_x_1 = s("letRecDecls");
     let v3759_x_1 = f_l_lean_name_mkstr1(v3770_x_1.clone());
     let v3760_x_1 = ctor(0, [v3759_x_1.clone()], 0).finish();
@@ -11232,7 +11263,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_letrec "Lean.Parser.Tactic.le
     let v3762_x_3 = f_l_lean_name_mkstr4(v3758_x_4.clone(), v3758_x_3.clone(), v3758_x_2.clone(), v3758_x_1.clone());
     ctor(3, [v3762_x_3.clone(), v3762_x_2.clone(), v3762_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_lettohave "Lean.Parser.Tactic.letToHave" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.letToHave")] pub c_l_lean_parser_tactic_lettohave "Lean.Parser.Tactic.letToHave" = {
     let v3775_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v3774_x_1 = 0u8;
     let v3774_x_2 = s("let_to_have");
@@ -11247,7 +11278,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_lettohave "Lean.Parser.Tactic
     let v3776_x_3 = f_l_lean_name_mkstr4(v3772_x_4.clone(), v3772_x_3.clone(), v3772_x_2.clone(), v3772_x_1.clone());
     ctor(3, [v3776_x_3.clone(), v3776_x_2.clone(), v3776_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_lia "Lean.Parser.Tactic.lia" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.lia")] pub c_l_lean_parser_tactic_lia "Lean.Parser.Tactic.lia" = {
     let v3780_x_1 = c_l_lean_parser_tactic_grind_closed_28();
     let v3779_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v3778_x_1 = 0u8;
@@ -11266,7 +11297,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_lia "Lean.Parser.Tactic.lia" 
     ctor(3, [v3781_x_3.clone(), v3781_x_2.clone(), v3781_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_lia_closed_0 "Lean.Parser.Tactic.lia._closed_0" = { s("lia") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_liftlets "Lean.Parser.Tactic.liftLets" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.liftLets")] pub c_l_lean_parser_tactic_liftlets "Lean.Parser.Tactic.liftLets" = {
     let v3787_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v3786_x_1 = c_l_lean_parser_tactic_optconfig();
     let v3785_x_1 = 0u8;
@@ -11284,7 +11315,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_liftlets "Lean.Parser.Tactic.
     let v3788_x_3 = f_l_lean_name_mkstr4(v3783_x_4.clone(), v3783_x_3.clone(), v3783_x_2.clone(), v3783_x_1.clone());
     ctor(3, [v3788_x_3.clone(), v3788_x_2.clone(), v3788_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_location "Lean.Parser.Tactic.location" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.location")] pub c_l_lean_parser_tactic_location "Lean.Parser.Tactic.location" = {
     let v3794_x_1 = c_l_lean_parser_tactic_locationhyp();
     let v3794_x_2 = c_l_lean_parser_tactic_locationwildcard();
     let v3794_x_3 = c_l_lean_parser_tactic_valconfigitem_closed_9();
@@ -11307,7 +11338,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_location "Lean.Parser.Tactic.
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_location_closed_0 "Lean.Parser.Tactic.location._closed_0" = { s("location") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_location_closed_3 "Lean.Parser.Tactic.location._closed_3" = { let x_1 = s("ppGroup"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_locationhyp "Lean.Parser.Tactic.locationHyp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.locationHyp")] pub c_l_lean_parser_tactic_locationhyp "Lean.Parser.Tactic.locationHyp" = {
     let v3799_x_1 = c_l_lean_parser_tactic_locationtype();
     let v3799_x_2 = c_l_lean_parser_tactic_intro_closed_8();
     let v3799_x_3 = c_l_lean_parser_tactic_valconfigitem_closed_9();
@@ -11326,7 +11357,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_locationhyp "Lean.Parser.Tact
     ctor(9, [v3802_x_3.clone(), v3802_x_2.clone(), v3802_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_locationhyp_closed_0 "Lean.Parser.Tactic.locationHyp._closed_0" = { s("locationHyp") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_locationtype "Lean.Parser.Tactic.locationType" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.locationType")] pub c_l_lean_parser_tactic_locationtype "Lean.Parser.Tactic.locationType" = {
     let v3805_x_1 = c_l_lean_parser_tactic_locationtype_closed_10();
     let v3806_x_1 = ctor(5, [v3805_x_1.clone()], 0).finish();
     let v3804_x_1 = c_l_lean_parser_tactic_locationtype_closed_10();
@@ -11361,7 +11392,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_locationtype_closed_0 "Lean.Parse
 lean_obj::lean_const! { c_l_lean_parser_tactic_locationtype_closed_10 "Lean.Parser.Tactic.locationType._closed_10" = { s("⊢") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_locationtype_closed_3 "Lean.Parser.Tactic.locationType._closed_3" = { let x_1 = s("patternIgnore"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_locationtype_closed_6 "Lean.Parser.Tactic.locationType._closed_6" = { let x_1 = s("-"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_locationwildcard "Lean.Parser.Tactic.locationWildcard" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.locationWildcard")] pub c_l_lean_parser_tactic_locationwildcard "Lean.Parser.Tactic.locationWildcard" = {
     let v3818_x_1 = s(" *");
     let v3819_x_1 = ctor(5, [v3818_x_1.clone()], 0).finish();
     let v3816_x_1 = c_l_lean_parser_tactic_locationwildcard_closed_0();
@@ -11373,7 +11404,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_locationwildcard "Lean.Parser
     ctor(9, [v3819_x_3.clone(), v3819_x_2.clone(), v3819_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_locationwildcard_closed_0 "Lean.Parser.Tactic.locationWildcard._closed_0" = { s("locationWildcard") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_massumption "Lean.Parser.Tactic.massumption" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.massumption")] pub c_l_lean_parser_tactic_massumption "Lean.Parser.Tactic.massumption" = {
     let v3821_x_1 = 0u8;
     let v3821_x_2 = c_l_lean_parser_tactic_massumption_closed_3();
     let v3822_x_1 = ctor(6, [v3821_x_2.clone()], 1).u8(0, v3821_x_1).finish();
@@ -11389,7 +11420,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_massumption_closed_0 "Lean.Parser
 lean_obj::lean_const! { c_l_lean_parser_tactic_massumption_closed_1 "Lean.Parser.Tactic.massumption._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_massumption_closed_2 "Lean.Parser.Tactic.massumption._closed_2" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_massumption_closed_3 "Lean.Parser.Tactic.massumption._closed_3" = { s("massumption") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_massumptionmacro "Lean.Parser.Tactic.massumptionMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.massumptionMacro")] pub c_l_lean_parser_tactic_massumptionmacro "Lean.Parser.Tactic.massumptionMacro" = {
     let v3826_x_1 = 0u8;
     let v3826_x_2 = s("massumption");
     let v3827_x_1 = ctor(6, [v3826_x_2.clone()], 1).u8(0, v3826_x_1).finish();
@@ -11401,7 +11432,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_massumptionmacro "Lean.Parser
     let v3827_x_3 = f_l_lean_name_mkstr4(v3824_x_4.clone(), v3824_x_3.clone(), v3824_x_2.clone(), v3824_x_1.clone());
     ctor(3, [v3827_x_3.clone(), v3827_x_2.clone(), v3827_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcases "Lean.Parser.Tactic.mcases" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcases")] pub c_l_lean_parser_tactic_mcases "Lean.Parser.Tactic.mcases" = {
     let v3833_x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_8();
     let v3831_x_1 = s(" with ");
     let v3832_x_1 = ctor(5, [v3831_x_1.clone()], 0).finish();
@@ -11427,7 +11458,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mcases_closed_2 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_mcases_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcaseserror "Lean.Parser.Tactic.mcasesError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesError")] pub c_l_lean_parser_tactic_mcaseserror "Lean.Parser.Tactic.mcasesError" = {
     let v3837_x_1 = c_l_lean_parser_tactic_mcases_closed_2();
     let v3837_x_2 = nat(1024);
     let v3836_x_1 = s("mcasesError");
@@ -11437,7 +11468,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcaseserror "Lean.Parser.Tact
     let v3837_x_3 = f_l_lean_name_mkstr4(v3836_x_4.clone(), v3836_x_3.clone(), v3836_x_2.clone(), v3836_x_1.clone());
     ctor(3, [v3837_x_3.clone(), v3837_x_2.clone(), v3837_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasesmacro "Lean.Parser.Tactic.mcasesMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesMacro")] pub c_l_lean_parser_tactic_mcasesmacro "Lean.Parser.Tactic.mcasesMacro" = {
     let v3841_x_1 = 0u8;
     let v3841_x_2 = s("mcases");
     let v3842_x_1 = ctor(6, [v3841_x_2.clone()], 1).u8(0, v3841_x_1).finish();
@@ -11449,7 +11480,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasesmacro "Lean.Parser.Tact
     let v3842_x_3 = f_l_lean_name_mkstr4(v3839_x_4.clone(), v3839_x_3.clone(), v3839_x_2.clone(), v3839_x_1.clone());
     ctor(3, [v3842_x_3.clone(), v3842_x_2.clone(), v3842_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat "Lean.Parser.Tactic.mcasesPat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat_")] pub c_l_lean_parser_tactic_mcasespat "Lean.Parser.Tactic.mcasesPat_" = {
     let v3845_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v3845_x_2 = nat(1022);
     let v3844_x_1 = s("mcasesPat_");
@@ -11459,7 +11490,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat "Lean.Parser.Tactic
     let v3845_x_3 = f_l_lean_name_mkstr4(v3844_x_4.clone(), v3844_x_3.clone(), v3844_x_2.clone(), v3844_x_1.clone());
     ctor(3, [v3845_x_3.clone(), v3845_x_2.clone(), v3845_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_quot "Lean.Parser.Tactic.mcasesPat.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat.quot")] pub c_l_lean_parser_tactic_mcasespat_quot "Lean.Parser.Tactic.mcasesPat.quot" = {
     let v3847_x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_9();
     let v3847_x_2 = c_l_lean_parser_tactic_mcasespat_quot_closed_8();
     let v3847_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -11493,7 +11524,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mcasespat_quot_closed_8 "Lean.Par
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mcasespat_quot_closed_9 "Lean.Parser.Tactic.mcasesPat.quot._closed_9" = { let x_1 = s(")"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_u231c_u231d "Lean.Parser.Tactic.«mcasesPat⌜_⌝»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat⌜_⌝")] pub c_l_lean_parser_tactic_mcasespat_u231c_u231d "Lean.Parser.Tactic.«mcasesPat⌜_⌝»" = {
     let v3861_x_1 = s("⌝");
     let v3862_x_1 = ctor(5, [v3861_x_1.clone()], 0).finish();
     let v3859_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -11511,7 +11542,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_u231c_u231d "Lean.P
     let v3863_x_3 = f_l_lean_name_mkstr4(v3856_x_4.clone(), v3856_x_3.clone(), v3856_x_2.clone(), v3856_x_1.clone());
     ctor(3, [v3863_x_3.clone(), v3863_x_2.clone(), v3863_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_u25a1 "Lean.Parser.Tactic.«mcasesPat□_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat□_")] pub c_l_lean_parser_tactic_mcasespat_u25a1 "Lean.Parser.Tactic.«mcasesPat□_»" = {
     let v3868_x_1 = c_l_lean_parser_tactic_mcasespat_u25a1_00_closed_4();
     let v3868_x_2 = nat(1022);
     let v3865_x_1 = s("mcasesPat□_");
@@ -11528,7 +11559,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mcasespat_u25a1_00_closed_4 "Lean
     let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_x23 "Lean.Parser.Tactic.«mcasesPat#_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat#_")] pub c_l_lean_parser_tactic_mcasespat_x23 "Lean.Parser.Tactic.«mcasesPat#_»" = {
     let v3873_x_1 = c_l_lean_parser_tactic_mcasespat_x23_00_closed_4();
     let v3873_x_2 = nat(1022);
     let v3870_x_1 = s("mcasesPat#_");
@@ -11545,7 +11576,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mcasespat_x23_00_closed_4 "Lean.P
     let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_x25 "Lean.Parser.Tactic.«mcasesPat%_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat%_")] pub c_l_lean_parser_tactic_mcasespat_x25 "Lean.Parser.Tactic.«mcasesPat%_»" = {
     let v3877_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v3877_x_2 = c_l_lean_parser_tactic_mcasespat_x25_00_closed_3();
     let v3877_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -11559,7 +11590,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_x25 "Lean.Parser.Ta
     ctor(3, [v3878_x_3.clone(), v3878_x_2.clone(), v3878_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mcasespat_x25_00_closed_3 "Lean.Parser.Tactic.«mcasesPat%_»._closed_3" = { let x_1 = s("%"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_x2d "Lean.Parser.Tactic.«mcasesPat-»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat-")] pub c_l_lean_parser_tactic_mcasespat_x2d "Lean.Parser.Tactic.«mcasesPat-»" = {
     let v3882_x_1 = s("-");
     let v3883_x_1 = ctor(5, [v3882_x_1.clone()], 0).finish();
     let v3883_x_2 = nat(1024);
@@ -11570,7 +11601,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespat_x2d "Lean.Parser.Ta
     let v3883_x_3 = f_l_lean_name_mkstr4(v3880_x_4.clone(), v3880_x_3.clone(), v3880_x_2.clone(), v3880_x_1.clone());
     ctor(3, [v3883_x_3.clone(), v3883_x_2.clone(), v3883_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mcasespatalts "Lean.Parser.Tactic.mcasesPatAlts" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPatAlts")] pub c_l_lean_parser_tactic_mcasespatalts "Lean.Parser.Tactic.mcasesPatAlts" = {
     let v3885_x_1 = 0u8;
     let v3885_x_2 = c_l_lean_parser_tactic_mcasespatalts_closed_3();
     let v3885_x_3 = c_l_lean_parser_tactic_mcasespatalts_closed_2();
@@ -11590,7 +11621,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mcasespatalts_closed_3 "Lean.Pars
     let x_1 = c_l_lean_parser_tactic_mcasespatalts_closed_2();
     ctor(5, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mclear "Lean.Parser.Tactic.mclear" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mclear")] pub c_l_lean_parser_tactic_mclear "Lean.Parser.Tactic.mclear" = {
     let v3889_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
     let v3894_x_1 = c_l_lean_parser_tactic_mclear_closed_7();
     let v3894_x_2 = c_l_lean_parser_tactic_mclear_closed_4();
@@ -11623,7 +11654,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mclear_closed_7 "Lean.Parser.Tact
     let x_1 = f_l_lean_name_mkstr1(v3893_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mclearerror "Lean.Parser.Tactic.mclearError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mclearError")] pub c_l_lean_parser_tactic_mclearerror "Lean.Parser.Tactic.mclearError" = {
     let v3898_x_1 = c_l_lean_parser_tactic_mclear_closed_4();
     let v3898_x_2 = nat(1024);
     let v3897_x_1 = s("mclearError");
@@ -11633,7 +11664,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mclearerror "Lean.Parser.Tact
     let v3898_x_3 = f_l_lean_name_mkstr4(v3897_x_4.clone(), v3897_x_3.clone(), v3897_x_2.clone(), v3897_x_1.clone());
     ctor(3, [v3898_x_3.clone(), v3898_x_2.clone(), v3898_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mclearmacro "Lean.Parser.Tactic.mclearMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mclearMacro")] pub c_l_lean_parser_tactic_mclearmacro "Lean.Parser.Tactic.mclearMacro" = {
     let v3902_x_1 = 0u8;
     let v3902_x_2 = s("mclear");
     let v3903_x_1 = ctor(6, [v3902_x_2.clone()], 1).u8(0, v3902_x_1).finish();
@@ -11645,7 +11676,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mclearmacro "Lean.Parser.Tact
     let v3903_x_3 = f_l_lean_name_mkstr4(v3900_x_4.clone(), v3900_x_3.clone(), v3900_x_2.clone(), v3900_x_1.clone());
     ctor(3, [v3903_x_3.clone(), v3903_x_2.clone(), v3903_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mconstructor "Lean.Parser.Tactic.mconstructor" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mconstructor")] pub c_l_lean_parser_tactic_mconstructor "Lean.Parser.Tactic.mconstructor" = {
     let v3905_x_1 = 0u8;
     let v3905_x_2 = c_l_lean_parser_tactic_mconstructor_closed_0();
     let v3906_x_1 = ctor(6, [v3905_x_2.clone()], 1).u8(0, v3905_x_1).finish();
@@ -11658,7 +11689,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mconstructor "Lean.Parser.Tac
     ctor(3, [v3906_x_3.clone(), v3906_x_2.clone(), v3906_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mconstructor_closed_0 "Lean.Parser.Tactic.mconstructor._closed_0" = { s("mconstructor") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mconstructormacro "Lean.Parser.Tactic.mconstructorMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mconstructorMacro")] pub c_l_lean_parser_tactic_mconstructormacro "Lean.Parser.Tactic.mconstructorMacro" = {
     let v3910_x_1 = 0u8;
     let v3910_x_2 = s("mconstructor");
     let v3911_x_1 = ctor(6, [v3910_x_2.clone()], 1).u8(0, v3910_x_1).finish();
@@ -11670,7 +11701,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mconstructormacro "Lean.Parse
     let v3911_x_3 = f_l_lean_name_mkstr4(v3908_x_4.clone(), v3908_x_3.clone(), v3908_x_2.clone(), v3908_x_1.clone());
     ctor(3, [v3911_x_3.clone(), v3911_x_2.clone(), v3911_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mdup "Lean.Parser.Tactic.mdup" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mdup")] pub c_l_lean_parser_tactic_mdup "Lean.Parser.Tactic.mdup" = {
     let v3917_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
     let v3916_x_1 = c_l_lean_parser_tactic_mdup_closed_5();
     let v3914_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
@@ -11693,7 +11724,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mdup "Lean.Parser.Tactic.mdup
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mdup_closed_0 "Lean.Parser.Tactic.mdup._closed_0" = { s("mdup") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mdup_closed_5 "Lean.Parser.Tactic.mdup._closed_5" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexact "Lean.Parser.Tactic.mexact" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexact")] pub c_l_lean_parser_tactic_mexact "Lean.Parser.Tactic.mexact" = {
     let v3922_x_1 = c_l_lean_parser_tactic_mexact_closed_6();
     let v3920_x_1 = c_l_lean_parser_tactic_mclear_closed_7();
     let v3920_x_2 = c_l_lean_parser_tactic_mexact_closed_2();
@@ -11721,7 +11752,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mexact_closed_6 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_mexact_closed_5();
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexacterror "Lean.Parser.Tactic.mexactError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexactError")] pub c_l_lean_parser_tactic_mexacterror "Lean.Parser.Tactic.mexactError" = {
     let v3926_x_1 = c_l_lean_parser_tactic_mexact_closed_2();
     let v3926_x_2 = nat(1024);
     let v3925_x_1 = s("mexactError");
@@ -11731,7 +11762,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexacterror "Lean.Parser.Tact
     let v3926_x_3 = f_l_lean_name_mkstr4(v3925_x_4.clone(), v3925_x_3.clone(), v3925_x_2.clone(), v3925_x_1.clone());
     ctor(3, [v3926_x_3.clone(), v3926_x_2.clone(), v3926_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexactmacro "Lean.Parser.Tactic.mexactMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexactMacro")] pub c_l_lean_parser_tactic_mexactmacro "Lean.Parser.Tactic.mexactMacro" = {
     let v3930_x_1 = 0u8;
     let v3930_x_2 = s("mexact");
     let v3931_x_1 = ctor(6, [v3930_x_2.clone()], 1).u8(0, v3930_x_1).finish();
@@ -11743,7 +11774,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexactmacro "Lean.Parser.Tact
     let v3931_x_3 = f_l_lean_name_mkstr4(v3928_x_4.clone(), v3928_x_3.clone(), v3928_x_2.clone(), v3928_x_1.clone());
     ctor(3, [v3931_x_3.clone(), v3931_x_2.clone(), v3931_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexfalso "Lean.Parser.Tactic.mexfalso" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexfalso")] pub c_l_lean_parser_tactic_mexfalso "Lean.Parser.Tactic.mexfalso" = {
     let v3933_x_1 = 0u8;
     let v3933_x_2 = c_l_lean_parser_tactic_mexfalso_closed_0();
     let v3934_x_1 = ctor(6, [v3933_x_2.clone()], 1).u8(0, v3933_x_1).finish();
@@ -11756,7 +11787,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexfalso "Lean.Parser.Tactic.
     ctor(3, [v3934_x_3.clone(), v3934_x_2.clone(), v3934_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mexfalso_closed_0 "Lean.Parser.Tactic.mexfalso._closed_0" = { s("mexfalso") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexfalsomacro "Lean.Parser.Tactic.mexfalsoMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexfalsoMacro")] pub c_l_lean_parser_tactic_mexfalsomacro "Lean.Parser.Tactic.mexfalsoMacro" = {
     let v3938_x_1 = 0u8;
     let v3938_x_2 = s("mexfalso");
     let v3939_x_1 = ctor(6, [v3938_x_2.clone()], 1).u8(0, v3938_x_1).finish();
@@ -11768,7 +11799,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexfalsomacro "Lean.Parser.Ta
     let v3939_x_3 = f_l_lean_name_mkstr4(v3936_x_4.clone(), v3936_x_3.clone(), v3936_x_2.clone(), v3936_x_1.clone());
     ctor(3, [v3939_x_3.clone(), v3939_x_2.clone(), v3939_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexists "Lean.Parser.Tactic.mexists" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexists")] pub c_l_lean_parser_tactic_mexists "Lean.Parser.Tactic.mexists" = {
     let v3941_x_1 = 0u8;
     let v3941_x_2 = c_l_lean_parser_tactic_mexists_closed_5();
     let v3941_x_3 = c_l_lean_parser_tactic_mexists_closed_3();
@@ -11794,7 +11825,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mexists_closed_2 "Lean.Parser.Tac
 lean_obj::lean_const! { c_l_lean_parser_tactic_mexists_closed_3 "Lean.Parser.Tactic.mexists._closed_3" = { s(",") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mexists_closed_4 "Lean.Parser.Tactic.mexists._closed_4" = { s(", ") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mexists_closed_5 "Lean.Parser.Tactic.mexists._closed_5" = { let x_1 = c_l_lean_parser_tactic_mexists_closed_4(); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexistserror "Lean.Parser.Tactic.mexistsError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexistsError")] pub c_l_lean_parser_tactic_mexistserror "Lean.Parser.Tactic.mexistsError" = {
     let v3946_x_1 = c_l_lean_parser_tactic_mexists_closed_2();
     let v3946_x_2 = nat(1024);
     let v3945_x_1 = s("mexistsError");
@@ -11804,7 +11835,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexistserror "Lean.Parser.Tac
     let v3946_x_3 = f_l_lean_name_mkstr4(v3945_x_4.clone(), v3945_x_3.clone(), v3945_x_2.clone(), v3945_x_1.clone());
     ctor(3, [v3946_x_3.clone(), v3946_x_2.clone(), v3946_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexistsmacro "Lean.Parser.Tactic.mexistsMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mexistsMacro")] pub c_l_lean_parser_tactic_mexistsmacro "Lean.Parser.Tactic.mexistsMacro" = {
     let v3950_x_1 = 0u8;
     let v3950_x_2 = s("mexists");
     let v3951_x_1 = ctor(6, [v3950_x_2.clone()], 1).u8(0, v3950_x_1).finish();
@@ -11816,7 +11847,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mexistsmacro "Lean.Parser.Tac
     let v3951_x_3 = f_l_lean_name_mkstr4(v3948_x_4.clone(), v3948_x_3.clone(), v3948_x_2.clone(), v3948_x_1.clone());
     ctor(3, [v3951_x_3.clone(), v3951_x_2.clone(), v3951_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mframe "Lean.Parser.Tactic.mframe" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mframe")] pub c_l_lean_parser_tactic_mframe "Lean.Parser.Tactic.mframe" = {
     let v3953_x_1 = 0u8;
     let v3953_x_2 = c_l_lean_parser_tactic_mframe_closed_0();
     let v3954_x_1 = ctor(6, [v3953_x_2.clone()], 1).u8(0, v3953_x_1).finish();
@@ -11829,7 +11860,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mframe "Lean.Parser.Tactic.mf
     ctor(3, [v3954_x_3.clone(), v3954_x_2.clone(), v3954_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mframe_closed_0 "Lean.Parser.Tactic.mframe._closed_0" = { s("mframe") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mframemacro "Lean.Parser.Tactic.mframeMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mframeMacro")] pub c_l_lean_parser_tactic_mframemacro "Lean.Parser.Tactic.mframeMacro" = {
     let v3958_x_1 = 0u8;
     let v3958_x_2 = s("mframe");
     let v3959_x_1 = ctor(6, [v3958_x_2.clone()], 1).u8(0, v3958_x_1).finish();
@@ -11841,7 +11872,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mframemacro "Lean.Parser.Tact
     let v3959_x_3 = f_l_lean_name_mkstr4(v3956_x_4.clone(), v3956_x_3.clone(), v3956_x_2.clone(), v3956_x_1.clone());
     ctor(3, [v3959_x_3.clone(), v3959_x_2.clone(), v3959_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mhave "Lean.Parser.Tactic.mhave" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mhave")] pub c_l_lean_parser_tactic_mhave "Lean.Parser.Tactic.mhave" = {
     let v3964_x_1 = c_l_lean_parser_tactic_mexact_closed_6();
     let v3963_x_1 = c_l_lean_parser_tactic_mhave_closed_12();
     let v3961_x_1 = c_l_lean_parser_tactic_mhave_closed_9();
@@ -11880,7 +11911,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mhave_closed_9 "Lean.Parser.Tacti
     let x_2 = c_l_lean_parser_tactic_mhave_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mhaveerror "Lean.Parser.Tactic.mhaveError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mhaveError")] pub c_l_lean_parser_tactic_mhaveerror "Lean.Parser.Tactic.mhaveError" = {
     let v3973_x_1 = c_l_lean_parser_tactic_mhave_closed_2();
     let v3973_x_2 = nat(1024);
     let v3972_x_1 = s("mhaveError");
@@ -11890,7 +11921,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mhaveerror "Lean.Parser.Tacti
     let v3973_x_3 = f_l_lean_name_mkstr4(v3972_x_4.clone(), v3972_x_3.clone(), v3972_x_2.clone(), v3972_x_1.clone());
     ctor(3, [v3973_x_3.clone(), v3973_x_2.clone(), v3973_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mhavemacro "Lean.Parser.Tactic.mhaveMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mhaveMacro")] pub c_l_lean_parser_tactic_mhavemacro "Lean.Parser.Tactic.mhaveMacro" = {
     let v3977_x_1 = 0u8;
     let v3977_x_2 = s("mhave");
     let v3978_x_1 = ctor(6, [v3977_x_2.clone()], 1).u8(0, v3977_x_1).finish();
@@ -11902,7 +11933,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mhavemacro "Lean.Parser.Tacti
     let v3978_x_3 = f_l_lean_name_mkstr4(v3975_x_4.clone(), v3975_x_3.clone(), v3975_x_2.clone(), v3975_x_1.clone());
     ctor(3, [v3978_x_3.clone(), v3978_x_2.clone(), v3978_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintro "Lean.Parser.Tactic.mintro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mintro")] pub c_l_lean_parser_tactic_mintro "Lean.Parser.Tactic.mintro" = {
     let v3980_x_1 = c_l_lean_parser_tactic_mintropat_quot_closed_5();
     let v3980_x_2 = c_l_lean_parser_tactic_mrenamei_closed_9();
     let v3980_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -11926,7 +11957,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mintro_closed_2 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_mintro_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintroerror "Lean.Parser.Tactic.mintroError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mintroError")] pub c_l_lean_parser_tactic_mintroerror "Lean.Parser.Tactic.mintroError" = {
     let v3986_x_1 = c_l_lean_parser_tactic_mintro_closed_2();
     let v3986_x_2 = nat(1024);
     let v3985_x_1 = s("mintroError");
@@ -11936,7 +11967,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintroerror "Lean.Parser.Tact
     let v3986_x_3 = f_l_lean_name_mkstr4(v3985_x_4.clone(), v3985_x_3.clone(), v3985_x_2.clone(), v3985_x_1.clone());
     ctor(3, [v3986_x_3.clone(), v3986_x_2.clone(), v3986_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintromacro "Lean.Parser.Tactic.mintroMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mintroMacro")] pub c_l_lean_parser_tactic_mintromacro "Lean.Parser.Tactic.mintroMacro" = {
     let v3990_x_1 = 0u8;
     let v3990_x_2 = s("mintro");
     let v3991_x_1 = ctor(6, [v3990_x_2.clone()], 1).u8(0, v3990_x_1).finish();
@@ -11948,7 +11979,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintromacro "Lean.Parser.Tact
     let v3991_x_3 = f_l_lean_name_mkstr4(v3988_x_4.clone(), v3988_x_3.clone(), v3988_x_2.clone(), v3988_x_1.clone());
     ctor(3, [v3991_x_3.clone(), v3991_x_2.clone(), v3991_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintropat "Lean.Parser.Tactic.mintroPat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mintroPat_")] pub c_l_lean_parser_tactic_mintropat "Lean.Parser.Tactic.mintroPat_" = {
     let v3994_x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_8();
     let v3994_x_2 = nat(1022);
     let v3993_x_1 = s("mintroPat_");
@@ -11958,7 +11989,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintropat "Lean.Parser.Tactic
     let v3994_x_3 = f_l_lean_name_mkstr4(v3993_x_4.clone(), v3993_x_3.clone(), v3993_x_2.clone(), v3993_x_1.clone());
     ctor(3, [v3994_x_3.clone(), v3994_x_2.clone(), v3994_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintropat_quot "Lean.Parser.Tactic.mintroPat.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mintroPat.quot")] pub c_l_lean_parser_tactic_mintropat_quot "Lean.Parser.Tactic.mintroPat.quot" = {
     let v3999_x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_9();
     let v3999_x_2 = c_l_lean_parser_tactic_mintropat_quot_closed_5();
     let v3999_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -11983,7 +12014,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mintropat_quot_closed_5 "Lean.Par
     let x_2 = f_l_lean_name_mkstr1(v3998_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintropat_u2200 "Lean.Parser.Tactic.«mintroPat∀_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mintroPat∀_")] pub c_l_lean_parser_tactic_mintropat_u2200 "Lean.Parser.Tactic.«mintroPat∀_»" = {
     let v4006_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v4006_x_2 = c_l_lean_parser_tactic_mintropat_u2200_00_closed_3();
     let v4006_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -11997,7 +12028,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mintropat_u2200 "Lean.Parser.
     ctor(3, [v4007_x_3.clone(), v4007_x_2.clone(), v4007_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mintropat_u2200_00_closed_3 "Lean.Parser.Tactic.«mintroPat∀_»._closed_3" = { let x_1 = s("∀"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleave "Lean.Parser.Tactic.mleave" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mleave")] pub c_l_lean_parser_tactic_mleave "Lean.Parser.Tactic.mleave" = {
     let v4009_x_1 = 0u8;
     let v4009_x_2 = c_l_lean_parser_tactic_mleave_closed_0();
     let v4010_x_1 = ctor(6, [v4009_x_2.clone()], 1).u8(0, v4009_x_1).finish();
@@ -12010,7 +12041,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleave "Lean.Parser.Tactic.ml
     ctor(3, [v4010_x_3.clone(), v4010_x_2.clone(), v4010_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mleave_closed_0 "Lean.Parser.Tactic.mleave._closed_0" = { s("mleave") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleavemacro "Lean.Parser.Tactic.mleaveMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mleaveMacro")] pub c_l_lean_parser_tactic_mleavemacro "Lean.Parser.Tactic.mleaveMacro" = {
     let v4014_x_1 = 0u8;
     let v4014_x_2 = s("mleave");
     let v4015_x_1 = ctor(6, [v4014_x_2.clone()], 1).u8(0, v4014_x_1).finish();
@@ -12022,7 +12053,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleavemacro "Lean.Parser.Tact
     let v4015_x_3 = f_l_lean_name_mkstr4(v4012_x_4.clone(), v4012_x_3.clone(), v4012_x_2.clone(), v4012_x_1.clone());
     ctor(3, [v4015_x_3.clone(), v4015_x_2.clone(), v4015_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleft "Lean.Parser.Tactic.mleft" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mleft")] pub c_l_lean_parser_tactic_mleft "Lean.Parser.Tactic.mleft" = {
     let v4017_x_1 = 0u8;
     let v4017_x_2 = c_l_lean_parser_tactic_mleft_closed_0();
     let v4018_x_1 = ctor(6, [v4017_x_2.clone()], 1).u8(0, v4017_x_1).finish();
@@ -12035,7 +12066,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleft "Lean.Parser.Tactic.mle
     ctor(3, [v4018_x_3.clone(), v4018_x_2.clone(), v4018_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mleft_closed_0 "Lean.Parser.Tactic.mleft._closed_0" = { s("mleft") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleftmacro "Lean.Parser.Tactic.mleftMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mleftMacro")] pub c_l_lean_parser_tactic_mleftmacro "Lean.Parser.Tactic.mleftMacro" = {
     let v4022_x_1 = 0u8;
     let v4022_x_2 = s("mleft");
     let v4023_x_1 = ctor(6, [v4022_x_2.clone()], 1).u8(0, v4022_x_1).finish();
@@ -12047,7 +12078,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mleftmacro "Lean.Parser.Tacti
     let v4023_x_3 = f_l_lean_name_mkstr4(v4020_x_4.clone(), v4020_x_3.clone(), v4020_x_2.clone(), v4020_x_1.clone());
     ctor(3, [v4023_x_3.clone(), v4023_x_2.clone(), v4023_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpure "Lean.Parser.Tactic.mpure" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mpure")] pub c_l_lean_parser_tactic_mpure "Lean.Parser.Tactic.mpure" = {
     let v4026_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
     let v4025_x_1 = c_l_lean_parser_tactic_mclear_closed_7();
     let v4025_x_2 = c_l_lean_parser_tactic_mpure_closed_2();
@@ -12069,7 +12100,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mpure_closed_2 "Lean.Parser.Tacti
     let x_2 = c_l_lean_parser_tactic_mpure_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpureerror "Lean.Parser.Tactic.mpureError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mpureError")] pub c_l_lean_parser_tactic_mpureerror "Lean.Parser.Tactic.mpureError" = {
     let v4030_x_1 = c_l_lean_parser_tactic_mpure_closed_2();
     let v4030_x_2 = nat(1024);
     let v4029_x_1 = s("mpureError");
@@ -12079,7 +12110,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpureerror "Lean.Parser.Tacti
     let v4030_x_3 = f_l_lean_name_mkstr4(v4029_x_4.clone(), v4029_x_3.clone(), v4029_x_2.clone(), v4029_x_1.clone());
     ctor(3, [v4030_x_3.clone(), v4030_x_2.clone(), v4030_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpureintro "Lean.Parser.Tactic.mpureIntro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mpureIntro")] pub c_l_lean_parser_tactic_mpureintro "Lean.Parser.Tactic.mpureIntro" = {
     let v4034_x_1 = 0u8;
     let v4034_x_2 = s("mpure_intro");
     let v4035_x_1 = ctor(6, [v4034_x_2.clone()], 1).u8(0, v4034_x_1).finish();
@@ -12091,7 +12122,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpureintro "Lean.Parser.Tacti
     let v4035_x_3 = f_l_lean_name_mkstr4(v4032_x_4.clone(), v4032_x_3.clone(), v4032_x_2.clone(), v4032_x_1.clone());
     ctor(3, [v4035_x_3.clone(), v4035_x_2.clone(), v4035_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpureintromacro "Lean.Parser.Tactic.mpureIntroMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mpureIntroMacro")] pub c_l_lean_parser_tactic_mpureintromacro "Lean.Parser.Tactic.mpureIntroMacro" = {
     let v4039_x_1 = 0u8;
     let v4039_x_2 = s("mpure_intro");
     let v4040_x_1 = ctor(6, [v4039_x_2.clone()], 1).u8(0, v4039_x_1).finish();
@@ -12103,7 +12134,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpureintromacro "Lean.Parser.
     let v4040_x_3 = f_l_lean_name_mkstr4(v4037_x_4.clone(), v4037_x_3.clone(), v4037_x_2.clone(), v4037_x_1.clone());
     ctor(3, [v4040_x_3.clone(), v4040_x_2.clone(), v4040_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpuremacro "Lean.Parser.Tactic.mpureMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mpureMacro")] pub c_l_lean_parser_tactic_mpuremacro "Lean.Parser.Tactic.mpureMacro" = {
     let v4044_x_1 = 0u8;
     let v4044_x_2 = s("mpure");
     let v4045_x_1 = ctor(6, [v4044_x_2.clone()], 1).u8(0, v4044_x_1).finish();
@@ -12115,7 +12146,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mpuremacro "Lean.Parser.Tacti
     let v4045_x_3 = f_l_lean_name_mkstr4(v4042_x_4.clone(), v4042_x_3.clone(), v4042_x_2.clone(), v4042_x_1.clone());
     ctor(3, [v4045_x_3.clone(), v4045_x_2.clone(), v4045_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefine "Lean.Parser.Tactic.mrefine" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefine")] pub c_l_lean_parser_tactic_mrefine "Lean.Parser.Tactic.mrefine" = {
     let v4047_x_1 = c_l_lean_parser_tactic_mrefinepat_quot_closed_5();
     let v4047_x_2 = c_l_lean_parser_tactic_mrefine_closed_2();
     let v4047_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -12134,7 +12165,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mrefine_closed_2 "Lean.Parser.Tac
     let x_2 = c_l_lean_parser_tactic_mrefine_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefineerror "Lean.Parser.Tactic.mrefineError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefineError")] pub c_l_lean_parser_tactic_mrefineerror "Lean.Parser.Tactic.mrefineError" = {
     let v4051_x_1 = c_l_lean_parser_tactic_mrefine_closed_2();
     let v4051_x_2 = nat(1024);
     let v4050_x_1 = s("mrefineError");
@@ -12144,7 +12175,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefineerror "Lean.Parser.Tac
     let v4051_x_3 = f_l_lean_name_mkstr4(v4050_x_4.clone(), v4050_x_3.clone(), v4050_x_2.clone(), v4050_x_1.clone());
     ctor(3, [v4051_x_3.clone(), v4051_x_2.clone(), v4051_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinemacro "Lean.Parser.Tactic.mrefineMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefineMacro")] pub c_l_lean_parser_tactic_mrefinemacro "Lean.Parser.Tactic.mrefineMacro" = {
     let v4055_x_1 = 0u8;
     let v4055_x_2 = s("mrefine");
     let v4056_x_1 = ctor(6, [v4055_x_2.clone()], 1).u8(0, v4055_x_1).finish();
@@ -12156,7 +12187,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinemacro "Lean.Parser.Tac
     let v4056_x_3 = f_l_lean_name_mkstr4(v4053_x_4.clone(), v4053_x_3.clone(), v4053_x_2.clone(), v4053_x_1.clone());
     ctor(3, [v4056_x_3.clone(), v4056_x_2.clone(), v4056_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat "Lean.Parser.Tactic.mrefinePat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat_")] pub c_l_lean_parser_tactic_mrefinepat "Lean.Parser.Tactic.mrefinePat_" = {
     let v4059_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v4059_x_2 = nat(1022);
     let v4058_x_1 = s("mrefinePat_");
@@ -12166,7 +12197,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat "Lean.Parser.Tacti
     let v4059_x_3 = f_l_lean_name_mkstr4(v4058_x_4.clone(), v4058_x_3.clone(), v4058_x_2.clone(), v4058_x_1.clone());
     ctor(3, [v4059_x_3.clone(), v4059_x_2.clone(), v4059_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_quot "Lean.Parser.Tactic.mrefinePat.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat.quot")] pub c_l_lean_parser_tactic_mrefinepat_quot "Lean.Parser.Tactic.mrefinePat.quot" = {
     let v4064_x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_9();
     let v4064_x_2 = c_l_lean_parser_tactic_mrefinepat_quot_closed_5();
     let v4064_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -12191,7 +12222,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mrefinepat_quot_closed_5 "Lean.Pa
     let x_2 = f_l_lean_name_mkstr1(v4063_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_u25a1 "Lean.Parser.Tactic.«mrefinePat□_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat□_")] pub c_l_lean_parser_tactic_mrefinepat_u25a1 "Lean.Parser.Tactic.«mrefinePat□_»" = {
     let v4070_x_1 = c_l_lean_parser_tactic_mcasespat_u25a1_00_closed_4();
     let v4070_x_2 = nat(1022);
     let v4069_x_1 = s("mrefinePat□_");
@@ -12201,7 +12232,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_u25a1 "Lean.Parser
     let v4070_x_3 = f_l_lean_name_mkstr4(v4069_x_4.clone(), v4069_x_3.clone(), v4069_x_2.clone(), v4069_x_1.clone());
     ctor(3, [v4070_x_3.clone(), v4070_x_2.clone(), v4070_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_x23 "Lean.Parser.Tactic.«mrefinePat#_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat#_")] pub c_l_lean_parser_tactic_mrefinepat_x23 "Lean.Parser.Tactic.«mrefinePat#_»" = {
     let v4073_x_1 = c_l_lean_parser_tactic_mcasespat_x23_00_closed_4();
     let v4073_x_2 = nat(1022);
     let v4072_x_1 = s("mrefinePat#_");
@@ -12211,7 +12242,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_x23 "Lean.Parser.T
     let v4073_x_3 = f_l_lean_name_mkstr4(v4072_x_4.clone(), v4072_x_3.clone(), v4072_x_2.clone(), v4072_x_1.clone());
     ctor(3, [v4073_x_3.clone(), v4073_x_2.clone(), v4073_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_x25 "Lean.Parser.Tactic.«mrefinePat%_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat%_")] pub c_l_lean_parser_tactic_mrefinepat_x25 "Lean.Parser.Tactic.«mrefinePat%_»" = {
     let v4076_x_1 = c_l_lean_parser_tactic_mexact_closed_6();
     let v4076_x_2 = c_l_lean_parser_tactic_mcasespat_x25_00_closed_3();
     let v4076_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -12224,7 +12255,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_x25 "Lean.Parser.T
     let v4077_x_3 = f_l_lean_name_mkstr4(v4075_x_4.clone(), v4075_x_3.clone(), v4075_x_2.clone(), v4075_x_1.clone());
     ctor(3, [v4077_x_3.clone(), v4077_x_2.clone(), v4077_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_x3f "Lean.Parser.Tactic.mrefinePat?_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat?_")] pub c_l_lean_parser_tactic_mrefinepat_x3f "Lean.Parser.Tactic.mrefinePat?_" = {
     let v4082_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v4081_x_1 = s("?");
     let v4082_x_2 = ctor(5, [v4081_x_1.clone()], 0).finish();
@@ -12238,7 +12269,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepat_x3f "Lean.Parser.T
     let v4083_x_3 = f_l_lean_name_mkstr4(v4079_x_4.clone(), v4079_x_3.clone(), v4079_x_2.clone(), v4079_x_1.clone());
     ctor(3, [v4083_x_3.clone(), v4083_x_2.clone(), v4083_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepats "Lean.Parser.Tactic.mrefinePats" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePats")] pub c_l_lean_parser_tactic_mrefinepats "Lean.Parser.Tactic.mrefinePats" = {
     let v4085_x_1 = 0u8;
     let v4085_x_2 = c_l_lean_parser_tactic_mexists_closed_5();
     let v4085_x_3 = c_l_lean_parser_tactic_mexists_closed_4();
@@ -12253,7 +12284,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrefinepats "Lean.Parser.Tact
     ctor(9, [v4086_x_3.clone(), v4086_x_2.clone(), v4086_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mrefinepats_closed_0 "Lean.Parser.Tactic.mrefinePats._closed_0" = { s("mrefinePats") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrenamei "Lean.Parser.Tactic.mrenameI" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrenameI")] pub c_l_lean_parser_tactic_mrenamei "Lean.Parser.Tactic.mrenameI" = {
     let v4089_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v4089_x_2 = c_l_lean_parser_tactic_mrenamei_closed_9();
     let v4089_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -12281,7 +12312,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mrenamei_closed_9 "Lean.Parser.Ta
     let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrenameierror "Lean.Parser.Tactic.mrenameIError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrenameIError")] pub c_l_lean_parser_tactic_mrenameierror "Lean.Parser.Tactic.mrenameIError" = {
     let v4100_x_1 = c_l_lean_parser_tactic_mrenamei_closed_3();
     let v4100_x_2 = nat(1024);
     let v4099_x_1 = s("mrenameIError");
@@ -12291,7 +12322,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrenameierror "Lean.Parser.Ta
     let v4100_x_3 = f_l_lean_name_mkstr4(v4099_x_4.clone(), v4099_x_3.clone(), v4099_x_2.clone(), v4099_x_1.clone());
     ctor(3, [v4100_x_3.clone(), v4100_x_2.clone(), v4100_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrenameimacro "Lean.Parser.Tactic.mrenameIMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrenameIMacro")] pub c_l_lean_parser_tactic_mrenameimacro "Lean.Parser.Tactic.mrenameIMacro" = {
     let v4104_x_1 = 0u8;
     let v4104_x_2 = s("mrename_i");
     let v4105_x_1 = ctor(6, [v4104_x_2.clone()], 1).u8(0, v4104_x_1).finish();
@@ -12303,7 +12334,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrenameimacro "Lean.Parser.Ta
     let v4105_x_3 = f_l_lean_name_mkstr4(v4102_x_4.clone(), v4102_x_3.clone(), v4102_x_2.clone(), v4102_x_1.clone());
     ctor(3, [v4105_x_3.clone(), v4105_x_2.clone(), v4105_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreplace "Lean.Parser.Tactic.mreplace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mreplace")] pub c_l_lean_parser_tactic_mreplace "Lean.Parser.Tactic.mreplace" = {
     let v4110_x_1 = c_l_lean_parser_tactic_mexact_closed_6();
     let v4109_x_1 = c_l_lean_parser_tactic_mhave_closed_12();
     let v4108_x_1 = c_l_lean_parser_tactic_mhave_closed_9();
@@ -12331,7 +12362,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mreplace_closed_2 "Lean.Parser.Ta
     let x_2 = c_l_lean_parser_tactic_mreplace_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreplaceerror "Lean.Parser.Tactic.mreplaceError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mreplaceError")] pub c_l_lean_parser_tactic_mreplaceerror "Lean.Parser.Tactic.mreplaceError" = {
     let v4114_x_1 = c_l_lean_parser_tactic_mreplace_closed_2();
     let v4114_x_2 = nat(1024);
     let v4113_x_1 = s("mreplaceError");
@@ -12341,7 +12372,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreplaceerror "Lean.Parser.Ta
     let v4114_x_3 = f_l_lean_name_mkstr4(v4113_x_4.clone(), v4113_x_3.clone(), v4113_x_2.clone(), v4113_x_1.clone());
     ctor(3, [v4114_x_3.clone(), v4114_x_2.clone(), v4114_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreplacemacro "Lean.Parser.Tactic.mreplaceMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mreplaceMacro")] pub c_l_lean_parser_tactic_mreplacemacro "Lean.Parser.Tactic.mreplaceMacro" = {
     let v4118_x_1 = 0u8;
     let v4118_x_2 = s("mreplace");
     let v4119_x_1 = ctor(6, [v4118_x_2.clone()], 1).u8(0, v4118_x_1).finish();
@@ -12353,7 +12384,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreplacemacro "Lean.Parser.Ta
     let v4119_x_3 = f_l_lean_name_mkstr4(v4116_x_4.clone(), v4116_x_3.clone(), v4116_x_2.clone(), v4116_x_1.clone());
     ctor(3, [v4119_x_3.clone(), v4119_x_2.clone(), v4119_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevert "Lean.Parser.Tactic.mrevert" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrevert")] pub c_l_lean_parser_tactic_mrevert "Lean.Parser.Tactic.mrevert" = {
     let v4121_x_1 = c_l_lean_parser_tactic_mrevertpat_quot_closed_5();
     let v4121_x_2 = c_l_lean_parser_tactic_mrenamei_closed_9();
     let v4121_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -12377,7 +12408,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mrevert_closed_2 "Lean.Parser.Tac
     let x_2 = c_l_lean_parser_tactic_mrevert_closed_0();
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreverterror "Lean.Parser.Tactic.mrevertError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrevertError")] pub c_l_lean_parser_tactic_mreverterror "Lean.Parser.Tactic.mrevertError" = {
     let v4127_x_1 = c_l_lean_parser_tactic_mrevert_closed_2();
     let v4127_x_2 = nat(1024);
     let v4126_x_1 = s("mrevertError");
@@ -12387,7 +12418,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mreverterror "Lean.Parser.Tac
     let v4127_x_3 = f_l_lean_name_mkstr4(v4126_x_4.clone(), v4126_x_3.clone(), v4126_x_2.clone(), v4126_x_1.clone());
     ctor(3, [v4127_x_3.clone(), v4127_x_2.clone(), v4127_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertmacro "Lean.Parser.Tactic.mrevertMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrevertMacro")] pub c_l_lean_parser_tactic_mrevertmacro "Lean.Parser.Tactic.mrevertMacro" = {
     let v4131_x_1 = 0u8;
     let v4131_x_2 = s("mrevert");
     let v4132_x_1 = ctor(6, [v4131_x_2.clone()], 1).u8(0, v4131_x_1).finish();
@@ -12399,7 +12430,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertmacro "Lean.Parser.Tac
     let v4132_x_3 = f_l_lean_name_mkstr4(v4129_x_4.clone(), v4129_x_3.clone(), v4129_x_2.clone(), v4129_x_1.clone());
     ctor(3, [v4132_x_3.clone(), v4132_x_2.clone(), v4132_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertpat "Lean.Parser.Tactic.mrevertPat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrevertPat_")] pub c_l_lean_parser_tactic_mrevertpat "Lean.Parser.Tactic.mrevertPat_" = {
     let v4135_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
     let v4135_x_2 = nat(1022);
     let v4134_x_1 = s("mrevertPat_");
@@ -12409,7 +12440,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertpat "Lean.Parser.Tacti
     let v4135_x_3 = f_l_lean_name_mkstr4(v4134_x_4.clone(), v4134_x_3.clone(), v4134_x_2.clone(), v4134_x_1.clone());
     ctor(3, [v4135_x_3.clone(), v4135_x_2.clone(), v4135_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertpat_quot "Lean.Parser.Tactic.mrevertPat.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrevertPat.quot")] pub c_l_lean_parser_tactic_mrevertpat_quot "Lean.Parser.Tactic.mrevertPat.quot" = {
     let v4140_x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_9();
     let v4140_x_2 = c_l_lean_parser_tactic_mrevertpat_quot_closed_5();
     let v4140_x_3 = c_l_lean_parser_tactic_mclear_closed_3();
@@ -12434,7 +12465,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mrevertpat_quot_closed_5 "Lean.Pa
     let x_2 = f_l_lean_name_mkstr1(v4139_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertpat_u2200 "Lean.Parser.Tactic.«mrevertPat∀_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrevertPat∀_")] pub c_l_lean_parser_tactic_mrevertpat_u2200 "Lean.Parser.Tactic.«mrevertPat∀_»" = {
     let v4147_x_1 = s("num");
     let v4148_x_1 = f_l_lean_name_mkstr1(v4147_x_1.clone());
     let v4149_x_1 = ctor(0, [v4148_x_1.clone()], 0).finish();
@@ -12451,7 +12482,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrevertpat_u2200 "Lean.Parser
     let v4151_x_3 = f_l_lean_name_mkstr4(v4145_x_4.clone(), v4145_x_3.clone(), v4145_x_2.clone(), v4145_x_1.clone());
     ctor(3, [v4151_x_3.clone(), v4151_x_2.clone(), v4151_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mright "Lean.Parser.Tactic.mright" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mright")] pub c_l_lean_parser_tactic_mright "Lean.Parser.Tactic.mright" = {
     let v4153_x_1 = 0u8;
     let v4153_x_2 = c_l_lean_parser_tactic_mright_closed_0();
     let v4154_x_1 = ctor(6, [v4153_x_2.clone()], 1).u8(0, v4153_x_1).finish();
@@ -12464,7 +12495,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mright "Lean.Parser.Tactic.mr
     ctor(3, [v4154_x_3.clone(), v4154_x_2.clone(), v4154_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mright_closed_0 "Lean.Parser.Tactic.mright._closed_0" = { s("mright") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrightmacro "Lean.Parser.Tactic.mrightMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrightMacro")] pub c_l_lean_parser_tactic_mrightmacro "Lean.Parser.Tactic.mrightMacro" = {
     let v4158_x_1 = 0u8;
     let v4158_x_2 = s("mright");
     let v4159_x_1 = ctor(6, [v4158_x_2.clone()], 1).u8(0, v4158_x_1).finish();
@@ -12476,7 +12507,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mrightmacro "Lean.Parser.Tact
     let v4159_x_3 = f_l_lean_name_mkstr4(v4156_x_4.clone(), v4156_x_3.clone(), v4156_x_2.clone(), v4156_x_1.clone());
     ctor(3, [v4159_x_3.clone(), v4159_x_2.clone(), v4159_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspec "Lean.Parser.Tactic.mspec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspec")] pub c_l_lean_parser_tactic_mspec "Lean.Parser.Tactic.mspec" = {
     let v4162_x_1 = c_l_lean_parser_tactic_mspecnobind_closed_5();
     let v4161_x_1 = 0u8;
     let v4161_x_2 = c_l_lean_parser_tactic_mspec_closed_0();
@@ -12492,7 +12523,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspec "Lean.Parser.Tactic.msp
     ctor(3, [v4163_x_3.clone(), v4163_x_2.clone(), v4163_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mspec_closed_0 "Lean.Parser.Tactic.mspec._closed_0" = { s("mspec") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecialize "Lean.Parser.Tactic.mspecialize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecialize")] pub c_l_lean_parser_tactic_mspecialize "Lean.Parser.Tactic.mspecialize" = {
     let v4170_x_1 = c_l_lean_parser_tactic_mspecialize_closed_8();
     let v4166_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
     let v4166_x_2 = c_l_lean_parser_tactic_mspecialize_closed_2();
@@ -12525,7 +12556,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mspecialize_closed_8 "Lean.Parser
     let x_2 = c_l_lean_parser_tactic_mspecialize_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializeerror "Lean.Parser.Tactic.mspecializeError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecializeError")] pub c_l_lean_parser_tactic_mspecializeerror "Lean.Parser.Tactic.mspecializeError" = {
     let v4173_x_1 = c_l_lean_parser_tactic_mspecialize_closed_2();
     let v4173_x_2 = nat(1024);
     let v4172_x_1 = s("mspecializeError");
@@ -12535,7 +12566,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializeerror "Lean.Parser
     let v4173_x_3 = f_l_lean_name_mkstr4(v4172_x_4.clone(), v4172_x_3.clone(), v4172_x_2.clone(), v4172_x_1.clone());
     ctor(3, [v4173_x_3.clone(), v4173_x_2.clone(), v4173_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializemacro "Lean.Parser.Tactic.mspecializeMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecializeMacro")] pub c_l_lean_parser_tactic_mspecializemacro "Lean.Parser.Tactic.mspecializeMacro" = {
     let v4177_x_1 = 0u8;
     let v4177_x_2 = s("mspecialize");
     let v4178_x_1 = ctor(6, [v4177_x_2.clone()], 1).u8(0, v4177_x_1).finish();
@@ -12547,7 +12578,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializemacro "Lean.Parser
     let v4178_x_3 = f_l_lean_name_mkstr4(v4175_x_4.clone(), v4175_x_3.clone(), v4175_x_2.clone(), v4175_x_1.clone());
     ctor(3, [v4178_x_3.clone(), v4178_x_2.clone(), v4178_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializepure "Lean.Parser.Tactic.mspecializePure" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecializePure")] pub c_l_lean_parser_tactic_mspecializepure "Lean.Parser.Tactic.mspecializePure" = {
     let v4185_x_1 = c_l_lean_parser_tactic_mclear_closed_11();
     let v4184_x_1 = c_l_lean_parser_tactic_mdup_closed_5();
     let v4183_x_1 = c_l_lean_parser_tactic_mspecialize_closed_8();
@@ -12574,7 +12605,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mspecializepure_closed_3 "Lean.Pa
     let x_2 = s("mspecialize_pure");
     ctor(6, [x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializepureerror "Lean.Parser.Tactic.mspecializePureError" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecializePureError")] pub c_l_lean_parser_tactic_mspecializepureerror "Lean.Parser.Tactic.mspecializePureError" = {
     let v4189_x_1 = c_l_lean_parser_tactic_mspecializepure_closed_3();
     let v4189_x_2 = nat(1024);
     let v4188_x_1 = s("mspecializePureError");
@@ -12584,7 +12615,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializepureerror "Lean.Pa
     let v4189_x_3 = f_l_lean_name_mkstr4(v4188_x_4.clone(), v4188_x_3.clone(), v4188_x_2.clone(), v4188_x_1.clone());
     ctor(3, [v4189_x_3.clone(), v4189_x_2.clone(), v4189_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializepuremacro "Lean.Parser.Tactic.mspecializePureMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecializePureMacro")] pub c_l_lean_parser_tactic_mspecializepuremacro "Lean.Parser.Tactic.mspecializePureMacro" = {
     let v4193_x_1 = 0u8;
     let v4193_x_2 = s("mspecialize_pure");
     let v4194_x_1 = ctor(6, [v4193_x_2.clone()], 1).u8(0, v4193_x_1).finish();
@@ -12596,7 +12627,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecializepuremacro "Lean.Pa
     let v4194_x_3 = f_l_lean_name_mkstr4(v4191_x_4.clone(), v4191_x_3.clone(), v4191_x_2.clone(), v4191_x_1.clone());
     ctor(3, [v4194_x_3.clone(), v4194_x_2.clone(), v4194_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecmacro "Lean.Parser.Tactic.mspecMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecMacro")] pub c_l_lean_parser_tactic_mspecmacro "Lean.Parser.Tactic.mspecMacro" = {
     let v4198_x_1 = 0u8;
     let v4198_x_2 = s("mspec");
     let v4199_x_1 = ctor(6, [v4198_x_2.clone()], 1).u8(0, v4198_x_1).finish();
@@ -12608,7 +12639,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecmacro "Lean.Parser.Tacti
     let v4199_x_3 = f_l_lean_name_mkstr4(v4196_x_4.clone(), v4196_x_3.clone(), v4196_x_2.clone(), v4196_x_1.clone());
     ctor(3, [v4199_x_3.clone(), v4199_x_2.clone(), v4199_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecnobind "Lean.Parser.Tactic.mspecNoBind" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecNoBind")] pub c_l_lean_parser_tactic_mspecnobind "Lean.Parser.Tactic.mspecNoBind" = {
     let v4205_x_1 = c_l_lean_parser_tactic_mspecnobind_closed_5();
     let v4203_x_1 = 0u8;
     let v4203_x_2 = s("mspec_no_bind");
@@ -12631,7 +12662,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mspecnobind_closed_5 "Lean.Parser
     let x_2 = c_l_lean_parser_tactic_mhave_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecnosimp "Lean.Parser.Tactic.mspecNoSimp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mspecNoSimp")] pub c_l_lean_parser_tactic_mspecnosimp "Lean.Parser.Tactic.mspecNoSimp" = {
     let v4211_x_1 = c_l_lean_parser_tactic_mspecnobind_closed_5();
     let v4210_x_1 = 0u8;
     let v4210_x_2 = s("mspec_no_simp");
@@ -12646,7 +12677,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mspecnosimp "Lean.Parser.Tact
     let v4212_x_3 = f_l_lean_name_mkstr4(v4208_x_4.clone(), v4208_x_3.clone(), v4208_x_2.clone(), v4208_x_1.clone());
     ctor(3, [v4212_x_3.clone(), v4212_x_2.clone(), v4212_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstart "Lean.Parser.Tactic.mstart" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mstart")] pub c_l_lean_parser_tactic_mstart "Lean.Parser.Tactic.mstart" = {
     let v4214_x_1 = 0u8;
     let v4214_x_2 = c_l_lean_parser_tactic_mstart_closed_0();
     let v4215_x_1 = ctor(6, [v4214_x_2.clone()], 1).u8(0, v4214_x_1).finish();
@@ -12659,7 +12690,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstart "Lean.Parser.Tactic.ms
     ctor(3, [v4215_x_3.clone(), v4215_x_2.clone(), v4215_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mstart_closed_0 "Lean.Parser.Tactic.mstart._closed_0" = { s("mstart") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstartmacro "Lean.Parser.Tactic.mstartMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mstartMacro")] pub c_l_lean_parser_tactic_mstartmacro "Lean.Parser.Tactic.mstartMacro" = {
     let v4219_x_1 = 0u8;
     let v4219_x_2 = s("mstart");
     let v4220_x_1 = ctor(6, [v4219_x_2.clone()], 1).u8(0, v4219_x_1).finish();
@@ -12671,7 +12702,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstartmacro "Lean.Parser.Tact
     let v4220_x_3 = f_l_lean_name_mkstr4(v4217_x_4.clone(), v4217_x_3.clone(), v4217_x_2.clone(), v4217_x_1.clone());
     ctor(3, [v4220_x_3.clone(), v4220_x_2.clone(), v4220_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstop "Lean.Parser.Tactic.mstop" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mstop")] pub c_l_lean_parser_tactic_mstop "Lean.Parser.Tactic.mstop" = {
     let v4222_x_1 = 0u8;
     let v4222_x_2 = c_l_lean_parser_tactic_mstop_closed_0();
     let v4223_x_1 = ctor(6, [v4222_x_2.clone()], 1).u8(0, v4222_x_1).finish();
@@ -12684,7 +12715,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstop "Lean.Parser.Tactic.mst
     ctor(3, [v4223_x_3.clone(), v4223_x_2.clone(), v4223_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mstop_closed_0 "Lean.Parser.Tactic.mstop._closed_0" = { s("mstop") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstopmacro "Lean.Parser.Tactic.mstopMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mstopMacro")] pub c_l_lean_parser_tactic_mstopmacro "Lean.Parser.Tactic.mstopMacro" = {
     let v4227_x_1 = 0u8;
     let v4227_x_2 = s("mstop");
     let v4228_x_1 = ctor(6, [v4227_x_2.clone()], 1).u8(0, v4227_x_1).finish();
@@ -12696,7 +12727,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mstopmacro "Lean.Parser.Tacti
     let v4228_x_3 = f_l_lean_name_mkstr4(v4225_x_4.clone(), v4225_x_3.clone(), v4225_x_2.clone(), v4225_x_1.clone());
     ctor(3, [v4228_x_3.clone(), v4228_x_2.clone(), v4228_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mvcgen "Lean.Parser.Tactic.mvcgen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mvcgen")] pub c_l_lean_parser_tactic_mvcgen "Lean.Parser.Tactic.mvcgen" = {
     let v4242_x_1 = c_l_lean_parser_tactic_vcalts();
     let v4242_x_2 = c_l_lean_parser_tactic_mhave_closed_5();
     let v4243_x_1 = ctor(1, [v4242_x_2.clone(), v4242_x_1.clone()], 0).finish();
@@ -12752,7 +12783,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_mvcgen_closed_18 "Lean.Parser.Tac
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_mvcgen_closed_9 "Lean.Parser.Tactic.mvcgen._closed_9" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mvcgenhint "Lean.Parser.Tactic.mvcgenHint" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mvcgenHint")] pub c_l_lean_parser_tactic_mvcgenhint "Lean.Parser.Tactic.mvcgenHint" = {
     let v4256_x_1 = c_l_lean_parser_tactic_mvcgen_closed_18();
     let v4255_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
     let v4254_x_1 = 0u8;
@@ -12770,7 +12801,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mvcgenhint "Lean.Parser.Tacti
     let v4257_x_3 = f_l_lean_name_mkstr4(v4252_x_4.clone(), v4252_x_3.clone(), v4252_x_2.clone(), v4252_x_1.clone());
     ctor(3, [v4257_x_3.clone(), v4257_x_2.clone(), v4257_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_mvcgenmacro "Lean.Parser.Tactic.mvcgenMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mvcgenMacro")] pub c_l_lean_parser_tactic_mvcgenmacro "Lean.Parser.Tactic.mvcgenMacro" = {
     let v4261_x_1 = 0u8;
     let v4261_x_2 = s("mvcgen");
     let v4262_x_1 = ctor(6, [v4261_x_2.clone()], 1).u8(0, v4261_x_1).finish();
@@ -12782,7 +12813,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_mvcgenmacro "Lean.Parser.Tact
     let v4262_x_3 = f_l_lean_name_mkstr4(v4259_x_4.clone(), v4259_x_3.clone(), v4259_x_2.clone(), v4259_x_1.clone());
     ctor(3, [v4262_x_3.clone(), v4262_x_2.clone(), v4262_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_nativedecide "Lean.Parser.Tactic.nativeDecide" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.nativeDecide")] pub c_l_lean_parser_tactic_nativedecide "Lean.Parser.Tactic.nativeDecide" = {
     let v4267_x_1 = c_l_lean_parser_tactic_optconfig();
     let v4266_x_1 = 0u8;
     let v4266_x_2 = s("native_decide");
@@ -12797,7 +12828,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_nativedecide "Lean.Parser.Tac
     let v4268_x_3 = f_l_lean_name_mkstr4(v4264_x_4.clone(), v4264_x_3.clone(), v4264_x_2.clone(), v4264_x_1.clone());
     ctor(3, [v4268_x_3.clone(), v4268_x_2.clone(), v4268_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_negconfigitem "Lean.Parser.Tactic.negConfigItem" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.negConfigItem")] pub c_l_lean_parser_tactic_negconfigitem "Lean.Parser.Tactic.negConfigItem" = {
     let v4273_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     let v4272_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_11();
     let v4271_x_1 = s(" -");
@@ -12815,7 +12846,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_negconfigitem "Lean.Parser.Ta
     ctor(9, [v4274_x_3.clone(), v4274_x_2.clone(), v4274_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_negconfigitem_closed_0 "Lean.Parser.Tactic.negConfigItem._closed_0" = { s("negConfigItem") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_normcast0 "Lean.Parser.Tactic.normCast0" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.normCast0")] pub c_l_lean_parser_tactic_normcast0 "Lean.Parser.Tactic.normCast0" = {
     let v4280_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4279_x_1 = c_l_lean_parser_tactic_optconfig();
     let v4278_x_1 = 0u8;
@@ -12833,7 +12864,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_normcast0 "Lean.Parser.Tactic
     let v4281_x_3 = f_l_lean_name_mkstr4(v4276_x_4.clone(), v4276_x_3.clone(), v4276_x_2.clone(), v4276_x_1.clone());
     ctor(3, [v4281_x_3.clone(), v4281_x_2.clone(), v4281_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_normcastaddelim "Lean.Parser.Tactic.normCastAddElim" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.normCastAddElim")] pub c_l_lean_parser_tactic_normcastaddelim "Lean.Parser.Tactic.normCastAddElim" = {
     let v4286_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     let v4285_x_1 = s("norm_cast_add_elim");
     let v4286_x_2 = ctor(5, [v4285_x_1.clone()], 0).finish();
@@ -12847,7 +12878,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_normcastaddelim "Lean.Parser.
     let v4287_x_3 = f_l_lean_name_mkstr4(v4283_x_4.clone(), v4283_x_3.clone(), v4283_x_2.clone(), v4283_x_1.clone());
     ctor(3, [v4287_x_3.clone(), v4287_x_2.clone(), v4287_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_omega "Lean.Parser.Tactic.omega" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.omega")] pub c_l_lean_parser_tactic_omega "Lean.Parser.Tactic.omega" = {
     let v4290_x_1 = c_l_lean_parser_tactic_optconfig();
     let v4289_x_1 = 0u8;
     let v4289_x_2 = c_l_lean_parser_tactic_omega_closed_0();
@@ -12863,7 +12894,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_omega "Lean.Parser.Tactic.ome
     ctor(3, [v4291_x_3.clone(), v4291_x_2.clone(), v4291_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_omega_closed_0 "Lean.Parser.Tactic.omega._closed_0" = { s("omega") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_optconfig "Lean.Parser.Tactic.optConfig" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.optConfig")] pub c_l_lean_parser_tactic_optconfig "Lean.Parser.Tactic.optConfig" = {
     let v4296_x_1 = c_l_lean_parser_tactic_configitem();
     let v4296_x_2 = c_l_lean_parser_tactic_optconfig_closed_6();
     let v4296_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -12885,7 +12916,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_optconfig_closed_6 "Lean.Parser.T
     let x_1 = f_l_lean_name_mkstr1(v4295_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_paren "Lean.Parser.Tactic.paren" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.paren")] pub c_l_lean_parser_tactic_paren "Lean.Parser.Tactic.paren" = {
     let v4303_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_35();
     let v4302_x_1 = c_l_lean_parser_tactic_paren_closed_3();
     let v4301_x_1 = 0u8;
@@ -12908,7 +12939,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_paren_closed_3 "Lean.Parser.Tacti
     let x_2 = c_l_lean_parser_tactic_valconfigitem_closed_28();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_posconfigitem "Lean.Parser.Tactic.posConfigItem" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.posConfigItem")] pub c_l_lean_parser_tactic_posconfigitem "Lean.Parser.Tactic.posConfigItem" = {
     let v4309_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     let v4306_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_11();
     let v4314_x_1 = s(" +");
@@ -12940,7 +12971,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_posconfigitem_closed_15 "Lean.Par
 lean_obj::lean_const! { c_l_lean_parser_tactic_posconfigitem_closed_2 "Lean.Parser.Tactic.posConfigItem._closed_2" = { s("Parser") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_posconfigitem_closed_3 "Lean.Parser.Tactic.posConfigItem._closed_3" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_posconfigitem_closed_6 "Lean.Parser.Tactic.posConfigItem._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_pushcast "Lean.Parser.Tactic.pushCast" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.pushCast")] pub c_l_lean_parser_tactic_pushcast "Lean.Parser.Tactic.pushCast" = {
     let v4320_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4329_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v4327_x_1 = 0u8;
@@ -12979,7 +13010,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_pushcast "Lean.Parser.Tactic.
     let v4321_x_3 = f_l_lean_name_mkstr4(v4317_x_4.clone(), v4317_x_3.clone(), v4317_x_2.clone(), v4317_x_1.clone());
     ctor(3, [v4321_x_3.clone(), v4321_x_2.clone(), v4321_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_refine "Lean.Parser.Tactic.refine" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.refine")] pub c_l_lean_parser_tactic_refine "Lean.Parser.Tactic.refine" = {
     let v4334_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4333_x_1 = 0u8;
     let v4333_x_2 = s("refine ");
@@ -12994,7 +13025,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_refine "Lean.Parser.Tactic.re
     let v4335_x_3 = f_l_lean_name_mkstr4(v4331_x_4.clone(), v4331_x_3.clone(), v4331_x_2.clone(), v4331_x_1.clone());
     ctor(3, [v4335_x_3.clone(), v4335_x_2.clone(), v4335_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_refine_x27 "Lean.Parser.Tactic.refine'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.refine'")] pub c_l_lean_parser_tactic_refine_x27 "Lean.Parser.Tactic.refine'" = {
     let v4340_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4339_x_1 = 0u8;
     let v4339_x_2 = s("refine' ");
@@ -13009,7 +13040,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_refine_x27 "Lean.Parser.Tacti
     let v4341_x_3 = f_l_lean_name_mkstr4(v4337_x_4.clone(), v4337_x_3.clone(), v4337_x_2.clone(), v4337_x_1.clone());
     ctor(3, [v4341_x_3.clone(), v4341_x_2.clone(), v4341_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rename "Lean.Parser.Tactic.rename" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rename")] pub c_l_lean_parser_tactic_rename "Lean.Parser.Tactic.rename" = {
     let v4348_x_1 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     let v4347_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_4();
     let v4346_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
@@ -13030,7 +13061,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rename "Lean.Parser.Tactic.re
     let v4349_x_3 = f_l_lean_name_mkstr4(v4343_x_4.clone(), v4343_x_3.clone(), v4343_x_2.clone(), v4343_x_1.clone());
     ctor(3, [v4349_x_3.clone(), v4349_x_2.clone(), v4349_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_renamei "Lean.Parser.Tactic.renameI" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.renameI")] pub c_l_lean_parser_tactic_renamei "Lean.Parser.Tactic.renameI" = {
     let v4354_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
     let v4354_x_2 = c_l_lean_parser_tactic_intro_closed_7();
     let v4354_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13050,7 +13081,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_renamei "Lean.Parser.Tactic.r
     let v4357_x_3 = f_l_lean_name_mkstr4(v4351_x_4.clone(), v4351_x_3.clone(), v4351_x_2.clone(), v4351_x_1.clone());
     ctor(3, [v4357_x_3.clone(), v4357_x_2.clone(), v4357_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_repeat1_x27 "Lean.Parser.Tactic.repeat1'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.repeat1'")] pub c_l_lean_parser_tactic_repeat1_x27 "Lean.Parser.Tactic.repeat1'" = {
     let v4362_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4361_x_1 = 0u8;
     let v4361_x_2 = s("repeat1' ");
@@ -13065,7 +13096,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_repeat1_x27 "Lean.Parser.Tact
     let v4363_x_3 = f_l_lean_name_mkstr4(v4359_x_4.clone(), v4359_x_3.clone(), v4359_x_2.clone(), v4359_x_1.clone());
     ctor(3, [v4363_x_3.clone(), v4363_x_2.clone(), v4363_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_repeat_x27 "Lean.Parser.Tactic.repeat'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.repeat'")] pub c_l_lean_parser_tactic_repeat_x27 "Lean.Parser.Tactic.repeat'" = {
     let v4368_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4367_x_1 = 0u8;
     let v4367_x_2 = s("repeat' ");
@@ -13080,7 +13111,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_repeat_x27 "Lean.Parser.Tacti
     let v4369_x_3 = f_l_lean_name_mkstr4(v4365_x_4.clone(), v4365_x_3.clone(), v4365_x_2.clone(), v4365_x_1.clone());
     ctor(3, [v4369_x_3.clone(), v4369_x_2.clone(), v4369_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_replace "Lean.Parser.Tactic.replace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.replace")] pub c_l_lean_parser_tactic_replace "Lean.Parser.Tactic.replace" = {
     let v4372_x_1 = c_l_lean_parser_tactic_tactichave_00_closed_10();
     let v4371_x_1 = 0u8;
     let v4371_x_2 = c_l_lean_parser_tactic_replace_closed_0();
@@ -13096,7 +13127,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_replace "Lean.Parser.Tactic.r
     ctor(3, [v4373_x_3.clone(), v4373_x_2.clone(), v4373_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_replace_closed_0 "Lean.Parser.Tactic.replace._closed_0" = { s("replace") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_revert "Lean.Parser.Tactic.revert" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.revert")] pub c_l_lean_parser_tactic_revert "Lean.Parser.Tactic.revert" = {
     let v4377_x_1 = c_l_lean_parser_tactic_revert_closed_5();
     let v4375_x_1 = 0u8;
     let v4375_x_2 = c_l_lean_parser_tactic_revert_closed_0();
@@ -13118,7 +13149,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_revert_closed_5 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_revert_closed_4();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rewrites_forbidden "Lean.Parser.Tactic.rewrites_forbidden" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rewrites_forbidden")] pub c_l_lean_parser_tactic_rewrites_forbidden "Lean.Parser.Tactic.rewrites_forbidden" = {
     let v4384_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v4382_x_1 = 1u8;
     let v4382_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
@@ -13144,7 +13175,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rewrites_forbidden "Lean.Pars
     ctor(9, [v4385_x_3.clone(), v4385_x_2.clone(), v4385_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_rewrites_forbidden_closed_0 "Lean.Parser.Tactic.rewrites_forbidden._closed_0" = { s("rewrites_forbidden") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rewrites_x3f "Lean.Parser.Tactic.rewrites?" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rewrites?")] pub c_l_lean_parser_tactic_rewrites_x3f "Lean.Parser.Tactic.rewrites?" = {
     let v4391_x_1 = c_l_lean_parser_tactic_rewrites_forbidden();
     let v4391_x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     let v4392_x_1 = ctor(1, [v4391_x_2.clone(), v4391_x_1.clone()], 0).finish();
@@ -13164,7 +13195,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rewrites_x3f "Lean.Parser.Tac
     let v4393_x_3 = f_l_lean_name_mkstr4(v4387_x_4.clone(), v4387_x_3.clone(), v4387_x_2.clone(), v4387_x_1.clone());
     ctor(3, [v4393_x_3.clone(), v4393_x_2.clone(), v4393_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rewriteseq "Lean.Parser.Tactic.rewriteSeq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rewriteSeq")] pub c_l_lean_parser_tactic_rewriteseq "Lean.Parser.Tactic.rewriteSeq" = {
     let v4400_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4399_x_1 = c_l_lean_parser_tactic_rwruleseq();
     let v4398_x_1 = c_l_lean_parser_tactic_optconfig();
@@ -13185,7 +13216,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rewriteseq "Lean.Parser.Tacti
     let v4401_x_3 = f_l_lean_name_mkstr4(v4395_x_4.clone(), v4395_x_3.clone(), v4395_x_2.clone(), v4395_x_1.clone());
     ctor(3, [v4401_x_3.clone(), v4401_x_2.clone(), v4401_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_right "Lean.Parser.Tactic.right" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.right")] pub c_l_lean_parser_tactic_right "Lean.Parser.Tactic.right" = {
     let v4403_x_1 = 0u8;
     let v4403_x_2 = c_l_lean_parser_tactic_right_closed_0();
     let v4404_x_1 = ctor(6, [v4403_x_2.clone()], 1).u8(0, v4403_x_1).finish();
@@ -13198,7 +13229,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_right "Lean.Parser.Tactic.rig
     ctor(3, [v4404_x_3.clone(), v4404_x_2.clone(), v4404_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_right_closed_0 "Lean.Parser.Tactic.right._closed_0" = { s("right") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rotateleft "Lean.Parser.Tactic.rotateLeft" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rotateLeft")] pub c_l_lean_parser_tactic_rotateleft "Lean.Parser.Tactic.rotateLeft" = {
     let v4407_x_1 = c_l_lean_parser_tactic_rotateleft_closed_10();
     let v4410_x_1 = 0u8;
     let v4410_x_2 = s("rotate_left");
@@ -13227,7 +13258,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_rotateleft_closed_8 "Lean.Parser.
     let x_1 = f_l_lean_name_mkstr1(v4413_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rotateright "Lean.Parser.Tactic.rotateRight" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rotateRight")] pub c_l_lean_parser_tactic_rotateright "Lean.Parser.Tactic.rotateRight" = {
     let v4419_x_1 = c_l_lean_parser_tactic_rotateleft_closed_10();
     let v4418_x_1 = 0u8;
     let v4418_x_2 = s("rotate_right");
@@ -13242,7 +13273,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rotateright "Lean.Parser.Tact
     let v4420_x_3 = f_l_lean_name_mkstr4(v4416_x_4.clone(), v4416_x_3.clone(), v4416_x_2.clone(), v4416_x_1.clone());
     ctor(3, [v4420_x_3.clone(), v4420_x_2.clone(), v4420_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_runtac "Lean.Parser.Tactic.runTac" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.runTac")] pub c_l_lean_parser_tactic_runtac "Lean.Parser.Tactic.runTac" = {
     let v4426_x_1 = s("doSeq");
     let v4427_x_1 = f_l_lean_name_mkstr1(v4426_x_1.clone());
     let v4428_x_1 = ctor(0, [v4427_x_1.clone()], 0).finish();
@@ -13259,7 +13290,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_runtac "Lean.Parser.Tactic.ru
     let v4429_x_3 = f_l_lean_name_mkstr4(v4422_x_4.clone(), v4422_x_3.clone(), v4422_x_2.clone(), v4422_x_1.clone());
     ctor(3, [v4429_x_3.clone(), v4429_x_2.clone(), v4429_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwa "Lean.Parser.Tactic.rwa" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rwa")] pub c_l_lean_parser_tactic_rwa "Lean.Parser.Tactic.rwa" = {
     let v4434_x_1 = c_l_lean_parser_tactic_rwa_closed_4();
     let v4434_x_2 = nat(1022);
     let v4431_x_1 = s("rwa");
@@ -13277,7 +13308,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_rwa_closed_4 "Lean.Parser.Tactic.
     let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwaat "Lean.Parser.Tactic.rwaAt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rwaAt")] pub c_l_lean_parser_tactic_rwaat "Lean.Parser.Tactic.rwaAt" = {
     let v4440_x_1 = c_l_lean_parser_tactic_intro_closed_8();
     let v4438_x_1 = s(" at ");
     let v4439_x_1 = ctor(5, [v4438_x_1.clone()], 0).finish();
@@ -13294,7 +13325,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwaat "Lean.Parser.Tactic.rwa
     let v4441_x_3 = f_l_lean_name_mkstr4(v4436_x_4.clone(), v4436_x_3.clone(), v4436_x_2.clone(), v4436_x_1.clone());
     ctor(3, [v4441_x_3.clone(), v4441_x_2.clone(), v4441_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwaatlegacylocation "Lean.Parser.Tactic.rwaAtLegacyLocation" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rwaAtLegacyLocation")] pub c_l_lean_parser_tactic_rwaatlegacylocation "Lean.Parser.Tactic.rwaAtLegacyLocation" = {
     let v4444_x_1 = c_l_lean_parser_tactic_location();
     let v4444_x_2 = c_l_lean_parser_tactic_rwa_closed_4();
     let v4444_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13307,7 +13338,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwaatlegacylocation "Lean.Par
     let v4445_x_3 = f_l_lean_name_mkstr4(v4443_x_4.clone(), v4443_x_3.clone(), v4443_x_2.clone(), v4443_x_1.clone());
     ctor(3, [v4445_x_3.clone(), v4445_x_2.clone(), v4445_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwrule "Lean.Parser.Tactic.rwRule" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rwRule")] pub c_l_lean_parser_tactic_rwrule "Lean.Parser.Tactic.rwRule" = {
     let v4450_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4450_x_2 = c_l_lean_parser_tactic_rwrule_closed_5();
     let v4450_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13329,7 +13360,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_rwrule_closed_5 "Lean.Parser.Tact
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwruleseq "Lean.Parser.Tactic.rwRuleSeq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rwRuleSeq")] pub c_l_lean_parser_tactic_rwruleseq "Lean.Parser.Tactic.rwRuleSeq" = {
     let v4454_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v4458_x_1 = 1u8;
     let v4458_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
@@ -13356,7 +13387,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_rwruleseq_closed_11 "Lean.Parser.
 lean_obj::lean_const! { c_l_lean_parser_tactic_rwruleseq_closed_3 "Lean.Parser.Tactic.rwRuleSeq._closed_3" = { let x_1 = s(" ["); ctor(5, [x_1.clone()], 0).finish() } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_rwruleseq_closed_4 "Lean.Parser.Tactic.rwRuleSeq._closed_4" = { s(",") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_rwruleseq_closed_6 "Lean.Parser.Tactic.rwRuleSeq._closed_6" = { let x_1 = s(", "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwseq "Lean.Parser.Tactic.rwSeq" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.rwSeq")] pub c_l_lean_parser_tactic_rwseq "Lean.Parser.Tactic.rwSeq" = {
     let v4467_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4466_x_1 = c_l_lean_parser_tactic_rwruleseq();
     let v4465_x_1 = c_l_lean_parser_tactic_optconfig();
@@ -13377,7 +13408,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_rwseq "Lean.Parser.Tactic.rwS
     let v4468_x_3 = f_l_lean_name_mkstr4(v4462_x_4.clone(), v4462_x_3.clone(), v4462_x_2.clone(), v4462_x_1.clone());
     ctor(3, [v4468_x_3.clone(), v4468_x_2.clone(), v4468_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_show "Lean.Parser.Tactic.show" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.show")] pub c_l_lean_parser_tactic_show "Lean.Parser.Tactic.show" = {
     let v4473_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4472_x_1 = 0u8;
     let v4472_x_2 = s("show ");
@@ -13392,7 +13423,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_show "Lean.Parser.Tactic.show
     let v4474_x_3 = f_l_lean_name_mkstr4(v4470_x_4.clone(), v4470_x_3.clone(), v4470_x_2.clone(), v4470_x_1.clone());
     ctor(3, [v4474_x_3.clone(), v4474_x_2.clone(), v4474_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_showterm "Lean.Parser.Tactic.showTerm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.showTerm")] pub c_l_lean_parser_tactic_showterm "Lean.Parser.Tactic.showTerm" = {
     let v4478_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4477_x_1 = 0u8;
     let v4477_x_2 = c_l_lean_parser_tactic_showterm_closed_2();
@@ -13408,7 +13439,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_showterm "Lean.Parser.Tactic.
     ctor(3, [v4479_x_3.clone(), v4479_x_2.clone(), v4479_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_showterm_closed_2 "Lean.Parser.Tactic.showTerm._closed_2" = { s("show_term ") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_showtermelab "Lean.Parser.Tactic.showTermElab" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.showTermElab")] pub c_l_lean_parser_tactic_showtermelab "Lean.Parser.Tactic.showTermElab" = {
     let v4483_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4482_x_1 = c_l_lean_parser_tactic_showterm_closed_2();
     let v4483_x_2 = ctor(5, [v4482_x_1.clone()], 0).finish();
@@ -13422,7 +13453,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_showtermelab "Lean.Parser.Tac
     let v4484_x_3 = f_l_lean_name_mkstr4(v4481_x_4.clone(), v4481_x_3.clone(), v4481_x_2.clone(), v4481_x_1.clone());
     ctor(3, [v4484_x_3.clone(), v4484_x_2.clone(), v4484_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simp "Lean.Parser.Tactic.simp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simp")] pub c_l_lean_parser_tactic_simp "Lean.Parser.Tactic.simp" = {
     let v4492_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4489_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v4486_x_1 = 1u8;
@@ -13491,7 +13522,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simp_closed_8 "Lean.Parser.Tactic
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpa "Lean.Parser.Tactic.simpa" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpa")] pub c_l_lean_parser_tactic_simpa "Lean.Parser.Tactic.simpa" = {
     let v4504_x_1 = c_l_lean_parser_tactic_simpaargsrest();
     let v4504_x_2 = c_l_lean_parser_tactic_simpa_closed_6();
     let v4504_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13519,7 +13550,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simpa_closed_6 "Lean.Parser.Tacti
     let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpaargsrest "Lean.Parser.Tactic.simpaArgsRest" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpaArgsRest")] pub c_l_lean_parser_tactic_simpaargsrest "Lean.Parser.Tactic.simpaArgsRest" = {
     let v4507_x_1 = c_l_lean_parser_tactic_simpaargsrest_closed_10();
     let v4507_x_2 = c_l_lean_parser_tactic_simpaargsrest_closed_6();
     let v4507_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13555,7 +13586,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simpaargsrest_closed_6 "Lean.Pars
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_simpaargsrest_closed_8 "Lean.Parser.Tactic.simpaArgsRest._closed_8" = { let x_1 = s(" using "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpall "Lean.Parser.Tactic.simpAll" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpAll")] pub c_l_lean_parser_tactic_simpall "Lean.Parser.Tactic.simpAll" = {
     let v4518_x_1 = c_l_lean_parser_tactic_simpall_closed_11();
     let v4524_x_1 = c_l_lean_parser_tactic_simp_closed_8();
     let v4523_x_1 = c_l_lean_parser_tactic_simp_closed_4();
@@ -13596,7 +13627,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simpall_closed_11 "Lean.Parser.Ta
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpalltrace "Lean.Parser.Tactic.simpAllTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpAllTrace")] pub c_l_lean_parser_tactic_simpalltrace "Lean.Parser.Tactic.simpAllTrace" = {
     let v4533_x_1 = c_l_lean_parser_tactic_simpalltraceargsrest();
     let v4532_x_1 = c_l_lean_parser_tactic_simptrace_closed_6();
     let v4531_x_1 = 0u8;
@@ -13614,7 +13645,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpalltrace "Lean.Parser.Tac
     let v4534_x_3 = f_l_lean_name_mkstr4(v4529_x_4.clone(), v4529_x_3.clone(), v4529_x_2.clone(), v4529_x_1.clone());
     ctor(3, [v4534_x_3.clone(), v4534_x_2.clone(), v4534_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpalltraceargsrest "Lean.Parser.Tactic.simpAllTraceArgsRest" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpAllTraceArgsRest")] pub c_l_lean_parser_tactic_simpalltraceargsrest "Lean.Parser.Tactic.simpAllTraceArgsRest" = {
     let v4536_x_1 = c_l_lean_parser_tactic_simpalltraceargsrest_closed_2();
     let v4536_x_2 = c_l_lean_parser_tactic_simptraceargsrest_closed_3();
     let v4536_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13633,8 +13664,8 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simpalltraceargsrest_closed_2 "Le
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simparg "Lean.Parser.Tactic.simpArg" = { c_l_lean_parser_tactic_simp_closed_11() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpargs "Lean.Parser.Tactic.simpArgs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpArg")] pub c_l_lean_parser_tactic_simparg "Lean.Parser.Tactic.simpArg" = { c_l_lean_parser_tactic_simp_closed_11() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpArgs")] pub c_l_lean_parser_tactic_simpargs "Lean.Parser.Tactic.simpArgs" = {
     let v4541_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v4539_x_1 = 1u8;
     let v4539_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
@@ -13655,7 +13686,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpargs "Lean.Parser.Tactic.
     ctor(9, [v4542_x_3.clone(), v4542_x_2.clone(), v4542_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_simpargs_closed_0 "Lean.Parser.Tactic.simpArgs._closed_0" = { s("simpArgs") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpausingbang "Lean.Parser.Tactic.simpaUsingBang" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpaUsingBang")] pub c_l_lean_parser_tactic_simpausingbang "Lean.Parser.Tactic.simpaUsingBang" = {
     let v4545_x_1 = c_l_lean_parser_tactic_simpausingbangargsrest();
     let v4545_x_2 = c_l_lean_parser_tactic_simpa_closed_6();
     let v4545_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13668,7 +13699,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpausingbang "Lean.Parser.T
     let v4546_x_3 = f_l_lean_name_mkstr4(v4544_x_4.clone(), v4544_x_3.clone(), v4544_x_2.clone(), v4544_x_1.clone());
     ctor(3, [v4546_x_3.clone(), v4546_x_2.clone(), v4546_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpausingbangargsrest "Lean.Parser.Tactic.simpaUsingBangArgsRest" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpaUsingBangArgsRest")] pub c_l_lean_parser_tactic_simpausingbangargsrest "Lean.Parser.Tactic.simpaUsingBangArgsRest" = {
     let v4551_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4549_x_1 = s(" using! ");
     let v4550_x_1 = ctor(5, [v4549_x_1.clone()], 0).finish();
@@ -13686,7 +13717,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpausingbangargsrest "Lean.
     ctor(9, [v4552_x_3.clone(), v4552_x_2.clone(), v4552_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_simpausingbangargsrest_closed_0 "Lean.Parser.Tactic.simpaUsingBangArgsRest._closed_0" = { s("simpaUsingBangArgsRest") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simperase "Lean.Parser.Tactic.simpErase" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpErase")] pub c_l_lean_parser_tactic_simperase "Lean.Parser.Tactic.simpErase" = {
     let v4554_x_1 = c_l_lean_parser_tactic_simperase_closed_2();
     let v4553_x_1 = c_l_lean_parser_tactic_simperase_closed_0();
     let v4553_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
@@ -13703,7 +13734,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simperase_closed_2 "Lean.Parser.T
     let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simplemma "Lean.Parser.Tactic.simpLemma" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpLemma")] pub c_l_lean_parser_tactic_simplemma "Lean.Parser.Tactic.simpLemma" = {
     let v4558_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4557_x_1 = c_l_lean_parser_tactic_rwrule_closed_5();
     let v4557_x_2 = c_l_lean_parser_tactic_simplemma_closed_3();
@@ -13730,7 +13761,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simplemma_closed_3 "Lean.Parser.T
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simppost "Lean.Parser.Tactic.simpPost" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpPost")] pub c_l_lean_parser_tactic_simppost "Lean.Parser.Tactic.simpPost" = {
     let v4563_x_1 = s("↑");
     let v4564_x_1 = ctor(5, [v4563_x_1.clone()], 0).finish();
     let v4561_x_1 = c_l_lean_parser_tactic_simppost_closed_0();
@@ -13742,7 +13773,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simppost "Lean.Parser.Tactic.
     ctor(9, [v4564_x_3.clone(), v4564_x_2.clone(), v4564_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_simppost_closed_0 "Lean.Parser.Tactic.simpPost._closed_0" = { s("simpPost") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simppre "Lean.Parser.Tactic.simpPre" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpPre")] pub c_l_lean_parser_tactic_simppre "Lean.Parser.Tactic.simpPre" = {
     let v4567_x_1 = s("↓");
     let v4568_x_1 = ctor(5, [v4567_x_1.clone()], 0).finish();
     let v4565_x_1 = c_l_lean_parser_tactic_simppre_closed_0();
@@ -13754,7 +13785,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simppre "Lean.Parser.Tactic.s
     ctor(9, [v4568_x_3.clone(), v4568_x_2.clone(), v4568_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_simppre_closed_0 "Lean.Parser.Tactic.simpPre._closed_0" = { s("simpPre") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpstar "Lean.Parser.Tactic.simpStar" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpStar")] pub c_l_lean_parser_tactic_simpstar "Lean.Parser.Tactic.simpStar" = {
     let v4570_x_1 = c_l_lean_parser_tactic_clearvaluestar_closed_3();
     let v4569_x_1 = c_l_lean_parser_tactic_simpstar_closed_0();
     let v4569_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
@@ -13765,7 +13796,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_simpstar "Lean.Parser.Tactic.
     ctor(9, [v4570_x_3.clone(), v4570_x_2.clone(), v4570_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_simpstar_closed_0 "Lean.Parser.Tactic.simpStar._closed_0" = { s("simpStar") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simptrace "Lean.Parser.Tactic.simpTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpTrace")] pub c_l_lean_parser_tactic_simptrace "Lean.Parser.Tactic.simpTrace" = {
     let v4578_x_1 = c_l_lean_parser_tactic_simptraceargsrest();
     let v4577_x_1 = c_l_lean_parser_tactic_simptrace_closed_6();
     let v4574_x_1 = 0u8;
@@ -13789,7 +13820,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simptrace_closed_6 "Lean.Parser.T
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_simptraceargsrest "Lean.Parser.Tactic.simpTraceArgsRest" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.simpTraceArgsRest")] pub c_l_lean_parser_tactic_simptraceargsrest "Lean.Parser.Tactic.simpTraceArgsRest" = {
     let v4582_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4581_x_1 = c_l_lean_parser_tactic_simptraceargsrest_closed_4();
     let v4581_x_2 = c_l_lean_parser_tactic_simptraceargsrest_closed_3();
@@ -13823,7 +13854,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_simptraceargsrest_closed_4 "Lean.
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_skip "Lean.Parser.Tactic.skip" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.skip")] pub c_l_lean_parser_tactic_skip "Lean.Parser.Tactic.skip" = {
     let v4585_x_1 = 0u8;
     let v4585_x_2 = c_l_lean_parser_tactic_skip_closed_0();
     let v4586_x_1 = ctor(6, [v4585_x_2.clone()], 1).u8(0, v4585_x_1).finish();
@@ -13836,7 +13867,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_skip "Lean.Parser.Tactic.skip
     ctor(3, [v4586_x_3.clone(), v4586_x_2.clone(), v4586_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_skip_closed_0 "Lean.Parser.Tactic.skip._closed_0" = { s("skip") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_sleep "Lean.Parser.Tactic.sleep" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.sleep")] pub c_l_lean_parser_tactic_sleep "Lean.Parser.Tactic.sleep" = {
     let v4591_x_1 = c_l_lean_parser_tactic_rotateleft_closed_8();
     let v4590_x_1 = 0u8;
     let v4590_x_2 = s("sleep ");
@@ -13851,7 +13882,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_sleep "Lean.Parser.Tactic.sle
     let v4592_x_3 = f_l_lean_name_mkstr4(v4588_x_4.clone(), v4588_x_3.clone(), v4588_x_2.clone(), v4588_x_1.clone());
     ctor(3, [v4592_x_3.clone(), v4592_x_2.clone(), v4592_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim "Lean.Parser.Tactic.solveByElim" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.solveByElim")] pub c_l_lean_parser_tactic_solvebyelim "Lean.Parser.Tactic.solveByElim" = {
     let v4604_x_1 = c_l_lean_parser_tactic_solvebyelim_closed_10();
     let v4612_x_1 = c_l_lean_parser_tactic_solvebyelim_closed_8();
     let v4611_x_1 = c_l_lean_parser_tactic_simp_closed_8();
@@ -13880,7 +13911,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim "Lean.Parser.Tact
     let v4605_x_3 = f_l_lean_name_mkstr4(v4603_x_4.clone(), v4603_x_3.clone(), v4603_x_2.clone(), v4603_x_1.clone());
     ctor(3, [v4605_x_3.clone(), v4605_x_2.clone(), v4605_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_arg "Lean.Parser.Tactic.SolveByElim.arg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.SolveByElim.arg")] pub c_l_lean_parser_tactic_solvebyelim_arg "Lean.Parser.Tactic.SolveByElim.arg" = {
     let v4594_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4594_x_2 = c_l_lean_parser_tactic_solvebyelim_erase();
     let v4594_x_3 = c_l_lean_parser_tactic_valconfigitem_closed_9();
@@ -13898,7 +13929,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_arg "Lean.Parser.
     ctor(9, [v4596_x_3.clone(), v4596_x_2.clone(), v4596_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_solvebyelim_arg_closed_0 "Lean.Parser.Tactic.SolveByElim.arg._closed_0" = { s("arg") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_args "Lean.Parser.Tactic.SolveByElim.args" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.SolveByElim.args")] pub c_l_lean_parser_tactic_solvebyelim_args "Lean.Parser.Tactic.SolveByElim.args" = {
     let v4600_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
     let v4598_x_1 = 0u8;
     let v4598_x_2 = c_l_lean_parser_tactic_rwruleseq_closed_6();
@@ -13930,7 +13961,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_solvebyelim_closed_8 "Lean.Parser
     let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_erase "Lean.Parser.Tactic.SolveByElim.erase" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.SolveByElim.erase")] pub c_l_lean_parser_tactic_solvebyelim_erase "Lean.Parser.Tactic.SolveByElim.erase" = {
     let v4614_x_1 = c_l_lean_parser_tactic_simperase_closed_2();
     let v4613_x_1 = c_l_lean_parser_tactic_solvebyelim_erase_closed_0();
     let v4613_x_2 = c_l_lean_parser_tactic_solvebyelim_erase_closed_1();
@@ -13943,7 +13974,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_erase "Lean.Parse
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_solvebyelim_erase_closed_0 "Lean.Parser.Tactic.SolveByElim.erase._closed_0" = { s("erase") } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_solvebyelim_erase_closed_1 "Lean.Parser.Tactic.SolveByElim.erase._closed_1" = { s("SolveByElim") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_star "Lean.Parser.Tactic.SolveByElim.star" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.SolveByElim.star")] pub c_l_lean_parser_tactic_solvebyelim_star "Lean.Parser.Tactic.SolveByElim.star" = {
     let v4616_x_1 = c_l_lean_parser_tactic_clearvaluestar_closed_3();
     let v4615_x_1 = c_l_lean_parser_tactic_solvebyelim_star_closed_0();
     let v4615_x_2 = c_l_lean_parser_tactic_solvebyelim_erase_closed_1();
@@ -13955,7 +13986,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_star "Lean.Parser
     ctor(9, [v4616_x_3.clone(), v4616_x_2.clone(), v4616_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_solvebyelim_star_closed_0 "Lean.Parser.Tactic.SolveByElim.star._closed_0" = { s("star") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_solvebyelim_using "Lean.Parser.Tactic.SolveByElim.using_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.SolveByElim.using_")] pub c_l_lean_parser_tactic_solvebyelim_using "Lean.Parser.Tactic.SolveByElim.using_" = {
     let v4618_x_1 = c_l_lean_parser_tactic_solvebyelim_using_00_closed_2();
     let v4618_x_2 = c_l_lean_parser_tactic_simpaargsrest_closed_8();
     let v4618_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
@@ -13977,7 +14008,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_solvebyelim_using_00_closed_2 "Le
     let x_4 = c_l_lean_parser_tactic_posconfigitem_closed_15();
     ctor(10, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_specialize "Lean.Parser.Tactic.specialize" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.specialize")] pub c_l_lean_parser_tactic_specialize "Lean.Parser.Tactic.specialize" = {
     let v4624_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4623_x_1 = 0u8;
     let v4623_x_2 = s("specialize ");
@@ -13992,7 +14023,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_specialize "Lean.Parser.Tacti
     let v4625_x_3 = f_l_lean_name_mkstr4(v4621_x_4.clone(), v4621_x_3.clone(), v4621_x_2.clone(), v4621_x_1.clone());
     ctor(3, [v4625_x_3.clone(), v4625_x_2.clone(), v4625_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_split "Lean.Parser.Tactic.split" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.split")] pub c_l_lean_parser_tactic_split "Lean.Parser.Tactic.split" = {
     let v4631_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4628_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4628_x_2 = c_l_lean_parser_tactic_intro_closed_7();
@@ -14016,7 +14047,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_split "Lean.Parser.Tactic.spl
     ctor(3, [v4632_x_3.clone(), v4632_x_2.clone(), v4632_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_split_closed_0 "Lean.Parser.Tactic.split._closed_0" = { s("split") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_subst "Lean.Parser.Tactic.subst" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.subst")] pub c_l_lean_parser_tactic_subst "Lean.Parser.Tactic.subst" = {
     let v4635_x_1 = c_l_lean_parser_tactic_revert_closed_5();
     let v4634_x_1 = 0u8;
     let v4634_x_2 = c_l_lean_parser_tactic_subst_closed_0();
@@ -14032,7 +14063,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_subst "Lean.Parser.Tactic.sub
     ctor(3, [v4636_x_3.clone(), v4636_x_2.clone(), v4636_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_subst_closed_0 "Lean.Parser.Tactic.subst._closed_0" = { s("subst") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_substeqs "Lean.Parser.Tactic.substEqs" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.substEqs")] pub c_l_lean_parser_tactic_substeqs "Lean.Parser.Tactic.substEqs" = {
     let v4640_x_1 = 0u8;
     let v4640_x_2 = s("subst_eqs");
     let v4641_x_1 = ctor(6, [v4640_x_2.clone()], 1).u8(0, v4640_x_1).finish();
@@ -14044,7 +14075,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_substeqs "Lean.Parser.Tactic.
     let v4641_x_3 = f_l_lean_name_mkstr4(v4638_x_4.clone(), v4638_x_3.clone(), v4638_x_2.clone(), v4638_x_1.clone());
     ctor(3, [v4641_x_3.clone(), v4641_x_2.clone(), v4641_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_substvars "Lean.Parser.Tactic.substVars" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.substVars")] pub c_l_lean_parser_tactic_substvars "Lean.Parser.Tactic.substVars" = {
     let v4645_x_1 = 0u8;
     let v4645_x_2 = s("subst_vars");
     let v4646_x_1 = ctor(6, [v4645_x_2.clone()], 1).u8(0, v4645_x_1).finish();
@@ -14056,7 +14087,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_substvars "Lean.Parser.Tactic
     let v4646_x_3 = f_l_lean_name_mkstr4(v4643_x_4.clone(), v4643_x_3.clone(), v4643_x_2.clone(), v4643_x_1.clone());
     ctor(3, [v4646_x_3.clone(), v4646_x_2.clone(), v4646_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_suggestions "Lean.Parser.Tactic.suggestions" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.suggestions")] pub c_l_lean_parser_tactic_suggestions "Lean.Parser.Tactic.suggestions" = {
     let v4648_x_1 = 0u8;
     let v4648_x_2 = c_l_lean_parser_tactic_suggestions_closed_0();
     let v4649_x_1 = ctor(6, [v4648_x_2.clone()], 1).u8(0, v4648_x_1).finish();
@@ -14069,7 +14100,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_suggestions "Lean.Parser.Tact
     ctor(3, [v4649_x_3.clone(), v4649_x_2.clone(), v4649_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_suggestions_closed_0 "Lean.Parser.Tactic.suggestions._closed_0" = { s("suggestions") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_sym "Lean.Parser.Tactic.sym" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.sym")] pub c_l_lean_parser_tactic_sym "Lean.Parser.Tactic.sym" = {
     let v4656_x_1 = G_L_LEAN_PARSER_TACTIC_GRIND_GRINDSEQ.get().clone();
     let v4655_x_1 = c_l_lean_parser_tactic_grind_closed_31();
     let v4654_x_1 = c_l_lean_parser_tactic_grind_closed_28();
@@ -14097,7 +14128,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_sym "Lean.Parser.Tactic.sym" 
     ctor(3, [v4657_x_3.clone(), v4657_x_2.clone(), v4657_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_sym_closed_0 "Lean.Parser.Tactic.sym._closed_0" = { s("sym") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_symm "Lean.Parser.Tactic.symm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.symm")] pub c_l_lean_parser_tactic_symm "Lean.Parser.Tactic.symm" = {
     let v4660_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4659_x_1 = 0u8;
     let v4659_x_2 = c_l_lean_parser_tactic_symm_closed_0();
@@ -14113,7 +14144,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_symm "Lean.Parser.Tactic.symm
     ctor(3, [v4661_x_3.clone(), v4661_x_2.clone(), v4661_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_symm_closed_0 "Lean.Parser.Tactic.symm._closed_0" = { s("symm") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_symmsaturate "Lean.Parser.Tactic.symmSaturate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.symmSaturate")] pub c_l_lean_parser_tactic_symmsaturate "Lean.Parser.Tactic.symmSaturate" = {
     let v4665_x_1 = 0u8;
     let v4665_x_2 = s("symm_saturate");
     let v4666_x_1 = ctor(6, [v4665_x_2.clone()], 1).u8(0, v4665_x_1).finish();
@@ -14125,7 +14156,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_symmsaturate "Lean.Parser.Tac
     let v4666_x_3 = f_l_lean_name_mkstr4(v4663_x_4.clone(), v4663_x_3.clone(), v4663_x_2.clone(), v4663_x_1.clone());
     ctor(3, [v4666_x_3.clone(), v4666_x_2.clone(), v4666_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacdepifthenelse "Lean.Parser.Tactic.tacDepIfThenElse" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacDepIfThenElse")] pub c_l_lean_parser_tactic_tacdepifthenelse "Lean.Parser.Tactic.tacDepIfThenElse" = {
     let v4670_x_1 = c_l_lean_parser_tactic_tacifthenelse_closed_26();
     let v4669_x_1 = c_l_lean_parser_tactic_tacifthenelse_closed_21();
     let v4679_x_1 = c_l_lean_parser_tactic_tacifthenelse_closed_18();
@@ -14165,7 +14196,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacdepifthenelse "Lean.Parser
     let v4672_x_3 = f_l_lean_name_mkstr4(v4668_x_4.clone(), v4668_x_3.clone(), v4668_x_2.clone(), v4668_x_1.clone());
     ctor(3, [v4672_x_3.clone(), v4672_x_2.clone(), v4672_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacifthenelse "Lean.Parser.Tactic.tacIfThenElse" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacIfThenElse")] pub c_l_lean_parser_tactic_tacifthenelse "Lean.Parser.Tactic.tacIfThenElse" = {
     let v4697_x_1 = c_l_lean_parser_tactic_tacifthenelse_closed_26();
     let v4693_x_1 = c_l_lean_parser_tactic_tacifthenelse_closed_21();
     let v4690_x_1 = c_l_lean_parser_tactic_tacifthenelse_closed_18();
@@ -14223,7 +14254,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_tacifthenelse_closed_3 "Lean.Pars
 lean_obj::lean_const! { c_l_lean_parser_tactic_tacifthenelse_closed_5 "Lean.Parser.Tactic.tacIfThenElse._closed_5" = { let x_1 = s("ppRealFill"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_tacifthenelse_closed_7 "Lean.Parser.Tactic.tacIfThenElse._closed_7" = { let x_1 = s("ppIndent"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_tacifthenelse_closed_9 "Lean.Parser.Tactic.tacIfThenElse._closed_9" = { let x_1 = s("if "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticac_nf "Lean.Parser.Tactic.tacticAc_nf_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticAc_nf_")] pub c_l_lean_parser_tactic_tacticac_nf "Lean.Parser.Tactic.tacticAc_nf_" = {
     let v4707_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4706_x_1 = 0u8;
     let v4706_x_2 = s("ac_nf");
@@ -14238,7 +14269,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticac_nf "Lean.Parser.Tact
     let v4708_x_3 = f_l_lean_name_mkstr4(v4704_x_4.clone(), v4704_x_3.clone(), v4704_x_2.clone(), v4704_x_1.clone());
     ctor(3, [v4708_x_3.clone(), v4708_x_2.clone(), v4708_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticadmit "Lean.Parser.Tactic.tacticAdmit" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticAdmit")] pub c_l_lean_parser_tactic_tacticadmit "Lean.Parser.Tactic.tacticAdmit" = {
     let v4712_x_1 = 0u8;
     let v4712_x_2 = s("admit");
     let v4713_x_1 = ctor(6, [v4712_x_2.clone()], 1).u8(0, v4712_x_1).finish();
@@ -14250,7 +14281,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticadmit "Lean.Parser.Tact
     let v4713_x_3 = f_l_lean_name_mkstr4(v4710_x_4.clone(), v4710_x_3.clone(), v4710_x_2.clone(), v4710_x_1.clone());
     ctor(3, [v4713_x_3.clone(), v4713_x_2.clone(), v4713_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticand_intros "Lean.Parser.Tactic.tacticAnd_intros" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticAnd_intros")] pub c_l_lean_parser_tactic_tacticand_intros "Lean.Parser.Tactic.tacticAnd_intros" = {
     let v4717_x_1 = 0u8;
     let v4717_x_2 = s("and_intros");
     let v4718_x_1 = ctor(6, [v4717_x_2.clone()], 1).u8(0, v4717_x_1).finish();
@@ -14262,7 +14293,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticand_intros "Lean.Parser
     let v4718_x_3 = f_l_lean_name_mkstr4(v4715_x_4.clone(), v4715_x_3.clone(), v4715_x_2.clone(), v4715_x_1.clone());
     ctor(3, [v4718_x_3.clone(), v4718_x_2.clone(), v4718_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticapply_mod_cast "Lean.Parser.Tactic.tacticApply_mod_cast_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticApply_mod_cast_")] pub c_l_lean_parser_tactic_tacticapply_mod_cast "Lean.Parser.Tactic.tacticApply_mod_cast_" = {
     let v4723_x_1 = c_l_lean_parser_tactic_tacticexact_mod_cast_00_closed_6();
     let v4722_x_1 = 0u8;
     let v4722_x_2 = s("apply_mod_cast ");
@@ -14277,7 +14308,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticapply_mod_cast "Lean.Pa
     let v4724_x_3 = f_l_lean_name_mkstr4(v4720_x_4.clone(), v4720_x_3.clone(), v4720_x_2.clone(), v4720_x_1.clone());
     ctor(3, [v4724_x_3.clone(), v4724_x_2.clone(), v4724_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticassumption_mod_cast "Lean.Parser.Tactic.tacticAssumption_mod_cast_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticAssumption_mod_cast_")] pub c_l_lean_parser_tactic_tacticassumption_mod_cast "Lean.Parser.Tactic.tacticAssumption_mod_cast_" = {
     let v4729_x_1 = c_l_lean_parser_tactic_optconfig();
     let v4728_x_1 = 0u8;
     let v4728_x_2 = s("assumption_mod_cast");
@@ -14292,7 +14323,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticassumption_mod_cast "Le
     let v4730_x_3 = f_l_lean_name_mkstr4(v4726_x_4.clone(), v4726_x_3.clone(), v4726_x_2.clone(), v4726_x_1.clone());
     ctor(3, [v4730_x_3.clone(), v4730_x_2.clone(), v4730_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticbv_omega "Lean.Parser.Tactic.tacticBv_omega" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticBv_omega")] pub c_l_lean_parser_tactic_tacticbv_omega "Lean.Parser.Tactic.tacticBv_omega" = {
     let v4734_x_1 = 0u8;
     let v4734_x_2 = s("bv_omega");
     let v4735_x_1 = ctor(6, [v4734_x_2.clone()], 1).u8(0, v4734_x_1).finish();
@@ -14304,7 +14335,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticbv_omega "Lean.Parser.T
     let v4735_x_3 = f_l_lean_name_mkstr4(v4732_x_4.clone(), v4732_x_3.clone(), v4732_x_2.clone(), v4732_x_1.clone());
     ctor(3, [v4735_x_3.clone(), v4735_x_2.clone(), v4735_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticdsimp_x3f_x21 "Lean.Parser.Tactic.tacticDsimp?!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticDsimp?!_")] pub c_l_lean_parser_tactic_tacticdsimp_x3f_x21 "Lean.Parser.Tactic.tacticDsimp?!_" = {
     let v4740_x_1 = c_l_lean_parser_tactic_dsimptraceargsrest();
     let v4739_x_1 = 0u8;
     let v4739_x_2 = s("dsimp?!");
@@ -14319,7 +14350,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticdsimp_x3f_x21 "Lean.Par
     let v4741_x_3 = f_l_lean_name_mkstr4(v4737_x_4.clone(), v4737_x_3.clone(), v4737_x_2.clone(), v4737_x_1.clone());
     ctor(3, [v4741_x_3.clone(), v4741_x_2.clone(), v4741_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticexact_mod_cast "Lean.Parser.Tactic.tacticExact_mod_cast_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticExact_mod_cast_")] pub c_l_lean_parser_tactic_tacticexact_mod_cast "Lean.Parser.Tactic.tacticExact_mod_cast_" = {
     let v4748_x_1 = c_l_lean_parser_tactic_tacticexact_mod_cast_00_closed_6();
     let v4745_x_1 = 0u8;
     let v4745_x_2 = s("exact_mod_cast ");
@@ -14340,7 +14371,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_tacticexact_mod_cast_00_closed_6 
     let x_2 = f_l_lean_name_mkstr1(v4747_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticexfalso "Lean.Parser.Tactic.tacticExfalso" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticExfalso")] pub c_l_lean_parser_tactic_tacticexfalso "Lean.Parser.Tactic.tacticExfalso" = {
     let v4753_x_1 = 0u8;
     let v4753_x_2 = s("exfalso");
     let v4754_x_1 = ctor(6, [v4753_x_2.clone()], 1).u8(0, v4753_x_1).finish();
@@ -14357,7 +14388,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_tactichave_00_closed_10 "Lean.Par
     let x_1 = f_l_lean_name_mkstr1(v4759_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tactichave_x27 "Lean.Parser.Tactic.tacticHave'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticHave'")] pub c_l_lean_parser_tactic_tactichave_x27 "Lean.Parser.Tactic.tacticHave'" = {
     let v4765_x_1 = c_l_lean_parser_tactic_tactichave_00_closed_10();
     let v4756_x_1 = s("letConfig");
     let v4757_x_1 = f_l_lean_name_mkstr1(v4756_x_1.clone());
@@ -14377,7 +14408,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tactichave_x27 "Lean.Parser.T
     let v4766_x_3 = f_l_lean_name_mkstr4(v4761_x_4.clone(), v4761_x_3.clone(), v4761_x_2.clone(), v4761_x_1.clone());
     ctor(3, [v4766_x_3.clone(), v4766_x_2.clone(), v4766_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticinfer_instance "Lean.Parser.Tactic.tacticInfer_instance" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticInfer_instance")] pub c_l_lean_parser_tactic_tacticinfer_instance "Lean.Parser.Tactic.tacticInfer_instance" = {
     let v4770_x_1 = 0u8;
     let v4770_x_2 = s("infer_instance");
     let v4771_x_1 = ctor(6, [v4770_x_2.clone()], 1).u8(0, v4770_x_1).finish();
@@ -14390,7 +14421,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticinfer_instance "Lean.Pa
     ctor(3, [v4771_x_3.clone(), v4771_x_2.clone(), v4771_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_tacticiterate_00_closed_3 "Lean.Parser.Tactic.tacticIterate____._closed_3" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticmvcgen_trivial "Lean.Parser.Tactic.tacticMvcgen_trivial" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticMvcgen_trivial")] pub c_l_lean_parser_tactic_tacticmvcgen_trivial "Lean.Parser.Tactic.tacticMvcgen_trivial" = {
     let v4778_x_1 = 0u8;
     let v4778_x_2 = s("mvcgen_trivial");
     let v4779_x_1 = ctor(6, [v4778_x_2.clone()], 1).u8(0, v4778_x_1).finish();
@@ -14402,7 +14433,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticmvcgen_trivial "Lean.Pa
     let v4779_x_3 = f_l_lean_name_mkstr4(v4776_x_4.clone(), v4776_x_3.clone(), v4776_x_2.clone(), v4776_x_1.clone());
     ctor(3, [v4779_x_3.clone(), v4779_x_2.clone(), v4779_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticmvcgen_trivial_extensible "Lean.Parser.Tactic.tacticMvcgen_trivial_extensible" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticMvcgen_trivial_extensible")] pub c_l_lean_parser_tactic_tacticmvcgen_trivial_extensible "Lean.Parser.Tactic.tacticMvcgen_trivial_extensible" = {
     let v4783_x_1 = 0u8;
     let v4783_x_2 = s("mvcgen_trivial_extensible");
     let v4784_x_1 = ctor(6, [v4783_x_2.clone()], 1).u8(0, v4783_x_1).finish();
@@ -14414,7 +14445,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticmvcgen_trivial_extensib
     let v4784_x_3 = f_l_lean_name_mkstr4(v4781_x_4.clone(), v4781_x_3.clone(), v4781_x_2.clone(), v4781_x_1.clone());
     ctor(3, [v4784_x_3.clone(), v4784_x_2.clone(), v4784_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticnext_x3d_x3e "Lean.Parser.Tactic.«tacticNext_=>_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticNext_=>_")] pub c_l_lean_parser_tactic_tacticnext_x3d_x3e "Lean.Parser.Tactic.«tacticNext_=>_»" = {
     let v4792_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4791_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_4();
     let v4789_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -14437,7 +14468,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticnext_x3d_x3e "Lean.Pars
     let v4793_x_3 = f_l_lean_name_mkstr4(v4786_x_4.clone(), v4786_x_3.clone(), v4786_x_2.clone(), v4786_x_1.clone());
     ctor(3, [v4793_x_3.clone(), v4793_x_2.clone(), v4793_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticnofun "Lean.Parser.Tactic.tacticNofun" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticNofun")] pub c_l_lean_parser_tactic_tacticnofun "Lean.Parser.Tactic.tacticNofun" = {
     let v4797_x_1 = 0u8;
     let v4797_x_2 = s("nofun");
     let v4798_x_1 = ctor(6, [v4797_x_2.clone()], 1).u8(0, v4797_x_1).finish();
@@ -14450,7 +14481,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticnofun "Lean.Parser.Tact
     ctor(3, [v4798_x_3.clone(), v4798_x_2.clone(), v4798_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_tacticnorm_cast_00_closed_2 "Lean.Parser.Tactic.tacticNorm_cast__._closed_2" = { s("norm_cast") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrefine_lift "Lean.Parser.Tactic.tacticRefine_lift_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRefine_lift_")] pub c_l_lean_parser_tactic_tacticrefine_lift "Lean.Parser.Tactic.tacticRefine_lift_" = {
     let v4804_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4803_x_1 = 0u8;
     let v4803_x_2 = s("refine_lift ");
@@ -14465,7 +14496,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrefine_lift "Lean.Parse
     let v4805_x_3 = f_l_lean_name_mkstr4(v4801_x_4.clone(), v4801_x_3.clone(), v4801_x_2.clone(), v4801_x_1.clone());
     ctor(3, [v4805_x_3.clone(), v4805_x_2.clone(), v4805_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrefine_lift_x27 "Lean.Parser.Tactic.tacticRefine_lift'_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRefine_lift'_")] pub c_l_lean_parser_tactic_tacticrefine_lift_x27 "Lean.Parser.Tactic.tacticRefine_lift'_" = {
     let v4810_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_31();
     let v4809_x_1 = 0u8;
     let v4809_x_2 = s("refine_lift' ");
@@ -14480,7 +14511,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrefine_lift_x27 "Lean.P
     let v4811_x_3 = f_l_lean_name_mkstr4(v4807_x_4.clone(), v4807_x_3.clone(), v4807_x_2.clone(), v4807_x_1.clone());
     ctor(3, [v4811_x_3.clone(), v4811_x_2.clone(), v4811_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrepeat "Lean.Parser.Tactic.tacticRepeat_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRepeat_")] pub c_l_lean_parser_tactic_tacticrepeat "Lean.Parser.Tactic.tacticRepeat_" = {
     let v4816_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4815_x_1 = 0u8;
     let v4815_x_2 = s("repeat ");
@@ -14495,7 +14526,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrepeat "Lean.Parser.Tac
     let v4817_x_3 = f_l_lean_name_mkstr4(v4813_x_4.clone(), v4813_x_3.clone(), v4813_x_2.clone(), v4813_x_1.clone());
     ctor(3, [v4817_x_3.clone(), v4817_x_2.clone(), v4817_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrfl "Lean.Parser.Tactic.tacticRfl" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRfl")] pub c_l_lean_parser_tactic_tacticrfl "Lean.Parser.Tactic.tacticRfl" = {
     let v4821_x_1 = 0u8;
     let v4821_x_2 = s("rfl");
     let v4822_x_1 = ctor(6, [v4821_x_2.clone()], 1).u8(0, v4821_x_1).finish();
@@ -14507,7 +14538,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrfl "Lean.Parser.Tactic
     let v4822_x_3 = f_l_lean_name_mkstr4(v4819_x_4.clone(), v4819_x_3.clone(), v4819_x_2.clone(), v4819_x_1.clone());
     ctor(3, [v4822_x_3.clone(), v4822_x_2.clone(), v4822_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrfl_x27 "Lean.Parser.Tactic.tacticRfl'" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRfl'")] pub c_l_lean_parser_tactic_tacticrfl_x27 "Lean.Parser.Tactic.tacticRfl'" = {
     let v4826_x_1 = 0u8;
     let v4826_x_2 = s("rfl'");
     let v4827_x_1 = ctor(6, [v4826_x_2.clone()], 1).u8(0, v4826_x_1).finish();
@@ -14519,7 +14550,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrfl_x27 "Lean.Parser.Ta
     let v4827_x_3 = f_l_lean_name_mkstr4(v4824_x_4.clone(), v4824_x_3.clone(), v4824_x_2.clone(), v4824_x_1.clone());
     ctor(3, [v4827_x_3.clone(), v4827_x_2.clone(), v4827_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrw_mod_cast "Lean.Parser.Tactic.tacticRw_mod_cast___" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticRw_mod_cast___")] pub c_l_lean_parser_tactic_tacticrw_mod_cast "Lean.Parser.Tactic.tacticRw_mod_cast___" = {
     let v4834_x_1 = G_L_LEAN_PARSER_TACTIC_LOCATION.get().clone();
     let v4774_x_1 = s("optional");
     let v4834_x_2 = f_l_lean_name_mkstr1(v4774_x_1.clone());
@@ -14543,7 +14574,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticrw_mod_cast "Lean.Parse
     let v4836_x_3 = f_l_lean_name_mkstr4(v4829_x_4.clone(), v4829_x_3.clone(), v4829_x_2.clone(), v4829_x_1.clone());
     ctor(3, [v4836_x_3.clone(), v4836_x_2.clone(), v4836_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimp_all_x3f_x21 "Lean.Parser.Tactic.tacticSimp_all?!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSimp_all?!_")] pub c_l_lean_parser_tactic_tacticsimp_all_x3f_x21 "Lean.Parser.Tactic.tacticSimp_all?!_" = {
     let v4841_x_1 = c_l_lean_parser_tactic_simpalltraceargsrest();
     let v4840_x_1 = 0u8;
     let v4840_x_2 = s("simp_all?!");
@@ -14558,7 +14589,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimp_all_x3f_x21 "Lean.
     let v4842_x_3 = f_l_lean_name_mkstr4(v4838_x_4.clone(), v4838_x_3.clone(), v4838_x_2.clone(), v4838_x_1.clone());
     ctor(3, [v4842_x_3.clone(), v4842_x_2.clone(), v4842_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimp_x3f_x21 "Lean.Parser.Tactic.tacticSimp?!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSimp?!_")] pub c_l_lean_parser_tactic_tacticsimp_x3f_x21 "Lean.Parser.Tactic.tacticSimp?!_" = {
     let v4847_x_1 = c_l_lean_parser_tactic_simptraceargsrest();
     let v4846_x_1 = 0u8;
     let v4846_x_2 = s("simp?!");
@@ -14573,7 +14604,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimp_x3f_x21 "Lean.Pars
     let v4848_x_3 = f_l_lean_name_mkstr4(v4844_x_4.clone(), v4844_x_3.clone(), v4844_x_2.clone(), v4844_x_1.clone());
     ctor(3, [v4848_x_3.clone(), v4848_x_2.clone(), v4848_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimpa_x21 "Lean.Parser.Tactic.tacticSimpa!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSimpa!_")] pub c_l_lean_parser_tactic_tacticsimpa_x21 "Lean.Parser.Tactic.tacticSimpa!_" = {
     let v4853_x_1 = c_l_lean_parser_tactic_simpaargsrest();
     let v4852_x_1 = 0u8;
     let v4852_x_2 = s("simpa!");
@@ -14588,7 +14619,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimpa_x21 "Lean.Parser.
     let v4854_x_3 = f_l_lean_name_mkstr4(v4850_x_4.clone(), v4850_x_3.clone(), v4850_x_2.clone(), v4850_x_1.clone());
     ctor(3, [v4854_x_3.clone(), v4854_x_2.clone(), v4854_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimpa_x3f "Lean.Parser.Tactic.tacticSimpa?_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSimpa?_")] pub c_l_lean_parser_tactic_tacticsimpa_x3f "Lean.Parser.Tactic.tacticSimpa?_" = {
     let v4859_x_1 = c_l_lean_parser_tactic_simpaargsrest();
     let v4858_x_1 = 0u8;
     let v4858_x_2 = s("simpa?");
@@ -14603,7 +14634,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimpa_x3f "Lean.Parser.
     let v4860_x_3 = f_l_lean_name_mkstr4(v4856_x_4.clone(), v4856_x_3.clone(), v4856_x_2.clone(), v4856_x_1.clone());
     ctor(3, [v4860_x_3.clone(), v4860_x_2.clone(), v4860_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimpa_x3f_x21 "Lean.Parser.Tactic.tacticSimpa?!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSimpa?!_")] pub c_l_lean_parser_tactic_tacticsimpa_x3f_x21 "Lean.Parser.Tactic.tacticSimpa?!_" = {
     let v4865_x_1 = c_l_lean_parser_tactic_simpaargsrest();
     let v4864_x_1 = 0u8;
     let v4864_x_2 = s("simpa?!");
@@ -14618,7 +14649,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsimpa_x3f_x21 "Lean.Par
     let v4866_x_3 = f_l_lean_name_mkstr4(v4862_x_4.clone(), v4862_x_3.clone(), v4862_x_2.clone(), v4862_x_1.clone());
     ctor(3, [v4866_x_3.clone(), v4866_x_2.clone(), v4866_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsorry "Lean.Parser.Tactic.tacticSorry" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSorry")] pub c_l_lean_parser_tactic_tacticsorry "Lean.Parser.Tactic.tacticSorry" = {
     let v4870_x_1 = 0u8;
     let v4870_x_2 = s("sorry");
     let v4871_x_1 = ctor(6, [v4870_x_2.clone()], 1).u8(0, v4870_x_1).finish();
@@ -14630,7 +14661,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsorry "Lean.Parser.Tact
     let v4871_x_3 = f_l_lean_name_mkstr4(v4868_x_4.clone(), v4868_x_3.clone(), v4868_x_2.clone(), v4868_x_1.clone());
     ctor(3, [v4871_x_3.clone(), v4871_x_2.clone(), v4871_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticstop "Lean.Parser.Tactic.tacticStop_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticStop_")] pub c_l_lean_parser_tactic_tacticstop "Lean.Parser.Tactic.tacticStop_" = {
     let v4876_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4876_x_2 = c_l_lean_parser_tactic_first_closed_7();
     let v4877_x_1 = ctor(1, [v4876_x_2.clone(), v4876_x_1.clone()], 0).finish();
@@ -14647,7 +14678,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticstop "Lean.Parser.Tacti
     let v4878_x_3 = f_l_lean_name_mkstr4(v4873_x_4.clone(), v4873_x_3.clone(), v4873_x_2.clone(), v4873_x_1.clone());
     ctor(3, [v4878_x_3.clone(), v4878_x_2.clone(), v4878_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsuffices "Lean.Parser.Tactic.tacticSuffices_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSuffices_")] pub c_l_lean_parser_tactic_tacticsuffices "Lean.Parser.Tactic.tacticSuffices_" = {
     let v4884_x_1 = s("sufficesDecl");
     let v4885_x_1 = f_l_lean_name_mkstr1(v4884_x_1.clone());
     let v4886_x_1 = ctor(0, [v4885_x_1.clone()], 0).finish();
@@ -14664,7 +14695,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticsuffices "Lean.Parser.T
     let v4887_x_3 = f_l_lean_name_mkstr4(v4880_x_4.clone(), v4880_x_3.clone(), v4880_x_2.clone(), v4880_x_1.clone());
     ctor(3, [v4887_x_3.clone(), v4887_x_2.clone(), v4887_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tactictrivial "Lean.Parser.Tactic.tacticTrivial" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticTrivial")] pub c_l_lean_parser_tactic_tactictrivial "Lean.Parser.Tactic.tacticTrivial" = {
     let v4891_x_1 = 0u8;
     let v4891_x_2 = s("trivial");
     let v4892_x_1 = ctor(6, [v4891_x_2.clone()], 1).u8(0, v4891_x_1).finish();
@@ -14676,7 +14707,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tactictrivial "Lean.Parser.Ta
     let v4892_x_3 = f_l_lean_name_mkstr4(v4889_x_4.clone(), v4889_x_3.clone(), v4889_x_2.clone(), v4889_x_1.clone());
     ctor(3, [v4892_x_3.clone(), v4892_x_2.clone(), v4892_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tactictry "Lean.Parser.Tactic.tacticTry_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticTry_")] pub c_l_lean_parser_tactic_tactictry "Lean.Parser.Tactic.tacticTry_" = {
     let v4897_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4896_x_1 = 0u8;
     let v4896_x_2 = s("try ");
@@ -14691,7 +14722,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tactictry "Lean.Parser.Tactic
     let v4898_x_3 = f_l_lean_name_mkstr4(v4894_x_4.clone(), v4894_x_3.clone(), v4894_x_2.clone(), v4894_x_1.clone());
     ctor(3, [v4898_x_3.clone(), v4898_x_2.clone(), v4898_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticunhygienic "Lean.Parser.Tactic.tacticUnhygienic_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tacticUnhygienic_")] pub c_l_lean_parser_tactic_tacticunhygienic "Lean.Parser.Tactic.tacticUnhygienic_" = {
     let v4903_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v4902_x_1 = 0u8;
     let v4902_x_2 = s("unhygienic ");
@@ -14706,7 +14737,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tacticunhygienic "Lean.Parser
     let v4904_x_3 = f_l_lean_name_mkstr4(v4900_x_4.clone(), v4900_x_3.clone(), v4900_x_2.clone(), v4900_x_1.clone());
     ctor(3, [v4904_x_3.clone(), v4904_x_2.clone(), v4904_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tracemessage "Lean.Parser.Tactic.traceMessage" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.traceMessage")] pub c_l_lean_parser_tactic_tracemessage "Lean.Parser.Tactic.traceMessage" = {
     let v4911_x_1 = c_l_lean_parser_tactic_tracemessage_closed_6();
     let v4908_x_1 = 0u8;
     let v4908_x_2 = s("trace ");
@@ -14726,7 +14757,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_tracemessage_closed_6 "Lean.Parse
     let x_1 = f_l_lean_name_mkstr1(v4910_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tracestate "Lean.Parser.Tactic.traceState" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.traceState")] pub c_l_lean_parser_tactic_tracestate "Lean.Parser.Tactic.traceState" = {
     let v4916_x_1 = 0u8;
     let v4916_x_2 = s("trace_state");
     let v4917_x_1 = ctor(6, [v4916_x_2.clone()], 1).u8(0, v4916_x_1).finish();
@@ -14738,7 +14769,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tracestate "Lean.Parser.Tacti
     let v4917_x_3 = f_l_lean_name_mkstr4(v4914_x_4.clone(), v4914_x_3.clone(), v4914_x_2.clone(), v4914_x_1.clone());
     ctor(3, [v4917_x_3.clone(), v4917_x_2.clone(), v4917_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_tryresult "Lean.Parser.Tactic.tryResult" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryResult")] pub c_l_lean_parser_tactic_tryresult "Lean.Parser.Tactic.tryResult" = {
     let v4928_x_1 = nat(0);
     let v4927_x_1 = s("tactic");
     let v4928_x_2 = f_l_lean_name_mkstr1(v4927_x_1.clone());
@@ -14759,7 +14790,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_tryresult "Lean.Parser.Tactic
     let v4921_x_3 = f_l_lean_name_mkstr4(v4919_x_4.clone(), v4919_x_3.clone(), v4919_x_2.clone(), v4919_x_1.clone());
     ctor(3, [v4921_x_3.clone(), v4921_x_2.clone(), v4921_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_trytrace "Lean.Parser.Tactic.tryTrace" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryTrace")] pub c_l_lean_parser_tactic_trytrace "Lean.Parser.Tactic.tryTrace" = {
     let v4930_x_1 = c_l_lean_parser_tactic_trytrace_closed_9();
     let v4930_x_2 = nat(1022);
     let v4932_x_1 = s("tryTrace");
@@ -14781,7 +14812,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_trytrace_closed_9 "Lean.Parser.Ta
     let x_3 = c_l_lean_parser_tactic_trytrace_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_trytracewith "Lean.Parser.Tactic.tryTraceWith" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryTraceWith")] pub c_l_lean_parser_tactic_trytracewith "Lean.Parser.Tactic.tryTraceWith" = {
     let v4943_x_1 = c_l_lean_parser_tactic_trytracewith_closed_7();
     let v4939_x_1 = s(" => ");
     let v4940_x_1 = ctor(5, [v4939_x_1.clone()], 0).finish();
@@ -14803,7 +14834,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_trytracewith_closed_7 "Lean.Parse
     let x_1 = f_l_lean_name_mkstr1(v4942_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_unfold "Lean.Parser.Tactic.unfold" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.unfold")] pub c_l_lean_parser_tactic_unfold "Lean.Parser.Tactic.unfold" = {
     let v4948_x_1 = c_l_lean_parser_tactic_change_closed_5();
     let v4947_x_1 = c_l_lean_parser_tactic_delta_closed_4();
     let v4946_x_1 = 0u8;
@@ -14822,7 +14853,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_unfold "Lean.Parser.Tactic.un
     ctor(3, [v4949_x_3.clone(), v4949_x_2.clone(), v4949_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_unfold_closed_0 "Lean.Parser.Tactic.unfold._closed_0" = { s("unfold") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_valconfigitem "Lean.Parser.Tactic.valConfigItem" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.valConfigItem")] pub c_l_lean_parser_tactic_valconfigitem "Lean.Parser.Tactic.valConfigItem" = {
     let v4968_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_35();
     let v4966_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_32();
     let v4962_x_1 = c_l_lean_parser_tactic_valconfigitem_closed_24();
@@ -14893,7 +14924,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_valconfigitem_closed_35 "Lean.Par
 lean_obj::lean_const! { c_l_lean_parser_tactic_valconfigitem_closed_5 "Lean.Parser.Tactic.valConfigItem._closed_5" = { let x_1 = s(" ("); ctor(5, [x_1.clone()], 0).finish() } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_valconfigitem_closed_7 "Lean.Parser.Tactic.valConfigItem._closed_7" = { let x_1 = s("notFollowedBy"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_valconfigitem_closed_9 "Lean.Parser.Tactic.valConfigItem._closed_9" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcalt "Lean.Parser.Tactic.vcAlt" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcAlt")] pub c_l_lean_parser_tactic_vcalt "Lean.Parser.Tactic.vcAlt" = {
     let v4980_x_1 = s("tacticSeq");
     let v4981_x_1 = f_l_lean_name_mkstr1(v4980_x_1.clone());
     let v4982_x_1 = ctor(0, [v4981_x_1.clone()], 0).finish();
@@ -14920,7 +14951,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcalt "Lean.Parser.Tactic.vcA
     ctor(9, [v4974_x_3.clone(), v4974_x_2.clone(), v4974_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_vcalt_closed_0 "Lean.Parser.Tactic.vcAlt._closed_0" = { s("vcAlt") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcalts "Lean.Parser.Tactic.vcAlts" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcAlts")] pub c_l_lean_parser_tactic_vcalts "Lean.Parser.Tactic.vcAlts" = {
     let v4989_x_1 = c_l_lean_parser_tactic_vcalt();
     let v4987_x_1 = s("colGe");
     let v4988_x_1 = f_l_lean_name_mkstr1(v4987_x_1.clone());
@@ -14956,7 +14987,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcalts "Lean.Parser.Tactic.vc
     ctor(9, [v4993_x_3.clone(), v4993_x_2.clone(), v4993_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_parser_tactic_vcalts_closed_0 "Lean.Parser.Tactic.vcAlts._closed_0" = { s("vcAlts") } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgen "Lean.Parser.Tactic.vcgen" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgen")] pub c_l_lean_parser_tactic_vcgen "Lean.Parser.Tactic.vcgen" = {
     let v5047_x_1 = c_l_lean_parser_tactic_vcgendischarge_quot_closed_8();
     let v5046_x_1 = 0u8;
     let v5046_x_2 = s(" with ");
@@ -15077,7 +15108,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_vcgen_closed_51 "Lean.Parser.Tact
     let x_3 = c_l_lean_parser_attr_spec_closed_6();
     ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgendischarge_quot "Lean.Parser.Tactic.vcgenDischarge.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischarge.quot")] pub c_l_lean_parser_tactic_vcgendischarge_quot "Lean.Parser.Tactic.vcgenDischarge.quot" = {
     let v5056_x_1 = s(")");
     let v5057_x_1 = ctor(5, [v5056_x_1.clone()], 0).finish();
     let v5057_x_2 = c_l_lean_parser_tactic_vcgendischarge_quot_closed_8();
@@ -15108,7 +15139,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_vcgendischarge_quot_closed_8 "Lea
     let x_2 = f_l_lean_name_mkstr1(v5065_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgendischargegrind "Lean.Parser.Tactic.vcgenDischargeGrind" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischargeGrind")] pub c_l_lean_parser_tactic_vcgendischargegrind "Lean.Parser.Tactic.vcgenDischargeGrind" = {
     let v5071_x_1 = nat(0);
     let v5070_x_1 = s("grind");
     let v5071_x_2 = f_l_lean_name_mkstr1(v5070_x_1.clone());
@@ -15121,7 +15152,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgendischargegrind "Lean.Par
     let v5072_x_3 = f_l_lean_name_mkstr4(v5068_x_4.clone(), v5068_x_3.clone(), v5068_x_2.clone(), v5068_x_1.clone());
     ctor(3, [v5072_x_3.clone(), v5072_x_2.clone(), v5072_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgendischargetactic "Lean.Parser.Tactic.vcgenDischargeTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischargeTactic")] pub c_l_lean_parser_tactic_vcgendischargetactic "Lean.Parser.Tactic.vcgenDischargeTactic" = {
     let v5077_x_1 = nat(0);
     let v5076_x_1 = s("tactic");
     let v5077_x_2 = f_l_lean_name_mkstr1(v5076_x_1.clone());
@@ -15134,7 +15165,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgendischargetactic "Lean.Pa
     let v5078_x_3 = f_l_lean_name_mkstr4(v5074_x_4.clone(), v5074_x_3.clone(), v5074_x_2.clone(), v5074_x_1.clone());
     ctor(3, [v5078_x_3.clone(), v5078_x_2.clone(), v5078_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgenmacro "Lean.Parser.Tactic.vcgenMacro" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenMacro")] pub c_l_lean_parser_tactic_vcgenmacro "Lean.Parser.Tactic.vcgenMacro" = {
     let v5082_x_1 = 0u8;
     let v5082_x_2 = s("vcgen");
     let v5083_x_1 = ctor(6, [v5082_x_2.clone()], 1).u8(0, v5082_x_1).finish();
@@ -15146,7 +15177,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_vcgenmacro "Lean.Parser.Tacti
     let v5083_x_3 = f_l_lean_name_mkstr4(v5080_x_4.clone(), v5080_x_3.clone(), v5080_x_2.clone(), v5080_x_1.clone());
     ctor(3, [v5083_x_3.clone(), v5083_x_2.clone(), v5083_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_withannotatestate "Lean.Parser.Tactic.withAnnotateState" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.withAnnotateState")] pub c_l_lean_parser_tactic_withannotatestate "Lean.Parser.Tactic.withAnnotateState" = {
     let v5089_x_1 = c_l_lean_parser_tactic_withannotatestate_closed_14();
     let v5086_x_1 = c_l_lean_parser_tactic_withannotatestate_closed_10();
     let v5095_x_1 = nat(0);
@@ -15181,7 +15212,7 @@ lean_obj::lean_const! { c_l_lean_parser_tactic_withannotatestate_closed_14 "Lean
     let x_2 = f_l_lean_name_mkstr1(v5088_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_withimplicit "Lean.Parser.Tactic.withImplicit" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.withImplicit")] pub c_l_lean_parser_tactic_withimplicit "Lean.Parser.Tactic.withImplicit" = {
     let v5103_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v5102_x_1 = 0u8;
     let v5102_x_2 = s("with_implicit ");
@@ -15196,7 +15227,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_withimplicit "Lean.Parser.Tac
     let v5104_x_3 = f_l_lean_name_mkstr4(v5100_x_4.clone(), v5100_x_3.clone(), v5100_x_2.clone(), v5100_x_1.clone());
     ctor(3, [v5104_x_3.clone(), v5104_x_2.clone(), v5104_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_withreducible "Lean.Parser.Tactic.withReducible" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.withReducible")] pub c_l_lean_parser_tactic_withreducible "Lean.Parser.Tactic.withReducible" = {
     let v5109_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v5108_x_1 = 0u8;
     let v5108_x_2 = s("with_reducible ");
@@ -15211,7 +15242,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_withreducible "Lean.Parser.Ta
     let v5110_x_3 = f_l_lean_name_mkstr4(v5106_x_4.clone(), v5106_x_3.clone(), v5106_x_2.clone(), v5106_x_1.clone());
     ctor(3, [v5110_x_3.clone(), v5110_x_2.clone(), v5110_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_withreducibleandinstances "Lean.Parser.Tactic.withReducibleAndInstances" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.withReducibleAndInstances")] pub c_l_lean_parser_tactic_withreducibleandinstances "Lean.Parser.Tactic.withReducibleAndInstances" = {
     let v5115_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v5114_x_1 = 0u8;
     let v5114_x_2 = s("with_reducible_and_instances ");
@@ -15226,7 +15257,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_withreducibleandinstances "Le
     let v5116_x_3 = f_l_lean_name_mkstr4(v5112_x_4.clone(), v5112_x_3.clone(), v5112_x_2.clone(), v5112_x_1.clone());
     ctor(3, [v5116_x_3.clone(), v5116_x_2.clone(), v5116_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_withunfoldingall "Lean.Parser.Tactic.withUnfoldingAll" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.withUnfoldingAll")] pub c_l_lean_parser_tactic_withunfoldingall "Lean.Parser.Tactic.withUnfoldingAll" = {
     let v5121_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v5120_x_1 = 0u8;
     let v5120_x_2 = s("with_unfolding_all ");
@@ -15241,7 +15272,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_withunfoldingall "Lean.Parser
     let v5122_x_3 = f_l_lean_name_mkstr4(v5118_x_4.clone(), v5118_x_3.clone(), v5118_x_2.clone(), v5118_x_1.clone());
     ctor(3, [v5122_x_3.clone(), v5122_x_2.clone(), v5122_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_tactic_withunfoldingnone "Lean.Parser.Tactic.withUnfoldingNone" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.withUnfoldingNone")] pub c_l_lean_parser_tactic_withunfoldingnone "Lean.Parser.Tactic.withUnfoldingNone" = {
     let v5127_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
     let v5126_x_1 = 0u8;
     let v5126_x_2 = s("with_unfolding_none ");
@@ -15256,7 +15287,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_tactic_withunfoldingnone "Lean.Parse
     let v5128_x_3 = f_l_lean_name_mkstr4(v5124_x_4.clone(), v5124_x_3.clone(), v5124_x_2.clone(), v5124_x_1.clone());
     ctor(3, [v5128_x_3.clone(), v5128_x_2.clone(), v5128_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_parser_timecmd "Lean.Parser.timeCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.timeCmd")] pub c_l_lean_parser_timecmd "Lean.Parser.timeCmd" = {
     let v5133_x_1 = c_l_lean_guardmsgscmd_closed_21();
     let v5132_x_1 = s("#time ");
     let v5133_x_2 = ctor(5, [v5132_x_1.clone()], 0).finish();
@@ -15269,7 +15300,7 @@ lean_obj::lean_const! { pub c_l_lean_parser_timecmd "Lean.Parser.timeCmd" = {
     let v5134_x_3 = f_l_lean_name_mkstr3(v5130_x_3.clone(), v5130_x_2.clone(), v5130_x_1.clone());
     ctor(3, [v5134_x_3.clone(), v5134_x_2.clone(), v5134_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_prettyprinter_instmonadquotationunexpandm "Lean.PrettyPrinter.instMonadQuotationUnexpandM" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.instMonadQuotationUnexpandM")] pub c_l_lean_prettyprinter_instmonadquotationunexpandm "Lean.PrettyPrinter.instMonadQuotationUnexpandM" = {
     let v5143_x_1 = obj(p_l_lean_prettyprinter_instmonadquotationunexpandm_lam_1_boxed_0());
     let v5141_x_1 = s("_fakeMod");
     let v5142_x_1 = f_l_lean_name_mkstr1(v5141_x_1.clone());
@@ -15284,7 +15315,7 @@ lean_obj::lean_const! { pub c_l_lean_prettyprinter_instmonadquotationunexpandm "
     let v5143_x_4 = ctor(0, [v5138_x_2.clone(), v5138_x_1.clone()], 0).finish();
     ctor(0, [v5143_x_4.clone(), v5143_x_3.clone(), v5143_x_2.clone(), v5143_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_rawstx_quot "Lean.rawStx.quot" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.rawStx.quot")] pub c_l_lean_rawstx_quot "Lean.rawStx.quot" = {
     let v5151_x_1 = c_l_prec_x28_x29_closed_7();
     let v5151_x_2 = c_l_lean_rawstx_quot_closed_7();
     let v5151_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
@@ -15314,7 +15345,7 @@ lean_obj::lean_const! { c_l_lean_rawstx_quot_closed_7 "Lean.rawStx.quot._closed_
     let x_2 = f_l_lean_name_mkstr1(v5150_x_1.clone());
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_reducecmd "Lean.reduceCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reduceCmd")] pub c_l_lean_reducecmd "Lean.reduceCmd" = {
     let v5158_x_1 = c_l_termdepifthenelse_closed_14();
     let v5157_x_1 = c_l_lean_reduceconfig();
     let v5156_x_1 = s("#reduce");
@@ -15329,7 +15360,7 @@ lean_obj::lean_const! { pub c_l_lean_reducecmd "Lean.reduceCmd" = {
     let v5159_x_3 = f_l_lean_name_mkstr2(v5154_x_2.clone(), v5154_x_1.clone());
     ctor(3, [v5159_x_3.clone(), v5159_x_2.clone(), v5159_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_reduceconfig "Lean.reduceConfig" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reduceConfig")] pub c_l_lean_reduceconfig "Lean.reduceConfig" = {
     let v5161_x_1 = c_l_prec_x28_x29_closed_7();
     let v5172_x_1 = c_l_termdepifthenelse_closed_14();
     let v5169_x_1 = c_l_termiflet_closed_7();
@@ -15361,8 +15392,8 @@ lean_obj::lean_const! { pub c_l_lean_reduceconfig "Lean.reduceConfig" = {
     ctor(9, [v5164_x_3.clone(), v5164_x_2.clone(), v5164_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_reduceconfig_closed_0 "Lean.reduceConfig._closed_0" = { s("reduceConfig") } }
-lean_obj::lean_const! { pub c_l_lean_reservedmacroscope "Lean.reservedMacroScope" = { nat(0) } }
-lean_obj::lean_const! { pub c_l_lean_runcmd "Lean.runCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.reservedMacroScope")] pub c_l_lean_reservedmacroscope "Lean.reservedMacroScope" = { nat(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runCmd")] pub c_l_lean_runcmd "Lean.runCmd" = {
     let v5177_x_1 = c_l_lean_byelab_closed_6();
     let v5176_x_1 = s("run_cmd ");
     let v5177_x_2 = ctor(5, [v5176_x_1.clone()], 0).finish();
@@ -15374,7 +15405,7 @@ lean_obj::lean_const! { pub c_l_lean_runcmd "Lean.runCmd" = {
     let v5178_x_3 = f_l_lean_name_mkstr2(v5174_x_2.clone(), v5174_x_1.clone());
     ctor(3, [v5178_x_3.clone(), v5178_x_2.clone(), v5178_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_runelab "Lean.runElab" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runElab")] pub c_l_lean_runelab "Lean.runElab" = {
     let v5183_x_1 = c_l_lean_byelab_closed_6();
     let v5182_x_1 = s("run_elab ");
     let v5183_x_2 = ctor(5, [v5182_x_1.clone()], 0).finish();
@@ -15386,7 +15417,7 @@ lean_obj::lean_const! { pub c_l_lean_runelab "Lean.runElab" = {
     let v5184_x_3 = f_l_lean_name_mkstr2(v5180_x_2.clone(), v5180_x_1.clone());
     ctor(3, [v5184_x_3.clone(), v5184_x_2.clone(), v5184_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_runmeta "Lean.runMeta" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.runMeta")] pub c_l_lean_runmeta "Lean.runMeta" = {
     let v5189_x_1 = c_l_lean_byelab_closed_6();
     let v5188_x_1 = s("run_meta ");
     let v5189_x_2 = ctor(5, [v5188_x_1.clone()], 0).finish();
@@ -15398,7 +15429,7 @@ lean_obj::lean_const! { pub c_l_lean_runmeta "Lean.runMeta" = {
     let v5190_x_3 = f_l_lean_name_mkstr2(v5186_x_2.clone(), v5186_x_1.clone());
     ctor(3, [v5190_x_3.clone(), v5190_x_2.clone(), v5190_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_setlibrarysuggestionscmd "Lean.setLibrarySuggestionsCmd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.setLibrarySuggestionsCmd")] pub c_l_lean_setlibrarysuggestionscmd "Lean.setLibrarySuggestionsCmd" = {
     let v5195_x_1 = c_l_termdepifthenelse_closed_14();
     let v5194_x_1 = s("set_library_suggestions");
     let v5195_x_2 = ctor(5, [v5194_x_1.clone()], 0).finish();
@@ -15410,7 +15441,7 @@ lean_obj::lean_const! { pub c_l_lean_setlibrarysuggestionscmd "Lean.setLibrarySu
     let v5196_x_3 = f_l_lean_name_mkstr2(v5192_x_2.clone(), v5192_x_1.clone());
     ctor(3, [v5196_x_3.clone(), v5196_x_2.clone(), v5196_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_solvetactic "Lean.solveTactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.solveTactic")] pub c_l_lean_solvetactic "Lean.solveTactic" = {
     let v5200_x_1 = s("tacticSeq");
     let v5201_x_1 = f_l_lean_name_mkstr1(v5200_x_1.clone());
     let v5202_x_1 = ctor(0, [v5201_x_1.clone()], 0).finish();
@@ -15444,7 +15475,7 @@ lean_obj::lean_const! { pub c_l_lean_solvetactic "Lean.solveTactic" = {
     let v5207_x_3 = f_l_lean_name_mkstr2(v5198_x_2.clone(), v5198_x_1.clone());
     ctor(3, [v5207_x_3.clone(), v5207_x_2.clone(), v5207_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_suggest_for "Lean.suggest_for" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.suggest_for")] pub c_l_lean_suggest_for "Lean.suggest_for" = {
     let v5218_x_1 = c_l_lean_deprecated_closed_3();
     let v94_x_1 = s("many1");
     let v5218_x_2 = f_l_lean_name_mkstr1(v94_x_1.clone());
@@ -15461,28 +15492,28 @@ lean_obj::lean_const! { pub c_l_lean_suggest_for "Lean.suggest_for" = {
     ctor(3, [v5220_x_3.clone(), v5220_x_2.clone(), v5220_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_suggest_for_closed_0 "Lean.suggest_for._closed_0" = { s("suggest_for") } }
-lean_obj::lean_const! { pub c_l_lean_syntax_decodequotedchar_boxed_const_1 "Lean.Syntax.decodeQuotedChar._boxed_const_1" = { let x_1 = 9u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_decodequotedchar_boxed_const_2 "Lean.Syntax.decodeQuotedChar._boxed_const_2" = { let x_1 = 10u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_decodequotedchar_boxed_const_3 "Lean.Syntax.decodeQuotedChar._boxed_const_3" = { let x_1 = 13u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_decodequotedchar_boxed_const_4 "Lean.Syntax.decodeQuotedChar._boxed_const_4" = { let x_1 = 39u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_decodequotedchar_boxed_const_5 "Lean.Syntax.decodeQuotedChar._boxed_const_5" = { let x_1 = 34u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_decodequotedchar_boxed_const_6 "Lean.Syntax.decodeQuotedChar._boxed_const_6" = { let x_1 = 92u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_instbeq "Lean.Syntax.instBEq" = { obj(p_l_lean_syntax_structeq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil "Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_1")] pub c_l_lean_syntax_decodequotedchar_boxed_const_1 "Lean.Syntax.decodeQuotedChar._boxed_const_1" = { let x_1 = 9u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_2")] pub c_l_lean_syntax_decodequotedchar_boxed_const_2 "Lean.Syntax.decodeQuotedChar._boxed_const_2" = { let x_1 = 10u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_3")] pub c_l_lean_syntax_decodequotedchar_boxed_const_3 "Lean.Syntax.decodeQuotedChar._boxed_const_3" = { let x_1 = 13u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_4")] pub c_l_lean_syntax_decodequotedchar_boxed_const_4 "Lean.Syntax.decodeQuotedChar._boxed_const_4" = { let x_1 = 39u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_5")] pub c_l_lean_syntax_decodequotedchar_boxed_const_5 "Lean.Syntax.decodeQuotedChar._boxed_const_5" = { let x_1 = 34u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.decodeQuotedChar._boxed_const_6")] pub c_l_lean_syntax_decodequotedchar_boxed_const_6 "Lean.Syntax.decodeQuotedChar._boxed_const_6" = { let x_1 = 92u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instBEq")] pub c_l_lean_syntax_instbeq "Lean.Syntax.instBEq" = { obj(p_l_lean_syntax_structeq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil")] pub c_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil "Lean.Syntax.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil" = {
     obj(p_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil_lam_0_0())
 } }
-lean_obj::lean_const! { pub c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil "Lean.Syntax.instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil")] pub c_l_lean_syntax_instcoetermtsyntaxconssyntaxnodekindmkstr4nil "Lean.Syntax.instCoeTermTSyntaxConsSyntaxNodeKindMkStr4Nil" = {
     obj(p_l_lean_tsyntax_instcoeconssyntaxnodekindnil_redarg_lam_0_boxed_0())
 } }
-lean_obj::lean_const! { pub c_l_lean_syntax_instgetelemnattrue "Lean.Syntax.instGetElemNatTrue" = { obj(p_l_lean_syntax_instgetelemnattrue_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_insttoformat "Lean.Syntax.instToFormat" = { c_l_lean_syntax_insttoformat_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instGetElemNatTrue")] pub c_l_lean_syntax_instgetelemnattrue "Lean.Syntax.instGetElemNatTrue" = { obj(p_l_lean_syntax_instgetelemnattrue_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToFormat")] pub c_l_lean_syntax_insttoformat "Lean.Syntax.instToFormat" = { c_l_lean_syntax_insttoformat_closed_0() } }
 lean_obj::lean_const! { c_l_lean_syntax_insttoformat_closed_0 "Lean.Syntax.instToFormat._closed_0" = { obj(p_l_lean_syntax_insttoformat_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_lean_syntax_insttostring "Lean.Syntax.instToString" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instToString")] pub c_l_lean_syntax_insttostring "Lean.Syntax.instToString" = {
     let v5225_x_1 = c_l_lean_syntax_insttoformat_closed_0();
     let v5225_x_2 = obj(p_l_lean_syntax_insttostring_lam_0_0());
     obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v5225_x_2.clone(), v5225_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_lean_toolchain "Lean.toolchain" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.toolchain")] pub c_l_lean_toolchain "Lean.toolchain" = {
     let x_1 = c_l_lean_versionstring_closed_0();
     let x_2 = c_l_lean_versionstring_closed_1();
     match x_2 {
@@ -15534,17 +15565,17 @@ lean_obj::lean_const! { c_l_lean_toolchain_closed_7 "Lean.toolchain._closed_7" =
     let x_2 = f_lean_string_append(v5230_x_2.clone(), &v5230_x_1);
     f_lean_string_append(x_2.clone(), &x_1)
 } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoecharlitterm "Lean.TSyntax.instCoeCharLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoeidentlevel "Lean.TSyntax.instCoeIdentLevel" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoeidentterm "Lean.TSyntax.instCoeIdentTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeCharLitTerm")] pub c_l_lean_tsyntax_instcoecharlitterm "Lean.TSyntax.instCoeCharLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeIdentLevel")] pub c_l_lean_tsyntax_instcoeidentlevel "Lean.TSyntax.instCoeIdentLevel" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeIdentTerm")] pub c_l_lean_tsyntax_instcoeidentterm "Lean.TSyntax.instCoeIdentTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
 lean_obj::lean_const! { c_l_lean_tsyntax_instcoeidentterm_closed_0 "Lean.TSyntax.instCoeIdentTerm._closed_0" = { obj(p_l_lean_tsyntax_instcoeidentterm_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoenamelitterm "Lean.TSyntax.instCoeNameLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoenumlitprec "Lean.TSyntax.instCoeNumLitPrec" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoenumlitprio "Lean.TSyntax.instCoeNumLitPrio" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoenumlitterm "Lean.TSyntax.instCoeNumLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoescientificlitterm "Lean.TSyntax.instCoeScientificLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_tsyntax_instcoestrlitterm "Lean.TSyntax.instCoeStrLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
-lean_obj::lean_const! { pub c_l_lean_unbracketedexplicitbinders "Lean.unbracketedExplicitBinders" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNameLitTerm")] pub c_l_lean_tsyntax_instcoenamelitterm "Lean.TSyntax.instCoeNameLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNumLitPrec")] pub c_l_lean_tsyntax_instcoenumlitprec "Lean.TSyntax.instCoeNumLitPrec" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNumLitPrio")] pub c_l_lean_tsyntax_instcoenumlitprio "Lean.TSyntax.instCoeNumLitPrio" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeNumLitTerm")] pub c_l_lean_tsyntax_instcoenumlitterm "Lean.TSyntax.instCoeNumLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeScientificLitTerm")] pub c_l_lean_tsyntax_instcoescientificlitterm "Lean.TSyntax.instCoeScientificLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TSyntax.instCoeStrLitTerm")] pub c_l_lean_tsyntax_instcoestrlitterm "Lean.TSyntax.instCoeStrLitTerm" = { c_l_lean_tsyntax_instcoeidentterm_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.unbracketedExplicitBinders")] pub c_l_lean_unbracketedexplicitbinders "Lean.unbracketedExplicitBinders" = {
     let v5238_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v5236_x_1 = s(" : ");
     let v5238_x_2 = ctor(5, [v5236_x_1.clone()], 0).finish();
@@ -15582,7 +15613,7 @@ lean_obj::lean_const! { c_l_lean_unbracketedexplicitbinders_closed_9 "Lean.unbra
     let x_1 = f_l_lean_name_mkstr1(v5246_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_lean_unifconstraint "Lean.unifConstraint" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.unifConstraint")] pub c_l_lean_unifconstraint "Lean.unifConstraint" = {
     let v5252_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v5250_x_1 = 0u8;
     let v5250_x_2 = s(" =?= ");
@@ -15600,7 +15631,7 @@ lean_obj::lean_const! { pub c_l_lean_unifconstraint "Lean.unifConstraint" = {
     ctor(9, [v5253_x_3.clone(), v5253_x_2.clone(), v5253_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_unifconstraint_closed_0 "Lean.unifConstraint._closed_0" = { s("unifConstraint") } }
-lean_obj::lean_const! { pub c_l_lean_unifconstraintelem "Lean.unifConstraintElem" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.unifConstraintElem")] pub c_l_lean_unifconstraintelem "Lean.unifConstraintElem" = {
     let v5260_x_1 = c_l_lean_unifconstraintelem_closed_7();
     let v5260_x_2 = c_l_lean_unbracketedexplicitbinders_closed_13();
     let v5261_x_1 = ctor(1, [v5260_x_2.clone(), v5260_x_1.clone()], 0).finish();
@@ -15623,7 +15654,7 @@ lean_obj::lean_const! { c_l_lean_unifconstraintelem_closed_4 "Lean.unifConstrain
     ctor(0, [x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_lean_unifconstraintelem_closed_7 "Lean.unifConstraintElem._closed_7" = { let x_1 = s(", "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_lean_univ_out_params "Lean.univ_out_params" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.univ_out_params")] pub c_l_lean_univ_out_params "Lean.univ_out_params" = {
     let v5264_x_1 = c_l_lean_univ_out_params_closed_3();
     let v5263_x_1 = 0u8;
     let v5263_x_2 = c_l_lean_univ_out_params_closed_0();
@@ -15643,15 +15674,16 @@ lean_obj::lean_const! { c_l_lean_univ_out_params_closed_3 "Lean.univ_out_params.
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
 /// `Lean.version.isRelease`
+#[lean_obj::lean_export("Lean.version.isRelease")]
 pub fn c_l_lean_version_isrelease() -> u8 {
     let v5266_x_1 = lean_obj::Obj::boxed(0);
     f_lean_version_get_is_release(v5266_x_1.clone())
 }
 
-lean_obj::lean_const! { pub c_l_lean_version_major "Lean.version.major" = { let v5267_x_1 = boxed(0); f_lean_version_get_major(v5267_x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_version_minor "Lean.version.minor" = { let v5268_x_1 = boxed(0); f_lean_version_get_minor(v5268_x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_version_patch "Lean.version.patch" = { let v5269_x_1 = boxed(0); f_lean_version_get_patch(v5269_x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_lean_version_specialdesc "Lean.version.specialDesc" = { let v5270_x_1 = boxed(0); f_lean_version_get_special_desc(v5270_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.major")] pub c_l_lean_version_major "Lean.version.major" = { let v5267_x_1 = boxed(0); f_lean_version_get_major(v5267_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.minor")] pub c_l_lean_version_minor "Lean.version.minor" = { let v5268_x_1 = boxed(0); f_lean_version_get_minor(v5268_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.patch")] pub c_l_lean_version_patch "Lean.version.patch" = { let v5269_x_1 = boxed(0); f_lean_version_get_patch(v5269_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.version.specialDesc")] pub c_l_lean_version_specialdesc "Lean.version.specialDesc" = { let v5270_x_1 = boxed(0); f_lean_version_get_special_desc(v5270_x_1.clone()) } }
 lean_obj::lean_const! { c_l_lean_versionstring_closed_0 "Lean.versionString._closed_0" = { s("") } }
 /// `Lean.versionString._closed_1`
 fn c_l_lean_versionstring_closed_1() -> u8 {
@@ -15661,7 +15693,7 @@ fn c_l_lean_versionstring_closed_1() -> u8 {
         == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_1).as_str()) as u8
 }
 
-lean_obj::lean_const! { pub c_l_lean_versionstringcore "Lean.versionStringCore" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.versionStringCore")] pub c_l_lean_versionstringcore "Lean.versionStringCore" = {
     let v5277_x_1 = c_l_lean_version_patch();
     let v5278_x_1 = f_l_nat_reprfast(v5277_x_1.clone());
     let v5276_x_1 = c_l_lean_versionstringcore_closed_1();
@@ -15676,7 +15708,7 @@ lean_obj::lean_const! { pub c_l_lean_versionstringcore "Lean.versionStringCore" 
     f_lean_string_append(v5278_x_2.clone(), &v5278_x_1)
 } }
 lean_obj::lean_const! { c_l_lean_versionstringcore_closed_1 "Lean.versionStringCore._closed_1" = { s(".") } }
-lean_obj::lean_const! { pub c_l_lean_withannotateterm "Lean.withAnnotateTerm" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Lean.withAnnotateTerm")] pub c_l_lean_withannotateterm "Lean.withAnnotateTerm" = {
     let v5285_x_1 = c_l_termdepifthenelse_closed_14();
     let v5284_x_1 = c_l_lean_parser_tactic_casearg_closed_5();
     let v5283_x_1 = c_l_lean_rawstx_quot_closed_7();
@@ -15694,12 +15726,12 @@ lean_obj::lean_const! { pub c_l_lean_withannotateterm "Lean.withAnnotateTerm" = 
     let v5286_x_3 = f_l_lean_name_mkstr2(v5280_x_2.clone(), v5280_x_1.clone());
     ctor(3, [v5286_x_3.clone(), v5286_x_2.clone(), v5286_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_list_instfunctor "List.instFunctor" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("List.instFunctor")] pub c_l_list_instfunctor "List.instFunctor" = {
     let v5289_x_1 = obj(p_l_list_instfunctor_lam_0_0());
     let v5289_x_2 = obj(p_l_list_maptr_0());
     ctor(0, [v5289_x_2.clone(), v5289_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_list_lex_auto_1 "List.lex._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("List.lex._auto_1")] pub c_l_list_lex_auto_1 "List.lex._auto_1" = {
     let v5327_x_1 = s(")");
     let v5328_x_1 = f_l_lean_mkatom(v5327_x_1.clone());
     let v5323_x_1 = c_l_list_lex_auto_1_closed_40();
@@ -15812,7 +15844,7 @@ lean_obj::lean_const! { c_l_list_lex_auto_1_closed_40 "List.lex._auto_1._closed_
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_list_lex_auto_1_closed_5 "List.lex._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_list_tacticsizeof_list_dec "List.tacticSizeOf_list_dec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("List.tacticSizeOf_list_dec")] pub c_l_list_tacticsizeof_list_dec "List.tacticSizeOf_list_dec" = {
     let v5346_x_1 = 0u8;
     let v5346_x_2 = s("sizeOf_list_dec");
     let v5347_x_1 = ctor(6, [v5346_x_2.clone()], 1).u8(0, v5346_x_1).finish();
@@ -15822,7 +15854,7 @@ lean_obj::lean_const! { pub c_l_list_tacticsizeof_list_dec "List.tacticSizeOf_li
     let v5347_x_3 = f_l_lean_name_mkstr2(v5344_x_2.clone(), v5344_x_1.clone());
     ctor(3, [v5347_x_3.clone(), v5347_x_2.clone(), v5347_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_nat_bitwise_div_two_pow_auto_9 "Nat.bitwise_div_two_pow._auto_9" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.bitwise_div_two_pow._auto_9")] pub c_l_nat_bitwise_div_two_pow_auto_9 "Nat.bitwise_div_two_pow._auto_9" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
 lean_obj::lean_const! { c_l_nat_bitwise_div_two_pow_auto_9_closed_0 "Nat.bitwise_div_two_pow._auto_9._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_nat_bitwise_div_two_pow_auto_9_closed_1 "Nat.bitwise_div_two_pow._auto_9._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_nat_bitwise_div_two_pow_auto_9_closed_2 "Nat.bitwise_div_two_pow._auto_9._closed_2" = { s("Tactic") } }
@@ -15864,42 +15896,42 @@ lean_obj::lean_const! { c_l_nat_bitwise_div_two_pow_auto_9_closed_21 "Nat.bitwis
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_nat_bitwise_div_two_pow_auto_9_closed_5 "Nat.bitwise_div_two_pow._auto_9._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_nat_bitwise_mod_two_pow_auto_9 "Nat.bitwise_mod_two_pow._auto_9" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
-lean_obj::lean_const! { pub c_l_nat_bitwise_mul_two_pow_auto_9 "Nat.bitwise_mul_two_pow._auto_9" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
-lean_obj::lean_const! { pub c_l_nat_dfold_add_auto_5 "Nat.dfold_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfold_auto_1 "Nat.dfold._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfold_congr_auto_1 "Nat.dfold_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfold_succ_auto_3 "Nat.dfold_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfold_zero_auto_1 "Nat.dfold_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfoldrev_add_auto_5 "Nat.dfoldRev_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfoldrev_auto_1 "Nat.dfoldRev._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfoldrev_congr_auto_1 "Nat.dfoldRev_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfoldrev_succ_auto_3 "Nat.dfoldRev_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_dfoldrev_zero_auto_1 "Nat.dfoldRev_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_nat_instandop "Nat.instAndOp" = { obj(p_l_nat_land_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_instdiv "Nat.instDiv" = { obj(p_l_nat_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_instdvd "Nat.instDvd" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_nat_instmax "Nat.instMax" = { obj(p_l_nat_instmax_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_instmod "Nat.instMod" = { obj(p_l_nat_mod_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_instorop "Nat.instOrOp" = { obj(p_l_nat_lor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_instshiftleft "Nat.instShiftLeft" = { obj(p_l_nat_shiftleft_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_instshiftright "Nat.instShiftRight" = { obj(p_l_nat_shiftright_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_insttransle "Nat.instTransLe" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_nat_insttranslelt "Nat.instTransLeLt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_nat_insttranslt "Nat.instTransLt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_nat_insttransltle "Nat.instTransLtLe" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_nat_instxorop "Nat.instXorOp" = { obj(p_l_nat_xor_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_nat_internal_linear_fixedvar "Nat.Internal.Linear.fixedVar" = { nat(100000000) } }
-lean_obj::lean_const! { pub c_l_nat_internal_linear_hugefuel "Nat.Internal.Linear.hugeFuel" = { nat(1000000) } }
-lean_obj::lean_const! { pub c_l_nat_shiftleft_bitwise_distrib_auto_5 "Nat.shiftLeft_bitwise_distrib._auto_5" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
-lean_obj::lean_const! { pub c_l_nat_shiftright_bitwise_distrib_auto_5 "Nat.shiftRight_bitwise_distrib._auto_5" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
-lean_obj::lean_const! { pub c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1 "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.bitwise_mod_two_pow._auto_9")] pub c_l_nat_bitwise_mod_two_pow_auto_9 "Nat.bitwise_mod_two_pow._auto_9" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.bitwise_mul_two_pow._auto_9")] pub c_l_nat_bitwise_mul_two_pow_auto_9 "Nat.bitwise_mul_two_pow._auto_9" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_add._auto_5")] pub c_l_nat_dfold_add_auto_5 "Nat.dfold_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold._auto_1")] pub c_l_nat_dfold_auto_1 "Nat.dfold._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_congr._auto_1")] pub c_l_nat_dfold_congr_auto_1 "Nat.dfold_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_succ._auto_3")] pub c_l_nat_dfold_succ_auto_3 "Nat.dfold_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfold_zero._auto_1")] pub c_l_nat_dfold_zero_auto_1 "Nat.dfold_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_add._auto_5")] pub c_l_nat_dfoldrev_add_auto_5 "Nat.dfoldRev_add._auto_5" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev._auto_1")] pub c_l_nat_dfoldrev_auto_1 "Nat.dfoldRev._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_congr._auto_1")] pub c_l_nat_dfoldrev_congr_auto_1 "Nat.dfoldRev_congr._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_succ._auto_3")] pub c_l_nat_dfoldrev_succ_auto_3 "Nat.dfoldRev_succ._auto_3" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.dfoldRev_zero._auto_1")] pub c_l_nat_dfoldrev_zero_auto_1 "Nat.dfoldRev_zero._auto_1" = { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instAndOp")] pub c_l_nat_instandop "Nat.instAndOp" = { obj(p_l_nat_land_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDiv")] pub c_l_nat_instdiv "Nat.instDiv" = { obj(p_l_nat_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instDvd")] pub c_l_nat_instdvd "Nat.instDvd" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMax")] pub c_l_nat_instmax "Nat.instMax" = { obj(p_l_nat_instmax_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instMod")] pub c_l_nat_instmod "Nat.instMod" = { obj(p_l_nat_mod_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instOrOp")] pub c_l_nat_instorop "Nat.instOrOp" = { obj(p_l_nat_lor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftLeft")] pub c_l_nat_instshiftleft "Nat.instShiftLeft" = { obj(p_l_nat_shiftleft_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftRight")] pub c_l_nat_instshiftright "Nat.instShiftRight" = { obj(p_l_nat_shiftright_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLe")] pub c_l_nat_insttransle "Nat.instTransLe" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLeLt")] pub c_l_nat_insttranslelt "Nat.instTransLeLt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLt")] pub c_l_nat_insttranslt "Nat.instTransLt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instTransLtLe")] pub c_l_nat_insttransltle "Nat.instTransLtLe" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instXorOp")] pub c_l_nat_instxorop "Nat.instXorOp" = { obj(p_l_nat_xor_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.Internal.Linear.fixedVar")] pub c_l_nat_internal_linear_fixedvar "Nat.Internal.Linear.fixedVar" = { nat(100000000) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.Internal.Linear.hugeFuel")] pub c_l_nat_internal_linear_hugefuel "Nat.Internal.Linear.hugeFuel" = { nat(1000000) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.shiftLeft_bitwise_distrib._auto_5")] pub c_l_nat_shiftleft_bitwise_distrib_auto_5 "Nat.shiftLeft_bitwise_distrib._auto_5" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Nat.shiftRight_bitwise_distrib._auto_5")] pub c_l_nat_shiftright_bitwise_distrib_auto_5 "Nat.shiftRight_bitwise_distrib._auto_5" = { c_l_nat_bitwise_div_two_pow_auto_9_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0._boxed_const_1")] pub c_l_panic_at_00_private_std_time_zoned_database_tzif_0_std_time_timezone_tzif_touint32_spec_0_boxed_const_1 "panic._at_._private.Std.Time.Zoned.Database.TzIf.0.Std.Time.TimeZone.TZif.toUInt32.spec_0._boxed_const_1" = {
     let x_1 = 0u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" = { let x_1 = 65u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1")] pub c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" = { let x_1 = 65u32; boxed(x_1 as usize) } }
 lean_obj::lean_const! { c_l_prec_x28_x29_closed_7 "«prec(_)»._closed_7" = { let x_1 = s(")"); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_precarg "precArg" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("precArg")] pub c_l_precarg "precArg" = {
     let v5378_x_1 = 0u8;
     let v5378_x_2 = s("arg");
     let v5379_x_1 = ctor(6, [v5378_x_2.clone()], 1).u8(0, v5378_x_1).finish();
@@ -15908,7 +15940,7 @@ lean_obj::lean_const! { pub c_l_precarg "precArg" = {
     let v5379_x_3 = f_l_lean_name_mkstr1(v5376_x_1.clone());
     ctor(3, [v5379_x_3.clone(), v5379_x_2.clone(), v5379_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_preclead "precLead" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("precLead")] pub c_l_preclead "precLead" = {
     let v5383_x_1 = 0u8;
     let v5383_x_2 = s("lead");
     let v5384_x_1 = ctor(6, [v5383_x_2.clone()], 1).u8(0, v5383_x_1).finish();
@@ -15917,7 +15949,7 @@ lean_obj::lean_const! { pub c_l_preclead "precLead" = {
     let v5384_x_3 = f_l_lean_name_mkstr1(v5381_x_1.clone());
     ctor(3, [v5384_x_3.clone(), v5384_x_2.clone(), v5384_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_precmax "precMax" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("precMax")] pub c_l_precmax "precMax" = {
     let v5388_x_1 = 0u8;
     let v5388_x_2 = s("max");
     let v5389_x_1 = ctor(6, [v5388_x_2.clone()], 1).u8(0, v5388_x_1).finish();
@@ -15926,7 +15958,7 @@ lean_obj::lean_const! { pub c_l_precmax "precMax" = {
     let v5389_x_3 = f_l_lean_name_mkstr1(v5386_x_1.clone());
     ctor(3, [v5389_x_3.clone(), v5389_x_2.clone(), v5389_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_precmin "precMin" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("precMin")] pub c_l_precmin "precMin" = {
     let v5398_x_1 = 0u8;
     let v5398_x_2 = s("min");
     let v5399_x_1 = ctor(6, [v5398_x_2.clone()], 1).u8(0, v5398_x_1).finish();
@@ -15935,7 +15967,7 @@ lean_obj::lean_const! { pub c_l_precmin "precMin" = {
     let v5399_x_3 = f_l_lean_name_mkstr1(v5396_x_1.clone());
     ctor(3, [v5399_x_3.clone(), v5399_x_2.clone(), v5399_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_precmin1 "precMin1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("precMin1")] pub c_l_precmin1 "precMin1" = {
     let v5393_x_1 = 0u8;
     let v5393_x_2 = s("min1");
     let v5394_x_1 = ctor(6, [v5393_x_2.clone()], 1).u8(0, v5393_x_1).finish();
@@ -15944,7 +15976,7 @@ lean_obj::lean_const! { pub c_l_precmin1 "precMin1" = {
     let v5394_x_3 = f_l_lean_name_mkstr1(v5391_x_1.clone());
     ctor(3, [v5394_x_3.clone(), v5394_x_2.clone(), v5394_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_priodefault "prioDefault" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("prioDefault")] pub c_l_priodefault "prioDefault" = {
     let v5403_x_1 = 0u8;
     let v5403_x_2 = s("default");
     let v5404_x_1 = ctor(6, [v5403_x_2.clone()], 1).u8(0, v5403_x_1).finish();
@@ -15953,7 +15985,7 @@ lean_obj::lean_const! { pub c_l_priodefault "prioDefault" = {
     let v5404_x_3 = f_l_lean_name_mkstr1(v5401_x_1.clone());
     ctor(3, [v5404_x_3.clone(), v5404_x_2.clone(), v5404_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_priohigh "prioHigh" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("prioHigh")] pub c_l_priohigh "prioHigh" = {
     let v5408_x_1 = 0u8;
     let v5408_x_2 = s("high");
     let v5409_x_1 = ctor(6, [v5408_x_2.clone()], 1).u8(0, v5408_x_1).finish();
@@ -15962,7 +15994,7 @@ lean_obj::lean_const! { pub c_l_priohigh "prioHigh" = {
     let v5409_x_3 = f_l_lean_name_mkstr1(v5406_x_1.clone());
     ctor(3, [v5409_x_3.clone(), v5409_x_2.clone(), v5409_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_priolow "prioLow" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("prioLow")] pub c_l_priolow "prioLow" = {
     let v5413_x_1 = 0u8;
     let v5413_x_2 = s("low");
     let v5414_x_1 = ctor(6, [v5413_x_2.clone()], 1).u8(0, v5413_x_1).finish();
@@ -15971,7 +16003,7 @@ lean_obj::lean_const! { pub c_l_priolow "prioLow" = {
     let v5414_x_3 = f_l_lean_name_mkstr1(v5411_x_1.clone());
     ctor(3, [v5414_x_3.clone(), v5414_x_2.clone(), v5414_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_priomid "prioMid" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("prioMid")] pub c_l_priomid "prioMid" = {
     let v5418_x_1 = 0u8;
     let v5418_x_2 = s("mid");
     let v5419_x_1 = ctor(6, [v5418_x_2.clone()], 1).u8(0, v5418_x_1).finish();
@@ -15980,26 +16012,26 @@ lean_obj::lean_const! { pub c_l_priomid "prioMid" = {
     let v5419_x_3 = f_l_lean_name_mkstr1(v5416_x_1.clone());
     ctor(3, [v5419_x_3.clone(), v5419_x_2.clone(), v5419_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_2" = {
     c_l_array_qpartition_auto_1_closed_26()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_4" = {
     c_l_array_qpartition_auto_1_closed_26()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6")] pub c_l_private_init_data_array_qsort_basic_0_array_qpartition_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition._auto_6" = {
     c_l_array_qpartition_auto_1_closed_26()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2" = { c_l_array_qpartition_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4" = { c_l_array_qpartition_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6" = { c_l_array_qpartition_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_private_init_data_bytearray_lex_0_bytearray_insttransnotlt "_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_private_init_data_nat_fold_0_nat_apply_dfoldcast_auto_3 "_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_2 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_2" = { c_l_array_qpartition_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_4 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_4" = { c_l_array_qpartition_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6")] pub c_l_private_init_data_array_qsort_basic_0_array_qsort_auto_6 "_private.Init.Data.Array.QSort.Basic.0.Array.qsort._auto_6" = { c_l_array_qpartition_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt")] pub c_l_private_init_data_bytearray_lex_0_bytearray_insttransnotlt "_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3")] pub c_l_private_init_data_nat_fold_0_nat_apply_dfoldcast_auto_3 "_private.Init.Data.Nat.Fold.0.Nat.apply_dfoldCast._auto_3" = {
     c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_nat_fold_0_nat_dfold_loop_succ_auto_5 "_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5")] pub c_l_private_init_data_nat_fold_0_nat_dfold_loop_succ_auto_5 "_private.Init.Data.Nat.Fold.0.Nat.dfold_loop_succ._auto_5" = {
     c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1")] pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1" = {
     c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
 } }
 lean_obj::lean_const! { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_0 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast._auto_1._closed_0" = { s("Lean") } }
@@ -16064,30 +16096,30 @@ lean_obj::lean_const! { c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_cl
     let x_1 = s("null");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_eq_dfoldcast_iff_auto_9 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9")] pub c_l_private_init_data_nat_fold_0_nat_dfoldcast_eq_dfoldcast_iff_auto_9 "_private.Init.Data.Nat.Fold.0.Nat.dfoldCast_eq_dfoldCast_iff._auto_9" = {
     c_l_private_init_data_nat_fold_0_nat_dfoldcast_auto_1_closed_26()
 } }
-lean_obj::lean_const! { pub c_l_private_init_data_repr_0_nat_reprarray "_private.Init.Data.Repr.0.Nat.reprArray" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.Repr.0.Nat.reprArray")] pub c_l_private_init_data_repr_0_nat_reprarray "_private.Init.Data.Repr.0.Nat.reprArray" = {
     let v5441_x_1 = boxed(0);
     let v5440_x_1 = nat(128);
     let v5441_x_2 = f_l_list_range(v5440_x_1.clone());
     let v5442_x_1 = f_l_list_maptr_loop_at_00_private_init_data_repr_0_nat_reprarray_spec_0(v5441_x_2.clone(), v5441_x_1.clone());
     f_lean_array_mk(v5442_x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_private_init_dynamic_0_dynamicpointed "_private.Init.Dynamic.0.DynamicPointed" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1 "_private.Init.Meta.Defs.0.Lean.Syntax.decodeInterpStrQuotedChar._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Dynamic.0.DynamicPointed")] pub c_l_private_init_dynamic_0_dynamicpointed "_private.Init.Dynamic.0.DynamicPointed" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeInterpStrQuotedChar._boxed_const_1")] pub c_l_private_init_meta_defs_0_lean_syntax_decodeinterpstrquotedchar_boxed_const_1 "_private.Init.Meta.Defs.0.Lean.Syntax.decodeInterpStrQuotedChar._boxed_const_1" = {
     let x_1 = 123u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_1")] pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_1 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_1" = {
     let x_1 = 48u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2")] pub c_l_private_init_meta_defs_0_lean_syntax_splitnamelitaux_closed_1_boxed_const_2 "_private.Init.Meta.Defs.0.Lean.Syntax.splitNameLitAux._closed_1._boxed_const_2" = {
     let x_1 = 57u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_init_system_promise_0_io_promisepointed "_private.Init.System.Promise.0.IO.PromisePointed" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.System.Promise.0.IO.PromisePointed")] pub c_l_private_init_system_promise_0_io_promisepointed "_private.Init.System.Promise.0.IO.PromisePointed" = { boxed(0) } }
 lean_obj::lean_const! { c_l_private_init_tacticsextra_0_lean_parser_tactic_expandifthenelse_lam_0_closed_0 "_private.Init.TacticsExtra.0.Lean.Parser.Tactic.expandIfThenElse._lam_0._closed_0" = {
     s("Lean")
 } }
@@ -16097,7 +16129,7 @@ lean_obj::lean_const! { c_l_private_init_tacticsextra_0_lean_parser_tactic_expan
 lean_obj::lean_const! { c_l_private_init_tacticsextra_0_lean_parser_tactic_expandifthenelse_lam_0_closed_7 "_private.Init.TacticsExtra.0.Lean.Parser.Tactic.expandIfThenElse._lam_0._closed_7" = {
     s("Tactic")
 } }
-lean_obj::lean_const! { pub c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1")] pub c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1" = {
     c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26()
 } }
 lean_obj::lean_const! { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_0 "_private.Std.Sync.Broadcast.0.Std.Bounded.new._auto_1._closed_0" = { s("Lean") } }
@@ -16162,11 +16194,11 @@ lean_obj::lean_const! { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_
     let x_1 = s("null");
     f_l_lean_name_mkstr1(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_private_std_sync_mutex_0_std_basemuteximpl "_private.Std.Sync.Mutex.0.Std.BaseMutexImpl" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_private_std_sync_mutex_0_std_condvarimpl "_private.Std.Sync.Mutex.0.Std.CondvarImpl" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_private_std_sync_recursivemutex_0_std_recursivemuteximpl "_private.Std.Sync.RecursiveMutex.0.Std.RecursiveMutexImpl" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_private_std_sync_sharedmutex_0_std_sharedmuteximpl "_private.Std.Sync.SharedMutex.0.Std.SharedMutexImpl" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_cumulativesizes "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.Mutex.0.Std.BaseMutexImpl")] pub c_l_private_std_sync_mutex_0_std_basemuteximpl "_private.Std.Sync.Mutex.0.Std.BaseMutexImpl" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.Mutex.0.Std.CondvarImpl")] pub c_l_private_std_sync_mutex_0_std_condvarimpl "_private.Std.Sync.Mutex.0.Std.CondvarImpl" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.RecursiveMutex.0.Std.RecursiveMutexImpl")] pub c_l_private_std_sync_recursivemutex_0_std_recursivemuteximpl "_private.Std.Sync.RecursiveMutex.0.Std.RecursiveMutexImpl" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Sync.SharedMutex.0.Std.SharedMutexImpl")] pub c_l_private_std_sync_sharedmutex_0_std_sharedmuteximpl "_private.Std.Sync.SharedMutex.0.Std.SharedMutexImpl" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes")] pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_cumulativesizes "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes" = {
     let v5468_x_1 = nat(334);
     let v5469_x_1 = f_lean_nat_to_int(v5468_x_1.clone());
     let v5477_x_1 = nat(304);
@@ -16205,7 +16237,7 @@ lean_obj::lean_const! { pub c_l_private_std_time_date_unit_month_0_std_time_mont
     let v5469_x_25 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_24.clone()).push(v5469_x_2.clone()));
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v5469_x_25.clone()).push(v5469_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap")] pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.monthSizesNonLeap" = {
     let v5489_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v5488_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
     let v5487_x_1 = c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_monthsizesnonleap_closed_4();
@@ -16272,14 +16304,14 @@ lean_obj::lean_const! { c_l_private_std_time_date_unit_month_0_std_time_month_or
     let x_2 = f_lean_int_sub(&v5491_x_2, &v5491_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_format_0_std_time_formats_httpdateasctime "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctime "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTime" = {
     let v5497_x_1 = c_l_std_time_formats_asctime_closed_15();
     let v5497_x_2 = c_l_std_time_formats_rfc822_closed_1();
     let v5498_x_1 = ctor(1, [v5497_x_2.clone(), v5497_x_1.clone()], 0).finish();
     let v5498_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v5498_x_2.clone(), v5498_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded")] pub c_l_private_std_time_format_0_std_time_formats_httpdateasctimepadded "_private.Std.Time.Format.0.Std.Time.Formats.httpDateAscTimePadded" = {
     let v5501_x_1 = c_l_std_time_formats_asctime_closed_12();
     let v5500_x_1 = s("  ");
     let v5501_x_2 = ctor(0, [v5500_x_1.clone()], 0).finish();
@@ -16293,7 +16325,7 @@ lean_obj::lean_const! { pub c_l_private_std_time_format_0_std_time_formats_httpd
     let v5505_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v5505_x_2.clone(), v5505_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_format_0_std_time_formats_httpdaterfc850 "_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850")] pub c_l_private_std_time_format_0_std_time_formats_httpdaterfc850 "_private.Std.Time.Format.0.Std.Time.Formats.httpDateRFC850" = {
     let v5512_x_1 = c_l_std_time_formats_httpdate_closed_9();
     let v5510_x_1 = boxed(1);
     let v5511_x_1 = ctor(1, [v5510_x_1.clone()], 0).finish();
@@ -16316,27 +16348,27 @@ lean_obj::lean_const! { pub c_l_private_std_time_format_0_std_time_formats_httpd
     let v5509_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v5509_x_2.clone(), v5509_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_0_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_0._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_0._boxed_const_1")] pub c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_0_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_0._boxed_const_1" = {
     let x_1 = 34u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_1_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_1._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_1._boxed_const_1")] pub c_l_private_std_time_format_basic_0_std_time_parseformatpart_closed_1_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseFormatPart._closed_1._boxed_const_1" = {
     let x_1 = 39u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_format_basic_0_std_time_parseoffset_lam_0_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseOffset._lam_0._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseOffset._lam_0._boxed_const_1")] pub c_l_private_std_time_format_basic_0_std_time_parseoffset_lam_0_boxed_const_1 "_private.Std.Time.Format.Basic.0.Std.Time.parseOffset._lam_0._boxed_const_1" = {
     let x_1 = 58u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_parseposixtzp_closed_0_boxed_const_1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.parsePosixTzP._closed_0._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.parsePosixTzP._closed_0._boxed_const_1")] pub c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_parseposixtzp_closed_0_boxed_const_1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.parsePosixTzP._closed_0._boxed_const_1" = {
     let x_1 = 44u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_closed_0_boxed_const_1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName._closed_0._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName._closed_0._boxed_const_1")] pub c_l_private_std_time_zoned_database_posixtz_0_std_time_timezone_posixparsename_closed_0_boxed_const_1 "_private.Std.Time.Zoned.Database.PosixTz.0.Std.Time.TimeZone.posixParseName._closed_0._boxed_const_1" = {
     let x_1 = 60u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_rat_den_nz_autoparam "Rat.den_nz._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.den_nz._autoParam")] pub c_l_rat_den_nz_autoparam "Rat.den_nz._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
 lean_obj::lean_const! { c_l_rat_den_nz_autoparam_closed_0 "Rat.den_nz._autoParam._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_rat_den_nz_autoparam_closed_1 "Rat.den_nz._autoParam._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_rat_den_nz_autoparam_closed_10 "Rat.den_nz._autoParam._closed_10" = { s("decide") } }
@@ -16393,24 +16425,24 @@ lean_obj::lean_const! { c_l_rat_den_nz_autoparam_closed_26 "Rat.den_nz._autoPara
 } }
 lean_obj::lean_const! { c_l_rat_den_nz_autoparam_closed_5 "Rat.den_nz._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 lean_obj::lean_const! { c_l_rat_den_nz_autoparam_closed_9 "Rat.den_nz._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_rat_instadd "Rat.instAdd" = { obj(p_l_rat_add_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instdiv "Rat.instDiv" = { obj(p_l_rat_div_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instintcast "Rat.instIntCast" = { obj(p_l_rat_ofint_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instinv "Rat.instInv" = { obj(p_l_rat_inv_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instle "Rat.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_rat_instlt "Rat.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_rat_instmax "Rat.instMax" = { obj(p_l_rat_instmax_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instmin "Rat.instMin" = { obj(p_l_rat_instmin_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instmul "Rat.instMul" = { obj(p_l_rat_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instnatcast "Rat.instNatCast" = { obj(p_l_rat_instnatcast_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instneg "Rat.instNeg" = { obj(p_l_rat_neg_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instofscientific "Rat.instOfScientific" = { obj(p_l_rat_ofscientific_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instpowint "Rat.instPowInt" = { obj(p_l_rat_zpow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instpownat "Rat.instPowNat" = { obj(p_l_rat_pow_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_rat_instsub "Rat.instSub" = { obj(p_l_rat_sub_0()) } }
-lean_obj::lean_const! { pub c_l_rat_normalize_auto_1 "Rat.normalize._auto_1" = { c_l_rat_den_nz_autoparam_closed_26() } }
-lean_obj::lean_const! { pub c_l_rat_reduced_autoparam "Rat.reduced._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
-lean_obj::lean_const! { pub c_l_rawnatlit "rawNatLit" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instAdd")] pub c_l_rat_instadd "Rat.instAdd" = { obj(p_l_rat_add_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instDiv")] pub c_l_rat_instdiv "Rat.instDiv" = { obj(p_l_rat_div_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instIntCast")] pub c_l_rat_instintcast "Rat.instIntCast" = { obj(p_l_rat_ofint_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instInv")] pub c_l_rat_instinv "Rat.instInv" = { obj(p_l_rat_inv_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instLE")] pub c_l_rat_instle "Rat.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instLT")] pub c_l_rat_instlt "Rat.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMax")] pub c_l_rat_instmax "Rat.instMax" = { obj(p_l_rat_instmax_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMin")] pub c_l_rat_instmin "Rat.instMin" = { obj(p_l_rat_instmin_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instMul")] pub c_l_rat_instmul "Rat.instMul" = { obj(p_l_rat_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instNatCast")] pub c_l_rat_instnatcast "Rat.instNatCast" = { obj(p_l_rat_instnatcast_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instNeg")] pub c_l_rat_instneg "Rat.instNeg" = { obj(p_l_rat_neg_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instOfScientific")] pub c_l_rat_instofscientific "Rat.instOfScientific" = { obj(p_l_rat_ofscientific_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instPowInt")] pub c_l_rat_instpowint "Rat.instPowInt" = { obj(p_l_rat_zpow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instPowNat")] pub c_l_rat_instpownat "Rat.instPowNat" = { obj(p_l_rat_pow_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.instSub")] pub c_l_rat_instsub "Rat.instSub" = { obj(p_l_rat_sub_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.normalize._auto_1")] pub c_l_rat_normalize_auto_1 "Rat.normalize._auto_1" = { c_l_rat_den_nz_autoparam_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Rat.reduced._autoParam")] pub c_l_rat_reduced_autoparam "Rat.reduced._autoParam" = { c_l_rat_den_nz_autoparam_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("rawNatLit")] pub c_l_rawnatlit "rawNatLit" = {
     let v91_x_1 = s("num");
     let v5555_x_1 = f_l_lean_name_mkstr1(v91_x_1.clone());
     let v5556_x_1 = ctor(0, [v5555_x_1.clone()], 0).finish();
@@ -16423,28 +16455,29 @@ lean_obj::lean_const! { pub c_l_rawnatlit "rawNatLit" = {
     let v5557_x_3 = f_l_lean_name_mkstr1(v5552_x_1.clone());
     ctor(3, [v5557_x_3.clone(), v5557_x_2.clone(), v5557_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_sharecommon_statefactorypointed "ShareCommon.StateFactoryPointed" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_st_refpointed "ST.RefPointed" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_broadcast_new_auto_1 "Std.Broadcast.new._auto_1" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_std_broadcast_sync_new_auto_3 "Std.Broadcast.Sync.new._auto_3" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
-lean_obj::lean_const! { pub c_l_std_closeablechannel_instmonadlifteioerrorio "Std.CloseableChannel.instMonadLiftEIOErrorIO" = { obj(p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_closeablechannel_insttostringerror "Std.CloseableChannel.instToStringError" = { obj(p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_format_defindent "Std.Format.defIndent" = { nat(2) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ShareCommon.StateFactoryPointed")] pub c_l_sharecommon_statefactorypointed "ShareCommon.StateFactoryPointed" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("ST.RefPointed")] pub c_l_st_refpointed "ST.RefPointed" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Broadcast.new._auto_1")] pub c_l_std_broadcast_new_auto_1 "Std.Broadcast.new._auto_1" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Broadcast.Sync.new._auto_3")] pub c_l_std_broadcast_sync_new_auto_3 "Std.Broadcast.Sync.new._auto_3" = { c_l_private_std_sync_broadcast_0_std_bounded_new_auto_1_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instMonadLiftEIOErrorIO")] pub c_l_std_closeablechannel_instmonadlifteioerrorio "Std.CloseableChannel.instMonadLiftEIOErrorIO" = { obj(p_l_std_closeablechannel_instmonadlifteioerrorio_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.CloseableChannel.instToStringError")] pub c_l_std_closeablechannel_insttostringerror "Std.CloseableChannel.instToStringError" = { obj(p_l_std_closeablechannel_insttostringerror_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Format.defIndent")] pub c_l_std_format_defindent "Std.Format.defIndent" = { nat(2) } }
 /// `Std.Format.defUnicode`
+#[lean_obj::lean_export("Std.Format.defUnicode")]
 pub fn c_l_std_format_defunicode() -> u8 {
     1u8
 }
 
-lean_obj::lean_const! { pub c_l_std_format_instappend "Std.Format.instAppend" = { obj(p_l_std_format_instappend_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_format_instcoestring "Std.Format.instCoeString" = { obj(p_l_std_format_instcoestring_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_instmonadliftbroadcastio "Std.instMonadLiftBroadcastIO" = { obj(p_l_std_instmonadliftbroadcastio_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_insttoformatformat "Std.instToFormatFormat" = { obj(p_l_std_insttoformatformat_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_insttoformatstring "Std.instToFormatString" = { obj(p_l_std_insttoformatstring_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_insttostringbroadcasterror "Std.instToStringBroadcastError" = { obj(p_l_std_insttostringbroadcasterror_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_insttostringcancellationreason "Std.instToStringCancellationReason" = { obj(p_l_std_insttostringcancellationreason_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_internal_order_instcompletelatticeprop "Std.Internal.Order.instCompleteLatticeProp" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_internal_order_instpartialorderprop "Std.Internal.Order.instPartialOrderProp" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Format.instAppend")] pub c_l_std_format_instappend "Std.Format.instAppend" = { obj(p_l_std_format_instappend_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Format.instCoeString")] pub c_l_std_format_instcoestring "Std.Format.instCoeString" = { obj(p_l_std_format_instcoestring_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.instMonadLiftBroadcastIO")] pub c_l_std_instmonadliftbroadcastio "Std.instMonadLiftBroadcastIO" = { obj(p_l_std_instmonadliftbroadcastio_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToFormatFormat")] pub c_l_std_insttoformatformat "Std.instToFormatFormat" = { obj(p_l_std_insttoformatformat_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToFormatString")] pub c_l_std_insttoformatstring "Std.instToFormatString" = { obj(p_l_std_insttoformatstring_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringBroadcastError")] pub c_l_std_insttostringbroadcasterror "Std.instToStringBroadcastError" = { obj(p_l_std_insttostringbroadcasterror_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.instToStringCancellationReason")] pub c_l_std_insttostringcancellationreason "Std.instToStringCancellationReason" = { obj(p_l_std_insttostringcancellationreason_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instCompleteLatticeProp")] pub c_l_std_internal_order_instcompletelatticeprop "Std.Internal.Order.instCompleteLatticeProp" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instPartialOrderProp")] pub c_l_std_internal_order_instpartialorderprop "Std.Internal.Order.instPartialOrderProp" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat")] pub c_l_std_internal_parsec_bytearray_instinputiteratoruint8nat "Std.Internal.Parsec.ByteArray.instInputIteratorUInt8Nat" = {
     let v5573_x_1 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_5_boxed_0());
     let v5573_x_2 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_4_0());
     let v5573_x_3 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_3_boxed_0());
@@ -16453,8 +16486,8 @@ lean_obj::lean_const! { pub c_l_std_internal_parsec_bytearray_instinputiteratoru
     let v5573_x_6 = obj(p_l_std_internal_parsec_bytearray_instinputiteratoruint8nat_lam_0_boxed_0());
     ctor(0, [v5573_x_6.clone(), v5573_x_5.clone(), v5573_x_4.clone(), v5573_x_3.clone(), v5573_x_2.clone(), v5573_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_internal_parsec_insttostringerror "Std.Internal.Parsec.instToStringError" = { obj(p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_internal_parsec_string_instinputsigmastringposcharraw "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.instToStringError")] pub c_l_std_internal_parsec_insttostringerror "Std.Internal.Parsec.instToStringError" = { obj(p_l_std_internal_parsec_insttostringerror_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw")] pub c_l_std_internal_parsec_string_instinputsigmastringposcharraw "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw" = {
     let v5581_x_1 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_5_boxed_0());
     let v5581_x_2 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_4_0());
     let v5581_x_3 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_3_boxed_0());
@@ -16463,11 +16496,11 @@ lean_obj::lean_const! { pub c_l_std_internal_parsec_string_instinputsigmastringp
     let v5581_x_6 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_0_boxed_0());
     ctor(0, [v5581_x_6.clone(), v5581_x_5.clone(), v5581_x_4.clone(), v5581_x_3.clone(), v5581_x_2.clone(), v5581_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_linearorderpackage_ofle_auto_1 "Std.LinearOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-lean_obj::lean_const! { pub c_l_std_linearorderpackage_oford_auto_1 "Std.LinearOrderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-lean_obj::lean_const! { pub c_l_std_linearpreorderpackage_ofle_auto_1 "Std.LinearPreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-lean_obj::lean_const! { pub c_l_std_linearpreorderpackage_oford_auto_1 "Std.LinearPreorderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofleargs_max_autoparam "Std.Packages.LinearOrderOfLEArgs.max._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearOrderPackage.ofLE._auto_1")] pub c_l_std_linearorderpackage_ofle_auto_1 "Std.LinearOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearOrderPackage.ofOrd._auto_1")] pub c_l_std_linearorderpackage_oford_auto_1 "Std.LinearOrderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearPreorderPackage.ofLE._auto_1")] pub c_l_std_linearpreorderpackage_ofle_auto_1 "Std.LinearPreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.LinearPreorderPackage.ofOrd._auto_1")] pub c_l_std_linearpreorderpackage_oford_auto_1 "Std.LinearPreorderPackage.ofOrd._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.max._autoParam")] pub c_l_std_packages_linearorderofleargs_max_autoparam "Std.Packages.LinearOrderOfLEArgs.max._autoParam" = {
     let v5606_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
     let v5604_x_1 = boxed(0);
     let v5603_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_3();
@@ -16537,7 +16570,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearorderofleargs_max_autoparam "
     let v5602_x_3 = boxed(2);
     ctor(1, [v5602_x_3.clone(), v5602_x_2.clone(), v5602_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofleargs_max_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam")] pub c_l_std_packages_linearorderofleargs_max_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.max_eq._autoParam" = {
     let v5642_x_1 = c_l_std_packages_linearorderofleargs_max_eq_autoparam_closed_38();
     let v5654_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
     let v5643_x_1 = boxed(0);
@@ -16658,7 +16691,7 @@ lean_obj::lean_const! { c_l_std_packages_linearorderofleargs_max_eq_autoparam_cl
     let x_3 = boxed(2);
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofleargs_min_autoparam "Std.Packages.LinearOrderOfLEArgs.min._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.min._autoParam")] pub c_l_std_packages_linearorderofleargs_min_autoparam "Std.Packages.LinearOrderOfLEArgs.min._autoParam" = {
     let v5684_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
     let v5682_x_1 = boxed(0);
     let v5681_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_3();
@@ -16735,7 +16768,7 @@ lean_obj::lean_const! { c_l_std_packages_linearorderofleargs_min_autoparam_close
     let x_3 = boxed(2);
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofleargs_min_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam")] pub c_l_std_packages_linearorderofleargs_min_eq_autoparam "Std.Packages.LinearOrderOfLEArgs.min_eq._autoParam" = {
     let v5743_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_65();
     let v5709_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
     let v5694_x_1 = boxed(0);
@@ -16928,7 +16961,7 @@ lean_obj::lean_const! { c_l_std_packages_linearorderofleargs_min_eq_autoparam_cl
     let x_4 = boxed(2);
     ctor(3, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_eq_of_compare_autoparam "Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam")] pub c_l_std_packages_linearorderofordargs_eq_of_compare_autoparam "Std.Packages.LinearOrderOfOrdArgs.eq_of_compare._autoParam" = {
     let v5770_x_1 = s("\"Failed to derive a `LawfulEqOrd` instance. \\\n            Please make sure that it can be synthesized or \\\n            manually provide the field `eq_of_compare`.\"");
     let v5771_x_1 = f_l_lean_mkatom(v5770_x_1.clone());
     let v5771_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -17040,7 +17073,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_eq_of_compare_
     let v5796_x_3 = boxed(2);
     ctor(1, [v5796_x_3.clone(), v5796_x_2.clone(), v5796_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_max_autoparam "Std.Packages.LinearOrderOfOrdArgs.max._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.max._autoParam")] pub c_l_std_packages_linearorderofordargs_max_autoparam "Std.Packages.LinearOrderOfOrdArgs.max._autoParam" = {
     let v5821_x_1 = boxed(0);
     let v5820_x_1 = s("instMaxOfOrd");
     let v5820_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -17104,7 +17137,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_max_autoparam 
     let v5819_x_3 = boxed(2);
     ctor(1, [v5819_x_3.clone(), v5819_x_2.clone(), v5819_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_max_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam")] pub c_l_std_packages_linearorderofordargs_max_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.max_eq._autoParam" = {
     let v5843_x_1 = c_l_std_packages_linearorderofleargs_max_eq_autoparam_closed_38();
     let v5856_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
     let v5854_x_1 = boxed(0);
@@ -17186,7 +17219,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_max_eq_autopar
     let v5853_x_3 = boxed(2);
     ctor(1, [v5853_x_3.clone(), v5853_x_2.clone(), v5853_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_min_autoparam "Std.Packages.LinearOrderOfOrdArgs.min._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.min._autoParam")] pub c_l_std_packages_linearorderofordargs_min_autoparam "Std.Packages.LinearOrderOfOrdArgs.min._autoParam" = {
     let v5879_x_1 = boxed(0);
     let v5878_x_1 = s("instMinOfOrd");
     let v5878_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -17250,7 +17283,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_min_autoparam 
     let v5877_x_3 = boxed(2);
     ctor(1, [v5877_x_3.clone(), v5877_x_2.clone(), v5877_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_min_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam")] pub c_l_std_packages_linearorderofordargs_min_eq_autoparam "Std.Packages.LinearOrderOfOrdArgs.min_eq._autoParam" = {
     let v5901_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_65();
     let v5914_x_1 = c_l_std_packages_linearorderofleargs_min_eq_autoparam_closed_32();
     let v5912_x_1 = boxed(0);
@@ -17332,7 +17365,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearorderofordargs_min_eq_autopar
     let v5911_x_3 = boxed(2);
     ctor(1, [v5911_x_3.clone(), v5911_x_2.clone(), v5911_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_isge_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam")] pub c_l_std_packages_linearpreorderofleargs_isge_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isGE_compare._autoParam" = {
     let v5927_x_1 = s("\"Failed to automatically prove that `(compare a b).isGE` is equivalent to `b ≤ a`. \\\n            Please ensure that a `LawfulOrderOrd` instance can be synthesized or \\\n            manually provide the field `isGE_compare`.\"");
     let v5928_x_1 = f_l_lean_mkatom(v5927_x_1.clone());
     let v5928_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -17434,7 +17467,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_isge_compare
     let v5954_x_3 = boxed(2);
     ctor(1, [v5954_x_3.clone(), v5954_x_2.clone(), v5954_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_isle_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam")] pub c_l_std_packages_linearpreorderofleargs_isle_compare_autoparam "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam" = {
     let v5970_x_1 = s("\"Failed to automatically prove that `(compare a b).isLE` is equivalent to `a ≤ b`. \\\n            Please ensure that a `LawfulOrderOrd` instance can be synthesized or \\\n            manually provide the field `isLE_compare`.\"");
     let v5971_x_1 = f_l_lean_mkatom(v5970_x_1.clone());
     let v5971_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -17537,7 +17570,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_isle_compare
     ctor(1, [v5996_x_3.clone(), v5996_x_2.clone(), v5996_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_std_packages_linearpreorderofleargs_isle_compare_autoparam_closed_2 "Std.Packages.LinearPreorderOfLEArgs.isLE_compare._autoParam._closed_2" = { s("LawfulOrderOrd") } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_le_total_autoparam "Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam")] pub c_l_std_packages_linearpreorderofleargs_le_total_autoparam "Std.Packages.LinearPreorderOfLEArgs.le_total._autoParam" = {
     let v6012_x_1 = s("\"Failed to automatically prove that the `LE` instance is total. \\\n            Please ensure that a `Total` instance can be synthesized or \\\n            manually provide the field `le_total`.\"");
     let v6013_x_1 = f_l_lean_mkatom(v6012_x_1.clone());
     let v6013_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -17639,7 +17672,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_le_total_aut
     let v6039_x_3 = boxed(2);
     ctor(1, [v6039_x_3.clone(), v6039_x_2.clone(), v6039_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_ord_autoparam "Std.Packages.LinearPreorderOfLEArgs.ord._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfLEArgs.ord._autoParam")] pub c_l_std_packages_linearpreorderofleargs_ord_autoparam "Std.Packages.LinearPreorderOfLEArgs.ord._autoParam" = {
     let v6064_x_1 = boxed(0);
     let v6063_x_1 = s("instOrdOfDecidableLE");
     let v6063_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -17703,7 +17736,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofleargs_ord_autopara
     let v6062_x_3 = boxed(2);
     ctor(1, [v6062_x_3.clone(), v6062_x_2.clone(), v6062_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_beq_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam")] pub c_l_std_packages_linearpreorderofordargs_beq_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq._autoParam" = {
     let v6094_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
     let v6092_x_1 = boxed(0);
     let v6091_x_1 = c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3();
@@ -17773,7 +17806,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_beq_autopar
     let v6090_x_3 = boxed(2);
     ctor(1, [v6090_x_3.clone(), v6090_x_2.clone(), v6090_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_beq_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam")] pub c_l_std_packages_linearpreorderofordargs_beq_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.beq_iff._autoParam" = {
     let v6112_x_1 = s("\"Failed to automatically derive that `BEq` and `Ord` are compatible. \\\n            Please ensure that a `LawfulOrderBEq` instance can be synthesized or \\\n            manually provide the field `beq_iff`.\"");
     let v6113_x_1 = f_l_lean_mkatom(v6112_x_1.clone());
     let v6113_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -17884,7 +17917,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_beq_iff_aut
     let v6138_x_3 = boxed(2);
     ctor(1, [v6138_x_3.clone(), v6138_x_2.clone(), v6138_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_decidablele_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam")] pub c_l_std_packages_linearpreorderofordargs_decidablele_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLE._autoParam" = {
     let v6157_x_1 = s("\"Failed to automatically derive that `LE` is decidable.\\\n            Please ensure that a `DecidableLE` instance can be synthesized or \\\n            manually provide the field `decidableLE`.\"");
     let v6158_x_1 = f_l_lean_mkatom(v6157_x_1.clone());
     let v6158_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -17992,7 +18025,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_decidablele
     let v6183_x_3 = boxed(2);
     ctor(1, [v6183_x_3.clone(), v6183_x_2.clone(), v6183_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_decidablelt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam")] pub c_l_std_packages_linearpreorderofordargs_decidablelt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.decidableLT._autoParam" = {
     let v6200_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_169();
     let v6214_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
     let v6212_x_1 = boxed(0);
@@ -18063,7 +18096,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_decidablelt
     let v6210_x_3 = boxed(2);
     ctor(1, [v6210_x_3.clone(), v6210_x_2.clone(), v6210_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_lawfulorderord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam")] pub c_l_std_packages_linearpreorderofordargs_lawfulorderord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lawfulOrderOrd._autoParam" = {
     let v6219_x_1 = s("\"Failed to automatically derive a `LawfulOrderOrd` instance. \\\n            Please ensure that the instance can be synthesized or \\\n            manually provide the field `lawfulOrderOrd`.\"");
     let v6230_x_1 = f_l_lean_mkatom(v6219_x_1.clone());
     let v6230_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -18127,7 +18160,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_lawfulorder
     let v6236_x_3 = boxed(2);
     ctor(1, [v6236_x_3.clone(), v6236_x_2.clone(), v6236_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_le_autoparam "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.le._autoParam")] pub c_l_std_packages_linearpreorderofordargs_le_autoparam "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam" = {
     let v6269_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
     let v6267_x_1 = boxed(0);
     let v6266_x_1 = c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3();
@@ -18198,7 +18231,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_le_autopara
     ctor(1, [v6265_x_3.clone(), v6265_x_2.clone(), v6265_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3 "Std.Packages.LinearPreorderOfOrdArgs.le._autoParam._closed_3" = { s("ofOrd") } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_lt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam")] pub c_l_std_packages_linearpreorderofordargs_lt_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt._autoParam" = {
     let v6296_x_1 = c_l_std_packages_linearorderofleargs_min_autoparam_closed_7();
     let v6294_x_1 = boxed(0);
     let v6293_x_1 = c_l_std_packages_linearpreorderofordargs_le_autoparam_closed_3();
@@ -18267,7 +18300,7 @@ lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_lt_autopara
     let v6292_x_3 = boxed(2);
     ctor(1, [v6292_x_3.clone(), v6292_x_2.clone(), v6292_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_lt_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam")] pub c_l_std_packages_linearpreorderofordargs_lt_iff_autoparam "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam" = {
     let v6319_x_1 = s("\"Failed to automatically derive that `LT` and `Ord` are compatible. \\\n            Please ensure that a `LawfulOrderLT` instance can be synthesized or \\\n            manually provide the field `lt_iff`.\"");
     let v6320_x_1 = f_l_lean_mkatom(v6319_x_1.clone());
     let v6320_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -18392,11 +18425,11 @@ lean_obj::lean_const! { c_l_std_packages_linearpreorderofordargs_lt_iff_autopara
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_std_packages_linearpreorderofordargs_lt_iff_autoparam_closed_7 "Std.Packages.LinearPreorderOfOrdArgs.lt_iff._autoParam._closed_7" = { s("symm") } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_ord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
-lean_obj::lean_const! { pub c_l_std_packages_linearpreorderofordargs_transord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam")] pub c_l_std_packages_linearpreorderofordargs_ord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.ord._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam")] pub c_l_std_packages_linearpreorderofordargs_transord_autoparam "Std.Packages.LinearPreorderOfOrdArgs.transOrd._autoParam" = {
     c_l_std_packages_preorderofleargs_le_autoparam_closed_21()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_partialorderofleargs_le_antisymm_autoparam "Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam")] pub c_l_std_packages_partialorderofleargs_le_antisymm_autoparam "Std.Packages.PartialOrderOfLEArgs.le_antisymm._autoParam" = {
     let v6359_x_1 = s("\"Failed to automatically prove that the `LE` instance is antisymmetric. \\\n            Please ensure that a `Antisymm` instance can be synthesized or \\\n            manually provide the field `le_antisymm`.\"");
     let v6360_x_1 = f_l_lean_mkatom(v6359_x_1.clone());
     let v6360_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -18498,7 +18531,7 @@ lean_obj::lean_const! { pub c_l_std_packages_partialorderofleargs_le_antisymm_au
     let v6386_x_3 = boxed(2);
     ctor(1, [v6386_x_3.clone(), v6386_x_2.clone(), v6386_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_beq_autoparam "Std.Packages.PreorderOfLEArgs.beq._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.beq._autoParam")] pub c_l_std_packages_preorderofleargs_beq_autoparam "Std.Packages.PreorderOfLEArgs.beq._autoParam" = {
     let v6413_x_1 = boxed(0);
     let v6412_x_1 = s("beqOfDecidableLE");
     let v6412_x_2 = c_l_std_packages_preorderofleargs_beq_autoparam_closed_3();
@@ -18564,7 +18597,7 @@ lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_beq_autoparam "Std
 } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_beq_autoparam_closed_2 "Std.Packages.PreorderOfLEArgs.beq._autoParam._closed_2" = { s("Std") } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_beq_autoparam_closed_3 "Std.Packages.PreorderOfLEArgs.beq._autoParam._closed_3" = { s("FactoryInstances") } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_beq_iff_le_and_ge_autoparam "Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam")] pub c_l_std_packages_preorderofleargs_beq_iff_le_and_ge_autoparam "Std.Packages.PreorderOfLEArgs.beq_iff_le_and_ge._autoParam" = {
     let v6427_x_1 = s("\"Failed to automatically prove that the `LE` and `BEq` instances are compatible. \\\n              Please ensure that a `LawfulOrderBEq` instance can be synthesized or \\\n              manually provide the field `beq_iff_le_and_ge`.\"");
     let v6428_x_1 = f_l_lean_mkatom(v6427_x_1.clone());
     let v6428_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -18666,10 +18699,10 @@ lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_beq_iff_le_and_ge_
     let v6454_x_3 = boxed(2);
     ctor(1, [v6454_x_3.clone(), v6454_x_2.clone(), v6454_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_decidablele_autoparam "Std.Packages.PreorderOfLEArgs.decidableLE._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.decidableLE._autoParam")] pub c_l_std_packages_preorderofleargs_decidablele_autoparam "Std.Packages.PreorderOfLEArgs.decidableLE._autoParam" = {
     c_l_std_packages_preorderofleargs_le_autoparam_closed_21()
 } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_decidablelt_autoparam "Std.Packages.PreorderOfLEArgs.decidableLT._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.decidableLT._autoParam")] pub c_l_std_packages_preorderofleargs_decidablelt_autoparam "Std.Packages.PreorderOfLEArgs.decidableLT._autoParam" = {
     let v6534_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_169();
     let v6505_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_78();
     let v6497_x_1 = c_l_std_packages_preorderofleargs_decidablelt_autoparam_closed_126();
@@ -19086,7 +19119,7 @@ lean_obj::lean_const! { c_l_std_packages_preorderofleargs_decidablelt_autoparam_
     let x_1 = s(")");
     f_l_lean_mkatom(x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_le_autoparam "Std.Packages.PreorderOfLEArgs.le._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le._autoParam")] pub c_l_std_packages_preorderofleargs_le_autoparam "Std.Packages.PreorderOfLEArgs.le._autoParam" = { c_l_std_packages_preorderofleargs_le_autoparam_closed_21() } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_autoparam_closed_0 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_autoparam_closed_1 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_autoparam_closed_15 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_15" = {
@@ -19140,7 +19173,7 @@ lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_autoparam_closed_7 
     f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
 } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_autoparam_closed_9 "Std.Packages.PreorderOfLEArgs.le._autoParam._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_le_refl_autoparam "Std.Packages.PreorderOfLEArgs.le_refl._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le_refl._autoParam")] pub c_l_std_packages_preorderofleargs_le_refl_autoparam "Std.Packages.PreorderOfLEArgs.le_refl._autoParam" = {
     let v6689_x_1 = s("\"Failed to automatically prove that the `LE` instance is reflexive. \\\n            Please ensure that a `Refl` instance can be synthesized or \\\n            manually provide the field `le_refl`.\"");
     let v6690_x_1 = f_l_lean_mkatom(v6689_x_1.clone());
     let v6690_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -19328,7 +19361,7 @@ lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_refl_autoparam_clos
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_refl_autoparam_closed_7 "Std.Packages.PreorderOfLEArgs.le_refl._autoParam._closed_7" = { s("r") } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_le_trans_autoparam "Std.Packages.PreorderOfLEArgs.le_trans._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.le_trans._autoParam")] pub c_l_std_packages_preorderofleargs_le_trans_autoparam "Std.Packages.PreorderOfLEArgs.le_trans._autoParam" = {
     let v6784_x_1 = s("\"Failed to automatically prove that the `LE` instance is transitive. \\\n            Please ensure that a `Trans` instance can be synthesized or \\\n            manually provide the field `le_trans`.\"");
     let v6786_x_1 = f_l_lean_mkatom(v6784_x_1.clone());
     let v6786_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -19584,7 +19617,7 @@ lean_obj::lean_const! { c_l_std_packages_preorderofleargs_le_trans_autoparam_clo
     let x_4 = c_l_std_packages_preorderofleargs_le_autoparam_closed_0();
     f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_lt_autoparam "Std.Packages.PreorderOfLEArgs.lt._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.lt._autoParam")] pub c_l_std_packages_preorderofleargs_lt_autoparam "Std.Packages.PreorderOfLEArgs.lt._autoParam" = {
     let v6829_x_1 = boxed(0);
     let v6828_x_1 = s("instLT");
     let v6828_x_2 = s("Order");
@@ -19735,7 +19768,7 @@ lean_obj::lean_const! { c_l_std_packages_preorderofleargs_lt_autoparam_closed_8 
     let x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_packages_preorderofleargs_lt_iff_autoparam "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Packages.PreorderOfLEArgs.lt_iff._autoParam")] pub c_l_std_packages_preorderofleargs_lt_iff_autoparam "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam" = {
     let v6866_x_1 = s("\"Failed to automatically prove that the `LE` and `LT` instances are compatible. \\\n            Please ensure that a `LawfulOrderLT` instance can be synthesized or \\\n            manually provide the field `lt_iff`.\"");
     let v6867_x_1 = f_l_lean_mkatom(v6866_x_1.clone());
     let v6867_x_2 = c_l_std_packages_preorderofleargs_le_autoparam_closed_5();
@@ -19857,8 +19890,8 @@ lean_obj::lean_const! { c_l_std_packages_preorderofleargs_lt_iff_autoparam_close
     f_l_lean_name_mkstr1(x_1.clone())
 } }
 lean_obj::lean_const! { c_l_std_packages_preorderofleargs_lt_iff_autoparam_closed_3 "Std.Packages.PreorderOfLEArgs.lt_iff._autoParam._closed_3" = { s("lt_iff") } }
-lean_obj::lean_const! { pub c_l_std_partialorderpackage_ofle_auto_1 "Std.PartialOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
-lean_obj::lean_const! { pub c_l_std_preorderpackage_ofle_auto_1 "Std.PreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.PartialOrderPackage.ofLE._auto_1")] pub c_l_std_partialorderpackage_ofle_auto_1 "Std.PartialOrderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.PreorderPackage.ofLE._auto_1")] pub c_l_std_preorderpackage_ofle_auto_1 "Std.PreorderPackage.ofLE._auto_1" = { c_l_std_preorderpackage_ofle_auto_1_closed_35() } }
 lean_obj::lean_const! { c_l_std_preorderpackage_ofle_auto_1_closed_35 "Std.PreorderPackage.ofLE._auto_1._closed_35" = {
     let v6914_x_1 = c_l_std_preorderpackage_ofle_auto_1_closed_8();
     let v6913_x_1 = c_l_std_packages_preorderofleargs_lt_autoparam_closed_7();
@@ -19934,7 +19967,7 @@ lean_obj::lean_const! { c_l_std_preorderpackage_ofle_auto_1_closed_6 "Std.Preord
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_std_preorderpackage_ofle_auto_1_closed_8 "Std.PreorderPackage.ofLE._auto_1._closed_8" = { let x_1 = s("}"); f_l_lean_mkatom(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_sat_aig_cache_empty_auto_1 "Std.Sat.AIG.Cache.empty._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.Cache.empty._auto_1")] pub c_l_std_sat_aig_cache_empty_auto_1 "Std.Sat.AIG.Cache.empty._auto_1" = {
     let v6941_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();
     let v6940_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();
     let v6939_x_1 = c_l_std_sat_aig_cache_empty_auto_1_closed_16();
@@ -20001,7 +20034,7 @@ lean_obj::lean_const! { c_l_std_sat_aig_cache_empty_auto_1_closed_16 "Std.Sat.AI
 lean_obj::lean_const! { c_l_std_sat_aig_cache_empty_auto_1_closed_2 "Std.Sat.AIG.Cache.empty._auto_1._closed_2" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_std_sat_aig_cache_empty_auto_1_closed_5 "Std.Sat.AIG.Cache.empty._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 lean_obj::lean_const! { c_l_std_sat_aig_cache_empty_auto_1_closed_9 "Std.Sat.AIG.Cache.empty._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0")] pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlogicalexpr_bitblast_spec_0 "Std.Sat.AIG.empty._at_.Std.Tactic.BVDecide.BVLogicalExpr.bitblast.spec_0" = {
     let v6955_x_1 = boxed(0);
     let v6955_x_2 = nat(16);
     let v6956_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v6955_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v6955_x_1.clone(); n])) };
@@ -20013,24 +20046,24 @@ lean_obj::lean_const! { pub c_l_std_sat_aig_empty_at_00std_tactic_bvdecide_bvlog
     let v6957_x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6954_x_3.clone()).push(v6954_x_1.clone()));
     ctor(0, [v6957_x_2.clone(), v6957_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_bvbinop_insttostring "Std.Tactic.BVDecide.BVBinOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_bvbinpred_insttostring "Std.Tactic.BVDecide.BVBinPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_bvpred_insttostring "Std.Tactic.BVDecide.BVPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvpred_tostring_0()) } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_bvunop_insttostring "Std.Tactic.BVDecide.BVUnOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvunop_tostring_0()) } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_instinhabitedbvbit "Std.Tactic.BVDecide.instInhabitedBVBit" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinOp.instToString")] pub c_l_std_tactic_bvdecide_bvbinop_insttostring "Std.Tactic.BVDecide.BVBinOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinPred.instToString")] pub c_l_std_tactic_bvdecide_bvbinpred_insttostring "Std.Tactic.BVDecide.BVBinPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.instToString")] pub c_l_std_tactic_bvdecide_bvpred_insttostring "Std.Tactic.BVDecide.BVPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvpred_tostring_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVUnOp.instToString")] pub c_l_std_tactic_bvdecide_bvunop_insttostring "Std.Tactic.BVDecide.BVUnOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvunop_tostring_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instInhabitedBVBit")] pub c_l_std_tactic_bvdecide_instinhabitedbvbit "Std.Tactic.BVDecide.instInhabitedBVBit" = {
     let v6962_x_1 = nat(1);
     let v6962_x_2 = nat(0);
     ctor(0, [v6962_x_2.clone(), v6962_x_1.clone(), v6962_x_2.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_insttostringbvbit "Std.Tactic.BVDecide.instToStringBVBit" = { obj(p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_tactic_bvdecide_lrat_internal_assignment_empty "Std.Tactic.BVDecide.LRAT.Internal.Assignment.empty" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit")] pub c_l_std_tactic_bvdecide_insttostringbvbit "Std.Tactic.BVDecide.instToStringBVBit" = { obj(p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.Assignment.empty")] pub c_l_std_tactic_bvdecide_lrat_internal_assignment_empty "Std.Tactic.BVDecide.LRAT.Internal.Assignment.empty" = {
     let v6964_x_1 = boxed(0);
     let v6964_x_2 = nat(16);
     let v6965_x_1 = { let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v6964_x_2).to_u64().expect("a replicate count") as usize; obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![v6964_x_1.clone(); n])) };
     let v6965_x_2 = nat(0);
     ctor(0, [v6965_x_2.clone(), v6965_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_tactic_do_mgoalhyp "Std.Tactic.Do.mgoalHyp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.Do.mgoalHyp")] pub c_l_std_tactic_do_mgoalhyp "Std.Tactic.Do.mgoalHyp" = {
     let v6971_x_1 = c_l_std_tactic_do_mgoalhyp_closed_15();
     let v6967_x_1 = s(" : ");
     let v6968_x_1 = ctor(5, [v6967_x_1.clone()], 0).finish();
@@ -20060,7 +20093,7 @@ lean_obj::lean_const! { c_l_std_tactic_do_mgoalhyp_closed_15 "Std.Tactic.Do.mgoa
 lean_obj::lean_const! { c_l_std_tactic_do_mgoalhyp_closed_2 "Std.Tactic.Do.mgoalHyp._closed_2" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_std_tactic_do_mgoalhyp_closed_3 "Std.Tactic.Do.mgoalHyp._closed_3" = { s("Do") } }
 lean_obj::lean_const! { c_l_std_tactic_do_mgoalhyp_closed_6 "Std.Tactic.Do.mgoalHyp._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_tactic_do_mgoalstx "Std.Tactic.Do.mgoalStx" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.Do.mgoalStx")] pub c_l_std_tactic_do_mgoalstx "Std.Tactic.Do.mgoalStx" = {
     let v6984_x_1 = c_l_std_tactic_do_mgoalhyp_closed_15();
     let v6982_x_1 = s("⊢ₛ ");
     let v6983_x_1 = ctor(5, [v6982_x_1.clone()], 0).finish();
@@ -20097,8 +20130,8 @@ lean_obj::lean_const! { c_l_std_tactic_do_mgoalstx_closed_8 "Std.Tactic.Do.mgoal
     let x_1 = f_l_lean_name_mkstr1(v6992_x_1.clone());
     ctor(0, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_awareness_instcoetimezone "Std.Time.Awareness.instCoeTimeZone" = { obj(p_l_std_time_awareness_instcoetimezone_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_database_tzdb_default "Std.Time.Database.TZdb.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Awareness.instCoeTimeZone")] pub c_l_std_time_awareness_instcoetimezone "Std.Time.Awareness.instCoeTimeZone" = { obj(p_l_std_time_awareness_instcoetimezone_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.TZdb.default")] pub c_l_std_time_database_tzdb_default "Std.Time.Database.TZdb.default" = {
     let v6999_x_1 = s("/usr/share/lib/zoneinfo");
     let v6999_x_2 = s("/etc/zoneinfo");
     let v6999_x_3 = s("/share/zoneinfo");
@@ -20110,31 +20143,31 @@ lean_obj::lean_const! { pub c_l_std_time_database_tzdb_default "Std.Time.Databas
     let v6999_x_9 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6999_x_8.clone()).push(v6999_x_2.clone()));
     obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v6999_x_9.clone()).push(v6999_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_database_tzdb_inst "Std.Time.Database.TZdb.inst" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.TZdb.inst")] pub c_l_std_time_database_tzdb_inst "Std.Time.Database.TZdb.inst" = {
     let v7002_x_1 = obj(p_l_std_time_database_tzdb_getlocalzonerules_boxed_0());
     let v7002_x_2 = obj(p_l_std_time_database_tzdb_getzonerules_boxed_0());
     ctor(0, [v7002_x_2.clone(), v7002_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_database_windows_getzonerules_closed_3_boxed_const_1 "Std.Time.Database.Windows.getZoneRules._closed_3._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.Windows.getZoneRules._closed_3._boxed_const_1")] pub c_l_std_time_database_windows_getzonerules_closed_3_boxed_const_1 "Std.Time.Database.Windows.getZoneRules._closed_3._boxed_const_1" = {
     let v7003_x_1 = nat(2147483648);
     let v7004_x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v7003_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u64;
     let x_1 = f_lean_int64_neg(v7004_x_1);
     lean_obj::ffi::IntoBoxed::into_boxed(x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_database_windowsdb_default "Std.Time.Database.WindowsDb.default" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_database_windowsdb_inst "Std.Time.Database.WindowsDb.inst" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.WindowsDb.default")] pub c_l_std_time_database_windowsdb_default "Std.Time.Database.WindowsDb.default" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Database.WindowsDb.inst")] pub c_l_std_time_database_windowsdb_inst "Std.Time.Database.WindowsDb.inst" = {
     let v7007_x_1 = obj(p_l_std_time_database_windowsdb_inst_lam_1_boxed_0());
     let v7007_x_2 = obj(p_l_std_time_database_windowsdb_inst_lam_0_boxed_0());
     ctor(0, [v7007_x_2.clone(), v7007_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_dateformat_enus "Std.Time.DateFormat.enUS" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateFormat.enUS")] pub c_l_std_time_dateformat_enus "Std.Time.DateFormat.enUS" = {
     let v7009_x_1 = c_l_std_time_dateformatsymbols_enus();
     let v7008_x_1 = nat(1);
     let v7009_x_2 = f_lean_nat_to_int(v7008_x_1.clone());
     let v7009_x_3 = 6u8;
     ctor(0, [v7009_x_2.clone(), v7009_x_1.clone()], 1).u8(0, v7009_x_3).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_dateformatsymbols_enus "Std.Time.DateFormatSymbols.enUS" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateFormatSymbols.enUS")] pub c_l_std_time_dateformatsymbols_enus "Std.Time.DateFormatSymbols.enUS" = {
     let v7017_x_1 = s("evening");
     let v7017_x_2 = s("afternoon");
     let v7017_x_3 = c_l_std_time_dateformatsymbols_enus_closed_92();
@@ -20383,30 +20416,30 @@ lean_obj::lean_const! { c_l_std_time_dateformatsymbols_enus_closed_88 "Std.Time.
 lean_obj::lean_const! { c_l_std_time_dateformatsymbols_enus_closed_89 "Std.Time.DateFormatSymbols.enUS._closed_89" = { s("p") } }
 lean_obj::lean_const! { c_l_std_time_dateformatsymbols_enus_closed_92 "Std.Time.DateFormatSymbols.enUS._closed_92" = { s("n") } }
 lean_obj::lean_const! { c_l_std_time_dateformatsymbols_enus_closed_93 "Std.Time.DateFormatSymbols.enUS._closed_93" = { s("mi") } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddduration "Std.Time.DateTime.instHAddDuration" = { obj(p_l_std_time_datetime_insthaddduration_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset "Std.Time.DateTime.instHAddOffset" = { obj(p_l_std_time_datetime_adddays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset_1 "Std.Time.DateTime.instHAddOffset_1" = { obj(p_l_std_time_datetime_addweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset_2 "Std.Time.DateTime.instHAddOffset_2" = { obj(p_l_std_time_datetime_addhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset_3 "Std.Time.DateTime.instHAddOffset_3" = { obj(p_l_std_time_datetime_addminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset_4 "Std.Time.DateTime.instHAddOffset_4" = { obj(p_l_std_time_datetime_addseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset_5 "Std.Time.DateTime.instHAddOffset_5" = { obj(p_l_std_time_datetime_addmilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthaddoffset_6 "Std.Time.DateTime.instHAddOffset_6" = { obj(p_l_std_time_datetime_addnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsubduration "Std.Time.DateTime.instHSubDuration" = { obj(p_l_std_time_datetime_insthsubduration_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsubduration_1 "Std.Time.DateTime.instHSubDuration_1" = { obj(p_l_std_time_datetime_insthsubduration_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset "Std.Time.DateTime.instHSubOffset" = { obj(p_l_std_time_datetime_subdays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset_1 "Std.Time.DateTime.instHSubOffset_1" = { obj(p_l_std_time_datetime_subweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset_2 "Std.Time.DateTime.instHSubOffset_2" = { obj(p_l_std_time_datetime_subhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset_3 "Std.Time.DateTime.instHSubOffset_3" = { obj(p_l_std_time_datetime_subminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset_4 "Std.Time.DateTime.instHSubOffset_4" = { obj(p_l_std_time_datetime_subseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset_5 "Std.Time.DateTime.instHSubOffset_5" = { obj(p_l_std_time_datetime_submilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insthsuboffset_6 "Std.Time.DateTime.instHSubOffset_6" = { obj(p_l_std_time_datetime_subnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_instrepr "Std.Time.DateTime.instRepr" = { obj(p_l_std_time_datetime_instrepr_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_datetime_insttostring "Std.Time.DateTime.instToString" = { obj(p_l_std_time_datetime_toleandatetimewithidentifierstring_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instaddoffset "Std.Time.Day.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instinhabitedoffset "Std.Time.Day.instInhabitedOffset" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_day_instinhabitedoffset_aux_1 "Std.Time.Day.instInhabitedOffset._aux_1" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddDuration")] pub c_l_std_time_datetime_insthaddduration "Std.Time.DateTime.instHAddDuration" = { obj(p_l_std_time_datetime_insthaddduration_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset")] pub c_l_std_time_datetime_insthaddoffset "Std.Time.DateTime.instHAddOffset" = { obj(p_l_std_time_datetime_adddays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset_1")] pub c_l_std_time_datetime_insthaddoffset_1 "Std.Time.DateTime.instHAddOffset_1" = { obj(p_l_std_time_datetime_addweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset_2")] pub c_l_std_time_datetime_insthaddoffset_2 "Std.Time.DateTime.instHAddOffset_2" = { obj(p_l_std_time_datetime_addhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset_3")] pub c_l_std_time_datetime_insthaddoffset_3 "Std.Time.DateTime.instHAddOffset_3" = { obj(p_l_std_time_datetime_addminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset_4")] pub c_l_std_time_datetime_insthaddoffset_4 "Std.Time.DateTime.instHAddOffset_4" = { obj(p_l_std_time_datetime_addseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset_5")] pub c_l_std_time_datetime_insthaddoffset_5 "Std.Time.DateTime.instHAddOffset_5" = { obj(p_l_std_time_datetime_addmilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHAddOffset_6")] pub c_l_std_time_datetime_insthaddoffset_6 "Std.Time.DateTime.instHAddOffset_6" = { obj(p_l_std_time_datetime_addnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubDuration")] pub c_l_std_time_datetime_insthsubduration "Std.Time.DateTime.instHSubDuration" = { obj(p_l_std_time_datetime_insthsubduration_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubDuration_1")] pub c_l_std_time_datetime_insthsubduration_1 "Std.Time.DateTime.instHSubDuration_1" = { obj(p_l_std_time_datetime_insthsubduration_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset")] pub c_l_std_time_datetime_insthsuboffset "Std.Time.DateTime.instHSubOffset" = { obj(p_l_std_time_datetime_subdays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset_1")] pub c_l_std_time_datetime_insthsuboffset_1 "Std.Time.DateTime.instHSubOffset_1" = { obj(p_l_std_time_datetime_subweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset_2")] pub c_l_std_time_datetime_insthsuboffset_2 "Std.Time.DateTime.instHSubOffset_2" = { obj(p_l_std_time_datetime_subhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset_3")] pub c_l_std_time_datetime_insthsuboffset_3 "Std.Time.DateTime.instHSubOffset_3" = { obj(p_l_std_time_datetime_subminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset_4")] pub c_l_std_time_datetime_insthsuboffset_4 "Std.Time.DateTime.instHSubOffset_4" = { obj(p_l_std_time_datetime_subseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset_5")] pub c_l_std_time_datetime_insthsuboffset_5 "Std.Time.DateTime.instHSubOffset_5" = { obj(p_l_std_time_datetime_submilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instHSubOffset_6")] pub c_l_std_time_datetime_insthsuboffset_6 "Std.Time.DateTime.instHSubOffset_6" = { obj(p_l_std_time_datetime_subnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instRepr")] pub c_l_std_time_datetime_instrepr "Std.Time.DateTime.instRepr" = { obj(p_l_std_time_datetime_instrepr_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.DateTime.instToString")] pub c_l_std_time_datetime_insttostring "Std.Time.DateTime.instToString" = { obj(p_l_std_time_datetime_toleandatetimewithidentifierstring_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instAddOffset")] pub c_l_std_time_day_instaddoffset "Std.Time.Day.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOffset")] pub c_l_std_time_day_instinhabitedoffset "Std.Time.Day.instInhabitedOffset" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOffset._aux_1")] pub c_l_std_time_day_instinhabitedoffset_aux_1 "Std.Time.Day.instInhabitedOffset._aux_1" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0 "Std.Time.Day.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
-lean_obj::lean_const! { pub c_l_std_time_day_instinhabitedordinal "Std.Time.Day.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOrdinal")] pub c_l_std_time_day_instinhabitedordinal "Std.Time.Day.instInhabitedOrdinal" = {
     let v7127_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
     let v7126_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
     let v7125_x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_4();
@@ -20418,11 +20451,11 @@ lean_obj::lean_const! { pub c_l_std_time_day_instinhabitedordinal "Std.Time.Day.
     let v7127_x_2 = f_lean_int_emod(&v7126_x_2, &v7126_x_1);
     f_lean_int_add(&v7127_x_2, &v7127_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_day_instleoffset "Std.Time.Day.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instleordinal "Std.Time.Day.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instltoffset "Std.Time.Day.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instltordinal "Std.Time.Day.instLTOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instnegoffset "Std.Time.Day.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLEOffset")] pub c_l_std_time_day_instleoffset "Std.Time.Day.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLEOrdinal")] pub c_l_std_time_day_instleordinal "Std.Time.Day.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLTOffset")] pub c_l_std_time_day_instltoffset "Std.Time.Day.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instLTOrdinal")] pub c_l_std_time_day_instltordinal "Std.Time.Day.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instNegOffset")] pub c_l_std_time_day_instnegoffset "Std.Time.Day.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_day_instofnatordinal_aux_1_closed_0 "Std.Time.Day.instOfNatOrdinal._aux_1._closed_0" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_day_instofnatordinal_aux_1_closed_4 "Std.Time.Day.instOfNatOrdinal._aux_1._closed_4" = {
     let x_1 = c_l_std_time_day_instofnatordinal_aux_1_closed_0();
@@ -20434,15 +20467,15 @@ lean_obj::lean_const! { c_l_std_time_day_instofnatordinal_aux_1_closed_4 "Std.Ti
     let x_2 = f_lean_int_sub(&v7131_x_2, &v7131_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_day_instordoffset "Std.Time.Day.instOrdOffset" = { obj(p_l_std_time_day_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instordordinal "Std.Time.Day.instOrdOrdinal" = { obj(p_l_std_time_day_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instreproffset "Std.Time.Day.instReprOffset" = { c_l_std_time_day_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_day_instreprordinal "Std.Time.Day.instReprOrdinal" = { c_l_std_time_day_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instOrdOffset")] pub c_l_std_time_day_instordoffset "Std.Time.Day.instOrdOffset" = { obj(p_l_std_time_day_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instOrdOrdinal")] pub c_l_std_time_day_instordordinal "Std.Time.Day.instOrdOrdinal" = { obj(p_l_std_time_day_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instReprOffset")] pub c_l_std_time_day_instreproffset "Std.Time.Day.instReprOffset" = { c_l_std_time_day_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instReprOrdinal")] pub c_l_std_time_day_instreprordinal "Std.Time.Day.instReprOrdinal" = { c_l_std_time_day_instreprordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_day_instreprordinal_closed_0 "Std.Time.Day.instReprOrdinal._closed_0" = { obj(p_l_std_time_day_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_instsuboffset "Std.Time.Day.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_insttostringoffset "Std.Time.Day.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_day_ordinal_ofnat_auto_1 "Std.Time.Day.Ordinal.ofNat._auto_1" = { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() } }
-lean_obj::lean_const! { pub c_l_std_time_day_ordinal_ofyear_ofnat_auto_3 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3" = { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instSubOffset")] pub c_l_std_time_day_instsuboffset "Std.Time.Day.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instToStringOffset")] pub c_l_std_time_day_insttostringoffset "Std.Time.Day.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.Ordinal.ofNat._auto_1")] pub c_l_std_time_day_ordinal_ofnat_auto_1 "Std.Time.Day.Ordinal.ofNat._auto_1" = { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.Ordinal.OfYear.ofNat._auto_3")] pub c_l_std_time_day_ordinal_ofyear_ofnat_auto_3 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3" = { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26() } }
 lean_obj::lean_const! { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_0 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_1 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_10 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_10" = { s("decide") } }
@@ -20499,20 +20532,20 @@ lean_obj::lean_const! { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_26 "
 } }
 lean_obj::lean_const! { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 lean_obj::lean_const! { c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset "Std.Time.Duration.instCoeOffset" = { obj(p_l_std_time_duration_ofnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset_1 "Std.Time.Duration.instCoeOffset_1" = { c_l_std_time_duration_instcoeoffset_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instCoeOffset")] pub c_l_std_time_duration_instcoeoffset "Std.Time.Duration.instCoeOffset" = { obj(p_l_std_time_duration_ofnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instCoeOffset_1")] pub c_l_std_time_duration_instcoeoffset_1 "Std.Time.Duration.instCoeOffset_1" = { c_l_std_time_duration_instcoeoffset_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_duration_instcoeoffset_1_closed_0 "Std.Time.Duration.instCoeOffset_1._closed_0" = { obj(p_l_std_time_duration_ofseconds_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset_2 "Std.Time.Duration.instCoeOffset_2" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instCoeOffset_2")] pub c_l_std_time_duration_instcoeoffset_2 "Std.Time.Duration.instCoeOffset_2" = {
     let v7157_x_1 = obj(p_l_std_time_minute_offset_toseconds_boxed_0());
     let v7157_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
     obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v7157_x_2.clone(), v7157_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset_3 "Std.Time.Duration.instCoeOffset_3" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instCoeOffset_3")] pub c_l_std_time_duration_instcoeoffset_3 "Std.Time.Duration.instCoeOffset_3" = {
     let v7159_x_1 = obj(p_l_std_time_hour_offset_toseconds_boxed_0());
     let v7159_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
     obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v7159_x_2.clone(), v7159_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset_4 "Std.Time.Duration.instCoeOffset_4" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instCoeOffset_4")] pub c_l_std_time_duration_instcoeoffset_4 "Std.Time.Duration.instCoeOffset_4" = {
     let v7161_x_1 = obj(p_l_std_time_week_offset_todays_boxed_0());
     let v7161_x_2 = c_l_std_time_duration_instcoeoffset_4_closed_0();
     let v7162_x_1 = obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v7161_x_2.clone(), v7161_x_1.clone()));
@@ -20520,34 +20553,34 @@ lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset_4 "Std.Time.Dura
     obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v7162_x_2.clone(), v7162_x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_std_time_duration_instcoeoffset_4_closed_0 "Std.Time.Duration.instCoeOffset_4._closed_0" = { obj(p_l_std_time_day_offset_toseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instcoeoffset_5 "Std.Time.Duration.instCoeOffset_5" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instCoeOffset_5")] pub c_l_std_time_duration_instcoeoffset_5 "Std.Time.Duration.instCoeOffset_5" = {
     let v7163_x_1 = c_l_std_time_duration_instcoeoffset_4_closed_0();
     let v7163_x_2 = c_l_std_time_duration_instcoeoffset_1_closed_0();
     obj(p_l_function_comp_5(boxed(0), boxed(0), boxed(0), v7163_x_2.clone(), v7163_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthadd "Std.Time.Duration.instHAdd" = { obj(p_l_std_time_duration_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset "Std.Time.Duration.instHAddOffset" = { obj(p_l_std_time_duration_adddays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset_1 "Std.Time.Duration.instHAddOffset_1" = { obj(p_l_std_time_duration_addweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset_2 "Std.Time.Duration.instHAddOffset_2" = { obj(p_l_std_time_duration_addhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset_3 "Std.Time.Duration.instHAddOffset_3" = { obj(p_l_std_time_duration_addminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset_4 "Std.Time.Duration.instHAddOffset_4" = { obj(p_l_std_time_duration_addseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset_5 "Std.Time.Duration.instHAddOffset_5" = { obj(p_l_std_time_duration_addnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddoffset_6 "Std.Time.Duration.instHAddOffset_6" = { obj(p_l_std_time_duration_addmilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthaddplaintime "Std.Time.Duration.instHAddPlainTime" = { obj(p_l_std_time_duration_insthaddplaintime_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthmulint "Std.Time.Duration.instHMulInt" = { obj(p_l_std_time_duration_insthmulint_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthmulint_1 "Std.Time.Duration.instHMulInt_1" = { obj(p_l_std_time_duration_insthmulint_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsub "Std.Time.Duration.instHSub" = { obj(p_l_std_time_duration_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset "Std.Time.Duration.instHSubOffset" = { obj(p_l_std_time_duration_subdays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset_1 "Std.Time.Duration.instHSubOffset_1" = { obj(p_l_std_time_duration_subweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset_2 "Std.Time.Duration.instHSubOffset_2" = { obj(p_l_std_time_duration_subhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset_3 "Std.Time.Duration.instHSubOffset_3" = { obj(p_l_std_time_duration_subminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset_4 "Std.Time.Duration.instHSubOffset_4" = { obj(p_l_std_time_duration_subseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset_5 "Std.Time.Duration.instHSubOffset_5" = { obj(p_l_std_time_duration_subnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsuboffset_6 "Std.Time.Duration.instHSubOffset_6" = { obj(p_l_std_time_duration_submilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_insthsubplaintime "Std.Time.Duration.instHSubPlainTime" = { obj(p_l_std_time_duration_insthsubplaintime_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instle "Std.Time.Duration.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_duration_instlt "Std.Time.Duration.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_formats_americandate "Std.Time.Formats.americanDate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAdd")] pub c_l_std_time_duration_insthadd "Std.Time.Duration.instHAdd" = { obj(p_l_std_time_duration_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset")] pub c_l_std_time_duration_insthaddoffset "Std.Time.Duration.instHAddOffset" = { obj(p_l_std_time_duration_adddays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset_1")] pub c_l_std_time_duration_insthaddoffset_1 "Std.Time.Duration.instHAddOffset_1" = { obj(p_l_std_time_duration_addweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset_2")] pub c_l_std_time_duration_insthaddoffset_2 "Std.Time.Duration.instHAddOffset_2" = { obj(p_l_std_time_duration_addhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset_3")] pub c_l_std_time_duration_insthaddoffset_3 "Std.Time.Duration.instHAddOffset_3" = { obj(p_l_std_time_duration_addminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset_4")] pub c_l_std_time_duration_insthaddoffset_4 "Std.Time.Duration.instHAddOffset_4" = { obj(p_l_std_time_duration_addseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset_5")] pub c_l_std_time_duration_insthaddoffset_5 "Std.Time.Duration.instHAddOffset_5" = { obj(p_l_std_time_duration_addnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddOffset_6")] pub c_l_std_time_duration_insthaddoffset_6 "Std.Time.Duration.instHAddOffset_6" = { obj(p_l_std_time_duration_addmilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHAddPlainTime")] pub c_l_std_time_duration_insthaddplaintime "Std.Time.Duration.instHAddPlainTime" = { obj(p_l_std_time_duration_insthaddplaintime_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHMulInt")] pub c_l_std_time_duration_insthmulint "Std.Time.Duration.instHMulInt" = { obj(p_l_std_time_duration_insthmulint_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHMulInt_1")] pub c_l_std_time_duration_insthmulint_1 "Std.Time.Duration.instHMulInt_1" = { obj(p_l_std_time_duration_insthmulint_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSub")] pub c_l_std_time_duration_insthsub "Std.Time.Duration.instHSub" = { obj(p_l_std_time_duration_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset")] pub c_l_std_time_duration_insthsuboffset "Std.Time.Duration.instHSubOffset" = { obj(p_l_std_time_duration_subdays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset_1")] pub c_l_std_time_duration_insthsuboffset_1 "Std.Time.Duration.instHSubOffset_1" = { obj(p_l_std_time_duration_subweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset_2")] pub c_l_std_time_duration_insthsuboffset_2 "Std.Time.Duration.instHSubOffset_2" = { obj(p_l_std_time_duration_subhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset_3")] pub c_l_std_time_duration_insthsuboffset_3 "Std.Time.Duration.instHSubOffset_3" = { obj(p_l_std_time_duration_subminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset_4")] pub c_l_std_time_duration_insthsuboffset_4 "Std.Time.Duration.instHSubOffset_4" = { obj(p_l_std_time_duration_subseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset_5")] pub c_l_std_time_duration_insthsuboffset_5 "Std.Time.Duration.instHSubOffset_5" = { obj(p_l_std_time_duration_subnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubOffset_6")] pub c_l_std_time_duration_insthsuboffset_6 "Std.Time.Duration.instHSubOffset_6" = { obj(p_l_std_time_duration_submilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instHSubPlainTime")] pub c_l_std_time_duration_insthsubplaintime "Std.Time.Duration.instHSubPlainTime" = { obj(p_l_std_time_duration_insthsubplaintime_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instLE")] pub c_l_std_time_duration_instle "Std.Time.Duration.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Duration.instLT")] pub c_l_std_time_duration_instlt "Std.Time.Duration.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.americanDate")] pub c_l_std_time_formats_americandate "Std.Time.Formats.americanDate" = {
     let v7185_x_1 = c_l_std_time_formats_americandate_closed_1();
     let v7185_x_2 = c_l_std_time_formats_iso8601_closed_9();
     let v7186_x_1 = ctor(1, [v7185_x_2.clone(), v7185_x_1.clone()], 0).finish();
@@ -20568,7 +20601,7 @@ lean_obj::lean_const! { c_l_std_time_formats_americandate_closed_1 "Std.Time.For
     let x_2 = c_l_std_time_formats_iso8601_closed_4();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_asctime "Std.Time.Formats.ascTime" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.ascTime")] pub c_l_std_time_formats_asctime "Std.Time.Formats.ascTime" = {
     let v7195_x_1 = c_l_std_time_formats_asctime_closed_15();
     let v7189_x_1 = 0u8;
     let v7190_x_1 = ctor(12, [], 1).u8(0, v7189_x_1).finish();
@@ -20611,7 +20644,7 @@ lean_obj::lean_const! { c_l_std_time_formats_asctime_closed_4 "Std.Time.Formats.
     let x_1 = ctor(4, [v7197_x_1.clone()], 0).finish();
     ctor(1, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_datetime24hour "Std.Time.Formats.dateTime24Hour" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTime24Hour")] pub c_l_std_time_formats_datetime24hour "Std.Time.Formats.dateTime24Hour" = {
     let v7204_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
     let v7204_x_2 = c_l_std_time_formats_iso8601_closed_15();
     let v7205_x_1 = ctor(1, [v7204_x_2.clone(), v7204_x_1.clone()], 0).finish();
@@ -20651,7 +20684,7 @@ lean_obj::lean_const! { c_l_std_time_formats_datetime24hour_closed_3 "Std.Time.F
     let x_1 = ctor(25, [v7211_x_1.clone()], 0).finish();
     ctor(1, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_datetimewithzone "Std.Time.Formats.dateTimeWithZone" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.dateTimeWithZone")] pub c_l_std_time_formats_datetimewithzone "Std.Time.Formats.dateTimeWithZone" = {
     let v7227_x_1 = c_l_std_time_formats_datetimewithzone_closed_2();
     let v7227_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
     let v7228_x_1 = ctor(1, [v7227_x_2.clone(), v7227_x_1.clone()], 0).finish();
@@ -20689,7 +20722,7 @@ lean_obj::lean_const! { c_l_std_time_formats_datetimewithzone_closed_2 "Std.Time
     let x_2 = ctor(1, [v7219_x_1.clone()], 0).finish();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_europeandate "Std.Time.Formats.europeanDate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.europeanDate")] pub c_l_std_time_formats_europeandate "Std.Time.Formats.europeanDate" = {
     let v7234_x_1 = c_l_std_time_formats_americandate_closed_1();
     let v7234_x_2 = c_l_std_time_formats_iso8601_closed_7();
     let v7235_x_1 = ctor(1, [v7234_x_2.clone(), v7234_x_1.clone()], 0).finish();
@@ -20700,7 +20733,7 @@ lean_obj::lean_const! { pub c_l_std_time_formats_europeandate "Std.Time.Formats.
     let v7237_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7237_x_2.clone(), v7237_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_httpdate "Std.Time.Formats.httpDate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.httpDate")] pub c_l_std_time_formats_httpdate "Std.Time.Formats.httpDate" = {
     let v7240_x_1 = c_l_std_time_formats_httpdate_closed_9();
     let v7240_x_2 = c_l_std_time_formats_iso8601_closed_2();
     let v7241_x_1 = ctor(1, [v7240_x_2.clone(), v7240_x_1.clone()], 0).finish();
@@ -20739,7 +20772,7 @@ lean_obj::lean_const! { c_l_std_time_formats_httpdate_closed_9 "Std.Time.Formats
     let x_2 = c_l_std_time_formats_time12hour_closed_3();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_iso8601 "Std.Time.Formats.iso8601" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.iso8601")] pub c_l_std_time_formats_iso8601 "Std.Time.Formats.iso8601" = {
     let v7263_x_1 = boxed(0);
     let v7261_x_1 = 2u8;
     let v7262_x_1 = ctor(33, [], 1).u8(0, v7261_x_1).finish();
@@ -20809,7 +20842,7 @@ lean_obj::lean_const! { c_l_std_time_formats_iso8601_closed_9 "Std.Time.Formats.
     let x_1 = ctor(6, [v7279_x_1.clone()], 0).finish();
     ctor(1, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandate "Std.Time.Formats.leanDate" = { c_l_std_time_formats_leandate_closed_5() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDate")] pub c_l_std_time_formats_leandate "Std.Time.Formats.leanDate" = { c_l_std_time_formats_leandate_closed_5() } }
 lean_obj::lean_const! { c_l_std_time_formats_leandate_closed_5 "Std.Time.Formats.leanDate._closed_5" = {
     let v7280_x_1 = boxed(0);
     let v7280_x_2 = c_l_std_time_formats_iso8601_closed_9();
@@ -20825,7 +20858,7 @@ lean_obj::lean_const! { c_l_std_time_formats_leandate_closed_5 "Std.Time.Formats
     let x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandatetime24hour "Std.Time.Formats.leanDateTime24Hour" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24Hour")] pub c_l_std_time_formats_leandatetime24hour "Std.Time.Formats.leanDateTime24Hour" = {
     let v7285_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
     let v7285_x_2 = c_l_std_time_formats_iso8601_closed_11();
     let v7286_x_1 = ctor(1, [v7285_x_2.clone(), v7285_x_1.clone()], 0).finish();
@@ -20842,7 +20875,7 @@ lean_obj::lean_const! { pub c_l_std_time_formats_leandatetime24hour "Std.Time.Fo
     let v7291_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7291_x_2.clone(), v7291_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandatetime24hournonanos "Std.Time.Formats.leanDateTime24HourNoNanos" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTime24HourNoNanos")] pub c_l_std_time_formats_leandatetime24hournonanos "Std.Time.Formats.leanDateTime24HourNoNanos" = {
     let v7292_x_1 = c_l_std_time_formats_time24hour_closed_4();
     let v7292_x_2 = c_l_std_time_formats_iso8601_closed_11();
     let v7293_x_1 = ctor(1, [v7292_x_2.clone(), v7292_x_1.clone()], 0).finish();
@@ -20859,7 +20892,7 @@ lean_obj::lean_const! { pub c_l_std_time_formats_leandatetime24hournonanos "Std.
     let v7298_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7298_x_2.clone(), v7298_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandatetimewithidentifier "Std.Time.Formats.leanDateTimeWithIdentifier" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifier")] pub c_l_std_time_formats_leandatetimewithidentifier "Std.Time.Formats.leanDateTimeWithIdentifier" = {
     let v7318_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
     let v7318_x_2 = c_l_std_time_formats_iso8601_closed_19();
     let v7301_x_1 = ctor(1, [v7318_x_2.clone(), v7318_x_1.clone()], 0).finish();
@@ -20899,7 +20932,7 @@ lean_obj::lean_const! { c_l_std_time_formats_leandatetimewithidentifier_closed_8
     let x_2 = ctor(0, [v7300_x_1.clone()], 0).finish();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandatetimewithidentifierandnanos "Std.Time.Formats.leanDateTimeWithIdentifierAndNanos" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithIdentifierAndNanos")] pub c_l_std_time_formats_leandatetimewithidentifierandnanos "Std.Time.Formats.leanDateTimeWithIdentifierAndNanos" = {
     let v7319_x_1 = c_l_std_time_formats_leandatetimewithidentifier_closed_8();
     let v7319_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
     let v7320_x_1 = ctor(1, [v7319_x_2.clone(), v7319_x_1.clone()], 0).finish();
@@ -20930,7 +20963,7 @@ lean_obj::lean_const! { pub c_l_std_time_formats_leandatetimewithidentifierandna
     let v7324_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7324_x_2.clone(), v7324_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandatetimewithzone "Std.Time.Formats.leanDateTimeWithZone" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZone")] pub c_l_std_time_formats_leandatetimewithzone "Std.Time.Formats.leanDateTimeWithZone" = {
     let v7342_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
     let v7342_x_2 = c_l_std_time_formats_datetime24hour_closed_3();
     let v7343_x_1 = ctor(1, [v7342_x_2.clone(), v7342_x_1.clone()], 0).finish();
@@ -20968,7 +21001,7 @@ lean_obj::lean_const! { c_l_std_time_formats_leandatetimewithzone_closed_2 "Std.
     let x_2 = ctor(1, [v7334_x_1.clone()], 0).finish();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leandatetimewithzonenonanos "Std.Time.Formats.leanDateTimeWithZoneNoNanos" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanDateTimeWithZoneNoNanos")] pub c_l_std_time_formats_leandatetimewithzonenonanos "Std.Time.Formats.leanDateTimeWithZoneNoNanos" = {
     let v7349_x_1 = c_l_std_time_formats_leandatetimewithzone_closed_2();
     let v7349_x_2 = c_l_std_time_formats_iso8601_closed_19();
     let v7350_x_1 = ctor(1, [v7349_x_2.clone(), v7349_x_1.clone()], 0).finish();
@@ -20995,13 +21028,13 @@ lean_obj::lean_const! { pub c_l_std_time_formats_leandatetimewithzonenonanos "St
     let v7352_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7352_x_2.clone(), v7352_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leantime24hour "Std.Time.Formats.leanTime24Hour" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24Hour")] pub c_l_std_time_formats_leantime24hour "Std.Time.Formats.leanTime24Hour" = {
     let v7361_x_1 = c_l_std_time_formats_datetime24hour_closed_10();
     let v7361_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7361_x_2.clone(), v7361_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_leantime24hournonanos "Std.Time.Formats.leanTime24HourNoNanos" = { c_l_std_time_formats_time24hour_closed_5() } }
-lean_obj::lean_const! { pub c_l_std_time_formats_longdateformat "Std.Time.Formats.longDateFormat" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.leanTime24HourNoNanos")] pub c_l_std_time_formats_leantime24hournonanos "Std.Time.Formats.leanTime24HourNoNanos" = { c_l_std_time_formats_time24hour_closed_5() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.longDateFormat")] pub c_l_std_time_formats_longdateformat "Std.Time.Formats.longDateFormat" = {
     let v7376_x_1 = c_l_std_time_formats_time24hour_closed_4();
     let v7376_x_2 = c_l_std_time_formats_time12hour_closed_3();
     let v7364_x_1 = ctor(1, [v7376_x_2.clone(), v7376_x_1.clone()], 0).finish();
@@ -21033,7 +21066,7 @@ lean_obj::lean_const! { c_l_std_time_formats_longdateformat_closed_8 "Std.Time.F
     let x_1 = ctor(6, [v7375_x_1.clone()], 0).finish();
     ctor(1, [x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_rfc822 "Std.Time.Formats.rfc822" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc822")] pub c_l_std_time_formats_rfc822 "Std.Time.Formats.rfc822" = {
     let v7378_x_1 = c_l_std_time_formats_rfc822_closed_9();
     let v7378_x_2 = c_l_std_time_formats_time12hour_closed_3();
     let v7379_x_1 = ctor(1, [v7378_x_2.clone(), v7378_x_1.clone()], 0).finish();
@@ -21074,7 +21107,7 @@ lean_obj::lean_const! { c_l_std_time_formats_rfc822_closed_9 "Std.Time.Formats.r
     let x_2 = c_l_std_time_formats_iso8601_closed_2();
     ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_rfc850 "Std.Time.Formats.rfc850" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.rfc850")] pub c_l_std_time_formats_rfc850 "Std.Time.Formats.rfc850" = {
     let v7392_x_1 = c_l_std_time_formats_rfc822_closed_9();
     let v7392_x_2 = c_l_std_time_formats_iso8601_closed_4();
     let v7393_x_1 = ctor(1, [v7392_x_2.clone(), v7392_x_1.clone()], 0).finish();
@@ -21091,8 +21124,8 @@ lean_obj::lean_const! { pub c_l_std_time_formats_rfc850 "Std.Time.Formats.rfc850
     let v7398_x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [v7398_x_2.clone(), v7398_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_formats_sqldate "Std.Time.Formats.sqlDate" = { c_l_std_time_formats_leandate_closed_5() } }
-lean_obj::lean_const! { pub c_l_std_time_formats_time12hour "Std.Time.Formats.time12Hour" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.sqlDate")] pub c_l_std_time_formats_sqldate "Std.Time.Formats.sqlDate" = { c_l_std_time_formats_leandate_closed_5() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time12Hour")] pub c_l_std_time_formats_time12hour "Std.Time.Formats.time12Hour" = {
     let v7408_x_1 = boxed(0);
     let v7406_x_1 = 0u8;
     let v7407_x_1 = ctor(16, [], 1).u8(0, v7406_x_1).finish();
@@ -21116,7 +21149,7 @@ lean_obj::lean_const! { pub c_l_std_time_formats_time12hour "Std.Time.Formats.ti
     ctor(0, [v7404_x_2.clone(), v7404_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_std_time_formats_time12hour_closed_3 "Std.Time.Formats.time12Hour._closed_3" = { let x_1 = s(" "); ctor(0, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_std_time_formats_time24hour "Std.Time.Formats.time24Hour" = { c_l_std_time_formats_time24hour_closed_5() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Formats.time24Hour")] pub c_l_std_time_formats_time24hour "Std.Time.Formats.time24Hour" = { c_l_std_time_formats_time24hour_closed_5() } }
 lean_obj::lean_const! { c_l_std_time_formats_time24hour_closed_4 "Std.Time.Formats.time24Hour._closed_4" = {
     let v7412_x_1 = boxed(0);
     let v7412_x_2 = c_l_std_time_formats_iso8601_closed_19();
@@ -21135,11 +21168,11 @@ lean_obj::lean_const! { c_l_std_time_formats_time24hour_closed_5 "Std.Time.Forma
     let x_2 = c_l_std_time_formats_iso8601_closed_0();
     ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instaddoffset "Std.Time.Hour.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instinhabitedoffset "Std.Time.Hour.instInhabitedOffset" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instinhabitedoffset_aux_1 "Std.Time.Hour.instInhabitedOffset._aux_1" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instAddOffset")] pub c_l_std_time_hour_instaddoffset "Std.Time.Hour.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOffset")] pub c_l_std_time_hour_instinhabitedoffset "Std.Time.Hour.instInhabitedOffset" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOffset._aux_1")] pub c_l_std_time_hour_instinhabitedoffset_aux_1 "Std.Time.Hour.instInhabitedOffset._aux_1" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0 "Std.Time.Hour.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instinhabitedordinal "Std.Time.Hour.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOrdinal")] pub c_l_std_time_hour_instinhabitedordinal "Std.Time.Hour.instInhabitedOrdinal" = {
     let v7421_x_1 = c_l_std_time_hour_instreprordinal_aux_1_closed_0();
     let v7420_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
     let v7419_x_1 = c_l_std_time_hour_instofnatordinal_aux_1_closed_4();
@@ -21151,11 +21184,11 @@ lean_obj::lean_const! { pub c_l_std_time_hour_instinhabitedordinal "Std.Time.Hou
     let v7421_x_2 = f_lean_int_emod(&v7420_x_2, &v7420_x_1);
     f_lean_int_add(&v7421_x_2, &v7421_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instleoffset "Std.Time.Hour.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instleordinal "Std.Time.Hour.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instltoffset "Std.Time.Hour.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instltordinal "Std.Time.Hour.instLTOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instnegoffset "Std.Time.Hour.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLEOffset")] pub c_l_std_time_hour_instleoffset "Std.Time.Hour.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLEOrdinal")] pub c_l_std_time_hour_instleordinal "Std.Time.Hour.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLTOffset")] pub c_l_std_time_hour_instltoffset "Std.Time.Hour.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instLTOrdinal")] pub c_l_std_time_hour_instltordinal "Std.Time.Hour.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instNegOffset")] pub c_l_std_time_hour_instnegoffset "Std.Time.Hour.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_hour_instofnatordinal_aux_1_closed_4 "Std.Time.Hour.instOfNatOrdinal._aux_1._closed_4" = {
     let v7426_x_1 = nat(1);
     let x_1 = f_lean_nat_to_int(v7426_x_1.clone());
@@ -21167,106 +21200,106 @@ lean_obj::lean_const! { c_l_std_time_hour_instofnatordinal_aux_1_closed_4 "Std.T
     let x_2 = f_lean_int_sub(&v7425_x_2, &v7425_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instordoffset "Std.Time.Hour.instOrdOffset" = { obj(p_l_std_time_hour_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instordordinal "Std.Time.Hour.instOrdOrdinal" = { obj(p_l_std_time_hour_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instreproffset "Std.Time.Hour.instReprOffset" = { c_l_std_time_hour_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instreprordinal "Std.Time.Hour.instReprOrdinal" = { c_l_std_time_hour_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instOrdOffset")] pub c_l_std_time_hour_instordoffset "Std.Time.Hour.instOrdOffset" = { obj(p_l_std_time_hour_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instOrdOrdinal")] pub c_l_std_time_hour_instordordinal "Std.Time.Hour.instOrdOrdinal" = { obj(p_l_std_time_hour_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instReprOffset")] pub c_l_std_time_hour_instreproffset "Std.Time.Hour.instReprOffset" = { c_l_std_time_hour_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instReprOrdinal")] pub c_l_std_time_hour_instreprordinal "Std.Time.Hour.instReprOrdinal" = { c_l_std_time_hour_instreprordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_hour_instreprordinal_aux_1_closed_0 "Std.Time.Hour.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_hour_instreprordinal_closed_0 "Std.Time.Hour.instReprOrdinal._closed_0" = { obj(p_l_std_time_hour_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_instsuboffset "Std.Time.Hour.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_hour_insttostringoffset "Std.Time.Hour.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_instcoemodifierformatpart "Std.Time.instCoeModifierFormatPart" = { obj(p_l_std_time_instcoemodifierformatpart_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_instcoestringformatpart "Std.Time.instCoeStringFormatPart" = { obj(p_l_std_time_instcoestringformatpart_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset "Std.Time.instHAddOffsetOffset" = { obj(p_l_std_time_insthaddoffsetoffset_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_1 "Std.Time.instHAddOffsetOffset_1" = { obj(p_l_std_time_insthaddoffsetoffset_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_10 "Std.Time.instHAddOffsetOffset_10" = { obj(p_l_std_time_insthaddoffsetoffset_10_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_11 "Std.Time.instHAddOffsetOffset_11" = { obj(p_l_std_time_insthaddoffsetoffset_11_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_12 "Std.Time.instHAddOffsetOffset_12" = { obj(p_l_std_time_insthaddoffsetoffset_12_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_13 "Std.Time.instHAddOffsetOffset_13" = { obj(p_l_std_time_insthaddoffsetoffset_13_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_14 "Std.Time.instHAddOffsetOffset_14" = { c_l_std_time_insthaddoffsetoffset_14_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instSubOffset")] pub c_l_std_time_hour_instsuboffset "Std.Time.Hour.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instToStringOffset")] pub c_l_std_time_hour_insttostringoffset "Std.Time.Hour.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instCoeModifierFormatPart")] pub c_l_std_time_instcoemodifierformatpart "Std.Time.instCoeModifierFormatPart" = { obj(p_l_std_time_instcoemodifierformatpart_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instCoeStringFormatPart")] pub c_l_std_time_instcoestringformatpart "Std.Time.instCoeStringFormatPart" = { obj(p_l_std_time_instcoestringformatpart_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset")] pub c_l_std_time_insthaddoffsetoffset "Std.Time.instHAddOffsetOffset" = { obj(p_l_std_time_insthaddoffsetoffset_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_1")] pub c_l_std_time_insthaddoffsetoffset_1 "Std.Time.instHAddOffsetOffset_1" = { obj(p_l_std_time_insthaddoffsetoffset_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_10")] pub c_l_std_time_insthaddoffsetoffset_10 "Std.Time.instHAddOffsetOffset_10" = { obj(p_l_std_time_insthaddoffsetoffset_10_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_11")] pub c_l_std_time_insthaddoffsetoffset_11 "Std.Time.instHAddOffsetOffset_11" = { obj(p_l_std_time_insthaddoffsetoffset_11_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_12")] pub c_l_std_time_insthaddoffsetoffset_12 "Std.Time.instHAddOffsetOffset_12" = { obj(p_l_std_time_insthaddoffsetoffset_12_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_13")] pub c_l_std_time_insthaddoffsetoffset_13 "Std.Time.instHAddOffsetOffset_13" = { obj(p_l_std_time_insthaddoffsetoffset_13_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_14")] pub c_l_std_time_insthaddoffsetoffset_14 "Std.Time.instHAddOffsetOffset_14" = { c_l_std_time_insthaddoffsetoffset_14_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_insthaddoffsetoffset_14_closed_0 "Std.Time.instHAddOffsetOffset_14._closed_0" = { obj(p_l_std_time_insthaddoffsetoffset_14_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_15 "Std.Time.instHAddOffsetOffset_15" = { obj(p_l_std_time_insthaddoffsetoffset_15_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_16 "Std.Time.instHAddOffsetOffset_16" = { obj(p_l_std_time_insthaddoffsetoffset_16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_17 "Std.Time.instHAddOffsetOffset_17" = { obj(p_l_std_time_insthaddoffsetoffset_17_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_18 "Std.Time.instHAddOffsetOffset_18" = { obj(p_l_std_time_insthaddoffsetoffset_18_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_19 "Std.Time.instHAddOffsetOffset_19" = { obj(p_l_std_time_insthaddoffsetoffset_19_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_2 "Std.Time.instHAddOffsetOffset_2" = { obj(p_l_std_time_insthaddoffsetoffset_2_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_20 "Std.Time.instHAddOffsetOffset_20" = { c_l_std_time_insthaddoffsetoffset_20_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_15")] pub c_l_std_time_insthaddoffsetoffset_15 "Std.Time.instHAddOffsetOffset_15" = { obj(p_l_std_time_insthaddoffsetoffset_15_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_16")] pub c_l_std_time_insthaddoffsetoffset_16 "Std.Time.instHAddOffsetOffset_16" = { obj(p_l_std_time_insthaddoffsetoffset_16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_17")] pub c_l_std_time_insthaddoffsetoffset_17 "Std.Time.instHAddOffsetOffset_17" = { obj(p_l_std_time_insthaddoffsetoffset_17_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_18")] pub c_l_std_time_insthaddoffsetoffset_18 "Std.Time.instHAddOffsetOffset_18" = { obj(p_l_std_time_insthaddoffsetoffset_18_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_19")] pub c_l_std_time_insthaddoffsetoffset_19 "Std.Time.instHAddOffsetOffset_19" = { obj(p_l_std_time_insthaddoffsetoffset_19_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_2")] pub c_l_std_time_insthaddoffsetoffset_2 "Std.Time.instHAddOffsetOffset_2" = { obj(p_l_std_time_insthaddoffsetoffset_2_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_20")] pub c_l_std_time_insthaddoffsetoffset_20 "Std.Time.instHAddOffsetOffset_20" = { c_l_std_time_insthaddoffsetoffset_20_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_insthaddoffsetoffset_20_closed_0 "Std.Time.instHAddOffsetOffset_20._closed_0" = { obj(p_l_std_time_insthaddoffsetoffset_20_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_21 "Std.Time.instHAddOffsetOffset_21" = { c_l_std_time_insthaddoffsetoffset_14_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_22 "Std.Time.instHAddOffsetOffset_22" = { obj(p_l_std_time_insthaddoffsetoffset_22_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_23 "Std.Time.instHAddOffsetOffset_23" = { obj(p_l_std_time_insthaddoffsetoffset_23_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_24 "Std.Time.instHAddOffsetOffset_24" = { obj(p_l_std_time_insthaddoffsetoffset_24_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_25 "Std.Time.instHAddOffsetOffset_25" = { obj(p_l_std_time_insthaddoffsetoffset_25_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_26 "Std.Time.instHAddOffsetOffset_26" = { obj(p_l_std_time_insthaddoffsetoffset_26_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_27 "Std.Time.instHAddOffsetOffset_27" = { c_l_std_time_insthaddoffsetoffset_20_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_28 "Std.Time.instHAddOffsetOffset_28" = { obj(p_l_std_time_insthaddoffsetoffset_28_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_29 "Std.Time.instHAddOffsetOffset_29" = { obj(p_l_std_time_insthaddoffsetoffset_29_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_3 "Std.Time.instHAddOffsetOffset_3" = { obj(p_l_std_time_insthaddoffsetoffset_3_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_30 "Std.Time.instHAddOffsetOffset_30" = { obj(p_l_std_time_insthaddoffsetoffset_30_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_31 "Std.Time.instHAddOffsetOffset_31" = { obj(p_l_std_time_insthaddoffsetoffset_31_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_32 "Std.Time.instHAddOffsetOffset_32" = { obj(p_l_std_time_insthaddoffsetoffset_32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_33 "Std.Time.instHAddOffsetOffset_33" = { obj(p_l_std_time_insthaddoffsetoffset_33_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_34 "Std.Time.instHAddOffsetOffset_34" = { obj(p_l_std_time_insthaddoffsetoffset_34_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_35 "Std.Time.instHAddOffsetOffset_35" = { obj(p_l_std_time_insthaddoffsetoffset_35_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_36 "Std.Time.instHAddOffsetOffset_36" = { obj(p_l_std_time_insthaddoffsetoffset_36_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_37 "Std.Time.instHAddOffsetOffset_37" = { obj(p_l_std_time_insthaddoffsetoffset_37_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_38 "Std.Time.instHAddOffsetOffset_38" = { obj(p_l_std_time_insthaddoffsetoffset_38_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_39 "Std.Time.instHAddOffsetOffset_39" = { obj(p_l_std_time_insthaddoffsetoffset_39_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_4 "Std.Time.instHAddOffsetOffset_4" = { obj(p_l_std_time_insthaddoffsetoffset_4_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_40 "Std.Time.instHAddOffsetOffset_40" = { obj(p_l_std_time_insthaddoffsetoffset_40_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_41 "Std.Time.instHAddOffsetOffset_41" = { obj(p_l_std_time_insthaddoffsetoffset_41_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_5 "Std.Time.instHAddOffsetOffset_5" = { obj(p_l_std_time_insthaddoffsetoffset_5_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_6 "Std.Time.instHAddOffsetOffset_6" = { obj(p_l_std_time_insthaddoffsetoffset_6_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_7 "Std.Time.instHAddOffsetOffset_7" = { obj(p_l_std_time_insthaddoffsetoffset_7_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_8 "Std.Time.instHAddOffsetOffset_8" = { obj(p_l_std_time_insthaddoffsetoffset_8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthaddoffsetoffset_9 "Std.Time.instHAddOffsetOffset_9" = { obj(p_l_std_time_insthaddoffsetoffset_9_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset "Std.Time.instHSubOffsetOffset" = { obj(p_l_std_time_insthsuboffsetoffset_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_1 "Std.Time.instHSubOffsetOffset_1" = { obj(p_l_std_time_insthsuboffsetoffset_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_10 "Std.Time.instHSubOffsetOffset_10" = { obj(p_l_std_time_insthsuboffsetoffset_10_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_11 "Std.Time.instHSubOffsetOffset_11" = { obj(p_l_std_time_insthsuboffsetoffset_11_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_12 "Std.Time.instHSubOffsetOffset_12" = { obj(p_l_std_time_insthsuboffsetoffset_12_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_13 "Std.Time.instHSubOffsetOffset_13" = { obj(p_l_std_time_insthsuboffsetoffset_13_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_14 "Std.Time.instHSubOffsetOffset_14" = { c_l_std_time_insthsuboffsetoffset_14_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_21")] pub c_l_std_time_insthaddoffsetoffset_21 "Std.Time.instHAddOffsetOffset_21" = { c_l_std_time_insthaddoffsetoffset_14_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_22")] pub c_l_std_time_insthaddoffsetoffset_22 "Std.Time.instHAddOffsetOffset_22" = { obj(p_l_std_time_insthaddoffsetoffset_22_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_23")] pub c_l_std_time_insthaddoffsetoffset_23 "Std.Time.instHAddOffsetOffset_23" = { obj(p_l_std_time_insthaddoffsetoffset_23_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_24")] pub c_l_std_time_insthaddoffsetoffset_24 "Std.Time.instHAddOffsetOffset_24" = { obj(p_l_std_time_insthaddoffsetoffset_24_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_25")] pub c_l_std_time_insthaddoffsetoffset_25 "Std.Time.instHAddOffsetOffset_25" = { obj(p_l_std_time_insthaddoffsetoffset_25_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_26")] pub c_l_std_time_insthaddoffsetoffset_26 "Std.Time.instHAddOffsetOffset_26" = { obj(p_l_std_time_insthaddoffsetoffset_26_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_27")] pub c_l_std_time_insthaddoffsetoffset_27 "Std.Time.instHAddOffsetOffset_27" = { c_l_std_time_insthaddoffsetoffset_20_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_28")] pub c_l_std_time_insthaddoffsetoffset_28 "Std.Time.instHAddOffsetOffset_28" = { obj(p_l_std_time_insthaddoffsetoffset_28_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_29")] pub c_l_std_time_insthaddoffsetoffset_29 "Std.Time.instHAddOffsetOffset_29" = { obj(p_l_std_time_insthaddoffsetoffset_29_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_3")] pub c_l_std_time_insthaddoffsetoffset_3 "Std.Time.instHAddOffsetOffset_3" = { obj(p_l_std_time_insthaddoffsetoffset_3_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_30")] pub c_l_std_time_insthaddoffsetoffset_30 "Std.Time.instHAddOffsetOffset_30" = { obj(p_l_std_time_insthaddoffsetoffset_30_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_31")] pub c_l_std_time_insthaddoffsetoffset_31 "Std.Time.instHAddOffsetOffset_31" = { obj(p_l_std_time_insthaddoffsetoffset_31_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_32")] pub c_l_std_time_insthaddoffsetoffset_32 "Std.Time.instHAddOffsetOffset_32" = { obj(p_l_std_time_insthaddoffsetoffset_32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_33")] pub c_l_std_time_insthaddoffsetoffset_33 "Std.Time.instHAddOffsetOffset_33" = { obj(p_l_std_time_insthaddoffsetoffset_33_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_34")] pub c_l_std_time_insthaddoffsetoffset_34 "Std.Time.instHAddOffsetOffset_34" = { obj(p_l_std_time_insthaddoffsetoffset_34_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_35")] pub c_l_std_time_insthaddoffsetoffset_35 "Std.Time.instHAddOffsetOffset_35" = { obj(p_l_std_time_insthaddoffsetoffset_35_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_36")] pub c_l_std_time_insthaddoffsetoffset_36 "Std.Time.instHAddOffsetOffset_36" = { obj(p_l_std_time_insthaddoffsetoffset_36_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_37")] pub c_l_std_time_insthaddoffsetoffset_37 "Std.Time.instHAddOffsetOffset_37" = { obj(p_l_std_time_insthaddoffsetoffset_37_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_38")] pub c_l_std_time_insthaddoffsetoffset_38 "Std.Time.instHAddOffsetOffset_38" = { obj(p_l_std_time_insthaddoffsetoffset_38_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_39")] pub c_l_std_time_insthaddoffsetoffset_39 "Std.Time.instHAddOffsetOffset_39" = { obj(p_l_std_time_insthaddoffsetoffset_39_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_4")] pub c_l_std_time_insthaddoffsetoffset_4 "Std.Time.instHAddOffsetOffset_4" = { obj(p_l_std_time_insthaddoffsetoffset_4_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_40")] pub c_l_std_time_insthaddoffsetoffset_40 "Std.Time.instHAddOffsetOffset_40" = { obj(p_l_std_time_insthaddoffsetoffset_40_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_41")] pub c_l_std_time_insthaddoffsetoffset_41 "Std.Time.instHAddOffsetOffset_41" = { obj(p_l_std_time_insthaddoffsetoffset_41_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_5")] pub c_l_std_time_insthaddoffsetoffset_5 "Std.Time.instHAddOffsetOffset_5" = { obj(p_l_std_time_insthaddoffsetoffset_5_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_6")] pub c_l_std_time_insthaddoffsetoffset_6 "Std.Time.instHAddOffsetOffset_6" = { obj(p_l_std_time_insthaddoffsetoffset_6_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_7")] pub c_l_std_time_insthaddoffsetoffset_7 "Std.Time.instHAddOffsetOffset_7" = { obj(p_l_std_time_insthaddoffsetoffset_7_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_8")] pub c_l_std_time_insthaddoffsetoffset_8 "Std.Time.instHAddOffsetOffset_8" = { obj(p_l_std_time_insthaddoffsetoffset_8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffsetOffset_9")] pub c_l_std_time_insthaddoffsetoffset_9 "Std.Time.instHAddOffsetOffset_9" = { obj(p_l_std_time_insthaddoffsetoffset_9_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset")] pub c_l_std_time_insthsuboffsetoffset "Std.Time.instHSubOffsetOffset" = { obj(p_l_std_time_insthsuboffsetoffset_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_1")] pub c_l_std_time_insthsuboffsetoffset_1 "Std.Time.instHSubOffsetOffset_1" = { obj(p_l_std_time_insthsuboffsetoffset_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_10")] pub c_l_std_time_insthsuboffsetoffset_10 "Std.Time.instHSubOffsetOffset_10" = { obj(p_l_std_time_insthsuboffsetoffset_10_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_11")] pub c_l_std_time_insthsuboffsetoffset_11 "Std.Time.instHSubOffsetOffset_11" = { obj(p_l_std_time_insthsuboffsetoffset_11_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_12")] pub c_l_std_time_insthsuboffsetoffset_12 "Std.Time.instHSubOffsetOffset_12" = { obj(p_l_std_time_insthsuboffsetoffset_12_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_13")] pub c_l_std_time_insthsuboffsetoffset_13 "Std.Time.instHSubOffsetOffset_13" = { obj(p_l_std_time_insthsuboffsetoffset_13_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_14")] pub c_l_std_time_insthsuboffsetoffset_14 "Std.Time.instHSubOffsetOffset_14" = { c_l_std_time_insthsuboffsetoffset_14_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_insthsuboffsetoffset_14_closed_0 "Std.Time.instHSubOffsetOffset_14._closed_0" = { obj(p_l_std_time_insthsuboffsetoffset_14_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_15 "Std.Time.instHSubOffsetOffset_15" = { obj(p_l_std_time_insthsuboffsetoffset_15_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_16 "Std.Time.instHSubOffsetOffset_16" = { obj(p_l_std_time_insthsuboffsetoffset_16_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_17 "Std.Time.instHSubOffsetOffset_17" = { obj(p_l_std_time_insthsuboffsetoffset_17_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_18 "Std.Time.instHSubOffsetOffset_18" = { obj(p_l_std_time_insthsuboffsetoffset_18_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_19 "Std.Time.instHSubOffsetOffset_19" = { obj(p_l_std_time_insthsuboffsetoffset_19_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_2 "Std.Time.instHSubOffsetOffset_2" = { obj(p_l_std_time_insthsuboffsetoffset_2_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_20 "Std.Time.instHSubOffsetOffset_20" = { c_l_std_time_insthsuboffsetoffset_20_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_15")] pub c_l_std_time_insthsuboffsetoffset_15 "Std.Time.instHSubOffsetOffset_15" = { obj(p_l_std_time_insthsuboffsetoffset_15_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_16")] pub c_l_std_time_insthsuboffsetoffset_16 "Std.Time.instHSubOffsetOffset_16" = { obj(p_l_std_time_insthsuboffsetoffset_16_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_17")] pub c_l_std_time_insthsuboffsetoffset_17 "Std.Time.instHSubOffsetOffset_17" = { obj(p_l_std_time_insthsuboffsetoffset_17_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_18")] pub c_l_std_time_insthsuboffsetoffset_18 "Std.Time.instHSubOffsetOffset_18" = { obj(p_l_std_time_insthsuboffsetoffset_18_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_19")] pub c_l_std_time_insthsuboffsetoffset_19 "Std.Time.instHSubOffsetOffset_19" = { obj(p_l_std_time_insthsuboffsetoffset_19_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_2")] pub c_l_std_time_insthsuboffsetoffset_2 "Std.Time.instHSubOffsetOffset_2" = { obj(p_l_std_time_insthsuboffsetoffset_2_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_20")] pub c_l_std_time_insthsuboffsetoffset_20 "Std.Time.instHSubOffsetOffset_20" = { c_l_std_time_insthsuboffsetoffset_20_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_insthsuboffsetoffset_20_closed_0 "Std.Time.instHSubOffsetOffset_20._closed_0" = { obj(p_l_std_time_insthsuboffsetoffset_20_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_21 "Std.Time.instHSubOffsetOffset_21" = { c_l_std_time_insthsuboffsetoffset_14_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_22 "Std.Time.instHSubOffsetOffset_22" = { obj(p_l_std_time_insthsuboffsetoffset_22_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_23 "Std.Time.instHSubOffsetOffset_23" = { obj(p_l_std_time_insthsuboffsetoffset_23_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_24 "Std.Time.instHSubOffsetOffset_24" = { obj(p_l_std_time_insthsuboffsetoffset_24_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_25 "Std.Time.instHSubOffsetOffset_25" = { obj(p_l_std_time_insthsuboffsetoffset_25_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_26 "Std.Time.instHSubOffsetOffset_26" = { obj(p_l_std_time_insthsuboffsetoffset_26_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_27 "Std.Time.instHSubOffsetOffset_27" = { c_l_std_time_insthsuboffsetoffset_20_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_28 "Std.Time.instHSubOffsetOffset_28" = { obj(p_l_std_time_insthsuboffsetoffset_28_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_29 "Std.Time.instHSubOffsetOffset_29" = { obj(p_l_std_time_insthsuboffsetoffset_29_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_3 "Std.Time.instHSubOffsetOffset_3" = { obj(p_l_std_time_insthsuboffsetoffset_3_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_30 "Std.Time.instHSubOffsetOffset_30" = { obj(p_l_std_time_insthsuboffsetoffset_30_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_31 "Std.Time.instHSubOffsetOffset_31" = { obj(p_l_std_time_insthsuboffsetoffset_31_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_32 "Std.Time.instHSubOffsetOffset_32" = { obj(p_l_std_time_insthsuboffsetoffset_32_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_33 "Std.Time.instHSubOffsetOffset_33" = { obj(p_l_std_time_insthsuboffsetoffset_33_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_34 "Std.Time.instHSubOffsetOffset_34" = { obj(p_l_std_time_insthsuboffsetoffset_34_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_35 "Std.Time.instHSubOffsetOffset_35" = { obj(p_l_std_time_insthsuboffsetoffset_35_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_36 "Std.Time.instHSubOffsetOffset_36" = { obj(p_l_std_time_insthsuboffsetoffset_36_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_37 "Std.Time.instHSubOffsetOffset_37" = { obj(p_l_std_time_insthsuboffsetoffset_37_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_38 "Std.Time.instHSubOffsetOffset_38" = { obj(p_l_std_time_insthsuboffsetoffset_38_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_39 "Std.Time.instHSubOffsetOffset_39" = { obj(p_l_std_time_insthsuboffsetoffset_39_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_4 "Std.Time.instHSubOffsetOffset_4" = { obj(p_l_std_time_insthsuboffsetoffset_4_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_40 "Std.Time.instHSubOffsetOffset_40" = { obj(p_l_std_time_insthsuboffsetoffset_40_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_41 "Std.Time.instHSubOffsetOffset_41" = { obj(p_l_std_time_insthsuboffsetoffset_41_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_5 "Std.Time.instHSubOffsetOffset_5" = { obj(p_l_std_time_insthsuboffsetoffset_5_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_6 "Std.Time.instHSubOffsetOffset_6" = { obj(p_l_std_time_insthsuboffsetoffset_6_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_7 "Std.Time.instHSubOffsetOffset_7" = { obj(p_l_std_time_insthsuboffsetoffset_7_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_8 "Std.Time.instHSubOffsetOffset_8" = { obj(p_l_std_time_insthsuboffsetoffset_8_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insthsuboffsetoffset_9 "Std.Time.instHSubOffsetOffset_9" = { obj(p_l_std_time_insthsuboffsetoffset_9_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabiteddatetime "Std.Time.instInhabitedDateTime" = { c_l_std_time_instinhabiteddatetime_private_1_closed_2() } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabiteddatetime_private_1 "Std.Time.instInhabitedDateTime._private_1" = { c_l_std_time_instinhabiteddatetime_private_1_closed_2() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_21")] pub c_l_std_time_insthsuboffsetoffset_21 "Std.Time.instHSubOffsetOffset_21" = { c_l_std_time_insthsuboffsetoffset_14_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_22")] pub c_l_std_time_insthsuboffsetoffset_22 "Std.Time.instHSubOffsetOffset_22" = { obj(p_l_std_time_insthsuboffsetoffset_22_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_23")] pub c_l_std_time_insthsuboffsetoffset_23 "Std.Time.instHSubOffsetOffset_23" = { obj(p_l_std_time_insthsuboffsetoffset_23_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_24")] pub c_l_std_time_insthsuboffsetoffset_24 "Std.Time.instHSubOffsetOffset_24" = { obj(p_l_std_time_insthsuboffsetoffset_24_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_25")] pub c_l_std_time_insthsuboffsetoffset_25 "Std.Time.instHSubOffsetOffset_25" = { obj(p_l_std_time_insthsuboffsetoffset_25_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_26")] pub c_l_std_time_insthsuboffsetoffset_26 "Std.Time.instHSubOffsetOffset_26" = { obj(p_l_std_time_insthsuboffsetoffset_26_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_27")] pub c_l_std_time_insthsuboffsetoffset_27 "Std.Time.instHSubOffsetOffset_27" = { c_l_std_time_insthsuboffsetoffset_20_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_28")] pub c_l_std_time_insthsuboffsetoffset_28 "Std.Time.instHSubOffsetOffset_28" = { obj(p_l_std_time_insthsuboffsetoffset_28_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_29")] pub c_l_std_time_insthsuboffsetoffset_29 "Std.Time.instHSubOffsetOffset_29" = { obj(p_l_std_time_insthsuboffsetoffset_29_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_3")] pub c_l_std_time_insthsuboffsetoffset_3 "Std.Time.instHSubOffsetOffset_3" = { obj(p_l_std_time_insthsuboffsetoffset_3_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_30")] pub c_l_std_time_insthsuboffsetoffset_30 "Std.Time.instHSubOffsetOffset_30" = { obj(p_l_std_time_insthsuboffsetoffset_30_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_31")] pub c_l_std_time_insthsuboffsetoffset_31 "Std.Time.instHSubOffsetOffset_31" = { obj(p_l_std_time_insthsuboffsetoffset_31_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_32")] pub c_l_std_time_insthsuboffsetoffset_32 "Std.Time.instHSubOffsetOffset_32" = { obj(p_l_std_time_insthsuboffsetoffset_32_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_33")] pub c_l_std_time_insthsuboffsetoffset_33 "Std.Time.instHSubOffsetOffset_33" = { obj(p_l_std_time_insthsuboffsetoffset_33_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_34")] pub c_l_std_time_insthsuboffsetoffset_34 "Std.Time.instHSubOffsetOffset_34" = { obj(p_l_std_time_insthsuboffsetoffset_34_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_35")] pub c_l_std_time_insthsuboffsetoffset_35 "Std.Time.instHSubOffsetOffset_35" = { obj(p_l_std_time_insthsuboffsetoffset_35_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_36")] pub c_l_std_time_insthsuboffsetoffset_36 "Std.Time.instHSubOffsetOffset_36" = { obj(p_l_std_time_insthsuboffsetoffset_36_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_37")] pub c_l_std_time_insthsuboffsetoffset_37 "Std.Time.instHSubOffsetOffset_37" = { obj(p_l_std_time_insthsuboffsetoffset_37_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_38")] pub c_l_std_time_insthsuboffsetoffset_38 "Std.Time.instHSubOffsetOffset_38" = { obj(p_l_std_time_insthsuboffsetoffset_38_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_39")] pub c_l_std_time_insthsuboffsetoffset_39 "Std.Time.instHSubOffsetOffset_39" = { obj(p_l_std_time_insthsuboffsetoffset_39_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_4")] pub c_l_std_time_insthsuboffsetoffset_4 "Std.Time.instHSubOffsetOffset_4" = { obj(p_l_std_time_insthsuboffsetoffset_4_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_40")] pub c_l_std_time_insthsuboffsetoffset_40 "Std.Time.instHSubOffsetOffset_40" = { obj(p_l_std_time_insthsuboffsetoffset_40_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_41")] pub c_l_std_time_insthsuboffsetoffset_41 "Std.Time.instHSubOffsetOffset_41" = { obj(p_l_std_time_insthsuboffsetoffset_41_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_5")] pub c_l_std_time_insthsuboffsetoffset_5 "Std.Time.instHSubOffsetOffset_5" = { obj(p_l_std_time_insthsuboffsetoffset_5_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_6")] pub c_l_std_time_insthsuboffsetoffset_6 "Std.Time.instHSubOffsetOffset_6" = { obj(p_l_std_time_insthsuboffsetoffset_6_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_7")] pub c_l_std_time_insthsuboffsetoffset_7 "Std.Time.instHSubOffsetOffset_7" = { obj(p_l_std_time_insthsuboffsetoffset_7_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_8")] pub c_l_std_time_insthsuboffsetoffset_8 "Std.Time.instHSubOffsetOffset_8" = { obj(p_l_std_time_insthsuboffsetoffset_8_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_9")] pub c_l_std_time_insthsuboffsetoffset_9 "Std.Time.instHSubOffsetOffset_9" = { obj(p_l_std_time_insthsuboffsetoffset_9_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedDateTime")] pub c_l_std_time_instinhabiteddatetime "Std.Time.instInhabitedDateTime" = { c_l_std_time_instinhabiteddatetime_private_1_closed_2() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedDateTime._private_1")] pub c_l_std_time_instinhabiteddatetime_private_1 "Std.Time.instInhabitedDateTime._private_1" = { c_l_std_time_instinhabiteddatetime_private_1_closed_2() } }
 lean_obj::lean_const! { c_l_std_time_instinhabiteddatetime_private_1_closed_2 "Std.Time.instInhabitedDateTime._private_1._closed_2" = {
     let x_1 = G_L_STD_TIME_INSTINHABITEDTIMEZONE_DEFAULT.get().clone();
     let x_2 = G_L_STD_TIME_TIMEZONE_INSTINHABITEDZONERULES_DEFAULT.get().clone();
@@ -21275,18 +21308,18 @@ lean_obj::lean_const! { c_l_std_time_instinhabiteddatetime_private_1_closed_2 "S
     let x_4 = f_lean_mk_thunk(v7510_x_1.clone());
     ctor(0, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedduration "Std.Time.instInhabitedDuration" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedDuration")] pub c_l_std_time_instinhabitedduration "Std.Time.instInhabitedDuration" = {
     let v7511_x_1 = nat(0);
     let v7512_x_1 = f_lean_nat_to_int(v7511_x_1.clone());
     ctor(0, [v7512_x_1.clone(), v7512_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedformatconfig "Std.Time.instInhabitedFormatConfig" = { c_l_std_time_instinhabitedformatconfig_default() } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedformatconfig_default "Std.Time.instInhabitedFormatConfig.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedFormatConfig")] pub c_l_std_time_instinhabitedformatconfig "Std.Time.instInhabitedFormatConfig" = { c_l_std_time_instinhabitedformatconfig_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedFormatConfig.default")] pub c_l_std_time_instinhabitedformatconfig_default "Std.Time.instInhabitedFormatConfig.default" = {
     let v7513_x_1 = G_L_STD_TIME_DATEFORMAT_ENUS.get().clone();
     let v7513_x_2 = 0u8;
     ctor(0, [v7513_x_1.clone()], 1).u8(0, v7513_x_2).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedplaindate "Std.Time.instInhabitedPlainDate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedPlainDate")] pub c_l_std_time_instinhabitedplaindate "Std.Time.instInhabitedPlainDate" = {
     let v7521_x_1 = c_l_std_time_instinhabitedplaindate_closed_17();
     let v7521_x_2 = c_l_std_time_instinhabitedplaindate_closed_9();
     let v7521_x_3 = c_l_std_time_instinhabitedplaindate_closed_0();
@@ -21339,8 +21372,8 @@ lean_obj::lean_const! { c_l_std_time_instinhabitedplaindate_closed_9 "Std.Time.i
     let x_2 = f_lean_int_emod(&v7526_x_2, &v7526_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedplaindatetime "Std.Time.instInhabitedPlainDateTime" = { c_l_std_time_instinhabitedplaindatetime_default() } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedplaindatetime_default "Std.Time.instInhabitedPlainDateTime.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedPlainDateTime")] pub c_l_std_time_instinhabitedplaindatetime "Std.Time.instInhabitedPlainDateTime" = { c_l_std_time_instinhabitedplaindatetime_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedPlainDateTime.default")] pub c_l_std_time_instinhabitedplaindatetime_default "Std.Time.instInhabitedPlainDateTime.default" = {
     let v7553_x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_0();
     let v7552_x_1 = nat(0);
     let v7552_x_2 = 1u8;
@@ -21436,7 +21469,7 @@ lean_obj::lean_const! { c_l_std_time_instinhabitedplaindatetime_default_closed_6
     let x_1 = c_l_std_time_instinhabitedplaindatetime_default_closed_1();
     f_lean_int_sub(&x_1, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedplaintime "Std.Time.instInhabitedPlainTime" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedPlainTime")] pub c_l_std_time_instinhabitedplaintime "Std.Time.instInhabitedPlainTime" = {
     let v7568_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
     let v7568_x_2 = c_l_std_time_instinhabitedplaintime_closed_18();
     let v7567_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
@@ -21489,30 +21522,30 @@ lean_obj::lean_const! { c_l_std_time_instinhabitedplaintime_closed_5 "Std.Time.i
     let x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
     f_lean_int_sub(&x_1, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedtimestamp "Std.Time.instInhabitedTimestamp" = { c_l_std_time_instinhabitedtimestamp_default() } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedtimestamp_default "Std.Time.instInhabitedTimestamp.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedTimestamp")] pub c_l_std_time_instinhabitedtimestamp "Std.Time.instInhabitedTimestamp" = { c_l_std_time_instinhabitedtimestamp_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedTimestamp.default")] pub c_l_std_time_instinhabitedtimestamp_default "Std.Time.instInhabitedTimestamp.default" = {
     let v7624_x_1 = nat(0);
     let v7574_x_1 = f_lean_nat_to_int(v7624_x_1.clone());
     ctor(0, [v7574_x_1.clone(), v7574_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedtimezone "Std.Time.instInhabitedTimeZone" = { c_l_std_time_instinhabitedtimezone_default() } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedtimezone_default "Std.Time.instInhabitedTimeZone.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedTimeZone")] pub c_l_std_time_instinhabitedtimezone "Std.Time.instInhabitedTimeZone" = { c_l_std_time_instinhabitedtimezone_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedTimeZone.default")] pub c_l_std_time_instinhabitedtimezone_default "Std.Time.instInhabitedTimeZone.default" = {
     let v7576_x_1 = 0u8;
     let v7576_x_2 = s("");
     let v7576_x_3 = c_l_std_time_timezone_offset_toisostring_closed_4();
     ctor(0, [v7576_x_3.clone(), v7576_x_2.clone(), v7576_x_2.clone()], 1).u8(0, v7576_x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedwalltime "Std.Time.instInhabitedWallTime" = { c_l_std_time_instinhabitedwalltime_default() } }
-lean_obj::lean_const! { pub c_l_std_time_instinhabitedwalltime_default "Std.Time.instInhabitedWallTime.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedWallTime")] pub c_l_std_time_instinhabitedwalltime "Std.Time.instInhabitedWallTime" = { c_l_std_time_instinhabitedwalltime_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instInhabitedWallTime.default")] pub c_l_std_time_instinhabitedwalltime_default "Std.Time.instInhabitedWallTime.default" = {
     let v7626_x_1 = nat(0);
     let v7577_x_1 = f_lean_nat_to_int(v7626_x_1.clone());
     ctor(0, [v7577_x_1.clone(), v7577_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_instletimestamp "Std.Time.instLETimestamp" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_instlewalltime "Std.Time.instLEWallTime" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_instlttimestamp "Std.Time.instLTTimestamp" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_instltwalltime "Std.Time.instLTWallTime" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_instordduration "Std.Time.instOrdDuration" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instLETimestamp")] pub c_l_std_time_instletimestamp "Std.Time.instLETimestamp" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instLEWallTime")] pub c_l_std_time_instlewalltime "Std.Time.instLEWallTime" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instLTTimestamp")] pub c_l_std_time_instlttimestamp "Std.Time.instLTTimestamp" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instLTWallTime")] pub c_l_std_time_instltwalltime "Std.Time.instLTWallTime" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdDuration")] pub c_l_std_time_instordduration "Std.Time.instOrdDuration" = {
     let v7583_x_1 = obj(p_l_std_time_instordduration_lam_1_boxed_0());
     let v7583_x_2 = obj(p_l_std_time_nanosecond_instordspan_aux_1_boxed_0());
     let v7584_x_1 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7583_x_2.clone(), v7583_x_1.clone()));
@@ -21521,8 +21554,8 @@ lean_obj::lean_const! { pub c_l_std_time_instordduration "Std.Time.instOrdDurati
     let v7584_x_2 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7582_x_2.clone(), v7582_x_1.clone()));
     obj(p_l_comparelex_boxed_4(boxed(0), boxed(0), v7584_x_2.clone(), v7584_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_instordhourmarker "Std.Time.instOrdHourMarker" = { obj(p_l_std_time_instordhourmarker_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_instordplaindate "Std.Time.instOrdPlainDate" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdHourMarker")] pub c_l_std_time_instordhourmarker "Std.Time.instOrdHourMarker" = { obj(p_l_std_time_instordhourmarker_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdPlainDate")] pub c_l_std_time_instordplaindate "Std.Time.instOrdPlainDate" = {
     let v7595_x_1 = obj(p_l_std_time_instordplaindate_lam_2_boxed_0());
     let v7595_x_2 = obj(p_l_std_time_day_instordordinal_aux_1_boxed_0());
     let v7596_x_1 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7595_x_2.clone(), v7595_x_1.clone()));
@@ -21535,7 +21568,7 @@ lean_obj::lean_const! { pub c_l_std_time_instordplaindate "Std.Time.instOrdPlain
     let v7588_x_2 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7593_x_2.clone(), v7593_x_1.clone()));
     obj(p_l_comparelex_boxed_4(boxed(0), boxed(0), v7588_x_2.clone(), v7588_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_instordplaindatetime "Std.Time.instOrdPlainDateTime" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdPlainDateTime")] pub c_l_std_time_instordplaindatetime "Std.Time.instOrdPlainDateTime" = {
     let v7600_x_1 = obj(p_l_std_time_instordplaindatetime_lam_1_boxed_0());
     let v7600_x_2 = G_L_STD_TIME_INSTORDPLAINTIME.get().clone();
     let v7601_x_1 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7600_x_2.clone(), v7600_x_1.clone()));
@@ -21544,7 +21577,7 @@ lean_obj::lean_const! { pub c_l_std_time_instordplaindatetime "Std.Time.instOrdP
     let v7601_x_2 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7599_x_2.clone(), v7599_x_1.clone()));
     obj(p_l_comparelex_boxed_4(boxed(0), boxed(0), v7601_x_2.clone(), v7601_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_instordplaintime "Std.Time.instOrdPlainTime" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdPlainTime")] pub c_l_std_time_instordplaintime "Std.Time.instOrdPlainTime" = {
     let v7605_x_1 = obj(p_l_std_time_instordplaintime_lam_3_boxed_0());
     let v7605_x_2 = obj(p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0());
     let v7606_x_1 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7605_x_2.clone(), v7605_x_1.clone()));
@@ -21563,33 +21596,33 @@ lean_obj::lean_const! { pub c_l_std_time_instordplaintime "Std.Time.instOrdPlain
     let v7608_x_2 = obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7614_x_2.clone(), v7614_x_1.clone()));
     obj(p_l_comparelex_boxed_4(boxed(0), boxed(0), v7608_x_2.clone(), v7608_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_instordtimestamp "Std.Time.instOrdTimestamp" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdTimestamp")] pub c_l_std_time_instordtimestamp "Std.Time.instOrdTimestamp" = {
     let v7618_x_1 = obj(p_l_std_time_instordtimestamp_lam_0_boxed_0());
     let v7618_x_2 = G_L_STD_TIME_INSTORDDURATION.get().clone();
     obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7618_x_2.clone(), v7618_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_instordwalltime "Std.Time.instOrdWallTime" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdWallTime")] pub c_l_std_time_instordwalltime "Std.Time.instOrdWallTime" = {
     let v7620_x_1 = obj(p_l_std_time_instordwalltime_lam_0_boxed_0());
     let v7620_x_2 = G_L_STD_TIME_INSTORDDURATION.get().clone();
     obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7620_x_2.clone(), v7620_x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_12 "Std.Time.instReprDayPeriodSymbols.repr._redArg._closed_12" = { s("noon") } }
 lean_obj::lean_const! { c_l_std_time_instreprdayperiodsymbols_repr_redarg_closed_15 "Std.Time.instReprDayPeriodSymbols.repr._redArg._closed_15" = { s("midnight") } }
-lean_obj::lean_const! { pub c_l_std_time_instreprduration_1 "Std.Time.instReprDuration_1" = { obj(p_l_std_time_instreprduration_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instReprDuration_1")] pub c_l_std_time_instreprduration_1 "Std.Time.instReprDuration_1" = { obj(p_l_std_time_instreprduration_1_lam_0_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_instreprplaintime_repr_redarg_closed_23 "Std.Time.instReprPlainTime.repr._redArg._closed_23" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_instreprtimestamp_1 "Std.Time.instReprTimestamp_1" = { obj(p_l_std_time_instreprtimestamp_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_instreprwalltime_1 "Std.Time.instReprWallTime_1" = { obj(p_l_std_time_instreprwalltime_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instReprTimestamp_1")] pub c_l_std_time_instreprtimestamp_1 "Std.Time.instReprTimestamp_1" = { obj(p_l_std_time_instreprtimestamp_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instReprWallTime_1")] pub c_l_std_time_instreprwalltime_1 "Std.Time.instReprWallTime_1" = { obj(p_l_std_time_instreprwalltime_1_lam_0_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_instreprweekday_repr_closed_15 "Std.Time.instReprWeekday.repr._closed_15" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_insttostringduration "Std.Time.instToStringDuration" = { obj(p_l_std_time_insttostringduration_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insttostringtimestamp "Std.Time.instToStringTimestamp" = { obj(p_l_std_time_insttostringtimestamp_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_insttostringwalltime "Std.Time.instToStringWallTime" = { obj(p_l_std_time_insttostringwalltime_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instaddoffset "Std.Time.Millisecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instinhabitedoffset "Std.Time.Millisecond.instInhabitedOffset" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instinhabitedoffset_aux_1 "Std.Time.Millisecond.instInhabitedOffset._aux_1" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instToStringDuration")] pub c_l_std_time_insttostringduration "Std.Time.instToStringDuration" = { obj(p_l_std_time_insttostringduration_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instToStringTimestamp")] pub c_l_std_time_insttostringtimestamp "Std.Time.instToStringTimestamp" = { obj(p_l_std_time_insttostringtimestamp_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instToStringWallTime")] pub c_l_std_time_insttostringwalltime "Std.Time.instToStringWallTime" = { obj(p_l_std_time_insttostringwalltime_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instAddOffset")] pub c_l_std_time_millisecond_instaddoffset "Std.Time.Millisecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOffset")] pub c_l_std_time_millisecond_instinhabitedoffset "Std.Time.Millisecond.instInhabitedOffset" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOffset._aux_1")] pub c_l_std_time_millisecond_instinhabitedoffset_aux_1 "Std.Time.Millisecond.instInhabitedOffset._aux_1" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0 "Std.Time.Millisecond.instInhabitedOffset._aux_1._closed_0" = {
     f_l_std_time_internal_instinhabitedunitval_default_redarg()
 } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instinhabitedordinal "Std.Time.Millisecond.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOrdinal")] pub c_l_std_time_millisecond_instinhabitedordinal "Std.Time.Millisecond.instInhabitedOrdinal" = {
     let v7635_x_1 = c_l_std_time_millisecond_instreprordinal_aux_1_closed_0();
     let v7634_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
     let v7633_x_1 = c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4();
@@ -21601,11 +21634,11 @@ lean_obj::lean_const! { pub c_l_std_time_millisecond_instinhabitedordinal "Std.T
     let v7635_x_2 = f_lean_int_emod(&v7634_x_2, &v7634_x_1);
     f_lean_int_add(&v7635_x_2, &v7635_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instleoffset "Std.Time.Millisecond.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instleordinal "Std.Time.Millisecond.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instltoffset "Std.Time.Millisecond.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instltordinal "Std.Time.Millisecond.instLTOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instnegoffset "Std.Time.Millisecond.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLEOffset")] pub c_l_std_time_millisecond_instleoffset "Std.Time.Millisecond.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLEOrdinal")] pub c_l_std_time_millisecond_instleordinal "Std.Time.Millisecond.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLTOffset")] pub c_l_std_time_millisecond_instltoffset "Std.Time.Millisecond.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instLTOrdinal")] pub c_l_std_time_millisecond_instltordinal "Std.Time.Millisecond.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instNegOffset")] pub c_l_std_time_millisecond_instnegoffset "Std.Time.Millisecond.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4 "Std.Time.Millisecond.instOfNatOrdinal._aux_1._closed_4" = {
     let v7640_x_1 = nat(1);
     let x_1 = f_lean_nat_to_int(v7640_x_1.clone());
@@ -21617,19 +21650,19 @@ lean_obj::lean_const! { c_l_std_time_millisecond_instofnatordinal_aux_1_closed_4
     let x_2 = f_lean_int_sub(&v7639_x_2, &v7639_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instordoffset "Std.Time.Millisecond.instOrdOffset" = { obj(p_l_std_time_millisecond_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instordordinal "Std.Time.Millisecond.instOrdOrdinal" = { obj(p_l_std_time_millisecond_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instreproffset "Std.Time.Millisecond.instReprOffset" = { c_l_std_time_millisecond_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instreprordinal "Std.Time.Millisecond.instReprOrdinal" = { c_l_std_time_millisecond_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instOrdOffset")] pub c_l_std_time_millisecond_instordoffset "Std.Time.Millisecond.instOrdOffset" = { obj(p_l_std_time_millisecond_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instOrdOrdinal")] pub c_l_std_time_millisecond_instordordinal "Std.Time.Millisecond.instOrdOrdinal" = { obj(p_l_std_time_millisecond_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instReprOffset")] pub c_l_std_time_millisecond_instreproffset "Std.Time.Millisecond.instReprOffset" = { c_l_std_time_millisecond_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instReprOrdinal")] pub c_l_std_time_millisecond_instreprordinal "Std.Time.Millisecond.instReprOrdinal" = { c_l_std_time_millisecond_instreprordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_millisecond_instreprordinal_aux_1_closed_0 "Std.Time.Millisecond.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_millisecond_instreprordinal_closed_0 "Std.Time.Millisecond.instReprOrdinal._closed_0" = { obj(p_l_std_time_millisecond_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_instsuboffset "Std.Time.Millisecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_millisecond_insttostringoffset "Std.Time.Millisecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instaddoffset "Std.Time.Minute.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instinhabitedoffset "Std.Time.Minute.instInhabitedOffset" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instinhabitedoffset_aux_1 "Std.Time.Minute.instInhabitedOffset._aux_1" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instSubOffset")] pub c_l_std_time_millisecond_instsuboffset "Std.Time.Millisecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instToStringOffset")] pub c_l_std_time_millisecond_insttostringoffset "Std.Time.Millisecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instAddOffset")] pub c_l_std_time_minute_instaddoffset "Std.Time.Minute.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOffset")] pub c_l_std_time_minute_instinhabitedoffset "Std.Time.Minute.instInhabitedOffset" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOffset._aux_1")] pub c_l_std_time_minute_instinhabitedoffset_aux_1 "Std.Time.Minute.instInhabitedOffset._aux_1" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0 "Std.Time.Minute.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instinhabitedordinal "Std.Time.Minute.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOrdinal")] pub c_l_std_time_minute_instinhabitedordinal "Std.Time.Minute.instInhabitedOrdinal" = {
     let v7650_x_1 = c_l_std_time_minute_instreprordinal_aux_1_closed_0();
     let v7649_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
     let v7648_x_1 = c_l_std_time_minute_instofnatordinal_aux_1_closed_4();
@@ -21641,11 +21674,11 @@ lean_obj::lean_const! { pub c_l_std_time_minute_instinhabitedordinal "Std.Time.M
     let v7650_x_2 = f_lean_int_emod(&v7649_x_2, &v7649_x_1);
     f_lean_int_add(&v7650_x_2, &v7650_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instleoffset "Std.Time.Minute.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instleordinal "Std.Time.Minute.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instltoffset "Std.Time.Minute.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instltordinal "Std.Time.Minute.instLTOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instnegoffset "Std.Time.Minute.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLEOffset")] pub c_l_std_time_minute_instleoffset "Std.Time.Minute.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLEOrdinal")] pub c_l_std_time_minute_instleordinal "Std.Time.Minute.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLTOffset")] pub c_l_std_time_minute_instltoffset "Std.Time.Minute.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instLTOrdinal")] pub c_l_std_time_minute_instltordinal "Std.Time.Minute.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instNegOffset")] pub c_l_std_time_minute_instnegoffset "Std.Time.Minute.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_minute_instofnatordinal_aux_1_closed_4 "Std.Time.Minute.instOfNatOrdinal._aux_1._closed_4" = {
     let v7655_x_1 = nat(1);
     let x_1 = f_lean_nat_to_int(v7655_x_1.clone());
@@ -21657,19 +21690,19 @@ lean_obj::lean_const! { c_l_std_time_minute_instofnatordinal_aux_1_closed_4 "Std
     let x_2 = f_lean_int_sub(&v7654_x_2, &v7654_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instordoffset "Std.Time.Minute.instOrdOffset" = { obj(p_l_std_time_minute_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instordordinal "Std.Time.Minute.instOrdOrdinal" = { obj(p_l_std_time_minute_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instreproffset "Std.Time.Minute.instReprOffset" = { c_l_std_time_minute_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instreprordinal "Std.Time.Minute.instReprOrdinal" = { c_l_std_time_minute_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instOrdOffset")] pub c_l_std_time_minute_instordoffset "Std.Time.Minute.instOrdOffset" = { obj(p_l_std_time_minute_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instOrdOrdinal")] pub c_l_std_time_minute_instordordinal "Std.Time.Minute.instOrdOrdinal" = { obj(p_l_std_time_minute_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instReprOffset")] pub c_l_std_time_minute_instreproffset "Std.Time.Minute.instReprOffset" = { c_l_std_time_minute_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instReprOrdinal")] pub c_l_std_time_minute_instreprordinal "Std.Time.Minute.instReprOrdinal" = { c_l_std_time_minute_instreprordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_minute_instreprordinal_aux_1_closed_0 "Std.Time.Minute.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_minute_instreprordinal_closed_0 "Std.Time.Minute.instReprOrdinal._closed_0" = { obj(p_l_std_time_minute_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_instsuboffset "Std.Time.Minute.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_minute_insttostringoffset "Std.Time.Minute.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instaddoffset "Std.Time.Month.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instdivoffset "Std.Time.Month.instDivOffset" = { obj(p_l_int_ediv_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instinhabitedoffset "Std.Time.Month.instInhabitedOffset" = { c_l_std_time_month_instreprordinal_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_month_instinhabitedoffset_aux_1 "Std.Time.Month.instInhabitedOffset._aux_1" = { c_l_std_time_month_instreprordinal_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_month_instinhabitedordinal "Std.Time.Month.instInhabitedOrdinal" = { c_l_std_time_month_instinhabitedordinal_closed_4() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instSubOffset")] pub c_l_std_time_minute_instsuboffset "Std.Time.Minute.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instToStringOffset")] pub c_l_std_time_minute_insttostringoffset "Std.Time.Minute.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instAddOffset")] pub c_l_std_time_month_instaddoffset "Std.Time.Month.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instDivOffset")] pub c_l_std_time_month_instdivoffset "Std.Time.Month.instDivOffset" = { obj(p_l_int_ediv_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedOffset")] pub c_l_std_time_month_instinhabitedoffset "Std.Time.Month.instInhabitedOffset" = { c_l_std_time_month_instreprordinal_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedOffset._aux_1")] pub c_l_std_time_month_instinhabitedoffset_aux_1 "Std.Time.Month.instInhabitedOffset._aux_1" = { c_l_std_time_month_instreprordinal_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedOrdinal")] pub c_l_std_time_month_instinhabitedordinal "Std.Time.Month.instInhabitedOrdinal" = { c_l_std_time_month_instinhabitedordinal_closed_4() } }
 lean_obj::lean_const! { c_l_std_time_month_instinhabitedordinal_closed_0 "Std.Time.Month.instInhabitedOrdinal._closed_0" = {
     let x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     f_lean_int_sub(&x_1, &x_1)
@@ -21685,7 +21718,7 @@ lean_obj::lean_const! { c_l_std_time_month_instinhabitedordinal_closed_4 "Std.Ti
     let x_2 = f_lean_int_emod(&v7664_x_2, &v7664_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_instinhabitedquarter "Std.Time.Month.instInhabitedQuarter" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instInhabitedQuarter")] pub c_l_std_time_month_instinhabitedquarter "Std.Time.Month.instInhabitedQuarter" = {
     let v7668_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7667_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
     let v7666_x_1 = c_l_std_time_month_instofnatquarter_aux_1_closed_3();
@@ -21696,14 +21729,14 @@ lean_obj::lean_const! { pub c_l_std_time_month_instinhabitedquarter "Std.Time.Mo
     let v7668_x_2 = f_lean_int_emod(&v7667_x_2, &v7667_x_1);
     f_lean_int_add(&v7668_x_2, &v7668_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_instleoffset "Std.Time.Month.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instleordinal "Std.Time.Month.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instlequarter "Std.Time.Month.instLEQuarter" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instltoffset "Std.Time.Month.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instltordinal "Std.Time.Month.instLTOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instltquarter "Std.Time.Month.instLTQuarter" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instmuloffset "Std.Time.Month.instMulOffset" = { obj(p_l_int_mul_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instnegoffset "Std.Time.Month.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLEOffset")] pub c_l_std_time_month_instleoffset "Std.Time.Month.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLEOrdinal")] pub c_l_std_time_month_instleordinal "Std.Time.Month.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLEQuarter")] pub c_l_std_time_month_instlequarter "Std.Time.Month.instLEQuarter" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLTOffset")] pub c_l_std_time_month_instltoffset "Std.Time.Month.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLTOrdinal")] pub c_l_std_time_month_instltordinal "Std.Time.Month.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instLTQuarter")] pub c_l_std_time_month_instltquarter "Std.Time.Month.instLTQuarter" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instMulOffset")] pub c_l_std_time_month_instmuloffset "Std.Time.Month.instMulOffset" = { obj(p_l_int_mul_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instNegOffset")] pub c_l_std_time_month_instnegoffset "Std.Time.Month.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_month_instofnatordinal_aux_1_closed_0 "Std.Time.Month.instOfNatOrdinal._aux_1._closed_0" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_month_instofnatordinal_aux_1_closed_1 "Std.Time.Month.instOfNatOrdinal._aux_1._closed_1" = { let x_1 = nat(11); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_month_instofnatordinal_aux_1_closed_4 "Std.Time.Month.instOfNatOrdinal._aux_1._closed_4" = {
@@ -21725,17 +21758,17 @@ lean_obj::lean_const! { c_l_std_time_month_instofnatquarter_aux_1_closed_3 "Std.
     let x_2 = f_lean_int_sub(&v7674_x_2, &v7674_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_instordoffset "Std.Time.Month.instOrdOffset" = { obj(p_l_std_time_month_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instordordinal "Std.Time.Month.instOrdOrdinal" = { obj(p_l_std_time_month_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instordquarter "Std.Time.Month.instOrdQuarter" = { obj(p_l_std_time_month_instordquarter_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instreproffset "Std.Time.Month.instReprOffset" = { c_l_std_time_month_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_month_instreprordinal "Std.Time.Month.instReprOrdinal" = { c_l_std_time_month_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instOrdOffset")] pub c_l_std_time_month_instordoffset "Std.Time.Month.instOrdOffset" = { obj(p_l_std_time_month_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instOrdOrdinal")] pub c_l_std_time_month_instordordinal "Std.Time.Month.instOrdOrdinal" = { obj(p_l_std_time_month_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instOrdQuarter")] pub c_l_std_time_month_instordquarter "Std.Time.Month.instOrdQuarter" = { obj(p_l_std_time_month_instordquarter_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instReprOffset")] pub c_l_std_time_month_instreproffset "Std.Time.Month.instReprOffset" = { c_l_std_time_month_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instReprOrdinal")] pub c_l_std_time_month_instreprordinal "Std.Time.Month.instReprOrdinal" = { c_l_std_time_month_instreprordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_month_instreprordinal_aux_1_closed_0 "Std.Time.Month.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_month_instreprordinal_closed_0 "Std.Time.Month.instReprOrdinal._closed_0" = { obj(p_l_std_time_month_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_instreprquarter "Std.Time.Month.instReprQuarter" = { c_l_std_time_month_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_month_instsuboffset "Std.Time.Month.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_insttostringoffset "Std.Time.Month.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_april "Std.Time.Month.Ordinal.april" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instReprQuarter")] pub c_l_std_time_month_instreprquarter "Std.Time.Month.instReprQuarter" = { c_l_std_time_month_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instSubOffset")] pub c_l_std_time_month_instsuboffset "Std.Time.Month.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.instToStringOffset")] pub c_l_std_time_month_insttostringoffset "Std.Time.Month.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.april")] pub c_l_std_time_month_ordinal_april "Std.Time.Month.Ordinal.april" = {
     let v7685_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7684_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7683_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21749,7 +21782,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_april "Std.Time.Month.Ord
     let v7685_x_2 = f_lean_int_emod(&v7684_x_2, &v7684_x_1);
     f_lean_int_add(&v7685_x_2, &v7685_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_august "Std.Time.Month.Ordinal.august" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.august")] pub c_l_std_time_month_ordinal_august "Std.Time.Month.Ordinal.august" = {
     let v7691_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7690_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7689_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21763,7 +21796,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_august "Std.Time.Month.Or
     let v7691_x_2 = f_lean_int_emod(&v7690_x_2, &v7690_x_1);
     f_lean_int_add(&v7691_x_2, &v7691_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_december "Std.Time.Month.Ordinal.december" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.december")] pub c_l_std_time_month_ordinal_december "Std.Time.Month.Ordinal.december" = {
     let v7697_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7696_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7695_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21777,7 +21810,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_december "Std.Time.Month.
     let v7697_x_2 = f_lean_int_emod(&v7696_x_2, &v7696_x_1);
     f_lean_int_add(&v7697_x_2, &v7697_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_february "Std.Time.Month.Ordinal.february" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.february")] pub c_l_std_time_month_ordinal_february "Std.Time.Month.Ordinal.february" = {
     let v7703_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7702_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7701_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21791,8 +21824,8 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_february "Std.Time.Month.
     let v7703_x_2 = f_lean_int_emod(&v7702_x_2, &v7702_x_1);
     f_lean_int_add(&v7703_x_2, &v7703_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_january "Std.Time.Month.Ordinal.january" = { c_l_std_time_month_instinhabitedordinal_closed_4() } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_july "Std.Time.Month.Ordinal.july" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.january")] pub c_l_std_time_month_ordinal_january "Std.Time.Month.Ordinal.january" = { c_l_std_time_month_instinhabitedordinal_closed_4() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.july")] pub c_l_std_time_month_ordinal_july "Std.Time.Month.Ordinal.july" = {
     let v7709_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7708_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7707_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21806,7 +21839,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_july "Std.Time.Month.Ordi
     let v7709_x_2 = f_lean_int_emod(&v7708_x_2, &v7708_x_1);
     f_lean_int_add(&v7709_x_2, &v7709_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_june "Std.Time.Month.Ordinal.june" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.june")] pub c_l_std_time_month_ordinal_june "Std.Time.Month.Ordinal.june" = {
     let v7715_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7714_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7713_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21820,7 +21853,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_june "Std.Time.Month.Ordi
     let v7715_x_2 = f_lean_int_emod(&v7714_x_2, &v7714_x_1);
     f_lean_int_add(&v7715_x_2, &v7715_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_march "Std.Time.Month.Ordinal.march" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.march")] pub c_l_std_time_month_ordinal_march "Std.Time.Month.Ordinal.march" = {
     let v7720_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7719_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7718_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21833,7 +21866,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_march "Std.Time.Month.Ord
     let v7720_x_2 = f_lean_int_emod(&v7719_x_2, &v7719_x_1);
     f_lean_int_add(&v7720_x_2, &v7720_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_may "Std.Time.Month.Ordinal.may" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.may")] pub c_l_std_time_month_ordinal_may "Std.Time.Month.Ordinal.may" = {
     let v7726_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7725_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7724_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21847,7 +21880,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_may "Std.Time.Month.Ordin
     let v7726_x_2 = f_lean_int_emod(&v7725_x_2, &v7725_x_1);
     f_lean_int_add(&v7726_x_2, &v7726_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_november "Std.Time.Month.Ordinal.november" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.november")] pub c_l_std_time_month_ordinal_november "Std.Time.Month.Ordinal.november" = {
     let v7731_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7730_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7729_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21860,7 +21893,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_november "Std.Time.Month.
     let v7731_x_2 = f_lean_int_emod(&v7730_x_2, &v7730_x_1);
     f_lean_int_add(&v7731_x_2, &v7731_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_october "Std.Time.Month.Ordinal.october" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.october")] pub c_l_std_time_month_ordinal_october "Std.Time.Month.Ordinal.october" = {
     let v7737_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7736_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7735_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21874,7 +21907,7 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_october "Std.Time.Month.O
     let v7737_x_2 = f_lean_int_emod(&v7736_x_2, &v7736_x_1);
     f_lean_int_add(&v7737_x_2, &v7737_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_ofnat_auto_1 "Std.Time.Month.Ordinal.ofNat._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.ofNat._auto_1")] pub c_l_std_time_month_ordinal_ofnat_auto_1 "Std.Time.Month.Ordinal.ofNat._auto_1" = {
     let v7743_x_1 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_5();
     let v7743_x_2 = c_l_std_time_month_ordinal_ofnat_auto_1_closed_9();
     let v7743_x_3 = boxed(2);
@@ -21930,7 +21963,7 @@ lean_obj::lean_const! { c_l_std_time_month_ordinal_ofnat_auto_1_closed_10 "Std.T
 lean_obj::lean_const! { c_l_std_time_month_ordinal_ofnat_auto_1_closed_2 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_2" = { s("Tactic") } }
 lean_obj::lean_const! { c_l_std_time_month_ordinal_ofnat_auto_1_closed_5 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
 lean_obj::lean_const! { c_l_std_time_month_ordinal_ofnat_auto_1_closed_9 "Std.Time.Month.Ordinal.ofNat._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_month_ordinal_september "Std.Time.Month.Ordinal.september" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Month.Ordinal.september")] pub c_l_std_time_month_ordinal_september "Std.Time.Month.Ordinal.september" = {
     let v7764_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_0();
     let v7763_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
     let v7762_x_1 = c_l_std_time_month_instofnatordinal_aux_1_closed_4();
@@ -21944,81 +21977,81 @@ lean_obj::lean_const! { pub c_l_std_time_month_ordinal_september "Std.Time.Month
     let v7764_x_2 = f_lean_int_emod(&v7763_x_2, &v7763_x_1);
     f_lean_int_add(&v7764_x_2, &v7764_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instaddoffset "Std.Time.Nanosecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instinhabitedoffset "Std.Time.Nanosecond.instInhabitedOffset" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instinhabitedoffset_aux_1 "Std.Time.Nanosecond.instInhabitedOffset._aux_1" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instAddOffset")] pub c_l_std_time_nanosecond_instaddoffset "Std.Time.Nanosecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOffset")] pub c_l_std_time_nanosecond_instinhabitedoffset "Std.Time.Nanosecond.instInhabitedOffset" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOffset._aux_1")] pub c_l_std_time_nanosecond_instinhabitedoffset_aux_1 "Std.Time.Nanosecond.instInhabitedOffset._aux_1" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0 "Std.Time.Nanosecond.instInhabitedOffset._aux_1._closed_0" = {
     f_l_std_time_internal_instinhabitedunitval_default_redarg()
 } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instinhabitedordinal "Std.Time.Nanosecond.instInhabitedOrdinal" = { let v7766_x_1 = nat(0); f_lean_nat_to_int(v7766_x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instinhabitedspan "Std.Time.Nanosecond.instInhabitedSpan" = { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instleoffset "Std.Time.Nanosecond.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instleordinal "Std.Time.Nanosecond.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instlespan "Std.Time.Nanosecond.instLESpan" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instltoffset "Std.Time.Nanosecond.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instltordinal "Std.Time.Nanosecond.instLTOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instltspan "Std.Time.Nanosecond.instLTSpan" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instnegoffset "Std.Time.Nanosecond.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instordoffset "Std.Time.Nanosecond.instOrdOffset" = { obj(p_l_std_time_nanosecond_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instordordinal "Std.Time.Nanosecond.instOrdOrdinal" = { obj(p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instordspan "Std.Time.Nanosecond.instOrdSpan" = { obj(p_l_std_time_nanosecond_instordspan_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instreproffset "Std.Time.Nanosecond.instReprOffset" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instreprordinal "Std.Time.Nanosecond.instReprOrdinal" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOrdinal")] pub c_l_std_time_nanosecond_instinhabitedordinal "Std.Time.Nanosecond.instInhabitedOrdinal" = { let v7766_x_1 = nat(0); f_lean_nat_to_int(v7766_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedSpan")] pub c_l_std_time_nanosecond_instinhabitedspan "Std.Time.Nanosecond.instInhabitedSpan" = { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLEOffset")] pub c_l_std_time_nanosecond_instleoffset "Std.Time.Nanosecond.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLEOrdinal")] pub c_l_std_time_nanosecond_instleordinal "Std.Time.Nanosecond.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLESpan")] pub c_l_std_time_nanosecond_instlespan "Std.Time.Nanosecond.instLESpan" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLTOffset")] pub c_l_std_time_nanosecond_instltoffset "Std.Time.Nanosecond.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLTOrdinal")] pub c_l_std_time_nanosecond_instltordinal "Std.Time.Nanosecond.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instLTSpan")] pub c_l_std_time_nanosecond_instltspan "Std.Time.Nanosecond.instLTSpan" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instNegOffset")] pub c_l_std_time_nanosecond_instnegoffset "Std.Time.Nanosecond.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdOffset")] pub c_l_std_time_nanosecond_instordoffset "Std.Time.Nanosecond.instOrdOffset" = { obj(p_l_std_time_nanosecond_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdOrdinal")] pub c_l_std_time_nanosecond_instordordinal "Std.Time.Nanosecond.instOrdOrdinal" = { obj(p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdSpan")] pub c_l_std_time_nanosecond_instordspan "Std.Time.Nanosecond.instOrdSpan" = { obj(p_l_std_time_nanosecond_instordspan_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instReprOffset")] pub c_l_std_time_nanosecond_instreproffset "Std.Time.Nanosecond.instReprOffset" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instReprOrdinal")] pub c_l_std_time_nanosecond_instreprordinal "Std.Time.Nanosecond.instReprOrdinal" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0 "Std.Time.Nanosecond.instReprOrdinal._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_nanosecond_instreprordinal_closed_0 "Std.Time.Nanosecond.instReprOrdinal._closed_0" = { obj(p_l_std_time_nanosecond_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instreprspan "Std.Time.Nanosecond.instReprSpan" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_instsuboffset "Std.Time.Nanosecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_insttostringoffset "Std.Time.Nanosecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_ordinal_instinhabitedofday "Std.Time.Nanosecond.Ordinal.instInhabitedOfDay" = { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_ordinal_instleofday "Std.Time.Nanosecond.Ordinal.instLEOfDay" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_ordinal_instltofday "Std.Time.Nanosecond.Ordinal.instLTOfDay" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_ordinal_instordofday "Std.Time.Nanosecond.Ordinal.instOrdOfDay" = { obj(p_l_std_time_nanosecond_ordinal_instordofday_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_nanosecond_ordinal_instreprofday "Std.Time.Nanosecond.Ordinal.instReprOfDay" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_insthaddoffset "Std.Time.PlainDate.instHAddOffset" = { obj(p_l_std_time_plaindate_adddays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_insthaddoffset_1 "Std.Time.PlainDate.instHAddOffset_1" = { obj(p_l_std_time_plaindate_addweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_insthsubduration "Std.Time.PlainDate.instHSubDuration" = { obj(p_l_std_time_plaindate_insthsubduration_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_insthsuboffset "Std.Time.PlainDate.instHSubOffset" = { obj(p_l_std_time_plaindate_subdays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_insthsuboffset_1 "Std.Time.PlainDate.instHSubOffset_1" = { obj(p_l_std_time_plaindate_subweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_instinhabited "Std.Time.PlainDate.instInhabited" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instReprSpan")] pub c_l_std_time_nanosecond_instreprspan "Std.Time.Nanosecond.instReprSpan" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instSubOffset")] pub c_l_std_time_nanosecond_instsuboffset "Std.Time.Nanosecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instToStringOffset")] pub c_l_std_time_nanosecond_insttostringoffset "Std.Time.Nanosecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instInhabitedOfDay")] pub c_l_std_time_nanosecond_ordinal_instinhabitedofday "Std.Time.Nanosecond.Ordinal.instInhabitedOfDay" = { c_l_std_time_nanosecond_instreprordinal_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instLEOfDay")] pub c_l_std_time_nanosecond_ordinal_instleofday "Std.Time.Nanosecond.Ordinal.instLEOfDay" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instLTOfDay")] pub c_l_std_time_nanosecond_ordinal_instltofday "Std.Time.Nanosecond.Ordinal.instLTOfDay" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instOrdOfDay")] pub c_l_std_time_nanosecond_ordinal_instordofday "Std.Time.Nanosecond.Ordinal.instOrdOfDay" = { obj(p_l_std_time_nanosecond_ordinal_instordofday_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instReprOfDay")] pub c_l_std_time_nanosecond_ordinal_instreprofday "Std.Time.Nanosecond.Ordinal.instReprOfDay" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instHAddOffset")] pub c_l_std_time_plaindate_insthaddoffset "Std.Time.PlainDate.instHAddOffset" = { obj(p_l_std_time_plaindate_adddays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instHAddOffset_1")] pub c_l_std_time_plaindate_insthaddoffset_1 "Std.Time.PlainDate.instHAddOffset_1" = { obj(p_l_std_time_plaindate_addweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instHSubDuration")] pub c_l_std_time_plaindate_insthsubduration "Std.Time.PlainDate.instHSubDuration" = { obj(p_l_std_time_plaindate_insthsubduration_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instHSubOffset")] pub c_l_std_time_plaindate_insthsuboffset "Std.Time.PlainDate.instHSubOffset" = { obj(p_l_std_time_plaindate_subdays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instHSubOffset_1")] pub c_l_std_time_plaindate_insthsuboffset_1 "Std.Time.PlainDate.instHSubOffset_1" = { obj(p_l_std_time_plaindate_subweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instInhabited")] pub c_l_std_time_plaindate_instinhabited "Std.Time.PlainDate.instInhabited" = {
     let v7779_x_1 = c_l_std_time_instinhabitedplaindate_closed_17();
     let v7779_x_2 = c_l_std_time_instinhabitedplaindate_closed_9();
     let v7622_x_1 = nat(0);
     let v7779_x_3 = f_lean_nat_to_int(v7622_x_1.clone());
     ctor(0, [v7779_x_3.clone(), v7779_x_2.clone(), v7779_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_instrepr "Std.Time.PlainDate.instRepr" = { obj(p_l_std_time_plaindate_instrepr_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindate_insttostring "Std.Time.PlainDate.instToString" = { obj(p_l_std_time_plaindate_toleandatestring_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddduration "Std.Time.PlainDateTime.instHAddDuration" = { obj(p_l_std_time_plaindatetime_insthaddduration_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset "Std.Time.PlainDateTime.instHAddOffset" = { obj(p_l_std_time_plaindatetime_adddays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset_1 "Std.Time.PlainDateTime.instHAddOffset_1" = { obj(p_l_std_time_plaindatetime_addweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset_2 "Std.Time.PlainDateTime.instHAddOffset_2" = { obj(p_l_std_time_plaindatetime_addhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset_3 "Std.Time.PlainDateTime.instHAddOffset_3" = { obj(p_l_std_time_plaindatetime_addminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset_4 "Std.Time.PlainDateTime.instHAddOffset_4" = { obj(p_l_std_time_plaindatetime_addmilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset_5 "Std.Time.PlainDateTime.instHAddOffset_5" = { obj(p_l_std_time_plaindatetime_addseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthaddoffset_6 "Std.Time.PlainDateTime.instHAddOffset_6" = { obj(p_l_std_time_plaindatetime_addnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsubduration "Std.Time.PlainDateTime.instHSubDuration" = { obj(p_l_std_time_plaindatetime_insthsubduration_lam_0_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset "Std.Time.PlainDateTime.instHSubOffset" = { obj(p_l_std_time_plaindatetime_subdays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset_1 "Std.Time.PlainDateTime.instHSubOffset_1" = { obj(p_l_std_time_plaindatetime_subweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset_2 "Std.Time.PlainDateTime.instHSubOffset_2" = { obj(p_l_std_time_plaindatetime_subhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset_3 "Std.Time.PlainDateTime.instHSubOffset_3" = { obj(p_l_std_time_plaindatetime_subminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset_4 "Std.Time.PlainDateTime.instHSubOffset_4" = { obj(p_l_std_time_plaindatetime_submilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset_5 "Std.Time.PlainDateTime.instHSubOffset_5" = { obj(p_l_std_time_plaindatetime_subseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insthsuboffset_6 "Std.Time.PlainDateTime.instHSubOffset_6" = { obj(p_l_std_time_plaindatetime_subnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_instrepr "Std.Time.PlainDateTime.instRepr" = { obj(p_l_std_time_plaindatetime_instrepr_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaindatetime_insttostring "Std.Time.PlainDateTime.instToString" = { obj(p_l_std_time_plaindatetime_toleandatetimestring_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthaddoffset "Std.Time.PlainTime.instHAddOffset" = { obj(p_l_std_time_plaintime_addnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthaddoffset_1 "Std.Time.PlainTime.instHAddOffset_1" = { obj(p_l_std_time_plaintime_addmilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthaddoffset_2 "Std.Time.PlainTime.instHAddOffset_2" = { obj(p_l_std_time_plaintime_addseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthaddoffset_3 "Std.Time.PlainTime.instHAddOffset_3" = { obj(p_l_std_time_plaintime_addminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthaddoffset_4 "Std.Time.PlainTime.instHAddOffset_4" = { obj(p_l_std_time_plaintime_addhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthsuboffset "Std.Time.PlainTime.instHSubOffset" = { obj(p_l_std_time_plaintime_subnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthsuboffset_1 "Std.Time.PlainTime.instHSubOffset_1" = { obj(p_l_std_time_plaintime_submilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthsuboffset_2 "Std.Time.PlainTime.instHSubOffset_2" = { obj(p_l_std_time_plaintime_subseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthsuboffset_3 "Std.Time.PlainTime.instHSubOffset_3" = { obj(p_l_std_time_plaintime_subminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insthsuboffset_4 "Std.Time.PlainTime.instHSubOffset_4" = { obj(p_l_std_time_plaintime_subhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_instrepr "Std.Time.PlainTime.instRepr" = { obj(p_l_std_time_plaintime_instrepr_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_insttostring "Std.Time.PlainTime.instToString" = { obj(p_l_std_time_plaintime_toleantime24hour_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_plaintime_midnight "Std.Time.PlainTime.midnight" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instRepr")] pub c_l_std_time_plaindate_instrepr "Std.Time.PlainDate.instRepr" = { obj(p_l_std_time_plaindate_instrepr_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDate.instToString")] pub c_l_std_time_plaindate_insttostring "Std.Time.PlainDate.instToString" = { obj(p_l_std_time_plaindate_toleandatestring_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddDuration")] pub c_l_std_time_plaindatetime_insthaddduration "Std.Time.PlainDateTime.instHAddDuration" = { obj(p_l_std_time_plaindatetime_insthaddduration_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset")] pub c_l_std_time_plaindatetime_insthaddoffset "Std.Time.PlainDateTime.instHAddOffset" = { obj(p_l_std_time_plaindatetime_adddays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset_1")] pub c_l_std_time_plaindatetime_insthaddoffset_1 "Std.Time.PlainDateTime.instHAddOffset_1" = { obj(p_l_std_time_plaindatetime_addweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset_2")] pub c_l_std_time_plaindatetime_insthaddoffset_2 "Std.Time.PlainDateTime.instHAddOffset_2" = { obj(p_l_std_time_plaindatetime_addhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset_3")] pub c_l_std_time_plaindatetime_insthaddoffset_3 "Std.Time.PlainDateTime.instHAddOffset_3" = { obj(p_l_std_time_plaindatetime_addminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset_4")] pub c_l_std_time_plaindatetime_insthaddoffset_4 "Std.Time.PlainDateTime.instHAddOffset_4" = { obj(p_l_std_time_plaindatetime_addmilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset_5")] pub c_l_std_time_plaindatetime_insthaddoffset_5 "Std.Time.PlainDateTime.instHAddOffset_5" = { obj(p_l_std_time_plaindatetime_addseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHAddOffset_6")] pub c_l_std_time_plaindatetime_insthaddoffset_6 "Std.Time.PlainDateTime.instHAddOffset_6" = { obj(p_l_std_time_plaindatetime_addnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubDuration")] pub c_l_std_time_plaindatetime_insthsubduration "Std.Time.PlainDateTime.instHSubDuration" = { obj(p_l_std_time_plaindatetime_insthsubduration_lam_0_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset")] pub c_l_std_time_plaindatetime_insthsuboffset "Std.Time.PlainDateTime.instHSubOffset" = { obj(p_l_std_time_plaindatetime_subdays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset_1")] pub c_l_std_time_plaindatetime_insthsuboffset_1 "Std.Time.PlainDateTime.instHSubOffset_1" = { obj(p_l_std_time_plaindatetime_subweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset_2")] pub c_l_std_time_plaindatetime_insthsuboffset_2 "Std.Time.PlainDateTime.instHSubOffset_2" = { obj(p_l_std_time_plaindatetime_subhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset_3")] pub c_l_std_time_plaindatetime_insthsuboffset_3 "Std.Time.PlainDateTime.instHSubOffset_3" = { obj(p_l_std_time_plaindatetime_subminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset_4")] pub c_l_std_time_plaindatetime_insthsuboffset_4 "Std.Time.PlainDateTime.instHSubOffset_4" = { obj(p_l_std_time_plaindatetime_submilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset_5")] pub c_l_std_time_plaindatetime_insthsuboffset_5 "Std.Time.PlainDateTime.instHSubOffset_5" = { obj(p_l_std_time_plaindatetime_subseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instHSubOffset_6")] pub c_l_std_time_plaindatetime_insthsuboffset_6 "Std.Time.PlainDateTime.instHSubOffset_6" = { obj(p_l_std_time_plaindatetime_subnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instRepr")] pub c_l_std_time_plaindatetime_instrepr "Std.Time.PlainDateTime.instRepr" = { obj(p_l_std_time_plaindatetime_instrepr_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainDateTime.instToString")] pub c_l_std_time_plaindatetime_insttostring "Std.Time.PlainDateTime.instToString" = { obj(p_l_std_time_plaindatetime_toleandatetimestring_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHAddOffset")] pub c_l_std_time_plaintime_insthaddoffset "Std.Time.PlainTime.instHAddOffset" = { obj(p_l_std_time_plaintime_addnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHAddOffset_1")] pub c_l_std_time_plaintime_insthaddoffset_1 "Std.Time.PlainTime.instHAddOffset_1" = { obj(p_l_std_time_plaintime_addmilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHAddOffset_2")] pub c_l_std_time_plaintime_insthaddoffset_2 "Std.Time.PlainTime.instHAddOffset_2" = { obj(p_l_std_time_plaintime_addseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHAddOffset_3")] pub c_l_std_time_plaintime_insthaddoffset_3 "Std.Time.PlainTime.instHAddOffset_3" = { obj(p_l_std_time_plaintime_addminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHAddOffset_4")] pub c_l_std_time_plaintime_insthaddoffset_4 "Std.Time.PlainTime.instHAddOffset_4" = { obj(p_l_std_time_plaintime_addhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHSubOffset")] pub c_l_std_time_plaintime_insthsuboffset "Std.Time.PlainTime.instHSubOffset" = { obj(p_l_std_time_plaintime_subnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHSubOffset_1")] pub c_l_std_time_plaintime_insthsuboffset_1 "Std.Time.PlainTime.instHSubOffset_1" = { obj(p_l_std_time_plaintime_submilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHSubOffset_2")] pub c_l_std_time_plaintime_insthsuboffset_2 "Std.Time.PlainTime.instHSubOffset_2" = { obj(p_l_std_time_plaintime_subseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHSubOffset_3")] pub c_l_std_time_plaintime_insthsuboffset_3 "Std.Time.PlainTime.instHSubOffset_3" = { obj(p_l_std_time_plaintime_subminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instHSubOffset_4")] pub c_l_std_time_plaintime_insthsuboffset_4 "Std.Time.PlainTime.instHSubOffset_4" = { obj(p_l_std_time_plaintime_subhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instRepr")] pub c_l_std_time_plaintime_instrepr "Std.Time.PlainTime.instRepr" = { obj(p_l_std_time_plaintime_instrepr_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.instToString")] pub c_l_std_time_plaintime_insttostring "Std.Time.PlainTime.instToString" = { obj(p_l_std_time_plaintime_toleantime24hour_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.PlainTime.midnight")] pub c_l_std_time_plaintime_midnight "Std.Time.PlainTime.midnight" = {
     let v7819_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
     let v7819_x_2 = c_l_std_time_instinhabitedplaintime_closed_18();
     let v7818_x_1 = c_l_std_time_instreprplaintime_repr_redarg_closed_23();
@@ -22061,43 +22094,43 @@ lean_obj::lean_const! { c_l_std_time_plaintime_midnight_closed_3 "Std.Time.Plain
     let x_2 = f_lean_int_sub(&v7820_x_2, &v7820_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_second_instaddoffset "Std.Time.Second.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_second_instinhabitedoffset "Std.Time.Second.instInhabitedOffset" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_second_instinhabitedoffset_aux_1 "Std.Time.Second.instInhabitedOffset._aux_1" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instAddOffset")] pub c_l_std_time_second_instaddoffset "Std.Time.Second.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instInhabitedOffset")] pub c_l_std_time_second_instinhabitedoffset "Std.Time.Second.instInhabitedOffset" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instInhabitedOffset._aux_1")] pub c_l_std_time_second_instinhabitedoffset_aux_1 "Std.Time.Second.instInhabitedOffset._aux_1" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0 "Std.Time.Second.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
-lean_obj::lean_const! { pub c_l_std_time_second_instleoffset "Std.Time.Second.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_second_instltoffset "Std.Time.Second.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_second_instnegoffset "Std.Time.Second.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_second_instordoffset "Std.Time.Second.instOrdOffset" = { obj(p_l_std_time_second_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_second_instreproffset "Std.Time.Second.instReprOffset" = { obj(p_l_std_time_second_instreproffset_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_second_instsuboffset "Std.Time.Second.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_second_insttostringoffset "Std.Time.Second.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddduration "Std.Time.Timestamp.instHAddDuration" = { obj(p_l_std_time_timestamp_addduration_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset "Std.Time.Timestamp.instHAddOffset" = { obj(p_l_std_time_timestamp_adddays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset_1 "Std.Time.Timestamp.instHAddOffset_1" = { obj(p_l_std_time_timestamp_addweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset_2 "Std.Time.Timestamp.instHAddOffset_2" = { obj(p_l_std_time_timestamp_addhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset_3 "Std.Time.Timestamp.instHAddOffset_3" = { obj(p_l_std_time_timestamp_addminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset_4 "Std.Time.Timestamp.instHAddOffset_4" = { obj(p_l_std_time_timestamp_addseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset_5 "Std.Time.Timestamp.instHAddOffset_5" = { obj(p_l_std_time_timestamp_addmilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthaddoffset_6 "Std.Time.Timestamp.instHAddOffset_6" = { obj(p_l_std_time_timestamp_addnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsubduration "Std.Time.Timestamp.instHSubDuration" = { obj(p_l_std_time_timestamp_subduration_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsubduration_1 "Std.Time.Timestamp.instHSubDuration_1" = { obj(p_l_std_time_timestamp_insthsubduration_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset "Std.Time.Timestamp.instHSubOffset" = { obj(p_l_std_time_timestamp_subdays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset_1 "Std.Time.Timestamp.instHSubOffset_1" = { obj(p_l_std_time_timestamp_subweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset_2 "Std.Time.Timestamp.instHSubOffset_2" = { obj(p_l_std_time_timestamp_subhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset_3 "Std.Time.Timestamp.instHSubOffset_3" = { obj(p_l_std_time_timestamp_subminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset_4 "Std.Time.Timestamp.instHSubOffset_4" = { obj(p_l_std_time_timestamp_subseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset_5 "Std.Time.Timestamp.instHSubOffset_5" = { obj(p_l_std_time_timestamp_submilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timestamp_insthsuboffset_6 "Std.Time.Timestamp.instHSubOffset_6" = { obj(p_l_std_time_timestamp_subnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_gmt "Std.Time.TimeZone.GMT" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instLEOffset")] pub c_l_std_time_second_instleoffset "Std.Time.Second.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instLTOffset")] pub c_l_std_time_second_instltoffset "Std.Time.Second.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instNegOffset")] pub c_l_std_time_second_instnegoffset "Std.Time.Second.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instOrdOffset")] pub c_l_std_time_second_instordoffset "Std.Time.Second.instOrdOffset" = { obj(p_l_std_time_second_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instReprOffset")] pub c_l_std_time_second_instreproffset "Std.Time.Second.instReprOffset" = { obj(p_l_std_time_second_instreproffset_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instSubOffset")] pub c_l_std_time_second_instsuboffset "Std.Time.Second.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instToStringOffset")] pub c_l_std_time_second_insttostringoffset "Std.Time.Second.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddDuration")] pub c_l_std_time_timestamp_insthaddduration "Std.Time.Timestamp.instHAddDuration" = { obj(p_l_std_time_timestamp_addduration_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset")] pub c_l_std_time_timestamp_insthaddoffset "Std.Time.Timestamp.instHAddOffset" = { obj(p_l_std_time_timestamp_adddays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset_1")] pub c_l_std_time_timestamp_insthaddoffset_1 "Std.Time.Timestamp.instHAddOffset_1" = { obj(p_l_std_time_timestamp_addweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset_2")] pub c_l_std_time_timestamp_insthaddoffset_2 "Std.Time.Timestamp.instHAddOffset_2" = { obj(p_l_std_time_timestamp_addhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset_3")] pub c_l_std_time_timestamp_insthaddoffset_3 "Std.Time.Timestamp.instHAddOffset_3" = { obj(p_l_std_time_timestamp_addminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset_4")] pub c_l_std_time_timestamp_insthaddoffset_4 "Std.Time.Timestamp.instHAddOffset_4" = { obj(p_l_std_time_timestamp_addseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset_5")] pub c_l_std_time_timestamp_insthaddoffset_5 "Std.Time.Timestamp.instHAddOffset_5" = { obj(p_l_std_time_timestamp_addmilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHAddOffset_6")] pub c_l_std_time_timestamp_insthaddoffset_6 "Std.Time.Timestamp.instHAddOffset_6" = { obj(p_l_std_time_timestamp_addnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubDuration")] pub c_l_std_time_timestamp_insthsubduration "Std.Time.Timestamp.instHSubDuration" = { obj(p_l_std_time_timestamp_subduration_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubDuration_1")] pub c_l_std_time_timestamp_insthsubduration_1 "Std.Time.Timestamp.instHSubDuration_1" = { obj(p_l_std_time_timestamp_insthsubduration_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset")] pub c_l_std_time_timestamp_insthsuboffset "Std.Time.Timestamp.instHSubOffset" = { obj(p_l_std_time_timestamp_subdays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset_1")] pub c_l_std_time_timestamp_insthsuboffset_1 "Std.Time.Timestamp.instHSubOffset_1" = { obj(p_l_std_time_timestamp_subweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset_2")] pub c_l_std_time_timestamp_insthsuboffset_2 "Std.Time.Timestamp.instHSubOffset_2" = { obj(p_l_std_time_timestamp_subhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset_3")] pub c_l_std_time_timestamp_insthsuboffset_3 "Std.Time.Timestamp.instHSubOffset_3" = { obj(p_l_std_time_timestamp_subminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset_4")] pub c_l_std_time_timestamp_insthsuboffset_4 "Std.Time.Timestamp.instHSubOffset_4" = { obj(p_l_std_time_timestamp_subseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset_5")] pub c_l_std_time_timestamp_insthsuboffset_5 "Std.Time.Timestamp.instHSubOffset_5" = { obj(p_l_std_time_timestamp_submilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Timestamp.instHSubOffset_6")] pub c_l_std_time_timestamp_insthsuboffset_6 "Std.Time.Timestamp.instHSubOffset_6" = { obj(p_l_std_time_timestamp_subnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.GMT")] pub c_l_std_time_timezone_gmt "Std.Time.TimeZone.GMT" = {
     let v7852_x_1 = 0u8;
     let v7852_x_2 = s("GMT");
     let v7852_x_3 = s("Greenwich Mean Time");
     let v7852_x_4 = c_l_std_time_timezone_offset_zero();
     ctor(0, [v7852_x_4.clone(), v7852_x_3.clone(), v7852_x_2.clone()], 1).u8(0, v7852_x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedlocaltimetype "Std.Time.TimeZone.instInhabitedLocalTimeType" = { c_l_std_time_timezone_instinhabitedlocaltimetype_default() } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedlocaltimetype_default "Std.Time.TimeZone.instInhabitedLocalTimeType.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedLocalTimeType")] pub c_l_std_time_timezone_instinhabitedlocaltimetype "Std.Time.TimeZone.instInhabitedLocalTimeType" = { c_l_std_time_timezone_instinhabitedlocaltimetype_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedLocalTimeType.default")] pub c_l_std_time_timezone_instinhabitedlocaltimetype_default "Std.Time.TimeZone.instInhabitedLocalTimeType.default" = {
     let v7855_x_1 = 0u8;
     let v7855_x_2 = 0u8;
     let v7855_x_3 = s("");
@@ -22106,59 +22139,59 @@ lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedlocaltimetype_def
     let v7855_x_5 = f_lean_nat_to_int(v7853_x_1.clone());
     ctor(0, [v7855_x_5.clone(), v7855_x_3.clone(), v7855_x_3.clone()], 3).u8(0, v7855_x_4).u8(1, v7855_x_2).u8(2, v7855_x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedoffset "Std.Time.TimeZone.instInhabitedOffset" = { let v7856_x_1 = nat(0); f_lean_nat_to_int(v7856_x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedtransition "Std.Time.TimeZone.instInhabitedTransition" = { c_l_std_time_timezone_instinhabitedtransition_default() } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedtransition_default "Std.Time.TimeZone.instInhabitedTransition.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedOffset")] pub c_l_std_time_timezone_instinhabitedoffset "Std.Time.TimeZone.instInhabitedOffset" = { let v7856_x_1 = nat(0); f_lean_nat_to_int(v7856_x_1.clone()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedTransition")] pub c_l_std_time_timezone_instinhabitedtransition "Std.Time.TimeZone.instInhabitedTransition" = { c_l_std_time_timezone_instinhabitedtransition_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedTransition.default")] pub c_l_std_time_timezone_instinhabitedtransition_default "Std.Time.TimeZone.instInhabitedTransition.default" = {
     let v7858_x_1 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
     let v7858_x_2 = f_l_std_time_internal_instinhabitedunitval_default_redarg();
     ctor(0, [v7858_x_2.clone(), v7858_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedzonerules "Std.Time.TimeZone.instInhabitedZoneRules" = { c_l_std_time_timezone_instinhabitedzonerules_default() } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instinhabitedzonerules_default "Std.Time.TimeZone.instInhabitedZoneRules.default" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedZoneRules")] pub c_l_std_time_timezone_instinhabitedzonerules "Std.Time.TimeZone.instInhabitedZoneRules" = { c_l_std_time_timezone_instinhabitedzonerules_default() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedZoneRules.default")] pub c_l_std_time_timezone_instinhabitedzonerules_default "Std.Time.TimeZone.instInhabitedZoneRules.default" = {
     let v7860_x_1 = boxed(0);
     let _x_1 = nat(0);
     let v7860_x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
     let v7860_x_3 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
     ctor(0, [v7860_x_3.clone(), v7860_x_2.clone(), v7860_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_instordoffset "Std.Time.TimeZone.instOrdOffset" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instOrdOffset")] pub c_l_std_time_timezone_instordoffset "Std.Time.TimeZone.instOrdOffset" = {
     let v7863_x_1 = obj(p_l_std_time_timezone_instordoffset_lam_0_boxed_0());
     let v7863_x_2 = obj(p_l_std_time_second_instordoffset_aux_1_boxed_0());
     obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7863_x_2.clone(), v7863_x_1.clone()))
 } }
 lean_obj::lean_const! { c_l_std_time_timezone_offset_toisostring_closed_4 "Std.Time.TimeZone.Offset.toIsoString._closed_4" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_offset_zero "Std.Time.TimeZone.Offset.zero" = { c_l_std_time_timezone_offset_toisostring_closed_4() } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_utc "Std.Time.TimeZone.UTC" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.Offset.zero")] pub c_l_std_time_timezone_offset_zero "Std.Time.TimeZone.Offset.zero" = { c_l_std_time_timezone_offset_toisostring_closed_4() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.UTC")] pub c_l_std_time_timezone_utc "Std.Time.TimeZone.UTC" = {
     let v7865_x_1 = 0u8;
     let v7865_x_2 = s("UTC");
     let v7865_x_3 = c_l_std_time_timezone_offset_zero();
     ctor(0, [v7865_x_3.clone(), v7865_x_2.clone(), v7865_x_2.clone()], 1).u8(0, v7865_x_1).finish()
 } }
-lean_obj::lean_const! { pub c_l_std_time_timezone_zonerules_utc "Std.Time.TimeZone.ZoneRules.UTC" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.ZoneRules.UTC")] pub c_l_std_time_timezone_zonerules_utc "Std.Time.TimeZone.ZoneRules.UTC" = {
     let v7868_x_1 = s("UTC");
     let v7869_x_1 = ctor(1, [v7868_x_1.clone()], 0).finish();
     let v7866_x_1 = nat(0);
     let v7869_x_2 = f_lean_nat_to_int(v7866_x_1.clone());
     f_l_std_time_timezone_zonerules_fixedoffsetzone(v7869_x_2.clone(), v7869_x_1.clone(), v7869_x_1.clone())
 } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddduration "Std.Time.WallTime.instHAddDuration" = { obj(p_l_std_time_walltime_addduration_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset "Std.Time.WallTime.instHAddOffset" = { obj(p_l_std_time_walltime_adddays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset_1 "Std.Time.WallTime.instHAddOffset_1" = { obj(p_l_std_time_walltime_addweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset_2 "Std.Time.WallTime.instHAddOffset_2" = { obj(p_l_std_time_walltime_addhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset_3 "Std.Time.WallTime.instHAddOffset_3" = { obj(p_l_std_time_walltime_addminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset_4 "Std.Time.WallTime.instHAddOffset_4" = { obj(p_l_std_time_walltime_addseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset_5 "Std.Time.WallTime.instHAddOffset_5" = { obj(p_l_std_time_walltime_addmilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthaddoffset_6 "Std.Time.WallTime.instHAddOffset_6" = { obj(p_l_std_time_walltime_addnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsubduration "Std.Time.WallTime.instHSubDuration" = { obj(p_l_std_time_walltime_subduration_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsubduration_1 "Std.Time.WallTime.instHSubDuration_1" = { obj(p_l_std_time_walltime_insthsubduration_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset "Std.Time.WallTime.instHSubOffset" = { obj(p_l_std_time_walltime_subdays_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset_1 "Std.Time.WallTime.instHSubOffset_1" = { obj(p_l_std_time_walltime_subweeks_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset_2 "Std.Time.WallTime.instHSubOffset_2" = { obj(p_l_std_time_walltime_subhours_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset_3 "Std.Time.WallTime.instHSubOffset_3" = { obj(p_l_std_time_walltime_subminutes_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset_4 "Std.Time.WallTime.instHSubOffset_4" = { obj(p_l_std_time_walltime_subseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset_5 "Std.Time.WallTime.instHSubOffset_5" = { obj(p_l_std_time_walltime_submilliseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_walltime_insthsuboffset_6 "Std.Time.WallTime.instHSubOffset_6" = { obj(p_l_std_time_walltime_subnanoseconds_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_aligned_instinhabitedordinal "Std.Time.Week.Aligned.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddDuration")] pub c_l_std_time_walltime_insthaddduration "Std.Time.WallTime.instHAddDuration" = { obj(p_l_std_time_walltime_addduration_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset")] pub c_l_std_time_walltime_insthaddoffset "Std.Time.WallTime.instHAddOffset" = { obj(p_l_std_time_walltime_adddays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset_1")] pub c_l_std_time_walltime_insthaddoffset_1 "Std.Time.WallTime.instHAddOffset_1" = { obj(p_l_std_time_walltime_addweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset_2")] pub c_l_std_time_walltime_insthaddoffset_2 "Std.Time.WallTime.instHAddOffset_2" = { obj(p_l_std_time_walltime_addhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset_3")] pub c_l_std_time_walltime_insthaddoffset_3 "Std.Time.WallTime.instHAddOffset_3" = { obj(p_l_std_time_walltime_addminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset_4")] pub c_l_std_time_walltime_insthaddoffset_4 "Std.Time.WallTime.instHAddOffset_4" = { obj(p_l_std_time_walltime_addseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset_5")] pub c_l_std_time_walltime_insthaddoffset_5 "Std.Time.WallTime.instHAddOffset_5" = { obj(p_l_std_time_walltime_addmilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHAddOffset_6")] pub c_l_std_time_walltime_insthaddoffset_6 "Std.Time.WallTime.instHAddOffset_6" = { obj(p_l_std_time_walltime_addnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubDuration")] pub c_l_std_time_walltime_insthsubduration "Std.Time.WallTime.instHSubDuration" = { obj(p_l_std_time_walltime_subduration_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubDuration_1")] pub c_l_std_time_walltime_insthsubduration_1 "Std.Time.WallTime.instHSubDuration_1" = { obj(p_l_std_time_walltime_insthsubduration_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset")] pub c_l_std_time_walltime_insthsuboffset "Std.Time.WallTime.instHSubOffset" = { obj(p_l_std_time_walltime_subdays_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset_1")] pub c_l_std_time_walltime_insthsuboffset_1 "Std.Time.WallTime.instHSubOffset_1" = { obj(p_l_std_time_walltime_subweeks_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset_2")] pub c_l_std_time_walltime_insthsuboffset_2 "Std.Time.WallTime.instHSubOffset_2" = { obj(p_l_std_time_walltime_subhours_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset_3")] pub c_l_std_time_walltime_insthsuboffset_3 "Std.Time.WallTime.instHSubOffset_3" = { obj(p_l_std_time_walltime_subminutes_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset_4")] pub c_l_std_time_walltime_insthsuboffset_4 "Std.Time.WallTime.instHSubOffset_4" = { obj(p_l_std_time_walltime_subseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset_5")] pub c_l_std_time_walltime_insthsuboffset_5 "Std.Time.WallTime.instHSubOffset_5" = { obj(p_l_std_time_walltime_submilliseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.WallTime.instHSubOffset_6")] pub c_l_std_time_walltime_insthsuboffset_6 "Std.Time.WallTime.instHSubOffset_6" = { obj(p_l_std_time_walltime_subnanoseconds_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instInhabitedOrdinal")] pub c_l_std_time_week_aligned_instinhabitedordinal "Std.Time.Week.Aligned.instInhabitedOrdinal" = {
     let v7890_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
     let v7889_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
     let v7888_x_1 = c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_3();
@@ -22179,13 +22212,13 @@ lean_obj::lean_const! { c_l_std_time_week_aligned_instofnatordinal_aux_1_closed_
     let x_2 = f_lean_int_sub(&v7893_x_2, &v7893_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_week_aligned_instordordinal "Std.Time.Week.Aligned.instOrdOrdinal" = { obj(p_l_std_time_week_aligned_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_aligned_instreprordinal "Std.Time.Week.Aligned.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_week_instaddoffset "Std.Time.Week.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_instinhabitedoffset "Std.Time.Week.instInhabitedOffset" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_week_instinhabitedoffset_aux_1 "Std.Time.Week.instInhabitedOffset._aux_1" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instOrdOrdinal")] pub c_l_std_time_week_aligned_instordordinal "Std.Time.Week.Aligned.instOrdOrdinal" = { obj(p_l_std_time_week_aligned_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instReprOrdinal")] pub c_l_std_time_week_aligned_instreprordinal "Std.Time.Week.Aligned.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instAddOffset")] pub c_l_std_time_week_instaddoffset "Std.Time.Week.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOffset")] pub c_l_std_time_week_instinhabitedoffset "Std.Time.Week.instInhabitedOffset" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOffset._aux_1")] pub c_l_std_time_week_instinhabitedoffset_aux_1 "Std.Time.Week.instInhabitedOffset._aux_1" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0 "Std.Time.Week.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
-lean_obj::lean_const! { pub c_l_std_time_week_instinhabitedordinal "Std.Time.Week.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOrdinal")] pub c_l_std_time_week_instinhabitedordinal "Std.Time.Week.instInhabitedOrdinal" = {
     let v7899_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
     let v7898_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
     let v7897_x_1 = c_l_std_time_week_instofnatordinal_aux_1_closed_3();
@@ -22196,9 +22229,9 @@ lean_obj::lean_const! { pub c_l_std_time_week_instinhabitedordinal "Std.Time.Wee
     let v7899_x_2 = f_lean_int_emod(&v7898_x_2, &v7898_x_1);
     f_lean_int_add(&v7899_x_2, &v7899_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_week_instleoffset "Std.Time.Week.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_week_instltoffset "Std.Time.Week.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_week_instnegoffset "Std.Time.Week.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instLEOffset")] pub c_l_std_time_week_instleoffset "Std.Time.Week.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instLTOffset")] pub c_l_std_time_week_instltoffset "Std.Time.Week.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instNegOffset")] pub c_l_std_time_week_instnegoffset "Std.Time.Week.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_week_instofnatordinal_aux_1_closed_3 "Std.Time.Week.instOfNatOrdinal._aux_1._closed_3" = {
     let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
     let v7903_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
@@ -22209,14 +22242,14 @@ lean_obj::lean_const! { c_l_std_time_week_instofnatordinal_aux_1_closed_3 "Std.T
     let x_2 = f_lean_int_sub(&v7903_x_2, &v7903_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_week_instordoffset "Std.Time.Week.instOrdOffset" = { obj(p_l_std_time_week_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_instordordinal "Std.Time.Week.instOrdOrdinal" = { obj(p_l_std_time_week_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_instreproffset "Std.Time.Week.instReprOffset" = { c_l_std_time_week_instreproffset_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instOrdOffset")] pub c_l_std_time_week_instordoffset "Std.Time.Week.instOrdOffset" = { obj(p_l_std_time_week_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instOrdOrdinal")] pub c_l_std_time_week_instordordinal "Std.Time.Week.instOrdOrdinal" = { obj(p_l_std_time_week_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instReprOffset")] pub c_l_std_time_week_instreproffset "Std.Time.Week.instReprOffset" = { c_l_std_time_week_instreproffset_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_week_instreproffset_closed_0 "Std.Time.Week.instReprOffset._closed_0" = { obj(p_l_std_time_week_instreproffset_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_instreprordinal "Std.Time.Week.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_week_instsuboffset "Std.Time.Week.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_insttostringoffset "Std.Time.Week.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_ofyear_instinhabitedordinal "Std.Time.Week.OfYear.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instReprOrdinal")] pub c_l_std_time_week_instreprordinal "Std.Time.Week.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instSubOffset")] pub c_l_std_time_week_instsuboffset "Std.Time.Week.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instToStringOffset")] pub c_l_std_time_week_insttostringoffset "Std.Time.Week.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instInhabitedOrdinal")] pub c_l_std_time_week_ofyear_instinhabitedordinal "Std.Time.Week.OfYear.instInhabitedOrdinal" = {
     let v7911_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
     let v7910_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
     let v7909_x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4();
@@ -22231,8 +22264,8 @@ lean_obj::lean_const! { c_l_std_time_week_ofyear_instinhabitedordinal_closed_0 "
     let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
     f_lean_int_sub(&x_1, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_week_ofyear_instleordinal "Std.Time.Week.OfYear.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_week_ofyear_instltordinal "Std.Time.Week.OfYear.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instLEOrdinal")] pub c_l_std_time_week_ofyear_instleordinal "Std.Time.Week.OfYear.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instLTOrdinal")] pub c_l_std_time_week_ofyear_instltordinal "Std.Time.Week.OfYear.instLTOrdinal" = { boxed(0) } }
 lean_obj::lean_const! { c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0 "Std.Time.Week.OfYear.instOfNatOrdinal._aux_1._closed_0" = { let x_1 = nat(1); f_lean_nat_to_int(x_1.clone()) } }
 lean_obj::lean_const! { c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4 "Std.Time.Week.OfYear.instOfNatOrdinal._aux_1._closed_4" = {
     let x_1 = c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_0();
@@ -22244,9 +22277,9 @@ lean_obj::lean_const! { c_l_std_time_week_ofyear_instofnatordinal_aux_1_closed_4
     let x_2 = f_lean_int_sub(&v7914_x_2, &v7914_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_week_ofyear_instordordinal "Std.Time.Week.OfYear.instOrdOrdinal" = { obj(p_l_std_time_week_ofyear_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_week_ofyear_instreprordinal "Std.Time.Week.OfYear.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_week_ofyear_ordinal_ofnat_auto_1 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instOrdOrdinal")] pub c_l_std_time_week_ofyear_instordordinal "Std.Time.Week.OfYear.instOrdOrdinal" = { obj(p_l_std_time_week_ofyear_instordordinal_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.instReprOrdinal")] pub c_l_std_time_week_ofyear_instreprordinal "Std.Time.Week.OfYear.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.OfYear.Ordinal.ofNat._auto_1")] pub c_l_std_time_week_ofyear_ordinal_ofnat_auto_1 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1" = {
     let v7921_x_1 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5();
     let v7921_x_2 = c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9();
     let v7921_x_3 = boxed(2);
@@ -22305,7 +22338,7 @@ lean_obj::lean_const! { c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_5 "
     obj(lean_obj::LArray::<lean_obj::Obj>::new())
 } }
 lean_obj::lean_const! { c_l_std_time_week_ofyear_ordinal_ofnat_auto_1_closed_9 "Std.Time.Week.OfYear.Ordinal.ofNat._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_weekday_instinhabitedordinal "Std.Time.Weekday.instInhabitedOrdinal" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instInhabitedOrdinal")] pub c_l_std_time_weekday_instinhabitedordinal "Std.Time.Weekday.instInhabitedOrdinal" = {
     let v7941_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
     let v7940_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
     let v7939_x_1 = c_l_std_time_weekday_instofnatordinal_aux_1_closed_3();
@@ -22317,8 +22350,8 @@ lean_obj::lean_const! { pub c_l_std_time_weekday_instinhabitedordinal "Std.Time.
     let v7941_x_2 = f_lean_int_emod(&v7940_x_2, &v7940_x_1);
     f_lean_int_add(&v7941_x_2, &v7941_x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_weekday_instleordinal "Std.Time.Weekday.instLEOrdinal" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_weekday_instltordinal "Std.Time.Weekday.instLTOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instLEOrdinal")] pub c_l_std_time_weekday_instleordinal "Std.Time.Weekday.instLEOrdinal" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instLTOrdinal")] pub c_l_std_time_weekday_instltordinal "Std.Time.Weekday.instLTOrdinal" = { boxed(0) } }
 lean_obj::lean_const! { c_l_std_time_weekday_instofnatordinal_aux_1_closed_3 "Std.Time.Weekday.instOfNatOrdinal._aux_1._closed_3" = {
     let x_1 = c_l_std_time_instreprweekday_repr_closed_15();
     let v7944_x_1 = c_l_std_time_instreprweekday_repr_closed_15();
@@ -22329,27 +22362,27 @@ lean_obj::lean_const! { c_l_std_time_weekday_instofnatordinal_aux_1_closed_3 "St
     let x_2 = f_lean_int_sub(&v7944_x_2, &v7944_x_1);
     f_lean_int_add(&x_2, &x_1)
 } }
-lean_obj::lean_const! { pub c_l_std_time_weekday_instord "Std.Time.Weekday.instOrd" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instOrd")] pub c_l_std_time_weekday_instord "Std.Time.Weekday.instOrd" = {
     let v7946_x_1 = obj(p_l_std_time_weekday_toordinal_boxed_0());
     let v7946_x_2 = c_l_std_time_weekday_instordordinal_closed_0();
     obj(p_l_compareon_boxed_4(boxed(0), boxed(0), v7946_x_2.clone(), v7946_x_1.clone()))
 } }
-lean_obj::lean_const! { pub c_l_std_time_weekday_instordordinal "Std.Time.Weekday.instOrdOrdinal" = { c_l_std_time_weekday_instordordinal_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instOrdOrdinal")] pub c_l_std_time_weekday_instordordinal "Std.Time.Weekday.instOrdOrdinal" = { c_l_std_time_weekday_instordordinal_closed_0() } }
 lean_obj::lean_const! { c_l_std_time_weekday_instordordinal_closed_0 "Std.Time.Weekday.instOrdOrdinal._closed_0" = { obj(p_l_std_time_weekday_instordordinal_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_weekday_instreprordinal "Std.Time.Weekday.instReprOrdinal" = { obj(p_l_std_time_weekday_instreprordinal_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instaddoffset "Std.Time.Year.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instinhabitedoffset "Std.Time.Year.instInhabitedOffset" = { c_l_std_time_year_instreproffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_year_instinhabitedoffset_aux_1 "Std.Time.Year.instInhabitedOffset._aux_1" = { c_l_std_time_year_instreproffset_aux_1_closed_0() } }
-lean_obj::lean_const! { pub c_l_std_time_year_instleoffset "Std.Time.Year.instLEOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instltoffset "Std.Time.Year.instLTOffset" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instnegoffset "Std.Time.Year.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instordoffset "Std.Time.Year.instOrdOffset" = { obj(p_l_std_time_year_instordoffset_aux_1_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instreproffset "Std.Time.Year.instReprOffset" = { obj(p_l_std_time_year_instreproffset_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Weekday.instReprOrdinal")] pub c_l_std_time_weekday_instreprordinal "Std.Time.Weekday.instReprOrdinal" = { obj(p_l_std_time_weekday_instreprordinal_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instAddOffset")] pub c_l_std_time_year_instaddoffset "Std.Time.Year.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instInhabitedOffset")] pub c_l_std_time_year_instinhabitedoffset "Std.Time.Year.instInhabitedOffset" = { c_l_std_time_year_instreproffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instInhabitedOffset._aux_1")] pub c_l_std_time_year_instinhabitedoffset_aux_1 "Std.Time.Year.instInhabitedOffset._aux_1" = { c_l_std_time_year_instreproffset_aux_1_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instLEOffset")] pub c_l_std_time_year_instleoffset "Std.Time.Year.instLEOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instLTOffset")] pub c_l_std_time_year_instltoffset "Std.Time.Year.instLTOffset" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instNegOffset")] pub c_l_std_time_year_instnegoffset "Std.Time.Year.instNegOffset" = { obj(p_l_int_neg_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instOrdOffset")] pub c_l_std_time_year_instordoffset "Std.Time.Year.instOrdOffset" = { obj(p_l_std_time_year_instordoffset_aux_1_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instReprOffset")] pub c_l_std_time_year_instreproffset "Std.Time.Year.instReprOffset" = { obj(p_l_std_time_year_instreproffset_lam_0_boxed_0()) } }
 lean_obj::lean_const! { c_l_std_time_year_instreproffset_aux_1_closed_0 "Std.Time.Year.instReprOffset._aux_1._closed_0" = { let x_1 = nat(0); f_lean_nat_to_int(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_instsuboffset "Std.Time.Year.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_insttostringera "Std.Time.Year.instToStringEra" = { obj(p_l_std_time_year_insttostringera_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_time_year_insttostringoffset "Std.Time.Year.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_std_treemap_auto_1 "Std.TreeMap._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instSubOffset")] pub c_l_std_time_year_instsuboffset "Std.Time.Year.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instToStringEra")] pub c_l_std_time_year_insttostringera "Std.Time.Year.instToStringEra" = { obj(p_l_std_time_year_insttostringera_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Year.instToStringOffset")] pub c_l_std_time_year_insttostringoffset "Std.Time.Year.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap._auto_1")] pub c_l_std_treemap_auto_1 "Std.TreeMap._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
 lean_obj::lean_const! { c_l_std_treemap_auto_1_closed_0 "Std.TreeMap._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_std_treemap_auto_1_closed_1 "Std.TreeMap._auto_1._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_std_treemap_auto_1_closed_10 "Std.TreeMap._auto_1._closed_10" = { s("exact") } }
@@ -22403,11 +22436,11 @@ lean_obj::lean_const! { c_l_std_treemap_auto_1_closed_25 "Std.TreeMap._auto_1._c
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_std_treemap_auto_1_closed_5 "Std.TreeMap._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_std_treemap_ofarray_auto_1 "Std.TreeMap.ofArray._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
-lean_obj::lean_const! { pub c_l_std_treemap_oflist_auto_1 "Std.TreeMap.ofList._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
-lean_obj::lean_const! { pub c_l_std_treemap_unitofarray_auto_1 "Std.TreeMap.unitOfArray._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
-lean_obj::lean_const! { pub c_l_std_treemap_unitoflist_auto_1 "Std.TreeMap.unitOfList._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
-lean_obj::lean_const! { pub c_l_std_treeset_auto_1 "Std.TreeSet._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.ofArray._auto_1")] pub c_l_std_treemap_ofarray_auto_1 "Std.TreeMap.ofArray._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.ofList._auto_1")] pub c_l_std_treemap_oflist_auto_1 "Std.TreeMap.ofList._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.unitOfArray._auto_1")] pub c_l_std_treemap_unitofarray_auto_1 "Std.TreeMap.unitOfArray._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.unitOfList._auto_1")] pub c_l_std_treemap_unitoflist_auto_1 "Std.TreeMap.unitOfList._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet._auto_1")] pub c_l_std_treeset_auto_1 "Std.TreeSet._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
 lean_obj::lean_const! { c_l_std_treeset_auto_1_closed_0 "Std.TreeSet._auto_1._closed_0" = { s("Lean") } }
 lean_obj::lean_const! { c_l_std_treeset_auto_1_closed_1 "Std.TreeSet._auto_1._closed_1" = { s("Parser") } }
 lean_obj::lean_const! { c_l_std_treeset_auto_1_closed_10 "Std.TreeSet._auto_1._closed_10" = { s("exact") } }
@@ -22461,28 +22494,28 @@ lean_obj::lean_const! { c_l_std_treeset_auto_1_closed_25 "Std.TreeSet._auto_1._c
     ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_std_treeset_auto_1_closed_5 "Std.TreeSet._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-lean_obj::lean_const! { pub c_l_std_treeset_ofarray_auto_1 "Std.TreeSet.ofArray._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
-lean_obj::lean_const! { pub c_l_std_treeset_oflist_auto_1 "Std.TreeSet.ofList._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
-lean_obj::lean_const! { pub c_l_stdrange "stdRange" = { let v7993_x_1 = nat(2147483562); let v7993_x_2 = nat(1); ctor(0, [v7993_x_2.clone(), v7993_x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_string_instcoeslice "String.instCoeSlice" = { obj(p_l_string_toslice_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthaddcharraw "String.instHAddCharRaw" = { obj(p_l_string_insthaddcharraw_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthaddraw "String.instHAddRaw" = { obj(p_l_string_insthaddraw_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthaddraw_1 "String.instHAddRaw_1" = { obj(p_l_string_insthaddraw_1_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthaddrawchar "String.instHAddRawChar" = { obj(p_l_string_insthaddrawchar_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthaddrawslice "String.instHAddRawSlice" = { obj(p_l_string_insthaddrawslice_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthaddsliceraw "String.instHAddSliceRaw" = { obj(p_l_string_insthaddsliceraw_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthsubraw "String.instHSubRaw" = { obj(p_l_string_insthsubraw_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthsubrawchar "String.instHSubRawChar" = { obj(p_l_string_insthsubrawchar_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_insthsubrawslice "String.instHSubRawSlice" = { obj(p_l_string_insthsubrawslice_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_instinhabited "String.instInhabited" = { s("") } }
-lean_obj::lean_const! { pub c_l_string_instinhabitedslice "String.instInhabitedSlice" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.ofArray._auto_1")] pub c_l_std_treeset_ofarray_auto_1 "Std.TreeSet.ofArray._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.ofList._auto_1")] pub c_l_std_treeset_oflist_auto_1 "Std.TreeSet.ofList._auto_1" = { c_l_std_treeset_auto_1_closed_25() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("stdRange")] pub c_l_stdrange "stdRange" = { let v7993_x_1 = nat(2147483562); let v7993_x_2 = nat(1); ctor(0, [v7993_x_2.clone(), v7993_x_1.clone()], 0).finish() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instCoeSlice")] pub c_l_string_instcoeslice "String.instCoeSlice" = { obj(p_l_string_toslice_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddCharRaw")] pub c_l_string_insthaddcharraw "String.instHAddCharRaw" = { obj(p_l_string_insthaddcharraw_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRaw")] pub c_l_string_insthaddraw "String.instHAddRaw" = { obj(p_l_string_insthaddraw_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRaw_1")] pub c_l_string_insthaddraw_1 "String.instHAddRaw_1" = { obj(p_l_string_insthaddraw_1_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRawChar")] pub c_l_string_insthaddrawchar "String.instHAddRawChar" = { obj(p_l_string_insthaddrawchar_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddRawSlice")] pub c_l_string_insthaddrawslice "String.instHAddRawSlice" = { obj(p_l_string_insthaddrawslice_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHAddSliceRaw")] pub c_l_string_insthaddsliceraw "String.instHAddSliceRaw" = { obj(p_l_string_insthaddsliceraw_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRaw")] pub c_l_string_insthsubraw "String.instHSubRaw" = { obj(p_l_string_insthsubraw_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRawChar")] pub c_l_string_insthsubrawchar "String.instHSubRawChar" = { obj(p_l_string_insthsubrawchar_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instHSubRawSlice")] pub c_l_string_insthsubrawslice "String.instHSubRawSlice" = { obj(p_l_string_insthsubrawslice_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instInhabited")] pub c_l_string_instinhabited "String.instInhabited" = { s("") } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instInhabitedSlice")] pub c_l_string_instinhabitedslice "String.instInhabitedSlice" = {
     let v8005_x_1 = nat(0);
     let v8005_x_2 = s("");
     ctor(0, [v8005_x_2.clone(), v8005_x_1.clone(), v8005_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_string_instle "String.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_instleraw "String.instLERaw" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_instlinearorderpackage "String.instLinearOrderPackage" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instLE")] pub c_l_string_instle "String.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instLERaw")] pub c_l_string_instleraw "String.instLERaw" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instLinearOrderPackage")] pub c_l_string_instlinearorderpackage "String.instLinearOrderPackage" = {
     let v8013_x_1 = obj(p_l_string_instlinearorderpackage_lam_1_boxed_0());
     let v8013_x_2 = obj(p_l_string_instlinearorderpackage_lam_0_boxed_0());
     let v8012_x_1 = c_l_string_instord_closed_0();
@@ -22496,12 +22529,12 @@ lean_obj::lean_const! { pub c_l_string_instlinearorderpackage "String.instLinear
     let v8013_x_3 = ctor(0, [v8012_x_2.clone(), v8012_x_1.clone()], 0).finish();
     ctor(0, [v8013_x_3.clone(), v8013_x_2.clone(), v8013_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_string_instlt "String.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_instltraw "String.instLTRaw" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_instofnatraw "String.instOfNatRaw" = { nat(0) } }
-lean_obj::lean_const! { pub c_l_string_instord "String.instOrd" = { c_l_string_instord_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instLT")] pub c_l_string_instlt "String.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instLTRaw")] pub c_l_string_instltraw "String.instLTRaw" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instOfNatRaw")] pub c_l_string_instofnatraw "String.instOfNatRaw" = { nat(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.instOrd")] pub c_l_string_instord "String.instOrd" = { c_l_string_instord_closed_0() } }
 lean_obj::lean_const! { c_l_string_instord_closed_0 "String.instOrd._closed_0" = { obj(p_l_string_compare_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_internal_tacticorder "String.Internal.tacticOrder" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Internal.tacticOrder")] pub c_l_string_internal_tacticorder "String.Internal.tacticOrder" = {
     let v8019_x_1 = 0u8;
     let v8019_x_2 = s("order");
     let v8020_x_1 = ctor(6, [v8019_x_2.clone()], 1).u8(0, v8019_x_1).finish();
@@ -22512,7 +22545,7 @@ lean_obj::lean_const! { pub c_l_string_internal_tacticorder "String.Internal.tac
     let v8020_x_3 = f_l_lean_name_mkstr3(v8017_x_3.clone(), v8017_x_2.clone(), v8017_x_1.clone());
     ctor(3, [v8020_x_3.clone(), v8020_x_2.clone(), v8020_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_string_pos_raw_instlinearorderpackage "String.Pos.Raw.instLinearOrderPackage" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instLinearOrderPackage")] pub c_l_string_pos_raw_instlinearorderpackage "String.Pos.Raw.instLinearOrderPackage" = {
     let v8029_x_1 = obj(p_l_string_pos_raw_instlinearorderpackage_lam_1_boxed_0());
     let v8029_x_2 = obj(p_l_string_pos_raw_instlinearorderpackage_lam_0_boxed_0());
     let v8026_x_1 = c_l_string_pos_raw_instlinearorderpackage_closed_2();
@@ -22528,23 +22561,23 @@ lean_obj::lean_const! { pub c_l_string_pos_raw_instlinearorderpackage "String.Po
     ctor(0, [v8029_x_3.clone(), v8029_x_2.clone(), v8029_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_string_pos_raw_instlinearorderpackage_closed_2 "String.Pos.Raw.instLinearOrderPackage._closed_2" = { obj(p_l_string_instdecidableleraw_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_pos_raw_insttransle "String.Pos.Raw.instTransLe" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_slice_insthappend "String.Slice.instHAppend" = { obj(p_l_string_slice_insthappend_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_slice_instinhabitedrevbyteiterator "String.Slice.instInhabitedRevByteIterator" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Pos.Raw.instTransLe")] pub c_l_string_pos_raw_insttransle "String.Pos.Raw.instTransLe" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instBEq")] pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHAppend")] pub c_l_string_slice_insthappend "String.Slice.instHAppend" = { obj(p_l_string_slice_insthappend_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHashable")] pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instInhabitedRevByteIterator")] pub c_l_string_slice_instinhabitedrevbyteiterator "String.Slice.instInhabitedRevByteIterator" = {
     let v8035_x_1 = nat(0);
     let v8034_x_1 = nat(0);
     let v8034_x_2 = s("");
     let v8035_x_2 = ctor(0, [v8034_x_2.clone(), v8034_x_1.clone(), v8034_x_1.clone()], 0).finish();
     ctor(0, [v8035_x_2.clone(), v8035_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_stx_x21 "stx!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLE")] pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLT")] pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("stx!_")] pub c_l_stx_x21 "stx!_" = {
     let v8042_x_1 = nat(1024);
     let v8046_x_1 = s("stx");
     let v8042_x_2 = f_l_lean_name_mkstr1(v8046_x_1.clone());
@@ -22560,17 +22593,18 @@ lean_obj::lean_const! { pub c_l_stx_x21 "stx!_" = {
     ctor(3, [v8044_x_3.clone(), v8044_x_2.clone(), v8044_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_stx_x21_00_closed_2 "stx!_._closed_2" = { s("!") } }
-lean_obj::lean_const! { pub c_l_substring_raw_hasbeq "Substring.Raw.hasBeq" = { obj(p_l_substring_raw_beq_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_system_filepath_instdiv "System.FilePath.instDiv" = { c_l_system_filepath_instdiv_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Substring.Raw.hasBeq")] pub c_l_substring_raw_hasbeq "Substring.Raw.hasBeq" = { obj(p_l_substring_raw_beq_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.instDiv")] pub c_l_system_filepath_instdiv "System.FilePath.instDiv" = { c_l_system_filepath_instdiv_closed_0() } }
 lean_obj::lean_const! { c_l_system_filepath_instdiv_closed_0 "System.FilePath.instDiv._closed_0" = { obj(p_l_system_filepath_join_0()) } }
-lean_obj::lean_const! { pub c_l_system_filepath_insthdivstring "System.FilePath.instHDivString" = { c_l_system_filepath_instdiv_closed_0() } }
-lean_obj::lean_const! { pub c_l_system_filepath_isabsolute_closed_0_boxed_const_1 "System.FilePath.isAbsolute._closed_0._boxed_const_1" = { let x_1 = 58u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_system_filepath_pathseparators_closed_0_boxed_const_1 "System.FilePath.pathSeparators._closed_0._boxed_const_1" = { let x_1 = 47u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_system_filepath_pathseparators_closed_1_boxed_const_1 "System.FilePath.pathSeparators._closed_1._boxed_const_1" = { let x_1 = 92u32; boxed(x_1 as usize) } }
-lean_obj::lean_const! { pub c_l_system_instcoestringfilepath "System.instCoeStringFilePath" = { obj(p_l_system_instcoestringfilepath_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_system_instreprfilepath "System.instReprFilePath" = { obj(p_l_system_instreprfilepath_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_system_insttostringfilepath "System.instToStringFilePath" = { obj(p_l_system_insttostringfilepath_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.instHDivString")] pub c_l_system_filepath_insthdivstring "System.FilePath.instHDivString" = { c_l_system_filepath_instdiv_closed_0() } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.isAbsolute._closed_0._boxed_const_1")] pub c_l_system_filepath_isabsolute_closed_0_boxed_const_1 "System.FilePath.isAbsolute._closed_0._boxed_const_1" = { let x_1 = 58u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.pathSeparators._closed_0._boxed_const_1")] pub c_l_system_filepath_pathseparators_closed_0_boxed_const_1 "System.FilePath.pathSeparators._closed_0._boxed_const_1" = { let x_1 = 47u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.FilePath.pathSeparators._closed_1._boxed_const_1")] pub c_l_system_filepath_pathseparators_closed_1_boxed_const_1 "System.FilePath.pathSeparators._closed_1._boxed_const_1" = { let x_1 = 92u32; boxed(x_1 as usize) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.instCoeStringFilePath")] pub c_l_system_instcoestringfilepath "System.instCoeStringFilePath" = { obj(p_l_system_instcoestringfilepath_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.instReprFilePath")] pub c_l_system_instreprfilepath "System.instReprFilePath" = { obj(p_l_system_instreprfilepath_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("System.instToStringFilePath")] pub c_l_system_insttostringfilepath "System.instToStringFilePath" = { obj(p_l_system_insttostringfilepath_lam_0_boxed_0()) } }
 /// `System.SearchPath.separator`
+#[lean_obj::lean_export("System.SearchPath.separator")]
 pub fn c_l_system_searchpath_separator() -> u32 {
     let x_1 = {
         let x_1 = {
@@ -22587,31 +22621,36 @@ pub fn c_l_system_searchpath_separator() -> u32 {
 }
 
 /// `System.Uri.UriEscape.letterA`
+#[lean_obj::lean_export("System.Uri.UriEscape.letterA")]
 pub fn c_l_system_uri_uriescape_lettera() -> u8 {
     65u8
 }
 
 /// `System.Uri.UriEscape.lettera`
+#[lean_obj::lean_export("System.Uri.UriEscape.lettera")]
 pub fn c_l_system_uri_uriescape_lettera_2() -> u8 {
     97u8
 }
 
 /// `System.Uri.UriEscape.letterF`
+#[lean_obj::lean_export("System.Uri.UriEscape.letterF")]
 pub fn c_l_system_uri_uriescape_letterf() -> u8 {
     70u8
 }
 
 /// `System.Uri.UriEscape.letterf`
+#[lean_obj::lean_export("System.Uri.UriEscape.letterf")]
 pub fn c_l_system_uri_uriescape_letterf_2() -> u8 {
     102u8
 }
 
 /// `System.Uri.UriEscape.nine`
+#[lean_obj::lean_export("System.Uri.UriEscape.nine")]
 pub fn c_l_system_uri_uriescape_nine() -> u8 {
     57u8
 }
 
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars "System.Uri.UriEscape.rfc3986ReservedChars" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars")] pub c_l_system_uri_uriescape_rfc3986reservedchars "System.Uri.UriEscape.rfc3986ReservedChars" = {
     let v8053_x_1 = boxed(0);
     let v8053_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1();
     let v8054_x_1 = ctor(1, [v8053_x_2.clone(), v8053_x_1.clone()], 0).finish();
@@ -22652,88 +22691,89 @@ lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars "Syste
     let v8063_x_2 = c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1();
     ctor(1, [v8063_x_2.clone(), v8063_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_0._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_0._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_0_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_0._boxed_const_1" = {
     let x_1 = 32u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_10_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_10._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_10._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_10_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_10._boxed_const_1" = {
     let x_1 = 61u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_11_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_11._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_11._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_11_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_11._boxed_const_1" = {
     let x_1 = 38u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_12_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_12._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_12._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_12_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_12._boxed_const_1" = {
     let x_1 = 64u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_13_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_13._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_13._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_13_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_13._boxed_const_1" = {
     let x_1 = 93u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_14_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_14._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_14._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_14_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_14._boxed_const_1" = {
     let x_1 = 91u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_15_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_15._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_15._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_15_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_15._boxed_const_1" = {
     let x_1 = 35u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_16_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_16._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_16._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_16_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_16._boxed_const_1" = {
     let x_1 = 63u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_17_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_17._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_17._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_17_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_17._boxed_const_1" = {
     let x_1 = 58u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_18._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_18._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_18_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_18._boxed_const_1" = {
     let x_1 = 59u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_1_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_1._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_1._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_1_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_1._boxed_const_1" = {
     let x_1 = 37u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_2_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_2._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_2._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_2_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_2._boxed_const_1" = {
     let x_1 = 42u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_3_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_3._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_3._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_3_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_3._boxed_const_1" = {
     let x_1 = 41u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_4_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_4._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_4._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_4_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_4._boxed_const_1" = {
     let x_1 = 40u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_5_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_5._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_5._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_5_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_5._boxed_const_1" = {
     let x_1 = 39u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_6_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_6_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_6._boxed_const_1" = {
     let x_1 = 33u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_7_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_7._boxed_const_1" = {
     let x_1 = 44u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_8_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_8._boxed_const_1" = {
     let x_1 = 36u32;
     boxed(x_1 as usize)
 } }
-lean_obj::lean_const! { pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1")] pub c_l_system_uri_uriescape_rfc3986reservedchars_closed_9_boxed_const_1 "System.Uri.UriEscape.rfc3986ReservedChars._closed_9._boxed_const_1" = {
     let x_1 = 43u32;
     boxed(x_1 as usize)
 } }
 /// `System.Uri.UriEscape.zero`
+#[lean_obj::lean_export("System.Uri.UriEscape.zero")]
 pub fn c_l_system_uri_uriescape_zero() -> u8 {
     48u8
 }
 
-lean_obj::lean_const! { pub c_l_tactic_u220e "«tactic∎»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("tactic∎")] pub c_l_tactic_u220e "«tactic∎»" = {
     let v8074_x_1 = 0u8;
     let v8074_x_2 = c_l_tactic_u220e_closed_2();
     let v8075_x_1 = ctor(6, [v8074_x_2.clone()], 1).u8(0, v8074_x_1).finish();
@@ -22743,7 +22783,7 @@ lean_obj::lean_const! { pub c_l_tactic_u220e "«tactic∎»" = {
     ctor(3, [v8075_x_3.clone(), v8075_x_2.clone(), v8075_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_tactic_u220e_closed_2 "«tactic∎»._closed_2" = { s("∎") } }
-lean_obj::lean_const! { pub c_l_tacticget_elem_tactic "tacticGet_elem_tactic" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("tacticGet_elem_tactic")] pub c_l_tacticget_elem_tactic "tacticGet_elem_tactic" = {
     let v8079_x_1 = 0u8;
     let v8079_x_2 = s("get_elem_tactic");
     let v8080_x_1 = ctor(6, [v8079_x_2.clone()], 1).u8(0, v8079_x_1).finish();
@@ -22752,7 +22792,7 @@ lean_obj::lean_const! { pub c_l_tacticget_elem_tactic "tacticGet_elem_tactic" = 
     let v8080_x_3 = f_l_lean_name_mkstr1(v8077_x_1.clone());
     ctor(3, [v8080_x_3.clone(), v8080_x_2.clone(), v8080_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_tacticget_elem_tactic_extensible "tacticGet_elem_tactic_extensible" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("tacticGet_elem_tactic_extensible")] pub c_l_tacticget_elem_tactic_extensible "tacticGet_elem_tactic_extensible" = {
     let v8084_x_1 = 0u8;
     let v8084_x_2 = s("get_elem_tactic_extensible");
     let v8085_x_1 = ctor(6, [v8084_x_2.clone()], 1).u8(0, v8084_x_1).finish();
@@ -22761,7 +22801,7 @@ lean_obj::lean_const! { pub c_l_tacticget_elem_tactic_extensible "tacticGet_elem
     let v8085_x_3 = f_l_lean_name_mkstr1(v8082_x_1.clone());
     ctor(3, [v8085_x_3.clone(), v8085_x_2.clone(), v8085_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_tacticget_elem_tactic_trivial "tacticGet_elem_tactic_trivial" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("tacticGet_elem_tactic_trivial")] pub c_l_tacticget_elem_tactic_trivial "tacticGet_elem_tactic_trivial" = {
     let v8089_x_1 = 0u8;
     let v8089_x_2 = s("get_elem_tactic_trivial");
     let v8090_x_1 = ctor(6, [v8089_x_2.clone()], 1).u8(0, v8089_x_1).finish();
@@ -22770,10 +22810,10 @@ lean_obj::lean_const! { pub c_l_tacticget_elem_tactic_trivial "tacticGet_elem_ta
     let v8090_x_3 = f_l_lean_name_mkstr1(v8087_x_1.clone());
     ctor(3, [v8090_x_3.clone(), v8090_x_2.clone(), v8090_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_task_priority_dedicated "Task.Priority.dedicated" = { nat(9) } }
-lean_obj::lean_const! { pub c_l_task_priority_default "Task.Priority.default" = { nat(0) } }
-lean_obj::lean_const! { pub c_l_task_priority_max "Task.Priority.max" = { nat(8) } }
-lean_obj::lean_const! { pub c_l_term_u03a3_x27_x2c "«termΣ'_,_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.dedicated")] pub c_l_task_priority_dedicated "Task.Priority.dedicated" = { nat(9) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.default")] pub c_l_task_priority_default "Task.Priority.default" = { nat(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.max")] pub c_l_task_priority_max "Task.Priority.max" = { nat(8) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("termΣ'_,_")] pub c_l_term_u03a3_x27_x2c "«termΣ'_,_»" = {
     let v8097_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v8096_x_1 = c_l_lean_unifconstraintelem_closed_7();
     let v8095_x_1 = c_l_lean_explicitbinders();
@@ -22790,7 +22830,7 @@ lean_obj::lean_const! { pub c_l_term_u03a3_x27_x2c "«termΣ'_,_»" = {
     let v8098_x_3 = f_l_lean_name_mkstr1(v8092_x_1.clone());
     ctor(3, [v8098_x_3.clone(), v8098_x_2.clone(), v8098_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_u03a3_x2c "«termΣ_,_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termΣ_,_")] pub c_l_term_u03a3_x2c "«termΣ_,_»" = {
     let v8105_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v8104_x_1 = c_l_lean_unifconstraintelem_closed_7();
     let v8103_x_1 = c_l_lean_explicitbinders();
@@ -22807,7 +22847,7 @@ lean_obj::lean_const! { pub c_l_term_u03a3_x2c "«termΣ_,_»" = {
     let v8106_x_3 = f_l_lean_name_mkstr1(v8100_x_1.clone());
     ctor(3, [v8106_x_3.clone(), v8106_x_2.clone(), v8106_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_u2203_x2c "«term∃_,_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term∃_,_")] pub c_l_term_u2203_x2c "«term∃_,_»" = {
     let v8113_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v8112_x_1 = c_l_lean_unifconstraintelem_closed_7();
     let v8111_x_1 = c_l_lean_explicitbinders();
@@ -22824,7 +22864,7 @@ lean_obj::lean_const! { pub c_l_term_u2203_x2c "«term∃_,_»" = {
     let v8114_x_3 = f_l_lean_name_mkstr1(v8108_x_1.clone());
     ctor(3, [v8114_x_3.clone(), v8114_x_2.clone(), v8114_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_u2205 "«term∅»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term∅")] pub c_l_term_u2205 "«term∅»" = {
     let v8118_x_1 = s("∅");
     let v8119_x_1 = ctor(5, [v8118_x_1.clone()], 0).finish();
     let v8119_x_2 = nat(1024);
@@ -22832,7 +22872,7 @@ lean_obj::lean_const! { pub c_l_term_u2205 "«term∅»" = {
     let v8119_x_3 = f_l_lean_name_mkstr1(v8116_x_1.clone());
     ctor(3, [v8119_x_3.clone(), v8119_x_2.clone(), v8119_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_u220e "«term∎»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term∎")] pub c_l_term_u220e "«term∎»" = {
     let v8122_x_1 = c_l_tactic_u220e_closed_2();
     let v8123_x_1 = ctor(5, [v8122_x_1.clone()], 0).finish();
     let v8123_x_2 = nat(1024);
@@ -22841,7 +22881,7 @@ lean_obj::lean_const! { pub c_l_term_u220e "«term∎»" = {
     ctor(3, [v8123_x_3.clone(), v8123_x_2.clone(), v8123_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_term_u2218_00_closed_5 "«term_∘_»._closed_5" = { let x_1 = s("term"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_term_x21 "term!_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term!_")] pub c_l_term_x21 "term!_" = {
     let v8128_x_1 = c_l_term_xac_00_closed_4();
     let v8127_x_1 = c_l_stx_x21_00_closed_2();
     let v8128_x_2 = ctor(5, [v8127_x_1.clone()], 0).finish();
@@ -22853,7 +22893,7 @@ lean_obj::lean_const! { pub c_l_term_x21 "term!_" = {
     ctor(3, [v8129_x_3.clone(), v8129_x_2.clone(), v8129_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_term_x24_00_closed_3 "«term_$__»._closed_3" = { let x_1 = s("atomic"); f_l_lean_name_mkstr1(x_1.clone()) } }
-lean_obj::lean_const! { pub c_l_term_x2d "«term-_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term-_")] pub c_l_term_x2d "«term-_»" = {
     let v8135_x_1 = nat(75);
     let v8135_x_2 = c_l_term_u2218_00_closed_5();
     let v8136_x_1 = ctor(7, [v8135_x_2.clone(), v8135_x_1.clone()], 0).finish();
@@ -22866,7 +22906,7 @@ lean_obj::lean_const! { pub c_l_term_x2d "«term-_»" = {
     let v8137_x_3 = f_l_lean_name_mkstr1(v8132_x_1.clone());
     ctor(3, [v8137_x_3.clone(), v8137_x_2.clone(), v8137_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_x7b_x7d "«term{}»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term{}")] pub c_l_term_x7b_x7d "«term{}»" = {
     let v8147_x_1 = s("}");
     let v8148_x_1 = ctor(5, [v8147_x_1.clone()], 0).finish();
     let v8145_x_1 = s("{");
@@ -22879,7 +22919,7 @@ lean_obj::lean_const! { pub c_l_term_x7b_x7d "«term{}»" = {
     let v8149_x_3 = f_l_lean_name_mkstr1(v8143_x_1.clone());
     ctor(3, [v8149_x_3.clone(), v8149_x_2.clone(), v8149_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_x7e_x7e_x7e "«term~~~_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term~~~_")] pub c_l_term_x7e_x7e_x7e "«term~~~_»" = {
     let v8154_x_1 = nat(100);
     let v8154_x_2 = c_l_term_u2218_00_closed_5();
     let v8155_x_1 = ctor(7, [v8154_x_2.clone(), v8154_x_1.clone()], 0).finish();
@@ -22892,7 +22932,7 @@ lean_obj::lean_const! { pub c_l_term_x7e_x7e_x7e "«term~~~_»" = {
     let v8156_x_3 = f_l_lean_name_mkstr1(v8151_x_1.clone());
     ctor(3, [v8156_x_3.clone(), v8156_x_2.clone(), v8156_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_xac "«term¬_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term¬_")] pub c_l_term_xac "«term¬_»" = {
     let v8161_x_1 = c_l_term_xac_00_closed_4();
     let v8160_x_1 = s("¬");
     let v8161_x_2 = ctor(5, [v8160_x_1.clone()], 0).finish();
@@ -22904,7 +22944,7 @@ lean_obj::lean_const! { pub c_l_term_xac "«term¬_»" = {
     ctor(3, [v8162_x_3.clone(), v8162_x_2.clone(), v8162_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_term_xac_00_closed_4 "«term¬_»._closed_4" = { let x_1 = nat(40); let x_2 = c_l_term_u2218_00_closed_5(); ctor(7, [x_2.clone(), x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_term_xd7_1 "«term_×__1»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term_×__1")] pub c_l_term_xd7_1 "«term_×__1»" = {
     let v8168_x_1 = c_l_term_xd7_1_closed_5();
     let v8166_x_1 = s(" × ");
     let v8167_x_1 = ctor(5, [v8166_x_1.clone()], 0).finish();
@@ -22923,7 +22963,7 @@ lean_obj::lean_const! { c_l_term_xd7_1_closed_5 "«term_×__1»._closed_5" = {
     let x_2 = c_l_lean_unbracketedexplicitbinders_closed_17();
     ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_term_xd7_x27_1 "«term_×'__1»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("term_×'__1")] pub c_l_term_xd7_x27_1 "«term_×'__1»" = {
     let v8175_x_1 = c_l_term_xd7_1_closed_5();
     let v8173_x_1 = s(" ×' ");
     let v8174_x_1 = ctor(5, [v8173_x_1.clone()], 0).finish();
@@ -22937,7 +22977,7 @@ lean_obj::lean_const! { pub c_l_term_xd7_x27_1 "«term_×'__1»" = {
     let v8176_x_3 = f_l_lean_name_mkstr1(v8171_x_1.clone());
     ctor(3, [v8176_x_3.clone(), v8176_x_2.clone(), v8176_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_termdepifthenelse "termDepIfThenElse" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termDepIfThenElse")] pub c_l_termdepifthenelse "termDepIfThenElse" = {
     let v8197_x_1 = c_l_termdepifthenelse_closed_30();
     let v8193_x_1 = c_l_termdepifthenelse_closed_25();
     let v8189_x_1 = c_l_termdepifthenelse_closed_14();
@@ -22996,7 +23036,7 @@ lean_obj::lean_const! { c_l_termdepifthenelse_closed_30 "termDepIfThenElse._clos
 lean_obj::lean_const! { c_l_termdepifthenelse_closed_5 "termDepIfThenElse._closed_5" = { let x_1 = s("ppRealFill"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_termdepifthenelse_closed_7 "termDepIfThenElse._closed_7" = { let x_1 = s("ppIndent"); f_l_lean_name_mkstr1(x_1.clone()) } }
 lean_obj::lean_const! { c_l_termdepifthenelse_closed_9 "termDepIfThenElse._closed_9" = { let x_1 = s("if "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_termexists_x2c "«termExists_,_»" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termExists_,_")] pub c_l_termexists_x2c "«termExists_,_»" = {
     let v8209_x_1 = c_l_lean_unbracketedexplicitbinders_closed_18();
     let v8208_x_1 = c_l_lean_unifconstraintelem_closed_7();
     let v8207_x_1 = c_l_lean_explicitbinders();
@@ -23013,7 +23053,7 @@ lean_obj::lean_const! { pub c_l_termexists_x2c "«termExists_,_»" = {
     let v8210_x_3 = f_l_lean_name_mkstr1(v8204_x_1.clone());
     ctor(3, [v8210_x_3.clone(), v8210_x_2.clone(), v8210_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_termiflet "termIfLet" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termIfLet")] pub c_l_termiflet "termIfLet" = {
     let v8219_x_1 = c_l_termdepifthenelse_closed_30();
     let v8218_x_1 = c_l_termdepifthenelse_closed_25();
     let v8216_x_1 = c_l_termdepifthenelse_closed_14();
@@ -23055,7 +23095,7 @@ lean_obj::lean_const! { pub c_l_termiflet "termIfLet" = {
     ctor(3, [v8221_x_3.clone(), v8221_x_2.clone(), v8221_x_1.clone()], 0).finish()
 } }
 lean_obj::lean_const! { c_l_termiflet_closed_7 "termIfLet._closed_7" = { let x_1 = s(" := "); ctor(5, [x_1.clone()], 0).finish() } }
-lean_obj::lean_const! { pub c_l_termifthenelse "termIfThenElse" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termIfThenElse")] pub c_l_termifthenelse "termIfThenElse" = {
     let v8240_x_1 = c_l_termdepifthenelse_closed_30();
     let v8239_x_1 = c_l_termdepifthenelse_closed_25();
     let v8237_x_1 = c_l_termdepifthenelse_closed_14();
@@ -23086,7 +23126,7 @@ lean_obj::lean_const! { pub c_l_termifthenelse "termIfThenElse" = {
     let v8232_x_3 = f_l_lean_name_mkstr1(v8230_x_1.clone());
     ctor(3, [v8232_x_3.clone(), v8232_x_2.clone(), v8232_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_termmax_prec "termMax_prec" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termMax_prec")] pub c_l_termmax_prec "termMax_prec" = {
     let v8244_x_1 = s("max_prec");
     let v8245_x_1 = ctor(5, [v8244_x_1.clone()], 0).finish();
     let v8245_x_2 = nat(1024);
@@ -23094,7 +23134,7 @@ lean_obj::lean_const! { pub c_l_termmax_prec "termMax_prec" = {
     let v8245_x_3 = f_l_lean_name_mkstr1(v8242_x_1.clone());
     ctor(3, [v8245_x_3.clone(), v8245_x_2.clone(), v8245_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_termwithout_expected_type "termWithout_expected_type_" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("termWithout_expected_type_")] pub c_l_termwithout_expected_type "termWithout_expected_type_" = {
     let v8250_x_1 = c_l_termdepifthenelse_closed_14();
     let v8249_x_1 = s("without_expected_type ");
     let v8250_x_2 = ctor(5, [v8249_x_1.clone()], 0).finish();
@@ -23105,17 +23145,17 @@ lean_obj::lean_const! { pub c_l_termwithout_expected_type "termWithout_expected_
     let v8251_x_3 = f_l_lean_name_mkstr1(v8247_x_1.clone());
     ctor(3, [v8251_x_3.clone(), v8251_x_2.clone(), v8251_x_1.clone()], 0).finish()
 } }
-lean_obj::lean_const! { pub c_l_uint16_instord "UInt16.instOrd" = { obj(p_l_uint16_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_uint16_size "UInt16.size" = { nat(65536) } }
-lean_obj::lean_const! { pub c_l_uint32_instord "UInt32.instOrd" = { obj(p_l_uint32_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_uint32_size "UInt32.size" = { nat(4294967296) } }
-lean_obj::lean_const! { pub c_l_uint64_instord "UInt64.instOrd" = { obj(p_l_uint64_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_uint64_size "UInt64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
-lean_obj::lean_const! { pub c_l_uint8_instord "UInt8.instOrd" = { obj(p_l_uint8_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_uint8_size "UInt8.size" = { nat(256) } }
-lean_obj::lean_const! { pub c_l_unit_unit "Unit.unit" = { boxed(0) } }
-lean_obj::lean_const! { pub c_l_usize_instord "USize.instOrd" = { obj(p_l_usize_instord_lam_0_boxed_0()) } }
-lean_obj::lean_const! { pub c_l_usize_size "USize.size" = {
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.instOrd")] pub c_l_uint16_instord "UInt16.instOrd" = { obj(p_l_uint16_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt16.size")] pub c_l_uint16_size "UInt16.size" = { nat(65536) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.instOrd")] pub c_l_uint32_instord "UInt32.instOrd" = { obj(p_l_uint32_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt32.size")] pub c_l_uint32_size "UInt32.size" = { nat(4294967296) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.instOrd")] pub c_l_uint64_instord "UInt64.instOrd" = { obj(p_l_uint64_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt64.size")] pub c_l_uint64_size "UInt64.size" = { obj(lean_obj::Nat::from_limbs(&[0, 1])) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.instOrd")] pub c_l_uint8_instord "UInt8.instOrd" = { obj(p_l_uint8_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("UInt8.size")] pub c_l_uint8_size "UInt8.size" = { nat(256) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("Unit.unit")] pub c_l_unit_unit "Unit.unit" = { boxed(0) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("USize.instOrd")] pub c_l_usize_instord "USize.instOrd" = { obj(p_l_usize_instord_lam_0_boxed_0()) } }
+lean_obj::lean_const! { #[lean_obj::lean_export("USize.size")] pub c_l_usize_size "USize.size" = {
     let v8052_x_1 = boxed(0);
     let v8258_x_1 = f_lean_system_platform_nbits(v8052_x_1.clone());
     let v8258_x_2 = nat(2);

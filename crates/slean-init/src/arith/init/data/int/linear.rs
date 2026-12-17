@@ -45,6 +45,7 @@ fn split(p: &Poly) -> (Vec<Mono>, Int) {
 }
 
 /// `Poly.addConst p k`: `k` added to the constant at the end of `p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.addConst", boxed)]
 pub fn add_const(p: Poly, k: &Int) -> Poly {
     let (ms, c) = split(&p);
     // `.num k' => .num (k + k')`.
@@ -54,6 +55,7 @@ pub fn add_const(p: Poly, k: &Int) -> Poly {
 /// `Poly.insert k v p`: the monomial `k * x_v` merged into `p` in place: before the first
 /// monomial with a smaller variable, or added to the coefficient of `x_v` (the monomial dropped
 /// when the sum is 0).
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.insert")]
 pub fn insert(k: Int, v: Nat, p: Poly) -> Poly {
     let mut front = Vec::new();
     let mut p = p;
@@ -93,6 +95,7 @@ pub fn insert(k: Int, v: Nat, p: Poly) -> Poly {
 
 /// `Poly.norm p`: the monomials inserted from the last to the first into the constant
 /// (`.add k v p => (norm p).insert k v`).
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.norm")]
 pub fn poly_norm(p: Poly) -> Poly {
     let (ms, c) = split(&p);
     ms.into_iter()
@@ -180,6 +183,7 @@ fn combine_prime(fuel: u64, p1: Poly, p2: Poly) -> Poly {
 const HUGE_FUEL: u64 = 100_000_000;
 
 /// `Poly.combine p₁ p₂`: `combine' hugeFuel p₁ p₂`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.combine")]
 pub fn combine(p1: Poly, p2: Poly) -> Poly {
     combine_prime(HUGE_FUEL, p1, p2)
 }
@@ -222,21 +226,25 @@ fn to_poly_prime(e: &Expr) -> Poly {
 }
 
 /// `Expr.norm e`: `e.toPoly'.norm`.
+#[lean_obj::lean_export("Int.Internal.Linear.Expr.norm", boxed)]
 pub fn expr_norm(e: &Expr) -> Poly {
     poly_norm(to_poly_prime(e))
 }
 
 /// `cdiv a b`: `-((-a) / b)`, the ceiling of `a / b` (`/` Euclidean).
+#[lean_obj::lean_export("Int.Internal.Linear.cdiv", boxed)]
 pub fn cdiv(a: &Int, b: &Int) -> Int {
     a.neg().ediv(b).neg()
 }
 
 /// `Poly.getConst p`: the constant at the end of `p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.getConst", boxed)]
 pub fn get_const(p: &Poly) -> Int {
     split(p).1
 }
 
 /// `Poly.div k p`: every coefficient divided by `k`, the constant by [`cdiv`].
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.div", boxed)]
 pub fn div(k: &Int, p: Poly) -> Poly {
     let (ms, c) = split(&p);
     let ms = ms
@@ -263,6 +271,7 @@ fn mul_prime(p: &Poly, k: &Int) -> Poly {
 }
 
 /// `Poly.mul p k`: `.num 0` if `k = 0`, else `p.mul' k`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.mul", boxed)]
 pub fn mul(p: Poly, k: &Int) -> Poly {
     if is_zero(k) {
         Poly::num(int(0))
@@ -281,26 +290,31 @@ fn constant(p: &Poly) -> Option<&Int> {
 }
 
 /// `Poly.isUnsatEq p`: `.num k => k != 0`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isUnsatEq", boxed)]
 pub fn is_unsat_eq(p: &Poly) -> bool {
     constant(p).is_some_and(|k| !is_zero(k))
 }
 
 /// `Poly.isValidEq p`: `.num k => k == 0`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isValidEq", boxed)]
 pub fn is_valid_eq(p: &Poly) -> bool {
     constant(p).is_some_and(is_zero)
 }
 
 /// `Poly.isUnsatLe p`: `.num k => k > 0`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isUnsatLe", boxed)]
 pub fn is_unsat_le(p: &Poly) -> bool {
     constant(p).is_some_and(|k| sign(k) == Ordering::Greater)
 }
 
 /// `Poly.isValidLe p`: `.num k => k ≤ 0`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isValidLe", boxed)]
 pub fn is_valid_le(p: &Poly) -> bool {
     constant(p).is_some_and(|k| sign(k) != Ordering::Greater)
 }
 
 /// `Poly.isUnsatDiseq p`: `.num 0 => true`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isUnsatDiseq", boxed)]
 pub fn is_unsat_diseq(p: &Poly) -> bool {
     constant(p).is_some_and(is_zero)
 }
@@ -312,16 +326,19 @@ fn gcd(a: &Int, b: &Int) -> Int {
 
 /// `Poly.gcdCoeffs p k`: the gcd of `k` and every coefficient (`.add k' _ p, k => gcdCoeffs p (gcd
 /// k' k)`).
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.gcdCoeffs", boxed)]
 pub fn gcd_coeffs(p: &Poly, k: Int) -> Int {
     split(p).0.iter().fold(k, |acc, m| gcd(&m.k, &acc))
 }
 
 /// `Poly.isUnsatDvd k p`: `p.getConst % p.gcdCoeffs k != 0` (`%` Euclidean).
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isUnsatDvd", boxed)]
 pub fn is_unsat_dvd(k: Int, p: &Poly) -> bool {
     !is_zero(&get_const(p).emod(&gcd_coeffs(p, k)))
 }
 
 /// `Poly.leadCoeff p`: `.add a _ _ => a`, else `1`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.leadCoeff", boxed)]
 pub fn lead_coeff(p: &Poly) -> Int {
     match p.view() {
         PolyView::Add { k, .. } => k.clone(),
@@ -331,6 +348,7 @@ pub fn lead_coeff(p: &Poly) -> Int {
 }
 
 /// `Poly.coeff p x`: the coefficient of the first monomial of `x`, `0` if none.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.coeff", boxed)]
 pub fn coeff(p: &Poly, x: &Nat) -> Int {
     let mut p = p;
     loop {
@@ -348,6 +366,7 @@ pub fn coeff(p: &Poly, x: &Nat) -> Int {
 }
 
 /// `Poly.tail p`: `.add _ _ p => p`, else `p`.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.tail", boxed)]
 pub fn tail(p: &Poly) -> Poly {
     match p.view() {
         PolyView::Add { p: rest, .. } => rest.clone(),

@@ -49,21 +49,25 @@ fn of_scientific<T: std::str::FromStr>(
 }
 
 /// `Float.ofScientific m s e`: the double nearest to `m * 10^(if s then -e else e)`.
+#[lean_obj::lean_export("Float.ofScientific", boxed)]
 pub fn float_of_scientific(m: Nat, s: bool, e: Nat) -> f64 {
     of_scientific(&m, s, &e, 11, f64::INFINITY, 0.0)
 }
 
 /// `Float32.ofScientific m s e`: the single nearest to `m * 10^(if s then -e else e)`.
+#[lean_obj::lean_export("Float32.ofScientific", boxed)]
 pub fn float32_of_scientific(m: Nat, s: bool, e: Nat) -> f32 {
     of_scientific(&m, s, &e, 8, f32::INFINITY, 0.0)
 }
 
 /// `Float.ofNat n` (`lean_float_of_nat`): `OfScientific.ofScientific n false 0`.
+#[lean_obj::lean_export("Float.ofNat", symbol = "lean_float_of_nat", boxed)]
 pub fn float_of_nat(n: Nat) -> f64 {
     float_of_scientific(n, false, Nat::small(0))
 }
 
 /// `Float32.ofNat n` (`lean_float32_of_nat`): `OfScientific.ofScientific n false 0`.
+#[lean_obj::lean_export("Float32.ofNat", symbol = "lean_float32_of_nat", boxed)]
 pub fn float32_of_nat(n: Nat) -> f32 {
     float32_of_scientific(n, false, Nat::small(0))
 }

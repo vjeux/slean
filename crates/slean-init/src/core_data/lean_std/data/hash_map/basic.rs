@@ -290,6 +290,7 @@ fn map(r: R) -> HashMap<Obj, Obj> {
 // ----- Std.HashMap -----
 
 /// `Std.HashMap.emptyWithCapacity capacity`.
+#[lean_obj::lean_export("Std.HashMap.emptyWithCapacity", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn hash_map_empty_with_capacity(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -299,6 +300,7 @@ pub fn hash_map_empty_with_capacity(
 }
 
 /// `Std.HashMap.insert m a b`.
+#[lean_obj::lean_export("Std.HashMap.insert", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn hash_map_insert(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -314,6 +316,7 @@ pub fn hash_map_insert(
 }
 
 /// `Std.HashMap.get? m a`.
+#[lean_obj::lean_export("Std.HashMap.get?", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn hash_map_get_q(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -328,6 +331,7 @@ pub fn hash_map_get_q(
 }
 
 /// `Std.HashMap.get! m a`: the value, else the panic of `AssocList.get!` and the default.
+#[lean_obj::lean_export("Std.HashMap.get!", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5 borrowed, x6), red_arg_boxed)]
 pub fn hash_map_get_bang(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -353,16 +357,19 @@ pub fn hash_map_get_bang(
 }
 
 /// `Std.HashMap.size m`.
+#[lean_obj::lean_export("Std.HashMap.size", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn hash_map_size(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &HashMap<Obj, Obj>) -> Nat {
     raw_ref(m).size().clone()
 }
 
 /// `Std.HashMap.isEmpty m`.
+#[lean_obj::lean_export("Std.HashMap.isEmpty", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]
 pub fn hash_map_is_empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: &HashMap<Obj, Obj>) -> bool {
     raw_ref(m).size().is_zero()
 }
 
 /// `Std.HashMap.toList m`: the entries in `fold`'s order.
+#[lean_obj::lean_export("Std.HashMap.toList", erased = [0, 1], boxed, red_arg(x4))]
 pub fn hash_map_to_list(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -377,6 +384,7 @@ pub fn hash_map_to_list(
 }
 
 /// `Std.HashMap.keys m`.
+#[lean_obj::lean_export("Std.HashMap.keys", erased = [0, 1], boxed, red_arg(x4))]
 pub fn hash_map_keys(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: HashMap<Obj, Obj>) -> List<Obj> {
     List::from_vec(
         fold_entries(raw_ref(&m))
@@ -387,6 +395,7 @@ pub fn hash_map_keys(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: HashMap<Obj, Obj
 }
 
 /// `Std.HashMap.toArray m`.
+#[lean_obj::lean_export("Std.HashMap.toArray", erased = [0, 1], boxed, red_arg(x4))]
 pub fn hash_map_to_array(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -401,6 +410,7 @@ pub fn hash_map_to_array(
 }
 
 /// `Std.HashMap.filter f m`: the entries `f k v` keeps.
+#[lean_obj::lean_export("Std.HashMap.filter", erased = [0, 1], boxed, red_arg(x4, x5))]
 pub fn hash_map_filter(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -414,6 +424,7 @@ pub fn hash_map_filter(
 }
 
 /// `Std.HashMap.ofList l`: the pairs of `l` inserted in order into an empty map.
+#[lean_obj::lean_export("Std.HashMap.ofList", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn hash_map_of_list(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -431,6 +442,7 @@ pub fn hash_map_of_list(
 }
 
 /// `Array.groupByKey key xs`: the elements of `xs` grouped by `key`, in order (`alter`).
+#[lean_obj::lean_export("Array.groupByKey", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn array_group_by_key(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,
@@ -479,6 +491,7 @@ fn for_m_from(inst: Obj, f: Obj, entries: Obj, i: usize) -> Obj {
 
 /// `Std.HashMap.forM f m`: `f k v` for each entry in `fold`'s order, through the instance's
 /// `bind`.
+#[lean_obj::lean_export("Std.HashMap.forM", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn hash_map_for_m(
     _beq: &BEq<Obj>,
     _hash: &Hashable<Obj>,
@@ -494,6 +507,7 @@ pub fn hash_map_for_m(
 }
 
 /// `Std.HashMap.toArray`'s step (`_redArg._lam_0 acc k v`, untyped): `acc.push (k, v)`.
+#[lean_obj::lean_export("Std.HashMap.toArray._redArg._lam_0")]
 pub fn hash_map_to_array_lam_0(acc: Obj, k: Obj, v: Obj) -> Obj {
     LArray::<Obj>::from_obj(acc)
         .push(Prod::<Obj, Obj>::new(k, v).into_obj())
@@ -502,6 +516,7 @@ pub fn hash_map_to_array_lam_0(acc: Obj, k: Obj, v: Obj) -> Obj {
 
 /// `Std.HashMap.toArray`'s bucket fold (`_redArg._lam_1 inst f init bucket`, untyped):
 /// `AssocList.foldlM`.
+#[lean_obj::lean_export("Std.HashMap.toArray._redArg._lam_1")]
 pub fn hash_map_to_array_lam_1(inst: Obj, f: Obj, init: Obj, bucket: Obj) -> Obj {
     crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m(
         lean_types::init::prelude::Monad::from_obj(inst),

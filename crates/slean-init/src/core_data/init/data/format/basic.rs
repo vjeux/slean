@@ -17,16 +17,19 @@ fn text(s: &str) -> Format {
 }
 
 /// `Std.Format.defWidth`.
+#[lean_obj::lean_export("Std.Format.defWidth")]
 pub fn def_width() -> Nat {
     Nat::small(120)
 }
 
 /// `Std.Format.fill f`: a group that breaks only the lines that do not fit.
+#[lean_obj::lean_export("Std.Format.fill")]
 pub fn fill(f: Format) -> Format {
     Format::group(f, FlattenBehavior::Fill)
 }
 
 /// `Std.Format.bracket l f r`: `l ++ f ++ r` nested by `l`'s length, in a group.
+#[lean_obj::lean_export("Std.Format.bracket")]
 pub fn bracket(l: LString, f: Format, r: LString) -> Format {
     let n = l.utf8_len();
     let body = Format::append(Format::append(Format::text(l), f), Format::text(r));
@@ -37,16 +40,19 @@ pub fn bracket(l: LString, f: Format, r: LString) -> Format {
 }
 
 /// `Std.Format.paren f`.
+#[lean_obj::lean_export("Std.Format.paren")]
 pub fn paren(f: Format) -> Format {
     bracket(LString::new("("), f, LString::new(")"))
 }
 
 /// `Std.Format.sbracket f`.
+#[lean_obj::lean_export("Std.Format.sbracket")]
 pub fn sbracket(f: Format) -> Format {
     bracket(LString::new("["), f, LString::new("]"))
 }
 
 /// `Std.Format.bracketFill l f r`: `bracket` as a fill group.
+#[lean_obj::lean_export("Std.Format.bracketFill")]
 pub fn bracket_fill(l: LString, f: Format, r: LString) -> Format {
     let n = l.utf8_len();
     let body = Format::append(Format::append(Format::text(l), f), Format::text(r));
@@ -54,16 +60,19 @@ pub fn bracket_fill(l: LString, f: Format, r: LString) -> Format {
 }
 
 /// `Std.Format.nestD f`: nested by the default indentation, 2.
+#[lean_obj::lean_export("Std.Format.nestD")]
 pub fn nest_d(f: Format) -> Format {
     Format::nest(Int::from_i64(2), f)
 }
 
 /// `Std.Format.indentD f`: `nestD (line ++ f)`.
+#[lean_obj::lean_export("Std.Format.indentD")]
 pub fn indent_d(f: Format) -> Format {
     nest_d(Format::append(Format::line(), f))
 }
 
 /// `Std.Format.join xs`: `xs.foldl (· ++ ·) ""`.
+#[lean_obj::lean_export("Std.Format.join")]
 pub fn join(xs: List<Format>) -> Format {
     xs.iter().fold(Format::text(EMPTY.get().clone()), |acc, x| {
         Format::append(acc, x.clone())
@@ -76,6 +85,7 @@ fn format_with(inst: &ToFormat<lean_obj::Obj>, a: &lean_obj::Obj) -> Format {
 }
 
 /// `Std.Format.prefixJoin pre xs`: `pre` before each element.
+#[lean_obj::lean_export("Std.Format.prefixJoin", erased = [0], red_arg(x1, x2, x3))]
 pub fn prefix_join(inst: ToFormat<lean_obj::Obj>, pre: Format, xs: List<lean_obj::Obj>) -> Format {
     let mut it = xs.iter();
     let Some(a) = it.next() else {
@@ -437,6 +447,7 @@ fn push_group_fla(flb: FlattenBehavior, items: &[Item], gs: &[Group], w: u64, k:
 
 /// `Std.Format.pretty f width indent column`: `f` rendered on lines of `width` columns,
 /// starting at `column`, each new line indented by `indent`.
+#[lean_obj::lean_export("Std.Format.pretty", boxed)]
 pub fn pretty(f: Format, width: &Nat, indent: Nat, column: Nat) -> LString {
     let w = width.to_u64().unwrap_or(u64::MAX);
     let mut st = State {
@@ -459,16 +470,19 @@ pub fn pretty(f: Format, width: &Nat, indent: Nat, column: Nat) -> LString {
 // ----- Compiled lambdas of Init.Data.Format.Basic's instances (untyped) -----
 
 /// `Format.instAppend`'s `append a b` (`_lam_0`).
+#[lean_obj::lean_export("Std.Format.instAppend._lam_0")]
 pub fn format_inst_append_lam(a: lean_obj::Obj, b: lean_obj::Obj) -> lean_obj::Obj {
     Format::append(Format::from_obj(a), Format::from_obj(b)).into_obj()
 }
 
 /// `Format.instCoeString`'s `coe s` (`_lam_0`): `Format.text s`.
+#[lean_obj::lean_export("Std.Format.instCoeString._lam_0")]
 pub fn format_inst_coe_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
     Format::text(LString::from_obj(s)).into_obj()
 }
 
 /// `instToFormatString`'s `format s` (`_lam_0`): `Format.text s`.
+#[lean_obj::lean_export("Std.instToFormatString._lam_0")]
 pub fn inst_to_format_string_lam(s: lean_obj::Obj) -> lean_obj::Obj {
     Format::text(LString::from_obj(s)).into_obj()
 }
@@ -597,6 +611,7 @@ fn space_upto_line_list(gs: &Obj, col: u64, w: u64) -> SpaceResult {
 }
 
 /// `spaceUptoLine' gs col w` (private).
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.spaceUptoLine'")]
 pub fn space_upto_line_prime(gs: List<WorkGroup>, col: Nat, w: Nat) -> SpaceResultObj {
     let col = col.to_u64().unwrap_or(u64::MAX);
     let w = w.to_u64().unwrap_or(u64::MAX);
@@ -605,6 +620,7 @@ pub fn space_upto_line_prime(gs: List<WorkGroup>, col: Nat, w: Nat) -> SpaceResu
 
 /// `Std.Format.prettyM f w indent` (`_redArg`): `be w` over one group, not flattened, holding `f`
 /// at indentation `indent`.
+#[lean_obj::lean_export("Std.Format.prettyM", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn pretty_m(
     f: Format,
     w: Nat,
@@ -624,11 +640,13 @@ pub fn pretty_m(
 }
 
 /// `be w gs` (private): renders the head item of the head group, its effects bound to the rest.
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn be_m(w: Nat, inst: Monad<Obj>, mpf: MonadPrettyFormat<Obj>, gs: List<WorkGroup>) -> Obj {
     be_obj(w.into_obj(), inst.into_obj(), mpf.into_obj(), gs.into_obj())
 }
 
 /// `pushGroup flb items gs w` (private).
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.pushGroup", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x1 = u8))]
 pub fn push_group_m(
     flb: FlattenBehavior,
     items: List<WorkItem>,
@@ -661,6 +679,10 @@ fn push_group_obj(flb: u8, items: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj) -> 
 /// `pushGroup`'s `_lam_0 flb items w gs pure k`: `pure ({ fla := .allow fits, flb, items } :: gs)`,
 /// `fits` when the group, flattened if `allOrNone`, and the rest up to the next line fit in
 /// `w - k`, with no hard line break inside.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.pushGroup._redArg._lam_0",
+    boxed
+)]
 pub fn push_group_m_lam_0(flb: u8, items: Obj, w: &Obj, gs: Obj, pure: Obj, k: Obj) -> Obj {
     let col = nat(&k).to_u64().unwrap_or(u64::MAX);
     let wk = nat(w).sub(nat(&k)).to_u64().unwrap_or(u64::MAX);
@@ -843,32 +865,47 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
 }
 
 /// `be`'s `_lam_0 fla flb gs is'`: `{ fla, flb, items := is' } :: gs`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_0",
+    boxed
+)]
 pub fn be_lam_0(fla: Obj, flb: u8, gs: Obj, is: Obj) -> Obj {
     cons(work_group(fla, is, flb), gs)
 }
 
 /// `be`'s `_lam_1 gs' is w _`: `be w (gs' is)`.
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_1")]
 pub fn be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj, _unit: Obj) -> Obj {
     be_obj(w, inst, mpf, dict::app1(&gs_with, is))
 }
 
 /// `be`'s `_lam_2 indent pushNewline bind k _`: `pushNewline indent.toNat >>= k`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_2",
+    boxed
+)]
 pub fn be_lam_2(indent: &Obj, push_newline: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
     let x = dict::app1(&push_newline, int_of(indent).to_nat().into_obj());
     dict::app_bind(&bind, x, k)
 }
 
 /// `be`'s `_lam_3 f a bind k _`: `f a >>= k`.
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_3")]
 pub fn be_lam_3(f: Obj, a: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
     dict::app_bind(&bind, dict::app1(&f, a), k)
 }
 
 /// `be`'s `_lam_4 w gs _`: `be w gs`.
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_4")]
 pub fn be_lam_4(w: Obj, inst: Obj, mpf: Obj, gs: Obj, _unit: Obj) -> Obj {
     be_obj(w, inst, mpf, gs)
 }
 
 /// `be`'s `_lam_5 flb is gs w bind _`: `pushGroup flb is gs w >>= be w`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_5",
+    boxed
+)]
 pub fn be_lam_5(
     flb: u8,
     is: Obj,
@@ -886,6 +923,10 @@ pub fn be_lam_5(
 /// `be`'s `_lam_6 breakHere w … gs'`: after a `fill` line's trial group, a space and the rest
 /// when the group still fits, else `breakHere`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_6",
+    boxed
+)]
 pub fn be_lam_6(
     break_here: &Obj,
     w: Obj,
@@ -912,6 +953,10 @@ pub fn be_lam_6(
 
 /// `be`'s `_lam_7 indent bind k₁ k₂ col`: at column `col`, spaces up to `indent` then `k₂`, or a
 /// new line then `k₁`.
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_7",
+    boxed
+)]
 pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -> Obj {
     let col = Int::of_nat(nat(&col));
     let indent = int_of(indent);
@@ -927,6 +972,7 @@ pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -
 }
 
 /// `be`'s `_lam_8 tags bind k _`: `endTags tags >>= k`.
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_8")]
 pub fn be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
     let x = dict::app1(&dict::proj(&mpf, END_TAGS), tags);
     dict::app_bind(&bind, x, k)
@@ -935,6 +981,10 @@ pub fn be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
 /// `be`'s `_lam_9 s p stop … _`: after a text's hard line break, its rest as the next item, the
 /// group re-measured unless it is `disallow`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_9",
+    boxed
+)]
 pub fn be_lam_9(
     s: &Obj,
     p: &Obj,
@@ -968,6 +1018,10 @@ pub fn be_lam_9(
 
 /// `be`'s `_lam_12 tags f indent is gs' w _`: after `startTag`, `f` with one more active tag.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_12",
+    boxed
+)]
 pub fn be_lam_12(
     tags: &Obj,
     f: Obj,
@@ -985,6 +1039,7 @@ pub fn be_lam_12(
 }
 
 /// `Std.Format.joinSep xs sep`: the elements' formats, `sep` between them (`nil` for none).
+#[lean_obj::lean_export("Std.Format.joinSep", erased = [0], red_arg(x1, x2, x3))]
 pub fn join_sep(inst: ToFormat<lean_obj::Obj>, xs: List<lean_obj::Obj>, sep: Format) -> Format {
     let mut it = xs.iter();
     let Some(first) = it.next() else {
@@ -996,6 +1051,7 @@ pub fn join_sep(inst: ToFormat<lean_obj::Obj>, xs: List<lean_obj::Obj>, sep: For
 }
 
 /// `Std.instToFormatFormat`'s `format f` (`_lam_0`): `f`.
+#[lean_obj::lean_export("Std.instToFormatFormat._lam_0", boxed)]
 pub fn inst_to_format_format_lam(f: &lean_obj::Obj) -> lean_obj::Obj {
     f.clone()
 }

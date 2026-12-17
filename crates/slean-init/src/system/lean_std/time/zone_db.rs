@@ -721,6 +721,7 @@ fn zones_paths(db: &Obj) -> Vec<String> {
 
 /// `Std.Time.Database.TZdb.getLocalZoneRules db` (IO): `TZ` and `TZDIR` read again, as in
 /// `Database.defaultGetLocalZoneRules`, over `db`'s zoneinfo directories.
+#[lean_obj::lean_export("Std.Time.Database.TZdb.getLocalZoneRules", io, boxed)]
 pub fn tzdb_get_local_zone_rules(
     db: lean_types::lean_std::time::zoned::database::t_zdb::TZdb,
 ) -> IoResult<ZoneRules> {
@@ -730,6 +731,7 @@ pub fn tzdb_get_local_zone_rules(
 
 /// `Std.Time.Database.TZdb.getZoneRules db id` (IO): the rules of `id` in the first zoneinfo
 /// directory that has it (`readRulesFromDisk`).
+#[lean_obj::lean_export("Std.Time.Database.TZdb.getZoneRules", io, boxed)]
 pub fn tzdb_get_zone_rules(
     db: lean_types::lean_std::time::zoned::database::t_zdb::TZdb,
     id: LString,
@@ -1082,6 +1084,7 @@ mod tests {
 /// `instance : Std.Time.Database WindowsDb`'s `getZoneRules _ id := Windows.getZoneRules id`
 /// (Zoned/Database/Windows.lean; `WindowsDb.inst._lam_0`). A `WindowsDb` has no fields, so it
 /// is the scalar argument; the identifier is the other.
+#[lean_obj::lean_export("Std.Time.Database.WindowsDb.inst._lam_0", world, boxed)]
 pub fn windows_db_inst_lam_0(a: Obj, b: &Obj) -> Obj {
     let id = if a.is_scalar() { b.clone() } else { a };
     lean_obj::closure::est_out(
@@ -1093,6 +1096,7 @@ pub fn windows_db_inst_lam_0(a: Obj, b: &Obj) -> Obj {
 
 /// `instance : Std.Time.Database WindowsDb`'s `getLocalZoneRules _ := Windows.getZoneRules =<<
 /// Windows.getLocalTimeZoneIdentifierAt (-2147483648)` (`WindowsDb.inst._lam_1`).
+#[lean_obj::lean_export("Std.Time.Database.WindowsDb.inst._lam_1", world, boxed)]
 pub fn windows_db_inst_lam_1(_db: Obj) -> Obj {
     let r = windows_local_id_at((-2_147_483_648i64) as u64).and_then(|id| windows_zone_rules(&id));
     lean_obj::closure::est_out(

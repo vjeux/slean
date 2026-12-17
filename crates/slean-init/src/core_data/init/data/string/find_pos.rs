@@ -22,12 +22,14 @@ fn pos_le(b: &[u8], i: usize) -> usize {
 }
 
 /// `String.Slice.posLE s offset`: the largest valid position at most `offset`.
+#[lean_obj::lean_export("String.Slice.posLE", boxed)]
 pub fn slice_pos_le(s: &Slice, offset: lean_types::init::prelude::PosRaw) -> SlicePos {
     let i = offset.as_obj().unbox().unwrap_or(usize::MAX);
     SlicePos::from_obj(Nat::small(pos_le(bytes(s), i)).into_obj())
 }
 
 /// `String.Slice.Pos.prevn p n`: `prev` `n` times, stopping at the start.
+#[lean_obj::lean_export("String.Slice.Pos.prevn", boxed)]
 pub fn slice_pos_prevn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
     let b = bytes(s);
     let mut i = p.as_obj().unbox().unwrap_or(usize::MAX).min(b.len());

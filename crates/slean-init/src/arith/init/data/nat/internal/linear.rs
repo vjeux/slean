@@ -64,11 +64,13 @@ fn to_poly_go(coeff: &Nat, e: &Expr, r: Poly) -> Poly {
 }
 
 /// `Expr.toPoly e`: `go 1 e []`.
+#[lean_obj::lean_export("Nat.Internal.Linear.Expr.toPoly", boxed)]
 pub fn expr_to_poly(e: &Expr) -> Poly {
     to_poly_go(&nat(1), e, List::nil())
 }
 
 /// `Expr.inc e`: `.add e (.num 1)`.
+#[lean_obj::lean_export("Nat.Internal.Linear.Expr.inc")]
 pub fn inc(e: Expr) -> Expr {
     Expr::add(e, Expr::num(nat(1)))
 }
@@ -99,6 +101,7 @@ fn insert(k: Nat, v: Nat, p: &Poly) -> Poly {
 }
 
 /// `Poly.norm p`: `go p []`, inserting the monomials from the first to the last.
+#[lean_obj::lean_export("Nat.Internal.Linear.Poly.norm")]
 pub fn poly_norm(p: Poly) -> Poly {
     pairs(&p)
         .into_iter()
@@ -188,11 +191,13 @@ fn is_non_zero(p: &Poly) -> bool {
 }
 
 /// `ExprCnstr.toPoly c`: `{ c with lhs := c.lhs.toPoly, rhs := c.rhs.toPoly }`.
+#[lean_obj::lean_export("Nat.Internal.Linear.ExprCnstr.toPoly")]
 pub fn expr_cnstr_to_poly(c: ExprCnstr) -> PolyCnstr {
     PolyCnstr::mk(c.eq(), expr_to_poly(c.lhs()), expr_to_poly(c.rhs()))
 }
 
 /// `PolyCnstr.norm c`: both sides normalized, then cancelled.
+#[lean_obj::lean_export("Nat.Internal.Linear.PolyCnstr.norm")]
 pub fn poly_cnstr_norm(c: PolyCnstr) -> PolyCnstr {
     let (lhs, rhs) = cancel(poly_norm(c.lhs().clone()), poly_norm(c.rhs().clone()));
     PolyCnstr::mk(c.eq(), lhs, rhs)
@@ -200,6 +205,7 @@ pub fn poly_cnstr_norm(c: PolyCnstr) -> PolyCnstr {
 
 /// `PolyCnstr.isUnsat c`: for `=`, one side zero and the other nonzero; for `≤`, the left side
 /// nonzero and the right side zero.
+#[lean_obj::lean_export("Nat.Internal.Linear.PolyCnstr.isUnsat", boxed)]
 pub fn is_unsat(c: &PolyCnstr) -> bool {
     if c.eq() {
         (is_zero(c.lhs()) && is_non_zero(c.rhs())) || (is_non_zero(c.lhs()) && is_zero(c.rhs()))
@@ -209,6 +215,7 @@ pub fn is_unsat(c: &PolyCnstr) -> bool {
 }
 
 /// `PolyCnstr.isValid c`: for `=`, both sides zero; for `≤`, the left side zero.
+#[lean_obj::lean_export("Nat.Internal.Linear.PolyCnstr.isValid", boxed)]
 pub fn is_valid(c: &PolyCnstr) -> bool {
     if c.eq() {
         is_zero(c.lhs()) && is_zero(c.rhs())
@@ -229,6 +236,7 @@ fn monomial_to_expr(k: &Nat, v: &Nat) -> Expr {
 }
 
 /// `Poly.toExpr p`: `.num 0` for `[]`, else the monomials summed from the left.
+#[lean_obj::lean_export("Nat.Internal.Linear.Poly.toExpr")]
 pub fn poly_to_expr(p: List<Prod<Nat, Nat>>) -> Expr {
     let mut it = p.iter();
     let Some(first) = it.next() else {
@@ -240,6 +248,7 @@ pub fn poly_to_expr(p: List<Prod<Nat, Nat>>) -> Expr {
 }
 
 /// `PolyCnstr.toExpr c`: `{ c with lhs := c.lhs.toExpr, rhs := c.rhs.toExpr }`.
+#[lean_obj::lean_export("Nat.Internal.Linear.PolyCnstr.toExpr")]
 pub fn poly_cnstr_to_expr(c: PolyCnstr) -> ExprCnstr {
     ExprCnstr::mk(
         c.eq(),
