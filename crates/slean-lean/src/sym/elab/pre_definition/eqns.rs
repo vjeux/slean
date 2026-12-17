@@ -1546,3 +1546,12 @@ pub mod derived_entries {
         hash_pap().into_obj()
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9")] pub c_private_lean_elab_predefinition_eqns_0_lean_elab_eqns_instimpl_lean_elab_predefinition_eqns_1132255812_hygctx_hyg_9 "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.1132255812._hygCtx._hyg.9" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes")] pub c_private_lean_elab_predefinition_eqns_0_lean_elab_eqns_insttypenameeqntypes "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59")] pub c_private_lean_elab_predefinition_eqns_0_lean_elab_eqns_instimpl_lean_elab_predefinition_eqns_2651471495_hygctx_hyg_59 "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instImpl._@.Lean.Elab.PreDefinition.Eqns.2651471495._hygCtx._hyg.59" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey")] pub c_private_lean_elab_predefinition_eqns_0_lean_elab_eqns_insttypenameeqntypeskey "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey")) } }
+}

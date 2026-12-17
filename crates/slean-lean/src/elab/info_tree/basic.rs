@@ -672,4 +672,5 @@ pub mod lean_consts {
         let v345_x_3 = s("Lean");
         f_l_lean_name_mkstr3(v345_x_3.clone(), v345_x_2.clone(), v345_x_1.clone())
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7")] pub c_lean_elab_instimpl_lean_elab_infotree_basic_357578575_hygctx_hyg_7 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.LinterInfoGroup")) } }
 }

@@ -7,39 +7,3 @@ use super::*;
 use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-lean_types::lean_items! {
-/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instImpl._@.Lean.Meta.FunInfo.117766202._hygCtx._hyg.65`: `deriving TypeName`'s name of `_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.FunInfo.0.Lean.Meta.instImpl._@.Lean.Meta.FunInfo.117766202._hygCtx._hyg.65"
-)]
-pub fn _private_lean_meta_fun_info_0_lean_meta_inst_impl_lean_meta_fun_info_117766202_hyg_ctx_hyg_65() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new(
-        "FunInfo")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")),
-        lean_obj::LString::new("FunInfoEnvCacheKey"))
-}
-/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instTypeNameFunInfoEnvCacheKey`: `deriving TypeName`'s name of `_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey`.
-#[lean_obj::lean_export("_private.Lean.Meta.FunInfo.0.Lean.Meta.instTypeNameFunInfoEnvCacheKey")]
-pub fn _private_lean_meta_fun_info_0_lean_meta_inst_type_name_fun_info_env_cache_key() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new(
-        "FunInfo")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")),
-        lean_obj::LString::new("FunInfoEnvCacheKey"))
-}
-}

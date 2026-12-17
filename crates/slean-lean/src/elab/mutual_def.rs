@@ -4561,4 +4561,5 @@ pub mod lean_consts {
         let v562_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v562_x_4.clone(), v562_x_3.clone(), v562_x_2.clone(), v562_x_1.clone())
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7")] pub c_lean_elab_term_instimpl_lean_elab_mutualdef_1607188609_hygctx_hyg_7 "Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Term.AsyncBodyInfo")) } }
 }

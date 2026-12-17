@@ -576,3 +576,9 @@ static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude:
 pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
     TYPE_NAME_INLAY_HINT_STATE.get().clone()
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_inlayhints_3310298766_hygctx_hyg_16 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.InlayHintState")) } }
+}

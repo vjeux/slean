@@ -3117,4 +3117,5 @@ pub mod lean_consts {
         let v1665_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v1665_x_4.clone(), v1665_x_3.clone(), v1665_x_2.clone(), v1665_x_1.clone())
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_3439114125_hygctx_hyg_9 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.MemorizedInteractiveDiagnostics")) } }
 }

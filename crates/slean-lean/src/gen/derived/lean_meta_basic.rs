@@ -18,56 +18,6 @@ pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
 pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
     lean_meta_inst_inhabited_can_unfold_predicate_config_default()
 }
-/// `_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12"
-)]
-pub fn _private_lean_meta_basic_0_lean_meta_inst_impl_lean_meta_basic_819381015_hyg_ctx_hyg_12() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new("Basic")),
-        lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")),
-        lean_obj::LString::new("RealizeConstantResult"))
-}
-/// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult`.
-#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult")]
-pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_constant_result() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new("Basic")),
-        lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")),
-        lean_obj::LString::new("RealizeConstantResult"))
-}
-/// `_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult`: `deriving TypeName`'s name of `_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult`.
-#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult")]
-pub fn _private_lean_meta_basic_0_lean_meta_inst_type_name_realize_value_result() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")), lean_obj::LString::new("Basic")),
-        lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Meta")),
-        lean_obj::LString::new("RealizeValueResult"))
-}
 /// `Lean.Meta.ProjReductionKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.ProjReductionKind.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_proj_reduction_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

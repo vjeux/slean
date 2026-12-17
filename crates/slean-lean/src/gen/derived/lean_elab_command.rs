@@ -8,19 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22`: `deriving TypeName`'s name of `Lean.Elab.Command.MacroExpandedSnapshot`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22"
-)]
-pub fn lean_elab_command_inst_impl_lean_elab_command_1415735107_hyg_ctx_hyg_22() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("Command")), lean_obj::LString::new(
-        "MacroExpandedSnapshot"))
-}
 /// `Lean.Elab.Command.instInhabitedStatefulLinter`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Elab.Command.instInhabitedStatefulLinter", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn lean_elab_command_inst_inhabited_stateful_linter() -> lean_obj::Obj {

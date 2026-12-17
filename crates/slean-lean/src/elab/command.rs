@@ -3120,4 +3120,5 @@ pub mod lean_consts {
         ctor(1, [v287_x_3.clone(), v287_x_2.clone(), v287_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_wrapasyncassnapshot_auto_1_closed_6 "Lean.Elab.Command.wrapAsyncAsSnapshot._auto_1._closed_6" = { s("toString") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22")] pub c_lean_elab_command_instimpl_lean_elab_command_1415735107_hygctx_hyg_22 "Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Command.MacroExpandedSnapshot")) } }
 }

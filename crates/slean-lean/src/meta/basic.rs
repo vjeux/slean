@@ -846,3 +846,11 @@ impl Telescope {
         }
     }
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12")] pub c_private_lean_meta_basic_0_lean_meta_instimpl_lean_meta_basic_819381015_hygctx_hyg_12 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizeconstantresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizevalueresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult")) } }
+}

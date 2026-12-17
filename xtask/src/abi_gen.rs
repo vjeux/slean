@@ -4918,54 +4918,6 @@ fn derived_exports(
             }
         }
     }
-    // `deriving TypeName`: the instance and its `instImpl` are the type's `Name`.
-    for (decl, ty) in &tdb.type_names {
-        let module = tdb.module_of(decl).unwrap_or_default();
-        let owner = match owners.get(&module) {
-            Some(c) => c.clone(),
-            None if in_share(&module) => "slean-lean".to_string(),
-            None => {
-                skipped.push(format!("{decl} (no crate defines {module} yet)"));
-                continue;
-            }
-        };
-        if hand_ported.contains(decl) || other_gen.contains(decl) {
-            skipped.push(format!("{decl} (hand-ported or generated elsewhere)"));
-            continue;
-        }
-        let Some(c) = derived_crates
-            .iter()
-            .map(|s| s.as_str())
-            .find(|c| *c == owner)
-        else {
-            skipped.push(format!("{decl} ({owner})"));
-            continue;
-        };
-        let name_api = "<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>";
-        let mut v = format!("{name_api}::anonymous()");
-        for part in ty.split('.') {
-            v = match part.parse::<u64>() {
-                Ok(n) => format!("{name_api}::num({v}, lean_obj::Nat::from_u64({n}))"),
-                Err(_) => format!("{name_api}::str({v}, lean_obj::LString::new({part:?}))"),
-            };
-        }
-        // `instImpl._@.M.123._hygCtx._hyg.4`: one underscore between words (snake case).
-        let f = snake_decl(decl)
-            .split('_')
-            .enumerate()
-            .filter(|(i, w)| *i == 0 || !w.is_empty())
-            .map(|(_, w)| w)
-            .collect::<Vec<_>>()
-            .join("_");
-        derived_text(&mut code, c, &derived_module(tdb, decl)).push_str(&format!(
-            "/// `{decl}`: `deriving TypeName`\x27s name of `{ty}`.\npub fn {f}() -> lean_types::init::prelude::Name {{\n    {v}\n}}\n"
-        ));
-        entries
-            .get_mut(c)
-            .expect("a derived crate")
-            .push(format!("{decl} = derived::{f}"));
-        globals.insert(format!("{decl} = derived::{f}"));
-    }
     // spec 002 FR17: a parametric type's derived instance whose method reaches a parameter's values
     // through its instance object (`[BEq α]`), which lean-derive's `#[derive]` cannot take: its
     // export calls lean-types' hand-written function for it (derive_hand.rs).

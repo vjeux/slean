@@ -75,4 +75,5 @@ pub mod lean_consts {
         let v346_x_3 = s("Lean");
         f_l_lean_name_mkstr3(v346_x_3.clone(), v346_x_2.clone(), v346_x_1.clone())
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20")] pub c_lean_elab_instimpl_lean_elab_infotree_inlayhints_1870855000_hygctx_hyg_20 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.InlayHint")) } }
 }

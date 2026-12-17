@@ -5258,3 +5258,14 @@ fn mk_suggestion_edits(
             .collect(),
     )
 }
+
+/// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_2947527990_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabfootnote "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_3059754301_hygctx_hyg_10 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabimage "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_316072650_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelablink "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
+}

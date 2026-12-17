@@ -8,14 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`: `deriving TypeName`'s name of `Lean.Html`.
-#[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140")]
-pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140() -> lean_types::init::prelude::Name {
-    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
-        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new(
-        "Lean")), lean_obj::LString::new("Html"))
-}
 /// `Lean.instToExprHtml.toExpr`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lean.instToExprHtml.toExpr",

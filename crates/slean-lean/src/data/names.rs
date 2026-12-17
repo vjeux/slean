@@ -183,3 +183,15 @@ pub fn name_parts(parts: &[Part]) -> Name {
         Part::N(k) => Name::num(n, lean_obj::Nat::from_u64(*k)),
     })
 }
+
+/// The name Lean prints as `dotted`, a component of digits a number (`_private.M.0.T`), built at
+/// each call: the closed constants that hold a declaration's name (`deriving TypeName`'s
+/// instances, each computed once by its constant).
+pub fn printed_name(dotted: &str) -> Name {
+    dotted
+        .split('.')
+        .fold(Name::anonymous(), |n, c| match c.parse::<u64>() {
+            Ok(k) => Name::num(n, lean_obj::Nat::from_u64(k)),
+            Err(_) => Name::str(n, LString::new(c)),
+        })
+}

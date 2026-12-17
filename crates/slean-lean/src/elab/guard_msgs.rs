@@ -862,4 +862,5 @@ pub mod lean_consts {
         let v492_x_5 = s("Lean");
         f_l_lean_name_mkstr5(v492_x_5.clone(), v492_x_4.clone(), v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone())
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8")] pub c_lean_elab_tactic_guardmsgs_instimpl_lean_elab_guardmsgs_1707083452_hygctx_hyg_8 "Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure")) } }
 }
