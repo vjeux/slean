@@ -1361,23 +1361,6 @@ fn migrate(module: &str) -> Result<(PathBuf, usize, String), String> {
     let (text, tests, count) = plan(module)?;
     std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
     std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
-    // The other Lean versions' overlays that reused the generated file reuse the migrated one
-    // (spec 036 FR2: the same views; abi-gen's next overlay pass writes a version's own copy).
-    let file = module_file(Path::new(""), &rel);
-    let (old, new) = (
-        format!("\"../src/gen/{}\"", file.display()),
-        format!("\"../src/{}\"", file.display()),
-    );
-    if let Ok(rd) = std::fs::read_dir("crates/lean-types/compat") {
-        for e in rd.flatten() {
-            let p = e.path();
-            if let Ok(t) = std::fs::read_to_string(&p)
-                && t.contains(&old)
-            {
-                std::fs::write(&p, t.replace(&old, &new)).map_err(|e| e.to_string())?;
-            }
-        }
-    }
     Ok((out, count, tests))
 }
 

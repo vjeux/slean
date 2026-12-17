@@ -198,17 +198,13 @@ pub fn render_file_with(
 /// The lines declaring a crate's `lean_globals` module (the default version's file under `src/gen/`,
 /// another's under the ABI directory, as its `exports`), inserted after its `exports` lines;
 /// `None` when they are there or the crate has no `exports` module.
-pub fn wire_lib(lib_rs: &str, krate: &str) -> Option<String> {
+pub fn wire_lib(lib_rs: &str, _krate: &str) -> Option<String> {
     if lib_rs.contains("pub mod lean_globals;") {
         return None;
     }
-    let anchor = format!(
-        "slean_version::abi_non_default_leaf_mod!(pub mod exports = \"exports/{krate}.rs\";);\n"
-    );
-    let at = lib_rs.find(&anchor)? + anchor.len();
-    let lines = format!(
-        "#[cfg(not(slean_non_default_abi))]\n#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\nslean_version::abi_non_default_leaf_mod!(pub mod lean_globals = \"lean_globals/{krate}.rs\";);\n"
-    );
+    let anchor = "pub mod exports;\n";
+    let at = lib_rs.find(anchor)? + anchor.len();
+    let lines = "#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\n";
     Some(format!("{}{lines}{}", &lib_rs[..at], &lib_rs[at..]))
 }
 
@@ -303,9 +299,9 @@ mod tests {
     fn another_versions_storage_falls_back_to_the_default_glue() {
         let root = std::env::temp_dir().join(format!("slean-globals-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("crates/slean-lean/src/env/gen")).unwrap();
+        std::fs::create_dir_all(root.join("crates/slean-lean/src/gen")).unwrap();
         std::fs::write(
-            root.join("crates/slean-lean/src/env/gen/exports.rs"),
+            root.join("crates/slean-lean/src/gen/exports.rs"),
             "    module lean_util_pp_ext {\n        global l_Lean_ppExt = |m| m;\n        globals [l_Lean_instInhabitedPPFns];\n",
         )
         .unwrap();
@@ -317,7 +313,7 @@ mod tests {
             Some(&("slean-lean".to_string(), "lean_util_pp_ext".to_string()))
         );
         std::fs::write(
-            abi.join("exports/slean-env.rs"),
+            abi.join("exports/slean-lean.rs"),
             "    module lean_util_pp_ext_v {\n        global l_Lean_ppExt = |m| m;\n",
         )
         .unwrap();
@@ -325,10 +321,10 @@ mod tests {
         assert_eq!(st["l_Lean_ppExt"].1, "lean_util_pp_ext_v");
         assert_eq!(st["l_Lean_instInhabitedPPFns"].1, "lean_util_pp_ext");
         // An alphabetically earlier crate listing the same symbol in another version's glue must
-        // not steal ownership from the default version's crate (`slean-env`).
-        std::fs::create_dir_all(root.join("crates/slean-lean/src/data/gen")).unwrap();
+        // not steal ownership from the default version's crate (`slean-lean`).
+        std::fs::create_dir_all(root.join("crates/slean-init/src/gen")).unwrap();
         std::fs::write(
-            abi.join("exports/slean-data.rs"),
+            abi.join("exports/slean-init.rs"),
             "    module other_mod {\n        globals [l_Lean_ppExt];\n",
         )
         .unwrap();
@@ -386,9 +382,11 @@ mod tests {
         assert!(file.contains(
             "pub mod lean {\npub mod parser {\npub mod types {\nlean_obj::own_global! {\n"
         ));
-        let lib = "pub mod a;\n#[cfg(not(slean_non_default_abi))]\n#[path = \"gen/exports.rs\"]\npub mod exports;\nslean_version::abi_non_default_leaf_mod!(pub mod exports = \"exports/slean-parser.rs\";);\npub mod b;\n";
+        let lib = "pub mod a;\n#[path = \"gen/exports.rs\"]\npub mod exports;\npub mod b;\n";
         let wired = wire_lib(lib, "slean-lean").expect("wired");
-        assert!(wired.contains("pub mod exports = \"exports/slean-parser.rs\";);\n#[cfg(not(slean_non_default_abi))]\n#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\n"));
+        assert!(wired.contains(
+            "pub mod exports;\n#[path = \"gen/lean_globals.rs\"]\npub mod lean_globals;\n"
+        ));
         assert!(wire_lib(&wired, "slean-lean").is_none());
         let formatted = "pub mod lean {\n    pub mod meta {\n        pub mod r#match {\n            lean_obj::own_global! {\n                /// `Lean.Meta.Match.ext`\n                pub static EXT: lean_obj::Obj = crate::exports::m::l_X;\n            }\n        }\n        lean_obj::own_global! {\n            /// `Lean.Meta.y`\n            pub static Y: lean_obj::Obj = crate::exports::m::l_Y;\n        }\n    }\n}\n";
         assert_eq!(

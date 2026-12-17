@@ -70,7 +70,9 @@ pub fn decode_name(v: Obj, es: Errors) -> EResult<Unit, Errors, Name> {
     if c.tag() != 0 {
         return throw_at(r, "expected string", es);
     }
-    let n = slean_init::core_data::init::meta::defs::string_to_name(LString::cast_ref(c.field(1)).clone());
+    let n = slean_init::core_data::init::meta::defs::string_to_name(
+        LString::cast_ref(c.field(1)).clone(),
+    );
     if matches!(n.view(), NameView::Anonymous) {
         throw_at(r, "expected name", es)
     } else {

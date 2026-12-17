@@ -12,14 +12,7 @@ pub mod dependency;
 pub mod dynlib;
 /// spec 016 FR50/FR51: the configurations' Lean fields, TOML tables and TOML decoders
 /// (`#[derive(LakeConfig)]`).
-#[cfg(not(slean_non_default_abi))]
 pub mod encoding;
-/// The version's own generated encoders and decoders (`compat/v4_35`).
-#[cfg(slean_non_default_abi)]
-pub mod encoding {
-    pub use crate::gen_decoders::*;
-    pub use crate::gen_encoders::*;
-}
 pub mod env;
 pub mod facet_config;
 pub mod glob;

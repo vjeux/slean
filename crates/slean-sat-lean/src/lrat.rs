@@ -143,7 +143,9 @@ mod tests {
                 lean_types::ByteArray::from_obj(LByteArray::from_slice(&pols).into_obj()),
             )
         };
-        CNF::mk(LArray::from_vec(clauses.iter().map(|c| clause(c)).collect()))
+        CNF::mk(LArray::from_vec(
+            clauses.iter().map(|c| clause(c)).collect(),
+        ))
     }
 
     /// spec 028 FR3: an input the flat encoding refuses (an atom beyond 2^31 − 2) is rejected, and

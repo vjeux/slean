@@ -6,4 +6,5 @@
 #![allow(non_snake_case, non_upper_case_globals)]
 
 pub mod globals;
-slean_version::lean_glue_compat_mods!();
+pub mod instances;
+pub mod overrides;

@@ -29,58 +29,35 @@ mod link_tests {
     }
 }
 /// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-/// Kept at crate root on the default build so `cargo fmt` descends into `src/gen/derived/`.
-#[cfg(not(slean_non_default_abi))]
+/// Kept at crate root so `cargo fmt` descends into `src/gen/derived/`.
 #[path = "gen/derived/mod.rs"]
 pub mod derived;
-/// `lake`'s `main` (`LakeMain`): compiled `Lake.cli` run as Lean's generated C `main` runs it, on
-/// every version.
+/// `lake`'s `main` (`LakeMain`): compiled `Lake.cli` run as Lean's generated C `main` runs it.
 pub mod lake_main;
 
-// spec 036 FR4: on <= v4.34 Lake runs wholly as the version's own compiled code; on >= v4.37
-// `build::actions` (`Lake.Build.Actions`, including `Lake.compileExe`'s link planner) runs ported
-// while the rest of Lake stays compiled; full Lake ports run on v4.35 and v4.36.
-slean_version::if_ge_4_35! {
-    slean_version::abi_non_default_leaf_mod!(pub mod derived = "derived/slean-lake.rs";);
-    slean_version::abi_non_default_leaf_mod!(pub mod exports = "exports/slean-lake.rs";);
-    slean_version::abi_non_default_leaf_mod!(pub mod gen_constants = "constants/slean-lake.rs";);
+pub mod build;
+pub mod check;
+pub mod cli;
+pub mod compat_entries;
+pub mod config;
+pub mod dsl;
+pub mod load;
+pub mod reservoir;
+pub mod toml;
+pub mod util;
+pub mod version;
 
-    pub mod build;
-    pub mod util;
-
-    slean_version::if_lt_4_37! {
-        pub mod check;
-        pub mod cli;
-        pub mod compat_entries;
-        pub mod config;
-        pub mod dsl;
-        pub mod load;
-        pub mod reservoir;
-        pub mod toml;
-        pub mod version;
-
-        #[cfg(slean_non_default_abi)]
-        #[path = "../compat/v4_35/encoders.rs"]
-        pub mod gen_encoders;
-        #[cfg(slean_non_default_abi)]
-        #[path = "../compat/v4_35/decoders.rs"]
-        pub mod gen_decoders;
-    }
-
-    /// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
-    /// the interpreter finds them by name.
-    pub fn entry_points() -> Vec<*const ()> {
-        exports::entry_points()
-    }
+/// Every entry point of the ported modules, referenced from `lake` so the linker keeps them:
+/// the interpreter finds them by name.
+pub fn entry_points() -> Vec<*const ()> {
+    exports::entry_points()
 }
 
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
 /// `lean_obj::export!` invocations only (spec 016 FR12).
-#[cfg(not(slean_non_default_abi))]
 #[path = "gen/exports.rs"]
 pub mod exports;
 
-#[cfg(not(slean_non_default_abi))]
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
 
