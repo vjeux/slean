@@ -111,6 +111,14 @@ pub trait ReduceCtx: Sized {
         true
     }
 
+    /// Whether the `let` variable `fv` reduces to its value: [`ReduceCtx::zeta_delta`], unless the
+    /// context decides per variable (Meta's `whnfEasyCases`: an implementation detail always
+    /// does, a `have` never does).
+    #[inline(always)]
+    fn zeta_delta_fvar(&self, _fv: crate::FVarId) -> bool {
+        self.zeta_delta()
+    }
+
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
     /// definitions, delayed assignments), tried before the recursor and quotient rules.

@@ -359,6 +359,12 @@ struct MetaCtx {
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
     /// What was read of imported constants, kept with the arena ([`ImportedMemo`]).
     imported: RefCell<ImportedMemo>,
+    /// Meta's `zetaDeltaSet`.
+    zeta_delta_set:
+        lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
+    /// Whether a variable of Meta's local context reduces to its value
+    /// ([`slean_kernel::ctx::ReduceCtx::zeta_delta_fvar`]), by number.
+    zeta_fvars: RefCell<FxHashMap<u32, bool>>,
     /// `_sunfold` bodies at universe levels, decoded ([`MetaCtx`]'s `delta`).
     sunfold_values: RefCell<FxHashMap<(NameId, slean_term::LevelsId), ExprId>>,
     /// This file's constants the session loaded, with the objects they were decoded from
@@ -936,6 +942,38 @@ impl ReduceCtx for MetaCtx {
 
     fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
         self.arena.decl(m).map(|d| d.ty)
+    }
+
+    fn zeta_delta_fvar(&self, fv: FVarId) -> bool {
+        // `whnfEasyCases`: a `let` variable (not a `have`) of Meta's local context reduces when it
+        // is an implementation detail, with `zetaDelta`, or when `zetaDeltaSet` has it. The
+        // checker's own variables follow `zetaDelta`.
+        if fv.0 & FOREIGN_FVAR == 0 {
+            return self.zeta_delta;
+        }
+        let k = fv.0 & !FOREIGN_FVAR;
+        if let Some(&b) = self.zeta_fvars.borrow().get(&k) {
+            return b;
+        }
+        let b = match self.fvar_objs.get(k as usize) {
+            Some(o) => {
+                let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(o);
+                match self.lctx.fvar_id_to_decl().find(id) {
+                    Some(d) => match d.view() {
+                        LocalDeclView::Ldecl { nondep: false, .. } => {
+                            self.zeta_delta
+                                || slean_data::vocab::local_context::is_implementation_detail(d)
+                                || crate::imports::fvar_id_set_contains(&self.zeta_delta_set, id)
+                        }
+                        _ => false,
+                    },
+                    None => self.zeta_delta,
+                }
+            }
+            None => self.zeta_delta,
+        };
+        self.zeta_fvars.borrow_mut().insert(k, b);
+        b
     }
 
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
@@ -2087,8 +2125,11 @@ fn obj_only(m: &MetaM<'_>) -> bool {
             lean_obj::LString::new("isDefEq"),
         );
     }
+    use lean_types::lean::meta::basic::ContextApi as _;
     CLS.with(|cls| slean_core::rt::trace::is_tracing_enabled_for(m.inner(), cls))
         || m.inner().is_diagnostics_enabled()
+        // `trackZetaDelta`: a `let` variable unfolded is recorded in Meta's state.
+        || m.context().track_zeta_delta()
 }
 
 /// A native `true`'s effects in Meta's state: the engine's metavariables declared (at the
@@ -2522,6 +2563,8 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         facts: RefCell::new(FxHashMap::default()),
         sunfold_values: RefCell::new(FxHashMap::default()),
         imported: RefCell::new(ImportedMemo::default()),
+        zeta_delta_set: m.context().zeta_delta_set().clone(),
+        zeta_fvars: RefCell::new(FxHashMap::default()),
         session_locals: RefCell::new(FxHashMap::default()),
         cache_sets: Vec::new(),
         synth: None,

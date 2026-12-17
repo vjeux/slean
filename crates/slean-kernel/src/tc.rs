@@ -1938,8 +1938,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 return Ok(e);
             }
             ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
-            ExprView::FVar(_) => {
-                if !self.ctx.zeta_delta() || !self.is_let_fvar(e) {
+            ExprView::FVar(fv) => {
+                if !self.ctx.zeta_delta_fvar(fv) || !self.is_let_fvar(e) {
                     return Ok(e);
                 }
             }
@@ -2060,8 +2060,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 return Ok(e);
             }
             ExprView::MData(_, x) => return self.whnf(x),
-            ExprView::FVar(_) => {
-                if !self.ctx.zeta_delta() || !self.is_let_fvar(e) {
+            ExprView::FVar(fv) => {
+                if !self.ctx.zeta_delta_fvar(fv) || !self.is_let_fvar(e) {
                     return Ok(e);
                 }
             }
