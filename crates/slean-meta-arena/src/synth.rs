@@ -18,6 +18,7 @@
 
 use crate::{ArenaCtx, MCtx, MVarKind, Snap, Transparency, decline, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_kernel::ctx::FOREIGN_FVAR;
 use slean_kernel::{Checker, R};
 use slean_term::{BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _};
 use slean_term::{NameView, TermsMut as _};
@@ -1504,11 +1505,12 @@ pub fn main_cached<C: SynthHost>(
 ) -> R<Option<AbstractResult>> {
     let (_, key, _) = preprocess(chk, key_ty)?;
     // Only an answer without metavariables holds for later questions ([`synth_instance`]).
-    if chk.st.expr(key).has_mvar() {
+    let insts = C::local_instances(chk).clone();
+    if chk.st.expr(key).has_mvar() || mentions_checker_fvar(chk, key, &insts) {
         return main(chk, ty, max_result_size);
     }
     let nkey = NestedKey {
-        local_insts: C::local_instances(chk).clone(),
+        local_insts: insts,
         ty: eqv_key(chk, &mut FxHashMap::default(), key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
         max_result_size,
@@ -1738,8 +1740,11 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let max = C::max_result_size(chk);
     // `findCachedResult?` with the raw key: the local instances, the key type (output parameters
     // erased), `synthPendingDepth` and `maxResultSize`.
+    let insts = C::local_instances(chk).clone();
+    // A key with a variable of the checker's own is no key: a later telescope reuses its id.
+    let cached = !mentions_checker_fvar(chk, key, &insts);
     let nkey = NestedKey {
-        local_insts: C::local_instances(chk).clone(),
+        local_insts: insts,
         // The cache's keys compare their types with `Expr.eqv`.
         ty: eqv_key(chk, &mut FxHashMap::default(), key),
         synth_pending_depth: chk.ctx.config().synth_pending_depth,
@@ -1751,7 +1756,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let closed = !chk.st.expr(key).has_mvar();
     // A kept answer brings the reads it rests on to the enclosing search (`findCachedResult?`
     // merges the entry's dependencies), and a new one records its own.
-    if let Some((r, reads)) = C::nested_cache(chk, closed).get(&nkey).cloned() {
+    if cached && let Some((r, reads)) = C::nested_cache(chk, closed).get(&nkey).cloned() {
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         return apply_abstract_result(chk, ty, r);
     }
@@ -1775,7 +1780,9 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     let reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(outer_reads | reads);
     let r = r?;
-    C::nested_insert(chk, closed, nkey, (r.clone(), reads));
+    if cached {
+        C::nested_insert(chk, closed, nkey, (r.clone(), reads));
+    }
     apply_abstract_result(chk, ty, r)
 }
 
@@ -1900,4 +1907,37 @@ pub(crate) fn eqv_key<C: ArenaCtx>(
     };
     memo.insert(e, r);
     r
+}
+
+/// Whether `e` or the local instances `insts` mention a variable of the checker's own (a
+/// telescope's): a later telescope reuses its id, so a cache keyed by it would take one query for
+/// another, where Lean's variables are unique.
+fn mentions_checker_fvar<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    e: ExprId,
+    insts: &[(NameId, ExprId)],
+) -> bool {
+    let checker = |i: u32| i & FOREIGN_FVAR == 0 && i != WILD_FVAR;
+    if insts
+        .iter()
+        .any(|&(_, x)| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i)))
+    {
+        return true;
+    }
+    let mut seen = FxHashSet::default();
+    let mut stack = vec![e];
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::FVar(FVarId(i)) if checker(i) => return true,
+            ExprView::App(f, a) => stack.extend([f, a]),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
+            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
+            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
+            _ => {}
+        }
+    }
+    false
 }

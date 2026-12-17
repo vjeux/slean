@@ -129,14 +129,17 @@ pub(crate) struct SynthMemo {
 impl SynthMemo {
     /// What holds for a question with the erased instances `erased` and the stamp `stamp`
     /// ([`SynthMemo::nested_stamp`]): hidden answers and `getInstances`' candidates stay while the
-    /// erased set is the same, nested answers while the stamp is.
-    fn refresh(&mut self, erased: &Obj, stamp: (u64, u64, bool, u32, bool)) {
+    /// erased set is the same, nested answers while the stamp is and Meta's resolution cache is not
+    /// empty (`meta_fresh`).
+    fn refresh(&mut self, erased: &Obj, stamp: (u64, u64, bool, u32, bool), meta_fresh: bool) {
         if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
             self.hidden.clear();
             self.instances.clear();
             self.erased = Some(erased.clone());
         }
-        if self.nested_stamp != Some(stamp) {
+        // Meta's resolution cache empty: a new command's (Meta.State starts empty) or emptied
+        // (`Meta.modifyEnv`); the answers kept here were its old entries.
+        if self.nested_stamp != Some(stamp) || meta_fresh {
             self.nested.clear();
             self.nested_stamp = Some(stamp);
         }
@@ -681,6 +684,11 @@ pub(crate) fn native_main(
     // diagnostics are the Obj engine's own (the native one has none), and so is a search under a
     // heartbeat limit below Lean's default (its message where Lean's search stops: spec 020 FR7).
     let opts = synth_options(&m.inner().options());
+    // Meta's resolution cache empty: the kept nested answers go with it ([`SynthMemo::refresh`]).
+    let meta_fresh = {
+        use lean_containers::PersistentHashMapExt as _;
+        m.with_state(|s| s.cache().synth_instance().is_empty())
+    };
     let (core_max, cancel) = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().ctx().to_cold();
@@ -909,7 +917,7 @@ pub(crate) fn native_main(
                     .unwrap_or_default();
                 let erased = state(chk).erased.clone();
                 let stamp = nested_stamp(chk, opts.canon);
-                memo.refresh(&erased, stamp);
+                memo.refresh(&erased, stamp, meta_fresh);
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -1448,7 +1456,7 @@ pub(super) fn synth_pending_outside(
             .with(|x| x.borrow_mut().take())
             .unwrap_or_default();
         let stamp = nested_stamp(chk, seed.opts.canon);
-        memo.refresh(&erased, stamp);
+        memo.refresh(&erased, stamp, false);
         let exporting = env.is_exporting();
         chk.ctx.synth = Some(Box::new(SynthState {
             local_insts,
