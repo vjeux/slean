@@ -128,12 +128,12 @@ fn mctx<'c, C: ArenaCtx>(chk: &'c mut Checker<'_, C>) -> &'c mut MCtx {
 
 /// `MetavarContext` snapshot of the question (`getMCtx`).
 fn snapshot<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Snap {
-    chk.ctx.mctx().snapshot()
+    timed(9, || chk.ctx.mctx().snapshot())
 }
 
 /// `setMCtx`
 fn restore<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: &Snap) {
-    chk.ctx.mctx_mut().restore(s)
+    timed(9, || chk.ctx.mctx_mut().restore(s))
 }
 
 /// `mkFreshExprMVar ty .natural .anonymous` in the local context `scope`.
@@ -960,11 +960,14 @@ fn try_resolve_impl<C: SynthHost>(
     let mvar_type = crate::infer::infer_type(chk, mvar)?;
     let scope = C::scope(chk);
     forall_telescope_reducing(chk, mvar_type, false, |chk, xs, mvar_type_body| {
-        let (subgoals, inst_val, inst_type_body) = get_subgoals(chk, &scope, xs, instance)?;
+        let (subgoals, inst_val, inst_type_body) =
+            timed(3, || get_subgoals(chk, &scope, xs, instance))?;
         for &g in &subgoals {
             mctx(chk).mark_instance_typed(g);
         }
-        if crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)? {
+        if timed(8, || {
+            crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)
+        })? {
             let inst_val = mk_lambda_fvars(chk, xs, inst_val, true)?;
             let t = inst(chk, mvar_type_body);
             if !chk.st.expr(t).has_expr_mvar() {

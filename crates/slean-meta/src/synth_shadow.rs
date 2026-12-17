@@ -47,8 +47,6 @@ pub(crate) struct SynthState {
     getunify_ns: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
-    /// The nested resolutions' cache ([`SynthHost::nested_cache`]).
-    nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -77,6 +75,10 @@ pub(crate) struct SynthMemo {
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
+    /// The nested resolutions' answers ([`SynthHost::nested_cache`]) in the environment `nested_env`
+    /// (by address): kept across questions, as Meta's resolution cache keeps them.
+    nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
+    nested_env: usize,
 }
 
 thread_local! {
@@ -398,7 +400,12 @@ impl SynthHost for MetaCtx {
         slean_meta_arena::synth::NestedKey,
         Option<AbstractResult>,
     > {
-        &mut state(chk).nested
+        &mut state(chk)
+            .tree
+            .as_mut()
+            .expect("the instance tree")
+            .memo
+            .nested
     }
 
     fn level_mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, l: LevelId) -> bool {
@@ -426,6 +433,7 @@ static COUNTS: std::sync::Mutex<Option<Counts>> = std::sync::Mutex::new(None);
 /// Nanoseconds, all questions: decoding and setup, the native engine, its `getUnify` part.
 static SETUP_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static NATIVE_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static UNKEPT_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static GETUNIFY_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static OBJ_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Setup steps (ns): enter, reset, begin, roots, collect, hints, lctx + mvars, mctx, kept, dropped, exit.
@@ -467,13 +475,18 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                 let ms = |i: usize| STEP_NS[i].load(Relaxed) as f64 / 1e6;
                 let ph = |i: usize| slean_meta_arena::synth::PHASE_NS[i].load(Relaxed) as f64 / 1e6;
                 eprintln!(
-                    "synth-shadow engine phases (inclusive): getInstances {:.1}, tryResolve {:.1}, mkTableKey {:.1}, nested synthInstance {:.1} ms; getInstances: telescope+isClass {:.1}, instances {:.1}, locals {:.1} ms",
-                    ph(0), ph(1), ph(2), ph(4), ph(5), ph(6), ph(7)
+                    "synth-shadow engine phases (inclusive): getInstances {:.1}, tryResolve {:.1}, mkTableKey {:.1}, nested synthInstance {:.1} ms; getInstances: telescope+isClass {:.1}, instances {:.1}, locals {:.1} ms; tryResolve: getSubgoals {:.1}, isDefEq {:.1} ms; snapshot+restore {:.1} ms",
+                    ph(0), ph(1), ph(2), ph(4), ph(5), ph(6), ph(7), ph(3), ph(8), ph(9)
                 );
                 eprintln!(
                     "synth-shadow setup steps: enter {:.1}, reset {:.1}, begin {:.1}, roots {:.1}, collect {:.1}, hints {:.1}, lctx+mvars {:.1}, mctx {:.1}, exit {:.1} ms; kept {} dropped {}",
                     ms(0), ms(1), ms(2), ms(3), ms(4), ms(5), ms(6), ms(7), ms(10),
                     STEP_NS[8].load(Relaxed), STEP_NS[9].load(Relaxed)
+                );
+                eprintln!(
+                    "synth-shadow native per question: kept {:.1} us, after a reset {:.1} us",
+                    (NATIVE_ALL_NS.load(Relaxed) - UNKEPT_NS.load(Relaxed)) as f64 / 1e3 / STEP_NS[8].load(Relaxed).max(1) as f64,
+                    UNKEPT_NS.load(Relaxed) as f64 / 1e3 / STEP_NS[9].load(Relaxed).max(1) as f64
                 );
             }
         })
@@ -570,7 +583,6 @@ pub(crate) fn shadow(
                 .to_u64()
                 .map_or(usize::MAX, |v| v as usize)
         },
-        nested: slean_meta_arena::FxHashMap::default(),
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -736,6 +748,11 @@ pub(crate) fn shadow(
                     memo.hidden.clear();
                     memo.erased = Some(erased);
                 }
+                let env_addr = chk.ctx.env.as_obj().addr();
+                if memo.nested_env != env_addr {
+                    memo.nested.clear();
+                    memo.nested_env = env_addr;
+                }
                 let tree = InstTree::new(&globals, memo);
                 {
                     let s = state(chk);
@@ -767,6 +784,9 @@ pub(crate) fn shadow(
                 let steps = steps.join("\n    ");
                 let native_ns = t0.elapsed().as_nanos() as u64;
                 NATIVE_ALL_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
+                if !kept {
+                    UNKEPT_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
+                }
                 GETUNIFY_NS.fetch_add(state(chk).getunify_ns, std::sync::atomic::Ordering::Relaxed);
                 let r = match r {
                     Ok(r) => r,
