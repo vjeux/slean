@@ -2,8 +2,8 @@
 //! Corporation, Apache 2.0): two equal constructor applications: the injectivity equalities of
 //! one constructor, or the contradiction of two.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, core, meta, report_issue, sym};
@@ -304,6 +304,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
 }
 
 /// `propagateCtor a b`: equal constructor applications `a` and `b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateCtor", boxed)]
 pub fn propagate_ctor(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let ta = infer_type(meta(g), a.clone())?;
     let a_type = crate::meta::meta_basic::exports::whnf_d(meta(g), ta)?;

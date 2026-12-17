@@ -5,18 +5,15 @@
 //!
 //! # How a port plugs in
 //!
-//! As every other port: a declaration listed in `ports.txt` gets its C entry (`l_…`)
-//! from `cargo xtask abi-gen --exports` (`gen/exports.rs`, never edited by hand), so compiled
-//! callers, `lean_calls::…` callers and the IR interpreter all bind to the Rust function (spec 002
-//! DEC-8). A module with a ported declaration swaps whole: its other required symbols forward to
-//! its compiled original, which the build keeps in `libInitStdOriginals.a` while anything forwards
-//! to it (spec 002 FR28, FR29). Callers in Rust then call the port directly
-//! (`cargo xtask direct-calls --write`), in the same batch.
+//! As every other port: a declaration's Rust function carries `#[lean_obj::lean_export("D", ..)]`,
+//! which defines its C entry (`l_…`), so the IR interpreter binds to the Rust function (spec 016
+//! FR67). Each module the crate swaps has its initializer in the crate's `lean_module_init!` table
+//! (`module_init.rs`, checked against the IR by `cargo xtask abi-verify`). Callers in Rust then
+//! call the port directly, in the same batch.
 //!
 //! # Layout: one lane per module, disjoint files
 //!
-//! Five lanes port in parallel, each in its own module and its own section of `ports.txt`, so no
-//! two lanes touch one file:
+//! Five lanes port in parallel, each in its own module, so no two lanes touch one file:
 //!
 //! | Module | Lane | Lean modules |
 //! |---|---|---|
@@ -27,40 +24,37 @@
 //! | [`sat`] | perf-sat | `Std.Sat.*`, `Std.Tactic.BVDecide.*` (but the two modules slean-sat-lean swaps) |
 //! | [`builtins`] | elaborator core | builtin attributes' registrations, `initialize_Init`, `initialize_Std` |
 //!
-//! Inside a lane's module, one Rust file per Lean module at the path of its lean-calls module
-//! (`lean_calls::lean_std::sat::aig::cnf` → `sat/lean_std/sat/aig/cnf.rs`), one function per
+//! Inside a lane's module, one Rust file per Lean module at the path of its lean-types module
+//! (`lean_types::lean_std::sat::aig::cnf` → `sat/lean_std/sat/aig/cnf.rs`), one function per
 //! declaration, named as in Lean (snake case) and citing its Lean source. A module whose functions
 //! two lanes need is ported by the lane its prefix names above; a module is swapped by one crate
 //! only.
 //!
 //! # What not to port by hand
 //!
-//! - **Derived instances** (spec 002 FR17): `abi-gen --safe` derives an Init or Std module's into
-//!   `gen/derived` once a lane ports the module; one lean-derive cannot generate yet stays
-//!   compiled (`abi-gen --safe` lists them).
+//! - **Derived instances** (spec 016 FR69): a lean-types item's `#[derive(Lean..)]` defines them,
+//!   and the crate instantiates them with a `derived ::lean_types::…` line of its `lean_ports!`
+//!   table.
 //! - **Instance closed terms and instance builders** (`instHashableName`, `Name.instBEq`, ...):
 //!   never as a Rust closure (`Closure::from_fn`, an external object). Reachable from Init's
 //!   environment, such an object keeps `lean` from saving its import image ("external objects
 //!   cannot be compacted"), so every run imports again (the gate's startup check, +70% on
-//!   frontend's first batch). `abi-gen --exports --constants` builds the closed ones as partial
-//!   applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
+//!   frontend's first batch). The closed ones are their modules' `lean_consts` constants (spec 016
+//!   FR70), partial applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
 //!   SLEAN_LOG=image=/tmp/img.log lean empty.lean` logs a save, then a hit on the next run.
 //! - **No `.ir`** (spec 002 FR30, DEC-15): every Init and Std declaration Rust reaches is ported to
 //!   Rust here; nothing of Lean's compiled `.ir` stands in for it, linked or resolved at run time.
 //!
 //! # Dependencies
 //!
-//! Only the layer below every crate that calls `Init` and `Std` (lean-obj, lean-types, lean-calls,
-//! lean-containers, slean-rt, slean-leanobj, slean-hash, slean-version): slean-data, slean-core,
+//! Only the layer below every crate that calls `Init` and `Std` (lean-obj, lean-types,
+//! lean-containers, slean-rt, slean-leanobj, slean-hash): slean-data, slean-core,
 //! slean-meta and the rest call slean-init, so it depends on none of them. A Rust twin of an Init
 //! function living in one of those crates moves down here.
 
 #![forbid(unsafe_code)]
 
 pub mod derive_rt;
-/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).
-#[path = "gen/derived/mod.rs"]
-pub mod derived;
 
 pub mod arith;
 pub mod builtins;
@@ -69,14 +63,12 @@ pub mod sat;
 pub mod system;
 pub mod tactics;
 
-#[path = "gen/exports.rs"]
-pub mod exports;
-#[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
+pub mod module_init;
 
 /// The C entries of the ports: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    module_init::entry_points()
 }
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
@@ -231,50 +223,59 @@ lean_obj::lean_ports! {
     owns "Init.Data.Range.Polymorphic.SInt";
     owns "Init.Data.Range.Polymorphic.UInt";
     owns "Std.Tactic.BVDecide.LRAT.Internal.Assignment";
-    derived ::lean_types::init::data::ac;
-    derived ::lean_types::init::data::dyadic::basic;
-    derived ::lean_types::init::data::float::model::unpacked::sign;
-    derived ::lean_types::init::data::format::basic;
-    derived ::lean_types::init::data::int::linear;
-    derived ::lean_types::init::data::nat::internal::linear;
-    derived ::lean_types::init::data::nat::internal::som;
-    derived ::lean_types::init::data::ord::basic;
-    derived ::lean_types::init::data::rat::basic;
-    derived ::lean_types::init::data::string::iterate;
-    derived ::lean_types::init::grind::ac;
-    derived ::lean_types::init::grind::config;
-    derived ::lean_types::init::grind::ordered::linarith;
-    derived ::lean_types::init::grind::ring::comm_solver;
-    derived ::lean_types::init::grind::ring::field_solver;
-    derived ::lean_types::init::meta_types;
-    derived ::lean_types::init::omega::constraint;
-    derived ::lean_types::init::omega::linear_combo;
-    derived ::lean_types::init::prelude;
-    derived ::lean_types::init::r#try;
-    derived ::lean_types::init::system::io;
-    derived ::lean_types::lean_std::internal::parsec::basic;
-    derived ::lean_types::lean_std::internal::uv::system;
-    derived ::lean_types::lean_std::sat::aig::basic;
-    derived ::lean_types::lean_std::sync::broadcast;
-    derived ::lean_types::lean_std::sync::cancellation_token;
-    derived ::lean_types::lean_std::sync::channel;
-    derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic;
-    derived ::lean_types::lean_std::tactic::r#do::syntax;
-    derived ::lean_types::lean_std::time::date::plain_date;
-    derived ::lean_types::lean_std::time::date::unit::weekday;
-    derived ::lean_types::lean_std::time::date::unit::year;
-    derived ::lean_types::lean_std::time::date_time::plain_date_time;
-    derived ::lean_types::lean_std::time::duration;
-    derived ::lean_types::lean_std::time::format::basic;
-    derived ::lean_types::lean_std::time::format::date_format;
-    derived ::lean_types::lean_std::time::format::modifier;
-    derived ::lean_types::lean_std::time::time::hour_marker;
-    derived ::lean_types::lean_std::time::time::plain_time;
-    derived ::lean_types::lean_std::time::zoned::database::t_zdb;
-    derived ::lean_types::lean_std::time::zoned::database::tz_if;
-    derived ::lean_types::lean_std::time::zoned::recurring_rule;
-    derived ::lean_types::lean_std::time::zoned::time_zone;
-    derived ::lean_types::lean_std::time::zoned::zone_rules;
-    native "Float.abs" = crate::arith::init::data::float::float::abs;
-    native "Float32.abs" = crate::arith::init::data::float::float32::abs;
+    derived ::lean_types::init::core::{"NonScalar", "PNonScalar"} in "Init.Core";
+    derived ::lean_types::init::data::ac::{"Lean.Data.AC.Expr"} in "Init.Data.AC";
+    derived ::lean_types::init::data::dyadic::basic::{"Dyadic"} in "Init.Data.Dyadic.Basic";
+    derived ::lean_types::init::data::float::model::unpacked::sign::{"Float.Model.UnpackedFloat.Sign"} in "Init.Data.Float.Model.Unpacked.Sign";
+    derived ::lean_types::init::data::format::basic::{"Std.Format", "Std.Format.FlattenAllowability", "Std.Format.FlattenBehavior", "_private.Init.Data.Format.Basic.0.Std.Format.SpaceResult"} in "Init.Data.Format.Basic";
+    derived ::lean_types::init::data::int::linear::{"Int.Internal.Linear.Expr", "Int.Internal.Linear.Poly"} in "Init.Data.Int.Linear";
+    derived ::lean_types::init::data::nat::internal::linear::{"Nat.Internal.Linear.Expr", "Nat.Internal.Linear.PolyCnstr"} in "Init.Data.Nat.Internal.Linear";
+    derived ::lean_types::init::data::nat::internal::som::{"Nat.Internal.SOM.Expr"} in "Init.Data.Nat.Internal.SOM";
+    derived ::lean_types::init::data::ord::basic::{"Ordering"} in "Init.Data.Ord.Basic";
+    derived ::lean_types::init::data::rat::basic::{"Rat"} in "Init.Data.Rat.Basic";
+    derived ::lean_types::init::data::string::iterate::{"String.Slice.ByteIterator", "String.Slice.PosIterator", "String.Slice.RevPosIterator"} in "Init.Data.String.Iterate";
+    derived ::lean_types::init::grind::ac::{"Lean.Grind.AC.Expr", "Lean.Grind.AC.Seq"} in "Init.Grind.AC";
+    derived ::lean_types::init::grind::config::{"Lean.Grind.Config"} in "Init.Grind.Config";
+    derived ::lean_types::init::grind::ordered::linarith::{"Lean.Grind.Linarith.Expr", "Lean.Grind.Linarith.Poly"} in "Init.Grind.Ordered.Linarith";
+    derived ::lean_types::init::grind::ring::comm_solver::{"Lean.Grind.CommRing.Expr", "Lean.Grind.CommRing.Mon", "Lean.Grind.CommRing.Poly", "Lean.Grind.CommRing.Power"} in "Init.Grind.Ring.CommSolver";
+    derived ::lean_types::init::grind::ring::field_solver::{"Lean.Grind.CommRing.PolyQ"} in "Init.Grind.Ring.FieldSolver";
+    derived ::lean_types::init::meta_types::{"Lean.Meta.DSimp.Config", "Lean.Meta.EtaStructMode", "Lean.Meta.Occurrences", "Lean.Meta.Simp.Config", "Lean.Meta.TransparencyMode", "Lean.NameGenerator"} in "Init.MetaTypes";
+    derived ::lean_types::init::omega::constraint::{"Lean.Omega.Constraint"} in "Init.Omega.Constraint";
+    derived ::lean_types::init::omega::linear_combo::{"Lean.Omega.LinearCombo"} in "Init.Omega.LinearCombo";
+    derived ::lean_types::init::prelude::{"String.Pos.Raw"} in "Init.Data.String.Hashable";
+    derived ::lean_types::init::prelude::{"Lean.TSyntax"} in "Init.Meta.Defs";
+    derived ::lean_types::init::prelude::{"Bool", "Lean.Macro.State"} in "Init.Prelude";
+    derived ::lean_types::init::r#try::{"Lean.Try.Config"} in "Init.Try";
+    derived ::lean_types::init::system::file_path::{"System.FilePath"} in "Init.System.FilePath";
+    derived ::lean_types::init::system::io::{"IO.FS.DirEntry", "IO.FS.FileType", "IO.FS.Metadata", "IO.FS.SystemTime", "IO.TaskState"} in "Init.System.IO";
+    derived ::lean_types::lean_std::internal::parsec::basic::{"Std.Internal.Parsec.Error"} in "Std.Internal.Parsec.Basic";
+    derived ::lean_types::lean_std::internal::uv::system::{"Std.Internal.UV.System.CPUInfo", "Std.Internal.UV.System.CPUTimes", "Std.Internal.UV.System.GroupInfo", "Std.Internal.UV.System.PasswdInfo", "Std.Internal.UV.System.RUsage", "Std.Internal.UV.System.UnameInfo"} in "Std.Internal.UV.System";
+    derived ::lean_types::lean_std::sat::aig::basic::{"Std.Sat.AIG.Decl", "Std.Sat.AIG.Fanin"} in "Std.Sat.AIG.Basic";
+    derived ::lean_types::lean_std::sync::broadcast::{"Std.Broadcast.Error"} in "Std.Sync.Broadcast";
+    derived ::lean_types::lean_std::sync::cancellation_token::{"Std.CancellationReason"} in "Std.Sync.CancellationToken";
+    derived ::lean_types::lean_std::sync::channel::{"Std.CloseableChannel.Error"} in "Std.Sync.Channel";
+    derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{"Std.Tactic.BVDecide.BVBinOp", "Std.Tactic.BVDecide.BVBinPred", "Std.Tactic.BVDecide.BVExpr.PackedBitVec", "Std.Tactic.BVDecide.BVUnOp"} in "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic";
+    derived ::lean_types::lean_std::tactic::r#do::syntax::{"Lean.Parser.Tactic.MCasesPat", "Lean.Parser.Tactic.MRefinePat"} in "Std.Tactic.Do.Syntax";
+    derived ::lean_types::lean_std::time::date::plain_date::{"Std.Time.PlainDate"} in "Std.Time.Date.PlainDate";
+    derived ::lean_types::lean_std::time::date::unit::weekday::{"Std.Time.Weekday"} in "Std.Time.Date.Unit.Weekday";
+    derived ::lean_types::lean_std::time::date::unit::year::{"Std.Time.Year.Era"} in "Std.Time.Date.Unit.Year";
+    derived ::lean_types::lean_std::time::date_time::plain_date_time::{"Std.Time.PlainDateTime"} in "Std.Time.DateTime.PlainDateTime";
+    derived ::lean_types::lean_std::time::date_time::timestamp::{"Std.Time.Timestamp"} in "Std.Time.DateTime.Timestamp";
+    derived ::lean_types::lean_std::time::date_time::wall_time::{"Std.Time.WallTime"} in "Std.Time.DateTime.WallTime";
+    derived ::lean_types::lean_std::time::duration::{"Std.Time.Duration"} in "Std.Time.Duration";
+    derived ::lean_types::lean_std::time::format::basic::{"Std.Time.FormatPart", "_private.Std.Time.Format.Basic.0.Std.Time.Reason"} in "Std.Time.Format.Basic";
+    derived ::lean_types::lean_std::time::format::date_format::{"Std.Time.DayPeriodSymbols"} in "Std.Time.Format.DateFormat";
+    derived ::lean_types::lean_std::time::format::modifier::{"Std.Time.DayPeriod", "Std.Time.ExtendedDayPeriod", "Std.Time.Fraction", "Std.Time.Modifier", "Std.Time.Number", "Std.Time.OffsetO", "Std.Time.OffsetX", "Std.Time.OffsetZ", "Std.Time.Text", "Std.Time.Year", "Std.Time.ZoneId", "Std.Time.ZoneName"} in "Std.Time.Format.Modifier";
+    derived ::lean_types::lean_std::time::internal::unit_val::{"Std.Time.Internal.UnitVal"} in "Std.Time.Internal.UnitVal";
+    derived ::lean_types::lean_std::time::time::hour_marker::{"Std.Time.HourMarker"} in "Std.Time.Time.HourMarker";
+    derived ::lean_types::lean_std::time::time::plain_time::{"Std.Time.PlainTime"} in "Std.Time.Time.PlainTime";
+    derived ::lean_types::lean_std::time::zoned::database::t_zdb::{"Std.Time.Database.TZdb.TZSpec"} in "Std.Time.Zoned.Database.TZdb";
+    derived ::lean_types::lean_std::time::zoned::database::tz_if::{"Std.Time.TimeZone.TZif.Header", "Std.Time.TimeZone.TZif.LeapSecond", "Std.Time.TimeZone.TZif.LocalTimeType", "Std.Time.TimeZone.TZif.TZif", "Std.Time.TimeZone.TZif.TZifV1", "Std.Time.TimeZone.TZif.TZifV2"} in "Std.Time.Zoned.Database.TzIf";
+    derived ::lean_types::lean_std::time::zoned::recurring_rule::{"Std.Time.TimeZone.DaylightSavingRule", "Std.Time.TimeZone.RecurringRule", "Std.Time.TimeZone.TransitionRule", "Std.Time.TimeZone.TransitionSpec"} in "Std.Time.Zoned.RecurringRule";
+    derived ::lean_types::lean_std::time::zoned::time_zone::{"Std.Time.TimeZone", "Std.Time.TimeZone.Offset"} in "Std.Time.Zoned.TimeZone";
+    derived ::lean_types::lean_std::time::zoned::zone_rules::{"Std.Time.TimeZone.LocalTimeType", "Std.Time.TimeZone.StdWall", "Std.Time.TimeZone.Transition", "Std.Time.TimeZone.UTLocal", "Std.Time.TimeZone.ZoneRules"} in "Std.Time.Zoned.ZoneRules";
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "derived.rs"]
+pub mod derived;

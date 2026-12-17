@@ -399,6 +399,7 @@ pub mod exports {
     }
 
     /// `getHaveTelescopeInfo e` as Lean's structure (its sets built in Lean's insertion order).
+    #[lean_obj::lean_export("Lean.Meta.getHaveTelescopeInfo", boxed)]
     pub fn get_have_telescope_info_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanInfo> {
         let mut lctx = m.lctx().clone();
         let mut fvars: Vec<Expr> = Vec::new();
@@ -473,14 +474,19 @@ pub mod exports {
     /// The members of a Lean `Std.HashSet Nat`, in no particular order.
     fn nat_set_members(s: &LeanHashSet<Nat>) -> Vec<usize> {
         let (beq, h) = nat_instances();
-        lean_calls::lean_std::data::hash_set::basic::to_list(&beq, &h, s.clone())
-            .iter()
-            .map(|n| n.to_small().unwrap_or(usize::MAX))
-            .collect()
+        slean_init::core_data::lean_std::data::hash_set::basic::hash_set_to_list(
+            ::lean_obj::retype_ref(&beq),
+            ::lean_obj::retype_ref(&h),
+            ::lean_obj::retype(s.clone()),
+        )
+        .iter()
+        .map(|n| Nat::cast_ref(n).to_small().unwrap_or(usize::MAX))
+        .collect()
     }
 
     /// `info.computeFixedUsed keepUnused` on Lean's structure (setting array entries from the
     /// sets does not depend on their order).
+    #[lean_obj::lean_export("Lean.Meta.HaveTelescopeInfo.computeFixedUsed", boxed)]
     pub fn compute_fixed_used_e(
         _m: &mut MetaM<'_>,
         info: &LeanInfo,
@@ -532,6 +538,10 @@ pub mod exports {
     /// proof wrapped in the two `Eq` type hints, then (unless `keepUnused`) its unused `have`s
     /// zeta-reduced with `Eq.trans` to an `Eq.refl`; an unmodified one is `.rfl` unless zeta
     /// reduction removes something.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult.toResult",
+        boxed
+    )]
     pub fn simp_have_result_to_result(
         m: &mut MetaM<'_>,
         u: Level,
@@ -612,6 +622,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.zetaUnused`.
+    #[lean_obj::lean_export("Lean.Meta.zetaUnused", boxed)]
     pub fn zeta_unused(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::zeta_unused(m, &e)
     }

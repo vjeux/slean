@@ -443,6 +443,7 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.MatchKind.isEq", boxed)]
     pub fn match_kind_is_eq(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -453,6 +454,7 @@ pub mod exports {
         super::match_kind_is_eq(m, mk_of_lean(mk), &a, &b)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.MatchKind.toStringDescr", boxed)]
     pub fn match_kind_to_string_descr(
         mk: &lean_types::lean::elab::tactic::guard::MatchKind,
     ) -> lean_obj::LString {
@@ -460,6 +462,7 @@ pub mod exports {
         lean_obj::LString::new(super::match_kind_descr(mk_of_lean(mk)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.colon.toMatchKind")]
     pub fn colon_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
@@ -469,6 +472,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.colonEq.toMatchKind")]
     pub fn colon_eq_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
@@ -478,6 +482,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.equal.toMatchKind")]
     pub fn equal_to_match_kind(
         stx: lean_types::init::prelude::TSyntax,
     ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
@@ -487,6 +492,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.elabAndEvalMatchKind", boxed)]
     pub fn elab_and_eval_match_kind(
         t: &mut TermM<'_>,
         mk: lean_types::lean::elab::tactic::guard::MatchKind,
@@ -508,6 +514,7 @@ pub mod exports {
         range = "146:0-158:31",
         selection = "146:4-146:16"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardCmd", boxed)]
     pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_cmd(c, &stx)
@@ -520,6 +527,7 @@ pub mod exports {
         range = "136:0-143:31",
         selection = "136:4-136:20"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardExprCmd", boxed)]
     pub fn eval_guard_expr_cmd(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,
@@ -535,6 +543,7 @@ pub mod exports {
         range = "75:0-82:31",
         selection = "75:4-75:17"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardExpr", boxed)]
     pub fn eval_guard_expr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_expr(t, &stx)
@@ -547,6 +556,7 @@ pub mod exports {
         range = "89:0-99:31",
         selection = "89:4-89:19"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardTarget", boxed)]
     pub fn eval_guard_target(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_target(t, &stx)
@@ -559,6 +569,7 @@ pub mod exports {
         range = "106:0-130:31",
         selection = "106:4-106:16"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardHyp", boxed)]
     pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_hyp(t, &stx)
@@ -571,6 +582,7 @@ pub mod exports {
         range = "86:0-86:47",
         selection = "86:4-86:21"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardExprConv", boxed)]
     pub fn eval_guard_expr_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_expr(t, &stx)
@@ -583,6 +595,7 @@ pub mod exports {
         range = "103:0-103:51",
         selection = "103:4-103:23"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardTargetConv", boxed)]
     pub fn eval_guard_target_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_target(t, &stx)
@@ -595,6 +608,7 @@ pub mod exports {
         range = "133:0-133:45",
         selection = "133:4-133:20"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.evalGuardHypConv", boxed)]
     pub fn eval_guard_hyp_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_guard_hyp(t, &stx)

@@ -206,6 +206,7 @@ pub mod exports {
     use super::*;
 
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.mkAuxLemma", boxed)]
     pub fn mk_aux_lemma(
         m: &mut MetaM<'_>,
         level_params: List<Name>,

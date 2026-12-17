@@ -41,7 +41,7 @@ pub fn abstract_core(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls).
+// them directly).
 
 /// `Expr.abstractRange e n subst`: the first `n` entries of `subst` (all of them for a big `n`).
 pub fn abstract_range(e: &Expr, n: &Nat, subst: &LArray<Expr>) -> Expr {

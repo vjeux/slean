@@ -73,10 +73,12 @@ pub mod entries {
     use super::*;
 
     /// `Lean.PrettyPrinter.Formatter.formatterForKindUnsafe`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.formatterForKindUnsafe", boxed)]
     pub fn formatter_for_kind_unsafe(m: &mut FormatterM<'_>, k: Name) -> Result<(), Exception> {
         super::formatter_for_kind_unsafe(m, k)
     }
     /// `Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe", boxed)]
     pub fn parenthesizer_for_kind_unsafe(
         m: &mut ParenthesizerM<'_>,
         k: Name,

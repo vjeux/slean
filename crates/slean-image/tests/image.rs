@@ -9,6 +9,8 @@ use slean_image::{
     slean_import_image_native_inits, slean_import_image_save,
 };
 use slean_olean_abi::externs::{dep_regions, lean_compacted_region_read};
+// Lean's Init ports: what the runtime takes from Init.
+use slean_init as _;
 use slean_rt::lean::*;
 use slean_term::hash::{ANONYMOUS_NAME_HASH, lean_string_hash, name_str_hash};
 use std::ffi::{CStr, c_void};

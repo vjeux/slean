@@ -306,6 +306,7 @@ pub mod exports {
         range = "20:47-24:24",
         selection = "20:51-20:59"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalSimp", boxed)]
     pub fn eval_simp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_simp(t, &stx)
@@ -315,6 +316,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalSimpTrace",
         lean_src = "Lean/Elab/Tactic/Conv/Simp.lean:30"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalSimpTrace", boxed)]
     pub fn eval_simp_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_simp_trace(t, &stx)
@@ -326,6 +328,7 @@ pub mod exports {
         range = "29:48-31:48",
         selection = "29:52-29:61"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalDSimp", boxed)]
     pub fn eval_d_simp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_d_simp(t, &stx)
@@ -335,11 +338,13 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalDSimpTrace",
         lean_src = "Lean/Elab/Tactic/Conv/Simp.lean:50"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalDSimpTrace", boxed)]
     pub fn eval_d_simp_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_d_simp_trace(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.applySimpResult", boxed)]
     pub fn apply_simp_result(t: &mut TacticM<'_>, result: SimpResult) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::apply_simp_result(t, &result)
@@ -352,6 +357,7 @@ pub mod exports {
         range = "26:52-27:48",
         selection = "26:56-26:69"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalSimpMatch", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_simp_match(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_simp_match(t, stx)

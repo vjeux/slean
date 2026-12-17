@@ -317,26 +317,47 @@ pub fn mangle_str(s: &str) -> String {
     r
 }
 
+/// The bytes `String.Internal.mangle` copies as they are: ASCII letters and digits (one table load
+/// per byte instead of three range tests).
+static PLAIN: [bool; 256] = {
+    let mut t = [false; 256];
+    let mut c = 0;
+    while c < 256 {
+        t[c] = (c as u8).is_ascii_alphanumeric();
+        c += 1;
+    }
+    t
+};
+
 /// `String.Internal.mangle s`, appended to `r`. A component of letters and digits only (most of
 /// them) is copied whole (spec 015 FR34: the interpreter mangles the name of every constant it
 /// loads to look its symbol up).
 fn mangle_str_into(s: &str, r: &mut String) {
-    // Runs of letters and digits are copied whole; `_` doubles and any other character is
-    // escaped by its code point in lowercase hexadecimal, written by hand (`write!` cost more
-    // than the rest of a symbol lookup).
-    let mut run = 0;
-    for (i, c) in s.char_indices() {
-        if c.is_ascii_alphanumeric() {
+    // Runs of letters and digits (ASCII: Lean's `Char.isAlpha`/`isDigit`) are found byte by byte
+    // and copied whole; `_` doubles and any other character is escaped by its code point in
+    // lowercase hexadecimal, written by hand (`write!` cost more than the rest of a symbol lookup;
+    // decoding every character as one cost as much again as a byte test).
+    let b = s.as_bytes();
+    let (mut run, mut i) = (0, 0);
+    while i < b.len() {
+        let c = b[i];
+        if PLAIN[c as usize] {
+            i += 1;
             continue;
         }
+        // `i` is at a character's first byte: every byte skipped so far was a whole character.
         r.push_str(&s[run..i]);
-        run = i + c.len_utf8();
-        let v = c as u32;
+        if c == b'_' {
+            r.push_str("__");
+            i += 1;
+            run = i;
+            continue;
+        }
+        let ch = s[i..].chars().next().unwrap_or('\0');
+        i += ch.len_utf8();
+        run = i;
+        let v = ch as u32;
         let (tag, digits) = match v {
-            0x5f => {
-                r.push_str("__");
-                continue;
-            }
             0..0x100 => ('x', 2),
             0x100..0x10000 => ('u', 4),
             _ => ('U', 8),
@@ -409,7 +430,19 @@ fn mangle_aux(n: &[Comp], r: &mut String) {
                 mangle_aux(init, r);
                 r.push('_');
             }
-            let _ = write!(r, "{i}_");
+            // Written by hand, as the escapes are (every private name has one: `_private.M.0`).
+            let mut digits = [0u8; 20];
+            let (mut k, mut v) = (digits.len(), *i);
+            loop {
+                k -= 1;
+                digits[k] = b'0' + (v % 10) as u8;
+                v /= 10;
+                if v == 0 {
+                    break;
+                }
+            }
+            r.push_str(std::str::from_utf8(&digits[k..]).unwrap_or("0"));
+            r.push('_');
         }
     }
 }

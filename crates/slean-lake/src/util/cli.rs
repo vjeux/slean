@@ -32,6 +32,7 @@ lean_obj::import! {
 }
 
 /// `Lake.ArgList.mk args`.
+#[lean_obj::lean_export("Lake.ArgList.mk", boxed)]
 pub fn arg_list_mk(
     args: &lean_types::List<lean_obj::LString>,
 ) -> lean_types::List<lean_obj::LString> {
@@ -39,11 +40,13 @@ pub fn arg_list_mk(
 }
 
 /// `Lake.ArgsT.run args self`: `StateT.run self args`.
+#[lean_obj::lean_export("Lake.ArgsT.run", erased = [0, 1], red_arg(x2, x3))]
 pub fn args_t_run(args: lean_types::List<lean_obj::LString>, x: Obj) -> Obj {
     Closure::cast_ref(&x).apply(vec![args.into_obj()])
 }
 
 /// `Lake.ArgsT.run' args self`: `StateT.run' self args` (`Prod.fst <$> self args`).
+#[lean_obj::lean_export("Lake.ArgsT.run'", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn args_t_run_prime(
     functor: lean_types::init::prelude::Functor<Obj>,
     args: lean_types::List<lean_obj::LString>,
@@ -55,16 +58,19 @@ pub fn args_t_run_prime(
 }
 
 /// `Lake.ArgsT.run'._redArg._lam_0`: `Prod.fst`.
+#[lean_obj::lean_export("Lake.ArgsT.run'._redArg._lam_0", boxed)]
 pub fn args_t_run_prime_lam_0(p: &Obj) -> Obj {
     field(p, 0)
 }
 
 /// `Lake.getArgs`: `get`.
+#[lean_obj::lean_export("Lake.getArgs", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn get_args(state: &lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
     field(state.as_obj(), 0)
 }
 
 /// `Lake.setArgs args`: `set args`.
+#[lean_obj::lean_export("Lake.setArgs", erased = [0], red_arg(x1, x2))]
 pub fn set_args(
     state: lean_types::init::prelude::MonadStateOf<Obj>,
     args: lean_types::List<lean_obj::LString>,
@@ -73,11 +79,13 @@ pub fn set_args(
 }
 
 /// `Lake.takeArg?`: the first argument, removed.
+#[lean_obj::lean_export("Lake.takeArg?", erased = [0], red_arg(x1))]
 pub fn take_arg_q(state: lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
     modify_get(state.as_obj(), take_arg_q_pap())
 }
 
 /// `Lake.takeArg?._redArg._lam_0`: `fun | [] => (none, []) | arg :: args => (some arg, args)`.
+#[lean_obj::lean_export("Lake.takeArg?._redArg._lam_0")]
 pub fn take_arg_q_lam_0(args: Obj) -> Obj {
     match args.ctor() {
         None => pair(Obj::boxed(0), args.clone()),
@@ -89,6 +97,7 @@ pub fn take_arg_q_lam_0(args: Obj) -> Obj {
 }
 
 /// `Lake.takeArgD default`: the first argument, removed, or `default`.
+#[lean_obj::lean_export("Lake.takeArgD", erased = [0], red_arg(x1, x2))]
 pub fn take_arg_d(
     state: lean_types::init::prelude::MonadStateOf<Obj>,
     default: lean_obj::LString,
@@ -97,6 +106,7 @@ pub fn take_arg_d(
 }
 
 /// `Lake.takeArgD._redArg._lam_0`: `fun | [] => (default, []) | arg :: args => (arg, args)`.
+#[lean_obj::lean_export("Lake.takeArgD._redArg._lam_0")]
 pub fn take_arg_d_lam_0(default: Obj, args: Obj) -> Obj {
     match args.ctor() {
         None => pair(default, args.clone()),
@@ -105,16 +115,19 @@ pub fn take_arg_d_lam_0(default: Obj, args: Obj) -> Obj {
 }
 
 /// `Lake.takeArgs`: every argument, removed.
+#[lean_obj::lean_export("Lake.takeArgs", erased = [0], red_arg(x1))]
 pub fn take_args(state: lean_types::init::prelude::MonadStateOf<Obj>) -> Obj {
     modify_get(state.as_obj(), take_args_pap())
 }
 
 /// `Lake.takeArgs._redArg._lam_0`: `fun args => (args, [])`.
+#[lean_obj::lean_export("Lake.takeArgs._redArg._lam_0")]
 pub fn take_args_lam_0(args: Obj) -> Obj {
     pair(args, Obj::boxed(0))
 }
 
 /// `Lake.consArg arg`: `arg` pushed in front of the arguments.
+#[lean_obj::lean_export("Lake.consArg", erased = [0], red_arg(x1, x2))]
 pub fn cons_arg(
     state: lean_types::init::prelude::MonadStateOf<Obj>,
     arg: lean_obj::LString,
@@ -123,6 +136,7 @@ pub fn cons_arg(
 }
 
 /// `Lake.consArg._redArg._lam_0`: `fun args => ((), arg :: args)`.
+#[lean_obj::lean_export("Lake.consArg._redArg._lam_0")]
 pub fn cons_arg_lam_0(arg: Obj, args: Obj) -> Obj {
     pair(Obj::boxed(0), Obj::new_ctor(1, [arg, args], 0).finish())
 }
@@ -157,6 +171,7 @@ fn cons_then(monad: &Obj, state: &Obj, rest: &str, k: Closure) -> Obj {
 }
 
 /// `Lake.shortOptionWithEq._redArg._lam_0`: `handle (opt.get ⟨1⟩)`.
+#[lean_obj::lean_export("Lake.shortOptionWithEq._redArg._lam_0", boxed)]
 pub fn short_option_with_eq_lam_0(opt: &Obj, handle: Obj, _u: Obj) -> Obj {
     let opt = lean_obj::LString::cast_ref(opt);
     let c = char_at(opt.as_str(), 1);
@@ -164,11 +179,13 @@ pub fn short_option_with_eq_lam_0(opt: &Obj, handle: Obj, _u: Obj) -> Obj {
 }
 
 /// `Lake.shortOptionWithEq._redArg._lam_1`: `fun args => ((), rest :: args)`.
+#[lean_obj::lean_export("Lake.shortOptionWithEq._redArg._lam_1")]
 pub fn short_option_with_eq_lam_1(rest: Obj, args: Obj) -> Obj {
     cons_arg_lam_0(rest, args)
 }
 
 /// `Lake.longOptionOrSpace._redArg._lam_0`: `handle (opt.extract 0 pos)`.
+#[lean_obj::lean_export("Lake.longOptionOrSpace._redArg._lam_0", boxed)]
 pub fn long_option_or_space_lam_0(opt: &Obj, pos: &Obj, handle: Obj, _u: Obj) -> Obj {
     let (opt, pos) = (
         lean_obj::LString::cast_ref(opt),
@@ -205,6 +222,7 @@ fn short_with(
 }
 
 /// `Lake.shortOptionWithEq handle opt`: `-x=arg`.
+#[lean_obj::lean_export("Lake.shortOptionWithEq", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn short_option_with_eq(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -215,6 +233,7 @@ pub fn short_option_with_eq(
 }
 
 /// `Lake.shortOptionWithSpace handle opt`: `"-x arg"`.
+#[lean_obj::lean_export("Lake.shortOptionWithSpace", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn short_option_with_space(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -225,6 +244,7 @@ pub fn short_option_with_space(
 }
 
 /// `Lake.shortOptionWithArg handle opt`: `-xarg`.
+#[lean_obj::lean_export("Lake.shortOptionWithArg", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn short_option_with_arg(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -250,6 +270,7 @@ fn long_split(monad: &Obj, state: &Obj, handle: Obj, opt: lean_obj::LString, sep
 }
 
 /// `Lake.longOptionOrSpace handle opt`: `"--long arg"`.
+#[lean_obj::lean_export("Lake.longOptionOrSpace", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn long_option_or_space(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -260,6 +281,7 @@ pub fn long_option_or_space(
 }
 
 /// `Lake.longOptionOrEq handle opt`: `--long=arg`.
+#[lean_obj::lean_export("Lake.longOptionOrEq", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn long_option_or_eq(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -270,6 +292,7 @@ pub fn long_option_or_eq(
 }
 
 /// `Lake.longOption handle opt`: `longOptionOrEq (longOptionOrSpace handle)`.
+#[lean_obj::lean_export("Lake.longOption", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn long_option(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -282,6 +305,7 @@ pub fn long_option(
 }
 
 /// `Lake.shortOption shortHandle longHandle opt`: `-x`, `-x=arg`, `"-x arg"` or `-long`.
+#[lean_obj::lean_export("Lake.shortOption", erased = [0, 3], red_arg(x1, x2, x4, x5, x6))]
 pub fn short_option(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -327,6 +351,7 @@ fn is_option_arg(arg: &str) -> bool {
 }
 
 /// `Lake.processLeadingOption handle`: the first argument handled if it is an option.
+#[lean_obj::lean_export("Lake.processLeadingOption", erased = [0], red_arg(x1, x2, x3))]
 pub fn process_leading_option(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -338,6 +363,7 @@ pub fn process_leading_option(
 }
 
 /// `Lake.processLeadingOption._redArg._lam_2`: the step on the argument list.
+#[lean_obj::lean_export("Lake.processLeadingOption._redArg._lam_2")]
 pub fn process_leading_option_lam_2(pure: Obj, handle: Obj, set: Obj, bind: Obj, args: Obj) -> Obj {
     if let Some(c) = args.ctor() {
         let (arg, rest) = (c.field(0).clone(), c.field(1).clone());
@@ -353,12 +379,14 @@ pub fn process_leading_option_lam_2(pure: Obj, handle: Obj, set: Obj, bind: Obj,
 }
 
 /// `Lake.processLeadingOption._redArg._lam_1`: `fun _ => handle arg`.
+#[lean_obj::lean_export("Lake.processLeadingOption._redArg._lam_1")]
 pub fn process_leading_option_lam_1(handle: Obj, arg: Obj, _u: Obj) -> Obj {
     app(&handle, vec![arg])
 }
 
 /// `Lake.processLeadingOptions handle`: the leading options handled (empty arguments skipped)
 /// until a non-option.
+#[lean_obj::lean_export("Lake.processLeadingOptions", erased = [0], red_arg(x1, x2, x3))]
 pub fn process_leading_options(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -372,12 +400,14 @@ pub fn process_leading_options(
 }
 
 /// `Lake.processLeadingOptions._redArg._lam_0`: `fun _ => processLeadingOptions handle`.
+#[lean_obj::lean_export("Lake.processLeadingOptions._redArg._lam_0")]
 pub fn process_leading_options_lam_0(monad: Obj, state: Obj, handle: Obj, _u: Obj) -> Obj {
     process_leading_options(Value::from_obj(monad), Value::from_obj(state), handle)
 }
 
 /// `Lake.processLeadingOptions._redArg._lam_3`: the step on the argument list.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.processLeadingOptions._redArg._lam_3")]
 pub fn process_leading_options_lam_3(
     pure: Obj,
     set: Obj,
@@ -408,6 +438,7 @@ pub fn process_leading_options_lam_3(
 }
 
 /// `Lake.processLeadingOptions._redArg._lam_1`: `fun _ => handle arg >>= rec`.
+#[lean_obj::lean_export("Lake.processLeadingOptions._redArg._lam_1")]
 pub fn process_leading_options_lam_1(handle: Obj, arg: Obj, bind: Obj, rec: Obj, _u: Obj) -> Obj {
     let h = app(&handle, vec![arg]);
     app(&bind, vec![Obj::boxed(0), Obj::boxed(0), h, rec])
@@ -421,6 +452,7 @@ lean_obj::import! {
 
 /// `multiShortOption.loop p` (private): `handle (p.get' opt) >>= fun _ => loop (p.next' opt)`,
 /// `pure ()` at the end.
+#[lean_obj::lean_export("_private.Lake.Util.Cli.0.Lake.multiShortOption.loop", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn multi_short_option_loop(
     monad: lean_types::init::prelude::Monad<Obj>,
     handle: Obj,
@@ -446,6 +478,10 @@ pub fn multi_short_option_loop(
 }
 
 /// `multiShortOption.loop._redArg._lam_0` (private): `fun _ => loop (p.next' opt)`.
+#[lean_obj::lean_export(
+    "_private.Lake.Util.Cli.0.Lake.multiShortOption.loop._redArg._lam_0",
+    boxed
+)]
 pub fn multi_short_option_loop_lam_0(opt: Obj, p: &Obj, monad: Obj, handle: Obj, _u: Obj) -> Obj {
     let s = lean_obj::LString::cast_ref(&opt).as_str().to_string();
     let i = lean_obj::Nat::cast_ref(p).to_u64().unwrap_or(0) as usize;
@@ -459,6 +495,7 @@ pub fn multi_short_option_loop_lam_0(opt: Obj, p: &Obj, monad: Obj, handle: Obj,
 }
 
 /// `Lake.multiShortOption handle opt`: `-abc` as `-a`, `-b`, `-c`.
+#[lean_obj::lean_export("Lake.multiShortOption", erased = [0], red_arg(x1, x2, x3))]
 pub fn multi_short_option(
     monad: lean_types::init::prelude::Monad<Obj>,
     handle: Obj,
@@ -482,6 +519,7 @@ lean_obj::import! {
 
 /// `Lake.option handlers opt`: a long option (`--…`, the `long` handler) or a short one (the
 /// `short` handler, `longShort` for its long form).
+#[lean_obj::lean_export("Lake.option", erased = [0, 3], red_arg(x1, x2, x4, x5))]
 pub fn option(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -498,6 +536,7 @@ pub fn option(
 
 /// `Lake.collectArgs option args`: the remaining arguments, each option (longer than one
 /// character, starting with `-`) handled by `option`, empty arguments skipped.
+#[lean_obj::lean_export("Lake.collectArgs", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn collect_args(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -518,6 +557,7 @@ pub fn collect_args(
 }
 
 /// `Lake.collectArgs._redArg._lam_1`: `fun _ => collectArgs option args`.
+#[lean_obj::lean_export("Lake.collectArgs._redArg._lam_1")]
 pub fn collect_args_lam_1(monad: Obj, state: Obj, option: Obj, args: Obj, _u: Obj) -> Obj {
     collect_args(
         Value::from_obj(monad),
@@ -529,6 +569,7 @@ pub fn collect_args_lam_1(monad: Obj, state: Obj, option: Obj, args: Obj, _u: Ob
 
 /// `Lake.collectArgs._redArg._lam_3`: the step on `takeArg?`'s result.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.collectArgs._redArg._lam_3")]
 pub fn collect_args_lam_3(
     args: Obj,
     monad: Obj,
@@ -570,6 +611,7 @@ pub fn collect_args_lam_3(
 }
 
 /// `Lake.processOptions handle`: every option handled (`collectArgs`), the other arguments kept.
+#[lean_obj::lean_export("Lake.processOptions", erased = [0], red_arg(x1, x2, x3))]
 pub fn process_options(
     monad: lean_types::init::prelude::Monad<Obj>,
     state: lean_types::init::prelude::MonadStateOf<Obj>,
@@ -590,6 +632,7 @@ pub fn process_options(
 }
 
 /// `Lake.processOptions._redArg._lam_0`: `setArgs args.toList`.
+#[lean_obj::lean_export("Lake.processOptions._redArg._lam_0")]
 pub fn process_options_lam_0(state: Obj, args: Obj) -> Obj {
     use lean_types::prelude::*;
     let list: Vec<Obj> = lean_obj::LArray::<Obj>::from_obj(args)

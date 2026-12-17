@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Let.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on a `let`/`have` telescope, types and values included.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::d_simp::d_simp_m::{Res, dsimp, meta, sym, with_let_decl_s};
 use crate::sym::instantiate_s::instantiate_rev_beta_s;
@@ -16,6 +16,7 @@ use lean_types::prelude::*;
 const IMPLICIT: u8 = 1;
 
 /// `dsimpLet e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpLet", boxed)]
 pub fn dsimp_let(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     go(d, e, Vec::new(), false)
 }

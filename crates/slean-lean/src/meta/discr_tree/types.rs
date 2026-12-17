@@ -40,7 +40,7 @@ fn lean_hash<K: HashEq>(x: &Lean<K>) -> u64 {
 }
 
 /// The ported declarations with the signatures of their compiled code, for the generated exports
-/// (`ports.txt`, `gen/exports.rs`).
+/// (by its `#[lean_export]` attributes).
 pub mod exports {
 
     lean_obj::import! {
@@ -50,12 +50,17 @@ pub mod exports {
 
     /// `instance : Hashable Key := ⟨Key.hash⟩` (spec 016 FR16: the one-field class is the native
     /// closure of the exported `Key.hash`).
+    #[lean_obj::lean_export(
+        "Lean.Meta.DiscrTree.instHashableKey",
+        module = "Lean.Meta.DiscrTree.Types"
+    )]
     pub fn inst_hashable_key() -> lean_types::init::prelude::Hashable<Key> {
         lean_obj::Value::from_obj(lean_obj::Value::into_obj(key_hash_pap()))
     }
     use super::*;
 
     /// `Key.hash k`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.hash", boxed)]
     pub fn hash(k: &Key) -> u64 {
         key_hash(k)
     }

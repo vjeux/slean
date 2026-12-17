@@ -926,6 +926,7 @@ pub fn mk_congr_simp_for_const_q(
 pub mod exports {
 
     /// `mkCongrSimpCore? f info kinds subsingletonInstImplicitRhs`.
+    #[lean_obj::lean_export("Lean.Meta.mkCongrSimpCore?", boxed)]
     pub fn mk_congr_simp_core_q(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -939,6 +940,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkCongrSimp?", boxed)]
     pub fn mk_congr_simp_q(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -953,6 +955,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkHCongrWithArityForConst?", boxed)]
     pub fn mk_h_congr_with_arity_for_const_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -963,6 +966,7 @@ pub mod exports {
             super::mk_h_congr_with_arity_for_const_q(m, decl_name, levels, &num_args)?,
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkCongrSimpForConst?", boxed)]
     pub fn mk_congr_simp_for_const_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -973,6 +977,7 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.isHCongrReservedNameSuffix", boxed)]
     pub fn is_hcongr_reserved_name_suffix(s: lean_obj::LString) -> bool {
         super::is_hcongr_reserved_name_suffix(s.as_str())
     }
@@ -982,9 +987,11 @@ pub mod exports {
         LArray::from_vec(v.into_iter().map(lean_types::Boxed::new).collect())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getCongrSimpKinds", boxed)]
     pub fn get_congr_simp_kinds(m: &mut MetaM<'_>, f: Expr, info: &FunInfo) -> MetaResult<Kinds> {
         Ok(kinds(super::get_congr_simp_kinds(m, &f, info)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.getCongrSimpKindsForArgZero", boxed)]
     pub fn get_congr_simp_kinds_for_arg_zero(
         m: &mut MetaM<'_>,
         info: &FunInfo,
@@ -992,9 +999,11 @@ pub mod exports {
         let _ = m;
         Ok(kinds(super::get_congr_simp_kinds_for_arg_zero(info)))
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHCongrWithArity", boxed)]
     pub fn mk_hcongr_with_arity(m: &mut MetaM<'_>, f: Expr, n: Nat) -> MetaResult<CongrTheorem> {
         super::mk_hcongr_with_arity(m, &f, n.to_u64().unwrap_or(u64::MAX) as usize)
     }
+    #[lean_obj::lean_export("Lean.Meta.mkHCongr", boxed)]
     pub fn mk_hcongr(m: &mut MetaM<'_>, f: Expr) -> MetaResult<CongrTheorem> {
         super::mk_hcongr(m, &f)
     }

@@ -309,12 +309,14 @@ pub mod exports {
 
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Server.handleCodeAction", io, boxed)]
     pub fn handle_code_action(
         params: CodeActionParams,
         rc: &RequestContext,
     ) -> Result<Obj, RequestError> {
         super::handle_code_action(params, rc)
     }
+    #[lean_obj::lean_export("Lean.Server.handleCodeActionResolve", io, boxed)]
     pub fn handle_code_action_resolve(
         param: CodeAction,
         rc: &RequestContext,

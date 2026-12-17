@@ -42,8 +42,29 @@ pub struct Cache {
 pub type CanUnfoldPredicateConfig = bool;
 
 #[lean_obj::lean_struct("Lean.Meta.Config")]
-#[derive(LeanInhabited)]
+#[derive(LeanInhabited, LeanRepr)]
+#[lean(inst(Repr = "Lean.Meta.instReprConfig_2"), borrowed(Repr))]
 #[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, true, true, false, true, crate::init::meta_types::TransparencyMode::Default, crate::init::meta_types::EtaStructMode::All, true, true, true, crate::lean::meta::basic::ProjReductionKind::YesWithDelta, true, true, true, true, false))]
+#[lean(reprfield = "foApprox", get = fo_approx)]
+#[lean(reprfield = "ctxApprox", get = ctx_approx)]
+#[lean(reprfield = "quasiPatternApprox", get = quasi_pattern_approx)]
+#[lean(reprfield = "constApprox", get = const_approx)]
+#[lean(reprfield = "isDefEqStuckEx", get = is_def_eq_stuck_ex)]
+#[lean(reprfield = "unificationHints", get = unification_hints)]
+#[lean(reprfield = "proofIrrelevance", get = proof_irrelevance)]
+#[lean(reprfield = "assignSyntheticOpaque", get = assign_synthetic_opaque)]
+#[lean(reprfield = "offsetCnstrs", get = offset_cnstrs)]
+#[lean(reprfield = "transparency", get = transparency)]
+#[lean(reprfield = "etaStruct", get = eta_struct)]
+#[lean(reprfield = "univApprox", get = univ_approx)]
+#[lean(reprfield = "iota", get = iota)]
+#[lean(reprfield = "beta", get = beta)]
+#[lean(reprfield = "proj", get = proj)]
+#[lean(reprfield = "zeta", get = zeta)]
+#[lean(reprfield = "zetaDelta", get = zeta_delta)]
+#[lean(reprfield = "zetaUnused", get = zeta_unused)]
+#[lean(reprfield = "zetaHave", get = zeta_have)]
+#[lean(reprfield = "canUnfoldPredicateConfig", get = can_unfold_predicate_config, via = crate::lean::meta::basic::CanUnfoldPredicateConfigRepr)]
 pub struct Config {
     fo_approx: bool,
     ctx_approx: bool,
@@ -294,6 +315,20 @@ impl lean_obj::HashEq for kinds::SynthInstanceCacheKey {
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         lean_glue::instances::l_Lean_Meta_instBEqSynthInstanceCacheKey_beq(a, b)
+    }
+}
+
+/// `Lean.Meta.CanUnfoldPredicateConfig`'s derived `Repr` (Lean/Meta/Basic.lean: `{ toBool := b }`),
+/// its own rather than its `Bool` field's: other types' fields reach it through this wrapper
+/// (lean-derive's `via`).
+pub struct CanUnfoldPredicateConfigRepr(pub bool);
+
+impl crate::derive::Repr for CanUnfoldPredicateConfigRepr {
+    fn repr_prec<R: crate::derive::ReprRt>(
+        &self,
+        _: u64,
+    ) -> crate::init::data::format::basic::Format {
+        crate::derive::repr_field1::<R, _>("toBool", &self.0)
     }
 }
 

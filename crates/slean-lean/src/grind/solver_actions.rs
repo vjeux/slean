@@ -36,21 +36,37 @@ fn tactic(m: &mut GrindM<'_>, kind: &Name, atom: &str) -> TSyntax {
 }
 
 /// `Action.lia`'s `_lam_0`: `` `(grind| lia) ``.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.lia._lam_0",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lia_lam_0(m: &mut GrindM<'_>) -> Res<TSyntax> {
     Ok(tactic(m, K_LIA.get(), "lia"))
 }
 
 /// `Action.linarith`'s `_lam_0`: `` `(grind| linarith) ``.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.linarith._lam_0",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_linarith_lam_0(m: &mut GrindM<'_>) -> Res<TSyntax> {
     Ok(tactic(m, K_LINARITH.get(), "linarith"))
 }
 
 /// `Action.ac`'s `_lam_0`: `` `(grind| ac) ``.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.ac._lam_0",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_ac_lam_0(m: &mut GrindM<'_>) -> Res<TSyntax> {
     Ok(tactic(m, K_AC.get(), "ac"))
 }
 
 /// `Action.lia`: `terminalAction Arith.Cutsat.check `(grind| lia)`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.lia", boxed)]
 pub fn lia(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let check = cutsat_check().into_obj();
     let mk = lia_lam_0().into_obj();
@@ -58,6 +74,7 @@ pub fn lia(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResul
 }
 
 /// `Action.linarith`: `terminalAction Arith.Linear.check `(grind| linarith)`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.linarith", boxed)]
 pub fn linarith(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let check = linear_check().into_obj();
     let mk = linarith_lam_0().into_obj();
@@ -65,6 +82,7 @@ pub fn linarith(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<Action
 }
 
 /// `Action.ac`: `solverAction AC.check `(grind| ac)`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.ac", boxed)]
 pub fn ac(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let check = ac_check().into_obj();
     let mk = ac_lam_0().into_obj();

@@ -185,7 +185,7 @@ pub fn apply_beta(f: Expr, rev_args: &[Expr], preserve_data: bool, zeta: bool) -
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls).
+// them directly).
 
 /// `Expr.instantiate1 a e`.
 pub fn instantiate1(a: &Expr, e: &Expr) -> Expr {

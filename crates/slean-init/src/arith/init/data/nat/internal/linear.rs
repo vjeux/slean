@@ -347,6 +347,10 @@ mod tests {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::nat;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.Internal.Linear.fixedVar")] pub c_l_nat_internal_linear_fixedvar "Nat.Internal.Linear.fixedVar" = { nat(100000000) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.Internal.Linear.hugeFuel")] pub c_l_nat_internal_linear_hugefuel "Nat.Internal.Linear.hugeFuel" = { nat(1000000) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.Internal.Linear.fixedVar", module = "Init.Data.Nat.Internal.Linear")] pub c_l_nat_internal_linear_fixedvar "Nat.Internal.Linear.fixedVar" = { nat(100000000) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.Internal.Linear.hugeFuel", module = "Init.Data.Nat.Internal.Linear")] pub c_l_nat_internal_linear_hugefuel "Nat.Internal.Linear.hugeFuel" = { nat(1000000) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "linear/derived.rs"]
+pub mod derived;

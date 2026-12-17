@@ -10,7 +10,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.Do.mgoalHyp")] pub c_l_std_tactic_do_mgoalhyp "Std.Tactic.Do.mgoalHyp" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.Do.mgoalHyp", module = "Std.Tactic.Do.ProofMode")] pub c_l_std_tactic_do_mgoalhyp "Std.Tactic.Do.mgoalHyp" = {
         let v6971_x_1 = c_l_std_tactic_do_mgoalhyp_closed_15();
         let v6967_x_1 = s(" : ");
         let v6968_x_1 = ctor(5, [v6967_x_1.clone()], 0).finish();
@@ -40,7 +40,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_std_tactic_do_mgoalhyp_closed_2 "Std.Tactic.Do.mgoalHyp._closed_2" = { s("Tactic") } }
     lean_obj::lean_const! { pub(crate) c_l_std_tactic_do_mgoalhyp_closed_3 "Std.Tactic.Do.mgoalHyp._closed_3" = { s("Do") } }
     lean_obj::lean_const! { pub(crate) c_l_std_tactic_do_mgoalhyp_closed_6 "Std.Tactic.Do.mgoalHyp._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.Do.mgoalStx")] pub c_l_std_tactic_do_mgoalstx "Std.Tactic.Do.mgoalStx" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.Do.mgoalStx", module = "Std.Tactic.Do.ProofMode")] pub c_l_std_tactic_do_mgoalstx "Std.Tactic.Do.mgoalStx" = {
         let v6984_x_1 = c_l_std_tactic_do_mgoalhyp_closed_15();
         let v6982_x_1 = s("⊢ₛ ");
         let v6983_x_1 = ctor(5, [v6982_x_1.clone()], 0).finish();

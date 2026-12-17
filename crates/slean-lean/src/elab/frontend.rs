@@ -4,8 +4,8 @@
 //! `process`), the incremental snapshots saved and loaded by `--incr-save`/`--incr-load`, and
 //! `runFrontend`, the `lean` executable's driver.
 //!
-//! Safe code over lean-types handles; calls into compiled Lean go through lean-calls; its C
-//! entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C
+//! entries are generated (by its `#[lean_export]` attributes).
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
@@ -28,6 +28,7 @@ fn task_get<T: Value>(t: &SnapshotTask<T>) -> T {
 /// `IO.processCommandsIncrementally inputCtx parserState commandState old?`: the commands
 /// processed by the language processor (reusing `old?`'s snapshots up to the first edit),
 /// waiting for every command; the final state with all messages and info trees.
+#[lean_obj::lean_export("Lean.Elab.IO.processCommandsIncrementally", world, boxed)]
 pub fn io_process_commands_incrementally(
     input_ctx: InputContext,
     parser_state: ModuleParserState,
@@ -53,6 +54,11 @@ pub fn io_process_commands_incrementally(
 
 /// `IO.processCommandsIncrementally.go initialSnap t commands`: the command snapshots collected
 /// in order, then the incremental state of the last one.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.IO.processCommandsIncrementally.go",
+    world,
+    boxed
+)]
 pub fn io_process_commands_incrementally_go(
     input_ctx: InputContext,
     initial_snap: CommandParsedSnapshot,
@@ -117,6 +123,7 @@ pub fn io_process_commands_incrementally_go(
 
 /// `IO.processCommands inputCtx parserState commandState`: the commands processed, the final
 /// frontend state.
+#[lean_obj::lean_export("Lean.Elab.IO.processCommands", io, boxed)]
 pub fn io_process_commands(
     input_ctx: InputContext,
     parser_state: ModuleParserState,
@@ -129,6 +136,7 @@ pub fn io_process_commands(
 
 /// `process input env opts fileName?`: `input`'s commands processed on `env` (no header), the
 /// final environment and messages.
+#[lean_obj::lean_export("Lean.Elab.process", io, boxed)]
 pub fn process(
     input: LString,
     env: lean_types::lean::environment::LeanEnvironment,
@@ -167,6 +175,7 @@ pub fn process(
 
 /// `collectCommandLints t cmdStx? acc` (private): each node's diagnostics paired with the syntax
 /// of the command that produced them, in pre-order.
+#[lean_obj::lean_export("_private.Lean.Elab.Frontend.0.Lean.Elab.collectCommandLints")]
 pub fn collect_command_lints(
     t: SnapshotTree,
     cmd_stx_q: LOption<Syntax>,
@@ -189,6 +198,11 @@ pub fn collect_command_lints(
 
 /// `resolveCancelTokensForSave s` (private): every cancellation token reachable from `s` set,
 /// so that their promises do not block the compactor's traversal during a save.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.resolveCancelTokensForSave",
+    world,
+    boxed
+)]
 pub fn resolve_cancel_tokens_for_save(s: &SnapshotTree) {
     for child in s.children().iter() {
         if let Some(tk) = child.cancel_tk_q().get() {
@@ -200,6 +214,7 @@ pub fn resolve_cancel_tokens_for_save(s: &SnapshotTree) {
 
 /// `setMainModule snap m` (private): `snap`'s post-import command state with main module `m`
 /// (and the auxiliary declaration name generator's private prefix re-derived), when it differs.
+#[lean_obj::lean_export("_private.Lean.Elab.Frontend.0.Lean.Elab.setMainModule")]
 pub fn set_main_module(snap: HeaderParsedSnapshot, m: Name) -> HeaderParsedSnapshot {
     let Some(parsed) = snap.result_q().get().cloned() else {
         return snap;
@@ -264,10 +279,13 @@ fn ir_parts(arts: &lean_types::lean::setup::ModuleArtifacts) -> Vec<FilePath> {
 
 /// `regionsToModuleArtifacts regions` (private): the regions grouped by module (by their base
 /// `.olean` path, in first-seen order) as the `--incr-save` helper file's `ModuleArtifacts`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.regionsToModuleArtifacts",
+    boxed
+)]
 pub fn regions_to_module_artifacts(
     regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
 ) -> LArray<lean_types::lean::setup::ModuleArtifacts> {
-    use lean_calls::init::system::file_path::with_extension;
     use lean_types::lean::setup::ModuleArtifacts;
     let none = || LOption::<FilePath>::none();
     let empty = || {
@@ -361,6 +379,11 @@ mod region_imports {
 
 /// `readModuleArtifactRegions arts` (private, unsafe in Lean): a module's `.olean` parts read in
 /// order (each with the previous ones as dependencies), then its `.ir` parts likewise.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.readModuleArtifactRegions",
+    io,
+    boxed
+)]
 pub fn read_module_artifact_regions(
     arts: lean_types::lean::setup::ModuleArtifacts,
 ) -> Result<LArray<lean_types::lean::compacted_region::CompactedRegion>, IoError> {
@@ -383,6 +406,7 @@ pub fn read_module_artifact_regions(
 /// `loadIncrSnapshot fname` (private, unsafe in Lean): a snapshot saved by `--incr-save` (or
 /// `--incr-header-save`) mapped back in, after the dependency regions its `.deps` file names
 /// (read by striped worker tasks).
+#[lean_obj::lean_export("_private.Lean.Elab.Frontend.0.Lean.Elab.loadIncrSnapshot", io, boxed)]
 pub fn load_incr_snapshot(
     fname: FilePath,
 ) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
@@ -461,9 +485,18 @@ pub fn load_incr_snapshot(
                 lean_obj::closure::est_out(r.map(|a| a.into_obj()).map_err(|e| e.into_obj()))
             },
         );
-        chunk_tasks.push(lean_calls::init::system::io::io_as_task::<
-            LArray<lean_types::lean::compacted_region::CompactedRegion>,
-        >(act.into_obj(), Nat::small(0)));
+        chunk_tasks.push(::lean_obj::retype::<
+            _,
+            lean_types::Task<
+                lean_types::init::prelude::Except<
+                    lean_types::init::system::io_error::Error,
+                    LArray<lean_types::lean::compacted_region::CompactedRegion>,
+                >,
+            >,
+        >(slean_init::system::init::system::io::io_as_task(
+            act.into_obj(),
+            Nat::small(0),
+        )));
     }
     let mut dep_regions = Vec::with_capacity(module_arts.len() * 4);
     for t in chunk_tasks {
@@ -481,6 +514,11 @@ pub fn load_incr_snapshot(
 }
 
 /// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (its `_unsafe_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_1",
+    io,
+    boxed
+)]
 pub fn run_frontend_unsafe_1(
     incr_file: FilePath,
 ) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
@@ -489,6 +527,11 @@ pub fn run_frontend_unsafe_1(
 
 /// `runFrontend`'s `unsafe Lean.runInitAttrsForModules res.cmdState.env incr.initModIdxs opts`
 /// (its `_unsafe_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_4",
+    io,
+    boxed
+)]
 pub fn run_frontend_unsafe_4(
     opts: &lean_types::lean::data::options::Options,
     incr: &lean_types::lean::elab::frontend::IncrSnapshot,
@@ -503,12 +546,22 @@ pub fn run_frontend_unsafe_4(
 }
 
 /// `runFrontend`'s `unsafe enableInitializersExecution` (its `_unsafe_7`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_7",
+    world,
+    boxed
+)]
 pub fn run_frontend_unsafe_7() -> Obj {
     crate::data::util::importing_flag::enable_initializers_execution()
 }
 
 /// `runFrontend`'s `unsafe CompactedRegion.save incrFile `_snap toSave env.header.regions none
 /// (allowClosures := true)` (its `_unsafe_12`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_12",
+    io,
+    boxed
+)]
 pub fn run_frontend_unsafe_12(
     env: &lean_types::lean::environment::LeanEnvironment,
     incr_file: &FilePath,
@@ -600,6 +653,7 @@ fn run_frontend_setup(
 /// given), its messages reported, the snapshots saved when asked, and the `.olean`, `.ilean`
 /// and profile written. The final environment unless there were errors.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.runFrontend", io, boxed)]
 pub fn run_frontend(
     input: LString,
     opts: lean_types::lean::data::options::Options,
@@ -736,9 +790,13 @@ pub fn run_frontend(
         return Ok(LOption::none());
     };
     let mut env = cmd_state.env().clone();
-    let final_opts = lean_calls::init::data::list::basic_aux::head_bang(
-        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-        cmd_state.scopes(),
+    let final_opts = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
+        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+            ),
+            ::lean_obj::retype_ref(cmd_state.scopes()),
+        ),
     )
     .opts()
     .clone();
@@ -896,20 +954,20 @@ pub fn run_frontend(
             false,
             false,
         );
-        let refs = lean_calls::lean::server::references::module_refs_to_lsp_module_refs(
-            references.into_obj(),
+        let refs = crate::server::server::references::module_refs_to_lsp_module_refs(
+            ::lean_obj::retype(references),
         );
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
             Nat::small(5),
             main_module_name.clone(),
-            lean_calls::lean::server::references::collect_imports(
+            crate::server::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),
             ),
-            Value::from_obj(refs.fst().clone()),
-            Value::from_obj(refs.snd().clone()),
+            ::lean_obj::retype(refs.fst().clone()),
+            ::lean_obj::retype(refs.snd().clone()),
         );
-        let inst = lean_calls::lean::server::references::INST_TO_JSON_ILEAN.get();
+        let inst = crate::lean_globals::lean::server::references::INST_TO_JSON_ILEAN.get();
         use lean_types::lean::data::json::from_to_json::basic::ToJsonApi as _;
         let json = lean_obj::closure::Closure::cast_ref(inst.to_json()).apply1(ilean.into_obj());
         slean_init::system::init::system::io::write_file(
@@ -984,6 +1042,7 @@ use lean_types::monad::FrontendM;
 type CommandState = lean_types::lean::elab::command::State;
 
 /// `Frontend.setCommandState commandState`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.setCommandState", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn frontend_set_command_state(
     m: &mut FrontendM<'_>,
     command_state: CommandState,
@@ -1038,6 +1097,7 @@ fn run_command_elab<R>(
 }
 
 /// `Frontend.runCommandElabM x`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.runCommandElabM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn frontend_run_command_elab_m(m: &mut FrontendM<'_>, x: Obj) -> Result<Obj, IoError> {
     let x = lean_obj::closure::Closure::from_obj(x);
     run_command_elab(m, |cm| {
@@ -1047,6 +1107,7 @@ pub fn frontend_run_command_elab_m(m: &mut FrontendM<'_>, x: Obj) -> Result<Obj,
 }
 
 /// `Frontend.elabCommandAtFrontend stx`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.elabCommandAtFrontend", boxed)]
 pub fn frontend_elab_command_at_frontend(
     m: &mut FrontendM<'_>,
     stx: Syntax,
@@ -1059,6 +1120,7 @@ pub fn frontend_elab_command_at_frontend(
 }
 
 /// `Frontend.updateCmdPos`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.updateCmdPos", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn frontend_update_cmd_pos(m: &mut FrontendM<'_>) -> Result<(), IoError> {
     use lean_types::lean::parser::module::ModuleParserStateApi as _;
     m.state().update(|s| {
@@ -1069,16 +1131,19 @@ pub fn frontend_update_cmd_pos(m: &mut FrontendM<'_>) -> Result<(), IoError> {
 }
 
 /// `Frontend.getParserState`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.getParserState", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn frontend_get_parser_state(m: &mut FrontendM<'_>) -> Result<ModuleParserState, IoError> {
     Ok(m.get_state().parser_state().clone())
 }
 
 /// `Frontend.getCommandState`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.getCommandState", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn frontend_get_command_state(m: &mut FrontendM<'_>) -> Result<CommandState, IoError> {
     Ok(m.get_state().command_state().clone())
 }
 
 /// `Frontend.setParserState ps`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.setParserState", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn frontend_set_parser_state(
     m: &mut FrontendM<'_>,
     ps: ModuleParserState,
@@ -1088,6 +1153,7 @@ pub fn frontend_set_parser_state(
 }
 
 /// `Frontend.setMessages msgs`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.setMessages", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn frontend_set_messages(m: &mut FrontendM<'_>, msgs: MessageLog) -> Result<(), IoError> {
     use lean_types::lean::elab::command::StateApi as _;
     m.state().update(|s| {
@@ -1098,12 +1164,14 @@ pub fn frontend_set_messages(m: &mut FrontendM<'_>, msgs: MessageLog) -> Result<
 }
 
 /// `Frontend.getInputContext`.
+#[lean_obj::lean_export("Lean.Elab.Frontend.getInputContext", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn frontend_get_input_context(m: &mut FrontendM<'_>) -> Result<InputContext, IoError> {
     Ok(m.ctx().input_ctx().clone())
 }
 
 /// `Frontend.processCommand`: the next command parsed (under `profileit "parsing"`) and
 /// elaborated; whether it was the terminal one.
+#[lean_obj::lean_export("Lean.Elab.Frontend.processCommand", boxed)]
 pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> {
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
@@ -1112,9 +1180,13 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     let cmd_state = frontend_get_command_state(m)?;
     let ictx = frontend_get_input_context(m)?;
     let pstate = frontend_get_parser_state(m)?;
-    let scope = lean_calls::init::data::list::basic_aux::head_bang(
-        crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
-        cmd_state.scopes(),
+    let scope = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
+        slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+            ::lean_obj::retype_ref(
+                crate::lean_globals::lean::elab::command::scope::INST_INHABITED_SCOPE.get(),
+            ),
+            ::lean_obj::retype_ref(cmd_state.scopes()),
+        ),
     );
     let pmctx = lean_types::lean::parser::types::ParserModuleContext::mk(
         cmd_state.env().clone(),
@@ -1163,6 +1235,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
 }
 
 /// `Frontend.processCommands`: commands processed until the terminal one.
+#[lean_obj::lean_export("Lean.Elab.Frontend.processCommands", boxed)]
 pub fn frontend_process_commands(m: &mut FrontendM<'_>) -> Result<(), IoError> {
     while !frontend_process_command(m)? {}
     Ok(())

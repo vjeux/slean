@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): `dsimp` on the arguments of an application, skipping proofs
 //! and (unless configured) instances, as `ProofInstInfo` marks them.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
 use crate::sym::alpha_share_builder::update_app_s;
@@ -18,6 +18,7 @@ use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 
 /// `dsimpAppArgs e`: each argument of `e` simplified (not the head).
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpAppArgs", boxed)]
 pub fn dsimp_app_args(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     let num_args = e.get_app_num_args();
     if num_args == 0 {

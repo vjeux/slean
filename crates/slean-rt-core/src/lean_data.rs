@@ -259,6 +259,15 @@ pub unsafe fn lean_array_swap(a: lean_obj_arg, i: b_lean_obj_arg, j: b_lean_obj_
 // ---------------------------------------------------------------------------------------------
 // Scalar arrays
 
+/// `lean_alloc_sarray_would_overflow` (lean.h): whether a scalar array of `capacity` elements of
+/// `elem_size` bytes has more bytes, with its header, than `size_t` holds.
+pub fn lean_alloc_sarray_would_overflow(elem_size: u32, capacity: usize) -> bool {
+    (elem_size as usize)
+        .checked_mul(capacity)
+        .and_then(|n| n.checked_add(core::mem::size_of::<lean_sarray_object>()))
+        .is_none()
+}
+
 /// # Safety
 /// The runtime's allocator is set up. Returns a fresh scalar array of `capacity` elements of
 /// `elem_size` bytes, whose first `size` elements (`size <= capacity`) the caller writes before
@@ -636,23 +645,13 @@ pub unsafe fn lean_thunk_get(t: b_lean_obj_arg) -> b_lean_obj_res {
 // ---------------------------------------------------------------------------------------------
 // Tasks
 
-/// A task priority from its `Nat` (owned): `lean_task_prio_of_nat` from Lean v4.37 (a big one, or one
-/// of at least `UINT_MAX`, which is reserved for synchronous tasks, is `UINT_MAX - 1`: every
-/// priority above `Task.Priority.max` means the same); until v4.36, `lean_unbox` (spec 036 FR3).
+/// A task priority from its `Nat` (owned): `lean_unbox` (Lean v4.36.0).
 ///
 /// # Safety
 /// `prio` is an owned `Nat`.
 #[inline(always)]
 pub unsafe fn lean_task_prio_of_nat(prio: lean_obj_arg) -> u32 {
-    if slean_version::LEAN_MINOR < 37 {
-        return lean_unbox(prio) as u32;
-    }
-    if lean_is_scalar(prio) && lean_unbox(prio) < u32::MAX as usize {
-        return lean_unbox(prio) as u32;
-    }
-    // SAFETY: `prio` is an owned `Nat` (the caller's contract).
-    unsafe { lean_dec(prio) };
-    u32::MAX - 1
+    lean_unbox(prio) as u32
 }
 /// # Safety
 /// `c` is an owned closure and `prio` is an owned `Nat`.
@@ -1158,21 +1157,6 @@ pub fn lean_uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
     h = h.rotate_left(13);
     h.wrapping_mul(5).wrapping_add(0xe6546b64)
 }
-slean_version::if_ge_4_37! {
-    /// `lean_nat_hash` (lean.h, Lean v4.37): `Literal.natHash`, a boxed number's value, else
-    /// `lean_nat_big_hash`.
-    #[inline(always)]
-    pub unsafe fn lean_nat_hash(a: b_lean_obj_arg) -> u64 {
-        // SAFETY: `a` is a live `Nat` (the caller's contract).
-        unsafe {
-            if lean_is_scalar(a) {
-                lean_unbox(a) as u64
-            } else {
-                crate::nat::lean_nat_big_hash(a)
-            }
-        }
-    }
-}
 #[inline(always)]
 pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
     (b1 != 0 || b2 != 0) as u8
@@ -1181,12 +1165,12 @@ pub fn lean_strict_or(b1: u8, b2: u8) -> u8 {
 pub fn lean_strict_and(b1: u8, b2: u8) -> u8 {
     (b1 != 0 && b2 != 0) as u8
 }
-pub const LEAN_VERSION_MAJOR: usize = slean_version::LEAN_MAJOR;
-pub const LEAN_VERSION_MINOR: usize = slean_version::LEAN_MINOR;
-pub const LEAN_VERSION_PATCH: usize = slean_version::LEAN_PATCH;
+pub const LEAN_VERSION_MAJOR: usize = 4;
+pub const LEAN_VERSION_MINOR: usize = 36;
+pub const LEAN_VERSION_PATCH: usize = 0;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
-pub const LEAN_SPECIAL_VERSION_DESC: &str = slean_version::LEAN_SPECIAL_DESC;
-pub const LEAN_MANUAL_ROOT: &str = slean_version::LEAN_MANUAL_ROOT;
+pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
+pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "linux"))]

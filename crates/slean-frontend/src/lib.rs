@@ -48,7 +48,6 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
 fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
-    std::hint::black_box(slean_olean_abi::lean::entry_points());
     std::hint::black_box(import_image_entry_points());
     std::hint::black_box(lean_entry_points());
     std::hint::black_box(kernel_entry_points());
@@ -68,10 +67,13 @@ fn run(_argc: c_int, _argv: *mut *mut c_char) -> Option<i32> {
     None
 }
 
-/// The C entry points of the IR interpreter that `slean` links: slean-ir's, in place of Lean's
-/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link.
+/// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's
+/// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link; every path
+/// that runs Lean code calls this first, so it also installs what slean-ir asks of them (spec 004
+/// FR36: the environment factory's setup, the executable's symbol lookups).
 pub fn interpreter_entry_points() -> [*const (); 7] {
-    slean_ir::capi::entry_points()
+    slean_ir_capi::install();
+    slean_ir_capi::entry_points()
 }
 
 /// `lean_compacted_region_read`, `_save` and `_free`: slean-olean-abi's, in place of Lean's

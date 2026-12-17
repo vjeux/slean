@@ -1,7 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Offset.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `Nat` expressions as a base plus a constant offset.
 //!
-//! On lean-types' handles (SAFETY.md), calling compiled Lean through lean-calls; the entry points
+//! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
 
 use crate::name;
@@ -180,37 +180,45 @@ pub fn is_nat_value(e: &Expr) -> Option<Nat> {
     if is_nat_expr(e) { eval_nat(e) } else { None }
 }
 
-// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value, and the
+// ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value, and the
 // results whose Lean type the generator leaves as `Obj`.
 
+#[lean_obj::lean_export("Lean.Meta.Sym.Offset.inc", boxed)]
 pub fn entry_inc(o: Offset, k: &Nat) -> Offset {
     inc(&o, k)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset?")]
 pub fn entry_is_offset_opt(e: Expr) -> Obj {
     LOption::from_option(is_offset_opt(&e)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset?'", boxed)]
 pub fn entry_is_offset_opt2(decl_name: &Name, p: Expr) -> Obj {
     LOption::from_option(is_offset_opt2(decl_name, &p)).into_obj()
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset", boxed)]
 pub fn entry_is_offset(e: Expr) -> bool {
     is_offset(&e)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isQuasiOffset", boxed)]
 pub fn entry_is_quasi_offset(p: Expr) -> bool {
     is_quasi_offset(&p)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset'", boxed)]
 pub fn entry_is_offset2(decl_name: &Name, p: Expr) -> bool {
     is_offset2(decl_name, &p)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.toOffset")]
 pub fn entry_to_offset(e: Expr) -> Offset {
     to_offset(&e)
 }
 
+#[lean_obj::lean_export("Lean.Meta.Sym.isNatValue?")]
 pub fn entry_is_nat_value(e: Expr) -> LOption<Nat> {
     LOption::from_option(is_nat_value(&e))
 }

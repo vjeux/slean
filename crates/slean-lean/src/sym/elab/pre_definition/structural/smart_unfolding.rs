@@ -201,6 +201,7 @@ pub fn add_smart_unfolding_def_aux(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `addSmartUnfoldingDefAux preDef recArgPos`.
+#[lean_obj::lean_export("Lean.Elab.Structural.addSmartUnfoldingDefAux", boxed)]
 pub fn entry_add_smart_unfolding_def_aux(
     m: &mut MetaM<'_>,
     pre_def: PreDefinition,
@@ -212,6 +213,7 @@ pub fn entry_add_smart_unfolding_def_aux(
 /// `addSmartUnfoldingDef docCtx preDef recArgPos` (`TermElabM`): unless `preDef` is a proof, its
 /// smart-unfolding definition (`addSmartUnfoldingDefAux`) added by `addNonRec` (`cleanupValue`,
 /// no proof abstraction), with the info trees disabled (`withEnableInfoTree false`).
+#[lean_obj::lean_export("Lean.Elab.Structural.addSmartUnfoldingDef", boxed)]
 pub fn add_smart_unfolding_def(
     m: &mut lean_types::monad::TermM<'_>,
     doc_ctx: lean_types::Prod<

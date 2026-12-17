@@ -47,6 +47,24 @@ pub trait JsonRt {
     fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString;
     /// `Std.Time.DateTime.fromISO8601String s`: the date-time object, or the parse error.
     fn date_time_of_iso8601(s: LString) -> Result<lean_obj::Obj, LString>;
+    /// `s.toArray` of a `Std.HashSet String`: its elements bucket by bucket.
+    fn string_hash_set_to_array(s: &lean_obj::Obj) -> Vec<LString>;
+    /// `Std.HashSet.ofArray xs` of `String`s: each inserted (`insertIfNew`) into `∅`.
+    fn string_hash_set_of_array(xs: Vec<LString>) -> lean_obj::Obj;
+    /// `toJson d` of a `Lean.Lsp.ResolvableCompletionItemData` (hand-written in
+    /// Lean/Data/Lsp/LanguageFeatures.lean: `[uri, line, character, cPos?, id?]`).
+    fn resolvable_completion_item_data_to_json(d: &lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `Lean.Lsp.ResolvableCompletionItemData`: the item.
+    fn resolvable_completion_item_data_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
+    /// `toJson m` of a `Lean.Lsp.ModuleRefs` (`instToJsonModuleRefs`, hand-written in
+    /// Lean/Data/Lsp/Internal.lean: keyed by each identifier's compressed JSON).
+    fn module_refs_to_json(m: &lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `Lean.Lsp.ModuleRefs` (each key parsed back to its identifier): the map.
+    fn module_refs_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
+    /// `toJson m` of a `Lean.Lsp.Decls` (`instToJsonDecls`, hand-written in Lean/Data/Lsp/Internal.lean).
+    fn decls_to_json(m: &lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `Lean.Lsp.Decls`: the map.
+    fn decls_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
     /// `toJson m` of a `JsonRpc.Message` (`instToJsonMessage`, hand-written in
     /// Lean/Data/JsonRpc.lean).
     fn json_rpc_message_to_json(m: lean_obj::Obj) -> Json;
@@ -730,6 +748,20 @@ pub fn bracket(l: &str, f: Format, r: &str) -> Format {
         app(app(text(l), f), text(r)),
     ))
 }
+/// A one-field structure's derived `Repr` (`{ val := 1723 }`), for one stored as its field's
+/// scalar (`Lake.Hash`'s `UInt64`), whose own type has no `Repr` of its own in Rust: the field
+/// shown as a structure field is (lean-derive's), the precedence unread.
+pub fn repr_field1<R: ReprRt, T: Repr>(field: &str, v: &T) -> Format {
+    let indent = (field.chars().count() + 4) as i64;
+    bracket(
+        "{ ",
+        app(
+            app(text(field), text(" := ")),
+            group(nest(indent, v.repr_prec::<R>(0))),
+        ),
+        " }",
+    )
+}
 /// `Format.bracketFill l f r`.
 pub fn bracket_fill(l: &str, f: Format, r: &str) -> Format {
     Format::group(
@@ -753,7 +785,7 @@ pub fn join_sep(fs: Vec<Format>, sep: &Format) -> Format {
     };
     it.fold(first, |acc, f| app(app(acc, sep.clone()), f))
 }
-fn comma_line() -> Format {
+pub fn comma_line() -> Format {
     app(text(","), Format::line())
 }
 /// `Char.quoteCore c inString`.

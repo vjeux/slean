@@ -2,8 +2,8 @@
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
+use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
 use crate::elab::options::{get_bool_option, get_nat_option, name_of};
-use lean_calls::lean::level::{mk_level_i_max_prime, mk_level_max_prime};
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};
@@ -183,11 +183,13 @@ fn to_result<T: Value>(r: LRes<T>) -> EResult<Exception, State, T> {
 }
 
 /// `elabLevel stx` as an `EStateM` entry: `stx` elaborated as a universe level.
+#[lean_obj::lean_export("Lean.Elab.Level.elabLevel")]
 pub fn elab_level(stx: Syntax, ctx: Context, st: State) -> EResult<Exception, State, Level> {
     to_result(elab_level_r(&stx, &ctx, st))
 }
 
 /// `mkFreshLevelMVar` as an `EStateM` entry.
+#[lean_obj::lean_export("Lean.Elab.Level.mkFreshLevelMVar", boxed)]
 pub fn mk_fresh_level_mvar(ctx: &Context, st: State) -> EResult<Exception, State, Level> {
     let _ = ctx;
     to_result(Ok(mk_fresh_level_mvar_r(st)))
@@ -195,6 +197,7 @@ pub fn mk_fresh_level_mvar(ctx: &Context, st: State) -> EResult<Exception, State
 
 /// The `addMessageContext` of `instAddMessageContextLevelElabM` (its `_lam_0`): the message as is
 /// (`EStateM.Result.ok msg s`).
+#[lean_obj::lean_export("Lean.Elab.Level.instAddMessageContextLevelElabM._lam_0", boxed)]
 pub fn inst_add_message_context_level_elab_m_lam_0(
     msg: lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -212,6 +215,10 @@ mod add_message_context_paps {
 }
 
 /// `instAddMessageContextLevelElabM : AddMessageContext LevelElabM`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Level.instAddMessageContextLevelElabM",
+    module = "Lean.Elab.Level"
+)]
 pub fn inst_add_message_context_level_elab_m() -> lean_obj::Obj {
     use lean_obj::Value as _;
     add_message_context_paps::add_message_context().into_obj()
@@ -219,6 +226,7 @@ pub fn inst_add_message_context_level_elab_m() -> lean_obj::Obj {
 
 /// `instMonadNameGeneratorLevelElabM`'s `getNGen` start (its `_lam_0`, `get` of `EStateM`): the
 /// state as the value.
+#[lean_obj::lean_export("Lean.Elab.Level.instMonadNameGeneratorLevelElabM._lam_0", boxed)]
 pub fn inst_monad_name_generator_lam_0(_ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     EResult::<Exception, State, State>::ok(State::from_obj(s.clone()), State::from_obj(s))
         .into_obj()
@@ -226,6 +234,7 @@ pub fn inst_monad_name_generator_lam_0(_ctx: &lean_obj::Obj, s: lean_obj::Obj) -
 
 /// `instMonadNameGeneratorLevelElabM`'s `getNGen` (its `_lam_1`, after `get`): the state's name
 /// generator.
+#[lean_obj::lean_export("Lean.Elab.Level.instMonadNameGeneratorLevelElabM._lam_1", boxed)]
 pub fn inst_monad_name_generator_lam_1(
     st: &lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -237,6 +246,7 @@ pub fn inst_monad_name_generator_lam_1(
 
 /// `instMonadNameGeneratorLevelElabM`'s `setNGen ngen` (its `_lam_2`): the state with the name
 /// generator replaced.
+#[lean_obj::lean_export("Lean.Elab.Level.instMonadNameGeneratorLevelElabM._lam_2", boxed)]
 pub fn inst_monad_name_generator_lam_2(
     ngen: lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -249,6 +259,7 @@ pub fn inst_monad_name_generator_lam_2(
 
 /// `instMonadOptionsLevelElabM`'s `getOptions` (its `_lam_0`, after `read`): the context's
 /// options.
+#[lean_obj::lean_export("Lean.Elab.Level.instMonadOptionsLevelElabM._lam_0", boxed)]
 pub fn inst_monad_options_lam_0(
     ctx: &lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -259,6 +270,7 @@ pub fn inst_monad_options_lam_0(
 }
 
 /// `instMonadRefLevelElabM`'s `getRef` (its `_lam_0`, after `read`): the context's reference.
+#[lean_obj::lean_export("Lean.Elab.Level.instMonadRefLevelElabM._lam_0", boxed)]
 pub fn inst_monad_ref_lam_0(
     ctx: &lean_obj::Obj,
     _ctx: &lean_obj::Obj,
@@ -270,6 +282,7 @@ pub fn inst_monad_ref_lam_0(
 
 /// `instMonadRefLevelElabM`'s `withRef ref x` (its `_lam_1`): `x` with the context's reference
 /// replaced by `ref`.
+#[lean_obj::lean_export("Lean.Elab.Level.instMonadRefLevelElabM._lam_1", erased = [0], boxed)]
 pub fn inst_monad_ref_lam_1(
     r: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -301,7 +314,7 @@ pub mod lean_consts {
         pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
         pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
     }
-    lean_obj::lean_const! { pub c_l_lean_elab_level_instmonadnamegeneratorlevelelabm "Lean.Elab.Level.instMonadNameGeneratorLevelElabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Level.instMonadNameGeneratorLevelElabM", module = "Lean.Elab.Level")] pub c_l_lean_elab_level_instmonadnamegeneratorlevelelabm "Lean.Elab.Level.instMonadNameGeneratorLevelElabM" = {
         let v372_x_1 = obj(p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_2_boxed_0());
         let v371_x_1 = obj(p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_1_boxed_0());
         let v371_x_2 = obj(p_l_lean_elab_level_instmonadnamegeneratorlevelelabm_lam_0_boxed_0());
@@ -309,7 +322,7 @@ pub mod lean_consts {
         let v372_x_2 = obj(p_l_readert_bind_boxed_7(boxed(0), boxed(0), v371_x_3.clone(), boxed(0), boxed(0), v371_x_2.clone(), v371_x_1.clone()));
         ctor(0, [v372_x_2.clone(), v372_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_level_instmonadoptionslevelelabm "Lean.Elab.Level.instMonadOptionsLevelElabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Level.instMonadOptionsLevelElabM", module = "Lean.Elab.Level")] pub c_l_lean_elab_level_instmonadoptionslevelelabm "Lean.Elab.Level.instMonadOptionsLevelElabM" = {
         let v375_x_1 = obj(p_l_lean_elab_level_instmonadoptionslevelelabm_lam_0_boxed_0());
         let v375_x_2 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11();
         let v375_x_3 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
@@ -332,7 +345,7 @@ pub mod lean_consts {
         let x_1 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_10();
         obj(p_l_readert_read_boxed_3(boxed(0), boxed(0), x_1.clone()))
     } }
-    lean_obj::lean_const! { pub c_l_lean_elab_level_instmonadreflevelelabm "Lean.Elab.Level.instMonadRefLevelElabM" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Level.instMonadRefLevelElabM", module = "Lean.Elab.Level")] pub c_l_lean_elab_level_instmonadreflevelelabm "Lean.Elab.Level.instMonadRefLevelElabM" = {
         let v388_x_1 = obj(p_l_lean_elab_level_instmonadreflevelelabm_lam_1_boxed_0());
         let v387_x_1 = obj(p_l_lean_elab_level_instmonadreflevelelabm_lam_0_boxed_0());
         let v387_x_2 = c_l_lean_elab_level_instmonadoptionslevelelabm_closed_11();

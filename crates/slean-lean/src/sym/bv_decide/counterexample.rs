@@ -4,8 +4,8 @@
 //!
 //! `DiagnosisM` and the explainers are private to the file and never escape
 //! `explainCounterExampleQuality`: their state is plain Rust here, with Lean's own hash sets where
-//! their iteration order reaches the message. Safe code over lean-types handles, calling compiled
-//! Lean through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! their iteration order reaches the message. Safe code over lean-types handles;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str};
@@ -558,6 +558,7 @@ pub fn explain_counter_example_quality(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `reconstructCounterExample aig assignment atomsAssignment`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", boxed)]
 pub fn entry_reconstruct_counter_example(
     aig: AIG<BVBit>,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
@@ -567,6 +568,7 @@ pub fn entry_reconstruct_counter_example(
 }
 
 /// `explainCounterExampleQuality counterExample`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", boxed)]
 pub fn entry_explain_counter_example_quality(
     m: &mut MetaM<'_>,
     cex: CounterExample,

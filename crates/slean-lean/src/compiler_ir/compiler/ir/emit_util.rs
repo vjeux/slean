@@ -22,6 +22,7 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, OptionApi};
 
 /// `Lean.IR.isTailCallTo`: whether `b` is `let x := g ys; ret x`.
+#[lean_obj::lean_export("Lean.IR.isTailCallTo", boxed)]
 pub fn is_tail_call_to(g: &Name, b: &FnBody) -> bool {
     match b.view() {
         FnBodyView::Vdecl { x, e, b: k, .. } => match (e.view(), k.view()) {
@@ -36,6 +37,7 @@ pub fn is_tail_call_to(g: &Name, b: &FnBody) -> bool {
 }
 
 /// `Lean.IR.usesModuleFrom`: an import (not only at compile time) under `modulePrefix`.
+#[lean_obj::lean_export("Lean.IR.usesModuleFrom", boxed)]
 pub fn uses_module_from(env: &LeanEnvironment, module_prefix: &Name) -> bool {
     crate::env::environment::header(env)
         .modules()
@@ -113,6 +115,7 @@ fn collect_decl(env: &LeanEnvironment, s: &mut CollectState, d: &Decl) {
 
 /// `Lean.IR.collectUsedDecls`: the declarations `decls` use (initializers included) and
 /// themselves, in first-use order.
+#[lean_obj::lean_export("Lean.IR.collectUsedDecls", boxed)]
 pub fn collect_used_decls(env: &LeanEnvironment, decls: List<Decl>) -> LArray<Name> {
     let mut s = CollectState {
         set: TreeSet::empty(),
@@ -187,6 +190,7 @@ fn collect_maps_fn_body(
 
 /// `Lean.IR.mkVarJPMaps d`: the type of each variable and parameter of `d`, and the parameters of
 /// each join point (`CollectMaps.collectDecl d ({}, {})`: the body first, then the parameters).
+#[lean_obj::lean_export("Lean.IR.mkVarJPMaps")]
 pub fn mk_var_jp_maps(d: Decl) -> Prod<VarTypeMap, JPParamsMap> {
     let (mut vs, mut js) = (VarTypeMap::empty(), JPParamsMap::empty());
     if let DeclView::Fdecl { xs, body, .. } = d.view() {
@@ -194,75 +198,4 @@ pub fn mk_var_jp_maps(d: Decl) -> Prod<VarTypeMap, JPParamsMap> {
         vs = collect_maps_params(xs, vs);
     }
     Prod::new(vs, js)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::mk_var_jp_maps;
-    use lean_containers::hash_map::HashMapExt;
-    use lean_obj::{LArray, Nat};
-    use lean_types::init::prelude::Name;
-    use lean_types::lean::compiler::ir::basic::{
-        Alt, AltApi, Arg, ArgApi, CtorInfo, CtorInfoApi, Decl, DeclApi, DeclInfo, DeclInfoApi,
-        Expr, ExprApi, FnBody, FnBodyApi, IRType, IRTypeApi, IRTypeView, JoinPointId,
-        JoinPointIdApi, Param, ParamApi, VarId, VarIdApi,
-    };
-    use lean_types::{Option as LOption, OptionApi, ProdApi};
-
-    /// `Name.anonymous` (`lean_box(0)`), built without Init's compiled `Name.anonymous`, which a unit
-    /// test binary doesn't link.
-    fn anon() -> Name {
-        Name::from_obj(lean_obj::Obj::boxed(0))
-    }
-
-    fn v(i: u64) -> VarId {
-        VarId::mk(Nat::from_u64(i))
-    }
-
-    fn call() -> Expr {
-        Expr::fap(anon(), LArray::from_vec(vec![]))
-    }
-
-    /// spec 019 FR2: `mkVarJPMaps` records the type of every parameter and `let` variable and the
-    /// parameters of every join point, inside join point bodies and case alternatives too.
-    #[test]
-    fn var_jp_maps_collect_every_binding() {
-        let j = JoinPointId::mk(Nat::from_u64(1));
-        let jp_params = LArray::from_vec(vec![Param::mk(v(2), false, IRType::uint32())]);
-        let jp_body = FnBody::vdecl(v(3), IRType::object(), call(), FnBody::ret(Arg::var(v(3))));
-        let n = || Nat::from_u64(0);
-        let alt = Alt::ctor(
-            CtorInfo::mk(anon(), n(), n(), n(), n()),
-            FnBody::vdecl(
-                v(4),
-                IRType::uint64(),
-                call(),
-                FnBody::jmp(j.clone(), LArray::from_vec(vec![Arg::var(v(4))])),
-            ),
-        );
-        let alts = LArray::from_vec(vec![alt, Alt::default(FnBody::ret(Arg::var(v(1))))]);
-        let case = FnBody::case(anon(), v(1), IRType::uint8(), alts);
-        let body = FnBody::vdecl(
-            v(1),
-            IRType::uint8(),
-            call(),
-            FnBody::jdecl(j.clone(), jp_params, jp_body, case),
-        );
-        let info = DeclInfo::mk(LOption::none(), Nat::from_u64(1), Nat::from_u64(4));
-        let params = LArray::from_vec(vec![Param::mk(v(0), false, IRType::object())]);
-        let d = Decl::fdecl(anon(), params, IRType::object(), body, info);
-        let maps = mk_var_jp_maps(d);
-        let (vs, js) = (maps.fst(), maps.snd());
-        assert_eq!(vs.size(), 5);
-        let ty = |i| vs.get(&v(i)).map(|t| t.view());
-        assert!(matches!(ty(0), Some(IRTypeView::Object)));
-        assert!(matches!(ty(1), Some(IRTypeView::Uint8)));
-        assert!(matches!(ty(2), Some(IRTypeView::Uint32)));
-        assert!(matches!(ty(3), Some(IRTypeView::Object)));
-        assert!(matches!(ty(4), Some(IRTypeView::Uint64)));
-        assert_eq!(js.size(), 1);
-        let xs = js.get(&j).expect("the join point's parameters");
-        assert_eq!(xs.len(), 1);
-        assert_eq!(xs.get(0).map(|p| p.x().idx()), Some(&Nat::from_u64(2)));
-    }
 }

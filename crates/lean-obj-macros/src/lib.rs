@@ -68,6 +68,7 @@ fn expand_pap(item: &Import, arity: &syn::LitInt) -> syn::Result<Tokens> {
         fixed.push(quote!(<#ty as ::lean_obj::ffi::IntoBoxed>::into_boxed(#n)));
     }
     let sym = syn::Ident::new(&symbol.value(), symbol.span());
+    let count = fixed.len();
     Ok(quote! {
         #(#attrs)*
         #vis #sig {
@@ -75,7 +76,9 @@ fn expand_pap(item: &Import, arity: &syn::LitInt) -> syn::Result<Tokens> {
             unsafe extern "C" {
                 fn #sym();
             }
-            let fixed: ::std::vec::Vec<::lean_obj::Obj> = ::std::vec![#(#fixed),*];
+            // The arguments in an array: a closure built as compiled code builds it, with no heap
+            // buffer in between (spec 016 FR21).
+            let fixed: [::lean_obj::Obj; #count] = [#(#fixed),*];
             // SAFETY: `symbol` is a compiled function of `arity` owned object parameters (a
             // `___boxed` form, or a function whose parameters are all objects).
             unsafe { ::lean_obj::closure::Closure::pap(#sym as *const ::core::ffi::c_void, #arity, fixed) }
@@ -377,6 +380,7 @@ mod lean_derive;
 mod lean_enum;
 mod lean_export;
 mod lean_struct;
+mod module_table;
 
 /// spec 016 FR67: `#[lean_export("Lean.Decl.name", …)]` on a ported function: its C entries (full,
 /// `___boxed` and `_redArg` forms), slot and slot registration, from its Rust signature and the
@@ -398,6 +402,18 @@ pub fn lean_export(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn lean_ports(input: TokenStream) -> TokenStream {
     match syn::parse::<lean_export::PortsTable>(input).and_then(|t| t.expand()) {
+        Ok(t) => t.into(),
+        Err(e) => e.to_compile_error().into(),
+    }
+}
+
+/// spec 016 FR67: `lean_module_init! { "M" { imports [..]; steps [..]; .. } .. }`, a crate's
+/// module initializers (one entry per swapped module), hand-maintained and checked against the IR
+/// by `cargo xtask abi-verify`: each entry expands to its module's initializers and statics, the
+/// table to the crate's `entry_points()`.
+#[proc_macro]
+pub fn lean_module_init(input: TokenStream) -> TokenStream {
+    match syn::parse::<module_table::Table>(input).and_then(|t| t.expand()) {
         Ok(t) => t.into(),
         Err(e) => e.to_compile_error().into(),
     }

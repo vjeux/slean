@@ -248,6 +248,10 @@ pub fn rw_fix_eq_with(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `deltaLHSUntilFix declName declNameNonRec mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix",
+    boxed
+)]
 pub fn entry_delta_lhs_until_fix(
     m: &mut MetaM<'_>,
     decl_name: Name,
@@ -258,16 +262,28 @@ pub fn entry_delta_lhs_until_fix(
 }
 
 /// `rwFixUnder lhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixUnder",
+    boxed
+)]
 pub fn entry_rw_fix_under(m: &mut MetaM<'_>, lhs: Expr) -> Res<Expr> {
     rw_fix_under(m, &lhs)
 }
 
 /// `rwFixEq mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq",
+    boxed
+)]
 pub fn entry_rw_fix_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     rw_fix_eq(m, &mvar_id)
 }
 
 /// `rwFixEqWith declNameNonRec fixEq numFixed mvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEqWith",
+    boxed
+)]
 pub fn entry_rw_fix_eq_with(
     m: &mut MetaM<'_>,
     decl_name_non_rec: Name,
@@ -715,6 +731,7 @@ fn mk_unfold_eq_do_realize(
 }
 
 /// `registerEqnsInfo preDefs declNameNonRec fixedParamPerms fixpointType`.
+#[lean_obj::lean_export("Lean.Elab.PartialFixpoint.registerEqnsInfo", boxed)]
 pub fn entry_register_eqns_info(
     m: &mut MetaM<'_>,
     pre_defs: LArray<PreDef>,
@@ -727,6 +744,10 @@ pub fn entry_register_eqns_info(
 }
 
 /// `getUnfoldFor? declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.getUnfoldFor?",
+    boxed
+)]
 pub fn entry_get_unfold_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Option<Name>> {
     Ok(lean_types::Option::from_option(get_unfold_for_q(
         m, &decl_name,

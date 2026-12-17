@@ -63,7 +63,7 @@ pub fn elab_m_clear(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 
@@ -72,6 +72,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMClear",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Clear.lean:19"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMClear", boxed)]
     pub fn elab_m_clear(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::elab_m_clear(t, &stx)
     }

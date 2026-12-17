@@ -132,6 +132,10 @@ fn lift_term_elab_m<T: Value>(
 
 /// `mkRecallSuggestion declName` (private): `recall <signature>`, the constant delaborated with
 /// its signature (no universes) and pretty-printed at the default width.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Recall.0.Lean.Elab.Recall.mkRecallSuggestion",
+    boxed
+)]
 pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
     use lean_types::lean::level::{Level, LevelApi as _};
     let decl = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
@@ -169,6 +173,7 @@ pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
     decl = "Lean.Elab.Recall.elabRecall?",
     lean_src = "Lean/Elab/Recall.lean:34"
 )]
+#[lean_obj::lean_export("Lean.Elab.Recall.elabRecall?", boxed)]
 pub fn elab_recall_q(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     use crate::elab::quot::{arg, get_id, is_of_kind};
     use lean_types::lean::meta::try_this::{
@@ -682,6 +687,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
     decl = "Lean.Elab.Recall.elabRecall",
     lean_src = "Lean/Elab/Recall.lean:45"
 )]
+#[lean_obj::lean_export("Lean.Elab.Recall.elabRecall", boxed)]
 pub fn elab_recall(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     use crate::elab::quot::{arg, is_none, is_of_kind, matches_null};
     let unsupported = || Err(crate::elab::exception::unsupported_syntax_exception());

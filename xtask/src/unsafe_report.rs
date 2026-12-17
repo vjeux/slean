@@ -310,7 +310,14 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // persistent, as run_init does.
     // +1 (perf-daemon, Dec 15, vjeux's unsafe cleanup): abi::initialize_runtime_module, the safe
     // call of the idempotent runtime initialization, which was slean-build's one block.
-    ("slean-ir", 97),
+    // -16 (runtime, Dec 17, spec 004 FR36): the C entry points (capi.rs) move to slean-ir-capi
+    // with their 16 blocks.
+    ("slean-ir", 81),
+    // spec 004 FR36 (Dec 17, runtime, coordinator-approved build-perf lever): slean-ir's C entry
+    // points (lean_eval_const, lean_run_init, ...), moved out of slean-ir with their 16 blocks
+    // unchanged: their arguments and results, closure contexts and stub declarations (tier 1:
+    // JIT/AOT execution).
+    ("slean-ir-capi", 16),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.
@@ -383,7 +390,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // -18 (runtime, spec 003 FR19): libuv's system entries (uv/system.rs) over the frame.
     // -10 (runtime, spec 003 FR19): Std.Net's address entries and conversions over the frame.
     // -2 (runtime, spec 003 FR19): realPath and the profiler's name printing over the frame.
-    ("slean-rt-core", 943),
+    // +1 (runtime, Dec 17, spec 011 FR33): os::process_symbol_table, Windows: the in-process
+    // symbol table read whole, which an import image's save names closure code from.
+    ("slean-rt-core", 944),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
@@ -447,8 +456,6 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-kernel-lean",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
     "slean-lake",
-    // spec 031 FR25: Lake's exported functions through lean_obj::import! only.
-    "slean-version",
     // spec 003 DEC-4 (Dec 12): every crate is on a list. These already said
     // forbid(unsafe_code) (now checked), and slean-panic, slean-rt-macros and lean-obj-macros do now
     // (the proc-macro crates' own code is safe; the `unsafe` in their expansions belongs to the crate
@@ -477,7 +484,7 @@ pub(crate) const FORBID: &[&str] = &[
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003 FR3).
-pub(crate) const GLUE: &[&str] = &["lean-glue", "lean-calls"];
+pub(crate) const GLUE: &[&str] = &["lean-glue"];
 
 /// The crate roots of `crate_dir` that must say `#![forbid(unsafe_code)]`: `src/lib.rs`, and the
 /// binaries' roots (`src/main.rs` and `src/bin/*.rs`, unless the manifest says `autobins = false`,
@@ -858,7 +865,7 @@ mod tests {
     /// check.
     #[test]
     fn every_crate_is_on_one_list() {
-        assert!(unlisted(&["lean-obj", "slean-lean", "lean-calls", "slean-olean-abi"]).is_empty());
+        assert!(unlisted(&["lean-obj", "slean-lean", "lean-glue", "slean-olean-abi"]).is_empty());
         assert_eq!(unlisted(&["slean-new-crate"]), [("slean-new-crate", 0)]);
     }
 

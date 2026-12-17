@@ -103,6 +103,7 @@ pub mod exports {
 
     /// `Expr.collectFVars e` (`StateRefT CollectFVars.State MetaM`): `instantiateMVars e`, then
     /// `modify fun used => Lean.collectFVars used e` (the body is [`super::expr_collect_fvars`]).
+    #[lean_obj::lean_export("Lean.Expr.collectFVars", boxed)]
     pub fn expr_collect_fvars(
         m: &mut lean_types::monad::CollectFVarsM<'_>,
         e: Expr,
@@ -115,6 +116,7 @@ pub mod exports {
 
     /// `LocalDecl.collectFVars localDecl`: its type, then (a let) its value
     /// ([`super::local_decl_collect_fvars`]).
+    #[lean_obj::lean_export("Lean.LocalDecl.collectFVars", boxed)]
     pub fn local_decl_collect_fvars(
         m: &mut lean_types::monad::CollectFVarsM<'_>,
         decl: LocalDecl,
@@ -127,9 +129,11 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
+    #[lean_obj::lean_export("Lean.CollectFVars.State.addDependencies", boxed)]
     pub fn add_dependencies(m: &mut MetaM<'_>, s: State) -> R<State> {
         super::add_dependencies(m, s)
     }
+    #[lean_obj::lean_export("Lean.Meta.removeUnused", boxed)]
     pub fn remove_unused(
         m: &mut MetaM<'_>,
         vars: &LArray<Expr>,

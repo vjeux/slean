@@ -21,6 +21,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalExposeNames",
         lean_src = "Lean/Elab/Tactic/ExposeNames.lean:16"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalExposeNames", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_expose_names(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_expose_names(t, stx)

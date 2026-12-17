@@ -9,7 +9,6 @@
 //! Safe code over the `GoalM` handle, lean-types views and lean-containers; entries from export!.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::grind::handles::{Res, config, meta};
 use crate::m;
 use crate::name;
@@ -351,11 +350,16 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
 }
 
 /// `mbtc ctx` with a Lean `MBTC.Context`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mbtc", boxed)]
 pub fn mbtc(g: &mut GoalM<'_>, ctx: MbtcContext) -> Res<bool> {
     mbtc_with(g, &LeanCtx(ctx))
 }
 
 /// `mainMark` (private, `MBTC.lean`): `mkConst `__grind_main_arg`, built once.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.mainMark",
+    module = "Lean.Meta.Tactic.Grind.MBTC"
+)]
 pub fn main_mark() -> Expr {
     static V: lean_obj::LeanLazy<Expr> =
         lean_obj::LeanLazy::new(|| Expr::r#const(MAIN_MARK.get().clone(), List::nil()));
@@ -363,6 +367,10 @@ pub fn main_mark() -> Expr {
 }
 
 /// `otherMark` (private, `MBTC.lean`): `mkConst `__grind_other_arg`, built once.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.otherMark",
+    module = "Lean.Meta.Tactic.Grind.MBTC"
+)]
 pub fn other_mark() -> Expr {
     static V: lean_obj::LeanLazy<Expr> =
         lean_obj::LeanLazy::new(|| Expr::r#const(OTHER_MARK.get().clone(), List::nil()));

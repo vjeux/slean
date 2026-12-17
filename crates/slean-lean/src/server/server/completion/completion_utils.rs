@@ -39,6 +39,7 @@ fn char_lower(c: char) -> char {
 
 /// `Lean.String.charactersIn a b`: whether the characters of `a` occur in `b` in order,
 /// compared case-insensitively (`Char.toLower`).
+#[lean_obj::lean_export("Lean.String.charactersIn", boxed)]
 pub fn string_characters_in(a: &LString, b: &LString) -> bool {
     go_fast_scalar_(a.as_bytes(), b.as_bytes(), 0, 0)
 }
@@ -96,6 +97,7 @@ fn go_(a: &[u8], b: &[u8], mut a_pos: usize, mut b_pos: usize) -> bool {
 }
 
 /// `Lean.String.charactersIn.goFastScalar aSize bSize aPos bPos` (the sizes are the strings').
+#[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.goFastScalar", erased = [6, 7], boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x4, x5), red_arg_boxed)]
 pub fn string_characters_in_go_fast_scalar(
     a: &LString,
     b: &LString,
@@ -109,6 +111,7 @@ pub fn string_characters_in_go_fast_scalar(
 
 /// `Lean.String.charactersIn.scan lower upper aSize bSize aPos bPos`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.scan", erased = [8, 9], boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x4, x5, x6, x7), red_arg_boxed)]
 pub fn string_characters_in_scan(
     a: &LString,
     b: &LString,
@@ -127,6 +130,10 @@ fn byte_idx(p: &PosRaw) -> usize {
 }
 
 /// `Lean.String.charactersIn.go aPos bPos`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.go",
+    boxed
+)]
 pub fn string_characters_in_go(a: &LString, b: &LString, a_pos: PosRaw, b_pos: PosRaw) -> bool {
     go_(
         a.as_bytes(),
@@ -148,6 +155,7 @@ fn get_prefix(n: &Name) -> Name {
 
 /// `Lean.Server.Completion.minimizeGlobalIdentifierInContext currNamespace openDecls id`: the
 /// shortest name of `id` in the current namespace and under the open declarations.
+#[lean_obj::lean_export("Lean.Server.Completion.minimizeGlobalIdentifierInContext", boxed)]
 pub fn minimize_global_identifier_in_context(
     curr_namespace: Name,
     open_decls: &List<OpenDecl>,
@@ -191,6 +199,9 @@ pub fn minimize_global_identifier_in_context(
 }
 
 /// `minimizeGlobalIdentifierInContext.shortenInCurrentNamespace id currentNamespace`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionUtils.0.Lean.Server.Completion.minimizeGlobalIdentifierInContext.shortenInCurrentNamespace"
+)]
 pub fn minimize_global_identifier_in_context_shorten_in_current_namespace(
     id: Name,
     current_namespace: Name,
@@ -212,6 +223,10 @@ pub fn minimize_global_identifier_in_context_shorten_in_current_namespace(
 }
 
 /// `minimizeGlobalIdentifierInContext.shortenInOpenNamespace id openNamespace`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionUtils.0.Lean.Server.Completion.minimizeGlobalIdentifierInContext.shortenInOpenNamespace",
+    boxed
+)]
 pub fn minimize_global_identifier_in_context_shorten_in_open_namespace(
     id: Name,
     open_namespace: &Name,
@@ -232,6 +247,7 @@ pub fn minimize_global_identifier_in_context_shorten_in_open_namespace(
 
 /// `Lean.Server.Completion.unfoldDefinitionGuarded? e`: `unfoldDefinition? e`, `none` on an
 /// exception.
+#[lean_obj::lean_export("Lean.Server.Completion.unfoldDefinitionGuarded?", boxed)]
 pub fn unfold_definition_guarded_q(m: &mut MetaM<'_>, e: Expr) -> Result<LOption<Expr>, Exception> {
     try_catch(
         m,
@@ -252,6 +268,7 @@ fn get_all_parent_structures(
 
 /// `Lean.Server.Completion.getDotCompletionTypeNames type`: the head constant of `type`, its
 /// parent structures, then those of each unfolding.
+#[lean_obj::lean_export("Lean.Server.Completion.getDotCompletionTypeNames", boxed)]
 pub fn get_dot_completion_type_names(
     m: &mut MetaM<'_>,
     r#type: Expr,
@@ -317,6 +334,7 @@ fn dot_id_visit(m: &mut MetaM<'_>, r#type: Expr, names: &mut Vec<Name>) -> Resul
 
 /// `Lean.Server.Completion.getDotIdCompletionTypeNames type`: the type names `.id` notation
 /// resolves against (errors ignored).
+#[lean_obj::lean_export("Lean.Server.Completion.getDotIdCompletionTypeNames", boxed)]
 pub fn get_dot_id_completion_type_names(
     m: &mut MetaM<'_>,
     r#type: Expr,

@@ -10,6 +10,9 @@ publish = false
 clap = { workspace = true, features = ["derive"] }
 object = { workspace = true, features = ["read_core", "archive", "elf", "macho", "coff", "pe", "std"] }
 blake3 = { workspace = true }
+# `release verify`'s barred smoke steps (spec 038 DEC-2): a run's user time and peak memory, on Windows
+# too (GetProcessTimes, GetProcessMemoryInfo).
+wait4 = { workspace = true }
 cpp_demangle = { workspace = true }
 slean-config = { path = "../crates/slean-config" }
 slean-oracle = { path = "../crates/slean-oracle" }
@@ -26,7 +29,6 @@ slean-cdn = { path = "../crates/slean-cdn" }
 slean-install = { path = "../crates/slean-install" }
 slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }
-slean-version = { path = "../crates/slean-version" }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }
 lean-abi-gen = { path = "../crates/lean-abi-gen" }
@@ -43,6 +45,5 @@ proc-macro2 = { workspace = true, features = ["span-locations"] }
 quote = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
-wait4 = { workspace = true }
 # `cargo xtask lake-slean-check` step 14 (spec 031 FR22): SIGTERM to a build's `lake`.
 nix = { workspace = true, features = ["signal", "process"] }

@@ -407,10 +407,12 @@ pub fn injections_go(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.getCtorNumPropFields", boxed)]
     pub fn get_ctor_num_prop_fields(m: &mut MetaM<'_>, ctor: ConstructorVal) -> MetaResult<Nat> {
         Ok(Nat::small(super::get_ctor_num_prop_fields(m, &ctor)?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.injectionCore", boxed)]
     pub fn injection_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -419,6 +421,7 @@ pub mod exports {
         super::injection_core(m, &mvar_id, &fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.injectionIntro", boxed)]
     pub fn injection_intro(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -430,6 +433,7 @@ pub mod exports {
         super::injection_intro(m, &mvar_id, n, new_names, try_to_clear)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.injection", boxed)]
     pub fn injection(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -439,6 +443,10 @@ pub mod exports {
         super::injection(m, &mvar_id, &fvar_id, new_names)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Injection.0.Lean.Meta.injectionIntro.go",
+        boxed
+    )]
     pub fn injection_intro_go(
         m: &mut MetaM<'_>,
         try_to_clear: bool,
@@ -458,6 +466,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.injections", boxed)]
     pub fn injections(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -469,6 +478,7 @@ pub mod exports {
         super::injections(m, &mvar_id, new_names, d, forbidden)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Injection.0.Lean.Meta.injections.go", boxed)]
     pub fn injections_go(
         m: &mut MetaM<'_>,
         depth: Nat,

@@ -24,6 +24,7 @@ fn alt_code(alt: &Alt) -> Code {
 
 /// `Purity.withAssertPurity is should k`: `k` applied to the (erased) proof of `is = should`, or
 /// the panic and the `Inhabited` default.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Purity.withAssertPurity", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4), red_arg_boxed, repr(x2 = u8, x3 = u8))]
 pub fn purity_with_assert_purity(
     inhabited: &Inhabited<Obj>,
     is: Purity,
@@ -52,11 +53,13 @@ pub fn purity_with_assert_purity(
 }
 
 /// `Alt.forCodeM alt f`: `f` on the alternative's code.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.forCodeM", erased = [0], boxed, red_arg(x3, x4), repr(x1 = u8))]
 pub fn alt_for_code_m(_pu: Purity, _monad: &Monad<Obj>, alt: Alt, f: Obj) -> Obj {
     Closure::cast_ref(&f).apply1(alt_code(&alt).into_obj())
 }
 
 /// `Alt.mapCodeM alt f`: `return alt.updateCode (← f alt.getCode)`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.mapCodeM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
 pub fn alt_map_code_m(_pu: Purity, monad: Monad<Obj>, alt: Alt, f: Obj) -> Obj {
     let monad = monad.into_obj();
     let x = Closure::cast_ref(&f).apply1(alt_code(&alt).into_obj());
@@ -72,11 +75,13 @@ pub fn alt_map_code_m(_pu: Purity, monad: Monad<Obj>, alt: Alt, f: Obj) -> Obj {
 }
 
 /// `Code.forM c f`: `go c`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.forM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
 pub fn code_for_m(pu: Purity, monad: Monad<Obj>, c: Code, f: Obj) -> Obj {
     code_for_m_go(pu, monad, f, c)
 }
 
 /// `Code.forM.go c`: `f c`, then the codes `c` continues with, in order.
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.Code.forM.go", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
 pub fn code_for_m_go(_pu: Purity, monad: Monad<Obj>, f: Obj, c: Code) -> Obj {
     go(&monad.into_obj(), &f, &c)
 }
@@ -136,6 +141,7 @@ fn alts_from(monad: &Obj, f: &Obj, alts: Obj, i: usize) -> Obj {
 }
 
 /// `DeclValue.mapCode f v`: `f` on the code, an extern value as it is.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.mapCode", boxed, red_arg(x1, x2), repr(x0 = u8))]
 pub fn decl_value_map_code(_pu: Purity, f: Obj, v: DeclValue) -> DeclValue {
     match v.view() {
         DeclValueView::Code { code } => {
@@ -147,6 +153,7 @@ pub fn decl_value_map_code(_pu: Purity, f: Obj, v: DeclValue) -> DeclValue {
 }
 
 /// `DeclValue.mapCodeM f v`: `return .code (← f c)` for code, `return v` for an extern value.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.mapCodeM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
 pub fn decl_value_map_code_m(_pu: Purity, monad: Monad<Obj>, f: Obj, v: DeclValue) -> Obj {
     let monad = monad.into_obj();
     match v.view() {
@@ -163,6 +170,7 @@ pub fn decl_value_map_code_m(_pu: Purity, monad: Monad<Obj>, f: Obj, v: DeclValu
 }
 
 /// `DeclValue.forCodeM f v`: `f` on the code, `return ()` for an extern value.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.forCodeM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
 pub fn decl_value_for_code_m(_pu: Purity, monad: Monad<Obj>, f: Obj, v: DeclValue) -> Obj {
     match v.view() {
         DeclValueView::Code { code } => Closure::cast_ref(&f).apply1(code.clone().into_obj()),
@@ -171,6 +179,7 @@ pub fn decl_value_for_code_m(_pu: Purity, monad: Monad<Obj>, f: Obj, v: DeclValu
 }
 
 /// `DeclValue.isCodeAndM v f`: `f` on the code, `pure false` for an extern value.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.DeclValue.isCodeAndM", erased = [0], boxed, red_arg(x2, x3, x4), repr(x1 = u8))]
 pub fn decl_value_is_code_and_m(_pu: Purity, monad: Monad<Obj>, v: DeclValue, f: Obj) -> Obj {
     match v.view() {
         DeclValueView::Code { code } => Closure::cast_ref(&f).apply1(code.clone().into_obj()),

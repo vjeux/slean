@@ -105,18 +105,22 @@ pub mod lean_consts {
         pap fn p_l_lean_omega_linearcombo_neg_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_neg" / 1;
         pap fn p_l_lean_omega_linearcombo_sub_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_sub" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instAdd")] pub c_l_lean_omega_linearcombo_instadd "Lean.Omega.LinearCombo.instAdd" = { obj(p_l_lean_omega_linearcombo_add_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instHMulInt")] pub c_l_lean_omega_linearcombo_insthmulint "Lean.Omega.LinearCombo.instHMulInt" = { obj(p_l_lean_omega_linearcombo_insthmulint_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instInhabited")] pub c_l_lean_omega_linearcombo_instinhabited "Lean.Omega.LinearCombo.instInhabited" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instAdd", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_instadd "Lean.Omega.LinearCombo.instAdd" = { obj(p_l_lean_omega_linearcombo_add_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instHMulInt", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_insthmulint "Lean.Omega.LinearCombo.instHMulInt" = { obj(p_l_lean_omega_linearcombo_insthmulint_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instInhabited", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_instinhabited "Lean.Omega.LinearCombo.instInhabited" = {
         let v1335_x_1 = boxed(0);
         let v1334_x_1 = nat(1);
         let v1335_x_2 = f_lean_nat_to_int(v1334_x_1.clone());
         ctor(0, [v1335_x_2.clone(), v1335_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instNeg")] pub c_l_lean_omega_linearcombo_instneg "Lean.Omega.LinearCombo.instNeg" = { obj(p_l_lean_omega_linearcombo_neg_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instSub")] pub c_l_lean_omega_linearcombo_instsub "Lean.Omega.LinearCombo.instSub" = { obj(p_l_lean_omega_linearcombo_sub_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instToString")] pub c_l_lean_omega_linearcombo_insttostring "Lean.Omega.LinearCombo.instToString" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instNeg", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_instneg "Lean.Omega.LinearCombo.instNeg" = { obj(p_l_lean_omega_linearcombo_neg_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instSub", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_instsub "Lean.Omega.LinearCombo.instSub" = { obj(p_l_lean_omega_linearcombo_sub_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instToString", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_insttostring "Lean.Omega.LinearCombo.instToString" = {
         let v1338_x_1 = obj(p_l_lean_omega_linearcombo_insttostring_private_1_lam_0_boxed_0());
         obj(p_l_lean_omega_linearcombo_insttostring_lam_1_1(v1338_x_1.clone()))
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "linear_combo/derived.rs"]
+pub mod derived;

@@ -17,8 +17,7 @@ use crate::compiler::lcnf::compiler_m::{
     CompilerTrace, NormFVarResult, norm_args_imp, norm_expr_imp, norm_fun_decl, norm_fvar_imp,
     norm_let_decl, norm_params, rec_depth, throw_error, with_rec_depth,
 };
-// This crate's own ports, called in place: through `lean_calls` they would go through Lean's ABI
-// (an exported entry per call, its results boxed).
+// This crate's own ports, called in place.
 use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
 use crate::compiler::lcnf::infer_type::entries as infer_type;
 use crate::compiler::lcnf::types::entries as types;
@@ -994,6 +993,7 @@ pub mod tdo_entries {
     use lean_types::lean::compiler::lcnf::basic::Purity;
     use lean_types::lean::compiler::lcnf::simp::discr_m::CtorInfo as LeanCtorInfo;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findFunDecl'?", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed, repr(x0 = u8))]
     pub fn find_fun_decl_follow(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -1004,18 +1004,22 @@ pub mod tdo_entries {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.CtorInfo.getName", boxed)]
     pub fn ctor_info_get_name(c: &LeanCtorInfo) -> Name {
         CtorInfo::from_lean(c).name()
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.CtorInfo.getNumParams", boxed)]
     pub fn ctor_info_get_num_params(c: &LeanCtorInfo) -> Nat {
         CtorInfo::from_lean(c).num_params()
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.CtorInfo.getNumFields", boxed)]
     pub fn ctor_info_get_num_fields(c: &LeanCtorInfo) -> Nat {
         CtorInfo::from_lean(c).num_fields()
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.getIndInfo?", boxed)]
     pub fn get_ind_info_q(
         m: &mut lean_types::monad::CoreM<'_>,
         ty: Expr,
@@ -1028,6 +1032,7 @@ pub mod tdo_entries {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.InlineCandidateInfo.arity", boxed)]
     pub fn inline_candidate_info_arity(
         info: &lean_types::lean::compiler::lcnf::simp::inline_candidate::InlineCandidateInfo,
     ) -> Nat {

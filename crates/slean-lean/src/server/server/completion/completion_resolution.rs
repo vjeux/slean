@@ -50,6 +50,7 @@ fn consume_implicit_prefix_with<R>(
 }
 
 /// `Lean.Lsp.consumeImplicitPrefix e k` (MetaM), `k` a compiled continuation.
+#[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionResolution.0.Lean.Lsp.consumeImplicitPrefix", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn consume_implicit_prefix(m: &mut MetaM<'_>, e: Expr, k: Obj) -> Result<Obj, Exception> {
     let k = Closure::from_obj(k);
     consume_implicit_prefix_with(m, e, &mut |m, e| {
@@ -61,6 +62,7 @@ pub fn consume_implicit_prefix(m: &mut MetaM<'_>, e: Expr, k: Obj) -> Result<Obj
 
 /// `Lean.Lsp.CompletionItem.resolve item id` (MetaM): the item with its type (implicit binders
 /// consumed) and its documentation (deprecation notice and docstring) filled in when missing.
+#[lean_obj::lean_export("Lean.Lsp.CompletionItem.resolve", boxed)]
 pub fn completion_item_resolve(
     m: &mut MetaM<'_>,
     item: CompletionItem,
@@ -154,6 +156,7 @@ pub fn completion_item_resolve(
 
 /// `Lean.Server.Completion.resolveCompletionItem? fileMap hoverPos cmdStx infoTree item id
 /// completionInfoPos` (IO): `item.resolve id` in the context of the completion info it came from.
+#[lean_obj::lean_export("Lean.Server.Completion.resolveCompletionItem?", io, boxed)]
 pub fn resolve_completion_item_q(
     file_map: FileMap,
     hover_pos: PosRaw,

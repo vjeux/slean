@@ -84,7 +84,6 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
     lctx: &LocalContext,
     n: Name,
 ) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
-    use lean_calls::init::prelude::review as review_view;
     use lean_containers::tree_map::TreeMapExt as _;
     let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
         lctx.aux_decl_to_full_name(),
@@ -535,9 +534,7 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
                 .iter()
                 .map(|c| {
                     let e = crate::data::vocab::expr::mk_const(c.clone(), List::nil());
-                    lean_calls::lean::expr::dbg_to_string(&e) // lean-calls: Expr.dbgToString, ported only above slean-env
-                        .as_str()
-                        .to_string()
+                    slean_leanobj::print::dbg_to_string(&e).as_str().to_string()
                 })
                 .collect();
             let text = format!(

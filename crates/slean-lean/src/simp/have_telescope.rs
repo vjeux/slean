@@ -581,6 +581,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.Simp.simpHaveTelescope`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.simpHaveTelescope", monad = MetaSimpM, boxed)]
     pub fn simp_have_telescope(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
         super::simp_have_telescope(m, &e)
     }

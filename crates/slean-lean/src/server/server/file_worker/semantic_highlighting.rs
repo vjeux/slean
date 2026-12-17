@@ -51,6 +51,7 @@ fn byte(p: &PosRaw) -> &Nat {
 
 /// `Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens text beginPos endPos? tokens`: the
 /// non-empty tokens starting in `[beginPos, endPos?)`, with LSP positions.
+#[lean_obj::lean_export("Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens", boxed)]
 pub fn compute_absolute_lsp_semantic_tokens(
     text: FileMap,
     begin_pos: &PosRaw,
@@ -74,8 +75,7 @@ pub fn compute_absolute_lsp_semantic_tokens(
         {
             continue;
         }
-        // Every token should be non-empty (added in v4.36; spec 036 FR4).
-        if slean_version::LEAN_MINOR >= 36 && !(byte(&pos) < byte(&tail_pos)) {
+        if !(byte(&pos) < byte(&tail_pos)) {
             continue;
         }
         let lsp_pos = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
@@ -210,6 +210,9 @@ fn take_best(toks: &[Tok]) -> Option<Tok> {
 }
 
 /// `HandleOverlapState.insertSurrounding st s`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding"
+)]
 pub fn handle_overlap_state_insert_surrounding(
     st: HandleOverlapState,
     s: Tok,
@@ -220,6 +223,9 @@ pub fn handle_overlap_state_insert_surrounding(
 }
 
 /// `HandleOverlapState.insertSurrounding.go s toks`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.insertSurrounding.go"
+)]
 pub fn handle_overlap_state_insert_surrounding_go(s: Tok, toks: List<Tok>) -> List<Tok> {
     let mut state = State {
         non_overlapping: Vec::new(),
@@ -231,6 +237,10 @@ pub fn handle_overlap_state_insert_surrounding_go(s: Tok, toks: List<Tok>) -> Li
 }
 
 /// `HandleOverlapState.untilToken st nextToken?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken",
+    boxed
+)]
 pub fn handle_overlap_state_until_token(
     st: HandleOverlapState,
     next_token_q: &LOption<Tok>,
@@ -241,17 +251,28 @@ pub fn handle_overlap_state_until_token(
 }
 
 /// `HandleOverlapState.untilToken.takeBest toks`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.takeBest",
+    boxed
+)]
 pub fn handle_overlap_state_until_token_take_best(toks: &List<Tok>) -> LOption<Tok> {
     let v: Vec<Tok> = toks.iter().cloned().collect();
     LOption::from_option(take_best(&v))
 }
 
 /// `HandleOverlapState.untilToken.better t soFar`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.better",
+    boxed
+)]
 pub fn handle_overlap_state_until_token_better(t: &Tok, so_far: &Tok) -> bool {
     better_(t, so_far)
 }
 
 /// `HandleOverlapState.token st t`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.token"
+)]
 pub fn handle_overlap_state_token(st: HandleOverlapState, t: Tok) -> HandleOverlapState {
     let mut state = State::of(&st);
     state.token(t);
@@ -260,6 +281,7 @@ pub fn handle_overlap_state_token(st: HandleOverlapState, t: Tok) -> HandleOverl
 
 /// `Lean.Server.FileWorker.handleOverlappingSemanticTokens tokens`: one best token per interval
 /// between token boundaries.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleOverlappingSemanticTokens")]
 pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
     let count = tokens.len();
     // A stable sort (`List.mergeSort`): the input order is the final tiebreaker.
@@ -281,6 +303,7 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
 
 /// `Lean.Server.FileWorker.computeDeltaLspSemanticTokens tokens`: the LSP encoding (relative
 /// line and start, length, type, no modifiers).
+#[lean_obj::lean_export("Lean.Server.FileWorker.computeDeltaLspSemanticTokens")]
 pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
     let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
     support::qsort(&mut toks, &mut |a: &Tok, b: &Tok| {
@@ -309,6 +332,7 @@ pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens 
 }
 
 /// `Lean.Server.FileWorker.computeSemanticTokens doc beginPos endPos? snaps` (RequestM).
+#[lean_obj::lean_export("Lean.Server.FileWorker.computeSemanticTokens", io, boxed)]
 pub fn compute_semantic_tokens(
     doc: EditableDocument,
     begin_pos: &PosRaw,
@@ -358,6 +382,7 @@ fn cmd_snaps(doc: &EditableDocument) -> AsyncList<Obj, Obj> {
 
 /// `Lean.Server.FileWorker.handleSemanticTokensFull _ _` (RequestM): the tokens of the finished
 /// prefix of the document (incomplete until elaboration finishes).
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleSemanticTokensFull", io, boxed, red_arg(x2 borrowed, void), red_arg_boxed)]
 pub fn handle_semantic_tokens_full(
     _params: &SemanticTokensParams,
     _st: SemanticTokensState,
@@ -380,6 +405,13 @@ pub fn handle_semantic_tokens_full(
 
 /// `Lean.Server.FileWorker.handleSemanticTokensDidChange _` (`StateT SemanticTokensState
 /// RequestM Unit`): nothing.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.handleSemanticTokensDidChange",
+    io,
+    boxed,
+    red_arg(x1, void),
+    red_arg_boxed
+)]
 pub fn handle_semantic_tokens_did_change(
     _p: &DidChangeTextDocumentParams,
     st: SemanticTokensState,
@@ -390,6 +422,7 @@ pub fn handle_semantic_tokens_did_change(
 
 /// `Lean.Server.FileWorker.handleSemanticTokensRange p`: the tokens of the range once the
 /// snapshots up to its end are elaborated.
+#[lean_obj::lean_export("Lean.Server.FileWorker.handleSemanticTokensRange", io, boxed)]
 pub fn handle_semantic_tokens_range(
     p: SemanticTokensRangeParams,
     rc: &RequestContext,
@@ -440,13 +473,13 @@ fn semantic_token(stx: Syntax, ty: SemanticTokenType) -> LeanSemanticToken {
 
 /// `Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens text stx`: field projections as
 /// properties, keywords by the keyword map; nothing in `noHighlightKinds`; Verso docs only.
+#[lean_obj::lean_export("Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens")]
 pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
     // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
 
-    use lean_calls::init::prelude as p;
     let arg = |s: &Syntax, i: usize| {
         slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
     };
@@ -525,8 +558,9 @@ pub fn collect_syntax_based_semantic_tokens(
     let SyntaxView::Atom { val, .. } = stx.view() else {
         return tokens;
     };
-    let id_first =
-        |c: Option<char>| c.is_some_and(|c| lean_calls::init::meta::defs::is_id_first(c as u32));
+    let id_first = |c: Option<char>| {
+        c.is_some_and(|c| slean_init::core_data::init::meta::defs::is_id_first(c))
+    };
     let is_regular_keyword = id_first(val.as_str().chars().next());
     let is_hash_keyword = id_first(
         val.as_str()
@@ -549,6 +583,7 @@ pub fn collect_syntax_based_semantic_tokens(
 
 /// `Lean.Server.FileWorker.collectInfoBasedSemanticTokens i`: local variables (and the binders of
 /// recursive functions) and identifier projections of original syntax.
+#[lean_obj::lean_export("Lean.Server.FileWorker.collectInfoBasedSemanticTokens")]
 pub fn collect_info_based_semantic_tokens(
     i: lean_types::lean::elab::info_tree::types::InfoTree,
 ) -> LArray<LeanSemanticToken> {
@@ -609,6 +644,10 @@ fn names(xs: &[&[&str]]) -> LArray<lean_types::init::prelude::Name> {
 }
 
 /// `Lean.Server.FileWorker.noHighlightKinds`.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.noHighlightKinds",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
+)]
 pub fn no_highlight_kinds() -> LArray<lean_types::init::prelude::Name> {
     names(&[
         &["Lean", "Parser", "Term", "sorry"],
@@ -619,6 +658,10 @@ pub fn no_highlight_kinds() -> LArray<lean_types::init::prelude::Name> {
 }
 
 /// `Lean.Server.FileWorker.docKinds`.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.docKinds",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
+)]
 pub fn doc_kinds() -> LArray<lean_types::init::prelude::Name> {
     names(&[
         &["Lean", "Parser", "Command", "plainDocComment"],
@@ -629,6 +672,10 @@ pub fn doc_kinds() -> LArray<lean_types::init::prelude::Name> {
 
 /// `Lean.Server.FileWorker.keywordSemanticTokenMap`: `sorry`, `admit`, `stop` and `#exit` as
 /// `leanSorryLike`, inserted in that order.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.keywordSemanticTokenMap",
+    module = "Lean.Server.FileWorker.SemanticHighlighting"
+)]
 pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::basic::TreeMap<
     lean_obj::LString,
     lean_types::Boxed<SemanticTokenType>,
@@ -1017,6 +1064,9 @@ pub mod verso {
     }
 
     /// The compiled entry of `collectVersoTokens stx getTokens`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens"
+    )]
     pub fn collect_verso_tokens_entry(stx: Syntax, get_tokens: Obj) -> LArray<LeanSemanticToken> {
         let get_tokens = Closure::from_obj(get_tokens);
         let gt = |s: &Syntax| -> LArray<LeanSemanticToken> {
@@ -1026,6 +1076,9 @@ pub mod verso {
     }
 
     /// `collectVersoTokens.go stx`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go"
+    )]
     pub fn collect_verso_tokens_go(
         get_tokens: Obj,
         stx: Syntax,
@@ -1036,11 +1089,16 @@ pub mod verso {
     }
 
     /// `collectVersoTokens.tok tk k`.
+    #[lean_obj::lean_export("_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok", boxed, repr(x1 = u8))]
     pub fn tok(tk: Syntax, k: Stt, s: LArray<LeanSemanticToken>) -> Obj {
         verso_entry(None, s, |st| verso_tok(st, &tk, k))
     }
 
     /// `collectVersoTokens.codeLine line value`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine",
+        boxed
+    )]
     pub fn code_line(line: &Syntax, value: &LString) -> LOption<Syntax> {
         match verso_code_line(line, value) {
             Some(s) => LOption::some(s),
@@ -1049,21 +1107,34 @@ pub mod verso {
     }
 
     /// `collectVersoTokens.goArg arg`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goArg"
+    )]
     pub fn go_arg(arg: TSyntax, s: LArray<LeanSemanticToken>) -> Obj {
         verso_entry(None, s, |st| verso_go_arg(st, arg.raw()))
     }
 
     /// `collectVersoTokens.goTarget tgt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goTarget"
+    )]
     pub fn go_target(tgt: dv::LinkTargetView, s: LArray<LeanSemanticToken>) -> Obj {
         verso_entry(None, s, |st| verso_go_target(st, &tgt))
     }
 
     /// `collectVersoTokens.goCode code`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goCode"
+    )]
     pub fn go_code(code: dv::CodeView, s: LArray<LeanSemanticToken>) -> Obj {
         verso_entry(None, s, |st| verso_go_code(st, &code))
     }
 
     /// `collectVersoTokens.goItem marker contents`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goItem",
+        boxed
+    )]
     pub fn go_item(
         get_tokens: Obj,
         marker: Syntax,
@@ -1077,6 +1148,10 @@ pub mod verso {
     }
 
     /// `collectVersoTokens.goDelimited opener closer content`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDelimited",
+        boxed
+    )]
     pub fn go_delimited(
         get_tokens: Obj,
         opener: Syntax,
@@ -1091,6 +1166,9 @@ pub mod verso {
     }
 
     /// `collectVersoTokens.goDesc item`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc"
+    )]
     pub fn go_desc(get_tokens: Obj, item: dv::DescItemView, s: LArray<LeanSemanticToken>) -> Obj {
         let get_tokens = Closure::from_obj(get_tokens);
         verso_entry(Some(&get_tokens), s, |st| verso_go_desc(st, &item))
@@ -1100,6 +1178,7 @@ pub mod verso {
 /// `Lean.Server.FileWorker.dbgShowTokens text toks`: the tokens by line (lines ascending, a line's
 /// tokens by start column, stably), one line `l:\t[(c1, (c2, (stx, (type, prio)))), ...]` each,
 /// as `toString` prints the tuples.
+#[lean_obj::lean_export("Lean.Server.FileWorker.dbgShowTokens", boxed)]
 pub fn dbg_show_tokens(
     text: FileMap,
     toks: &LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>,
@@ -1164,11 +1243,16 @@ pub mod lean_consts {
     lean_obj::import! {
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { pub c_l_lean_server_fileworker_insttypenamesemantictokensstate "Lean.Server.FileWorker.instTypeNameSemanticTokensState" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instTypeNameSemanticTokensState", module = "Lean.Server.FileWorker.SemanticHighlighting")] pub c_l_lean_server_fileworker_insttypenamesemantictokensstate "Lean.Server.FileWorker.instTypeNameSemanticTokensState" = {
         let v1666_x_1 = s("SemanticTokensState");
         let v1666_x_2 = s("FileWorker");
         let v1666_x_3 = s("Server");
         let v1666_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v1666_x_4.clone(), v1666_x_3.clone(), v1666_x_2.clone(), v1666_x_1.clone())
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7", module = "Lean.Server.FileWorker.SemanticHighlighting")] pub c_lean_server_fileworker_instimpl_lean_server_fileworker_semantichighlighting_607881837_hygctx_hyg_7 "Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Server.FileWorker.SemanticTokensState")) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "semantic_highlighting/derived.rs"]
+pub mod derived;

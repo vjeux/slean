@@ -1192,5 +1192,9 @@ pub fn to_poly_c_nc(e: Expr, c: Nat) -> Poly {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::nat;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommRing.hugeFuel")] pub c_l_lean_grind_commring_hugefuel "Lean.Grind.CommRing.hugeFuel" = { nat(1000000) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommRing.hugeFuel", module = "Init.Grind.Ring.CommSolver")] pub c_l_lean_grind_commring_hugefuel "Lean.Grind.CommRing.hugeFuel" = { nat(1000000) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "comm_solver/derived.rs"]
+pub mod derived;

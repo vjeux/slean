@@ -62,6 +62,7 @@ fn args(e: &Expr, n: usize) -> Vec<Expr> {
 }
 
 /// `Expr.const? e`.
+#[lean_obj::lean_export("Lean.Expr.const?", boxed)]
 pub fn const_q(e: &Expr) -> LOption<Prod<Name, List<Level>>> {
     match e.view() {
         ExprView::Const { decl_name, us } => some(pair(decl_name.clone(), us.clone())),
@@ -69,6 +70,7 @@ pub fn const_q(e: &Expr) -> LOption<Prod<Name, List<Level>>> {
     }
 }
 /// `Expr.app1? e fName`.
+#[lean_obj::lean_export("Lean.Expr.app1?", boxed)]
 pub fn app1_q(e: &Expr, f: &Name) -> LOption<Expr> {
     if is_app_of_arity(e, f, 1) {
         some(app(e, false).1.clone())
@@ -77,6 +79,7 @@ pub fn app1_q(e: &Expr, f: &Name) -> LOption<Expr> {
     }
 }
 /// `Expr.app2? e fName`.
+#[lean_obj::lean_export("Lean.Expr.app2?", boxed)]
 pub fn app2_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Expr>> {
     if is_app_of_arity(e, f, 2) {
         let [a, b]: [Expr; 2] = args(e, 2).try_into().unwrap();
@@ -86,6 +89,7 @@ pub fn app2_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Expr>> {
     }
 }
 /// `Expr.app3? e fName`.
+#[lean_obj::lean_export("Lean.Expr.app3?", boxed)]
 pub fn app3_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Prod<Expr, Expr>>> {
     if is_app_of_arity(e, f, 3) {
         let [a, b, c]: [Expr; 3] = args(e, 3).try_into().unwrap();
@@ -95,6 +99,7 @@ pub fn app3_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Prod<Expr, Expr>>> {
     }
 }
 /// `Expr.app4? e fName`.
+#[lean_obj::lean_export("Lean.Expr.app4?", boxed)]
 pub fn app4_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Prod<Expr, Prod<Expr, Expr>>>> {
     if is_app_of_arity(e, f, 4) {
         let [a, b, c, d]: [Expr; 4] = args(e, 4).try_into().unwrap();
@@ -104,18 +109,22 @@ pub fn app4_q(e: &Expr, f: &Name) -> LOption<Prod<Expr, Prod<Expr, Prod<Expr, Ex
     }
 }
 /// `Expr.eq? p`.
+#[lean_obj::lean_export("Lean.Expr.eq?", boxed)]
 pub fn eq_q(p: &Expr) -> LOption<Prod<Expr, Prod<Expr, Expr>>> {
     app3_q(p, closed::EQ.get())
 }
 /// `Expr.ne? p`.
+#[lean_obj::lean_export("Lean.Expr.ne?", boxed)]
 pub fn ne_q(p: &Expr) -> LOption<Prod<Expr, Prod<Expr, Expr>>> {
     app3_q(p, closed::NE.get())
 }
 /// `Expr.iff? p`.
+#[lean_obj::lean_export("Lean.Expr.iff?", boxed)]
 pub fn iff_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
     app2_q(p, closed::IFF.get())
 }
 /// `Expr.eqOrIff? p`: an equation's sides, else an `Iff`'s.
+#[lean_obj::lean_export("Lean.Expr.eqOrIff?", boxed)]
 pub fn eq_or_iff_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
     if is_app_of_arity(p, closed::EQ.get(), 3) {
         let [_, l, r]: [Expr; 3] = args(p, 3).try_into().unwrap();
@@ -125,10 +134,12 @@ pub fn eq_or_iff_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
     }
 }
 /// `Expr.not? p`.
+#[lean_obj::lean_export("Lean.Expr.not?", boxed)]
 pub fn not_q(p: &Expr) -> LOption<Expr> {
     app1_q(p, closed::NOT.get())
 }
 /// `Expr.notNot? p`.
+#[lean_obj::lean_export("Lean.Expr.notNot?", boxed)]
 pub fn not_not_q(p: &Expr) -> LOption<Expr> {
     match not_q(p).get() {
         Some(q) => not_q(q),
@@ -136,18 +147,22 @@ pub fn not_not_q(p: &Expr) -> LOption<Expr> {
     }
 }
 /// `Expr.and? p`.
+#[lean_obj::lean_export("Lean.Expr.and?", boxed)]
 pub fn and_q(p: &Expr) -> LOption<Prod<Expr, Expr>> {
     app2_q(p, closed::AND.get())
 }
 /// `Expr.heq? p`.
+#[lean_obj::lean_export("Lean.Expr.heq?", boxed)]
 pub fn heq_q(p: &Expr) -> LOption<Prod<Expr, Prod<Expr, Prod<Expr, Expr>>>> {
     app4_q(p, closed::HEQ.get())
 }
 /// `Expr.natAdd? e`.
+#[lean_obj::lean_export("Lean.Expr.natAdd?", boxed)]
 pub fn nat_add_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
     app2_q(e, closed::NAT_ADD.get())
 }
 /// `Expr.arrow? e`: a non-dependent `forall`'s domain and body.
+#[lean_obj::lean_export("Lean.Expr.arrow?", boxed)]
 pub fn arrow_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
     match e.view() {
         ExprView::ForallE {
@@ -157,22 +172,27 @@ pub fn arrow_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
     }
 }
 /// `Expr.isEq e`.
+#[lean_obj::lean_export("Lean.Expr.isEq", boxed)]
 pub fn is_eq(e: &Expr) -> bool {
     is_app_of_arity(e, closed::EQ.get(), 3)
 }
 /// `Expr.isHEq e`.
+#[lean_obj::lean_export("Lean.Expr.isHEq", boxed)]
 pub fn is_heq(e: &Expr) -> bool {
     is_app_of_arity(e, closed::HEQ.get(), 4)
 }
 /// `Expr.isIte e`.
+#[lean_obj::lean_export("Lean.Expr.isIte", boxed)]
 pub fn is_ite(e: &Expr) -> bool {
     is_app_of_arity(e, closed::ITE.get(), 5)
 }
 /// `Expr.isDIte e`.
+#[lean_obj::lean_export("Lean.Expr.isDIte", boxed)]
 pub fn is_dite(e: &Expr) -> bool {
     is_app_of_arity(e, closed::DITE.get(), 5)
 }
 /// `Expr.listLit? e`: a list literal's element type and elements (through metadata).
+#[lean_obj::lean_export("Lean.Expr.listLit?")]
 pub fn list_lit_q(e: Expr) -> LOption<Prod<Expr, List<Expr>>> {
     let (nil, cons) = (closed::LIST_NIL.get(), closed::LIST_CONS.get());
     let mut acc: Vec<Expr> = Vec::new();
@@ -191,6 +211,7 @@ pub fn list_lit_q(e: Expr) -> LOption<Prod<Expr, List<Expr>>> {
     }
 }
 /// `Expr.arrayLit? e`: `List.toArray` of a list literal.
+#[lean_obj::lean_export("Lean.Expr.arrayLit?", boxed)]
 pub fn array_lit_q(e: &Expr) -> LOption<Prod<Expr, List<Expr>>> {
     if is_app_of_arity_mdata(e, closed::LIST_TO_ARRAY.get(), 2) {
         list_lit_q(app(e, true).1.clone())
@@ -199,6 +220,7 @@ pub fn array_lit_q(e: &Expr) -> LOption<Prod<Expr, List<Expr>>> {
     }
 }
 /// `Expr.prod? e`.
+#[lean_obj::lean_export("Lean.Expr.prod?", boxed)]
 pub fn prod_q(e: &Expr) -> LOption<Prod<Expr, Expr>> {
     app2_q(e, closed::PROD.get())
 }
@@ -229,6 +251,7 @@ fn head_args(e: &Expr) -> (Option<&Name>, Vec<&Expr>) {
 }
 /// `Expr.name? e`: the `Name` a `Name` literal builds (`Name.anonymous`, `Name.str`, `Name.num`,
 /// `Name.mkStr1` … `Name.mkStr8`).
+#[lean_obj::lean_export("Lean.Expr.name?")]
 pub fn name_q(e: Expr) -> LOption<Name> {
     LOption::from_option(name_of(&e))
 }

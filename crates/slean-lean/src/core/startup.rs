@@ -106,12 +106,22 @@ lean_obj::import! {
 /// `builtin_initialize protectedExt : TagDeclarationExtension ← mkTagDeclarationExtension`
 /// (Lean/Modifiers.lean): its `initFn`, the defaults spelled out (`asyncMode := .mainOnly`,
 /// `logWrites := false`).
+#[lean_obj::lean_export(
+    "_private.Lean.Modifiers.0.Lean.initFn._@.Lean.Modifiers.2938752216._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_protected_ext() -> Result<Obj, IoError> {
     tag_ext(lean_name("protectedExt"), AsyncMode::main_only(), false)
 }
 
 /// `builtin_initialize auxRecExt : TagDeclarationExtension ← mkTagDeclarationExtension (asyncMode
 /// := .async .mainEnv) (logWrites := true)` (Lean/AuxRecursor.lean): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.4193738739._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_aux_rec_ext() -> Result<Obj, IoError> {
     // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
     // pass it (`if_else_ge_4_36!`).
@@ -124,6 +134,11 @@ pub fn init_fn_aux_rec_ext() -> Result<Obj, IoError> {
 
 /// `private builtin_initialize sparseCasesOnExt : TagDeclarationExtension ←
 /// mkTagDeclarationExtension (asyncMode := .async .mainEnv) (logWrites := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.163548097._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sparse_cases_on_ext() -> Result<Obj, IoError> {
     // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
     // pass it (`if_else_ge_4_36!`).
@@ -136,6 +151,11 @@ pub fn init_fn_sparse_cases_on_ext() -> Result<Obj, IoError> {
 
 /// `builtin_initialize noConfusionExt : MapDeclarationExtension NoConfusionInfo ←
 /// mkMapDeclarationExtension (asyncMode := .mainOnly) (logWrites := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.3873369295._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_no_confusion_ext() -> Result<Obj, IoError> {
     // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
     // pass it (`if_else_ge_4_36!`).
@@ -148,6 +168,10 @@ pub fn init_fn_no_confusion_ext() -> Result<Obj, IoError> {
 }
 
 /// `noConfusionExt`'s `exportEntriesFn`: [`default_export`].
+#[lean_obj::lean_export(
+    "_private.Lean.AuxRecursor.0.Lean.initFn._lam_0._@.Lean.AuxRecursor.3873369295._hygCtx._hyg.2",
+    boxed
+)]
 pub fn no_confusion_ext_export(env: Obj, s: &Obj) -> Obj {
     default_export(LeanEnvironment::from_obj(env), s)
 }
@@ -155,6 +179,11 @@ pub fn no_confusion_ext_export(env: Obj, s: &Obj) -> Obj {
 /// `builtin_initialize privateConstKindsExt : MapDeclarationExtension ConstantKind ←
 /// mkMapDeclarationExtension (asyncMode := .sync)` (Lean/OriginalConstKind.lean, private): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.OriginalConstKind.0.Lean.initFn._@.Lean.OriginalConstKind.661381987._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_private_const_kinds_ext() -> Result<Obj, IoError> {
     map_ext(
         private_lean_name("OriginalConstKind", "privateConstKindsExt"),
@@ -166,6 +195,10 @@ pub fn init_fn_private_const_kinds_ext() -> Result<Obj, IoError> {
 
 /// `privateConstKindsExt`'s `exportEntriesFn`: [`default_export`] (`_capacity` is the lifted
 /// `#[]`'s initial capacity).
+#[lean_obj::lean_export(
+    "_private.Lean.OriginalConstKind.0.Lean.initFn._lam_0._@.Lean.OriginalConstKind.661381987._hygCtx._hyg.2",
+    boxed
+)]
 pub fn private_const_kinds_ext_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj {
     default_export(LeanEnvironment::from_obj(env), s)
 }
@@ -173,6 +206,11 @@ pub fn private_const_kinds_ext_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj
 /// `builtin_initialize projectionFnInfoExt : MapDeclarationExtension ProjectionFunctionInfo ←
 /// mkMapDeclarationExtension (logWrites := true)` (Lean/ProjFns.lean): its `initFn`, the default
 /// `asyncMode := .async .mainEnv`.
+#[lean_obj::lean_export(
+    "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2949225815._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_projection_fn_info_ext() -> Result<Obj, IoError> {
     // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
     // pass it (`if_else_ge_4_36!`).
@@ -185,12 +223,21 @@ pub fn init_fn_projection_fn_info_ext() -> Result<Obj, IoError> {
 }
 
 /// `projectionFnInfoExt`'s `exportEntriesFn`: [`default_export`].
+#[lean_obj::lean_export(
+    "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2949225815._hygCtx._hyg.2",
+    boxed
+)]
 pub fn projection_fn_info_ext_export(env: Obj, s: &Obj) -> Obj {
     default_export(LeanEnvironment::from_obj(env), s)
 }
 
 /// `builtin_initialize auxParentProjInfoExt : MapDeclarationExtension AuxParentProjectionInfo ←
 /// mkMapDeclarationExtension (logWrites := true)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2425873161._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_aux_parent_proj_info_ext() -> Result<Obj, IoError> {
     // version-diff 4.35..4.36 (V4_36): `logWrites` exists from v4.36, where tag_ext and map_ext
     // pass it (`if_else_ge_4_36!`).
@@ -203,6 +250,10 @@ pub fn init_fn_aux_parent_proj_info_ext() -> Result<Obj, IoError> {
 }
 
 /// `auxParentProjInfoExt`'s `exportEntriesFn`: [`default_export`].
+#[lean_obj::lean_export(
+    "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2425873161._hygCtx._hyg.2",
+    boxed
+)]
 pub fn aux_parent_proj_info_ext_export(env: Obj, s: &Obj) -> Obj {
     default_export(LeanEnvironment::from_obj(env), s)
 }

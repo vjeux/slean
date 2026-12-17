@@ -191,3 +191,7 @@ pub fn norm<T0: Value>(info: ContextInformation<T0>, ctx: T0, e: &Expr) -> List<
     let xs = if is_comm { sort(xs) } else { xs };
     if is_idem { merge_idem(xs) } else { xs }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "ac/derived.rs"]
+pub mod derived;

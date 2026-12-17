@@ -621,21 +621,6 @@ pub(crate) unsafe fn initialize_io() {
     // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
     // and builds the three default streams (made persistent) from the C library's streams.
     unsafe {
-        // v4.37 (io.cpp, spec 036 FR3): each closed standard stream connected to the null device,
-        // so that no descriptor opened later (the event loop's, a file) takes its number and is read,
-        // written and passed to children as that stream
-        #[cfg(unix)]
-        if slean_version::LEAN_MINOR >= 37 {
-            for fd in 0..=2 {
-                if libc::fcntl(fd, libc::F_GETFD) == -1 && errno() == libc::EBADF {
-                    // the lowest free descriptor is `fd`, unless another thread opens one meanwhile
-                    let null_fd = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
-                    if null_fd > 2 {
-                        libc::close(null_fd);
-                    }
-                }
-            }
-        }
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
@@ -769,12 +754,7 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
         #[cfg(windows)]
         let fp = _fdopen(fd, fp_mode.as_ptr());
         if fp.is_null() {
-            let r = io_error_errno(filename);
-            // v4.37 (spec 036 FR3): the descriptor `fdopen` could not wrap is closed
-            if slean_version::LEAN_MINOR >= 37 {
-                libc::close(fd);
-            }
-            r
+            io_error_errno(filename)
         } else {
             lean_io_result_mk_ok(io_wrap_handle(fp))
         }
@@ -1142,6 +1122,14 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
     // SAFETY: IO3: each call fills bytes `done..` of a fresh byte array of capacity `nbytes`,
     // within its remaining room; the size is set once all are filled.
     unsafe {
+        // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space
+        // is an out-of-memory IO error, before anything is allocated (not an abort).
+        if lean_alloc_sarray_would_overflow(1, nbytes) {
+            return lean_io_result_mk_error(lean_decode_io_error(
+                libc::ENOMEM,
+                core::ptr::null_mut(),
+            ));
+        }
         let res = lean_alloc_sarray(1, 0, nbytes);
         let mut done = 0;
         while done < nbytes {
@@ -1215,10 +1203,6 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     let name = var.str_bytes().expect("a String");
     // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
     if name.contains(&0) {
-        return Owned::none();
-    }
-    // v4.37 (spec 036 FR3): a name that cannot be a variable's (empty, or with `=`) has none.
-    if slean_version::LEAN_MINOR >= 37 && (name.is_empty() || name.contains(&b'=')) {
         return Owned::none();
     }
     match std::env::var_os(path_str(name).as_ref()) {
@@ -1709,18 +1693,6 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
     }
 }
 
-slean_version::if_ge_4_37! {
-    /// `IO.FS.renameIfNew` (v4.37): [`rename_if_new`].
-    #[abi]
-    pub unsafe extern "C-unwind" fn lean_io_rename_if_new(
-        from: b_lean_obj_arg,
-        to: b_lean_obj_arg,
-    ) -> lean_obj_res {
-        // SAFETY: Lean's C ABI guarantees `from` and `to` are valid borrowed `String` objects.
-        unsafe { rename_if_new(from, to) }
-    }
-}
-
 /// `hardLink (orig link : @& FilePath) : IO Unit`
 #[abi(frame)]
 pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
@@ -1805,13 +1777,6 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
                 ));
             }
             let fp = libc::fdopen(fd, c"r+".as_ptr());
-            // v4.37 (spec 036 FR3): a descriptor `fdopen` cannot wrap is closed, its file removed.
-            if slean_version::LEAN_MINOR >= 37 && fp.is_null() {
-                let e = errno();
-                libc::close(fd);
-                libc::unlink(path.as_ptr() as *const c_char);
-                return lean_io_result_mk_error(lean_decode_io_error(e, core::ptr::null_mut()));
-            }
             let pair = lean_alloc_ctor(0, 2, 0);
             lean_ctor_set(pair, 0, io_wrap_handle(fp));
             lean_ctor_set(
@@ -2280,18 +2245,6 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             *slot = new_o;
         }
         lean_io_result_mk_ok(root)
-    }
-}
-
-slean_version::if_ge_4_37! {
-    /// `IO.Runtime.deepCopy` (v4.37): [`deep_copy`].
-    ///
-    /// # Safety
-    /// `o` is a live object (borrowed).
-    #[abi]
-    pub unsafe extern "C-unwind" fn lean_runtime_deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
-        // SAFETY: `o` is a live borrowed object per the C ABI contract.
-        unsafe { deep_copy(o) }
     }
 }
 

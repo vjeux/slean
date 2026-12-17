@@ -16,6 +16,11 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 
 /// `builtin_initialize aliasExtension : EnvExtension (NameMap ParserAliasValue) ←
 /// registerEnvExtension parserAliasesRef.get` (Extension.lean:710): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.1918044636._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_alias_extension() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -40,6 +45,11 @@ pub fn init_fn_alias_extension() -> Result<Obj, IoError> {
 }
 
 /// `aliasExtension`'s `mkInitial := parserAliasesRef.get` (`initFn._lam_0`, over the reference).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.1918044636._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn alias_extension_lam_0(r: &Obj) -> Obj {
     let r = lean_obj::monad::LeanRef::<Obj>::new(r.clone()).expect("parserAliasesRef: an IO.Ref");
     lean_obj::closure::est_out(Ok(r.get()))
@@ -50,6 +60,11 @@ pub fn alias_extension_lam_0(r: &Obj) -> Obj {
 /// := ParserExtension.Entry.toOLeanEntry, ofOLeanEntry := ParserExtension.OLeanEntry.toEntry }`
 /// (Extension.lean:348): its `initFn` (`exportEntry?` and `finalizeImport` the defaults, its
 /// `_lam_0` and `_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.227734417._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
@@ -75,6 +90,10 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
 
 /// `parserExtension`'s `exportEntry?`, the default (`initFn._lam_0`): the entry at every `.olean`
 /// level.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.227734417._hygCtx._hyg.2",
+    boxed
+)]
 pub fn parser_extension_lam_0(_s: &Obj, e: Obj) -> Obj {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
@@ -83,6 +102,10 @@ pub fn parser_extension_lam_0(_s: &Obj, e: Obj) -> Obj {
 }
 
 /// `parserExtension`'s `finalizeImport := id` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_1._@.Lean.Parser.Extension.227734417._hygCtx._hyg.2",
+    boxed
+)]
 pub fn parser_extension_lam_1(s: &Obj) -> Obj {
     s.clone()
 }
@@ -120,6 +143,12 @@ fn parser_ext_attribute(
 /// descr := "…", add := fun decl stx _ => do Attribute.Builtin.ensureNoArgs stx;
 /// runParserAttributeHooks Name.anonymous decl (builtin := true) }` (Extension.lean:322): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_run_builtin_parser_attribute_hooks() -> Result<Obj, IoError> {
     let attr = sh(crate::core::rt::names::name(&[
         "run_builtin_parser_attribute_hooks",
@@ -136,6 +165,12 @@ pub fn init_fn_run_builtin_parser_attribute_hooks() -> Result<Obj, IoError> {
 /// `builtin_initialize registerBuiltinAttribute { name := `run_parser_attribute_hooks, … (builtin
 /// := false) }` (Extension.lean:331): its `initFn` (`erase` the previous one's lambda over this
 /// attribute's name).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3789407938._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_run_parser_attribute_hooks() -> Result<Obj, IoError> {
     let attr = sh(crate::core::rt::names::name(&[
         "run_parser_attribute_hooks",
@@ -167,6 +202,11 @@ fn run_hooks(
 }
 
 /// `run_builtin_parser_attribute_hooks`'s `add` (`initFn._lam_0`, over `Name.anonymous`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn run_builtin_hooks_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     cat: Obj,
@@ -178,6 +218,11 @@ pub fn run_builtin_hooks_attr_add(
 }
 
 /// `run_parser_attribute_hooks`'s `add` (`initFn._lam_0`, over `Name.anonymous`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.3789407938._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn run_hooks_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     cat: Obj,
@@ -190,6 +235,11 @@ pub fn run_hooks_attr_add(
 
 /// Both hook attributes' default `erase` (`initFn._lam_1` of the first, over the attribute's
 /// name): ``throwError "Attribute `[{name}]` cannot be erased"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_1._@.Lean.Parser.Extension.3646333153._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn hooks_attr_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -202,6 +252,12 @@ pub fn hooks_attr_erase(
 /// [DataValue.ofName attrName, DataValue.ofName catName] => pure $ mkParserAttributeImpl attrName
 /// catName ref | _ => throw "invalid parser attribute implementation builder arguments"`
 /// (Extension.lean:580): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3896994716._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_parser_attr_builder() -> Result<Obj, IoError> {
     crate::env::attributes::register_attribute_impl_builder(
         sh(crate::core::rt::names::name(&["parserAttr"])),
@@ -210,6 +266,9 @@ pub fn init_fn_parser_attr_builder() -> Result<Obj, IoError> {
 }
 
 /// The `parserAttr` builder (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Extension.3896994716._hygCtx._hyg.2"
+)]
 pub fn parser_attr_builder_lam_0(r: Obj, args: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     use lean_types::init::prelude::{Except, ExceptApi as _};

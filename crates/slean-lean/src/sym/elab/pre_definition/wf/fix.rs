@@ -595,6 +595,10 @@ pub fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: &Expr) -> Res<Option<Expr>> {
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `replaceRecApps recFnName fixedPrefixSize F e` (in `TermElabM`; only its `MetaM` is used).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.replaceRecApps",
+    boxed
+)]
 pub fn entry_replace_rec_apps(
     m: &mut TermM<'_>,
     rec_fn_name: Name,
@@ -607,12 +611,14 @@ pub fn entry_replace_rec_apps(
 }
 
 /// `assignSubsumed mvars`.
+#[lean_obj::lean_export("Lean.Elab.WF.assignSubsumed", boxed)]
 pub fn entry_assign_subsumed(m: &mut MetaM<'_>, mvars: &LArray<MVarId>) -> Res<LArray<MVarId>> {
     let v: Vec<MVarId> = mvars.iter().cloned().collect();
     Ok(LArray::from_vec(assign_subsumed(m, &v)?))
 }
 
 /// `groupGoalsByFunction argsPacker numFuncs goals`.
+#[lean_obj::lean_export("Lean.Elab.WF.groupGoalsByFunction", boxed)]
 pub fn entry_group_goals_by_function(
     m: &mut MetaM<'_>,
     args_packer: &lean_types::lean::meta::args_packer::basic::ArgsPacker,
@@ -628,6 +634,7 @@ pub fn entry_group_goals_by_function(
 }
 
 /// `isNatLtWF wfRel`.
+#[lean_obj::lean_export("Lean.Elab.WF.isNatLtWF", boxed)]
 pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Option<Expr>> {
     Ok(match is_nat_lt_wf(m, &wf_rel)? {
         Some(f) => lean_types::Option::some(f),
@@ -646,11 +653,16 @@ pub fn lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> bool {
 }
 
 /// `getLCtxId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId",
+    boxed
+)]
 pub fn entry_get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
     get_lctx_id(m)
 }
 
 /// `LCtxId.isValid lctxid`.
+#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.LCtxId.isValid", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> Res<bool> {
     Ok(lctx_id_is_valid(m, id))
 }
@@ -847,6 +859,7 @@ pub fn process_psigma_cases_on(
 /// `mkFix preDef prefixArgs argsPacker wfRel funNames decrTactics`: the unary function's value as
 /// `WellFounded.fix` (or `WellFounded.Nat.fix`) over the relation, its recursive calls replaced
 /// by the functional with decreasing goals, which the decreasing tactics then solve.
+#[lean_obj::lean_export("Lean.Elab.WF.mkFix", boxed)]
 pub fn mk_fix(
     m: &mut TermM<'_>,
     pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -960,6 +973,10 @@ fn apply_default_decr_tactic_lam_0(m: &mut lean_types::monad::TacticM<'_>) -> Re
 
 /// `applyDefaultDecrTactic mvarId`: `clean_wf` then `decreasing_tactic` on the goal, its
 /// remaining goals reported as unsolved.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.applyDefaultDecrTactic",
+    boxed
+)]
 pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> {
     // the tactic block captures nothing (spec 003 FR13)
     let tac = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
@@ -1255,6 +1272,7 @@ pub fn solve_decreasing_goals(
 }
 
 /// `solveDecreasingGoals`'s entry.
+#[lean_obj::lean_export("Lean.Elab.WF.solveDecreasingGoals", boxed)]
 pub fn entry_solve_decreasing_goals(
     m: &mut MetaM<'_>,
     fun_names: LArray<Name>,

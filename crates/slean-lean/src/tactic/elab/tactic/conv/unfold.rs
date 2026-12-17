@@ -80,6 +80,7 @@ pub mod exports {
         range = "13:49-16:50",
         selection = "13:53-13:63"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalUnfold", boxed)]
     pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_unfold(t, stx)

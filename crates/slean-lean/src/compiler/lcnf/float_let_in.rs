@@ -386,6 +386,7 @@ fn go_cases(m: &mut CompilerM<'_>, decls: &[CodeDecl], code: &Code, cs: &Cases) 
 }
 
 /// `Lean.Compiler.LCNF.Decl.floatLetIn`: `{ decl with value := ← decl.value.mapCodeM go }`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.floatLetIn", boxed)]
 pub fn decl_float_let_in(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(go(m, Vec::new(), code)?),
@@ -413,6 +414,7 @@ pub mod entries {
     }
 
     /// `Decision.ofAlt alt`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.Decision.ofAlt", boxed)]
     pub fn decision_of_alt(alt: &Alt) -> LeanDecision {
         match alt.view() {
             AltView::Alt { ctor_name, .. } => LeanDecision::arm(ctor_name.clone()),
@@ -424,14 +426,18 @@ pub mod entries {
     /// `initialNewArms cs`: an empty list for `.dont` and for each alternative's decision
     /// (`Std.HashMap` through Decision's derived `BEq`/`Hashable` instances; `Array.foldr` inserts
     /// the last alternative first).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.initialNewArms", boxed)]
     pub fn initial_new_arms(
         cs: &lean_types::lean::compiler::lcnf::basic::Cases,
     ) -> lean_types::lean_std::data::hash_map::basic::HashMap<
         LeanDecision,
         lean_types::List<CodeDecl>,
     > {
-        use lean_calls::lean_std::data::hash_map::basic as hm;
         use lean_types::lean::compiler::lcnf::basic::CasesApi;
+        type Arms = lean_types::lean_std::data::hash_map::basic::HashMap<
+            LeanDecision,
+            lean_types::List<CodeDecl>,
+        >;
         let (beq, hash) = (
             crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_B_EQ_DECISION.get(),
             crate::lean_globals::lean::compiler::lcnf::float_let_in::INST_HASHABLE_DECISION.get(),
@@ -444,33 +450,35 @@ pub mod entries {
                 &cap,
             ),
         );
-        map = hm::insert(
-            beq.clone(),
-            hash.clone(),
-            map,
-            LeanDecision::dont(),
-            lean_types::List::nil(),
-        );
+        // `map.insert d []`
+        let insert = |map: Arms, d: LeanDecision| -> Arms {
+            ::lean_obj::retype(
+                slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                    ::lean_obj::retype(beq.clone()),
+                    ::lean_obj::retype(hash.clone()),
+                    ::lean_obj::retype(map),
+                    d.into_obj(),
+                    lean_types::List::<CodeDecl>::nil().into_obj(),
+                ),
+            )
+        };
+        map = insert(map, LeanDecision::dont());
         let alts: Vec<&Alt> = cs.alts().iter().collect();
         for alt in alts.into_iter().rev() {
-            map = hm::insert(
-                beq.clone(),
-                hash.clone(),
-                map,
-                decision_of_alt(alt),
-                lean_types::List::nil(),
-            );
+            map = insert(map, decision_of_alt(alt));
         }
         map
     }
 
     /// `Decl.floatLetIn decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.floatLetIn", boxed)]
     pub fn decl_float_let_in_entry(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         decl_float_let_in(m, decl)
     }
 
     /// `floatLetIn phase occurrence`: `phase.withPurityCheck .pure fun h =>
     /// .mkPerDeclaration `floatLetIn phase (h ▸ Decl.floatLetIn) occurrence`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.floatLetIn", boxed, repr(x0 = u8))]
     pub fn float_let_in_pass(
         phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
         occurrence: Nat,
@@ -494,6 +502,7 @@ pub mod entries {
     }
 
     /// `floatLetIn._lam_0 phase declFn occurrence _`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.floatLetIn._lam_0", erased = [3], boxed)]
     pub fn float_lam_0(
         phase: u8,
         decl_fn: lean_obj::Obj,
@@ -602,6 +611,7 @@ pub mod monad_entries {
     }
 
     /// `withNewCandidate decl x`: `x` with `decl` in front of the reader's declarations.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.withNewCandidate", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_new_candidate(b: &mut BaseFloatM<'_>, decl: CodeDecl, x: Obj) -> Res<Obj> {
         let ctx = BaseFloatContext::mk(List::cons(decl, b.ctx().decls().clone()));
         b.with_ctx(&ctx, |b| {
@@ -612,6 +622,7 @@ pub mod monad_entries {
     }
 
     /// `withNewScope x`: `x` with no declarations.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.withNewScope", erased = [0], boxed, red_arg(x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_new_scope(b: &mut BaseFloatM<'_>, x: Obj) -> Res<Obj> {
         let ctx = BaseFloatContext::mk(List::nil());
         b.with_ctx(&ctx, |b| {
@@ -622,12 +633,14 @@ pub mod monad_entries {
     }
 
     /// `ignore? decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.ignore?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn ignore_q(b: &mut BaseFloatM<'_>, decl: LetDecl) -> Res<bool> {
         ignore(b.inner_mut(), &decl)
     }
 
     /// `initialDecisions cs`: Lean's map, its keys inserted in the reader's list order (later
     /// updates replace values in place).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.initialDecisions", boxed)]
     pub fn initial_decisions_entry(b: &mut BaseFloatM<'_>, cs: Cases) -> Res<DecisionMap> {
         let lean_list: Vec<CodeDecl> = b.ctx().decls().iter().cloned().collect();
         let in_order = decls_in_order(b.ctx());
@@ -654,6 +667,7 @@ pub mod monad_entries {
     }
 
     /// `dontFloat decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.dontFloat", boxed)]
     pub fn dont_float_entry(s: &mut FloatM<'_>, decl: CodeDecl) -> Res<()> {
         let _ = code_decl_for_fvar(&decl, &mut |fvar| -> Result<(), Infallible> {
             dont_float_go_fvar_at(s, fvar);
@@ -684,12 +698,14 @@ pub mod monad_entries {
     }
 
     /// `dontFloat.goFVar fvar`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.dontFloat.goFVar", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn dont_float_go_fvar(s: &mut FloatM<'_>, fvar: FVarId) -> Res<()> {
         dont_float_go_fvar_at(s, &fvar);
         Ok(())
     }
 
     /// `float decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.FloatLetIn.float", boxed)]
     pub fn float_entry(s: &mut FloatM<'_>, decl: CodeDecl) -> Res<()> {
         let arm = s.with_state(|st| decision_get_bang(st.decision(), &code_decl_fvar_id(&decl)));
         let _ = code_decl_for_fvar(&decl, &mut |fvar| -> Result<(), Infallible> {
@@ -726,12 +742,17 @@ pub mod monad_entries {
     }
 
     /// `float.goFVar fvar arm`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.float.goFVar", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
     pub fn float_go_fvar(s: &mut FloatM<'_>, fvar: FVarId, arm: LeanDecision) -> Res<()> {
         float_go_fvar_at(s, &fvar, &arm);
         Ok(())
     }
 
     /// `floatLetIn.goCases`: each collected declaration erased, kept or floated by its decision.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.floatLetIn.goCases",
+        boxed
+    )]
     pub fn float_let_in_go_cases(s: &mut FloatM<'_>) -> Res<()> {
         let decls: Vec<CodeDecl> = s.inner().ctx().decls().iter().cloned().collect();
         for decl in decls {
@@ -753,6 +774,10 @@ pub mod monad_entries {
     }
 
     /// `floatLetIn.go code`: this module's walk from the reader's declarations.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.floatLetIn.go",
+        boxed
+    )]
     pub fn float_let_in_go(b: &mut BaseFloatM<'_>, code: Code) -> Res<Code> {
         let decls = decls_in_order(b.ctx());
         go(b.inner_mut(), decls, &code)
@@ -774,6 +799,7 @@ pub mod decision_entries {
     use lean_types::monad::{FloatDecisionsM, InitialDecisionsM};
 
     /// `initialDecisions.visitArg var borrowed`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitArg", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
     pub fn visit_arg_entry(s: &mut InitialDecisionsM<'_>, var: Arg, borrowed: bool) -> Res<bool> {
         let ArgView::Fvar { fvar_id } = var.view() else {
             return Ok(false);
@@ -787,6 +813,7 @@ pub mod decision_entries {
     }
 
     /// `initialDecisions.visitLetValue env value`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitLetValue", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn visit_let_value_entry(
         s: &mut InitialDecisionsM<'_>,
         _env: &LeanEnvironment,
@@ -838,6 +865,7 @@ pub mod decision_entries {
     }
 
     /// `initialDecisions.visitDecl env value`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.visitDecl", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn visit_decl_entry(
         s: &mut InitialDecisionsM<'_>,
         env: &LeanEnvironment,
@@ -850,6 +878,7 @@ pub mod decision_entries {
     }
 
     /// `initialDecisions.goFVar plannedDecision var`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goFVar", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
     pub fn go_fvar_entry(
         s: &mut FloatDecisionsM<'_>,
         planned: LeanDecision,
@@ -880,6 +909,10 @@ pub mod decision_entries {
     }
 
     /// `initialDecisions.goAlt alt`: `forFVarM (goFVar (.ofAlt alt)) alt`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goAlt",
+        boxed
+    )]
     pub fn go_alt_entry(s: &mut FloatDecisionsM<'_>, alt: Alt) -> Res<()> {
         let planned = entries::decision_of_alt(&alt);
         let _ = alt_for_fvar(&alt, &mut |v| -> Result<(), Infallible> {
@@ -890,6 +923,10 @@ pub mod decision_entries {
     }
 
     /// `initialDecisions.goCases cs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.FloatLetIn.0.Lean.Compiler.LCNF.FloatLetIn.initialDecisions.goCases",
+        boxed
+    )]
     pub fn go_cases_entry(s: &mut FloatDecisionsM<'_>, cs: &Cases) -> Res<()> {
         for alt in cs.alts().iter() {
             go_alt_entry(s, alt.clone())?;
@@ -897,3 +934,7 @@ pub mod decision_entries {
         Ok(())
     }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "float_let_in/derived.rs"]
+pub mod derived;

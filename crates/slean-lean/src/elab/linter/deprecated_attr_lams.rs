@@ -7,12 +7,21 @@ use lean_obj::{LString, Obj};
 
 /// `initFn._lam_0`: the `+typeChanged` hint's `toCodeActionTitle?`, `fun _ => "Try this:
 /// +typeChanged"`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_0(_x: &Obj) -> LString {
     LString::new("Try this: +typeChanged")
 }
 
 /// `initFn._lam_1`: the attribute's `afterSet`, `ParametricAttributeImpl`'s default `fun _ _ =>
 /// pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_1(
     _m: &mut lean_types::monad::CoreM<'_>,
     _decl: &Obj,
@@ -23,6 +32,10 @@ pub fn init_fn_lam_1(
 
 /// `initFn._lam_2 b env declName _`: the extension's `filterExport`, `env.contains declName`
 /// (`skipRealize := b`).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_2(b: u8, env: Obj, decl_name: Obj, _entry: &Obj) -> u8 {
     u8::from(crate::env::environment::contains(
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
@@ -85,6 +98,11 @@ fn opt_arg(
 /// `since`. Its captures are `"Lean"`, `"deprecated"` (the attribute syntax's kind), `_lam_0`
 /// (the `+typeChanged` hint's title), `false`, `{}`, the default entry and the extension.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_lam_3(
     c: &mut crate::core::rt::core_m::CoreM<'_>,
     lean: Obj,

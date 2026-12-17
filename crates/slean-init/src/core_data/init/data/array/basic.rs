@@ -467,15 +467,15 @@ pub mod lean_consts {
         pap fn p_l_array_instfunctor_lam_1_0() -> lean_obj::closure::Closure = "l_Array_instFunctor___lam__1" / 4;
         pap fn p_l_array_map_0() -> lean_obj::closure::Closure = "l_Array_map" / 4;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.back._auto_1")] pub c_l_array_back_auto_1 "Array.back._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.eraseIdx._auto_1")] pub c_l_array_eraseidx_auto_1 "Array.eraseIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.insertIdx._auto_1")] pub c_l_array_insertidx_auto_1 "Array.insertIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.instFunctor")] pub c_l_array_instfunctor "Array.instFunctor" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.back._auto_1", module = "Init.Data.Array.Basic")] pub c_l_array_back_auto_1 "Array.back._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.eraseIdx._auto_1", module = "Init.Data.Array.Basic")] pub c_l_array_eraseidx_auto_1 "Array.eraseIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.insertIdx._auto_1", module = "Init.Data.Array.Basic")] pub c_l_array_insertidx_auto_1 "Array.insertIdx._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.instFunctor", module = "Init.Data.Array.Basic")] pub c_l_array_instfunctor "Array.instFunctor" = {
         let v3_x_1 = obj(p_l_array_instfunctor_lam_1_0());
         let v3_x_2 = obj(p_l_array_map_0());
         ctor(0, [v3_x_2.clone(), v3_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_1")] pub c_l_array_swap_auto_1 "Array.swap._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_1", module = "Init.Data.Array.Basic")] pub c_l_array_swap_auto_1 "Array.swap._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
     lean_obj::lean_const! { pub(crate) c_l_array_swap_auto_1_closed_0 "Array.swap._auto_1._closed_0" = { s("Tactic") } }
     lean_obj::lean_const! { pub(crate) c_l_array_swap_auto_1_closed_17 "Array.swap._auto_1._closed_17" = {
         let v82_x_1 = s("get_elem_tactic");
@@ -512,8 +512,8 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_array_swap_auto_1_closed_3 "Array.swap._auto_1._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_3")] pub c_l_array_swap_auto_3 "Array.swap._auto_3" = { c_l_array_swap_auto_1_closed_17() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swapAt._auto_1")] pub c_l_array_swapat_auto_1 "Array.swapAt._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swap._auto_3", module = "Init.Data.Array.Basic")] pub c_l_array_swap_auto_3 "Array.swap._auto_3" = { c_l_array_swap_auto_1_closed_17() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Array.swapAt._auto_1", module = "Init.Data.Array.Basic")] pub c_l_array_swapat_auto_1 "Array.swapAt._auto_1" = { c_l_array_swap_auto_1_closed_17() } }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_0 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_1 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_1" = { s("Parser") } }
 }

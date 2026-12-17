@@ -1,11 +1,10 @@
 //! The calls the monad runtime makes into compiled Lean, over lean-types and lean-obj's handles:
-//! thin forwarders to IR's generated `import!` glue (`lean-calls`, SAFETY.md tier 2), with the
+//! thin forwarders to IR's `import!` glue (SAFETY.md tier 2), with the
 //! conversions ported code wants (`()` for `PUnit`, `usize` for small `Nat`s). A call whose glue
 //! has not landed yet stops with `todo!` naming the Lean declaration.
 
 use super::core_m::{CoreM, CoreResult};
 use super::views::*;
-use lean_calls::lean as lc;
 
 /// `Lean.Core.checkSystem moduleName` (src/Lean/CoreM.lean): `checkInterrupted`, then
 /// `checkMaxHeartbeats moduleName` against the context's `maxHeartbeats`, in Rust (the module name
@@ -34,7 +33,7 @@ fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
     use lean_types::lean::core_m::ColdApi as _;
     cold.cancel_tk_q()
         .get()
-        .is_some_and(lean_calls::init::system::cancel_token::is_set)
+        .is_some_and(slean_init::system::init::system::cancel_token::is_set)
 }
 
 /// `Exception.internal interruptExceptionId`.

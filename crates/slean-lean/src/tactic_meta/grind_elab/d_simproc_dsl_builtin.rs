@@ -91,6 +91,12 @@ fn unsupported<T>() -> Res<T> {
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabGround",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:19"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabGround",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn elab_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(eval_ground_pap(Obj::boxed(255)).into_obj())
 }
@@ -100,6 +106,12 @@ pub fn elab_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     "Lean.Parser.Sym.DSimp.zetaDelta",
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabZetaDeltaAll",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:23"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabZetaDeltaAll",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
 )]
 pub fn elab_zeta_delta_all(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(zeta_delta_all_pap().into_obj())
@@ -111,6 +123,12 @@ pub fn elab_zeta_delta_all(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj>
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabZeta",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:27"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabZeta",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn elab_zeta(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(zeta_pap().into_obj())
 }
@@ -120,6 +138,12 @@ pub fn elab_zeta(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     "Lean.Parser.Sym.DSimp.beta",
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabBeta",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:31"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabBeta",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
 )]
 pub fn elab_beta(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(beta_pap().into_obj())
@@ -131,6 +155,12 @@ pub fn elab_beta(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabReduceMatch",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:35"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabReduceMatch",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn elab_reduce_match(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(dsimp_match_pap().into_obj())
 }
@@ -141,6 +171,12 @@ pub fn elab_reduce_match(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabProj",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:39"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabProj",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn elab_proj(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(dsimp_proj_pap().into_obj())
 }
@@ -150,6 +186,10 @@ pub fn elab_proj(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     "Lean.Parser.Sym.DSimp.rewriteInline",
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabRewriteInline",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:43"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabRewriteInline",
+    boxed
 )]
 pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
@@ -185,6 +225,12 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabNone",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:49"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabNone",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn elab_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     Ok(d_simproc_rfl())
 }
@@ -194,6 +240,10 @@ pub fn elab_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     "Lean.Parser.Sym.DSimp.andThen",
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocAndThen",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:53"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocAndThen",
+    boxed
 )]
 pub fn elab_d_simproc_and_then(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
@@ -211,6 +261,10 @@ pub fn elab_d_simproc_and_then(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocOrElse",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:60"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocOrElse",
+    boxed
+)]
 pub fn elab_d_simproc_or_else(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
     if !stx_is_of_kind(stx, K_OR_ELSE.get()) {
@@ -226,6 +280,10 @@ pub fn elab_d_simproc_or_else(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj>
     "Lean.Parser.Sym.DSimp.dsimprocParen",
     decl = "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocParen",
     lean_src = "Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean:67"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDSimprocParen",
+    boxed
 )]
 pub fn elab_d_simproc_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;

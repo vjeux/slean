@@ -18,6 +18,7 @@ pub mod exports {
         keys = "c:List.replicate:3 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("List.reduceReplicate", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_replicate(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_REPLICATE.get(), 3) else {
             return Ok(dcontinue());

@@ -3,8 +3,8 @@
 //! arguments and offset terms become wildcards) and retrieval that sees through assigned
 //! metavariables.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::eta::eta_reduce;
 use crate::sym::offset::{is_offset2, is_quasi_offset};
@@ -132,11 +132,16 @@ fn push_args(
 const INIT_CAPACITY: usize = 8;
 
 /// `initCapacity`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.DiscrTree.0.Lean.Meta.Sym.initCapacity",
+    module = "Lean.Meta.Sym.Simp.DiscrTree"
+)]
 pub fn init_capacity() -> lean_obj::Nat {
     lean_obj::Nat::from_u64(INIT_CAPACITY as u64)
 }
 
 /// `Pattern.mkDiscrTreeKeys p`: the key sequence of `p` (`mkPathAux` from its root).
+#[lean_obj::lean_export("Lean.Meta.Sym.Pattern.mkDiscrTreeKeys")]
 pub fn mk_discr_tree_keys(p: Pattern) -> LArray<Key> {
     let mut todo = Vec::with_capacity(INIT_CAPACITY);
     todo.push(p.pattern().clone());
@@ -151,6 +156,7 @@ pub fn mk_discr_tree_keys(p: Pattern) -> LArray<Key> {
 
 /// `insertPattern d p v`.
 #[allow(unreachable_code)]
+#[lean_obj::lean_export("Lean.Meta.Sym.insertPattern", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn insert_pattern(inst: BEq<Obj>, d: DiscrTree<Obj>, p: Pattern, v: Obj) -> DiscrTree<Obj> {
     // spec 036 FR4: v4.37's `DiscrTree.Trie` gains compact `.suffix` nodes and its retrieval
     // changed (Lean/Meta/DiscrTree/Util.lean): Sym's DiscrTree ports are held there and Rust
@@ -324,6 +330,7 @@ fn get_match_vec(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> Vec<Obj
 }
 
 /// `getMatch mctx d e`: the values of every pattern matching `e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getMatch", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn get_match(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> LArray<Obj> {
     // spec 036 FR4: held on v4.37 (see `insert_pattern`).
 
@@ -360,6 +367,7 @@ fn app_fn(e: &Expr) -> &Expr {
 /// `getMatchWithExtra mctx d e`: the values of the patterns matching a prefix of `e`'s
 /// application, with the number of extra arguments.
 #[allow(unreachable_code)]
+#[lean_obj::lean_export("Lean.Meta.Sym.getMatchWithExtra", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn get_match_with_extra(
     mctx: &MetavarContext,
     d: &DiscrTree<Obj>,

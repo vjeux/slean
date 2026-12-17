@@ -15,6 +15,7 @@ fn pad_count(s: &str, len: &Nat) -> usize {
 }
 
 /// `Lake.lpadAscii s c len := "".pushn c (len - s.lengthAssumingAscii) ++ s`.
+#[lean_obj::lean_export("Lake.lpadAscii", boxed)]
 pub fn lpad_ascii(s: &LString, c: char, len: &Nat) -> LString {
     let s = s.as_str();
     let mut out: String = std::iter::repeat_n(c, pad_count(s, len)).collect();
@@ -23,12 +24,14 @@ pub fn lpad_ascii(s: &LString, c: char, len: &Nat) -> LString {
 }
 
 /// `Lake.rpadAscii s c len := s.pushn c (len - s.lengthAssumingAscii)`.
+#[lean_obj::lean_export("Lake.rpadAscii", boxed)]
 pub fn rpad_ascii(s: LString, c: char, len: &Nat) -> LString {
     let pad: String = std::iter::repeat_n(c, pad_count(s.as_str(), len)).collect();
     s.append(&pad)
 }
 
 /// `Lake.zpad n len := lpadAscii (toString n) '0' len`.
+#[lean_obj::lean_export("Lake.zpad", boxed)]
 pub fn zpad(n: Nat, len: &Nat) -> LString {
     lpad_ascii(&LString::new(&n.to_string()), '0', len)
 }
@@ -49,6 +52,7 @@ pub fn is_hex(s: &[u8]) -> bool {
 }
 
 /// `Lake.isHex`.
+#[lean_obj::lean_export("Lake.isHex", boxed)]
 pub fn is_hex_string(s: &LString) -> bool {
     is_hex(s.as_bytes())
 }
@@ -59,6 +63,7 @@ pub fn lower_hex_u64(n: u64) -> String {
 }
 
 /// `Lake.lowerHexUInt64`.
+#[lean_obj::lean_export("Lake.lowerHexUInt64", boxed)]
 pub fn lower_hex_uint64(n: u64) -> LString {
     LString::new(&lower_hex_u64(n))
 }
@@ -91,6 +96,7 @@ mod tests {
 }
 
 /// `_private.Lake.Util.String.0.Lake.lowerHexByte n`: the ASCII byte of a hexadecimal digit.
+#[lean_obj::lean_export("_private.Lake.Util.String.0.Lake.lowerHexByte", boxed)]
 pub fn lower_hex_byte(n: u8) -> u8 {
     if n <= 9 {
         n.wrapping_add(48)
@@ -100,6 +106,7 @@ pub fn lower_hex_byte(n: u8) -> u8 {
 }
 
 /// `_private.Lake.Util.String.0.Lake.lowerHexChar n`.
+#[lean_obj::lean_export("_private.Lake.Util.String.0.Lake.lowerHexChar", boxed)]
 pub fn lower_hex_char(n: u8) -> char {
     char::from(lower_hex_byte(n))
 }

@@ -1031,13 +1031,11 @@ fn name_repr_and_version_match_lean() {
         r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
         "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
     );
-    if slean_version::LEAN_MINOR == 36 {
-        assert_eq!(d::version_string().as_str(), "4.36.0");
-        assert_eq!(
-            d::githash().as_str(),
-            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
-        );
-    }
+    assert_eq!(d::version_string().as_str(), "4.36.0");
+    assert_eq!(
+        d::githash().as_str(),
+        "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+    );
 }
 
 /// spec 002 FR29: the `Inhabited` defaults of `Name` and `Syntax`.
@@ -3079,7 +3077,7 @@ fn derived_option_beq_compares_through_its_elements_instance() {
     let inst = || BEq::<lean_obj::Obj>::mk(same_digit.clone().into_obj());
     let some = |n: u64| lean_types::Option::some(Nat::from_u64(n).into_obj());
     let none = lean_types::Option::<lean_obj::Obj>::none;
-    let beq = slean_init::derived::inst_beq_option_beq;
+    let beq = slean_init::core_data::init::core::derived::inst_beq_option_beq;
     assert!(beq(inst(), none(), none()));
     assert!(beq(inst(), some(3), some(13)));
     assert!(!beq(inst(), some(3), some(4)));
@@ -4401,4 +4399,21 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
         )
     };
     assert_eq!((cmp(1, 2), cmp(2, 2), cmp(3, 2)), (0, 1, 2));
+}
+
+/// spec 002 FR29: `String.fromUTF8Lossy` on its docstring's examples: an invalid byte and the
+/// continuation bytes right after it become one `�` (a surrogate's three bytes one `�`, where
+/// Rust's `from_utf8_lossy` gives three).
+#[test]
+fn from_utf8_lossy_replaces_each_failure_and_its_continuations_once() {
+    use slean_init::core_data::init::data::string::lossy::from_utf8_lossy_str as lossy;
+    assert_eq!(lossy(&[0x4C, 0xE2, 0x88, 0x83, 0x4E]), "L∃N");
+    assert_eq!(lossy(&[0x61, 0xFF, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0x61, 0xE2, 0x88, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0x61, 0xED, 0xA0, 0x80, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0x61, 0x80, 0x80, 0x80, 0x62]), "a\u{FFFD}b");
+    assert_eq!(lossy(&[0xFF, 0xFF]), "\u{FFFD}\u{FFFD}");
+    assert_eq!(lossy(&[0xE2, 0x41]), "\u{FFFD}A");
+    assert_eq!(lossy(&[0x61, 0xE2, 0x88]), "a\u{FFFD}");
+    assert_eq!(lossy(b""), "");
 }

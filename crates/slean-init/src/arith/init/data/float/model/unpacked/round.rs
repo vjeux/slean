@@ -211,7 +211,7 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat_lam_0_0() -> lean_obj::closure::Closure = "l_Float_Model_UnpackedFloat_ExtendedMantissa_instHShiftRightNat___lam__0" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat")] pub c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat "Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat", module = "Init.Data.Float.Model.Unpacked.Round")] pub c_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat "Float.Model.UnpackedFloat.ExtendedMantissa.instHShiftRightNat" = {
         obj(p_l_float_model_unpackedfloat_extendedmantissa_insthshiftrightnat_lam_0_0())
     } }
 }

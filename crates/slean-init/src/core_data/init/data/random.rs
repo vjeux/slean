@@ -195,7 +195,7 @@ pub fn inst_random_gen_std_gen_lam_0(_g: &Obj) -> Obj {
 pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
     let g = StdGen::from_obj(g);
     let text = |s: &str| Format::text(LString::new(s));
-    let repr = |n: &Nat| Format::text(lean_calls::init::data::repr::repr_fast(n.clone())); // lean-calls: Nat.reprFast, Init.Data.Repr (frontend's slice)
+    let repr = |n: &Nat| Format::text(crate::core_data::init::data::repr::nat_repr_fast(n.clone()));
     let inner = Format::append(Format::append(repr(g.s1()), text(", ")), repr(g.s2()));
     let body = Format::append(Format::append(text("⟨"), inner), text("⟩"));
     Format::group(Format::nest(int(1), body), FlattenBehavior::AllOrNone).into_obj()
@@ -209,8 +209,9 @@ pub fn inst_repr_std_gen_lam_0(g: Obj, _prec: &Obj) -> Obj {
     boxed
 )]
 pub fn init_fn_std_gen_ref() -> Result<Obj, IoError> {
-    let bytes = lean_calls::init::system::io::get_random_bytes(8)?; // lean-calls: IO.getRandomBytes, Init.System.IO (runtime's lane)
-    let seed = lean_calls::init::data::byte_array::extra::to_u_int64_le_bang(&bytes); // lean-calls: ByteArray.toUInt64LE!, Init.Data.ByteArray.Extra (frontend's slice)
+    let bytes = lean_types::externs::init::system::io::get_random_bytes(8)?;
+    let seed =
+        crate::core_data::init::data::byte_array::extra::byte_array_to_uint64_le_bang(&bytes);
     let state = mk_std_gen(&Nat::from_u64(seed));
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(state.into_obj())
         .as_obj()
@@ -255,13 +256,13 @@ pub mod lean_consts {
         pap fn p_l_stdnext_0() -> lean_obj::closure::Closure = "l_stdNext" / 1;
         pap fn p_l_stdsplit_0() -> lean_obj::closure::Closure = "l_stdSplit" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedStdGen")] pub c_l_instinhabitedstdgen "instInhabitedStdGen" = { let v399_x_1 = nat(0); f_l_mkstdgen(&v399_x_1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instRandomGenStdGen")] pub c_l_instrandomgenstdgen "instRandomGenStdGen" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedStdGen", module = "Init.Data.Random")] pub c_l_instinhabitedstdgen "instInhabitedStdGen" = { let v399_x_1 = nat(0); f_l_mkstdgen(&v399_x_1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instRandomGenStdGen", module = "Init.Data.Random")] pub c_l_instrandomgenstdgen "instRandomGenStdGen" = {
         let v509_x_1 = obj(p_l_stdsplit_0());
         let v509_x_2 = obj(p_l_stdnext_0());
         let v509_x_3 = obj(p_l_instrandomgenstdgen_lam_0_boxed_0());
         ctor(0, [v509_x_3.clone(), v509_x_2.clone(), v509_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instReprStdGen")] pub c_l_instreprstdgen "instReprStdGen" = { obj(p_l_instreprstdgen_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("stdRange")] pub c_l_stdrange "stdRange" = { let v7993_x_1 = nat(2147483562); let v7993_x_2 = nat(1); ctor(0, [v7993_x_2.clone(), v7993_x_1.clone()], 0).finish() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprStdGen", module = "Init.Data.Random")] pub c_l_instreprstdgen "instReprStdGen" = { obj(p_l_instreprstdgen_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("stdRange", module = "Init.Data.Random")] pub c_l_stdrange "stdRange" = { let v7993_x_1 = nat(2147483562); let v7993_x_2 = nat(1); ctor(0, [v7993_x_2.clone(), v7993_x_1.clone()], 0).finish() } }
 }

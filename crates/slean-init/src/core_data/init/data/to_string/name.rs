@@ -248,5 +248,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_name_insttostring_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Name_instToString___lam__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instToString")] pub c_l_lean_name_insttostring "Lean.Name.instToString" = { obj(p_l_lean_name_insttostring_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Name.instToString", module = "Init.Data.ToString.Name")] pub c_l_lean_name_insttostring "Lean.Name.instToString" = { obj(p_l_lean_name_insttostring_lam_0_0()) } }
 }

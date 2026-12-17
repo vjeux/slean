@@ -285,15 +285,10 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
-/// hashes); earlier releases version 2 (plain data) and version 3 (`allowClosures`). Region files and
-/// archived regions alike.
+/// Lean's `OLEAN_VERSION` check: v4.36.0 writes and reads version 2 (plain data) and version 3
+/// (`allowClosures`). Region files and archived regions alike.
 fn known_version(version: u8) -> bool {
-    if slean_version::HAS_OLEAN_V4 {
-        version == 4
-    } else {
-        version == 2 || version == 3
-    }
+    version == 2 || version == 3
 }
 
 /// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):
@@ -745,11 +740,13 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         let starts = validate(&bytes[data.clone()], base, &views, Policy::DATA)
             .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
         if let Some(i) = id {
-            // With the digest of the bytes only when the change time moved since the last
-            // validation (see `finish`).
+            // With the digest of the bytes walked, as `finish` records a file it walks (spec 011
+            // FR27): an import key then finds it recorded instead of reading the file again. A
+            // cold `import Mathlib` read each region file three times, here, mapped by the import,
+            // and for its key (olean/db, Dec 17).
             let d = match crate::valid_cache::known_bytes(i, Policy::DATA, &bytes) {
-                crate::valid_cache::Seen::Moved => crate::valid_cache::digest(&bytes),
-                _ => crate::valid_cache::NO_DIGEST,
+                crate::valid_cache::Seen::Known => crate::valid_cache::NO_DIGEST,
+                _ => crate::valid_cache::digest(&bytes),
             };
             crate::valid_cache::note(i, Policy::DATA, &d);
         }

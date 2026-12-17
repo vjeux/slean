@@ -579,8 +579,6 @@ pub(crate) struct Module {
     scalar_global_ports: Vec<(Ident, CTy, Path)>,
     /// `init!`: the runtime and meta initializers' steps, run instead of the original's.
     init_steps: Option<(Vec<InitStep>, Vec<InitStep>)>,
-    /// spec 016 FR67: the C entries the module's `#[lean_export]` functions define (`keep [..];`).
-    keep: Vec<Ident>,
 }
 
 fn idents(input: ParseStream) -> syn::Result<Vec<Ident>> {
@@ -737,15 +735,8 @@ impl Parse for Module {
         let mut ports = Vec::new();
         let mut global_ports = Vec::new();
         let mut scalar_global_ports = Vec::new();
-        let mut keep = Vec::new();
         while !input.is_empty() {
-            if peek_kw(input, "keep") {
-                // spec 016 FR67: `keep [sym, ..];`, the C entries `#[lean_export]` functions of
-                // the module define, referenced by its `entry_points()` so the linker keeps them.
-                input.parse::<Ident>()?;
-                keep.extend(idents(input)?);
-                input.parse::<Token![;]>()?;
-            } else if peek_kw(input, "global") {
+            if peek_kw(input, "global") {
                 input.parse::<Ident>()?;
                 let symbol: Ident = input.parse()?;
                 // spec 016 FR36: `global sym: u64 = path;`, a scalar constant.
@@ -782,7 +773,6 @@ impl Parse for Module {
             global_ports,
             scalar_global_ports,
             init_steps,
-            keep,
         })
     }
 }
@@ -815,6 +805,9 @@ pub(crate) enum InitStep {
         scalar: Option<CTy>,
         boxed: Option<(CTy, LitInt)>,
     },
+    /// spec 016 FR22: a constant whose `#[lean_export]` defines its global, stored at its place
+    /// in the schedule (it may read a global an init entry before it set).
+    Exported { sym: Ident },
 }
 
 fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
@@ -847,6 +840,11 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
             let decl: LitStr = inner.parse()?;
             let kind: Ident = inner.parse()?;
             out.push(InitStep::Builtin { sym, decl, kind });
+        } else if peek_kw(&inner, "exported") {
+            inner.parse::<Ident>()?;
+            out.push(InitStep::Exported {
+                sym: inner.parse()?,
+            });
         } else {
             kw(&inner, "constant")?;
             let sym: Ident = inner.parse()?;
@@ -1324,6 +1322,7 @@ fn cell_of(k: &Kind) -> Cell {
 /// as `Result<value, Obj>`. `None` for a hook, or an `EIO` scalar result (whose type the entry
 /// does not name).
 fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
+    // (the slot function's definition, the entry's `symbol` and `slot` fields)
     if port.hook.is_some() {
         return None;
     }
@@ -1411,13 +1410,11 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
     };
     // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always an entry
     // (static data: its module's table, or `#[lean_export]`'s link section; spec 016 FR26).
-    let reg = quote! {
-        ::lean_obj::lean_export::ExportEntry {
-            symbol: #sym,
-            slot: &(#f as fn(#(#tys),*) -> #ret),
-        }
+    let fields = quote! {
+        symbol: #sym,
+        slot: &(#f as fn(#(#tys),*) -> #ret),
     };
-    Some((def, reg))
+    Some((def, fields))
 }
 
 /// A pending port's entry (spec 016 FR27): the body an exported entry runs (its arguments bound,
@@ -1482,9 +1479,9 @@ pub(crate) fn expand_port(
 ) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    let reg = slot(port).map(|(def, reg)| {
+    let fields = slot(port).map(|(def, fields)| {
         out.extend(def);
-        reg
+        fields
     });
     // The full form.
     let mut cps = Vec::new();
@@ -1607,7 +1604,17 @@ pub(crate) fn expand_port(
             symbols.push(b.clone());
         }
     }
-    Ok((out, symbols, reg))
+    // The entry, with the port's slot (a hook has none): a binary keeps the entry, and with it the
+    // object defining the port's C entries, which the executable exports (spec 016 FR67: nothing
+    // lists them).
+    let fields = fields.unwrap_or_else(|| quote!(symbol: "", slot: &(),));
+    let reg = quote! {
+        ::lean_obj::lean_export::ExportEntry {
+            #fields
+            global: None,
+        }
+    };
+    Ok((out, symbols, Some(reg)))
 }
 
 /// The `import!` item calling the compiled original of `port` (`slean_orig_<symbol>`, see
@@ -1792,17 +1799,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         ports.extend(boxed(&eb.bsym, &cname, &ps, eb.ret)?);
         port_symbols.push(eb.bsym.clone());
     }
-    // spec 016 FR67: the C entries of the module's `#[lean_export]` functions (defined next to
-    // those functions), declared here only to be referenced from `entry_points()`.
-    if !m.keep.is_empty() {
-        let keep = &m.keep;
-        ports.extend(quote! {
-            unsafe extern "C" {
-                #(fn #keep();)*
-            }
-        });
-        port_symbols.extend(keep.iter().cloned());
-    }
     let originals = if originals.is_empty() {
         Tokens::new()
     } else {
@@ -1855,11 +1851,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     };
     // spec 016 FR36: the scalar constants defined in Rust.
     let sgp_syms: Vec<&Ident> = m.scalar_global_ports.iter().map(|(s, _, _)| s).collect();
-    let sgp_names: Vec<String> = m
-        .scalar_global_ports
-        .iter()
-        .map(|(s, _, _)| s.to_string())
-        .collect();
     let sgp_types: Vec<Tokens> = m
         .scalar_global_ports
         .iter()
@@ -1879,10 +1870,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             #({
                 let v: #sgp_types = #sgp_paths();
                 #sgp_syms = v;
-                // spec 040 FR36: the all-Rust binary has no original to store into.
-                if let Some(p) = __original_addr(#sgp_names) {
-                    *(p as *mut #sgp_types) = v;
-                }
             })*
         }
     };
@@ -1895,6 +1882,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         let safety = format!("SAFETY: the original's {what} initializer, linked renamed.");
         quote! {
             #register_forcers
+            ::lean_obj::lean_export::store_module_constants(MODULE, &[]);
             type Init = unsafe extern "C" fn(u8) -> O;
             #[doc = #safety]
             let res = ::slean_leanobj::port::original::<Init>(#init)(builtin);
@@ -1920,33 +1908,25 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     scalar,
                 } => {
                     let sym_s = sym.to_string();
-                    let store = global.as_ref().map(|g| {
-                        let g_s = g.to_string();
-                        match scalar {
-                            None => quote! {
-                                let v = lean_io_result_get_value(res);
-                                lean_mark_persistent(v);
+                    let store = global.as_ref().map(|g| match scalar {
+                        None => quote! {
+                            let v = lean_io_result_get_value(res);
+                            lean_mark_persistent(v);
+                            #g = v;
+                        },
+                        Some(c) => {
+                            let t = c.tokens();
+                            let unbox = match c {
+                                CTy::U64 => quote!(lean_unbox_uint64(b)),
+                                CTy::Usize => quote!(lean_unbox_usize(b)),
+                                CTy::F64 => quote!(lean_unbox_float(b)),
+                                CTy::F32 => quote!(lean_unbox_float32(b)),
+                                _ => quote!(lean_unbox(b) as #t),
+                            };
+                            quote! {
+                                let b = lean_io_result_get_value(res);
+                                let v: #t = #unbox;
                                 #g = v;
-                                __share_global(#g_s, v);
-                            },
-                            Some(c) => {
-                                let t = c.tokens();
-                                let unbox = match c {
-                                    CTy::U64 => quote!(lean_unbox_uint64(b)),
-                                    CTy::Usize => quote!(lean_unbox_usize(b)),
-                                    CTy::F64 => quote!(lean_unbox_float(b)),
-                                    CTy::F32 => quote!(lean_unbox_float32(b)),
-                                    _ => quote!(lean_unbox(b) as #t),
-                                };
-                                quote! {
-                                    let b = lean_io_result_get_value(res);
-                                    let v: #t = #unbox;
-                                    #g = v;
-                                    // spec 040 FR36: the all-Rust binary has no original to store into.
-                                    if let Some(p) = __original_addr(#g_s) {
-                                        *(p as *mut #t) = v;
-                                    }
-                                }
                             }
                         }
                     });
@@ -2003,12 +1983,25 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         }
                     }
                 }
+                InitStep::Exported { sym } => {
+                    // The constant's forcer, which its `#[lean_export]` defines under this name.
+                    let forcer = format_ident!("slean_force_{}", sym);
+                    quote! {
+                        {
+                            unsafe extern "C" {
+                                fn #forcer();
+                            }
+                            // SAFETY: the forcer takes nothing and returns nothing (its constant's
+                            // expansion, lean-obj-macros' `expand_constant`).
+                            unsafe { #forcer() };
+                        }
+                    }
+                }
                 InitStep::Constant {
                     sym,
                     boxed: Some((c, n)),
                     ..
                 } => {
-                    let sym_s = sym.to_string();
                     let t = c.tokens();
                     quote! {
                         let v = ::lean_obj::ffi::into_raw(
@@ -2016,7 +2009,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         );
                         lean_mark_persistent(v);
                         #sym = v;
-                        __share_global(#sym_s, v);
                     }
                 }
                 InitStep::Constant {
@@ -2025,17 +2017,12 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     scalar: Some(c),
                     ..
                 } => {
-                    let sym_s = sym.to_string();
                     let t = c.tokens();
                     // spec 016 FR36: a scalar constant ported in Rust takes its Rust value.
                     match m.scalar_global_ports.iter().find(|(g, _, _)| g == sym) {
                         Some((_, _, path)) => quote! {
                             let v: #t = #path();
                             #sym = v;
-                            // spec 040 FR36: the all-Rust binary has no original to store into.
-                            if let Some(p) = __original_addr(#sym_s) {
-                                *(p as *mut #t) = v;
-                            }
                         },
                         None => {
                             let value = match c {
@@ -2047,16 +2034,11 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                                 let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
                                 let v: #t = #value;
                                 #sym = v;
-                                // spec 040 FR36: the all-Rust binary has no original to store into.
-                                if let Some(p) = __original_addr(#sym_s) {
-                                    *(p as *mut #t) = v;
-                                }
                             }
                         }
                     }
                 }
                 InitStep::Constant { sym, decl, .. } => {
-                    let sym_s = sym.to_string();
                     let value = match m.global_ports.iter().find(|(g, _)| g == sym) {
                         Some((g, _)) => {
                             let force = forcer(g);
@@ -2068,7 +2050,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         let v = #value;
                         lean_mark_persistent(v);
                         #sym = v;
-                        __share_global(#sym_s, v);
                     }
                 }
             });
@@ -2089,17 +2070,30 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 .chain(ms)
                 .filter_map(|s| match s {
                     InitStep::Constant { sym, .. } => Some(sym),
-                    InitStep::Init { .. } | InitStep::Builtin { .. } => None,
+                    InitStep::Init { .. }
+                    | InitStep::Builtin { .. }
+                    | InitStep::Exported { .. } => None,
                 })
                 .collect();
+            // The exported constants the schedule stores, sorted (`store_module_constants` looks
+            // them up); the module's others (static data, which no initializer computes) are
+            // stored first.
+            let mut exported: Vec<String> = rs
+                .iter()
+                .chain(ms)
+                .filter_map(|s| match s {
+                    InitStep::Exported { sym } => Some(sym.to_string()),
+                    _ => None,
+                })
+                .collect();
+            exported.sort();
             let rest: Vec<(&Ident, &Path)> = m
                 .global_ports
                 .iter()
                 .filter(|(g, _)| !stepped.contains(&g))
                 .map(|(g, p)| (g, p))
                 .collect();
-            let rest_syms: Vec<&Ident> = rest.iter().map(|(g, _)| *g).collect();
-            let rest_names: Vec<String> = rest.iter().map(|(g, _)| g.to_string()).collect();
+            let rest_forcers: Vec<Ident> = rest.iter().map(|(g, _)| forcer(g)).collect();
             // spec 016 FR36: the scalar constants defined in Rust that no step stores.
             let srest: Vec<&(Ident, CTy, Path)> = m
                 .scalar_global_ports
@@ -2107,25 +2101,18 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 .filter(|(g, _, _)| !stepped.contains(&g))
                 .collect();
             let srest_syms: Vec<&Ident> = srest.iter().map(|(g, _, _)| g).collect();
-            let srest_names: Vec<String> = srest.iter().map(|(g, _, _)| g.to_string()).collect();
             let srest_types: Vec<Tokens> = srest.iter().map(|(_, c, _)| c.tokens()).collect();
             let srest_paths: Vec<&Path> = srest.iter().map(|(_, _, p)| p).collect();
             let rt_steps = steps_body(rs)?;
-            let rest_forcers: Vec<Ident> = rest.iter().map(|(g, _)| forcer(g)).collect();
             (
                 quote! {
                     #register_forcers
-                    #({
-                        #rest_forcers();
-                        __share_global(#rest_names, #rest_syms);
-                    })*
+                    // spec 016 FR22: the constants whose `#[lean_export]` defines their global.
+                    ::lean_obj::lean_export::store_module_constants(MODULE, &[#(#exported),*]);
+                    #( #rest_forcers(); )*
                     #({
                         let v: #srest_types = #srest_paths();
                         #srest_syms = v;
-                        // spec 040 FR36: the all-Rust binary has no original to store into.
-                        if let Some(p) = __original_addr(#srest_names) {
-                            *(p as *mut #srest_types) = v;
-                        }
                     })*
                     let __r: Option<O> = { #rt_steps };
                     __r
@@ -2146,29 +2133,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             #![allow(non_upper_case_globals, clippy::missing_safety_doc)]
             use ::slean_rt::lean::*;
             const MODULE: &str = #name;
-            /// Whether this module's compiled original can be linked, so its globals are shared
-            /// with it (`keeps_originals`: not for Lean.*, whose originals no build links; and,
-            /// spec 002 FR28, for no module at all in the default version's build, which links no
-            /// compiled Lean code: only a non-default version still links Init's and Std's).
-            const KEEPS_ORIGINALS: bool = #keep && cfg!(slean_non_default_abi);
-            /// `set_original_global` for a module that keeps its original; nothing otherwise.
-            #[inline(always)]
-            #[allow(dead_code)]
-            fn __share_global(symbol: &str, value: O) {
-                if KEEPS_ORIGINALS {
-                    ::slean_leanobj::port::set_original_global(symbol, value);
-                }
-            }
-            /// `original_addr_if_linked` for a module that keeps its original; `None` otherwise.
-            #[inline(always)]
-            #[allow(dead_code)]
-            fn __original_addr(symbol: &str) -> Option<usize> {
-                if KEEPS_ORIGINALS {
-                    ::slean_leanobj::port::original_addr_if_linked(symbol)
-                } else {
-                    None
-                }
-            }
             type O = *mut lean_object;
             /// Whether the constants defined in Rust are stored (by the first initializer to run).
             static __GLOBAL_PORTS_SET: ::core::sync::atomic::AtomicBool =
@@ -2406,8 +2370,7 @@ mod tests {
     use super::*;
 
     /// spec 002 FR28, FR30: a module whose compiled original no build links (all but Init's and
-    /// Std's: Lake's `.ir` is never linked) gets no `slean_orig_<symbol>` and no typed original,
-    /// and its initializers share no global with an original (`KEEPS_ORIGINALS` false).
+    /// Std's: Lake's `.ir` is never linked) gets no `slean_orig_<symbol>` and no typed original.
     #[test]
     fn only_modules_with_originals_keep_original_glue() {
         assert!(!keeps_originals("Lean"));

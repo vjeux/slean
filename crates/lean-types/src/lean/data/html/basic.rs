@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_enum("Lean.Html")]
-#[derive(LeanBEq, LeanHashable, LeanRepr, LeanInhabited)]
+#[derive(LeanBEq, LeanHashable, LeanRepr, LeanInhabited, LeanToExpr)]
 #[lean(default = <Html as HtmlApi>::text(lean_obj::LString::new("")))]
 pub enum Html {
     Element {

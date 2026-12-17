@@ -389,6 +389,7 @@ pub fn is_subsingleton(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<bool> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.saturate", boxed)]
     pub fn saturate(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -410,6 +411,7 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.Meta.throwNestedTacticEx", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn throw_nested_tactic_ex(
         m: &mut MetaM<'_>,
         tactic_name: Name,
@@ -418,6 +420,7 @@ pub mod exports {
         super::throw_nested_tactic_ex(m, &tactic_name, &ex)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.throwTacticEx", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn throw_tactic_ex(
         m: &mut MetaM<'_>,
         tactic_name: Name,
@@ -427,23 +430,28 @@ pub mod exports {
         super::throw_tactic_ex(m, &tactic_name, &mvar_id, msg.get())
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.getTag", boxed)]
     pub fn get_tag(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Name> {
         super::get_tag(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.setTag", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn set_tag(m: &mut MetaM<'_>, mvar_id: MVarId, tag: Name) -> MetaResult<()> {
         super::set_tag(m, &mvar_id, tag);
         Ok(())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.appendTag", boxed)]
     pub fn append_tag(tag: Name, suffix: &Name) -> Name {
         super::append_tag(&tag, suffix)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.appendTagSuffix", boxed)]
     pub fn append_tag_suffix(m: &mut MetaM<'_>, mvar_id: MVarId, suffix: &Name) -> MetaResult<()> {
         super::append_tag_suffix(m, &mvar_id, suffix)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkFreshExprSyntheticOpaqueMVar", boxed)]
     pub fn mk_fresh_expr_synthetic_opaque_mvar(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -452,10 +460,12 @@ pub mod exports {
         super::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkTacticExMsg")]
     pub fn mk_tactic_ex_msg(tactic_name: Name, mvar_id: MVarId, msg: MessageData) -> MessageData {
         super::mk_tactic_ex_msg(&tactic_name, &mvar_id, &msg)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.checkNotAssigned", boxed)]
     pub fn check_not_assigned(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -464,26 +474,32 @@ pub mod exports {
         super::check_not_assigned(m, &mvar_id, &tactic_name)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.getType", boxed)]
     pub fn get_type(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Expr> {
         super::get_type(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.getType'", boxed)]
     pub fn get_type_prime(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Expr> {
         super::get_type_prime(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.admit", boxed)]
     pub fn admit(m: &mut MetaM<'_>, mvar_id: MVarId, synthetic: bool) -> MetaResult<()> {
         super::admit(m, &mvar_id, synthetic)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.headBetaType", boxed)]
     pub fn head_beta_type(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
         super::head_beta_type(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.getNondepPropHyps", boxed)]
     pub fn get_nondep_prop_hyps(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LArray<FVarId>> {
         Ok(LArray::from_vec(super::get_nondep_prop_hyps(m, &mvar_id)?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.exactlyOne", boxed)]
     pub fn exactly_one(
         m: &mut MetaM<'_>,
         mvar_ids: &List<MVarId>,
@@ -492,6 +508,7 @@ pub mod exports {
         super::exactly_one(m, mvar_ids, Some(&msg))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.ensureAtMostOne", boxed)]
     pub fn ensure_at_most_one(
         m: &mut MetaM<'_>,
         mvar_ids: &List<MVarId>,
@@ -503,14 +520,17 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getPropHyps", boxed)]
     pub fn get_prop_hyps(m: &mut MetaM<'_>) -> MetaResult<LArray<FVarId>> {
         Ok(LArray::from_vec(super::get_prop_hyps(m)?))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.inferInstance", boxed)]
     pub fn infer_instance(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
         super::infer_instance(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.isSubsingleton", boxed)]
     pub fn is_subsingleton(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<bool> {
         super::is_subsingleton(m, &g)
     }

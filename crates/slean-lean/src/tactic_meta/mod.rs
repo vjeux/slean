@@ -2,9 +2,8 @@
 //! suggestions (`src/Lean/Meta/Tactic/FunInd.lean`, `Cbv/`, `Try/`, `TryThis.lean`,
 //! `IndependentOf.lean`; `src/Lean/Elab/Tactic/Try.lean`, `AutoTry.lean`), ported to Rust over
 //! lean-types and lean-obj (SAFETY.md; owner: tactic-meta).
-//! One Rust file per Lean file, one function per definition, same names and order. Ported
-//! declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports` generates their C
-//! entries in `gen/exports.rs`.
+//! One Rust file per Lean file, one function per definition, same names and order. Each ported
+//! declaration's C entry is its function's `#[lean_export]` attribute (spec 016 FR67).
 
 #![forbid(unsafe_code)]
 

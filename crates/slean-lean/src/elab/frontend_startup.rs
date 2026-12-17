@@ -37,6 +37,12 @@ lean_obj::import! {
 
 /// `registerBuiltinAttribute { name := `builtin_incremental, descr := s!"(builtin)
 /// {incrementalAttr.attr.descr}", applicationTime := .afterCompilation, add }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_builtin_incremental() -> Result<Obj, IoError> {
     use lean_types::lean::attributes::{
         AttributeImplApi as _, AttributeImplCoreApi as _, TagAttributeApi as _,
@@ -63,6 +69,11 @@ pub fn init_fn_builtin_incremental() -> Result<Obj, IoError> {
 /// `builtin_incremental`'s `add decl stx kind` (the `initFn`'s `_lam_0`; its three leading
 /// arguments are the compiled closure's closed terms): no arguments, a global attribute, and
 /// `addBuiltinIncrementalElab decl` declared to run at initialization.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn builtin_incremental_add(
     m: &mut CoreM<'_>,
     _c0: Obj,
@@ -92,11 +103,22 @@ pub fn builtin_incremental_add(
 }
 
 /// `builtin_incremental`'s default `erase` (the `initFn`'s `_lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn builtin_incremental_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj> {
     crate::meta::startup::attr_cannot_be_erased(m, &attr)
 }
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring (`incrementalAttr`'s, inherited).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._regBuiltin._private.Lean.Elab.Term.0.Lean.Elab.initFn.docString_1._@.Lean.Elab.Term.2114473129._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_builtin_incremental_doc_string() -> Result<Obj, IoError> {
     crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         builtin_incremental_init_fn_name(),
@@ -112,7 +134,7 @@ pub fn init_fn_builtin_incremental_doc_string() -> Result<Obj, IoError> {
 
 crate::builtin_options! {
     namespace "Lean.Elab";
-    init_fn_linter_deprecated_arg = "linter.deprecated.arg": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.817751715._hygCtx._hyg.4", io, boxed)] init_fn_linter_deprecated_arg = "linter.deprecated.arg": Bool = true,
         "if true, generate deprecation warnings and errors for deprecated parameters";
 }
 
@@ -195,6 +217,11 @@ lean_obj::import! {
     range = "1056:0-1138:19",
     selection = "1123:19-1123:29"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.3092713055._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
@@ -219,6 +246,11 @@ pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
 /// `elab_as_elim`'s `validate declName` (the `initFn`'s `_lam_1`, its leading argument a closed
 /// term): in `MetaM` from the default context and state, no optional or auto parameters, and an
 /// eliminator `getElabElimInfo` accepts.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._lam_1._@.Lean.Elab.App.3092713055._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn elab_as_elim_validate(m: &mut CoreM<'_>, _c0: Obj, decl: Obj) -> CoreResult<Obj> {
     let decl = Name::from_obj(decl);
     crate::meta::startup::run_meta(m, |meta| {
@@ -254,6 +286,12 @@ lean_obj::import! {
 
 /// `builtin_initialize registerBuiltinAttribute { name := `deprecated_arg, descr := "mark a
 /// parameter as deprecated", add }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
     #[allow(unreachable_code)]
     let attr = name(&["deprecated_arg"]);
@@ -279,6 +317,11 @@ pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
 }
 
 /// `deprecated_arg`'s default `erase` (the `initFn`'s `_lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_3._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn deprecated_arg_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj> {
     crate::meta::startup::attr_cannot_be_erased(m, &attr)
 }
@@ -288,6 +331,11 @@ pub fn deprecated_arg_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreRe
 /// s)?`, where `new` must be a parameter of the declaration and `old` must not be one any more; a
 /// missing `since` is a warning with a hint; the entry goes to `deprecatedArgExt`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn deprecated_arg_add(
     m: &mut CoreM<'_>,
     _c0: Obj,

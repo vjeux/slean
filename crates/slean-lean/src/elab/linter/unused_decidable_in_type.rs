@@ -525,6 +525,10 @@ pub mod entries {
     use super::*;
 
     /// `onUnusedInstancesWhere decl p logOnUnused` (private, `TermElabM`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.onUnusedInstancesWhere",
+        boxed
+    )]
     pub fn on_unused_instances_where(
         m: &mut TermM<'_>,
         decl: ConstantVal,
@@ -535,6 +539,10 @@ pub mod entries {
     }
 
     /// `collectUnnecessaryInstanceBinderIdxsWhere p e` (private, `MetaM`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.collectUnnecessaryInstanceBinderIdxsWhere",
+        boxed
+    )]
     pub fn collect_unnecessary_instance_binder_idxs_where(
         m: &mut crate::meta::basic::MetaM<'_>,
         p: Obj,
@@ -566,14 +574,25 @@ pub mod entries {
     }
 
     /// `Expr.isAppOrForallOfConstP` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.isAppOrForallOfConstP",
+        boxed
+    )]
     pub fn is_app_or_forall_of_const_p(p: Obj, ty: Expr) -> bool {
         super::is_app_or_forall_of_const_p(&pred_name(&p), &ty)
     }
     /// `Expr.hasInstanceBinderOf` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.hasInstanceBinderOf",
+        boxed
+    )]
     pub fn has_instance_binder_of(p: Obj, e: Expr) -> bool {
         super::has_instance_binder_of(&pred_expr(&p), &e)
     }
     /// `Expr.getUnusedForallInstanceBinderIdxsWhere.go` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere.go"
+    )]
     pub fn get_unused_forall_instance_binder_idxs_where_go(
         p: Obj,
         body: Expr,
@@ -589,6 +608,9 @@ pub mod entries {
         ))
     }
     /// `Expr.getUnusedForallInstanceBinderIdxsWhere` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere"
+    )]
     pub fn get_unused_forall_instance_binder_idxs_where(p: Obj, e: Expr) -> LArray<Nat> {
         LArray::from_vec(super::get_unused_forall_instance_binder_idxs_where_go(
             &pred_expr(&p),
@@ -598,6 +620,10 @@ pub mod entries {
         ))
     }
     /// `Environment.findTheoremConstVal?` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findTheoremConstVal?",
+        boxed
+    )]
     pub fn find_theorem_const_val_q(
         env: LeanEnvironment,
         decl: Name,
@@ -610,6 +636,10 @@ pub mod entries {
     }
     /// `findConstValOfKind? env p decl skipRealize` (private), `p` a Lean `ConstantKind → Bool`
     /// (inlined user code of `findTheoremConstVal?` calls it by name).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?",
+        boxed
+    )]
     pub fn find_const_val_of_kind_q(
         env: LeanEnvironment,
         p: Obj,
@@ -624,14 +654,24 @@ pub mod entries {
         }
     }
     /// `getTheorems` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.getTheorems"
+    )]
     pub fn get_theorems(t: InfoTree, env: LeanEnvironment) -> lean_types::List<ConstantVal> {
         lean_types::List::from_vec(super::get_theorems(t, &env))
     }
     /// `isDecidableVariant` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant",
+        boxed
+    )]
     pub fn is_decidable_variant(ty: Expr) -> bool {
         super::is_decidable_variant(&ty)
     }
     /// `unusedInstancesMsg` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.unusedInstancesMsg"
+    )]
     pub fn unused_instances_msg(
         decl_name: Name,
         params: LArray<lean_types::lean::linter::extra::unused_decidable_in_type::Parameter>,
@@ -645,6 +685,11 @@ pub mod entries {
         )
     }
     /// `unusedDecidableInTypeLinter._lam_0` (the linter body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, _x: &Obj) -> R<Obj> {
         super::run(m).map(|()| Obj::boxed(0))
     }

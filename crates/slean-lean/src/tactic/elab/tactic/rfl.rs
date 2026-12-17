@@ -49,6 +49,7 @@ pub mod exports {
         range = "19:46-22:31",
         selection = "19:50-19:62"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Rfl.evalApplyRfl", boxed)]
     pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_apply_rfl(t, &stx)

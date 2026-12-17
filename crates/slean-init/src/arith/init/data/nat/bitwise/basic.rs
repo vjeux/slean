@@ -43,9 +43,9 @@ pub mod lean_consts {
         pap fn p_l_nat_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Nat_shiftRight___boxed" / 2;
         pap fn p_l_nat_xor_boxed_0() -> lean_obj::closure::Closure = "l_Nat_xor___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instAndOp")] pub c_l_nat_instandop "Nat.instAndOp" = { obj(p_l_nat_land_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instOrOp")] pub c_l_nat_instorop "Nat.instOrOp" = { obj(p_l_nat_lor_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftLeft")] pub c_l_nat_instshiftleft "Nat.instShiftLeft" = { obj(p_l_nat_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftRight")] pub c_l_nat_instshiftright "Nat.instShiftRight" = { obj(p_l_nat_shiftright_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instXorOp")] pub c_l_nat_instxorop "Nat.instXorOp" = { obj(p_l_nat_xor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instAndOp", module = "Init.Data.Nat.Bitwise.Basic")] pub c_l_nat_instandop "Nat.instAndOp" = { obj(p_l_nat_land_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instOrOp", module = "Init.Data.Nat.Bitwise.Basic")] pub c_l_nat_instorop "Nat.instOrOp" = { obj(p_l_nat_lor_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftLeft", module = "Init.Data.Nat.Bitwise.Basic")] pub c_l_nat_instshiftleft "Nat.instShiftLeft" = { obj(p_l_nat_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instShiftRight", module = "Init.Data.Nat.Bitwise.Basic")] pub c_l_nat_instshiftright "Nat.instShiftRight" = { obj(p_l_nat_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Nat.instXorOp", module = "Init.Data.Nat.Bitwise.Basic")] pub c_l_nat_instxorop "Nat.instXorOp" = { obj(p_l_nat_xor_boxed_0()) } }
 }

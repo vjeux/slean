@@ -4,8 +4,8 @@
 //! `BVBit` instances, then the external solver).
 //!
 //! Safe code over
-//! lean-types handles, calling compiled Lean through lean-calls; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! lean-types handles; its C entries are generated
+//! (by its `#[lean_export]` attributes).
 
 use crate::core::rt::message::{MessageData, indent_expr, of_str, of_text};
 use crate::core::rt::trace::{MetaStack, default_trace_result, with_trace_node};
@@ -87,6 +87,10 @@ fn mk_aux_decl_core(
 }
 
 /// `mkAuxDecl name value type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl",
+    boxed
+)]
 pub fn entry_mk_aux_decl(
     c: &mut lean_types::monad::CoreM<'_>,
     name: Name,
@@ -225,6 +229,10 @@ pub fn lrat_checker(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `LratCert.toReflectionProof cert ctx reflectionResult`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof",
+    boxed
+)]
 pub fn entry_to_reflection_proof(
     m: &mut MetaM<'_>,
     cert: LString,
@@ -235,6 +243,7 @@ pub fn entry_to_reflection_proof(
 }
 
 /// `lratChecker ctx goal reflectionResult`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratChecker", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn entry_lrat_checker(
     m: &mut LemmaM<'_>,
     ctx: TacticContext,
@@ -570,6 +579,7 @@ pub(crate) fn to_reflection_proof_compat(
 /// `lratBitblaster` for <= v4.35 (`MetaM`, returning `Prover.Basic.Result LratCert`).
 
 /// `lratBitblaster ctx goal reflectionResult`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", boxed)]
 pub fn entry_lrat_bitblaster(
     m: &mut LemmaM<'_>,
     ctx: TacticContext,

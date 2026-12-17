@@ -14,7 +14,6 @@ lean-obj = { path = "../lean-obj" }
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 lean-glue = { path = "../lean-glue" }
 lean-derive = { path = "../lean-derive" }
-slean-version = { path = "../slean-version" }
 
 [dev-dependencies]
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }

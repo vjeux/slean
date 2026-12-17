@@ -1,5 +1,5 @@
 //! The kernel soundness audit of Dec 14, 2026 (spec 014 FR20): exports that proved `False` in
-//! slean's kernels, each rejected now by the evaluation-based kernel and the reference port,
+//! slean's kernels, each rejected now by the kernel,
 //! with one worker and with several (whose schedules jump back across declarations).
 //!
 //! The exports (tests/data/audit) are the audit's reproducers, lean4export's format (Lean
@@ -18,7 +18,7 @@
 //!   definition's block, its facts kept after the block was cleared.
 
 use slean_kernel::nbe::{Buffers, ConstOrders, Worker, check_export_nbe};
-use slean_kernel::{CheckError, CheckOptions, Env, EnvLoader, Loading, check_export_with};
+use slean_kernel::{CheckError, CheckOptions, Env, EnvLoader, Loading};
 use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl};
 use slean_term::{ExprView, Local, NameId, Store, Terms, TermsMut};
 use std::sync::mpsc;
@@ -41,9 +41,8 @@ const EXPLOITS: &[(&str, &str)] = &[
     export!("exploit4c_overlay_cache_leak"),
 ];
 
-/// The verdict of the evaluation-based kernel (`nbe`) or of the reference port on `text`, with
-/// `threads` workers.
-fn verdict(text: &'static str, nbe: bool, threads: usize) -> Result<(), CheckError> {
+/// The kernel's verdict on `text`, with `threads` workers.
+fn verdict(text: &'static str, threads: usize) -> Result<(), CheckError> {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
         .stack_size(64 << 20)
@@ -53,28 +52,21 @@ fn verdict(text: &'static str, nbe: bool, threads: usize) -> Result<(), CheckErr
                 threads,
                 ..CheckOptions::default()
             };
-            let report = if nbe {
-                check_export_nbe(&ex.store, &ex.decls, &opts)
-            } else {
-                check_export_with(&ex.store, &ex.decls, &opts)
-            };
-            tx.send(report.result).ok();
+            tx.send(check_export_nbe(&ex.store, &ex.decls, &opts).result)
+                .ok();
         })
         .expect("spawn");
     rx.recv_timeout(Duration::from_secs(60))
         .expect("the check terminates")
 }
 
-/// spec 014 FR20: every reproducer of the audit is rejected by both kernels, with one worker
-/// and with four.
+/// spec 014 FR20: every reproducer of the audit is rejected, with one worker and with four.
 #[test]
 fn the_audits_proofs_of_false_are_rejected() {
     for &(name, text) in EXPLOITS {
-        for nbe in [true, false] {
-            for threads in [1, 4] {
-                let r = verdict(text, nbe, threads);
-                assert!(r.is_err(), "{name} (nbe = {nbe}, -j {threads}) is accepted");
-            }
+        for threads in [1, 4] {
+            let r = verdict(text, threads);
+            assert!(r.is_err(), "{name} (-j {threads}) is accepted");
         }
     }
 }
@@ -98,11 +90,9 @@ const ALL_NAMES_AN_AXIOM: &str = concat!(
 /// and the definition is checked alone, as Lean's replay checks it.
 #[test]
 fn a_name_of_all_that_is_no_definition_is_not_of_the_block() {
-    for nbe in [true, false] {
-        for threads in [1, 4] {
-            let r = verdict(ALL_NAMES_AN_AXIOM, nbe, threads);
-            assert!(r.is_ok(), "nbe = {nbe}, -j {threads}: {r:?}");
-        }
+    for threads in [1, 4] {
+        let r = verdict(ALL_NAMES_AN_AXIOM, threads);
+        assert!(r.is_ok(), "-j {threads}: {r:?}");
     }
 }
 
@@ -214,9 +204,7 @@ fn the_anonymous_name_is_declared_but_never_resolves() {
             threads: 1,
             ..CheckOptions::default()
         };
-        let nbe = check_export_nbe(&ex.store, &ex.decls, &opts).result;
-        let reference = check_export_with(&ex.store, &ex.decls, &opts).result;
-        assert_eq!(nbe.is_ok(), ok, "{text}: {nbe:?}");
-        assert_eq!(reference.is_ok(), ok, "{text}: {reference:?}");
+        let r = check_export_nbe(&ex.store, &ex.decls, &opts).result;
+        assert_eq!(r.is_ok(), ok, "{text}: {r:?}");
     }
 }

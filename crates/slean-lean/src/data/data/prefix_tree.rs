@@ -219,21 +219,25 @@ pub(crate) fn ignore_acc(f: Closure) -> Closure {
 // ----- PrefixTreeNode -----
 
 /// `PrefixTreeNode.empty`.
+#[lean_obj::lean_export("Lean.PrefixTreeNode.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn node_empty(_cmp: &Obj) -> PNode {
     let _cmp = Closure::cast_ref(_cmp);
     PNode::from_obj(empty_obj())
 }
 /// `PrefixTreeNode.insert cmp t k val`.
+#[lean_obj::lean_export("Lean.PrefixTreeNode.insert", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn node_insert(cmp: Obj, t: PNode, k: List<Obj>, val: Obj) -> PNode {
     let cmp = Closure::from_obj(cmp);
     PNode::from_obj(insert_obj(&closure_cmp(cmp), t.into_obj(), &k, val))
 }
 /// `PrefixTreeNode.find? cmp t k`.
+#[lean_obj::lean_export("Lean.PrefixTreeNode.find?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn node_find_q(cmp: Obj, t: PNode, k: List<Obj>) -> LOption<Obj> {
     let cmp = Closure::from_obj(cmp);
     LOption::from_obj(find_obj(&closure_cmp(cmp), t.as_obj(), &keys(&k)))
 }
 /// `PrefixTreeNode.findLongestPrefix? cmp t k`.
+#[lean_obj::lean_export("Lean.PrefixTreeNode.findLongestPrefix?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn node_find_longest_prefix_q(cmp: Obj, t: PNode, k: List<Obj>) -> LOption<Obj> {
     let cmp = Closure::from_obj(cmp);
     LOption::from_obj(find_longest_prefix_obj(
@@ -243,6 +247,7 @@ pub fn node_find_longest_prefix_q(cmp: Obj, t: PNode, k: List<Obj>) -> LOption<O
     ))
 }
 /// `PrefixTreeNode.foldMatchingM cmp t k init f`.
+#[lean_obj::lean_export("Lean.PrefixTreeNode.foldMatchingM", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7, x8, x9))]
 pub fn node_fold_matching_m(
     inst: Monad<Obj>,
     cmp: Obj,
@@ -259,38 +264,45 @@ pub fn node_fold_matching_m(
 // ----- PrefixTree -----
 
 /// `PrefixTree.empty`.
+#[lean_obj::lean_export("Lean.PrefixTree.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn empty(_p: &Obj) -> Obj {
     let _p = Closure::cast_ref(_p);
     empty_obj()
 }
 /// `PrefixTree.insert t k v`.
+#[lean_obj::lean_export("Lean.PrefixTree.insert", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn insert(p: Obj, t: Obj, k: List<Obj>, v: Obj) -> Obj {
     let p = Closure::from_obj(p);
     insert_obj(&closure_cmp(p), t, &k, v)
 }
 /// `PrefixTree.find? t k`.
+#[lean_obj::lean_export("Lean.PrefixTree.find?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn find_q(p: Obj, t: Obj, k: List<Obj>) -> LOption<Obj> {
     let p = Closure::from_obj(p);
     LOption::from_obj(find_obj(&closure_cmp(p), &t, &keys(&k)))
 }
 /// `PrefixTree.findLongestPrefix? t k`.
+#[lean_obj::lean_export("Lean.PrefixTree.findLongestPrefix?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn find_longest_prefix_q(p: Obj, t: Obj, k: List<Obj>) -> LOption<Obj> {
     let p = Closure::from_obj(p);
     LOption::from_obj(find_longest_prefix_obj(&closure_cmp(p), &t, &keys(&k)))
 }
 /// `PrefixTree.foldMatchingM t k init f`.
+#[lean_obj::lean_export("Lean.PrefixTree.foldMatchingM", erased = [0, 1, 2, 4], red_arg(x3, x5, x6, x7, x8, x9))]
 pub fn fold_matching_m(p: Obj, inst: Monad<Obj>, t: Obj, k: List<Obj>, init: Obj, f: Obj) -> Obj {
     let p = Closure::from_obj(p);
     let f = Closure::from_obj(f);
     fold_matching_obj(&inst, &closure_cmp(p), &t, &keys(&k), init, &f)
 }
 /// `PrefixTree.foldM t init f`.
+#[lean_obj::lean_export("Lean.PrefixTree.foldM", erased = [0, 1, 2, 4], red_arg(x3, x5, x6, x7, x8))]
 pub fn fold_m(p: Obj, inst: Monad<Obj>, t: Obj, init: Obj, f: Obj) -> Obj {
     let p = Closure::from_obj(p);
     let f = Closure::from_obj(f);
     fold_matching_obj(&inst, &closure_cmp(p), &t, &[], init, &f)
 }
 /// `PrefixTree.forMatchingM t k f`.
+#[lean_obj::lean_export("Lean.PrefixTree.forMatchingM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7))]
 pub fn for_matching_m(p: Obj, inst: Monad<Obj>, t: Obj, k: List<Obj>, f: Obj) -> Obj {
     let p = Closure::from_obj(p);
     let f = Closure::from_obj(f);
@@ -304,6 +316,7 @@ pub fn for_matching_m(p: Obj, inst: Monad<Obj>, t: Obj, k: List<Obj>, f: Obj) ->
     )
 }
 /// `PrefixTree.forM t f`.
+#[lean_obj::lean_export("Lean.PrefixTree.forM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn for_m(p: Obj, inst: Monad<Obj>, t: Obj, f: Obj) -> Obj {
     let p = Closure::from_obj(p);
     let f = Closure::from_obj(f);
@@ -320,6 +333,7 @@ pub fn for_m(p: Obj, inst: Monad<Obj>, t: Obj, f: Obj) -> Obj {
 /// `findLongestPrefix?.loop cmp acc? t k` (the `let rec` of `PrefixTreeNode.findLongestPrefix?`,
 /// which compiled code calls directly): at the end of the keys the node's value or `acc?`; a
 /// missing child gives the node's own value only; otherwise the child with `val <|> acc?`.
+#[lean_obj::lean_export("_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.findLongestPrefix?.loop", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn node_find_longest_prefix_loop(
     cmp: Obj,
     acc: lean_types::Option<Obj>,
@@ -349,6 +363,7 @@ pub fn node_find_longest_prefix_loop(
 /// `foldMatchingM.find k t d` (the `let rec` of `PrefixTreeNode.foldMatchingM`, closing over
 /// the monad, `cmp`, `init` and `f`): `fold` of the node the keys reach, from `d`; `pure init` (the
 /// fold's initial value, not `d`) when a key has no child.
+#[lean_obj::lean_export("_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7, x8, x9, x10))]
 pub fn node_fold_matching_find(
     inst: Monad<Obj>,
     cmp: Obj,

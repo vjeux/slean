@@ -149,6 +149,7 @@ pub mod exports {
     use super::*;
     use lean_types::{Boxed, BoxedApi, Option as LOption};
 
+    #[lean_obj::lean_export("Lean.MVarId.falseOrByContra", boxed)]
     pub fn false_or_by_contra(
         m: &mut MetaM<'_>,
         g: MVarId,
@@ -169,6 +170,7 @@ pub mod exports {
         range = "62:0-64:52",
         selection = "62:4-62:23"
     )]
+    #[lean_obj::lean_export("Lean.MVarId.elabFalseOrByContra", boxed)]
     pub fn elab_false_or_by_contra(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::elab_false_or_by_contra(t, &stx)

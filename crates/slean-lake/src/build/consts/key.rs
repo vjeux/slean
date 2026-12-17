@@ -18,26 +18,31 @@ lean_obj::import! {
 }
 
 /// `Lake.BuildKey.instToString`: `⟨BuildKey.toString⟩`.
+#[lean_obj::lean_export("Lake.BuildKey.instToString", module = "Lake.Build.Key")]
 pub fn build_key_inst_to_string() -> Obj {
     build_key_to_string_pap().into_obj()
 }
 
 /// `Lake.PartialBuildKey.instCoeBuildKey`: `⟨PartialBuildKey.mk⟩`.
+#[lean_obj::lean_export("Lake.PartialBuildKey.instCoeBuildKey", module = "Lake.Build.Key")]
 pub fn partial_build_key_inst_coe_build_key() -> Obj {
     partial_build_key_mk_pap().into_obj()
 }
 
 /// `Lake.PartialBuildKey.instInhabited`: `⟨mk <| .package .anonymous⟩`.
+#[lean_obj::lean_export("Lake.PartialBuildKey.instInhabited", module = "Lake.Build.Key")]
 pub fn partial_build_key_inst_inhabited() -> Obj {
     Obj::new_ctor(1, [Obj::boxed(0)], 0).finish()
 }
 
 /// `Lake.PartialBuildKey.instRepr`: `BuildKey`'s `Repr`.
+#[lean_obj::lean_export("Lake.PartialBuildKey.instRepr", module = "Lake.Build.Key")]
 pub fn partial_build_key_inst_repr() -> Obj {
     build_key_repr_pap().into_obj()
 }
 
 /// `Lake.PartialBuildKey.instToString`: `⟨PartialBuildKey.toString⟩`.
+#[lean_obj::lean_export("Lake.PartialBuildKey.instToString", module = "Lake.Build.Key")]
 pub fn partial_build_key_inst_to_string() -> Obj {
     partial_build_key_to_string_pap().into_obj()
 }

@@ -6,7 +6,7 @@ use crate::data::data::json::{get_obj_val_d, mk_obj, pretty};
 use crate::data::data::json_from_to::{
     get_tag_q, name_from_json_q, parse_ctor_fields, uint64_from_json_q, usize_from_json_q,
 };
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString, Nat, Value as _};
 use lean_types::derive::JsonRt;
 use lean_types::init::prelude::{ExceptView, Name, NameApi};
 use lean_types::lean::data::json::basic::Json;
@@ -99,6 +99,56 @@ impl JsonRt for Rt {
     fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString {
         date_time_to_iso(dt)
     }
+    fn string_hash_set_to_array(s: &lean_obj::Obj) -> Vec<LString> {
+        lean_containers::hash_map::raw::fold(s, Vec::new(), |mut acc, k, _| {
+            acc.push(LString::cast_ref(k).clone());
+            acc
+        })
+    }
+    fn string_hash_set_of_array(xs: Vec<LString>) -> lean_obj::Obj {
+        // `HashSet.ofArray`: `xs.foldl (·.insert ·) ∅`, `insert` keeping the element present.
+        xs.into_iter()
+            .fold(lean_containers::hash_map::raw::empty(8), |m, x| {
+                lean_containers::hash_map::raw::insert(
+                    &StrOps,
+                    m,
+                    x.into_obj(),
+                    lean_obj::Obj::boxed(0),
+                    false,
+                )
+            })
+    }
+    fn resolvable_completion_item_data_to_json(d: &lean_obj::Obj) -> Json {
+        Json::from_obj(
+            crate::data::data::lsp_language_features::to_json_resolvable_completion_item_data(
+                d.clone(),
+            ),
+        )
+    }
+    fn resolvable_completion_item_data_from_json(j: &Json) -> Result<lean_obj::Obj, LString> {
+        // Its first argument (`Inhabited Json`'s default, for `elems[i]!`) goes unread.
+        let r = crate::data::data::lsp_language_features::from_json_resolvable_completion_item_data(
+            &lean_obj::Obj::boxed(0),
+            j.clone().into_obj(),
+        );
+        match lean_types::init::prelude::Except::<LString, lean_obj::Obj>::from_obj(r).view() {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!("an Except"),
+        }
+    }
+    fn module_refs_to_json(m: &lean_obj::Obj) -> Json {
+        crate::data::data::lsp::ilean_json::module_refs_to_json(m)
+    }
+    fn module_refs_from_json(j: &Json) -> Result<lean_obj::Obj, LString> {
+        crate::data::data::lsp::ilean_json::module_refs_from_json(j.clone())
+    }
+    fn decls_to_json(m: &lean_obj::Obj) -> Json {
+        crate::data::data::lsp::ilean_json::decls_to_json(m)
+    }
+    fn decls_from_json(j: &Json) -> Result<lean_obj::Obj, LString> {
+        crate::data::data::lsp::ilean_json::decls_from_json(j.clone())
+    }
     fn json_rpc_message_to_json(m: lean_obj::Obj) -> Json {
         crate::data::data::json_rpc::message_to_json(&lean_obj::Value::from_obj(m))
     }
@@ -141,6 +191,25 @@ impl lean_types::derive::ReprRt for Rt {
         slean_init::core_data::init::meta::defs::name_repr_prec(n.clone(), &Nat::from_u64(prec))
     }
     fn inst(decl: &'static str) -> lean_obj::Obj {
-        crate::derived::repr_inst(decl)
+        repr_inst(decl)
+    }
+}
+
+/// A `Std.HashSet String`'s keys: `String.hash` and `==`.
+struct StrOps;
+
+impl lean_containers::key::KeyOps for StrOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        lean_types::derive::Hashable::hash(LString::cast_ref(k))
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+    }
+}
+
+/// spec 002 FR17: the instance objects this crate's derived `Repr`s take for fields (`ReprRt::inst`).
+pub fn repr_inst(decl: &str) -> lean_obj::Obj {
+    match decl {
+        _ => panic!("no instance object {decl} (abi-gen --safe)"),
     }
 }

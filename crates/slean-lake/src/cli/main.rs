@@ -1096,6 +1096,7 @@ fn empty_options() -> Obj {
 
 /// `Lake.LakeOptions.mkLoadConfig opts` (`EIO CliError`): the workspace directory resolved, the
 /// environment computed.
+#[lean_obj::lean_export("Lake.LakeOptions.mkLoadConfig", io, boxed)]
 pub fn lake_options_mk_load_config(opts: Obj) -> Result<Obj, Obj> {
     match mk_load_config_in(&opts) {
         Ok(cfg) => Ok(cfg),
@@ -1354,26 +1355,39 @@ fn lake_build_loaded(c: &mut Cli, opts: &Obj, ws: &Obj) -> R<()> {
         (None, None) => None,
     };
     let cfg = mk_build_config(&opts, 0, true, outputs_pkg.as_ref());
+    // The region files this build writes are the ones modified since it started. (A file system
+    // keeping whole seconds may date a write of the build's first second before it: that
+    // directory's archive then waits for the next build that writes it, and its stale entries are
+    // read from their files meanwhile.)
+    let start = std::time::SystemTime::now();
     run_build(&ws, build_specs_pap(specs), cfg)?;
-    refresh_region_archives(&ws);
+    refresh_region_archives(&ws, start);
     Ok(())
 }
 
-/// spec 038 FR7 (olean/db, the coordinator's go, Dec 15): after a build, each workspace package's
-/// library directory gets its region archive brought up to date when that is cheap
-/// (`slean_olean::archive::refresh`, `Policy::WhenCheap`: a filesystem sharing blocks, or
-/// `SLEAN_TUNE=region-archives=build`), as `slean build` does: later imports map each region from
-/// one file instead of opening five per module (an `import Mathlib` image hit 1.65 s to 0.78 s
-/// wall on a machine whose file system calls are costly). Lake never reads the archive, so no trace
-/// changes; a failure is reported and the build still succeeds.
-fn refresh_region_archives(ws: &Obj) {
+/// spec 038 FR7: after a build that writes region files (`lake --olean`, `SLEAN_OLEAN=1`, or Lean's
+/// own toolchain; a native build writes `.slean` files and no region file), the library directory
+/// of each workspace package whose region files the build wrote (modified since `start`) gets its
+/// region archive brought up to date when that is cheap (`slean_olean::archive::refresh`,
+/// `Policy::WhenCheap`: a filesystem sharing blocks, or `SLEAN_TUNE=region-archives=build`): later
+/// imports map each region from one file instead of opening five per module (a warm `import
+/// Mathlib` 1.6 s to 0.58 s wall on this file system, opens 57,431 to 11,810). A directory the
+/// build did not write keeps the archive it has, or none: on the first build of a fresh copy of a
+/// tree, archiving every package wrote Mathlib's 6 GB archive (5.5 GB of it shared blocks), 10.3 s
+/// of reading 43,655 cold files' headers and last blocks, for a build of four modules (perf-daemon,
+/// Dec 17). Lake never reads the archive, so no trace changes; a failure is reported and the build
+/// still succeeds.
+fn refresh_region_archives(ws: &Obj, start: std::time::SystemTime) {
+    if crate::build::native_slean::enabled() {
+        return;
+    }
     for pkg in crate::config::workspace::packages(ws).iter() {
         let dir = std::path::PathBuf::from(
             crate::config::package::lean_lib_dir(pkg.clone())
                 .to_string()
                 .as_str(),
         );
-        if !dir.is_dir() {
+        if !dir.is_dir() || !slean_olean_abi::archive::written_since(&dir, start) {
             continue;
         }
         let policy = slean_olean_abi::archive::Policy::WhenCheap;
@@ -2035,6 +2049,7 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
 
 /// `Lake.cli args` (`CliM.run lake`): the exit code; a CLI error is printed (`error`) with exit
 /// code 1.
+#[lean_obj::lean_export("Lake.cli", world, boxed)]
 pub fn cli(args: List<LString>) -> u32 {
     let installs = find_install_q();
     let (elan, rest) = (field(&installs, 0).clone(), field(&installs, 1));
@@ -2303,8 +2318,8 @@ pub fn reservoir_config_current_schema_version() -> Obj {
 
 /// `Lake.lake.reservoirConfig` (private): the package's Reservoir metadata as JSON.
 fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
-    use lean_calls::init::system::file_path::normalize;
-    use lean_calls::init::system::io::path_exists;
+    use slean_init::system::init::system::file_path::normalize;
+    use slean_init::system::init::system::io::path_exists;
     process_options(c)?;
     let cfg = c.load_config()?;
     // The target schema version (checked, not otherwise used).
@@ -2635,7 +2650,7 @@ fn lake_lint_cmd(c: &mut Cli) -> R<()> {
         let mods: Vec<Name> = c
             .take_args()
             .into_iter()
-            .map(lean_calls::init::meta::defs::string_to_name)
+            .map(slean_init::core_data::init::meta::defs::string_to_name)
             .collect();
         exit_code = run_builtin_lint(&opts, &ws, mods)?;
     }
@@ -3817,9 +3832,13 @@ fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1", module = "Lake.CLI.Main")] pub c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" = {
         let x_1 = 1u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1", module = "Lake.CLI.Main")] pub c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "main/derived.rs"]
+pub mod derived;

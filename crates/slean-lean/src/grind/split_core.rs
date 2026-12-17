@@ -6,7 +6,6 @@
 //! Safe code over the `GrindM` / `GoalM` handles and lean-types views; entries from export!.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::grind::handles::{Res, meta, trace_goal};
 use crate::m;
 use lean_obj::closure::Closure;
@@ -190,6 +189,7 @@ pub fn split_core(
 
 /// `Action.splitCore`'s C entry signature (`kna` unused).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitCore", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
 pub fn entry_split_core(
     m: &mut GrindM<'_>,
     c: SplitInfo,
@@ -286,6 +286,7 @@ pub fn split_next(
 }
 
 /// `Action.splitNext`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitNext", boxed)]
 pub fn entry_split_next(
     m: &mut GrindM<'_>,
     stop_at_first_failure: bool,

@@ -121,10 +121,12 @@ pub fn delta_local_decl(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.deltaTarget", boxed)]
     pub fn delta_target(m: &mut MetaM<'_>, mvar_id: MVarId, p: Obj) -> MetaResult<MVarId> {
         super::delta_target(m, &mvar_id, &p)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.deltaLocalDecl", boxed)]
     pub fn delta_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -134,6 +136,7 @@ pub mod exports {
         super::delta_local_decl(m, &mvar_id, &fvar_id, &p)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.delta?", boxed)]
     pub fn delta_q(
         m: &mut lean_types::monad::CoreM<'_>,
         e: Expr,
@@ -143,6 +146,7 @@ pub mod exports {
         super::delta_q(m, &e, &name_pred(&p), allow_opaque).map(lean_types::Option::from_option)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.deltaExpand", boxed)]
     pub fn delta_expand(
         m: &mut lean_types::monad::CoreM<'_>,
         e: Expr,

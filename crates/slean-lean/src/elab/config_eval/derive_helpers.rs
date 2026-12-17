@@ -169,14 +169,38 @@ pub mod entries {
     use lean_obj::LArray;
 
     /// `ensureEvalExpr.getIndType` / `ensureEvalTerm.getIndType` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.getIndType",
+        boxed
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.getIndType",
+        boxed
+    )]
     pub fn get_ind_type(m: &mut TermM<'_>, type_ref: &Syntax, ty: Expr) -> R<InductiveVal> {
         super::get_ind_type(m, type_ref, &ty)
     }
     /// `ensureEvalExpr.useCtor` / `ensureEvalTerm.useCtor` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.useCtor",
+        boxed
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.useCtor",
+        boxed
+    )]
     pub fn use_ctor(ival: &InductiveVal, ctor: &Name) -> bool {
         super::use_ctor(ival, ctor)
     }
     /// `ensureEvalExpr.extraDeps` / `ensureEvalTerm.extraDeps` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.ensureEvalTerm.extraDeps",
+        boxed
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalExpr.0.Lean.Elab.ConfigEval.ensureEvalExpr.extraDeps",
+        boxed
+    )]
     pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: Expr) -> R<LArray<Expr>> {
         super::extra_deps(m, type_ref, &ty).map(LArray::from_vec)
     }

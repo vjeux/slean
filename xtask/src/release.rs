@@ -136,6 +136,17 @@ fn assembly(toolchain: &Path, platform: Platform) -> Result<Assembly, String> {
     })
 }
 
+/// spec 035 FR11: of [`crate::shared_lib::STOCK_LIBS`], what a Windows release builds itself from Lean's sources
+/// (`release_src::build_manifest_lib`: every executable's manifest, which leanc links on Windows), so
+/// that it is no stock file there.
+const BUILT_FROM_LEANS_SOURCES: [&str; 1] = ["lib/lean/libleanmanifest.a"];
+
+/// Whether `rel`, one of [`crate::shared_lib::STOCK_LIBS`], is a stock file in a toolchain or release for
+/// `windows` (a Windows one builds [`BUILT_FROM_LEANS_SOURCES`] itself).
+fn is_stock_lib(rel: &str, windows: bool) -> bool {
+    !(windows && BUILT_FROM_LEANS_SOURCES.contains(&rel))
+}
+
 /// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds none of stock Lean's static libraries
 /// ([`crate::shared_lib::STOCK_LIBS`]) and at least one DLL of slean's in `bin` (it exports the
 /// binary's entry point), and that each import library in `lib/lean` has its DLL in `bin`.
@@ -143,7 +154,7 @@ fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
     let left: Vec<&str> = crate::shared_lib::STOCK_LIBS
         .iter()
         .copied()
-        .filter(|l| dir.join(l).symlink_metadata().is_ok())
+        .filter(|l| is_stock_lib(l, true) && dir.join(l).symlink_metadata().is_ok())
         .collect();
     if !left.is_empty() {
         return Err(format!(
@@ -224,7 +235,7 @@ pub fn links_are_sleans(toolchain: &Path) -> bool {
         .is_file()
         && crate::shared_lib::STOCK_LIBS
             .iter()
-            .filter(|l| l.starts_with("lib/lean/"))
+            .filter(|l| l.starts_with("lib/lean/") && is_stock_lib(l, cfg!(windows)))
             .all(|l| !toolchain.join(l).exists())
 }
 
@@ -881,31 +892,22 @@ fn build(args: &Args) -> Result<(), String> {
     if stock_free {
         eprintln!("release: assembled with no stock toolchain (spec 035 DEC-9)");
     }
-    // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from Lean's own
-    // source tarball, pinned and verified, not from the stock copy.
-    let minor = slean_version::LeanMinor::parse(&tag.lean)?;
-    if minor.default_version_str() != tag.lean {
+    // spec 035 FR4, DEC-9: Lean's sources, licenses, headers and `leanmake` come from this
+    // branch's vendored `stdlib/`, byte for byte its pinned source tarball.
+    if tag.lean != crate::lean_src::DEFAULT_LEAN_VERSION {
         return Err(format!(
-            "spec 035 FR4: no pinned source tarball of Lean v{} (v{} is pinned)",
-            tag.lean,
-            minor.default_version_str()
+            "spec 035 FR4, spec 036 DEC-4: this branch targets Lean v{} (got tag v{})",
+            crate::lean_src::DEFAULT_LEAN_VERSION,
+            tag.lean
         ));
     }
-    let lean_source = crate::lean_src::ensure(minor)?;
+    let lean_source = crate::lean_src::ensure()?;
     let sources = crate::release_src::install(&lean_source, &stage, &tag.lean, platform)?;
-    if minor.is_default() {
-        eprintln!(
-            "release: Lean v{}'s {sources} source files and licenses from the repository's stdlib/ (its source tarball's files, tree digest {}), slean's own headers and leanmake",
-            tag.lean,
-            &crate::lean_src::STDLIB_DIGEST[..16]
-        );
-    } else {
-        eprintln!(
-            "release: Lean v{}'s {sources} source files, headers, licenses and leanmake from its source tarball (sha256 {})",
-            tag.lean,
-            minor.source_tarball_sha256()
-        );
-    }
+    eprintln!(
+        "release: Lean v{}'s {sources} source files and licenses from the repository's stdlib/ (its source tarball's files, tree digest {}), slean's own headers and leanmake",
+        tag.lean,
+        &crate::lean_src::STDLIB_DIGEST[..16]
+    );
     // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
     // and its executables' manifest library built from Lean's sources, not the stock copy's.
     if platform == Platform::Windows && tag.lean == LEAN_VERSION {
@@ -997,7 +999,7 @@ fn build(args: &Args) -> Result<(), String> {
         // release its core was compared with byte for byte.
         "stock": if stock_free { None } else { stock_version.clone() },
         "core_compared_with": if stock_free { stock_version.clone() } else { None },
-        "lean_source": minor.source_tarball_sha256(),
+        "lean_source": crate::lean_src::SOURCE_TARBALL_4_36_0.sha256,
         "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
         "core_store": core,
@@ -1072,7 +1074,7 @@ fn build_toolchain(
         .into_iter()
         .chain([(root.to_path_buf(), "/slean")])
         .collect();
-    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+    let mut flags = crate::util::base_rustflags();
     for (from, to) in &maps {
         flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
     }
@@ -2240,6 +2242,91 @@ fn machine() -> String {
     format!("{model}, {threads} threads")
 }
 
+/// spec 038 DEC-2, FR4: the three runs of `import Lean` with a cache of their own (`cache_env`: a
+/// HOME, and on Windows a LOCALAPPDATA, of their own), on every platform: the first fills it, under
+/// the cold bar, and leaves its import image's marker; the second saves the image, under the save
+/// bar; the third loads it, under the warm bar. Each run's image event is expected
+/// (`SLEAN_LOG=image`), so that the warm bar holds a warm import (vjeux-mac, Dec 14: the second run,
+/// an image save, had been barred as the warm one; so had Windows' second of its two runs, with no
+/// user time or memory measured, until Dec 17). On Unix (`unix`) the first runs under a shell's
+/// open-file limit on macOS (256, launchd's default): a fill once kept a file open per module and
+/// failed with "Too many open files" (olean/db, Dec 14). `lean` is the toolchain's, `lean_path` its
+/// path for the shell.
+fn import_runs<'a>(
+    unix: bool,
+    lean: PathBuf,
+    lean_path: &'a str,
+    elab: &'a Path,
+    cache_env: &[(&'a str, &'a str)],
+    [cold_bar, save_bar, warm_bar]: [Option<Bar>; 3],
+) -> Vec<SmokeStep<'a>> {
+    let with_log = |log: &'static str| {
+        let mut env = cache_env.to_vec();
+        env.push(("SLEAN_LOG", log));
+        env
+    };
+    let (cold_label, cold_exe, cold_args): (&str, PathBuf, Vec<&str>) = if unix {
+        (
+            "lean ImportLean.lean (a cold cache, at most 256 open files)",
+            PathBuf::from("/bin/sh"),
+            vec![
+                "-c",
+                "ulimit -n 256 && exec \"$0\" \"$@\"",
+                lean_path,
+                "ImportLean.lean",
+            ],
+        )
+    } else {
+        (
+            "lean ImportLean.lean (a cold cache)",
+            lean.clone(),
+            vec!["ImportLean.lean"],
+        )
+    };
+    vec![
+        (
+            cold_label,
+            cold_exe,
+            cold_args,
+            elab,
+            vec!["marker ".into()],
+            with_log("image"),
+            cold_bar,
+        ),
+        (
+            "lean ImportLean.lean (a warm cache, saving its import image)",
+            lean.clone(),
+            vec!["ImportLean.lean"],
+            elab,
+            vec!["save ".into()],
+            with_log("image"),
+            save_bar,
+        ),
+        (
+            "lean ImportLean.lean (a warm cache, from its import image)",
+            lean,
+            vec!["ImportLean.lean"],
+            elab,
+            vec!["hit ".into()],
+            with_log("image,region-stats"),
+            warm_bar,
+        ),
+    ]
+}
+
+/// spec 035 FR5: a failing smoke step's error `e`, followed by the lines of the steps that `passed`
+/// before it (the barred ones with their measured user time and memory), so that a failure still
+/// shows what passed and by how much.
+fn with_passed(passed: &[String], e: String) -> String {
+    if passed.is_empty() {
+        return e;
+    }
+    format!(
+        "{e}\nthe steps that passed before it:\n{}",
+        passed.join("\n")
+    )
+}
+
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
@@ -2334,92 +2421,33 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         vec![],
         None,
     )];
+    let mut cache_env: Vec<(&str, &str)> = vec![("HOME", home256_s.as_str())];
+    if cfg!(windows) {
+        cache_env.push(("LOCALAPPDATA", home256_s.as_str()));
+    }
+    steps.extend(import_runs(
+        cfg!(unix),
+        bin_tool("lean"),
+        &lean_path,
+        elab.as_path(),
+        &cache_env,
+        [cold_bar, save_bar, warm_bar],
+    ));
     if cfg!(unix) {
-        // A shell's open-file limit on macOS (256, launchd's default) while `lean` fills a cold region
-        // cache with the Lean core: a fill once kept a file open per module and failed with "Too many
-        // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold: this first
-        // run fills it, under the cold bar, and leaves its import image's marker; the second saves the
-        // image, under the save bar; the third loads it, under the warm bar. Each run's image event is
-        // expected (`SLEAN_LOG=image`), so that the warm bar holds a warm import (vjeux-mac, Dec 14:
-        // the second run, an image save, had been barred as the warm one).
-        steps.extend([
-            (
-                "lean ImportLean.lean (a cold cache, at most 256 open files)",
-                PathBuf::from("/bin/sh"),
-                vec![
-                    "-c",
-                    "ulimit -n 256 && exec \"$0\" \"$@\"",
-                    &lean_path,
-                    "ImportLean.lean",
-                ],
-                elab.as_path(),
-                vec!["marker ".into()],
-                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
-                cold_bar,
-            ),
-            (
-                "lean ImportLean.lean (a warm cache, saving its import image)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec!["save ".into()],
-                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
-                save_bar,
-            ),
-            (
-                "lean ImportLean.lean (a warm cache, from its import image)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec!["hit ".into()],
-                vec![
-                    ("HOME", home256_s.as_str()),
-                    ("SLEAN_LOG", "image,region-stats"),
-                ],
-                warm_bar,
-            ),
-            (
-                "lean Smoke.lean (at most 256 open files)",
-                PathBuf::from("/bin/sh"),
-                vec![
-                    "-c",
-                    "ulimit -n 256 && exec \"$0\" \"$@\"",
-                    &lean_path,
-                    "Smoke.lean",
-                ],
-                elab.as_path(),
-                vec!["slean smoke: true".into(), "slean smoke 45".into()],
-                vec![("HOME", home256_s.as_str())],
-                None,
-            ),
-        ]);
-    } else {
-        steps.extend([
-            (
-                "lean ImportLean.lean (a cold cache)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec![],
-                vec![
-                    ("HOME", home256_s.as_str()),
-                    ("LOCALAPPDATA", home256_s.as_str()),
-                ],
-                cold_bar,
-            ),
-            (
-                "lean ImportLean.lean (a warm cache)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec![],
-                vec![
-                    ("HOME", home256_s.as_str()),
-                    ("LOCALAPPDATA", home256_s.as_str()),
-                ],
-                warm_bar,
-            ),
-        ]);
+        steps.push((
+            "lean Smoke.lean (at most 256 open files)",
+            PathBuf::from("/bin/sh"),
+            vec![
+                "-c",
+                "ulimit -n 256 && exec \"$0\" \"$@\"",
+                &lean_path,
+                "Smoke.lean",
+            ],
+            elab.as_path(),
+            vec!["slean smoke: true".into(), "slean smoke 45".into()],
+            cache_env.clone(),
+            None,
+        ));
     }
     steps.extend([
         (
@@ -2544,93 +2572,100 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         ),
     ]);
     let mut out = Vec::new();
-    for (label, program, args, cwd, expect, env, bar) in steps {
-        let t0 = Instant::now();
-        let mut cmd = Command::new(&program);
-        cmd.args(&args)
-            .current_dir(cwd)
-            .env_clear()
-            .env("PATH", &path)
-            .env("HOME", &home)
-            .env("TMPDIR", &tmp);
-        if cfg!(windows) {
-            if let Ok(sr) = std::env::var("SystemRoot") {
-                cmd.env("SystemRoot", sr);
+    // A failing step's error is followed by the steps that passed before it, the barred ones with
+    // their measured user time and memory (the Windows dry run of Dec 17 failed at its image save
+    // and showed nothing of its cold fill's).
+    let ran = (|| -> Result<(), String> {
+        for (label, program, args, cwd, expect, env, bar) in steps {
+            let t0 = Instant::now();
+            let mut cmd = Command::new(&program);
+            cmd.args(&args)
+                .current_dir(cwd)
+                .env_clear()
+                .env("PATH", &path)
+                .env("HOME", &home)
+                .env("TMPDIR", &tmp);
+            if cfg!(windows) {
+                if let Ok(sr) = std::env::var("SystemRoot") {
+                    cmd.env("SystemRoot", sr);
+                }
+                cmd.env("USERPROFILE", &home)
+                    .env("LOCALAPPDATA", &home)
+                    .env("TEMP", &tmp)
+                    .env("TMP", &tmp);
             }
-            cmd.env("USERPROFILE", &home)
-                .env("LOCALAPPDATA", &home)
-                .env("TEMP", &tmp)
-                .env("TMP", &tmp);
-        }
-        cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = crate::util::own_process_group(&mut cmd)
-            .spawn()
-            .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
-        let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-        let reader = std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = se.read_to_string(&mut s);
-            s
-        });
-        // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
-        // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
-        // held the smoke until it was killed by hand).
-        let pid = child.id() as i32;
-        let (done, wait_done) = std::sync::mpsc::channel::<()>();
-        let watchdog = std::thread::spawn(move || {
-            let expired = matches!(
-                wait_done.recv_timeout(Duration::from_secs(900)),
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-            );
-            if expired {
-                slean_oracle::process::kill_group(pid);
+            cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
+            let mut child = crate::util::own_process_group(&mut cmd)
+                .spawn()
+                .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
+            let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+            let reader = std::thread::spawn(move || {
+                let mut s = String::new();
+                let _ = se.read_to_string(&mut s);
+                s
+            });
+            // A step that hangs is killed, with its process group, after 15 minutes. A watchdog does it,
+            // not a poll after stdout's end: a hung child keeps stdout open (the 256-file hang of Dec 14
+            // held the smoke until it was killed by hand).
+            let pid = child.id() as i32;
+            let (done, wait_done) = std::sync::mpsc::channel::<()>();
+            let watchdog = std::thread::spawn(move || {
+                let expired = matches!(
+                    wait_done.recv_timeout(Duration::from_secs(900)),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                );
+                if expired {
+                    slean_oracle::process::kill_group(pid);
+                }
+                expired
+            });
+            let mut stdout = String::new();
+            let _ = so.read_to_string(&mut stdout);
+            // Reaped with its resource usage (on Unix its waited-for children's included; on Windows the
+            // process's own, `lean` running none).
+            let (reaped, user_s, rss_mb) = {
+                use wait4::Wait4;
+                match child.wait4() {
+                    Ok(r) => (
+                        Ok(r.status),
+                        r.rusage.utime.as_secs_f64(),
+                        r.rusage.maxrss >> 20,
+                    ),
+                    Err(e) => (Err(e), 0.0, 0),
+                }
+            };
+            let _ = done.send(());
+            let timed_out = watchdog.join().unwrap_or(false);
+            let stderr = reader.join().unwrap_or_default();
+            if timed_out {
+                return Err(format!(
+                    "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
+                ));
             }
-            expired
-        });
-        let mut stdout = String::new();
-        let _ = so.read_to_string(&mut stdout);
-        // Reaped with its resource usage (and its waited-for children's).
-        #[cfg(unix)]
-        let (reaped, user_s, rss_mb) = {
-            use wait4::Wait4;
-            match child.wait4() {
-                Ok(r) => (
-                    Ok(r.status),
-                    r.rusage.utime.as_secs_f64(),
-                    r.rusage.maxrss >> 20,
-                ),
-                Err(e) => (Err(e), 0.0, 0),
+            let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
+            let missing: Vec<&String> = expect
+                .iter()
+                .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
+                .collect();
+            if !st.success() || !missing.is_empty() || stdout.contains("error:") {
+                return Err(format!(
+                    "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+                ));
             }
-        };
-        #[cfg(not(unix))]
-        let (reaped, user_s, rss_mb) = (child.wait(), 0.0, 0u64);
-        let _ = done.send(());
-        let timed_out = watchdog.join().unwrap_or(false);
-        let stderr = reader.join().unwrap_or_default();
-        if timed_out {
-            return Err(format!(
-                "smoke `{label}`: timed out after 15 minutes\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            ));
+            // spec 038 FR4: an import from its image reads the Lean core's regions in place.
+            if bar.is_some() && label.ends_with("from its import image)") {
+                region_reads_in_place(&stderr).map_err(|e| format!("smoke `{label}`: {e}"))?;
+            }
+            let secs = t0.elapsed().as_secs_f64();
+            out.push(match bar {
+                None => format!("ok: {label} ({secs:.1} s)"),
+                Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
+            });
         }
-        let st = reaped.map_err(|e| format!("smoke `{label}`: wait: {e}"))?;
-        let missing: Vec<&String> = expect
-            .iter()
-            .filter(|e| !stdout.contains(e.as_str()) && !stderr.contains(e.as_str()))
-            .collect();
-        if !st.success() || !missing.is_empty() || stdout.contains("error:") {
-            return Err(format!(
-                "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
-            ));
-        }
-        // spec 038 FR4: an import from its image reads the Lean core's regions in place.
-        if bar.is_some() && label.ends_with("from its import image)") {
-            region_reads_in_place(&stderr).map_err(|e| format!("smoke `{label}`: {e}"))?;
-        }
-        let secs = t0.elapsed().as_secs_f64();
-        out.push(match bar {
-            None => format!("ok: {label} ({secs:.1} s)"),
-            Some(bar) => under_bar(label, secs, user_s, rss_mb, bar, &machine)?,
-        });
+        Ok(())
+    })();
+    if let Err(e) = ran {
+        return Err(with_passed(&out, e));
     }
     let olean = projo.join(".lake/build/lib/lean/Smoke.olean");
     if !olean.is_file() {
@@ -2794,6 +2829,15 @@ fn fresh_dir() -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// spec 035 FR9, spec 038 DEC-2: removes what verify's smoke left in `work` that the bootstrapper's
+/// check does not need: the caches its HOMEs filled (`home`, `home-256`: each about 2 GB of the Lean
+/// core's regions) and the unpacked toolchain `dest`.
+fn free_smoke(work: &Path, dest: &Path) {
+    for d in [work.join("home"), work.join("home-256"), dest.to_path_buf()] {
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
 fn verify(args: &Args) -> Result<(), String> {
     let archive = PathBuf::from(
         args.positional
@@ -2926,6 +2970,13 @@ fn verify(args: &Args) -> Result<(), String> {
     // spec 035 FR9: the bootstrapper beside the archive installs it, as a user's would from the
     // release (its assets copied into a directory with their SHA256SUMS), then runs.
     let boot = archive.with_file_name(bootstrapper_name(platform));
+    // The smoke's caches (each of its HOMEs filled a region cache with the Lean core, about 2 GB) and
+    // the unpacked toolchain are done with: freed before the bootstrapper fills a cache of its own,
+    // so that verify never holds three caches of the Lean core at once (the Windows dry run of Dec 17
+    // filled its runner's disk there: "the region cache is not writable").
+    if boot.is_file() {
+        free_smoke(&work, &dest);
+    }
     let boot_record = if boot.is_file() {
         let t = Instant::now();
         let rel = work.join("release-assets");
@@ -2947,10 +2998,13 @@ fn verify(args: &Args) -> Result<(), String> {
             .output()
             .map_err(|e| format!("{}: {e}", boot.display()))?;
         if !o.status.success() {
-            return Err(format!(
-                "{} could not install {name} (spec 035 FR9): {}",
-                boot.display(),
-                String::from_utf8_lossy(&o.stderr).trim()
+            return Err(with_passed(
+                &steps,
+                format!(
+                    "{} could not install {name} (spec 035 FR9): {}",
+                    boot.display(),
+                    String::from_utf8_lossy(&o.stderr).trim()
+                ),
             ));
         }
         let installed = elan
@@ -2970,12 +3024,16 @@ fn verify(args: &Args) -> Result<(), String> {
             || (core.join(slean_cdn::core::STORE).is_file()
                 && !core.join(slean_cdn::core::MARKER).is_file())
         {
-            return Err(format!(
-                "{name} as {} installed it does not run, or has no Lean core (spec 035 FR9)",
-                boot.display()
+            return Err(with_passed(
+                &steps,
+                format!(
+                    "{name} as {} installed it does not run, or has no Lean core (spec 035 FR9)",
+                    boot.display()
+                ),
             ));
         }
-        let filled = bootstrapped_core_is_cached(&installed, &cache_home)?;
+        let filled = bootstrapped_core_is_cached(&installed, &cache_home)
+            .map_err(|e| with_passed(&steps, e))?;
         let step = format!(
             "ok: {} installs it and it runs ({:.1} s){filled}",
             bootstrapper_name(platform),
@@ -3995,6 +4053,103 @@ mod tests {
         assert!(SAVE_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
     }
 
+    /// spec 038 DEC-2, FR4: `release verify` runs `import Lean` three times on every platform,
+    /// Windows included (whose release of Dec 17 ran two, barred its second, an image save, as the
+    /// warm import, and measured neither's user time or memory): a cold fill under the cold bar, an
+    /// image save under the save bar and an image load under the warm bar, each expecting its image
+    /// event, all with the same cache of their own.
+    #[test]
+    fn every_platform_bars_the_three_imports_by_their_image_events() {
+        let bars = [
+            Some(COLD_IMPORT_BAR),
+            Some(SAVE_IMPORT_BAR),
+            Some(WARM_IMPORT_BAR),
+        ];
+        let env = [("HOME", "h"), ("LOCALAPPDATA", "h")];
+        for unix in [true, false] {
+            let runs = import_runs(
+                unix,
+                PathBuf::from("lean"),
+                "lean",
+                Path::new("elab"),
+                &env,
+                bars,
+            );
+            let got: Vec<(Vec<String>, Option<f64>, Option<&str>)> = runs
+                .iter()
+                .map(|r| {
+                    let log = r.5.iter().find(|(k, _)| *k == "SLEAN_LOG").map(|e| e.1);
+                    (r.4.clone(), r.6.map(|b| b.user_s), log)
+                })
+                .collect();
+            assert_eq!(
+                got,
+                vec![
+                    (vec!["marker ".to_string()], Some(70.0), Some("image")),
+                    (vec!["save ".to_string()], Some(8.0), Some("image")),
+                    (
+                        vec!["hit ".to_string()],
+                        Some(1.0),
+                        Some("image,region-stats")
+                    ),
+                ],
+                "unix: {unix}"
+            );
+            assert!(
+                runs[2].0.ends_with("from its import image)"),
+                "region reads checked"
+            );
+            assert!(runs.iter().all(|r| env.iter().all(|e| r.5.contains(e))));
+            // Only Unix limits the cold fill's open files, through a shell.
+            assert_eq!(runs[0].1 == Path::new("/bin/sh"), unix);
+        }
+    }
+
+    /// spec 035 FR5: a smoke failure is followed by the steps that passed before it, with their
+    /// measured numbers (Windows, Dec 17: its image save failed and its cold fill's user time and
+    /// memory were nowhere in the log); a failure of the first step is reported alone.
+    #[test]
+    fn a_failing_smoke_step_shows_the_steps_that_passed_before_it() {
+        let passed = vec![
+            "ok: lean --version (0.3 s)".to_string(),
+            "ok: lean ImportLean.lean (a cold cache) (30.0 s; 41.2 s user, 1800 MiB peak, ...)"
+                .to_string(),
+        ];
+        let e = with_passed(&passed, "smoke `save`: missing [\"save \"]".into());
+        assert!(e.starts_with("smoke `save`: missing"), "{e}");
+        assert!(
+            e.ends_with(&format!("before it:\n{}", passed.join("\n"))),
+            "{e}"
+        );
+        assert_eq!(with_passed(&[], "first".into()), "first");
+    }
+
+    /// spec 035 FR9, spec 038 DEC-2: before the bootstrapper fills a region cache of its own, verify
+    /// frees the smoke's (each of its HOMEs' about 2 GB) and the unpacked toolchain, and keeps the
+    /// rest of its work directory (the Windows dry run of Dec 17 filled its runner's disk holding
+    /// all three caches at once).
+    #[test]
+    fn verify_frees_the_smokes_caches_before_the_bootstrapper_fills_its_own() {
+        let work = std::env::temp_dir().join(format!("slean-free-smoke-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&work);
+        let dest = work.join("toolchain");
+        for f in [
+            "home/.cache/slean/regions/a",
+            "home-256/.cache/slean/regions/b",
+            "toolchain/lib/lean/.store.slean",
+            "release-assets/SHA256SUMS",
+        ] {
+            let p = work.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, f).unwrap();
+        }
+        free_smoke(&work, &dest);
+        assert!(!work.join("home").exists() && !work.join("home-256").exists());
+        assert!(!dest.exists());
+        assert!(work.join("release-assets/SHA256SUMS").is_file());
+        let _ = std::fs::remove_dir_all(&work);
+    }
+
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
     /// a first run's marker or lock) is refused, since staging it would ship them as the release's
     /// own (perf-sat, Dec 13).
@@ -4345,6 +4500,19 @@ mod tests {
             "no DLL of slean's"
         );
         assert!(!stage.join("bin/zlib1.dll").exists());
+        // Verify: a stock static library left is refused; the manifest library, which a Windows
+        // release builds from Lean's sources (FR11), is not stock Lean's there.
+        std::fs::write(stage.join("lib/lean/libleanmanifest.a"), b"!<arch>\n").unwrap();
+        let e = windows_libs_are_sleans(&stage).unwrap_err();
+        assert!(!e.contains("libleanmanifest"), "{e}");
+        std::fs::write(stage.join("lib/lean/libleanrt.a"), b"!<arch>\n").unwrap();
+        let e = windows_libs_are_sleans(&stage).unwrap_err();
+        assert!(
+            e.contains("lib/lean/libleanrt.a") && !e.contains("libleanmanifest"),
+            "{e}"
+        );
+        assert!(!is_stock_lib("lib/lean/libleanmanifest.a", true));
+        assert!(is_stock_lib("lib/lean/libleanmanifest.a", false));
         let _ = std::fs::remove_dir_all(&base);
     }
 

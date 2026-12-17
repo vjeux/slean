@@ -66,6 +66,46 @@ fn platform_target(platform: Platform) -> &'static str {
     }
 }
 
+/// Portable `include/lean/version.h` for slean's own header set (`SLEAN_HEADERS`), parameterized
+/// by `lean` (`"4.36.0"`, `"4.37.0"`, `"4.34.0"`, …) rather than hard-coding minor `36`
+/// (`spec 035 FR4`, `spec 036 FR3`).
+pub fn slean_version_h(lean: &str) -> Result<String, String> {
+    let (core, desc) = lean.split_once('-').unwrap_or((lean, ""));
+    let parts: Vec<&str> = core.split('.').collect();
+    let [major, minor, patch] = parts[..] else {
+        return Err(format!("{lean}: not a Lean version"));
+    };
+    Ok(format!(
+        "/* slean: Lean v{lean}'s generated `version.h` (from `src/version.h.in`). */\n\
+#pragma once\n\
+#define LEAN_VERSION_MAJOR {major}\n\
+#define LEAN_VERSION_MINOR {minor}\n\
+#define LEAN_VERSION_PATCH {patch}\n\
+#define LEAN_VERSION_IS_RELEASE 1\n\
+\n\
+// Additional version description like \"nightly-2018-03-11\"\n\
+#define LEAN_SPECIAL_VERSION_DESC \"{desc}\"\n\
+\n\
+#define LEAN_VERSION_STRING \"{lean}\"\n\
+\n\
+#if defined(__x86_64__) && defined(__linux__)\n\
+#define LEAN_PLATFORM_TARGET \"x86_64-unknown-linux-gnu\"\n\
+#elif defined(__aarch64__) && defined(__linux__)\n\
+#define LEAN_PLATFORM_TARGET \"aarch64-unknown-linux-gnu\"\n\
+#elif defined(__aarch64__) && defined(__APPLE__)\n\
+#define LEAN_PLATFORM_TARGET \"arm64-apple-darwin\"\n\
+#elif defined(__x86_64__) && defined(__APPLE__)\n\
+#define LEAN_PLATFORM_TARGET \"x86_64-apple-darwin\"\n\
+#elif defined(_WIN32) && defined(__x86_64__)\n\
+#define LEAN_PLATFORM_TARGET \"x86_64-w64-windows-gnu\"\n\
+#else\n\
+#error \"slean: unsupported platform\"\n\
+#endif\n\
+\n\
+#define LEAN_MANUAL_ROOT \"https://lean-lang.org/doc/reference/{lean}/\"\n"
+    ))
+}
+
 /// `src/version.h.in` filled in as Lean's release build does for `lean` (`4.36.0`, or `4.37.0-rc2`
 /// with its special description) on `platform`.
 pub fn version_h(template: &str, lean: &str, platform: Platform) -> Result<String, String> {
@@ -243,7 +283,11 @@ pub fn install(
         std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         for (name, bytes) in SLEAN_HEADERS {
             let to = dir.join(name);
-            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+            if name == "version.h" {
+                write(&to, &slean_version_h(lean)?)?;
+            } else {
+                std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+            }
         }
         // slean's Lean header includes no mimalloc: a stock copy's (Windows') header goes too.
         let mimalloc = stage.join("include/lean/mimalloc.h");
@@ -344,13 +388,25 @@ pub const MINGW_RUNTIME: [&str; 3] = ["libc++.dll", "libunwind.dll", "libwinpthr
 
 /// LLVM-MinGW's binaries a Windows release carries (`from`, `to`) besides [`MINGW_RUNTIME`]: the
 /// driver, linker and archiver and the other DLLs they load (their import tables: libclang-cpp,
-/// libLLVM-23).
-const MINGW_BIN: [(&str, &str); 5] = [
+/// libLLVM-23), and the driver's configuration files, which clang reads from its own directory for
+/// its default target (x86_64-w64-windows-gnu): LLVM-MinGW's runtime, unwinder, C++ library and
+/// linker (`-rtlib=compiler-rt -unwindlib=libunwind -stdlib=libc++ -fuse-ld=lld`). Without them it
+/// links MinGW's libgcc (`-lgcc -lgcc_eh`), which LLVM-MinGW has none of.
+const MINGW_BIN: [(&str, &str); 8] = [
     ("bin/clang-23.exe", "bin/clang.exe"),
     ("bin/ld.lld.exe", "bin/ld.lld.exe"),
     ("bin/llvm-ar.exe", "bin/llvm-ar.exe"),
     ("bin/libclang-cpp.dll", "bin/libclang-cpp.dll"),
     ("bin/libLLVM-23.dll", "bin/libLLVM-23.dll"),
+    (
+        "bin/x86_64-w64-windows-gnu.cfg",
+        "bin/x86_64-w64-windows-gnu.cfg",
+    ),
+    (
+        "bin/x86_64-pc-windows-gnu.cfg",
+        "bin/x86_64-pc-windows-gnu.cfg",
+    ),
+    ("bin/mingw32-common.cfg", "bin/mingw32-common.cfg"),
 ];
 
 /// spec 035 FR11: copies [`MINGW_RUNTIME`] from the extracted LLVM-MinGW `root` ([`llvm_mingw`]) into
@@ -565,7 +621,8 @@ pub fn llvm_mingw() -> Result<PathBuf, String> {
     let complete = root.join(MINGW_BUILTINS).is_file()
         && MINGW_RUNTIME
             .iter()
-            .all(|d| root.join("bin").join(d).is_file());
+            .all(|d| root.join("bin").join(d).is_file())
+        && MINGW_BIN.iter().all(|(f, _)| root.join(f).is_file());
     if !complete {
         let mut members: Vec<String> = MINGW_BIN
             .iter()
@@ -737,6 +794,12 @@ mod tests {
         }
         let read = |f: &str| std::fs::read_to_string(stage.join(f)).ok();
         assert_eq!(read("bin/clang.exe").as_deref(), Some("bin/clang-23.exe"));
+        // The driver's configuration for its default target, beside it (no libgcc).
+        assert_eq!(
+            read("bin/x86_64-w64-windows-gnu.cfg").as_deref(),
+            Some("bin/x86_64-w64-windows-gnu.cfg")
+        );
+        assert!(stage.join("bin/mingw32-common.cfg").is_file());
         assert_eq!(read("lib/libkernel32.a").as_deref(), Some("libkernel32.a"));
         assert_eq!(read("lib/libntdll.a").as_deref(), Some("libntdll.a"));
         assert_eq!(read(MINGW_BUILTINS).as_deref(), Some("builtins"));
@@ -865,6 +928,24 @@ mod tests {
                 bytes
             );
         }
+        // spec 036 FR3: `slean_version_h` matches the checked-in v4.36.0 header byte for byte and
+        // activates v4.37.0+ header gates without hard-coding minor 36.
+        assert_eq!(
+            slean_version_h("4.36.0").unwrap().as_bytes(),
+            SLEAN_HEADERS[2].1
+        );
+        let v37 = slean_version_h("4.37.0").unwrap();
+        assert!(v37.contains("#define LEAN_VERSION_MINOR 37"), "{v37}");
+        assert!(
+            v37.contains("#define LEAN_VERSION_STRING \"4.37.0\""),
+            "{v37}"
+        );
+        assert!(
+            v37.contains(
+                "#define LEAN_MANUAL_ROOT \"https://lean-lang.org/doc/reference/4.37.0/\""
+            ),
+            "{v37}"
+        );
         let text = |i: usize| String::from_utf8_lossy(SLEAN_HEADERS[i].1).to_string();
         assert!(!text(0).contains("#include <lean/mimalloc.h>"));
         assert!(!text(1).contains("LEAN_MIMALLOC"));

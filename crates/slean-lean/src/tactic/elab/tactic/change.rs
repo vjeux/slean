@@ -225,6 +225,7 @@ pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabChange", boxed)]
     pub fn elab_change(
         t: &mut TacticM<'_>,
         e: Expr,
@@ -241,6 +242,12 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.elabChangeDefaultError",
+        boxed,
+        red_arg(x0, x1, void),
+        red_arg_boxed
+    )]
     pub fn elab_change_default_error(
         _m: &mut lean_types::monad::MetaM<'_>,
         p: Expr,
@@ -277,6 +284,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/Change.lean:72",
         doc
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalChange", boxed)]
     pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_change(t, &stx)

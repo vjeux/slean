@@ -320,6 +320,7 @@ pub fn backtrack(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Backtrack.backtrack", boxed)]
     pub fn backtrack(
         m: &mut MetaM<'_>,
         cfg: BacktrackConfig,

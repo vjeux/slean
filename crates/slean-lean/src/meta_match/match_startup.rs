@@ -4,18 +4,24 @@
 
 crate::builtin_options! {
     namespace "Lean.Meta.Match";
-    init_fn_backward_match_sparse_cases = "backward.match.sparseCases": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.3141877250._hygCtx._hyg.4", io, boxed)] init_fn_backward_match_sparse_cases = "backward.match.sparseCases": Bool = true,
         "if true (the default), generate and use sparse case constructs when splitting inductive\n    types. In some cases this will prevent Lean from noticing that a match statement is complete\n    because it performs less case-splitting for the unreachable case. In this case, give explicit\n    patterns to perform the deeper split with `by contradiction` as the right-hand side.\n     ,";
-    init_fn_backward_match_row_major = "backward.match.rowMajor": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.275925455._hygCtx._hyg.4", io, boxed)] init_fn_backward_match_row_major = "backward.match.rowMajor": Bool = true,
         "If true (the default), match compilation will split the discrimnants based on position of the first constructor pattern in the first alternative. If false, it splits them from left to right, which can lead to unnecessary code bloat.";
-    init_fn_match_max_counter_examples = "match.maxCounterExamples": Nat = 5,
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.3332127226._hygCtx._hyg.4", io, boxed)] init_fn_match_max_counter_examples = "match.maxCounterExamples": Nat = 5,
         "Maximum number of missing-case counter-examples to generate. When this limit is reached, the match compiler stops exploring further case splits for counter-example generation. Increase if you need to see all missing cases.";
-    init_fn_bootstrap_gen_matcher_code = "bootstrap.genMatcherCode": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.276520709._hygCtx._hyg.4", io, boxed)] init_fn_bootstrap_gen_matcher_code = "bootstrap.genMatcherCode": Bool = true,
         "disable code generation for auxiliary matcher function";
 }
 
 /// `builtin_initialize registerTraceClass `Meta.Match.match; …debug; …unify` (`namespace
 /// Lean.Meta`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.Match.0.Lean.Meta.initFn._@.Lean.Meta.Match.Match.1562246840._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_classes() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Match", "Match"],
@@ -36,6 +42,11 @@ pub fn init_fn_trace_classes() -> Result<lean_obj::Obj, lean_types::init::system
 
 /// `private builtin_initialize matcherExt : EnvExtension (PHashMap MatcherKey Name) ←
 /// registerEnvExtension (pure {}) (asyncMode := .local)` (`name := decl_name%`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.1983382909._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_matcher_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::PersistentHashMapExt as _;
     use lean_obj::Value as _;
@@ -61,6 +72,11 @@ pub fn init_fn_matcher_ext() -> Result<lean_obj::Obj, lean_types::init::system::
 }
 
 /// `matcherExt`'s `pure {}`, the empty map passed in (an `IO` action's result).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.Match.1983382909._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_matcher_ext_lam_0(initial: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(initial))
 }

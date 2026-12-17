@@ -501,6 +501,7 @@ pub mod entries {
 
     /// `elabElabRulesAux`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabElabRulesAux", boxed)]
     pub fn elab_elab_rules_aux(
         m: &mut CommandM<'_>,
         doc: lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -523,11 +524,17 @@ pub mod entries {
     }
 
     /// `elabElabRules._lam_2` (the expander; its first argument is the `$[…]?` default).
+    #[lean_obj::lean_export(
+        "Lean.Elab.Command.elabElabRules._lam_2",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_2(m: &mut CommandM<'_>, _default: Obj, stx: Obj) -> R<Obj> {
         super::expand_elab_rules(m, &Syntax::from_obj(stx)).map(Value::into_obj)
     }
 
     /// `elabElabRules._lam_0`: the `$[…]?` default, `#[]`.
+    #[lean_obj::lean_export("Lean.Elab.Command.elabElabRules._lam_0", boxed)]
     pub fn lam_0(_x: &Obj) -> LArray<Obj> {
         LArray::new()
     }
@@ -540,6 +547,7 @@ pub mod entries {
         range = "74:37-81:32",
         selection = "74:41-74:54"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabElabRules", boxed)]
     pub fn elab_elab_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let exp = expander_pap(default_pap().into_obj()).into_obj();
         crate::elab::command::adapt_expander(m, exp, stx)
@@ -702,6 +710,7 @@ pub mod elab_entries {
         range = "84:0-100:31",
         selection = "84:4-84:12"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabElab", boxed)]
     pub fn elab_elab(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_elab(m, &stx)
     }

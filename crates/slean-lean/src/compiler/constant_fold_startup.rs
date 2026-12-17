@@ -60,6 +60,11 @@ fn olean_entries(s: &Obj) -> LArray<Obj> {
 /// `builtin_initialize folderExt : PersistentEnvExtension FolderOleanEntry FolderEntry (List
 /// FolderEntry × SMap Name Folder) ← registerPersistentEnvExtension {…}`: its `initFn` (`name :=
 /// decl_name%`, `asyncMode := .sync`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{
@@ -94,6 +99,10 @@ pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
 }
 
 /// `exportEntriesFnEx _ s := exportEntriesFn s` at every level (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_0._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_0(_env: &Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let a = olean_entries(&s);
@@ -101,18 +110,28 @@ pub fn init_fn_lam_0(_env: &Obj, s: Obj) -> Obj {
 }
 
 /// `statsFn _ := .nil` (the field's default, `initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_1._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_1(_s: &Obj) -> Obj {
     Obj::boxed(0)
 }
 
 /// `exportEntriesFn (entries, _) := entries.reverse.toArray.map (·.toFolderOleanEntry)`
 /// (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_2._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_2(s: Obj) -> Obj {
     olean_entries(&s).into_obj()
 }
 
 /// `addEntryFn (entries, map) entry := (entry :: entries, map.insert entry.declName
 /// entry.folder)` (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_3._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2"
+)]
 pub fn init_fn_lam_3(s: Obj, entry: Obj) -> Obj {
     let s = Prod::<Obj, Obj>::from_obj(s);
     let e = FolderEntry::cast_ref(&entry);
@@ -129,6 +148,10 @@ pub fn init_fn_lam_3(s: Obj, entry: Obj) -> Obj {
 /// (newState.2.find! e.declName))` (`initFn._lam_4`). Every new entry is in `newState.2` (its
 /// `addEntryFn` put it there), so `find!` is taken at insertion rather than in the compiled code's
 /// eta-expanded closure: the same folder either way.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_4._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_lam_4(old_state: &Obj, new_state: Obj, _consts: &Obj, s: Obj) -> Obj {
     let new_state = Prod::<Obj, Obj>::from_obj(new_state);
     let old = Prod::<Obj, Obj>::cast_ref(old_state);
@@ -162,6 +185,11 @@ pub fn init_fn_lam_4(old_state: &Obj, new_state: Obj, _consts: &Obj, s: Obj) -> 
 /// getFolderCore ctx.env ctx.opts folderDeclName) …; return ([], folders.switch)`
 /// (`initFn._lam_5`, over the hoisted `builtinFolders` and `[]`): the `EST.Out` the compiled
 /// lambda returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_5._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_lam_5(builtin: Obj, nil: Obj, entries: &Obj, ctx: &Obj) -> Obj {
     use lean_types::lean::environment::{Context, ContextApi as _};
     let ctx = Context::cast_ref(ctx);
@@ -189,6 +217,11 @@ pub fn init_fn_lam_5(builtin: Obj, nil: Obj, entries: &Obj, ctx: &Obj) -> Obj {
 
 /// `mkInitial := return ([], builtinFolders)` (`initFn._lam_6`, over its hoisted value): the
 /// `EST.Out` the compiled lambda returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_6._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_lam_6(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }

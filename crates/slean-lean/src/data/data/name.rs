@@ -32,10 +32,12 @@ fn hash(n: &Name) -> u64 {
 }
 
 /// `hashEx n` (`lean_name_hash_exported`): `Name.hash`.
+#[lean_obj::lean_export("Lean.Name.hashEx", symbol = "lean_name_hash_exported", boxed)]
 pub fn hash_ex(n: Name) -> u64 {
     hash(&n)
 }
 /// `getPrefix n`.
+#[lean_obj::lean_export("Lean.Name.getPrefix", boxed)]
 pub fn get_prefix(n: &Name) -> Name {
     match n.view() {
         NameView::Anonymous => Name::anonymous(),
@@ -43,6 +45,7 @@ pub fn get_prefix(n: &Name) -> Name {
     }
 }
 /// `getString! n`.
+#[lean_obj::lean_export("Lean.Name.getString!", boxed)]
 pub fn get_string_bang(n: &Name) -> LString {
     match n.view() {
         NameView::Str { str, .. } => str.clone(),
@@ -55,6 +58,7 @@ pub fn get_string_bang(n: &Name) -> LString {
     }
 }
 /// `getNumParts n`.
+#[lean_obj::lean_export("Lean.Name.getNumParts", boxed)]
 pub fn get_num_parts(n: &Name) -> Nat {
     let mut k = 0u64;
     let mut cur = n;
@@ -69,6 +73,7 @@ pub fn get_num_parts(n: &Name) -> Nat {
     }
 }
 /// `updatePrefix n newP`.
+#[lean_obj::lean_export("Lean.Name.updatePrefix")]
 pub fn update_prefix(n: Name, new_p: Name) -> Name {
     match n.view() {
         NameView::Anonymous => Name::anonymous(),
@@ -95,16 +100,19 @@ fn components_rev_vec(n: &Name) -> Vec<Name> {
     }
 }
 /// `componentsRev n`.
+#[lean_obj::lean_export("Lean.Name.componentsRev")]
 pub fn components_rev(n: Name) -> List<Name> {
     List::from_vec(components_rev_vec(&n))
 }
 /// `components n`.
+#[lean_obj::lean_export("Lean.Name.components")]
 pub fn components(n: Name) -> List<Name> {
     let mut v = components_rev_vec(&n);
     v.reverse();
     List::from_vec(v)
 }
 /// `eqStr n s`: `n` is the atomic name `s`.
+#[lean_obj::lean_export("Lean.Name.eqStr", boxed)]
 pub fn eq_str(n: &Name, s: &LString) -> bool {
     match n.view() {
         NameView::Str { pre, str } => pre.as_obj().unbox().is_some() && str.as_str() == s.as_str(),
@@ -112,6 +120,7 @@ pub fn eq_str(n: &Name, s: &LString) -> bool {
     }
 }
 /// `isPrefixOf p n`.
+#[lean_obj::lean_export("Lean.Name.isPrefixOf", boxed)]
 pub fn is_prefix_of(p: &Name, n: &Name) -> bool {
     let mut cur = n;
     loop {
@@ -125,6 +134,7 @@ pub fn is_prefix_of(p: &Name, n: &Name) -> bool {
     }
 }
 /// `isSuffixOf n₁ n₂`.
+#[lean_obj::lean_export("Lean.Name.isSuffixOf", boxed)]
 pub fn is_suffix_of(a: &Name, b: &Name) -> bool {
     match (a.view(), b.view()) {
         (NameView::Anonymous, _) => true,
@@ -138,22 +148,27 @@ pub fn is_suffix_of(a: &Name, b: &Name) -> bool {
     }
 }
 /// `cmp a b`.
+#[lean_obj::lean_export("Lean.Name.cmp", boxed, ret_repr = u8)]
 pub fn cmp(a: &Name, b: &Name) -> LOrdering {
     lean_ordering(name::cmp(a, b))
 }
 /// `lt x y`.
+#[lean_obj::lean_export("Lean.Name.lt", boxed)]
 pub fn lt(x: &Name, y: &Name) -> bool {
     name::cmp(x, y) == Ordering::Less
 }
 /// `quickCmpAux a b`.
+#[lean_obj::lean_export("Lean.Name.quickCmpAux", boxed, ret_repr = u8)]
 pub fn quick_cmp_aux(a: &Name, b: &Name) -> LOrdering {
     lean_ordering(name::quick_cmp_aux(a, b))
 }
 /// `quickLt n₁ n₂`.
+#[lean_obj::lean_export("Lean.Name.quickLt", boxed)]
 pub fn quick_lt(n1: &Name, n2: &Name) -> bool {
     name::quick_cmp(n1, n2) == Ordering::Less
 }
 /// `hasNum n`.
+#[lean_obj::lean_export("Lean.Name.hasNum", boxed)]
 pub fn has_num(n: &Name) -> bool {
     let mut cur = n;
     loop {
@@ -169,6 +184,7 @@ fn starts_underscore(s: &LString) -> bool {
     s.as_str().starts_with('_')
 }
 /// `isInternal n`.
+#[lean_obj::lean_export("Lean.Name.isInternal", boxed)]
 pub fn is_internal(n: &Name) -> bool {
     let mut cur = n;
     loop {
@@ -185,6 +201,7 @@ pub fn is_internal(n: &Name) -> bool {
     }
 }
 /// `isInternalOrNum n`.
+#[lean_obj::lean_export("Lean.Name.isInternalOrNum", boxed)]
 pub fn is_internal_or_num(n: &Name) -> bool {
     let mut cur = n;
     loop {
@@ -206,6 +223,7 @@ fn match_prefix(s: &str, pre: &str) -> bool {
         .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || c == '_'))
 }
 /// `isInternalDetail n`.
+#[lean_obj::lean_export("Lean.Name.isInternalDetail", boxed)]
 pub fn is_internal_detail(n: Name) -> bool {
     match n.view() {
         NameView::Str { pre, str } => {
@@ -222,6 +240,7 @@ pub fn is_internal_detail(n: Name) -> bool {
     }
 }
 /// `isImplementationDetail n`.
+#[lean_obj::lean_export("Lean.Name.isImplementationDetail", boxed)]
 pub fn is_implementation_detail(n: &Name) -> bool {
     let mut cur = n;
     loop {
@@ -235,6 +254,7 @@ pub fn is_implementation_detail(n: &Name) -> bool {
     }
 }
 /// `isAtomic n`.
+#[lean_obj::lean_export("Lean.Name.isAtomic", boxed)]
 pub fn is_atomic(n: &Name) -> bool {
     match n.view() {
         NameView::Anonymous => true,
@@ -242,18 +262,22 @@ pub fn is_atomic(n: &Name) -> bool {
     }
 }
 /// `isAnonymous n`.
+#[lean_obj::lean_export("Lean.Name.isAnonymous", boxed)]
 pub fn is_anonymous(n: &Name) -> bool {
     n.as_obj().unbox().is_some()
 }
 /// `isStr n`.
+#[lean_obj::lean_export("Lean.Name.isStr", boxed)]
 pub fn is_str(n: &Name) -> bool {
     matches!(n.view(), NameView::Str { .. })
 }
 /// `isNum n`.
+#[lean_obj::lean_export("Lean.Name.isNum", boxed)]
 pub fn is_num(n: &Name) -> bool {
     matches!(n.view(), NameView::Num { .. })
 }
 /// `anyS n f`: from the last string part.
+#[lean_obj::lean_export("Lean.Name.anyS", boxed)]
 pub fn any_s(n: Name, f: Obj) -> bool {
     let f = Closure::from_obj(f);
     let mut cur = &n;
@@ -272,6 +296,7 @@ pub fn any_s(n: Name, f: Obj) -> bool {
 }
 /// `isMetaprogramming n`: the first component is `Lean`, or some component is `Tactic`,
 /// `Linter`, `Simproc` or `Meta`.
+#[lean_obj::lean_export("Lean.Name.isMetaprogramming", boxed)]
 pub fn is_metaprogramming(n: Name) -> bool {
     let mut cs = components_rev_vec(&n);
     cs.reverse();
@@ -289,6 +314,7 @@ pub fn is_metaprogramming(n: Name) -> bool {
 
 /// `quickCmpImpl n₁ n₂` (private, `quickCmp`'s `@[implemented_by]`): pointer equality first,
 /// then the hashes, then `quickCmpAux`.
+#[lean_obj::lean_export("_private.Lean.Data.Name.0.Lean.Name.quickCmpImpl", boxed, ret_repr = u8)]
 pub fn quick_cmp_impl(n1: &Name, n2: &Name) -> LOrdering {
     lean_ordering(name::quick_cmp(n1, n2))
 }

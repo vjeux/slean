@@ -1,8 +1,7 @@
 //! `cargo xtask merge-lines BASE OURS THEIRS PATH`: git's merge driver (`merge=slean-lines` in
-//! .gitattributes) for the line-keyed files every batch edits: `ports.txt`, `calls.txt`,
-//! `calls-aux.txt`, the Mathlib canary. A three-way merge by key: a declaration's name for an
-//! entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the module and declaration for
-//! a calls-aux line, the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
+//! .gitattributes) for the line-keyed files every batch edits: `updates.txt`, the Mathlib
+//! canary, a crate's lib.rs. A three-way merge by key: a declaration's name for an
+//! entry, on or pending (`Lean.Name = path`, `# pending (why): …`), the line itself otherwise. A side's deletion or edit of a key the other side left alone wins;
 //! both sides changing one key differently is a conflict (spec 004 FR13; grind-elab, Dec 10:
 //! `merge=union` kept deleted lines and both versions of an edited one, ~60 duplicate entries).
 //!
@@ -13,7 +12,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 pub const USAGE: &str = "  merge-lines BASE OURS THEIRS PATH | merge-lines --dedupe FILE...
-      git's merge driver for ports.txt, calls*.txt and the canary list (registered
+      git's merge driver for the line-keyed lists of .gitattributes (registered
       by `cargo xtask push`): a three-way merge keyed by declaration (or row); deletions and
       edits survive, both sides changing one key conflicts. --dedupe: drop exact duplicate lines
       of a key, list the keys whose duplicates differ.

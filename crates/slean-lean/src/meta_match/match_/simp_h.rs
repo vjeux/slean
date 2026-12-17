@@ -295,6 +295,7 @@ pub fn simp_h_q(m: &mut MetaM<'_>, h: &Expr, num_eqs: usize) -> R<Option<Expr>> 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Match.simpH", boxed)]
     pub fn simp_h(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -307,6 +308,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.simpH?", boxed)]
     pub fn simp_h_q(m: &mut MetaM<'_>, h: Expr, num_eqs: Nat) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::simp_h_q(
             m,
@@ -359,6 +361,7 @@ pub mod private_entries {
     }
 
     /// `SimpH.applySubst s fvarIds`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.applySubst")]
     pub fn apply_subst_e(
         s: FVarSubst,
         fvar_ids: lean_types::List<FVarId>,
@@ -368,6 +371,10 @@ pub mod private_entries {
     }
     /// `SimpH.substRHS eq rhs`, with its `assert! (← get).xs.contains rhs`: on failure the
     /// panic message, then `()` (the compiled `panic` at `M Unit`, `pure default`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS",
+        boxed
+    )]
     pub fn subst_rhs_e(m: &mut SimpHM<'_>, eq: FVarId, rhs: &FVarId) -> R<()> {
         if !m.with_state(|s| s.xs().iter().any(|x| x == rhs)) {
             let inst: lean_types::init::prelude::Inhabited<lean_obj::Obj> =
@@ -389,14 +396,23 @@ pub mod private_entries {
         with_state(m, |m, st| subst_rhs(m, st, &eq, rhs))
     }
     /// `SimpH.isDone`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.isDone", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn is_done_e(m: &mut SimpHM<'_>) -> R<bool> {
         Ok(m.with_state(|s| s.eqs().is_nil()))
     }
     /// `SimpH.contradiction mvarId`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.contradiction",
+        boxed
+    )]
     pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
         contradiction(m, &mvar_id)
     }
     /// `SimpH.trySubstVarsAndContradiction mvarId forbidden`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction",
+        boxed
+    )]
     pub fn try_subst_vars_and_contradiction_e(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -405,10 +421,15 @@ pub mod private_entries {
         try_subst_vars_and_contradiction(m, &mvar_id, forbidden)
     }
     /// `SimpH.processNextEq`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq",
+        boxed
+    )]
     pub fn process_next_eq_e(m: &mut SimpHM<'_>) -> R<bool> {
         with_state(m, process_next_eq)
     }
     /// `SimpH.go`.
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.go", boxed)]
     pub fn go_e(m: &mut SimpHM<'_>) -> R<bool> {
         with_state(m, go)
     }

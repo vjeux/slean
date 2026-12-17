@@ -37,7 +37,7 @@ pub fn elab_m_rename_i(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 
@@ -45,6 +45,10 @@ pub mod exports {
         "Lean.Parser.Tactic.mrenameI",
         decl = "_private.Lean.Elab.Tactic.Do.ProofMode.RenameI.0.Lean.Elab.Tactic.Do.ProofMode.elabMRenameI",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/RenameI.lean:21"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.ProofMode.RenameI.0.Lean.Elab.Tactic.Do.ProofMode.elabMRenameI",
+        boxed
     )]
     pub fn elab_m_rename_i(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();

@@ -231,12 +231,17 @@ pub fn find_q(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Server.Completion.0.Lean.Server.Completion.filterDuplicateCompletionItems",
+        boxed
+    )]
     pub fn filter_duplicate_completion_items(
         items: &LArray<ResolvableCompletionItem>,
     ) -> LArray<ResolvableCompletionItem> {
         super::filter_duplicate_completion_items(items)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Server.Completion.find?", io, boxed)]
     pub fn find_q(
         uri: LString,
         pos: Position,

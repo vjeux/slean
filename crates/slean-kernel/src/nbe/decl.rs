@@ -557,6 +557,10 @@ pub struct Worker<
 /// Local terms the reference port keeps before starting a new session, at most.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
+/// How many times [`Worker::check_decoded`] checks a declaration again after loading the constants
+/// its check looked up unloaded: each time loads at least one more.
+const MISSED_RETRIES: u32 = 8;
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Worker<'a, OVERLAY, FLAT, L>
 {
@@ -625,10 +629,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.tc.set_theorem_values(values);
     }
 
-    /// Bounds the checks that follow ([`Vk::set_limits`]): at most `steps` counted steps, and
-    /// `cancel` polled; past either, a check declines.
+    /// Bounds the checks that follow, both checkers' ([`Vk::set_limits`], [`crate::Checker::set_limits`]):
+    /// at most `steps` counted steps each, and `cancel` polled; past either, a check declines.
     pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
         self.vk.set_limits(steps, cancel);
+        self.tc.set_limits(steps);
     }
 
     /// Declares the room left on the current thread's stack.
@@ -700,18 +705,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r => r,
             };
             match r {
-                // The evaluation-based checker gave up (a recursion limit): the reference
-                // port checks the declaration instead. The worker's state may be mid-way
-                // through an operation, so it starts a new session. Out of steps or cancelled
-                // ([`Worker::set_limits`]), there is no verdict: the reference port has neither
-                // bound.
+                // The evaluation-based checker gave up (out of its stack, out of steps or
+                // cancelled, [`Worker::set_limits`]): no verdict, and no second checker (vjeux,
+                // Dec 17, 2026). The worker's state may be mid-way through an operation, so it
+                // starts a new session.
                 Err(e) if e.failure == Failure::Decline => {
                     self.vk.reset_session();
-                    if std::mem::take(&mut self.vk.limit_hit) {
-                        Err(e)
-                    } else {
-                        crate::check_decl(&mut self.tc, decls, k)
-                    }
+                    Err(e)
                 }
                 r => r,
             }
@@ -738,6 +738,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// constants are in) and for the quotient package (`Checker::add_quot`).
     pub fn port(&mut self) -> &mut Checker<'a> {
         &mut self.tc
+    }
+
+    /// Counts the definitions the evaluation-based checker unfolds from now on, by constant
+    /// (Lean's `diagnostics`, spec 014 FR15).
+    pub fn count_unfolds(&mut self) {
+        self.vk.diag_unfolds = Some(Default::default());
+    }
+
+    /// The unfoldings counted since [`Worker::count_unfolds`], which stops counting, and the
+    /// evaluation-based checker's overlay of the store, which holds their names.
+    pub fn take_unfolds(&mut self) -> (Vec<(NameId, u64)>, &slean_term::Local<'a>) {
+        let counts = self.vk.diag_unfolds.take().unwrap_or_default();
+        (counts.into_iter().collect(), &self.vk.st)
     }
 
     /// Lean's `add_inductive` for the inductive declaration `decode` writes into the reference
@@ -789,9 +802,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// and drops their terms with the session (spec 014 FR15): a check holds only the
     /// declarations in flight. The worker decodes after starting a new session if the current
     /// one is full, and again, into whichever overlay checks next, after a session ends: the
-    /// reference port's for a declaration it checks (an inductive block, the quotient package,
-    /// one the evaluation-based checker declines), the
-    /// evaluation-based checker's after a new session. `decode` must write the same
+    /// reference port's for a declaration it checks (an inductive block, the quotient package),
+    /// the evaluation-based checker's after a new session. `decode` must write the same
     /// declarations each time. Stops at the first failure. Needs a loader
     /// ([`Worker::with_loader`]).
     pub fn check_decoded(
@@ -810,7 +822,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.vk.session_full() {
             self.vk.reset_session();
         }
-        for k in 1.. {
+        let (mut k, mut retries) = (1, 0);
+        loop {
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
                 decls = decode(&mut self.vk.st);
@@ -822,8 +835,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             r = self.check_decoded_one(&decls, k, &mut port, &mut decode);
             if r.is_err() {
+                // A decline that followed lookups the loader had not answered (spec 014 FR15):
+                // the declaration is checked again, on a new session, with those constants
+                // loaded (no second checker takes it, vjeux, Dec 17, 2026).
+                if retries < MISSED_RETRIES && self.load_missed()? {
+                    retries += 1;
+                    continue;
+                }
                 break;
             }
+            k += 1;
         }
         // The closed constants' values the check noted, for the checks after it (spec 014 FR23).
         if r.is_ok() {
@@ -832,6 +853,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.clear_own();
         self.tc.clear_own();
         r
+    }
+
+    /// Starts a new session with the constants the last check looked up without asking the
+    /// loader for them loaded: whether there was one to load.
+    fn load_missed(&mut self) -> R<bool> {
+        let names = std::mem::take(&mut *self.vk.missed_names.borrow_mut());
+        if names.is_empty() {
+            return Ok(false);
+        }
+        self.vk.reset_session();
+        let mut loaded = false;
+        for n in names {
+            self.vk.ensure_const(n)?;
+            loaded |= self.vk.decl_any(n).is_some();
+        }
+        Ok(loaded)
     }
 
     /// [`Worker::check_decoded`] of declaration `k` of `decls` (the evaluation-based checker's
@@ -850,6 +887,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 unreachable!()
             };
             self.vk.missed.set(false);
+            self.vk.missed_names.borrow_mut().clear();
             let r = match self.vk.check_constant(c) {
                 Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
                     e.failure = Failure::Decline;
@@ -857,17 +895,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 r => r,
             };
-            match r {
-                // As in [`Worker::check`]: the reference port takes a declaration the
-                // evaluation-based checker declines, unless it ran out of steps or was cancelled.
-                Err(e) if e.failure == Failure::Decline => {
-                    self.vk.reset_session();
-                    if std::mem::take(&mut self.vk.limit_hit) {
-                        return Err(e);
-                    }
-                }
-                r => return r,
+            // As in [`Worker::check`]: a decline is no verdict.
+            if matches!(&r, Err(e) if e.failure == Failure::Decline) {
+                self.vk.reset_session();
             }
+            return r;
         }
         if self.tc.st.num_local_exprs() > self.ref_limit() {
             self.tc.reset_session();
@@ -891,7 +923,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 }
 
 /// Checks the declarations of an export selected by `opts` with the evaluation-based
-/// checker, on `opts.threads` threads (see [`crate::check_export_with`] for the verdict).
+/// checker, on `opts.threads` threads.
 ///
 /// The declarations are checked in namespace order (grouped by the first two components
 /// of their namespace, groups in order of first appearance, file order within a group,

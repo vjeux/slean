@@ -235,6 +235,7 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.inlineCandidate?", boxed)]
     pub fn inline_candidate_q(
         s: &mut LcnfSimpM<'_>,
         e: LetValue,

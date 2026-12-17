@@ -55,7 +55,7 @@ Every export needs one unsafe frame, where C hands Rust raw pointers. That frame
 
 ### Tier-1 crates
 
-These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the two generated glue crates (`lean-glue`, `lean-calls`), whose files only invoke tier-1 macros. Each crate's budget (its count of `unsafe` blocks) and the review that set it live in `TIER1_BUDGETS` (xtask/src/unsafe_report.rs). `cargo xtask unsafe-report --check` runs in CI and enforces three things: every block has a `SAFETY:` comment, no crate goes over its budget, and this list names exactly the crates of `TIER1_BUDGETS`.
+These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the generated glue crate (`lean-glue`), whose files only invoke tier-1 macros. Each crate's budget (its count of `unsafe` blocks) and the review that set it live in `TIER1_BUDGETS` (xtask/src/unsafe_report.rs). `cargo xtask unsafe-report --check` runs in CI and enforces three things: every block has a `SAFETY:` comment, no crate goes over its budget, and this list names exactly the crates of `TIER1_BUDGETS`.
 
 <!-- tier1-crates:begin -->
 | Crate | Its `unsafe` |
@@ -64,6 +64,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-rt-core` | the runtime: object layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port, each Lean version's C ABI, and the thread stack-bounds read of the kernels' stack checks |
 | `slean-olean-abi` | the .olean reader, writer, compactor and import maps (region mapping, object layouts) |
 | `slean-ir` | the IR interpreter's and the JIT's object handling and native calls (JIT/AOT execution) |
+| `slean-ir-capi` | the IR interpreter's C entry points (`lean_eval_const`, `lean_run_init`, ...): their arguments and results, closure contexts and stub declarations (JIT/AOT execution) |
 | `slean-term` | the kernel term store's arena: bulk, chunked and mapped expression tables |
 | `slean-record` | the raw recording readers: entry, diff and syntax fingerprints, and the command hooks |
 | `slean-leanobj` | the runtime `export!`'s generated glue: compiled originals called by address, local ELF symbols, module initializers, static Lean objects |

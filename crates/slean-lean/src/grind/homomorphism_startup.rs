@@ -40,6 +40,11 @@ fn initial_state() -> Obj {
 
 /// `builtin_initialize homExt : SolverExtension State ← registerSolverExtension (return {})`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.4000635665._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_hom_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     crate::grind::types_solvers::register_solver_extension(initial_pap(initial_state()).into_obj())
         .map(lean_obj::Value::into_obj)
@@ -47,6 +52,11 @@ pub fn init_fn_hom_ext() -> Result<Obj, lean_types::init::system::io_error::Erro
 
 /// `return s` (`initFn._lam_0`, over the initial state): the `EST.Out` the compiled lambda
 /// returns.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homomorphism.4000635665._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_lam_0(s: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
@@ -67,6 +77,12 @@ lean_obj::import! {
 /// Homo.processNewEq) (newDiseq := Homo.processNewDiseq)`: its `initFn`, the other handlers
 /// `setMethods`' defaults (`mbtc`/`check` returning `false`, `checkInv` returning `()`, `action`
 /// running its continuation).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_set_methods() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::grind::types::SolverExtension;
     let ext = SolverExtension::<Obj>::cast_ref(
@@ -91,6 +107,11 @@ pub fn init_fn_set_methods() -> Result<Obj, lean_types::init::system::io_error::
 /// The default `action goal k := k goal` (`initFn._lam_0`): `k` applied to the goal and the
 /// monad's arguments (the third argument unused), the `EST.Out` its application returns.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn set_methods_lam_0(
     goal: Obj,
     k: Obj,
@@ -122,6 +143,11 @@ pub fn set_methods_lam_0(
 
 /// `fun _ => return b` (`initFn._lam_1`, over `b`): `EST.Out.ok b`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn set_methods_lam_1(
     b: u8,
     _x_2: &Obj,
@@ -140,6 +166,11 @@ pub fn set_methods_lam_1(
 
 /// `fun _ => return u` (`initFn._lam_2`, over `()`): `EST.Out.ok u`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Homomorphism.3099954765._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn set_methods_lam_2(
     u: Obj,
     _x_2: &Obj,

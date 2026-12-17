@@ -1070,6 +1070,7 @@ fn brec_on_const_of(obj: &Obj) -> impl Fn(&Nat) -> Expr + '_ {
 }
 
 /// `toBelow below numIndParams positions fnIndex recArg`.
+#[lean_obj::lean_export("Lean.Elab.Structural.toBelow", boxed)]
 pub fn entry_to_below(
     m: &mut MetaM<'_>,
     below: Expr,
@@ -1084,6 +1085,7 @@ pub fn entry_to_below(
 }
 
 /// `mkBRecOnMotive recArgInfo value type`.
+#[lean_obj::lean_export("Lean.Elab.Structural.mkBRecOnMotive", boxed)]
 pub fn entry_mk_brec_on_motive(
     m: &mut MetaM<'_>,
     info: RecArgInfo,
@@ -1094,6 +1096,7 @@ pub fn entry_mk_brec_on_motive(
 }
 
 /// `mkBRecOnF recArgInfos positions recArgInfo value FType`.
+#[lean_obj::lean_export("Lean.Elab.Structural.mkBRecOnF", boxed)]
 pub fn entry_mk_brec_on_f(
     m: &mut MetaM<'_>,
     rec_arg_infos: LArray<RecArgInfo>,
@@ -1107,6 +1110,7 @@ pub fn entry_mk_brec_on_f(
 }
 
 /// `mkBRecOnConst recArgInfos positions motives isIndPred`: the `Nat → Expr` closure.
+#[lean_obj::lean_export("Lean.Elab.Structural.mkBRecOnConst", boxed)]
 pub fn entry_mk_brec_on_const(
     m: &mut MetaM<'_>,
     rec_arg_infos: &LArray<RecArgInfo>,
@@ -1144,6 +1148,7 @@ pub fn entry_mk_brec_on_const(
 }
 
 /// `inferBRecOnFTypes recArgInfos positions brecOnConst`.
+#[lean_obj::lean_export("Lean.Elab.Structural.inferBRecOnFTypes", boxed)]
 pub fn entry_infer_brec_on_f_types(
     m: &mut MetaM<'_>,
     rec_arg_infos: &LArray<RecArgInfo>,
@@ -1159,6 +1164,7 @@ pub fn entry_infer_brec_on_f_types(
 
 /// `mkBRecOnApp positions fnIdx brecOnConst packedFArgs funTypes recArgInfo value`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.Structural.mkBRecOnApp", boxed)]
 pub fn entry_mk_brec_on_app(
     m: &mut MetaM<'_>,
     positions: LArray<LArray<Nat>>,
@@ -1177,6 +1183,7 @@ pub fn entry_mk_brec_on_app(
 }
 
 /// `searchPProd e F k` with a Lean continuation `k : Expr → Expr → MetaM α`.
+#[lean_obj::lean_export("Lean.Elab.Structural.searchPProd", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_search_pprod(
     m: &mut MetaM<'_>,
     e: Expr,

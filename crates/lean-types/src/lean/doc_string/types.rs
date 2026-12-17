@@ -3,6 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_enum("Lean.Doc.Block")]
+#[derive(LeanBEq, LeanRepr, LeanOrd)]
 pub enum Block<T0, T1> {
     Para {
         contents: lean_obj::LArray<Inline<T0>>,
@@ -85,6 +86,8 @@ pub enum Inline<T0> {
 }
 
 #[lean_obj::lean_struct("Lean.Doc.ListItem", trivial)]
+#[derive(LeanBEq, LeanRepr, LeanOrd)]
+#[lean(borrowed(BEq, Ord))]
 pub struct ListItem<T0> {
     contents: lean_obj::LArray<T0>,
 }
@@ -97,6 +100,7 @@ pub enum MathMode {
 }
 
 #[lean_obj::lean_struct("Lean.Doc.Part")]
+#[derive(LeanBEq, LeanRepr, LeanOrd)]
 pub struct Part<T0, T1, T2> {
     title: lean_obj::LArray<Inline<T0>>,
     title_string: lean_obj::LString,

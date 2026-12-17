@@ -65,7 +65,7 @@ fn idle_cores() -> Option<usize> {
     Some(cores.saturating_sub(runnable))
 }
 
-fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
+pub fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
     static P: OnceLock<Mutex<FxHashSet<usize>>> = OnceLock::new();
     P.get_or_init(Default::default)
 }
@@ -340,7 +340,7 @@ fn participate() {
 }
 
 /// The indices, sorted: a count, then each as 8 little-endian bytes.
-fn save_state() -> Vec<u8> {
+pub fn save_state() -> Vec<u8> {
     let mut idxs: Vec<usize> = pure_exts()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -358,7 +358,7 @@ fn save_state() -> Vec<u8> {
 
 /// [`save_state`]'s bytes put back, added to this process's own; false (nothing changed) for bytes
 /// it did not write.
-fn restore_state(b: &[u8]) -> bool {
+pub fn restore_state(b: &[u8]) -> bool {
     let mut rest = b;
     let Some(count) = crate::env::lazy_import::take_u32(&mut rest) else {
         return false;
@@ -379,22 +379,4 @@ fn restore_state(b: &[u8]) -> bool {
         .unwrap_or_else(|e| e.into_inner())
         .extend(idxs);
     true
-}
-
-#[cfg(test)]
-mod participant_tests {
-    use super::*;
-
-    /// spec 011 FR19: the pure extensions' indices round-trip through their saved state, and
-    /// bytes it did not write are refused.
-    #[test]
-    fn the_pure_extension_indices_round_trip_through_their_saved_state() {
-        pure_exts().lock().unwrap().insert(123_456);
-        let saved = save_state();
-        pure_exts().lock().unwrap().remove(&123_456);
-        assert!(!restore_state(&saved[..saved.len() - 1]));
-        assert!(!is_pure(123_456));
-        assert!(restore_state(&saved));
-        assert!(is_pure(123_456));
-    }
 }

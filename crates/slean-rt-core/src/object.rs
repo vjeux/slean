@@ -823,17 +823,6 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
             .m_closure
             .swap(core::ptr::null_mut(), Ordering::SeqCst);
         if !c.is_null() {
-            // v4.37 (object.cpp, its PR #15890; spec 036 FR3): which thread first forces a shared thunk
-            // depends on scheduling, so its evaluation counts toward no thread's heartbeats; and its
-            // value is marked multi-threaded only when the thunk is shared by the time it is stored
-            // (marking the thunk later marks its value too)
-            let v4_37 = slean_version::LEAN_MINOR >= 37;
-            let shared = v4_37 && !is_unshared(t);
-            let heartbeats = if shared {
-                crate::alloc::get_num_heartbeats()
-            } else {
-                0
-            };
             let r = lean_apply_1(c, lean_box(0));
             let rc = lean_internal_get_rc(t);
             if rc <= 0 && lean_is_never_freed(t) {
@@ -843,11 +832,8 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
                 // multi-threaded, so that the threads reading it touch no count (marked, each of
                 // their references costs an atomic operation)
                 freeze_persistent(r);
-            } else if !v4_37 || !is_unshared(t) {
+            } else {
                 lean_mark_mt(r);
-            }
-            if shared {
-                crate::alloc::set_heartbeats(heartbeats);
             }
             (*th).m_value.store(r, Ordering::SeqCst);
             r
@@ -999,22 +985,6 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
         }
         lean_copy_sarray(a, cap)
     }
-}
-
-// spec 036 FR4: v4.33's and v4.34's lean.h call these from their inline `ByteArray`/`FloatArray`
-// updates (v4.35 inlined them as `lean_copy_sarray(a, lean_sarray_capacity(a))`).
-slean_version::if_lt_4_35! {
-#[abi]
-pub unsafe extern "C-unwind" fn lean_copy_byte_array(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: as `lean_copy_sarray`, at the owned array's own capacity.
-    unsafe { lean_copy_sarray(a, lean_sarray_capacity(a)) }
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_copy_float_array(a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: as `lean_copy_sarray`, at the owned array's own capacity.
-    unsafe { lean_copy_sarray(a, lean_sarray_capacity(a)) }
-}
 }
 
 #[abi]
@@ -1438,35 +1408,6 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
 }
 
 // spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
-// Lean, over `swap`). As their src/runtime/io.cpp does, it stores `a` without waiting for a taken
-// slot (their `Ref.modify` code sets a value it has taken) and releases the value it replaces.
-slean_version::if_lt_4_35! {
-#[abi]
-pub unsafe extern "C-unwind" fn lean_st_ref_set(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value (marked multi-threaded first and
-    // swapped in atomically when the ref is shared); the replaced value's reference, if any, is
-    // released.
-    unsafe {
-        if ref_maybe_mt(r) {
-            lean_mark_mt(a);
-            let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
-            crate::init_snapshot::note_write(r, old);
-            if !old.is_null() {
-                lean_dec(old);
-            }
-        } else {
-            let old = (*lean_to_ref(r)).m_value;
-            crate::init_snapshot::note_write(r, old);
-            if !old.is_null() {
-                lean_dec(old);
-            }
-            (*lean_to_ref(r)).m_value = a;
-        }
-    }
-    lean_box(0)
-}
-}
-
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     r: b_lean_obj_arg,

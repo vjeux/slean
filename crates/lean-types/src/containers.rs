@@ -331,6 +331,7 @@ pub mod opaque {
     pub struct ByteArray;
     pub struct FloatArray;
     pub struct Float32Array;
+    pub struct Empty;
 }
 
 macro_rules! opaque_kind {
@@ -354,6 +355,31 @@ pub type Task<T> = lean_obj::LTask<T>;
 pub type Thunk<T> = Lean<opaque::Thunk<T>>;
 /// `ByteArray` (opaque for now).
 pub type ByteArray = Lean<opaque::ByteArray>;
+
+/// Lean's `Empty`: it has no value, so a field generic over it (`Part ElabInline ElabBlock
+/// Empty`) never holds one. Its instances are never called; abi-gen reads such a field as this
+/// type for its derived ones (`cast`).
+pub type Empty = Lean<opaque::Empty>;
+
+impl lean_obj::Kind for opaque::Empty {
+    type View<'a> = std::convert::Infallible;
+    fn view(_: &Obj) -> std::convert::Infallible {
+        unreachable!("`Empty` has no value")
+    }
+    fn matches(_: &Obj) -> bool {
+        false
+    }
+}
+
+/// `instance : Repr Empty` (Init/Data/Repr.lean: `nomatch`).
+impl crate::derive::Repr for Empty {
+    fn repr_prec<R: crate::derive::ReprRt>(
+        &self,
+        _: u64,
+    ) -> crate::init::data::format::basic::Format {
+        match self.view() {}
+    }
+}
 /// `FloatArray` (opaque for now).
 pub type FloatArray = Lean<opaque::FloatArray>;
 /// `Float32Array` (opaque for now).

@@ -56,6 +56,7 @@ fn with_state<R>(env: &LeanEnvironment, f: impl FnOnce(&State) -> R) -> R {
 }
 
 /// `Environment.isNamespace env n`.
+#[lean_obj::lean_export("Lean.Environment.isNamespace", boxed)]
 pub fn is_namespace(env: LeanEnvironment, n: &Name) -> bool {
     is_namespace_ref(&env, n)
 }
@@ -66,12 +67,14 @@ pub(crate) fn is_namespace_ref(env: &LeanEnvironment, n: &Name) -> bool {
 /// `Environment.getNamespaces env`: an iterator over every namespace of `env`,
 /// `namespacesExt.getState env |>.iter.map (·.1)` (the state's `SMap.iter`, whose pairs `map`
 /// projects to their names without a state of its own, so the iterator is the `SMap`'s).
+#[lean_obj::lean_export("Lean.Environment.getNamespaces")]
 pub fn get_namespaces(env: LeanEnvironment) -> Iter<Obj, Name> {
     Iter::from_obj(with_state(&env, smap_iter))
 }
 
 /// `Environment.registerNamespace env n`: unchanged when `n` is already a public namespace, else
 /// `namespacesExt.addEntry env n` (the extension's mode, the unlogged-write check, no declaration).
+#[lean_obj::lean_export("Lean.Environment.registerNamespace")]
 pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     let public = with_state(&env, |s| {
         s.find(&n).is_some_and(|v| v.get() == Visibility::Public)

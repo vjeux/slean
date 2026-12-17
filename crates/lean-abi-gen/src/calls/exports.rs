@@ -233,7 +233,7 @@ pub fn port_items(
     let mut natives = String::new();
     let mut symbols = Vec::new();
     // The derived instances' constants first (spec 002 FR17): a hand-written constant of the
-    // module may read one through lean-calls while the module initializes.
+    // module may read one while the module initializes.
     let mut ordered: Vec<&Port> = ports.iter().collect();
     ordered.sort_by_key(|p| !p.rust.starts_with("derived::"));
     for p in ordered {

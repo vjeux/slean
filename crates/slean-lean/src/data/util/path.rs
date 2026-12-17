@@ -234,6 +234,7 @@ fn mod_path(base: &str, m: &Name) -> String {
 }
 
 /// `modToFilePath base mod ext`.
+#[lean_obj::lean_export("Lean.modToFilePath", boxed)]
 pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
     let p = mod_path(base.to_string().as_str(), &m);
     fp(&add_extension(&p, ext.as_str()))
@@ -254,6 +255,7 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
 }
 /// `SearchPath.findRootWithExt sp ext mod`: the first entry with a directory or file for the
 /// module's root package.
+#[lean_obj::lean_export("Lean.SearchPath.findRootWithExt", io, boxed)]
 pub fn find_root_with_ext(
     sp: List<FilePath>,
     ext: &LString,
@@ -266,6 +268,7 @@ fn find_with(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<String> {
     Some(add_extension(&mod_path(root.to_string().as_str(), m), ext))
 }
 /// `SearchPath.findWithExt sp ext mod` (the file need not exist).
+#[lean_obj::lean_export("Lean.SearchPath.findWithExt", io, boxed)]
 pub fn find_with_ext(
     sp: List<FilePath>,
     ext: &LString,
@@ -277,6 +280,7 @@ pub fn find_with_ext(
     }
 }
 /// `SearchPath.findModuleWithExt sp ext mod`: `findWithExt` when the file exists.
+#[lean_obj::lean_export("Lean.SearchPath.findModuleWithExt", io, boxed)]
 pub fn find_module_with_ext(
     sp: List<FilePath>,
     ext: &LString,
@@ -289,6 +293,7 @@ pub fn find_module_with_ext(
     })
 }
 /// `findLean sp mod`.
+#[lean_obj::lean_export("Lean.findLean", io, boxed)]
 pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
     if let Some(p) = find_with(&sp, "lean", &m) {
         return Ok(fp(&p));
@@ -314,6 +319,7 @@ pub fn set_store_root_hook(f: fn(&str, &str) -> bool) {
 }
 
 /// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`.
+#[lean_obj::lean_export("Lean.addSearchPathFromEnv", io, boxed)]
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
     let lean_path = lean_types::externs::init::system::io::get_env(&LString::new("LEAN_PATH"));
     let Some(v) = lean_path.get() else {
@@ -324,6 +330,7 @@ pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, Io
     Ok(List::from_vec(all))
 }
 /// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.
+#[lean_obj::lean_export("Lean.getSrcSearchPath", io, boxed)]
 pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
     let mut all = match lean_types::externs::init::system::io::get_env(&LString::new(
         "LEAN_SRC_PATH",
@@ -340,6 +347,7 @@ pub fn get_src_search_path() -> Result<List<FilePath>, IoError> {
     Ok(List::from_vec(all))
 }
 /// `getBuildDir`: the parent of the binary's directory.
+#[lean_obj::lean_export("Lean.getBuildDir", io, boxed)]
 pub fn get_build_dir() -> Result<FilePath, IoError> {
     let dir = slean_init::system::init::system::io::app_dir()?;
     match parent(dir.to_string().as_str()) {
@@ -355,6 +363,7 @@ pub fn get_build_dir() -> Result<FilePath, IoError> {
     }
 }
 /// `realPathNormalized p` (`normalize` is the identity on Unix).
+#[lean_obj::lean_export("Lean.realPathNormalized", io, boxed)]
 pub fn real_path_normalized(p: FilePath) -> Result<FilePath, IoError> {
     lean_types::externs::init::system::io::real_path(p)
 }
@@ -399,6 +408,7 @@ fn native_olean_path(fname: &FilePath) -> Option<FilePath> {
 
 /// `moduleNameOfFileName fname rootDir`: the path below the root directory (the current one by
 /// default), without its extension, as a name.
+#[lean_obj::lean_export("Lean.moduleNameOfFileName", io, boxed)]
 pub fn module_name_of_file_name(
     fname: FilePath,
     root_dir: LOption<FilePath>,
@@ -406,6 +416,7 @@ pub fn module_name_of_file_name(
     module_name_of(&fname, root_dir.get())
 }
 /// `searchModuleNameOfFileName fname rootDirs`: the first root directory containing the file.
+#[lean_obj::lean_export("Lean.searchModuleNameOfFileName", io, boxed)]
 pub fn search_module_name_of_file_name(
     fname: FilePath,
     root_dirs: &List<FilePath>,
@@ -462,6 +473,7 @@ fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
 
 /// `getLibDir leanSysroot`: `<sysroot>/lib/lean` (`<sysroot>/../stage1/lib/lean` for a stage0
 /// executable).
+#[lean_obj::lean_export("Lean.getLibDir", io, boxed)]
 pub fn get_lib_dir(sysroot: FilePath) -> Result<FilePath, IoError> {
     let mut build_dir = sysroot.to_string().as_str().to_owned();
     if is_stage0(lean_obj::Obj::boxed(0)) {
@@ -471,11 +483,13 @@ pub fn get_lib_dir(sysroot: FilePath) -> Result<FilePath, IoError> {
 }
 
 /// `getBuiltinSearchPath leanSysroot`: `[← getLibDir leanSysroot]`.
+#[lean_obj::lean_export("Lean.getBuiltinSearchPath", io, boxed)]
 pub fn get_builtin_search_path(sysroot: FilePath) -> Result<List<FilePath>, IoError> {
     Ok(List::from_vec(vec![get_lib_dir(sysroot)?]))
 }
 
 /// `initSearchPath leanSysroot sp`: `sp`, then `LEAN_PATH`'s entries, then the builtin path.
+#[lean_obj::lean_export("Lean.initSearchPath", io, boxed, types(ret = "()"))]
 pub fn init_search_path(sysroot: FilePath, sp: List<FilePath>) -> Result<lean_obj::Obj, IoError> {
     let rest = add_search_path_from_env(get_builtin_search_path(sysroot)?)?;
     let mut all: Vec<FilePath> = sp.iter().cloned().collect();
@@ -485,6 +499,13 @@ pub fn init_search_path(sysroot: FilePath, sp: List<FilePath>) -> Result<lean_ob
 }
 
 /// `initSearchPathInternal` (private, `lean_init_search_path`): from `getBuildDir`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Path.0.Lean.initSearchPathInternal",
+    symbol = "lean_init_search_path",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_search_path_internal() -> Result<lean_obj::Obj, IoError> {
     init_search_path(get_build_dir()?, List::nil())
 }
@@ -503,6 +524,7 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 
 /// `findOLean mod`: through the root-package cache (`oleanRootCacheRef`), valid while the search
 /// path is the one it was resolved against.
+#[lean_obj::lean_export("Lean.findOLean", io, boxed)]
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
@@ -563,6 +585,7 @@ pub fn set_store_modules_hook(f: fn(&str) -> Vec<String>) {
 /// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
 /// to, the modules a directory holds natively: in its store and in their own `.slean` files (an
 /// `.olean` file of the same module listed once).
+#[lean_obj::lean_export("Lean.SearchPath.findAllWithExt", io, boxed)]
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
     ext: LString,
@@ -618,6 +641,7 @@ pub fn find_all_with_ext(
 
 /// `findSysroot lean`: `LEAN_SYSROOT` when set, else the output of `lean --print-prefix` (stdio
 /// inherited, the environment inherited) with its ASCII whitespace trimmed (`trimAscii`).
+#[lean_obj::lean_export("Lean.findSysroot", io, boxed)]
 pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
     use lean_types::init::system::io::{
         SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
@@ -645,6 +669,11 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
 
 /// `builtin_initialize searchPathRef : IO.Ref SearchPath ← IO.mkRef {}` (src/Lean/Util/Path.lean:88):
 /// its `initFn`, a reference to the empty search path.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.2007882598._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(
@@ -656,6 +685,11 @@ pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::syst
 
 /// `private builtin_initialize oleanRootCacheRef : IO.Ref (SearchPath × List (Name × FilePath)) ←
 /// IO.mkRef ([], [])` (src/Lean/Util/Path.lean:134): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_olean_root_cache_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let nil = || lean_types::List::<lean_obj::Obj>::nil().into_obj();
@@ -694,6 +728,7 @@ fn lift_io(
 /// and `MonadLiftT IO` instances): for each entry of `dir` (`readDir`), in order, a directory's
 /// modules (`forEachModuleInDir entry.path (f <| n ++ ·)`, `n` the directory's name), or a
 /// `.lean` file's module (`f` of the file name without its extension, as a name).
+#[lean_obj::lean_export("Lean.forEachModuleInDir._redArg")]
 pub fn for_each_module_in_dir_red_arg(
     inst_monad: lean_obj::Obj,
     inst_lift: lean_obj::Obj,

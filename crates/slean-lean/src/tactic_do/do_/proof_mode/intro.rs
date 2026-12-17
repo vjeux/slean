@@ -210,7 +210,7 @@ pub fn target_core(goal: &MGoal) -> Expr {
     consume_mdata(goal.target())
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 
@@ -219,6 +219,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMIntro",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Intro.lean:73"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMIntro", boxed)]
     pub fn elab_m_intro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_intro(t, &stx)

@@ -218,10 +218,14 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     let empty_opts = crate::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    let inherited = lean_calls::lean_std::data::hash_set::basic::empty_with_capacity::<Name>(
-        lean_calls::init::prelude::INST_B_EQ.get(),
-        lean_calls::init::prelude::INST_HASHABLE_NAME.get(),
-        &Nat::from_u64(8),
+    let inherited = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_set::basic::hash_set_empty_with_capacity(
+            ::lean_obj::retype_ref(slean_init::lean_globals::init::prelude::INST_B_EQ.get()),
+            ::lean_obj::retype_ref(
+                slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME.get(),
+            ),
+            &Nat::from_u64(8),
+        ),
     );
     let cold = lean_types::compat::core_cold_mk(
         cmd_ctx.file_name().clone(),
@@ -233,7 +237,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         Nat::from_u64(0),
         crate::env::core_m::get_max_heartbeats(&empty_opts),
         Name::anonymous(),
-        lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
         cmd_ctx.cancel_tk_q().clone(),
@@ -916,12 +920,21 @@ pub fn auto_try_hook() -> Linter {
 }
 
 /// `builtin_initialize addLinter autoTryHook`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.initFn._@.Lean.Elab.Tactic.AutoTry.2389746878._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_add_linter() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::elab::command::add_linter(auto_try_hook()).map(drop)
 }
 
 /// Entries for the generated exports (`ports.txt`).
 pub mod entries {
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.autoTryHook",
+        module = "Lean.Elab.Tactic.AutoTry"
+    )]
     pub fn auto_try_hook() -> lean_types::lean::elab::command::Linter {
         crate::tactic_meta::init_ports();
         super::auto_try_hook()

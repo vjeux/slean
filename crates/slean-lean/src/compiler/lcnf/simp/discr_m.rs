@@ -43,9 +43,7 @@ mod imports {
 /// application (or natural number literal) it is bound to.
 pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorInfo>> {
     let map = DiscrCtorMap::from_obj(d.ctx().discr_ctor_map().clone());
-    // v4.36 reads the map first; before, only for a variable whose value is neither a natural
-    // literal nor a constant application.
-    let new_order = slean_version::LEAN_MINOR >= 36;
+    let new_order = true;
     let from_map = || map.get(fvar_cmp, fvar_id).cloned();
     if new_order && let Some(info) = from_map() {
         return Ok(Some(info));
@@ -183,6 +181,7 @@ pub fn simp_ctor_discr_core_q(d: &mut LcnfDiscrM<'_>, e: &Expr) -> Res<Option<FV
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findCtor?", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn find_ctor_q(
         d: &mut LcnfDiscrM<'_>,
         fvar_id: &FVarId,
@@ -192,6 +191,7 @@ pub mod entries {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.findCtorName?", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn find_ctor_name_q(
         d: &mut LcnfDiscrM<'_>,
         fvar_id: &FVarId,
@@ -201,6 +201,7 @@ pub mod entries {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withDiscrCtorImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_discr_ctor_imp(
         d: &mut LcnfDiscrM<'_>,
         discr: FVarId,
@@ -211,6 +212,10 @@ pub mod entries {
         super::with_discr_ctor_imp(d, &discr, &ctor_name, &ctor_fields, &x)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.DiscrM.0.Lean.Compiler.LCNF.Simp.withDiscrCtorImp.updateCtx",
+        boxed
+    )]
     pub fn with_discr_ctor_imp_update_ctx(
         d: &mut LcnfDiscrM<'_>,
         discr: FVarId,
@@ -222,6 +227,7 @@ pub mod entries {
 
     /// `withDiscrCtor discr ctorName ctorFields x`: `monadMap (withDiscrCtorImp …) x` through
     /// `MonadFunctorT DiscrM m` (a one-field class: its function).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withDiscrCtor", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
     pub fn with_discr_ctor(
         inst: lean_types::init::prelude::MonadFunctorT<Obj, Obj>,
         discr: FVarId,
@@ -238,6 +244,7 @@ pub mod entries {
     }
 
     /// `withDiscrCtor._lam_0 discr ctorName ctorFields x`: `withDiscrCtorImp discr ctorName ctorFields x`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.withDiscrCtor._redArg._lam_0", erased = [3], via = "Lean.Compiler.LCNF.Simp.DiscrM", boxed)]
     pub fn with_discr_ctor_lam_0(
         d: &mut LcnfDiscrM<'_>,
         discr: Obj,
@@ -254,6 +261,7 @@ pub mod entries {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpCtorDiscrCore?", boxed)]
     pub fn simp_ctor_discr_core_q(
         d: &mut LcnfDiscrM<'_>,
         e: Expr,

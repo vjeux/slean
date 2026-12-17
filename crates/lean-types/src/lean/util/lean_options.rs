@@ -23,6 +23,7 @@ pub enum LeanOptionValue {
 #[derive(LeanRepr, LeanInhabited)]
 #[lean(default = <LeanOptions as LeanOptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
 #[lean(reprfield = "values", get = values, cast = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, LeanOptionValue>)]
+#[lean(borrowed(Repr))]
 pub struct LeanOptions {
     values: lean_obj::Obj,
 }

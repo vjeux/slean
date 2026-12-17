@@ -171,6 +171,7 @@ pub mod exports {
         n.to_u64().map_or(usize::MAX, |n| n as usize)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux", boxed, repr(x3 = u8))]
     pub fn forall_meta_telescope_reducing_aux(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -181,6 +182,7 @@ pub mod exports {
         super::forall_meta_telescope_reducing_aux(m, e, reducing, max_mvars.get(), kind).map(out)
     }
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallMetaTelescopeReducingAux.process", boxed, repr(x2 = u8))]
     pub fn forall_meta_telescope_reducing_aux_process(
         m: &mut MetaM<'_>,
         reducing: bool,
@@ -203,9 +205,11 @@ pub mod exports {
         )
         .map(out)
     }
+    #[lean_obj::lean_export("Lean.Meta.forallMetaTelescope", boxed, repr(x1 = u8))]
     pub fn forall_meta_telescope(m: &mut MetaM<'_>, e: Expr, kind: MetavarKind) -> MetaResult<Out> {
         super::forall_meta_telescope_reducing_aux(m, e, false, None, kind).map(out)
     }
+    #[lean_obj::lean_export("Lean.Meta.forallMetaTelescopeReducing", boxed, repr(x2 = u8))]
     pub fn forall_meta_telescope_reducing(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -214,6 +218,7 @@ pub mod exports {
     ) -> MetaResult<Out> {
         super::forall_meta_telescope_reducing_aux(m, e, true, max_mvars.get(), kind).map(out)
     }
+    #[lean_obj::lean_export("Lean.Meta.forallMetaBoundedTelescope", boxed, repr(x2 = u8))]
     pub fn forall_meta_bounded_telescope(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -222,6 +227,10 @@ pub mod exports {
     ) -> MetaResult<Out> {
         super::forall_meta_telescope_reducing_aux(m, e, true, Some(&max_mvars), kind).map(out)
     }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Basic.0.Lean.Meta.lambdaMetaTelescope.process",
+        boxed
+    )]
     pub fn lambda_meta_telescope_process(
         m: &mut MetaM<'_>,
         max_mvars: &lean_types::Option<Nat>,
@@ -240,6 +249,7 @@ pub mod exports {
         )
         .map(out)
     }
+    #[lean_obj::lean_export("Lean.Meta.lambdaMetaTelescope", boxed)]
     pub fn lambda_meta_telescope(
         m: &mut MetaM<'_>,
         e: &Expr,

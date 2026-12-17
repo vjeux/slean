@@ -10,6 +10,9 @@ pub struct Module {
 
 #[lean_obj::lean_struct("Lean.Widget.WidgetInstance")]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableWidgetInstance._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1"
+))]
 #[lean(field = "id", get = id, ty = crate::init::prelude::Name)]
 #[lean(field = "javascriptHash", get = javascript_hash, ty = u64)]
 #[lean(field = "props", get = props, ty = lean_obj::Obj, cast = crate::derive_rpc::StateMJson)]

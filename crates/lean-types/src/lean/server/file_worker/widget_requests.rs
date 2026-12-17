@@ -4,6 +4,12 @@
 
 #[lean_obj::lean_struct("Lean.Widget.GetGoToLocationParams")]
 #[derive(LeanRpcEncodable)]
+#[lean(
+    inst(
+        RpcEncodable = "Lean.Widget.instRpcEncodableGetGoToLocationParams._@.Lean.Server.FileWorker.WidgetRequests.1564534894._hygCtx._hyg.1"
+    ),
+    borrowed(RpcEncodable)
+)]
 pub struct GetGoToLocationParams {
     #[lean(scalar = u8)]
     kind: crate::lean::server::go_to::GoToKind,
@@ -22,6 +28,9 @@ pub struct GetInteractiveDiagnosticsParams {
 
 #[lean_obj::lean_struct("Lean.Widget.HighlightMatchesParams")]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableHighlightMatchesParams._@.Lean.Server.FileWorker.WidgetRequests.4177755762._hygCtx._hyg.1"
+))]
 pub struct HighlightMatchesParams {
     query: lean_obj::LString,
     msg: crate::lean::widget::tagged_text::TaggedText<
@@ -31,6 +40,9 @@ pub struct HighlightMatchesParams {
 
 #[lean_obj::lean_enum("Lean.Widget.HighlightedMsgEmbed")]
 #[derive(LeanInhabited, LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableHighlightedMsgEmbed._@.Lean.Server.FileWorker.WidgetRequests.2377472685._hygCtx._hyg.1"
+))]
 #[lean(default = <HighlightedMsgEmbed as HighlightedMsgEmbedApi>::expr(<crate::lean::widget::tagged_text::TaggedText<HighlightedSubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<HighlightedSubexprInfo>>::text(lean_obj::LString::new(""))))]
 pub enum HighlightedMsgEmbed {
     Expr(crate::lean::widget::tagged_text::TaggedText<HighlightedSubexprInfo>),
@@ -64,6 +76,9 @@ pub enum HighlightedSubexprInfo {
 
 #[lean_obj::lean_struct("Lean.Widget.InfoPopup")]
 #[derive(LeanInhabited, LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableInfoPopup._@.Lean.Server.FileWorker.WidgetRequests.2734021171._hygCtx._hyg.1"
+))]
 #[lean(default = <InfoPopup as InfoPopupApi>::mk(<crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
 pub struct InfoPopup {
     r#type: crate::Option<
@@ -81,6 +96,9 @@ pub struct InfoPopup {
 
 #[lean_obj::lean_struct("Lean.Widget.MsgToInteractive")]
 #[derive(LeanInhabited, LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableMsgToInteractive._@.Lean.Server.FileWorker.WidgetRequests.1923616455._hygCtx._hyg.1"
+))]
 #[lean(default = <MsgToInteractive as MsgToInteractiveApi>::mk(<crate::lean::server::rpc::basic::WithRpcRef<crate::lean::message::MessageData> as crate::lean::server::rpc::basic::WithRpcRefApi<crate::lean::message::MessageData>>::mk(<crate::lean::message::MessageData as crate::derive::Inhabited>::default_value(), 0usize), lean_obj::Nat::from_u64(0)))]
 pub struct MsgToInteractive {
     msg: crate::lean::server::rpc::basic::WithRpcRef<crate::lean::message::MessageData>,

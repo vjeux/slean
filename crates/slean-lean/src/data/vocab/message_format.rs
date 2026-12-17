@@ -54,6 +54,7 @@ fn float_text(x: f64) -> String {
 }
 
 /// `mkPPContext nCtx ctx`.
+#[lean_obj::lean_export("Lean.MessageData.mkPPContext", boxed)]
 pub fn mk_pp_context(n_ctx: &NamingContext, ctx: &MessageDataContext) -> PPContext {
     PPContext::mk(
         ctx.env().clone(),
@@ -172,6 +173,7 @@ fn format_aux_u(
     }
 }
 /// `MessageData.formatAux nCtx ctx? msg`.
+#[lean_obj::lean_export("Lean.MessageData.formatAux", world, boxed)]
 pub fn format_aux(
     n_ctx: NamingContext,
     ctx: LOption<MessageDataContext>,
@@ -183,10 +185,12 @@ fn empty_naming_context() -> NamingContext {
     NamingContext::mk(Name::anonymous(), lean_types::List::nil())
 }
 /// `MessageData.format msg ctx?`: from the empty naming context.
+#[lean_obj::lean_export("Lean.MessageData.format", world, boxed)]
 pub fn message_format(msg: MessageData, ctx: LOption<MessageDataContext>) -> Format {
     format_aux(empty_naming_context(), ctx, msg)
 }
 /// `MessageData.toString msg`: the format at the default width.
+#[lean_obj::lean_export("Lean.MessageData.toString", world, boxed)]
 pub fn message_to_string(msg: MessageData) -> LString {
     let f = message_format(msg, LOption::none());
     slean_init::core_data::init::data::format::basic::pretty(
@@ -246,6 +250,7 @@ fn empty_lctx() -> LocalContext {
     crate::data::vocab::local_context::mk_empty(Obj::boxed(0))
 }
 /// `Kernel.Exception.toMessageData e opts`.
+#[lean_obj::lean_export("Lean.Kernel.Exception.toMessageData")]
 pub fn kernel_exception_to_message_data(
     e: lean_types::lean::environment::Exception,
     opts: Options,
@@ -466,6 +471,7 @@ fn text_with_no_infos(s: LString) -> MessageData {
 
 /// `MessageData.ofSyntax stx`: the syntax without its leading and trailing whitespace, pretty
 /// printed as a term in context.
+#[lean_obj::lean_export("Lean.MessageData.ofSyntax")]
 pub fn of_syntax(stx: lean_types::init::prelude::Syntax) -> MessageData {
     let missing = lean_types::init::prelude::Syntax::missing();
     let stx =
@@ -476,6 +482,7 @@ pub fn of_syntax(stx: lean_types::init::prelude::Syntax) -> MessageData {
     )
 }
 /// `MessageData.ofExpr e`.
+#[lean_obj::lean_export("Lean.MessageData.ofExpr")]
 pub fn of_expr_port(e: Expr) -> MessageData {
     let has_sorry = expr_lam_0_pap(e.clone().into_obj());
     MessageData::of_lazy(
@@ -484,6 +491,7 @@ pub fn of_expr_port(e: Expr) -> MessageData {
     )
 }
 /// `MessageData.ofLevel l`.
+#[lean_obj::lean_export("Lean.MessageData.ofLevel")]
 pub fn of_level(l: lean_types::lean::level::Level) -> MessageData {
     MessageData::of_lazy(
         level_lam_2_pap(type_name(), l.into_obj(), LEVEL_NAMES.get().clone()).into_obj(),
@@ -491,6 +499,7 @@ pub fn of_level(l: lean_types::lean::level::Level) -> MessageData {
     )
 }
 /// `MessageData.ofConstName constName fullNames`: hovers and go-to-definition in context.
+#[lean_obj::lean_export("Lean.MessageData.ofConstName", boxed)]
 pub fn of_const_name_port(const_name: Name, full_names: bool) -> MessageData {
     MessageData::of_lazy(
         const_lam_1_pap(
@@ -503,6 +512,7 @@ pub fn of_const_name_port(const_name: Name, full_names: bool) -> MessageData {
     )
 }
 /// `MessageData.lazy f hasSyntheticSorry onMissingContext`.
+#[lean_obj::lean_export("Lean.MessageData.lazy")]
 pub fn message_lazy(f: Obj, has_synthetic_sorry: Obj, on_missing_context: Obj) -> MessageData {
     MessageData::of_lazy(
         lazy_lam_0_pap(type_name(), on_missing_context, f).into_obj(),
@@ -515,11 +525,13 @@ pub mod lazy_lambdas {
     use super::*;
 
     /// `ofSyntax._lam_0`: `fun _ => false`.
+    #[lean_obj::lean_export("Lean.MessageData.ofSyntax._lam_0", boxed)]
     pub fn no_sorry_lam(_mctx: &Obj) -> u8 {
         0
     }
 
     /// `ofSyntax._lam_1`: the syntax formatted, or pretty printed as a term in context.
+    #[lean_obj::lean_export("Lean.MessageData.ofSyntax._lam_1", world, boxed)]
     pub fn syntax_lam_1(tn: Obj, stx: Obj, ctx_q: Obj) -> Obj {
         let stx = lean_types::init::prelude::Syntax::from_obj(stx);
         let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
@@ -537,6 +549,7 @@ pub mod lazy_lambdas {
     }
 
     /// `ofExpr._lam_1`: the expression's debug string, or pretty printed with infos in context.
+    #[lean_obj::lean_export("Lean.MessageData.ofExpr._lam_1", world, boxed)]
     pub fn expr_lam_1(tn: Obj, e: Obj, ctx_q: Obj) -> Obj {
         let e = Expr::from_obj(e);
         let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
@@ -547,11 +560,13 @@ pub mod lazy_lambdas {
     }
 
     /// `ofLevel._lam_0`: `fun _ => none`.
+    #[lean_obj::lean_export("Lean.MessageData.ofLevel._lam_0", boxed)]
     pub fn level_lam_0(_m: &Obj) -> Obj {
         LOption::<Obj>::none().into_obj()
     }
 
     /// `ofLevel._lam_2`: the level formatted, or pretty printed in context.
+    #[lean_obj::lean_export("Lean.MessageData.ofLevel._lam_2", world, boxed)]
     pub fn level_lam_2(tn: Obj, l: Obj, names: Obj, ctx_q: Obj) -> Obj {
         let l = lean_types::lean::level::Level::from_obj(l);
         let fmt = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
@@ -563,6 +578,7 @@ pub mod lazy_lambdas {
 
     /// `ofConstName._lam_1`: the name, or pretty printed with infos in context (with
     /// `pp.fullNames` when `fullNames`).
+    #[lean_obj::lean_export("Lean.MessageData.ofConstName._lam_1", world, boxed)]
     pub fn const_lam_1(tn: Obj, c: Obj, full_names: u8, ctx_q: Obj) -> Obj {
         let const_name = Name::from_obj(c);
         let msg = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
@@ -598,6 +614,7 @@ pub mod lazy_lambdas {
     }
 
     /// `lazy._lam_0`: `onMissingContext ()` without a context, else `f ctx`.
+    #[lean_obj::lean_export("Lean.MessageData.lazy._lam_0", world, boxed)]
     pub fn lazy_lam_0(tn: Obj, on_missing: Obj, f: Obj, ctx_q: Obj) -> Obj {
         let r = match LOption::<PPContext>::cast_ref(&ctx_q).get() {
             None => Closure::cast_ref(&on_missing).apply2(Obj::boxed(0), Obj::boxed(0)),
@@ -647,6 +664,7 @@ fn mk_error_string(
     )
 }
 /// `mkErrorStringWithPos fileName pos msg endPos kind name`.
+#[lean_obj::lean_export("Lean.mkErrorStringWithPos", boxed)]
 pub fn mk_error_string_with_pos(
     file_name: LString,
     pos: Position,
@@ -666,6 +684,7 @@ pub fn mk_error_string_with_pos(
 }
 /// `SerialMessage.toString msg includeEndPos`: the caption, the position and the severity as a
 /// label, ending in a newline.
+#[lean_obj::lean_export("Lean.SerialMessage.toString", boxed)]
 pub fn serial_message_to_string(msg: SerialMessage, include_end_pos: bool) -> LString {
     let msg = &msg;
     let b = msg.to_base_message();
@@ -708,6 +727,7 @@ pub fn serial_message_to_string(msg: SerialMessage, include_end_pos: bool) -> LS
     LString::new(&s)
 }
 /// `Message.serialize msg`: the data rendered, the kind kept.
+#[lean_obj::lean_export("Lean.Message.serialize", world, boxed)]
 pub fn message_serialize(msg: BaseMessage<MessageData>) -> SerialMessage {
     let kind = crate::data::vocab::message::kind(msg.data());
     let data = message_to_string(msg.data().clone());
@@ -726,10 +746,12 @@ pub fn message_serialize(msg: BaseMessage<MessageData>) -> SerialMessage {
     )
 }
 /// `Message.toString msg includeEndPos`.
+#[lean_obj::lean_export("Lean.Message.toString", world, boxed)]
 pub fn message_to_string_full(msg: BaseMessage<MessageData>, include_end_pos: bool) -> LString {
     serial_message_to_string(message_serialize(msg), include_end_pos)
 }
 /// `stringToMessageData str`: the lines joined by `Format.line`.
+#[lean_obj::lean_export("Lean.stringToMessageData")]
 pub fn string_to_message_data_port(s: LString) -> MessageData {
     let lines: lean_types::List<MessageData> = lean_types::List::from_vec(
         s.as_str()
@@ -743,14 +765,17 @@ pub fn string_to_message_data_port(s: LString) -> MessageData {
     )
 }
 /// `indentExpr e`.
+#[lean_obj::lean_export("Lean.indentExpr")]
 pub fn indent_expr_port(e: Expr) -> MessageData {
     indent_expr(&e)
 }
 /// `aquote msg`: `「msg」`.
+#[lean_obj::lean_export("Lean.aquote")]
 pub fn aquote(msg: MessageData) -> MessageData {
     MessageData::compose(MessageData::compose(lit("「"), msg), lit("」"))
 }
 /// `toMessageList msgs`: indented, separated by blank lines.
+#[lean_obj::lean_export("Lean.toMessageList")]
 pub fn to_message_list(msgs: lean_obj::LArray<MessageData>) -> MessageData {
     let joined = crate::data::vocab::message::message_join_sep(
         lean_types::List::from_vec(msgs.iter().cloned().collect()),
@@ -760,6 +785,7 @@ pub fn to_message_list(msgs: lean_obj::LArray<MessageData>) -> MessageData {
     MessageData::nest(Nat::small(2), MessageData::compose(line, joined))
 }
 /// `Kernel.Exception.mkCtx env lctx opts msg`.
+#[lean_obj::lean_export("_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx")]
 pub fn kernel_exception_mk_ctx(
     env: KernelEnvironment,
     lctx: LocalContext,
@@ -775,6 +801,11 @@ static PP_FULL_NAMES: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 
 /// `MessageData.formatExpensively ctx msg` (private, Lean/Message.lean): the message formatted
 /// under the context's naming context and message context, at the default width.
+#[lean_obj::lean_export(
+    "_private.Lean.Message.0.Lean.MessageData.formatExpensively",
+    world,
+    boxed
+)]
 pub fn format_expensively(ctx: &PPContext, msg: MessageData) -> LString {
     use lean_types::lean::message::{MessageDataApi, MessageDataContextApi, NamingContextApi};
     let n_ctx = NamingContext::mk(ctx.curr_namespace().clone(), ctx.open_decls().clone());

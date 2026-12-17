@@ -8,8 +8,8 @@
 //! `push` made a chain of n `let`s quadratic). An environment is only read while the traversal
 //! is under it, so its window is never overwritten while in use. The empty environment is shared
 //! as `PersistentArray.empty` is, and the caches are keyed by addresses (their terms kept
-//! alive). Safe code over lean-types handles; its C entry is generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! alive). Safe code over lean-types handles; its C entry is generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;
@@ -328,6 +328,7 @@ impl State {
 
 /// `liftLets e`: the `let`/`have` declarations of the closed, maximally shared `e` moved
 /// toward the root; `e` itself when nothing is lifted.
+#[lean_obj::lean_export("Lean.Meta.Sym.liftLets", boxed)]
 pub fn lift_lets(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if e.loose_bvar_range() > 0 {
         return throw_error(
@@ -349,11 +350,19 @@ pub fn lift_lets(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 // `hashPtrEnv` and `isSameEnv` on the `PArray Expr`, closures of their exported lambdas.
 
 /// `instHashableEnvPtr._lam_0 k`: `hashPtrEnv k.env` (the address shifted right by 3).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr._lam_0",
+    boxed
+)]
 pub fn entry_inst_hashable_env_ptr_lam_0(k: &lean_obj::Obj) -> u64 {
     (k.addr() >> 3) as u64
 }
 
 /// `instBEqEnvPtr._lam_0 k₁ k₂`: `isSameEnv k₁.env k₂.env` (pointer equality).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr._lam_0",
+    boxed
+)]
 pub fn entry_inst_beq_env_ptr_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
     u8::from(a.ptr_eq(b))
 }
@@ -364,11 +373,19 @@ lean_obj::import! {
 }
 
 /// `instHashableEnvPtr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instHashableEnvPtr",
+    module = "Lean.Meta.Sym.LiftLet"
+)]
 pub fn inst_hashable_env_ptr() -> lean_obj::Obj {
     lean_obj::Value::into_obj(hashable_env_ptr_pap())
 }
 
 /// `instBEqEnvPtr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instBEqEnvPtr",
+    module = "Lean.Meta.Sym.LiftLet"
+)]
 pub fn inst_beq_env_ptr() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_env_ptr_pap())
 }

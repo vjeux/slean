@@ -583,14 +583,20 @@ pub const LIBM_NATIVES: &[&str] = &[
 /// named), and `name` is neither registered nor one of [`LIBM_NATIVES`] (nor asked about by the
 /// probe log, which names the object of a refused definition). A `dlsym` miss scans every loaded
 /// object and formats an error message, about 2,100 instructions: a no-image `import Lean` missed
-/// 3,800 constants' symbols so. Without `capi` (no lean-obj), always false.
+/// 3,800 constants' symbols so. Without slean-ir-capi's lookup (registered with the C entry
+/// points, [`set_own_symbols_lack`]), always false.
 fn surely_not_native(name: &str) -> bool {
-    #[cfg(feature = "capi")]
-    let own_lacks =
-        || lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none();
-    #[cfg(not(feature = "capi"))]
-    let own_lacks = || false;
+    let own_lacks = || OWN_SYMBOLS_LACK.get().is_some_and(|lacks| lacks(name));
     surely_not_native_given(name, own_lacks)
+}
+
+/// Whether the executable's own symbol table surely lacks a symbol: slean-ir-capi's, over
+/// lean-obj's `dynsym` (spec 004 FR36: slean-ir does not depend on lean-obj or the Lean crate).
+static OWN_SYMBOLS_LACK: std::sync::OnceLock<fn(&str) -> bool> = std::sync::OnceLock::new();
+
+/// Registers [`OWN_SYMBOLS_LACK`] (slean-ir-capi's `install`).
+pub fn set_own_symbols_lack(lacks: fn(&str) -> bool) {
+    let _ = OWN_SYMBOLS_LACK.set(lacks);
 }
 
 /// [`surely_not_native`], given whether the executable's symbol table surely lacks `name`.

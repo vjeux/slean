@@ -2,8 +2,8 @@
 //! Inc. or its affiliates, Apache 2.0): the debugging and test helpers that build a `Sym.simp`
 //! simproc or method set from declaration names.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::simp::theorems::{mk_theorem_from_decl, theorems_insert};
 use lean_obj::{LArray, Obj, Value};
@@ -51,17 +51,20 @@ pub fn mk_methods(m: &mut MetaM<'_>, decl_names: &LArray<Name>) -> Res<Methods> 
 }
 
 /// `mkSimprocFor declNames d`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkSimprocFor", boxed)]
 pub fn entry_mk_simproc_for(m: &mut MetaM<'_>, decl_names: &LArray<Name>, d: Obj) -> Res<Obj> {
     mk_simproc_for(m, decl_names, d)
 }
 
 /// `mkMethods declNames`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkMethods", boxed)]
 pub fn entry_mk_methods(m: &mut MetaM<'_>, decl_names: &LArray<Name>) -> Res<Methods> {
     mk_methods(m, decl_names)
 }
 
 /// `mkMethods._lam_0 e`: `return .rfl` (the default `pre`), as the `SimpM` action's result.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Sym.mkMethods._lam_0", world, boxed)]
 pub fn entry_mk_methods_lam_0(
     _e: &Obj,
     _y0: &Obj,
@@ -97,6 +100,7 @@ pub fn simp_goal_using(
 }
 
 /// `simpGoalUsing declNames mvarId`.
+#[lean_obj::lean_export("Lean.Meta.Sym.simpGoalUsing", boxed)]
 pub fn entry_simp_goal_using(
     m: &mut MetaM<'_>,
     decl_names: LArray<Name>,

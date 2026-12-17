@@ -14,7 +14,7 @@ use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 type Map = TreeMap<LString, Json>;
 
 /// `Parsec.Error`.
-pub(crate) enum E {
+pub enum E {
     Eof,
     Other(String),
 }
@@ -24,9 +24,9 @@ pub(crate) fn fail<T>(msg: &str) -> R<T> {
     Err(E::Other(msg.to_owned()))
 }
 
-pub(crate) struct P<'a> {
-    pub(crate) s: &'a str,
-    pub(crate) pos: usize,
+pub struct P<'a> {
+    pub s: &'a str,
+    pub pos: usize,
 }
 
 impl P<'_> {
@@ -146,7 +146,7 @@ impl P<'_> {
         })
     }
     /// `str` after the opening quote.
-    pub(crate) fn str(&mut self) -> R<String> {
+    pub fn str(&mut self) -> R<String> {
         let mut acc = String::new();
         loop {
             // The run of plain characters up to the next quote, backslash or control character,
@@ -305,8 +305,7 @@ impl P<'_> {
         self.pos += 1;
         let k = LString::new(&self.str()?);
         self.ws();
-        // v4.36 refuses a key given twice; up to v4.35 the later value replaces the earlier.
-        if slean_version::LEAN_MINOR >= 36 && kvs.contains(cmp, &k) {
+        if kvs.contains(cmp, &k) {
             let q = slean_init::core_data::init::data::repr::string_quote(k);
             return fail(&format!("duplicate object key {}", q.as_str()));
         }
@@ -507,6 +506,7 @@ pub(crate) fn error_message(pos: usize, e: E) -> String {
     };
     format!("offset {pos}: {msg}")
 }
+#[lean_obj::lean_export("Lean.Json.parse")]
 pub fn parse(s: LString) -> Except<LString, Json> {
     let mut p = P {
         s: s.as_str(),
@@ -638,28 +638,34 @@ fn run_at<T: Value>(it: It, p: impl FnOnce(&mut P<'_>) -> R<T>) -> PR<T> {
 }
 
 /// `Json.Parser.hexChar`.
+#[lean_obj::lean_export("Lean.Json.Parser.hexChar")]
 pub fn hex_char(it: It) -> PR<Boxed<u16>> {
     run_at(it, |p| p.hex_char().map(Boxed::new))
 }
 /// `Json.Parser.finishSurrogatePair low`.
+#[lean_obj::lean_export("Lean.Json.Parser.finishSurrogatePair", boxed)]
 pub fn finish_surrogate_pair(low: u16, it: It) -> PR<Boxed<u32>> {
     run_at(it, |p| {
         p.finish_surrogate_pair(low).map(|c| Boxed::new(c as u32))
     })
 }
 /// `Json.Parser.escapedChar`.
+#[lean_obj::lean_export("Lean.Json.Parser.escapedChar")]
 pub fn escaped_char(it: It) -> PR<Boxed<u32>> {
     run_at(it, |p| p.escaped_char().map(|c| Boxed::new(c as u32)))
 }
 /// `Json.Parser.strCore acc`: `acc` and the string's characters up to its closing quote.
+#[lean_obj::lean_export("Lean.Json.Parser.strCore")]
 pub fn str_core(acc: LString, it: It) -> PR<LString> {
     run_at(it, move |p| p.str().map(|s| acc.append(&s)))
 }
 /// `Json.Parser.str`.
+#[lean_obj::lean_export("Lean.Json.Parser.str")]
 pub fn str_(it: It) -> PR<LString> {
     run_at(it, |p| p.str().map(|s| LString::new(&s)))
 }
 /// `Json.Parser.natCore acc`.
+#[lean_obj::lean_export("Lean.Json.Parser.natCore")]
 pub fn nat_core(acc: Nat, it: It) -> PR<Nat> {
     run_at(it, move |p| {
         let (v, d) = p.digits();
@@ -667,6 +673,7 @@ pub fn nat_core(acc: Nat, it: It) -> PR<Nat> {
     })
 }
 /// `Json.Parser.natCoreNumDigits acc digits`.
+#[lean_obj::lean_export("Lean.Json.Parser.natCoreNumDigits")]
 pub fn nat_core_num_digits(acc: Nat, digits: Nat, it: It) -> PR<Prod<Nat, Nat>> {
     run_at(it, move |p| {
         let (v, d) = p.digits();
@@ -677,6 +684,7 @@ pub fn nat_core_num_digits(acc: Nat, digits: Nat, it: It) -> PR<Prod<Nat, Nat>> 
     })
 }
 /// `Json.Parser.lookahead p desc` (the decidability instance `inst` deciding `p`).
+#[lean_obj::lean_export("Lean.Json.Parser.lookahead", erased = [0], boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed)]
 pub fn lookahead(desc: &LString, inst: Obj, it: It) -> PR<PUnit> {
     run_at(it, move |p| {
         let c = p.peek()?;
@@ -690,6 +698,7 @@ pub fn lookahead(desc: &LString, inst: Obj, it: It) -> PR<PUnit> {
     })
 }
 /// `Json.Parser.natNonZero`.
+#[lean_obj::lean_export("Lean.Json.Parser.natNonZero")]
 pub fn nat_non_zero(it: It) -> PR<Nat> {
     run_at(it, |p| {
         p.lookahead(|c| ('1'..='9').contains(&c), "1-9")?;
@@ -697,6 +706,7 @@ pub fn nat_non_zero(it: It) -> PR<Nat> {
     })
 }
 /// `Json.Parser.natNumDigits`.
+#[lean_obj::lean_export("Lean.Json.Parser.natNumDigits")]
 pub fn nat_num_digits(it: It) -> PR<Prod<Nat, Nat>> {
     run_at(it, |p| {
         p.lookahead(|c| c.is_ascii_digit(), "digit")?;
@@ -705,6 +715,7 @@ pub fn nat_num_digits(it: It) -> PR<Prod<Nat, Nat>> {
     })
 }
 /// `Json.Parser.natMaybeZero`.
+#[lean_obj::lean_export("Lean.Json.Parser.natMaybeZero")]
 pub fn nat_maybe_zero(it: It) -> PR<Nat> {
     run_at(it, |p| {
         p.lookahead(|c| c.is_ascii_digit(), "0-9")?;
@@ -712,6 +723,7 @@ pub fn nat_maybe_zero(it: It) -> PR<Nat> {
     })
 }
 /// `Json.Parser.numSign`.
+#[lean_obj::lean_export("Lean.Json.Parser.numSign")]
 pub fn num_sign(it: It) -> PR<lean_obj::Int> {
     run_at(it, |p| {
         let c = p.peek()?;
@@ -724,22 +736,27 @@ pub fn num_sign(it: It) -> PR<lean_obj::Int> {
     })
 }
 /// `Json.Parser.nat`.
+#[lean_obj::lean_export("Lean.Json.Parser.nat")]
 pub fn nat(it: It) -> PR<Nat> {
     run_at(it, |p| p.nat())
 }
 /// `Json.Parser.numWithDecimals`.
+#[lean_obj::lean_export("Lean.Json.Parser.numWithDecimals")]
 pub fn num_with_decimals(it: It) -> PR<JsonNumber> {
     run_at(it, |p| p.num_with_decimals())
 }
 /// `Json.Parser.exponent value`.
+#[lean_obj::lean_export("Lean.Json.Parser.exponent")]
 pub fn exponent(value: JsonNumber, it: It) -> PR<JsonNumber> {
     run_at(it, move |p| p.exponent(value))
 }
 /// `Json.Parser.num`.
+#[lean_obj::lean_export("Lean.Json.Parser.num")]
 pub fn num(it: It) -> PR<JsonNumber> {
     run_at(it, |p| p.num())
 }
 /// `Json.Parser.arrayCore acc`.
+#[lean_obj::lean_export("Lean.Json.Parser.arrayCore")]
 pub fn array_core(acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
     run_at(it, move |p| {
         let elems = p.array_core()?;
@@ -747,6 +764,7 @@ pub fn array_core(acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
     })
 }
 /// `Json.Parser.objectCore kvs`.
+#[lean_obj::lean_export("Lean.Json.Parser.objectCore")]
 pub fn object_core(kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
     run_at(it, move |p| {
         let m = p.object_core_from(Map::from_obj(kvs.into_obj()))?;
@@ -754,10 +772,12 @@ pub fn object_core(kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
     })
 }
 /// `Json.Parser.anyCore`.
+#[lean_obj::lean_export("Lean.Json.Parser.anyCore")]
 pub fn any_core(it: It) -> PR<Json> {
     run_at(it, |p| p.any_core())
 }
 /// `Json.Parser.any`: whitespace, a value, then the end of the input.
+#[lean_obj::lean_export("Lean.Json.Parser.any")]
 pub fn any(it: It) -> PR<Json> {
     run_at(it, |p| {
         p.ws();
@@ -770,93 +790,20 @@ pub fn any(it: It) -> PR<Json> {
     })
 }
 
-/// `Json.Parser.maxDepth` (v4.37): the deepest nesting of arrays and objects `Json.parse` accepts.
 const MAX_DEPTH: usize = 10000;
-/// The nesting a top-level value may have: v4.37's `maxDepth`, none before.
-const TOP_DEPTH: usize = if slean_version::LEAN_MINOR >= 37 {
-    MAX_DEPTH
-} else {
-    usize::MAX
-};
-
-#[cfg(test)]
-mod str_tests {
-    use super::{E, P, Reader};
-
-    /// spec 031 FR85 step 2.1: a [`Reader`]'s steps are the parser's: strings borrowed without
-    /// escapes and decoded with them, booleans, any value, whitespace between, and a failed step
-    /// (a control character in a string, another byte than the one expected).
-    #[test]
-    fn a_reader_reads_as_the_parser() {
-        let mut r = Reader::new(" { \"a\" : \"x\\ny\", \"b\": [1, true] , \"c\":false } ");
-        assert_eq!(r.eat(b'{'), Some(()));
-        assert!(matches!(r.string(), Some(std::borrow::Cow::Borrowed("a"))));
-        assert_eq!(r.eat(b':'), Some(()));
-        assert_eq!(r.string().as_deref(), Some("x\ny"));
-        assert_eq!(r.eat(b','), Some(()));
-        assert_eq!(r.string().as_deref(), Some("b"));
-        assert_eq!(r.eat(b':'), Some(()));
-        assert!(r.value().is_some());
-        assert_eq!(r.peek(), Some(b','));
-        assert_eq!(r.eat(b','), Some(()));
-        assert_eq!(r.string().as_deref(), Some("c"));
-        assert_eq!(r.eat(b':'), Some(()));
-        assert_eq!(r.boolean(), Some(false));
-        assert_eq!(r.eat(b']'), None);
-        assert_eq!(r.eat(b'}'), Some(()));
-        assert!(r.at_end());
-        assert_eq!(Reader::new("\"a\u{1}\"").string(), None);
-        assert!(Reader::new("nul").value().is_none());
-    }
-
-    fn str_of(s: &str) -> (Result<String, String>, usize) {
-        let mut p = P { s, pos: 0 };
-        let r = p.str().map_err(|e| match e {
-            E::Eof => "eof".to_string(),
-            E::Other(m) => m,
-        });
-        (r, p.pos)
-    }
-
-    /// spec 031 FR85 step 2.1: `Json.Parser.str` takes runs of plain characters at once and
-    /// reads exactly as one character at a time: escapes, non-ASCII characters, the closing
-    /// quote's position, and its errors (a control character, the end of the input).
-    #[test]
-    fn json_strings_parse_as_leans() {
-        assert_eq!(str_of("abc\" rest"), (Ok("abc".into()), 4));
-        assert_eq!(str_of("\""), (Ok(String::new()), 1));
-        assert_eq!(
-            str_of(r#"a\"b\\c\/d\n\t\r\b\f\u0041\u00e9""#),
-            (Ok("a\"b\\c/d\n\t\r\u{8}\u{c}A\u{e9}".into()), 33)
-        );
-        assert_eq!(str_of("é😀x\"").0, Ok("é😀x".into()));
-        assert_eq!(str_of("😀\"").1, "😀\"".len());
-        assert_eq!(str_of(r#"\ud83d\ude00""#).0, Ok("😀".into()));
-        assert_eq!(str_of(r#"\ud83dx""#).0, Ok("\u{fffd}x".into()));
-        assert_eq!(str_of("abc").0, Err("eof".into()));
-        assert_eq!(
-            str_of("a\u{1}b\"").0,
-            Err("unexpected character in string".into())
-        );
-        assert_eq!(
-            str_of("a\nb\"").0,
-            Err("unexpected character in string".into())
-        );
-        assert_eq!(str_of(r#"\q""#).0, Err("illegal \\u escape".into()));
-    }
-}
+const TOP_DEPTH: usize = usize::MAX;
 
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_1 "Lean.Json.Parser.escapedChar._boxed_const_1" = { let x_1 = 65533u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_2 "Lean.Json.Parser.escapedChar._boxed_const_2" = { let x_1 = 9u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_3 "Lean.Json.Parser.escapedChar._boxed_const_3" = { let x_1 = 13u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_4 "Lean.Json.Parser.escapedChar._boxed_const_4" = { let x_1 = 10u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_5 "Lean.Json.Parser.escapedChar._boxed_const_5" = { let x_1 = 12u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_6 "Lean.Json.Parser.escapedChar._boxed_const_6" = { let x_1 = 8u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_7 "Lean.Json.Parser.escapedChar._boxed_const_7" = { let x_1 = 47u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_8 "Lean.Json.Parser.escapedChar._boxed_const_8" = { let x_1 = 34u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { pub c_l_lean_json_parser_escapedchar_boxed_const_9 "Lean.Json.Parser.escapedChar._boxed_const_9" = { let x_1 = 92u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_1", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_1 "Lean.Json.Parser.escapedChar._boxed_const_1" = { let x_1 = 65533u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_2", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_2 "Lean.Json.Parser.escapedChar._boxed_const_2" = { let x_1 = 9u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_3", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_3 "Lean.Json.Parser.escapedChar._boxed_const_3" = { let x_1 = 13u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_4", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_4 "Lean.Json.Parser.escapedChar._boxed_const_4" = { let x_1 = 10u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_5", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_5 "Lean.Json.Parser.escapedChar._boxed_const_5" = { let x_1 = 12u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_6", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_6 "Lean.Json.Parser.escapedChar._boxed_const_6" = { let x_1 = 8u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_7", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_7 "Lean.Json.Parser.escapedChar._boxed_const_7" = { let x_1 = 47u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_8", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_8 "Lean.Json.Parser.escapedChar._boxed_const_8" = { let x_1 = 34u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.Parser.escapedChar._boxed_const_9", module = "Lean.Data.Json.Parser")] pub c_l_lean_json_parser_escapedchar_boxed_const_9 "Lean.Json.Parser.escapedChar._boxed_const_9" = { let x_1 = 92u32; boxed(x_1 as usize) } }
 }

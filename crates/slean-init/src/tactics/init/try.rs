@@ -13,7 +13,7 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_PARSER_TACTIC_OPTCONFIG: lean_obj::Obj = "l_Lean_Parser_Tactic_optConfig";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerTryTactic")] pub c_l_lean_parser_command_registertrytactic "Lean.Parser.Command.registerTryTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.registerTryTactic", module = "Init.Try")] pub c_l_lean_parser_command_registertrytactic "Lean.Parser.Command.registerTryTactic" = {
         let v1844_x_1 = c_l_lean_parser_tactic_trytracewith_closed_7();
         let v1840_x_1 = s(")");
         let v1841_x_1 = ctor(5, [v1840_x_1.clone()], 0).finish();
@@ -59,7 +59,7 @@ pub mod lean_consts {
         ctor(3, [v1846_x_3.clone(), v1846_x_2.clone(), v1846_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_registertrytactic_closed_4 "Lean.Parser.Command.registerTryTactic._closed_4" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.attemptAll")] pub c_l_lean_parser_tactic_attemptall "Lean.Parser.Tactic.attemptAll" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.attemptAll", module = "Init.Try")] pub c_l_lean_parser_tactic_attemptall "Lean.Parser.Tactic.attemptAll" = {
         let v2067_x_1 = c_l_lean_parser_tactic_attemptall_closed_26();
         let v2069_x_1 = 0u8;
         let v2069_x_2 = s("attempt_all ");
@@ -103,7 +103,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v2071_x_1.clone());
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.attemptAllPar")] pub c_l_lean_parser_tactic_attemptallpar "Lean.Parser.Tactic.attemptAllPar" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.attemptAllPar", module = "Init.Try")] pub c_l_lean_parser_tactic_attemptallpar "Lean.Parser.Tactic.attemptAllPar" = {
         let v2080_x_1 = c_l_lean_parser_tactic_attemptall_closed_26();
         let v2079_x_1 = 0u8;
         let v2079_x_2 = s("attempt_all_par ");
@@ -118,7 +118,7 @@ pub mod lean_consts {
         let v2081_x_3 = f_l_lean_name_mkstr4(v2077_x_4.clone(), v2077_x_3.clone(), v2077_x_2.clone(), v2077_x_1.clone());
         ctor(3, [v2081_x_3.clone(), v2081_x_2.clone(), v2081_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.firstPar")] pub c_l_lean_parser_tactic_firstpar "Lean.Parser.Tactic.firstPar" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.firstPar", module = "Init.Try")] pub c_l_lean_parser_tactic_firstpar "Lean.Parser.Tactic.firstPar" = {
         let v2847_x_1 = c_l_lean_parser_tactic_attemptall_closed_26();
         let v2846_x_1 = 0u8;
         let v2846_x_2 = s("first_par ");
@@ -133,7 +133,7 @@ pub mod lean_consts {
         let v2848_x_3 = f_l_lean_name_mkstr4(v2844_x_4.clone(), v2844_x_3.clone(), v2844_x_2.clone(), v2844_x_1.clone());
         ctor(3, [v2848_x_3.clone(), v2848_x_2.clone(), v2848_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryResult")] pub c_l_lean_parser_tactic_tryresult "Lean.Parser.Tactic.tryResult" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryResult", module = "Init.Try")] pub c_l_lean_parser_tactic_tryresult "Lean.Parser.Tactic.tryResult" = {
         let v4928_x_1 = nat(0);
         let v4927_x_1 = s("tactic");
         let v4928_x_2 = f_l_lean_name_mkstr1(v4927_x_1.clone());
@@ -154,7 +154,7 @@ pub mod lean_consts {
         let v4921_x_3 = f_l_lean_name_mkstr4(v4919_x_4.clone(), v4919_x_3.clone(), v4919_x_2.clone(), v4919_x_1.clone());
         ctor(3, [v4921_x_3.clone(), v4921_x_2.clone(), v4921_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryTrace")] pub c_l_lean_parser_tactic_trytrace "Lean.Parser.Tactic.tryTrace" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryTrace", module = "Init.Try")] pub c_l_lean_parser_tactic_trytrace "Lean.Parser.Tactic.tryTrace" = {
         let v4930_x_1 = c_l_lean_parser_tactic_trytrace_closed_9();
         let v4930_x_2 = nat(1022);
         let v4932_x_1 = s("tryTrace");
@@ -176,7 +176,7 @@ pub mod lean_consts {
         let x_3 = c_l_lean_parser_tactic_trytrace_closed_6();
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryTraceWith")] pub c_l_lean_parser_tactic_trytracewith "Lean.Parser.Tactic.tryTraceWith" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.tryTraceWith", module = "Init.Try")] pub c_l_lean_parser_tactic_trytracewith "Lean.Parser.Tactic.tryTraceWith" = {
         let v4943_x_1 = c_l_lean_parser_tactic_trytracewith_closed_7();
         let v4939_x_1 = s(" => ");
         let v4940_x_1 = ctor(5, [v4939_x_1.clone()], 0).finish();
@@ -198,7 +198,7 @@ pub mod lean_consts {
         let x_1 = f_l_lean_name_mkstr1(v4942_x_1.clone());
         ctor(0, [x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("tactic∎")] pub c_l_tactic_u220e "«tactic∎»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("tactic∎", module = "Init.Try")] pub c_l_tactic_u220e "«tactic∎»" = {
         let v8074_x_1 = 0u8;
         let v8074_x_2 = c_l_tactic_u220e_closed_2();
         let v8075_x_1 = ctor(6, [v8074_x_2.clone()], 1).u8(0, v8074_x_1).finish();
@@ -208,7 +208,7 @@ pub mod lean_consts {
         ctor(3, [v8075_x_3.clone(), v8075_x_2.clone(), v8075_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_tactic_u220e_closed_2 "«tactic∎»._closed_2" = { s("∎") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term∎")] pub c_l_term_u220e "«term∎»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("term∎", module = "Init.Try")] pub c_l_term_u220e "«term∎»" = {
         let v8122_x_1 = c_l_tactic_u220e_closed_2();
         let v8123_x_1 = ctor(5, [v8122_x_1.clone()], 0).finish();
         let v8123_x_2 = nat(1024);

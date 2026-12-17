@@ -1348,6 +1348,23 @@ pub fn refresh(dir: &Path, policy: Policy) -> Result<Option<BuildStats>, String>
     r.map(Some)
 }
 
+/// spec 038 FR7: whether a region file under `dir` was modified at `since` or later: a build that
+/// started then wrote some of the directory's region files, so the directory's archive is that
+/// build's to bring up to date. A directory the build did not write (a dependency built before, or
+/// Mathlib's downloaded `.olean` files, copied with their times) answers no, after one look at
+/// each file's time.
+pub fn written_since(dir: &Path, since: std::time::SystemTime) -> bool {
+    let mut files = Vec::new();
+    if walk(dir, &mut files).is_err() {
+        return false;
+    }
+    files.iter().any(|f| {
+        std::fs::metadata(f)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t >= since)
+    })
+}
+
 /// Whether `<dir>/.slean-regions` holds every region file under `dir` with its current identity.
 /// Entries of deleted files do not matter: nothing looks them up.
 pub fn is_current(dir: &Path) -> bool {
@@ -1445,6 +1462,41 @@ pub fn win_process_exited(pid: u32) -> bool {
 #[cfg(test)]
 mod refresh_tests {
     use super::*;
+
+    /// spec 038 FR7: a directory is written since a time when one of its region files was modified
+    /// at that time or later; files that are not regions, and region files from before, do not count.
+    #[test]
+    fn a_directory_is_written_since_a_time_by_its_region_files() {
+        let dir =
+            std::env::temp_dir().join(format!("slean-archive-written-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("M")).unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1 << 30);
+        let file = |name: &str| {
+            let p = dir.join(name);
+            std::fs::write(&p, b"olean").unwrap();
+            p
+        };
+        let set = |p: &Path, t: std::time::SystemTime| {
+            std::fs::File::options()
+                .write(true)
+                .open(p)
+                .unwrap()
+                .set_modified(t)
+                .unwrap()
+        };
+        set(&file("M/A.olean"), old);
+        set(&file("M/A.ilean"), old);
+        let since = old + std::time::Duration::from_secs(60);
+        assert!(!written_since(&dir, since));
+        // A newer file that is not a region (Lake's trace, the module's .ilean) does not count.
+        file("M/A.trace");
+        assert!(!written_since(&dir, since));
+        // A region file modified at the time or after it does.
+        set(&file("M/B.olean.server"), since);
+        assert!(written_since(&dir, since));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn empty_directory() {

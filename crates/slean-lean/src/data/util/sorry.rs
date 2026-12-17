@@ -31,14 +31,17 @@ fn is_sorry_with(e: &Expr, c: &'static lean_obj::LeanLazy<Name>) -> bool {
 }
 
 /// `Expr.isSorry e`.
+#[lean_obj::lean_export("Lean.Expr.isSorry", boxed)]
 pub fn is_sorry(e: &Expr) -> bool {
     is_sorry_app(e)
 }
 /// `Expr.isSyntheticSorry e`.
+#[lean_obj::lean_export("Lean.Expr.isSyntheticSorry", boxed)]
 pub fn is_synthetic_sorry(e: &Expr) -> bool {
     is_sorry_with(e, &closed::BOOL_TRUE)
 }
 /// `Expr.isNonSyntheticSorry e`.
+#[lean_obj::lean_export("Lean.Expr.isNonSyntheticSorry", boxed)]
 pub fn is_non_synthetic_sorry(e: &Expr) -> bool {
     is_sorry_with(e, &closed::BOOL_FALSE)
 }
@@ -142,6 +145,7 @@ fn is_const_of(e: &Expr, c: &Name) -> bool {
 }
 /// `Expr.hasSorry e`: answered by `e`'s summary when one was computed (spec 023 FR9: `addDecl`'s
 /// check of a definition whose value the pre-definition pipeline summarized), else by a traversal.
+#[lean_obj::lean_export("Lean.Expr.hasSorry", boxed)]
 pub fn has_sorry(e: &Expr) -> bool {
     let c = closed::SORRY_AX.get();
     if let Some(s) = crate::data::util::fold_consts::summary_if_known(e) {
@@ -150,10 +154,12 @@ pub fn has_sorry(e: &Expr) -> bool {
     any_subterm(e, &|x| is_const_of(x, c))
 }
 /// `Expr.hasSyntheticSorry e`.
+#[lean_obj::lean_export("Lean.Expr.hasSyntheticSorry", boxed)]
 pub fn has_synthetic_sorry(e: &Expr) -> bool {
     any_sorry_with(e, &closed::BOOL_TRUE)
 }
 /// `Expr.hasNonSyntheticSorry e`.
+#[lean_obj::lean_export("Lean.Expr.hasNonSyntheticSorry", boxed)]
 pub fn has_non_synthetic_sorry(e: &Expr) -> bool {
     any_sorry_with(e, &closed::BOOL_FALSE)
 }
@@ -199,12 +205,14 @@ pub(crate) fn declaration_exprs(d: &lean_types::lean::declaration::Declaration) 
 
 /// `Declaration.hasSorry d` (src/Lean/Util/Sorry.lean): `d.foldExprM (fun r e => r ||
 /// e.hasSorry) false`, stopping at the first expression with a `sorry` (`||` short-circuits).
+#[lean_obj::lean_export("Lean.Declaration.hasSorry", boxed)]
 pub fn declaration_has_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
     declaration_exprs(d).iter().any(has_sorry)
 }
 
 /// `Declaration.foldExprM d f a` (src/Lean/Declaration.lean): `f` over the declaration's types and
 /// values in `declaration_exprs`' order.
+#[lean_obj::lean_export("Lean.Declaration.foldExprM", erased = [0, 1], red_arg(x2, x3, x4, x5))]
 pub fn declaration_fold_expr_m(
     inst: lean_types::init::prelude::Monad<lean_obj::Obj>,
     d: lean_types::lean::declaration::Declaration,
@@ -225,12 +233,14 @@ pub fn declaration_fold_expr_m(
 }
 
 /// `Declaration.hasSyntheticSorry d`: `d.foldExprM (fun r e => r || e.hasSyntheticSorry) false`.
+#[lean_obj::lean_export("Lean.Declaration.hasSyntheticSorry", boxed)]
 pub fn declaration_has_synthetic_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
     declaration_exprs(d).iter().any(has_synthetic_sorry)
 }
 
 /// `Declaration.hasNonSyntheticSorry d`: `d.foldExprM (fun r e => r || e.hasNonSyntheticSorry)
 /// false`.
+#[lean_obj::lean_export("Lean.Declaration.hasNonSyntheticSorry", boxed)]
 pub fn declaration_has_non_synthetic_sorry(d: &lean_types::lean::declaration::Declaration) -> bool {
     declaration_exprs(d).iter().any(has_non_synthetic_sorry)
 }

@@ -70,6 +70,9 @@ enum ReprVia {
     /// `char`: a `Char` stored as its `u32`, shown as `Char.quote` does
     /// (`lean_types::derive::repr_char`).
     Char,
+    /// `via = W`: the field (a one-field structure stored as its scalar, `Lake.Hash`) shown as
+    /// `W(field)`, whose `Repr` is the structure's.
+    Wrap(Type),
 }
 enum Shape {
     Structure {
@@ -307,6 +310,9 @@ impl Parse for Item {
                     if input.peek(Ident) && input.fork().parse::<Ident>()? == "char" {
                         key(input, "char")?;
                         Some(ReprVia::Char)
+                    } else if input.peek(Ident) && input.fork().parse::<Ident>()? == "via" {
+                        key(input, "via")?;
+                        Some(ReprVia::Wrap(input.parse()?))
                     } else if input.peek(Ident) && input.fork().parse::<Ident>()? == "inst" {
                         key(input, "inst")?;
                         Some(ReprVia::Inst(input.parse::<LitStr>()?.value()))
@@ -769,6 +775,7 @@ fn repr(info: &Info) -> Tokens {
                                 quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(self.#g()), 0))
                             }
                             Some(ReprVia::Char) => quote!(#rt::repr_char(self.#g())),
+                            Some(ReprVia::Wrap(w)) => quote!(#rt::repr_prec::<R, _>(&#w(self.#g()), 0)),
                         };
                         quote!(#rt::group(#rt::nest(#indent, #v)))
                     }
@@ -797,6 +804,9 @@ fn repr(info: &Info) -> Tokens {
                         Some((id, Some(ReprVia::Inst(d)))) => {
                             let d = lit(d);
                             quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(#id), #rt::MAX_PREC))
+                        }
+                        Some((id, Some(ReprVia::Wrap(w)))) => {
+                            quote!(#rt::repr_prec::<R, _>(&#w(#id.clone()), #rt::MAX_PREC))
                         }
                         Some((_, Some(ReprVia::Cast(_)))) => quote!(#rt::text("_")),
                         None => quote!(#rt::text("_")),
@@ -1543,4 +1553,11 @@ mod rpc_encodable;
 #[proc_macro_derive(RpcEncodable, attributes(lean))]
 pub fn derive_rpc_encodable(input: TokenStream) -> TokenStream {
     run(input, rpc_encodable::rpc_encodable)
+}
+
+mod to_expr;
+/// `deriving ToExpr` (Lean/Elab/Deriving/ToExpr.lean).
+#[proc_macro_derive(ToExpr, attributes(lean))]
+pub fn derive_to_expr(input: TokenStream) -> TokenStream {
+    run(input, to_expr::to_expr)
 }

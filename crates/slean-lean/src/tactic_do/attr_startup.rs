@@ -20,6 +20,12 @@ fn shared_string(s: &str) -> LString {
 
 /// `builtin_initialize registerTraceClass `Elab.Tactic.Do.specAttr` (Attr.lean:25), `ref :=
 /// decl_name%` (the `initFn`'s own name).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_trace_spec_attr() -> Result<Obj, IoError> {
     let r = crate::core::rt::names::hygienic_private_name(
         MODULE,
@@ -37,6 +43,11 @@ pub fn init_fn_trace_spec_attr() -> Result<Obj, IoError> {
 /// `builtin_initialize mvcgenSimpExt : Meta.SimpExtension ← Meta.registerSimpAttr `mvcgen_simp
 /// "simp theorems internally used by `mvcgen`"` (Attr.lean:31), `ref := decl_name%` (the
 /// extension's constant).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.3373485604._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_mvcgen_simp_ext() -> Result<Obj, IoError> {
     crate::simp::attr::exports::register_simp_attr(
         shared_name(&["mvcgen_simp"]),
@@ -47,6 +58,11 @@ pub fn init_fn_mvcgen_simp_ext() -> Result<Obj, IoError> {
 
 /// `builtin_initialize specAttr : SpecExtension ← registerSimpleScopedEnvExtension mkSpecExt`
 /// of `Lean.Elab.Tactic.Do.SpecAttr` (Attr.lean:231; `mkSpecExt` is the `specMap` descriptor).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486625._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_do_spec_ext() -> Result<Obj, IoError> {
     use lean_types::lean::elab::tactic::r#do::attr::{
         DoSpecAttrSpecTheorem, DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi as _,
@@ -82,6 +98,11 @@ fn empty_set() -> Obj {
 
 /// `builtin_initialize specAttr : SpecExtension ← registerSimpleScopedEnvExtension mkSpecExt`
 /// of `Lean.Elab.Tactic.VCGen.SpecAttr` (Attr.lean:675; the `internalSpecMap` descriptor).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486626._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
     use lean_types::lean::elab::tactic::r#do::attr::{
         VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheorems, VCGenSpecAttrSpecTheoremsApi as _,
@@ -111,6 +132,11 @@ pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
 /// (Attr.lean:727), the defaults spelled out: `validate := fun _ => pure ()` (its `_lam_0`),
 /// `ref := decl_name%`, `applicationTime := .afterTypeChecking`, `asyncMode := .mainOnly`,
 /// `logWrites := false`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_spec_invariant_attr() -> Result<Obj, IoError> {
     use lean_types::lean::environment::AsyncModeApi as _;
     crate::core::rt::compat::register_tag_attribute(
@@ -133,6 +159,11 @@ pub fn init_fn_spec_invariant_attr() -> Result<Obj, IoError> {
 }
 
 /// `specInvariantAttr`'s `validate` (`fun _ => pure ()`, its `initFn._lam_0`, at `AttrM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._lam_0._@.Lean.Elab.Tactic.Do.Attr.545748732._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn init_fn_spec_invariant_validate(
     _m: &mut lean_types::monad::CoreM<'_>,
     _decl_name: &Obj,
@@ -157,6 +188,11 @@ mod imports {
 /// equality spec (the `mvcgen_simp` attribute's `add` on `` `(attr| mvcgen_simp) `` with the
 /// priority, then VCGen's simp specs), the last failure traced and reported.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_1",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn spec_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _leaf: Obj,
@@ -305,6 +341,11 @@ pub fn spec_attr_add(
 }
 
 /// `mkSpecAttr`'s `erase` (`_lam_2`; the attribute's name captured): the default.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn spec_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,
@@ -316,6 +357,12 @@ pub fn spec_attr_erase(
 /// `builtin_initialize registerBuiltinAttribute mkSpecAttr` (after compilation, ref
 /// `Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr`): its `initFn`, the implementation's closures paps
 /// of the exported lambdas with the compiled closed term's values (spec 002 FR26).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.3903886647._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
     let lean = Shared::new(LString::new("Lean")).into_inner().into_obj();
     let elab = Shared::new(LString::new("Elab")).into_inner().into_obj();
@@ -341,6 +388,11 @@ pub fn init_fn_spec_attr() -> Result<Obj, IoError> {
 /// `mkSpecAttr.add`'s last resort (`_lam_0`, the `MetaM` action the compiled `add` captures and
 /// the generated `mkSpecAttr` constant references): `throwError "Invalid 'spec': target was
 /// neither a Hoare triple specification nor a 'simp' lemma"`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._lam_0",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn spec_attr_invalid(
     m: &mut lean_types::monad::MetaM<'_>,
     _unit: Obj,
@@ -361,12 +413,22 @@ fn empty_phash_map() -> Obj {
 
 /// `PersistentHashMap.empty` specialized at `Do.SpecAttr.instInhabitedSpecTheorems.default`
 /// (`spec_0._redArg`).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg",
+    world,
+    boxed
+)]
 pub fn spec_theorems_erased_empty() -> Obj {
     empty_phash_map()
 }
 
 /// `PersistentHashMap.empty` specialized at `VCGen.SpecAttr.instInhabitedSpecTheorems.default`
 /// (`spec_0._redArg`).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg",
+    world,
+    boxed
+)]
 pub fn vcgen_spec_theorems_erased_empty() -> Obj {
     empty_phash_map()
 }

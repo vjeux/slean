@@ -8,8 +8,7 @@
 //! for the warning). Here each is written once over the Rust trait [`SetOptionM`] (static
 //! dispatch, as [`crate::elab::info_tree::main`]'s `InfoTreeM`, spec 023 DEC-1), which the callers'
 //! monad handles implement. The `register_builtin_option linter.deprecated.options` initializer
-//! stays Lean's. Safe code over lean-types handles; calls into compiled Lean go through
-//! lean-calls.
+//! stays Lean's. Safe code over lean-types handles.
 
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_format};
 use crate::elab::info_tree::main::{InfoTreeM, add_completion_info, push_info_leaf};
@@ -73,6 +72,7 @@ fn ctor_type_q(v: &DataValue) -> Option<Expr> {
 
 /// `ctorType? v`: the entry for compiled callers (`validateOptionValue`'s call-site
 /// specializations in other modules).
+#[lean_obj::lean_export("_private.Lean.Elab.SetOption.0.Lean.Elab.ctorType?", boxed)]
 pub fn entry_ctor_type_q(v: &DataValue) -> lean_types::Option<Expr> {
     use lean_types::OptionApi as _;
     lean_types::Option::from_option(ctor_type_q(v))

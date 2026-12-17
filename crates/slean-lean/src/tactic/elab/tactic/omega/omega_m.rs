@@ -301,7 +301,7 @@ pub fn cfg(m: &mut OmegaM<'_>) -> OmegaConfig {
 }
 
 /// `Expr`'s `BEq` and `Hashable` instances, as closures: `Expr.eqv` and `Expr.hash`.
-fn expr_beq() -> BEq<Expr> {
+fn expr_beq() -> BEq<Obj> {
     BEq::from_obj(
         Closure::from_fn(2, |mut args| {
             let b = Expr::from_obj(args.pop().unwrap());
@@ -312,7 +312,7 @@ fn expr_beq() -> BEq<Expr> {
     )
 }
 
-fn expr_hashable() -> Hashable<Expr> {
+fn expr_hashable() -> Hashable<Obj> {
     Hashable::from_obj(
         Closure::from_fn(1, |mut args| {
             use lean_types::BoxedApi;
@@ -326,8 +326,13 @@ fn expr_hashable() -> Hashable<Expr> {
 /// The recorded atoms, by index.
 fn atoms_vec(state: &State) -> Vec<Expr> {
     let map: HashMap<Expr, Nat> = state.atoms().clone();
-    let entries =
-        lean_calls::lean_std::data::hash_map::basic::to_array(&expr_beq(), &expr_hashable(), map);
+    let entries: LArray<lean_types::Prod<Expr, Nat>> = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_to_array(
+            &expr_beq(),
+            &expr_hashable(),
+            ::lean_obj::retype(map),
+        ),
+    );
     let mut out: Vec<Option<Expr>> = vec![None; entries.len()];
     for p in entries.iter() {
         let i = calls::nat_to_usize(p.snd());
@@ -633,11 +638,13 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
 pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>)> {
     let c = m.inner_mut().get_state();
     let e = crate::meta::canonicalizer::exports::canon(canon_m(m), e)?;
-    let found = lean_calls::lean_std::data::hash_map::basic::get_q(
-        expr_beq(),
-        expr_hashable(),
-        c.atoms(),
-        e.clone(),
+    let found: lean_types::Option<Nat> = ::lean_obj::retype(
+        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_q(
+            expr_beq(),
+            expr_hashable(),
+            ::lean_obj::retype_ref(c.atoms()),
+            e.clone().into_obj(),
+        ),
     );
     if let Some(i) = found.get() {
         return Ok((i.clone(), None));
@@ -676,12 +683,14 @@ pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>
             ::lean_obj::retype_ref(&atoms),
         );
         index = size.clone();
-        let atoms = lean_calls::lean_std::data::hash_map::basic::insert(
-            expr_beq(),
-            expr_hashable(),
-            atoms,
-            e.clone(),
-            size,
+        let atoms = ::lean_obj::retype(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_insert(
+                expr_beq(),
+                expr_hashable(),
+                ::lean_obj::retype(atoms),
+                e.clone().into_obj(),
+                size.into_obj(),
+            ),
         );
         lean_types::lean::elab::tactic::omega::omega_m::State::mk(atoms)
     });
@@ -702,10 +711,12 @@ pub fn run<R>(
         .default()
         .clone();
     let empty = || {
-        lean_calls::lean_std::data::hash_map::basic::empty_with_capacity(
-            &expr_beq(),
-            &expr_hashable(),
-            &Nat::small(8),
+        ::lean_obj::retype::<_, HashMap<Expr, Nat>>(
+            slean_init::core_data::lean_std::data::hash_map::basic::hash_map_empty_with_capacity(
+                &expr_beq(),
+                &expr_hashable(),
+                &Nat::small(8),
+            ),
         )
     };
     let ctx = Context::mk(cfg);
@@ -730,6 +741,7 @@ pub fn run<R>(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.OmegaM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn run(m: &mut MetaM<'_>, x: lean_obj::Obj, cfg: OmegaConfig) -> MetaResult<lean_obj::Obj> {
         use lean_obj::Value;
         crate::tactic::init_ports();
@@ -740,56 +752,67 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.natCast?")]
     pub fn nat_cast_q(n: Expr) -> lean_types::Option<Nat> {
         crate::tactic::init_ports();
         lean_types::Option::from_option(super::nat_cast_q(&n))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.intCast?")]
     pub fn int_cast_q(n: Expr) -> lean_types::Option<Int> {
         crate::tactic::init_ports();
         lean_types::Option::from_option(super::int_cast_q(&n))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.groundNat?")]
     pub fn ground_nat_q(e: Expr) -> lean_types::Option<Nat> {
         crate::tactic::init_ports();
         lean_types::Option::from_option(super::ground_nat_q(&e))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.groundInt?")]
     pub fn ground_int_q(e: Expr) -> lean_types::Option<Int> {
         crate::tactic::init_ports();
         lean_types::Option::from_option(super::ground_int_q(&e))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.mkEqReflWithExpectedType", boxed)]
     pub fn mk_eq_refl_with_expected_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::mk_eq_refl_with_expected_type(m, a, b)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.cfg", boxed, red_arg(x2 borrowed, void), red_arg_boxed)]
     pub fn cfg(m: &mut OmegaM<'_>) -> MetaResult<OmegaConfig> {
         crate::tactic::init_ports();
         Ok(super::cfg(m))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.atoms", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn atoms(m: &mut OmegaM<'_>) -> MetaResult<LArray<Expr>> {
         crate::tactic::init_ports();
         Ok(LArray::from_vec(super::atoms(m)))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.atomsList", boxed, red_arg(x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn atoms_list(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::atoms_list(m)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.atomsCoeffs", boxed, red_arg(x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn atoms_coeffs(m: &mut OmegaM<'_>) -> MetaResult<Expr> {
         crate::tactic::init_ports();
         super::atoms_coeffs(m)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.analyzeAtom", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn analyze_atom(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<List<Expr>> {
         crate::tactic::init_ports();
         Ok(List::from_vec(super::analyze_atom(m, &e)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.lookup", boxed)]
     pub fn lookup(
         m: &mut OmegaM<'_>,
         e: Expr,

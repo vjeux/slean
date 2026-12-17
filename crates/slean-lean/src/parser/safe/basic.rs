@@ -1387,10 +1387,6 @@ pub fn str_lit_fn_aux(
             if has_error(&s) {
                 return s;
             }
-            // v4.35 and earlier: the recursion after an escape drops the flag (to its default, true)
-            if slean_version::LEAN_MINOR < 36 {
-                include_whitespace = true;
-            }
         }
     }
 }

@@ -43,11 +43,11 @@ pub struct ElementView {
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
 #[lean(
     no_inst(BEq),
-    extra(BEq = 1),
+    extra(BEq = [bool]),
     no_inst(Repr),
-    extra(Repr = 1),
+    extra(Repr = [bool]),
     no_inst(Inhabited),
-    extra(Inhabited = 1)
+    extra(Inhabited = [bool])
 )]
 #[lean(default = <InterpView as InterpViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()))]
 pub struct InterpView {
@@ -78,6 +78,7 @@ pub struct TextCommentsView {
 #[lean_obj::lean_struct("Lean.Html.Syntax.ValAttrView")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
 #[lean(default = <ValAttrView as ValAttrViewApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+#[lean(no_red(Repr))]
 pub struct ValAttrView {
     name: crate::init::prelude::TSyntax,
     eq: crate::init::prelude::Syntax,

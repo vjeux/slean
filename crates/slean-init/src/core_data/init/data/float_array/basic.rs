@@ -51,8 +51,8 @@ pub mod lean_consts {
         pap fn p_l_floatarray_instgetelemusizefloatltnattonatsize_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_FloatArray_instGetElemUSizeFloatLtNatToNatSize___lam__0___boxed" / 3;
         pap fn p_l_insttostringfloatarray_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringFloatArray___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.empty")] pub c_l_floatarray_empty "FloatArray.empty" = { let v284_x_1 = nat(0); f_lean_mk_empty_float_array(&v284_x_1) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.get._auto_1")] pub c_l_floatarray_get_auto_1 "FloatArray.get._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.empty", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_empty "FloatArray.empty" = { let v284_x_1 = nat(0); f_lean_mk_empty_float_array(&v284_x_1) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.get._auto_1", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_get_auto_1 "FloatArray.get._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
     lean_obj::lean_const! { pub(crate) c_l_floatarray_get_auto_1_closed_0 "FloatArray.get._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_floatarray_get_auto_1_closed_1 "FloatArray.get._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_floatarray_get_auto_1_closed_2 "FloatArray.get._auto_1._closed_2" = { s("Tactic") } }
@@ -91,13 +91,17 @@ pub mod lean_consts {
         ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_floatarray_get_auto_1_closed_5 "FloatArray.get._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instEmptyCollection")] pub c_l_floatarray_instemptycollection "FloatArray.instEmptyCollection" = { c_l_floatarray_empty() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instGetElemNatFloatLtSize")] pub c_l_floatarray_instgetelemnatfloatltsize "FloatArray.instGetElemNatFloatLtSize" = { obj(p_l_floatarray_instgetelemnatfloatltsize_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instGetElemUSizeFloatLtNatToNatSize")] pub c_l_floatarray_instgetelemusizefloatltnattonatsize "FloatArray.instGetElemUSizeFloatLtNatToNatSize" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instEmptyCollection", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_instemptycollection "FloatArray.instEmptyCollection" = { c_l_floatarray_empty() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instGetElemNatFloatLtSize", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_instgetelemnatfloatltsize "FloatArray.instGetElemNatFloatLtSize" = { obj(p_l_floatarray_instgetelemnatfloatltsize_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instGetElemUSizeFloatLtNatToNatSize", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_instgetelemusizefloatltnattonatsize "FloatArray.instGetElemUSizeFloatLtNatToNatSize" = {
         obj(p_l_floatarray_instgetelemusizefloatltnattonatsize_lam_0_boxed_0())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instInhabited")] pub c_l_floatarray_instinhabited "FloatArray.instInhabited" = { c_l_floatarray_empty() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.set._auto_1")] pub c_l_floatarray_set_auto_1 "FloatArray.set._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.uset._auto_1")] pub c_l_floatarray_uset_auto_1 "FloatArray.uset._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloatArray")] pub c_l_insttostringfloatarray "instToStringFloatArray" = { let v575_x_1 = obj(p_l_float_tostring_boxed_0()); obj(p_l_insttostringfloatarray_lam_0_boxed_1(v575_x_1.clone())) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.instInhabited", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_instinhabited "FloatArray.instInhabited" = { c_l_floatarray_empty() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.set._auto_1", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_set_auto_1 "FloatArray.set._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("FloatArray.uset._auto_1", module = "Init.Data.FloatArray.Basic")] pub c_l_floatarray_uset_auto_1 "FloatArray.uset._auto_1" = { c_l_floatarray_get_auto_1_closed_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloatArray", module = "Init.Data.FloatArray.Basic")] pub c_l_insttostringfloatarray "instToStringFloatArray" = { let v575_x_1 = obj(p_l_float_tostring_boxed_0()); obj(p_l_insttostringfloatarray_lam_0_boxed_1(v575_x_1.clone())) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "basic/derived.rs"]
+pub mod derived;

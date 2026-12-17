@@ -65,14 +65,17 @@ pub mod entries {
     use super::*;
 
     /// `Lean.Parser.Term.isIdent`.
+    #[lean_obj::lean_export("Lean.Parser.Term.isIdent", boxed)]
     pub fn is_ident(stx: &Syntax) -> bool {
         super::is_ident(stx)
     }
     /// `Lean.Parser.Term.isIdentOrDotIdentOrProj`.
+    #[lean_obj::lean_export("Lean.Parser.Term.isIdentOrDotIdentOrProj", boxed)]
     pub fn is_ident_or_dot_ident_or_proj(stx: Syntax) -> bool {
         super::is_ident_or_dot_ident_or_proj(&stx)
     }
     /// `Lean.Parser.Term.getDoElems`.
+    #[lean_obj::lean_export("Lean.Parser.Term.getDoElems")]
     pub fn get_do_elems(
         do_seq: lean_types::init::prelude::TSyntax,
     ) -> LArray<lean_types::init::prelude::TSyntax> {

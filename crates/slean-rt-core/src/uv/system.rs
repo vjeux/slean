@@ -167,30 +167,10 @@ fn get_group(gid: sys::Gid) -> Owned {
     Owned::io_ok(Owned::some(info))
 }
 
-slean_version::if_lt_4_37! {
-    /// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)` (<= v4.36)
-    #[abi(frame)]
-    pub fn lean_uv_os_get_group(gid: u64) -> Owned {
-        get_group(gid as sys::Gid)
-    }
-}
-
-/// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (`lean_uv_os_get_group`, Lean
-/// v4.37's uv/system.cpp): an id past a group id's range is an error, checked before converting
-/// (which would wrap it around to another group).
-pub fn get_group_of_nat(gid: Borrowed<'_>) -> Owned {
-    match gid.small_nat() {
-        Some(g) if g <= sys::Gid::MAX as usize => get_group(g as sys::Gid),
-        _ => Owned::io_invalid_argument("group id out of range"),
-    }
-}
-
-slean_version::if_ge_4_37! {
-    /// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (v4.37): [`get_group_of_nat`].
-    #[abi(frame)]
-    pub fn lean_uv_os_get_group(gid: Borrowed<'_>) -> Owned {
-        get_group_of_nat(gid)
-    }
+/// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)`
+#[abi(frame)]
+pub fn lean_uv_os_get_group(gid: u64) -> Owned {
+    get_group(gid as sys::Gid)
 }
 
 /// `Std.Internal.UV.System.osEnviron : IO (Array (String × String))`
@@ -243,19 +223,9 @@ pub fn lean_uv_os_gethostname() -> Owned {
     ok_string(sys::gethostname())
 }
 
-/// v4.37 (uv/system.cpp; spec 036 FR3): a process id past `pid_t`'s range is refused, where v4.36
-/// truncated it to another process's.
-fn pid_range_error(pid: u64) -> Option<Owned> {
-    (slean_version::LEAN_MINOR >= 37 && pid > sys::Pid::MAX as u64)
-        .then(|| Owned::io_invalid_argument("process id out of range"))
-}
-
 /// `Std.Internal.UV.System.osGetPriority : UInt64 → IO Int64`
 #[abi(frame)]
 pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
-    if let Some(e) = pid_range_error(pid) {
-        return e;
-    }
     match sys::getpriority(pid as i32) {
         Ok(p) => ok_u64(p as i64 as u64),
         Err(e) => Owned::io_uv_error(e, None),
@@ -265,13 +235,7 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
 /// `Std.Internal.UV.System.osSetPriority : UInt64 → Int64 → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
-    if let Some(e) = pid_range_error(pid) {
-        return e;
-    }
     if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
-        if slean_version::LEAN_MINOR >= 37 {
-            return Owned::io_invalid_argument("priority out of range");
-        }
         return Owned::io_uv_error(UV_EINVAL, None);
     }
     ok_unit(sys::setpriority(pid as i32, priority as i32))

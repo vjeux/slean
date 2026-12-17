@@ -92,6 +92,9 @@ pub fn simp_array_get_elem_q(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.getArrayLitElems?"
+    )]
     pub fn get_array_lit_elems_q(e: Expr) -> lean_types::Option<lean_obj::LArray<Expr>> {
         lean_types::Option::from_option(
             super::get_array_lit_elems_q(&e).map(lean_obj::LArray::from_vec),
@@ -104,6 +107,7 @@ pub mod exports {
         keys = "c:GetElem.getElem:8 c:Array:1 * c:Nat:0 * o * * * *",
         phase = "eval"
     )]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.simpArrayGetElem", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn simp_array_get_elem(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_array_get_elem(d, &e)
@@ -115,6 +119,7 @@ pub mod exports {
         keys = "c:GetElem?.getElem?:7 c:Array:1 * c:Nat:0 * o * * *",
         phase = "eval"
     )]
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.Array.0.Lean.Meta.Tactic.Cbv.simpArrayGetElem?", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn simp_array_get_elem_q(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::tactic_meta::init_ports();
         super::simp_array_get_elem_q(d, &e)

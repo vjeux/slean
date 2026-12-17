@@ -12,7 +12,7 @@
 //!   and count the same heartbeats, so `maxHeartbeats` behaves identically. slean-frontend
 //!   exports them under the C symbols of the C++ functions; the porting crates call the same
 //!   functions directly (their entries: `instantiate1`, `instantiate_rev`, `abstract_`,
-//!   `has_loose_bvar_at`, ...), not through lean-calls.
+//!   `has_loose_bvar_at`, ...).
 //!
 //! Runtime: slean-rt's API-only mirror of `lean.h`, so this crate works with whichever Lean
 //! runtime the binary links.

@@ -7,7 +7,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-slean-version = { path = "../slean-version" }
 slean-lean = { path = "../slean-lean" }
 # The Init ports it calls directly (spec 016 FR55).
 slean-init = { path = "../slean-init" }

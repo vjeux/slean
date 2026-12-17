@@ -322,6 +322,7 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.assertAfter", boxed)]
     pub fn assert_after(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -334,6 +335,7 @@ pub mod exports {
             .map(super::assert_after_result_to_lean)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.assertAfter'", boxed)]
     pub fn assert_after_prime(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -346,6 +348,7 @@ pub mod exports {
             .map(super::assert_after_result_to_lean)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.assertHypotheses", boxed)]
     pub fn assert_hypotheses(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -366,6 +369,7 @@ pub mod exports {
         Ok(Prod::new(LArray::from_vec(fvars), g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.assert", boxed)]
     pub fn assert(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -376,6 +380,7 @@ pub mod exports {
         super::assert(m, &mvar_id, name, ty, val)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.note", boxed)]
     pub fn note(
         m: &mut MetaM<'_>,
         g: MVarId,
@@ -387,6 +392,7 @@ pub mod exports {
         Ok(Prod::new(f, g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.define", boxed)]
     pub fn define(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -397,6 +403,7 @@ pub mod exports {
         super::define(m, &mvar_id, name, ty, val)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.assertExt", boxed)]
     pub fn assert_ext(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

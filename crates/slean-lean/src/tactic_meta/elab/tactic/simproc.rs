@@ -227,6 +227,7 @@ pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: &Syntax) 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.elabSimprocKeys", boxed)]
     pub fn elab_simproc_keys(
         m: &mut MetaM<'_>,
         stx: Syntax,
@@ -234,6 +235,7 @@ pub mod exports {
         super::elab_simproc_keys(m, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.checkSimprocType", boxed)]
     pub fn check_simproc_type(c: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         super::check_simproc_type(c, &decl_name)
     }
@@ -245,10 +247,12 @@ pub mod exports {
         range = "39:51-45:33",
         selection = "39:55-39:73"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabSimprocPattern", boxed)]
     pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern(m, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.elabSimprocPattern", boxed)]
     pub fn elab_simproc_pattern(m: &mut MetaM<'_>, stx: Syntax) -> Res<Expr> {
         super::elab_simproc_pattern(m, &stx)
     }
@@ -260,6 +264,7 @@ pub mod exports {
         range = "47:58-56:35",
         selection = "47:62-47:87"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Command.elabSimprocPatternBuiltin", boxed)]
     pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern_builtin(m, &stx)
     }

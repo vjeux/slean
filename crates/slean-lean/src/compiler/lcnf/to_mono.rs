@@ -714,12 +714,6 @@ impl ToMono {
                 return self.cases_builtin(m, c, f, false);
             }
         }
-        // v4.37 also lowers `cases` on `USize` through `USize.toBitVec` (`casesUIntToMono`, lean4#16205);
-        // before, it went down the generic structure path, which read the scalar's field wrongly.
-        if slean_version::TARGET.minor() >= 37 && name_is1(t, "USize") {
-            let f = Name::str(usize_name(), LString::new("toBitVec"));
-            return self.cases_builtin(m, c, f, false);
-        }
         if name_is1(t, "Array") {
             return self.cases_builtin(m, c, array_to_list_name(), true);
         }
@@ -933,6 +927,7 @@ fn arg_to_let_value(a: &Arg) -> LetValue {
 }
 
 /// `Lean.Compiler.LCNF.Decl.toMono`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.toMono", boxed)]
 pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut s = ToMono {
         type_params: FxHashSet::default(),
@@ -956,6 +951,11 @@ pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
 
 /// `toMono.run`, `(·.mapM (·.toMono))` (`toMono._lam_0`): each declaration brought to the mono
 /// phase.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.toMono._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
 pub fn to_mono_lam_0(m: &mut CompilerM<'_>, decls: lean_obj::Obj) -> Res<lean_obj::Obj> {
     use lean_obj::Value;
     let decls = LArray::<Decl>::from_obj(decls);
@@ -972,6 +972,7 @@ lean_obj::import! {
 }
 
 /// `toMono : Pass`: from the base phase to the mono phase, always checked after.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toMono", module = "Lean.Compiler.LCNF.ToMono")]
 pub fn to_mono() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::lean::compiler::lcnf::compiler_m::Phase;
     use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};

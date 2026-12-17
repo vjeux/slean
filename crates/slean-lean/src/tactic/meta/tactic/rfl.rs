@@ -295,12 +295,14 @@ pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.applyRfl", boxed)]
     pub fn apply_rfl(m: &mut MetaM<'_>, goal: MVarId) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::apply_rfl(m, &goal)
     }
 
     /// `mvarId.liftReflToEq`.
+    #[lean_obj::lean_export("Lean.MVarId.liftReflToEq", boxed)]
     pub fn lift_refl_to_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::lift_refl_to_eq(m, &mvar_id)
@@ -317,6 +319,11 @@ pub mod startup {
     /// ← registerSimpleScopedEnvExtension { addEntry := fun dt (n, ks) => dt.insertKeyValue ks n,
     /// initial := {} }` (the other fields their defaults): its `initFn`, every function a Rust
     /// closure.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.1712517898._hygCtx._hyg.2",
+        io,
+        boxed
+    )]
     pub fn init_fn_refl_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
         use lean_types::lean::meta::discr_tree::types::Key;
@@ -494,6 +501,11 @@ pub mod refl_attr {
 
     /// The attribute's `add` (`_lam_3`; three hoisted values first: 0, the empty `NameMap`,
     /// the anonymous name).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_3._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn refl_attr_add(
         c: &mut CoreM<'_>,
         _x0: Obj,
@@ -508,6 +520,11 @@ pub mod refl_attr {
 
     /// The attribute's `erase` (`_lam_4`; the attribute's name captured): its default,
     /// ``throwError "Attribute `[{name}]` cannot be erased"``.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._lam_4._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
+        via = "Lean.Core.CoreM",
+        boxed
+    )]
     pub fn refl_attr_erase(c: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> Result<Obj, Exception> {
         crate::meta::startup::attr_cannot_be_erased(c, &attr)
     }
@@ -515,6 +532,12 @@ pub mod refl_attr {
     /// The attribute's `initFn`: its `add`/`erase` are paps of the initFn lambdas' exported
     /// entries with the compiled closed term's values (spec 002 FR26: the environment keeps the
     /// attribute implementation, so no Rust closure).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Rfl.0.Lean.Meta.Rfl.initFn._@.Lean.Meta.Tactic.Rfl.914023288._hygCtx._hyg.2",
+        io,
+        boxed,
+        types(ret = "()")
+    )]
     pub fn init_fn_refl_attr() -> Result<Obj, lean_types::init::system::io_error::Error> {
         let attr_name = name(&["refl"]);
         let r#ref = crate::core::rt::names::hygienic_private_name(

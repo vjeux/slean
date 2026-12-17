@@ -234,6 +234,10 @@ fn mk_free_var_map(
 }
 
 /// `pickMaxFVar? lctx fvarIds`: the variable declared last (`Array.getMax?`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.pickMaxFVar?",
+    boxed
+)]
 pub fn pick_max_fvar_q(
     lctx: lean_types::lean::local_context::LocalContext,
     fvar_ids: &LArray<FVarId>,
@@ -262,6 +266,7 @@ pub fn pick_max_fvar_q(
 
 /// `preprocess e`: `e` instantiated and type-checked (which records the dependent let
 /// variables).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.preprocess", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn preprocess(m: &mut TermM<'_>, e: Expr) -> R<Expr> {
     let e = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), e)?;
     crate::meta::check::exports::check(
@@ -273,6 +278,7 @@ pub fn preprocess(m: &mut TermM<'_>, e: Expr) -> R<Expr> {
 }
 
 /// `pushNewVars toProcess s`: the variables of `s` not yet in `toProcess`, appended.
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.pushNewVars")]
 pub fn push_new_vars(
     to_process: LArray<FVarId>,
     s: lean_types::lean::util::collect_f_vars::State,
@@ -453,6 +459,10 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
 
 /// `mkClosureFor freeVars localDecls`: the closure state for the free variables (the new local
 /// and let declarations and the arguments in declaration order).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkClosureFor",
+    boxed
+)]
 pub fn mk_closure_for(
     m: &mut TermM<'_>,
     free_vars: LArray<FVarId>,
@@ -478,6 +488,10 @@ pub fn mk_closure_for(
 
 /// `mkLetRecClosureFor toLift freeVars`: the `let rec`'s closure (its value and type abstracted
 /// over the free variables), its placeholder assigned to the closed constant.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkLetRecClosureFor",
+    boxed
+)]
 pub fn mk_let_rec_closure_for(
     m: &mut TermM<'_>,
     to_lift: LetRecToLift,
@@ -559,6 +573,10 @@ fn assign_mvar(m: &mut MetaM<'_>, mvar_id: MVarId, val: Expr) {
 /// `mkLetRecClosures sectionVars mainFVarIds recFVarIds letRecsToLift`: the closures of the
 /// `let rec`s, nested ones first (an outer value is instantiated once its nested ones are
 /// resolved, and the free variables recomputed).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.mkLetRecClosures",
+    boxed
+)]
 pub fn mk_let_rec_closures(
     m: &mut TermM<'_>,
     section_vars: &LArray<Expr>,
@@ -604,6 +622,7 @@ pub fn mk_let_rec_closures(
 type Replacement = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, Expr>;
 
 /// `insertReplacementForMainFns r sectionVars mainHeaders mainFVars`.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.insertReplacementForMainFns", boxed)]
 pub fn insert_replacement_for_main_fns(
     r: lean_obj::Obj,
     section_vars: &LArray<Expr>,
@@ -635,6 +654,7 @@ pub fn insert_replacement_for_main_fns(
 }
 
 /// `insertReplacementForLetRecs r letRecClosures`.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.insertReplacementForLetRecs")]
 pub fn insert_replacement_for_let_recs(
     r: lean_obj::Obj,
     let_rec_closures: List<LetRecClosure>,
@@ -648,6 +668,7 @@ pub fn insert_replacement_for_let_recs(
 }
 
 /// `isApplicable r e`: whether `e` mentions a variable `r` replaces.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.isApplicable", boxed)]
 pub fn is_applicable(r: lean_obj::Obj, e: &Expr) -> bool {
     is_applicable_r(&Replacement::from_obj(r), e)
 }
@@ -689,6 +710,7 @@ fn is_applicable_r(r: &Replacement, e: &Expr) -> bool {
 }
 
 /// `Replacement.apply r e`: the replaced variables substituted.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.Replacement.apply", boxed)]
 pub fn replacement_apply(r: lean_obj::Obj, e: &Expr) -> Expr {
     use lean_containers::tree_map::TreeMapExt;
     let r = Replacement::from_obj(r);
@@ -710,6 +732,7 @@ pub fn replacement_apply(r: lean_obj::Obj, e: &Expr) -> Expr {
 
 /// `pushLetRecs preDefs letRecClosures kind modifiers`: a pre-definition per lifted `let rec`
 /// (proofs inside definitions become theorems, data inside theorems definitions).
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.pushLetRecs", boxed, repr(x2 = u8))]
 pub fn push_let_recs(
     m: &mut MetaM<'_>,
     pre_defs: LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>,
@@ -811,6 +834,7 @@ fn with_tracking_zeta_delta<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>)
 /// `MutualClosure.main sectionVars mainHeaders mainFVars mainVals letRecsToLift`: the
 /// pre-definitions of the mutual block (lifted `let rec`s first), with the functions' local
 /// variables replaced by their closed constants.
+#[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.main", boxed)]
 pub fn main(
     m: &mut TermM<'_>,
     section_vars: &LArray<Expr>,
@@ -1024,24 +1048,49 @@ pub mod fix_point_entries {
     }
 
     /// `isModified`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.isModified",
+        boxed,
+        red_arg(x1)
+    )]
     pub fn is_modified(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
         let b = st.modified();
         out(lean_obj::Obj::boxed(b as usize), st)
     }
     /// `resetModified`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.resetModified",
+        boxed,
+        red_arg(x1)
+    )]
     pub fn reset_modified(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
         out(unit(), st.with_modified(false))
     }
     /// `markModified`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.markModified",
+        boxed,
+        red_arg(x1)
+    )]
     pub fn mark_modified(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
         out(unit(), st.with_modified(true))
     }
     /// `getUsedFVarsMap`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.getUsedFVarsMap",
+        boxed,
+        red_arg(x1)
+    )]
     pub fn get_used_fvars_map(_ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
         let map = st.used_f_vars_map().clone();
         out(map, st)
     }
     /// `modifyUsedFVars f`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.modifyUsedFVars",
+        boxed,
+        red_arg(x0, x2)
+    )]
     pub fn modify_used_fvars(
         f: lean_obj::Obj,
         _ctx: &LArray<FVarId>,
@@ -1051,11 +1100,19 @@ pub mod fix_point_entries {
         out(unit(), st.with_used_f_vars_map(map))
     }
     /// `merge s₁ s₂`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.merge",
+        boxed
+    )]
     pub fn merge(s1: LFVarSet, s2: LFVarSet, _ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
         let (r, st) = fix_merge(s1, &s2, st);
         out(r.into_obj(), st)
     }
     /// `updateUsedVarsOf fvarId`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.updateUsedVarsOf",
+        boxed
+    )]
     pub fn update_used_vars_of(
         fvar_id: FVarId,
         _ctx: &LArray<FVarId>,
@@ -1064,10 +1121,12 @@ pub mod fix_point_entries {
         out(unit(), fix_update_used_vars_of(&fvar_id, st))
     }
     /// `fixpoint ()`.
+    #[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.FixPoint.fixpoint", boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
     pub fn fixpoint(_u: lean_obj::Obj, ctx: &LArray<FVarId>, st: FixState) -> lean_obj::Obj {
         out(unit(), fix_fixpoint(ctx, st))
     }
     /// `FixPoint.run letRecFVarIds usedFVarsMap`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MutualClosure.FixPoint.run", boxed)]
     pub fn run(let_rec_fvar_ids: &LArray<FVarId>, used_fvars_map: lean_obj::Obj) -> lean_obj::Obj {
         let st = fix_fixpoint(let_rec_fvar_ids, FixState::mk(used_fvars_map, false));
         st.used_f_vars_map().clone()
@@ -1077,6 +1136,7 @@ pub mod fix_point_entries {
 /// `collectUsed headers values toLift` (`StateRefT CollectFVars.State MetaM`, lean-types'
 /// `CollectFVarsM`): the free variables of the headers' types, the values, and each `let rec`'s
 /// type and value, collected in that order (`Expr.collectFVars`, which instantiates first).
+#[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.collectUsed", boxed)]
 pub fn collect_used_entry(
     m: &mut lean_types::monad::CollectFVarsM<'_>,
     headers: &LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>,

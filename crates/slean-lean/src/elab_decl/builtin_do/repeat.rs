@@ -85,6 +85,7 @@ fn q_seq(q: &Q, elems: Vec<Syntax>) -> Syntax {
     lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:29",
     doc
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoRepeat", boxed)]
 pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
     // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
@@ -174,6 +175,7 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
     decl = "Lean.Elab.Do.expandDoWhile",
     lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:41"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.expandDoWhile", boxed)]
 pub fn expand_do_while(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
     // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
@@ -220,6 +222,7 @@ pub fn expand_do_while(stx: Syntax, ctx: &MacroContext, st: MacroState) -> Macro
     decl = "Lean.Elab.Do.expandDoRepeatUntil",
     lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:47"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.expandDoRepeatUntil", boxed)]
 pub fn expand_do_repeat_until(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
     // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).

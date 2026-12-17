@@ -1,6 +1,6 @@
 //! The calls `Lean.Meta.Basic`'s runtime and the type class port make into compiled Lean, over
-//! lean-types and lean-obj's handles: thin forwarders to IR's generated `import!` glue
-//! (`lean-calls`, SAFETY.md tier 2), with the conversions ported code wants. A call whose glue
+//! lean-types and lean-obj's handles: thin forwarders to IR's `import!` glue
+//! (SAFETY.md tier 2), with the conversions ported code wants. A call whose glue
 //! has not landed yet stops with `todo!` naming the Lean declaration.
 
 use crate::core::rt::imports as core_lean;
@@ -227,8 +227,7 @@ pub fn instantiate_level_params_call(
     crate::env::environment::instantiate_level_params_call(e, ps, us)
 }
 
-/// `{} : CollectFVars.State` (`instInhabitedState`'s default, which v4.37's lean-calls exposes as
-/// the instance rather than its value).
+/// `{} : CollectFVars.State` (`instInhabitedState`'s default).
 pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::State {
     crate::lean_globals::lean::util::collect_f_vars::DEFAULT
         .get()
@@ -418,8 +417,6 @@ pub fn term_saved_state_restore(
 
 // ---------------------------------------------------------------------------------------------
 // Lean.Meta.SynthInstance's callees.
-
-pub use lean_calls::lean::meta::synth_instance::get_max_heartbeats;
 
 /// `recordOptionAccess name value` (private in Lean/CoreM.lean).
 pub fn record_option_access(

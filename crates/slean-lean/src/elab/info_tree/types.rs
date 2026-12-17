@@ -7,7 +7,7 @@
 //! The module's compiled declarations stay compiled: `setInfoState` and the lifting instance
 //! `instMonadInfoTreeOfMonadLift` are `[MonadInfoTree m]`-generic and build Lean closures (the
 //! constant function `fun _ => s`, the lifted fields), which a port would have to build as compiled
-//! Lean's own `pap`s for check mode to compare them (lean-calls has no `pap` items); the rest are
+//! Lean's own `pap`s for check mode to compare them; the rest are
 //! derived `Inhabited`/`Repr` instances and constructor eliminators.
 
 pub use super::main::InfoTreeM;

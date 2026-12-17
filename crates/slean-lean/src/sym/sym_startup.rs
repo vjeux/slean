@@ -66,6 +66,11 @@ fn empty_arith_state() -> Obj {
 
 /// `builtin_initialize arithExt : SymExtension State ← registerSymExtension (return {})`
 /// (`Arith/Types.lean`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_arith_ext() -> Result<Obj, IoError> {
     let mk_initial = arith_ext_mk_initial(Shared::new(empty_arith_state()).into_inner());
     crate::sym::sym_m::entry_register_sym_extension(Shared::new(mk_initial.into_obj()).into_inner())
@@ -73,11 +78,22 @@ pub fn init_fn_arith_ext() -> Result<Obj, IoError> {
 }
 
 /// `arithExt`'s `return {}` (`initFn._lam_0`): the initial state, as an `IO` action's result.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Types.0.Lean.Meta.Sym.Arith.initFn._lam_0._@.Lean.Meta.Sym.Arith.Types.1023037793._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn init_fn_arith_ext_lam_0(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
 /// `builtin_initialize registerTraceClass `sym.debug.canon` (`Canon.lean`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.initFn._@.Lean.Meta.Sym.Canon.1925315962._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_canon() -> Result<Obj, IoError> {
     let r = init_fn_name(
         &["Lean", "Meta", "Sym", "Canon"],
@@ -89,6 +105,12 @@ pub fn init_fn_canon() -> Result<Obj, IoError> {
 
 /// `builtin_initialize registerTraceClass `sym.simp.debug.cache` (`Simp/Main.lean`): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Main.2936340881._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_simp_main() -> Result<Obj, IoError> {
     let r = init_fn_name(
         &["Lean", "Meta", "Sym", "Simp", "Main"],
@@ -100,6 +122,11 @@ pub fn init_fn_simp_main() -> Result<Obj, IoError> {
 
 /// `builtin_initialize symSimpExtension : SymSimpExtension ← registerSymSimpAttr `sym_simp
 /// "Sym.simp theorem"` (`Simp/Attr.lean`, `ref := decl_name%`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_simp_extension() -> Result<Obj, IoError> {
     crate::sym::simp::attr::entry_register_sym_simp_attr(
         Shared::new(SYM_SIMP.get().clone()).into_inner(),
@@ -110,6 +137,11 @@ pub fn init_fn_sym_simp_extension() -> Result<Obj, IoError> {
 
 /// `builtin_initialize symSimpExtensionMapRef : IO.Ref SymSimpExtensionMap ← IO.mkRef {}`
 /// (`Simp/Theorems.lean`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Theorems.3071968463._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_sym_simp_extension_map_ref() -> Result<Obj, IoError> {
     let empty = Shared::new(lean_containers::hash_map::raw::empty(8)).into_inner();
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(empty)
@@ -145,6 +177,11 @@ fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Ob
 /// `builtin_initialize symDSimpVariantExtension : SimpleScopedEnvExtension SymDSimpVariantEntry
 /// (Std.HashMap Name SymDSimpVariant) ← registerSimpleScopedEnvExtension { … }`
 /// (`DSimp/Variant.lean`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_dsimp_variant_extension() -> Result<Obj, IoError> {
     let descr = variant_extension_descr(
         SYM_DSIMP_VARIANT_EXTENSION.get().clone(),
@@ -160,6 +197,11 @@ pub fn init_fn_dsimp_variant_extension() -> Result<Obj, IoError> {
 /// `builtin_initialize symSimpVariantExtension : SimpleScopedEnvExtension SymSimpVariantEntry
 /// (Std.HashMap Name SymSimpVariant) ← registerSimpleScopedEnvExtension { … }`
 /// (`Simp/Variant.lean`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_simp_variant_extension() -> Result<Obj, IoError> {
     let descr = variant_extension_descr(
         SYM_SIMP_VARIANT_EXTENSION.get().clone(),
@@ -206,6 +248,10 @@ fn insert_variant(map: Obj, entry: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `symDSimpVariantExtension`'s `exportEntry?` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_0._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_dsimp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
     uniform_some(a)
 }
@@ -213,6 +259,9 @@ pub fn init_fn_dsimp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `symDSimpVariantExtension`'s `addEntry` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2"
+)]
 pub fn init_fn_dsimp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
     insert_variant(map, entry)
 }
@@ -220,6 +269,10 @@ pub fn init_fn_dsimp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `symDSimpVariantExtension`'s `finalizeImport` (`initFn._lam_2`): `id`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_2._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_dsimp_variant_extension_lam_2(s: &Obj) -> Obj {
     s.clone()
 }
@@ -227,6 +280,10 @@ pub fn init_fn_dsimp_variant_extension_lam_2(s: &Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `symSimpVariantExtension`'s `exportEntry?` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_0._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_simp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
     uniform_some(a)
 }
@@ -234,6 +291,9 @@ pub fn init_fn_simp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `symSimpVariantExtension`'s `addEntry` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_1._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2"
+)]
 pub fn init_fn_simp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
     insert_variant(map, entry)
 }
@@ -241,6 +301,10 @@ pub fn init_fn_simp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `symSimpVariantExtension`'s `finalizeImport` (`initFn._lam_2`): `id`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Variant.0.Lean.Meta.Sym.Simp.initFn._lam_2._@.Lean.Meta.Sym.Simp.Variant.3569157790._hygCtx._hyg.2",
+    boxed
+)]
 pub fn init_fn_simp_variant_extension_lam_2(s: &Obj) -> Obj {
     s.clone()
 }

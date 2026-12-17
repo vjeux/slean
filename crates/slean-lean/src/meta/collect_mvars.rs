@@ -194,6 +194,7 @@ pub fn get_mvars_at_decl(
 pub mod exports {
 
     /// `MVarId.getMVarDependencies mvarId includeDelayed`.
+    #[lean_obj::lean_export("Lean.MVarId.getMVarDependencies", boxed)]
     pub fn get_mvar_dependencies(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -203,14 +204,17 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.getMVars", boxed)]
     pub fn get_mvars(m: &mut MetaM<'_>, e: Expr) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::get_mvars(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.getMVarsNoDelayed", boxed)]
     pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::get_mvars_no_delayed(m, &e)?))
     }
     /// `collectMVars e` in `StateRefT CollectMVars.State MetaM`: the state taken out of its cell (an
     /// empty one left meanwhile) so the collection updates it in place, then put back.
+    #[lean_obj::lean_export("Lean.Meta.collectMVars", boxed)]
     pub fn collect_mvars(m: &mut lean_types::monad::CollectMVarsM<'_>, e: Expr) -> R<()> {
         let mut taken = None;
         m.state().update(|s| {
@@ -222,6 +226,7 @@ pub mod exports {
         m.state().set(s);
         Ok(())
     }
+    #[lean_obj::lean_export("Lean.Meta.getMVarsAtDecl", boxed)]
     pub fn get_mvars_at_decl(
         m: &mut MetaM<'_>,
         d: lean_types::lean::declaration::Declaration,

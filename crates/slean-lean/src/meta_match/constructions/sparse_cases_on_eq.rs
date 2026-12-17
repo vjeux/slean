@@ -220,12 +220,20 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.getSparseCasesOnEq.realize",
+        boxed
+    )]
     pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: Name, thm_name: Name) -> R<()> {
         super::realize(m, &sparse_cases_on_name, &thm_name)
     }
 
     /// `isName env n`: `n` is `p ++ else_eq` for a sparse `casesOn` `p` (the reserved-name
     /// predicate of the `else_eq` theorems).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.isName",
+        boxed
+    )]
     pub fn is_name(env: lean_types::lean::environment::LeanEnvironment, n: Name) -> bool {
         use lean_types::init::prelude::NameView;
         match n.view() {
@@ -239,6 +247,7 @@ pub mod exports {
         }
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getSparseCasesOnEq", boxed)]
     pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: Name) -> R<Name> {
         super::get_sparse_cases_on_eq(m, &sparse_cases_on_name)
     }

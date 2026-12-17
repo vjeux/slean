@@ -6,20 +6,20 @@
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Grind", "Injective"];
     namespace ["Lean", "Meta", "Grind"];
-    init_fn_grind_inj = 3173337487: "grind.inj", false;
-    init_fn_grind_inj_assert = 1215188614: "grind.inj.assert", false;
-    init_fn_grind_debug_inj = 3941467707: "grind.debug.inj", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Injective.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Injective.3173337487._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_inj = 3173337487: "grind.inj", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Injective.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Injective.1215188614._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_inj_assert = 1215188614: "grind.inj.assert", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Injective.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Injective.3941467707._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_debug_inj = 3941467707: "grind.debug.inj", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Grind", "NormSym"];
     namespace ["Lean", "Meta", "Grind"];
-    init_fn_grind_norm_sym = 448808965: "grind.norm.sym", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.NormSym.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.NormSym.448808965._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_norm_sym = 448808965: "grind.norm.sym", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Grind", "Homomorphism"];
     namespace ["Lean", "Meta", "Grind", "Homo"];
-    init_fn_grind_hom = 3754153130: "grind.hom", false;
-    init_fn_grind_hom_pred = 2531264644: "grind.hom.pred", true;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.3754153130._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_hom = 3754153130: "grind.hom", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.2531264644._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_hom_pred = 2531264644: "grind.hom.pred", true;
 }

@@ -42,6 +42,7 @@ pub fn postpone_exception() -> Exception {
 }
 
 /// `throwPostpone := throw $ Exception.internal postponeExceptionId`
+#[lean_obj::lean_export("Lean.Elab.throwPostpone", erased = [0, 1], red_arg(x2))]
 pub fn throw_postpone(inst: MonadExceptOf<Obj>) -> Obj {
     throw_with(
         inst.throw(),
@@ -50,6 +51,7 @@ pub fn throw_postpone(inst: MonadExceptOf<Obj>) -> Obj {
 }
 
 /// `throwUnsupportedSyntax := throw $ Exception.internal unsupportedSyntaxExceptionId`
+#[lean_obj::lean_export("Lean.Elab.throwUnsupportedSyntax", erased = [0, 1], red_arg(x2))]
 pub fn throw_unsupported_syntax(inst: MonadExceptOf<Obj>) -> Obj {
     throw_with(
         inst.throw(),
@@ -64,6 +66,7 @@ static ILL_FORMED_SYNTAX: LeanLazy<MessageData> = LeanLazy::new(|| {
 });
 
 /// `throwIllFormedSyntax := throwError "ill-formed syntax"`
+#[lean_obj::lean_export("Lean.Elab.throwIllFormedSyntax", erased = [0, 1], red_arg(x2, x3))]
 pub fn throw_ill_formed_syntax(monad: Monad<Obj>, error: MonadError<Obj>) -> Obj {
     crate::env::exception::throw_error(monad, error, ILL_FORMED_SYNTAX.get().clone())
 }
@@ -74,6 +77,7 @@ static X: LeanLazy<Name> = LeanLazy::new(|| Name::str(Name::anonymous(), LString
 
 /// `throwAutoBoundImplicitLocal n := throw $ Exception.internal autoBoundImplicitExceptionId <|
 /// KVMap.empty.insert `localId n`
+#[lean_obj::lean_export("Lean.Elab.throwAutoBoundImplicitLocal", erased = [0, 1], red_arg(x2, x3))]
 pub fn throw_auto_bound_implicit_local(inst: MonadExceptOf<Obj>, n: Name) -> Obj {
     let extra = crate::data::data::kv_map::insert(
         crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
@@ -90,6 +94,7 @@ pub fn throw_auto_bound_implicit_local(inst: MonadExceptOf<Obj>, n: Name) -> Obj
 }
 
 /// `isAutoBoundImplicitLocalException? ex`: the local's name of an auto-bound-implicit exception.
+#[lean_obj::lean_export("Lean.Elab.isAutoBoundImplicitLocalException?", boxed)]
 pub fn is_auto_bound_implicit_local_exception_q(ex: &Exception) -> LOption<Name> {
     match ex.view() {
         ExceptionView::Internal { id, extra }
@@ -132,6 +137,7 @@ pub(crate) fn already_declared_universe_level_msg(u: Name) -> MessageData {
 
 /// `throwAlreadyDeclaredUniverseLevel u := throwError "a universe level named `{u}` has already
 /// been declared"`
+#[lean_obj::lean_export("Lean.Elab.throwAlreadyDeclaredUniverseLevel", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn throw_already_declared_universe_level(
     monad: Monad<Obj>,
     error: MonadError<Obj>,
@@ -148,6 +154,7 @@ pub fn throw_already_declared_universe_level(
 }
 
 /// `throwAbortCommand := throw <| Exception.internal abortCommandExceptionId`
+#[lean_obj::lean_export("Lean.Elab.throwAbortCommand", erased = [0, 1], red_arg(x2))]
 pub fn throw_abort_command(inst: MonadExcept<Obj>) -> Obj {
     throw_with(
         inst.throw(),
@@ -156,6 +163,7 @@ pub fn throw_abort_command(inst: MonadExcept<Obj>) -> Obj {
 }
 
 /// `throwAbortTerm := throw <| Exception.internal abortTermExceptionId`
+#[lean_obj::lean_export("Lean.Elab.throwAbortTerm", erased = [0, 1], red_arg(x2))]
 pub fn throw_abort_term(inst: MonadExcept<Obj>) -> Obj {
     throw_with(
         inst.throw(),
@@ -164,6 +172,7 @@ pub fn throw_abort_term(inst: MonadExcept<Obj>) -> Obj {
 }
 
 /// `throwAbortTactic := throw <| Exception.internal abortTacticExceptionId`
+#[lean_obj::lean_export("Lean.Elab.throwAbortTactic", erased = [0, 1], red_arg(x2))]
 pub fn throw_abort_tactic(inst: MonadExcept<Obj>) -> Obj {
     throw_with(
         inst.throw(),
@@ -172,6 +181,7 @@ pub fn throw_abort_tactic(inst: MonadExcept<Obj>) -> Obj {
 }
 
 /// `isAbortTacticException ex`
+#[lean_obj::lean_export("Lean.Elab.isAbortTacticException", boxed)]
 pub fn is_abort_tactic_exception(ex: &Exception) -> bool {
     match ex.view() {
         ExceptionView::Internal { id, .. } => same_id(
@@ -183,6 +193,7 @@ pub fn is_abort_tactic_exception(ex: &Exception) -> bool {
 }
 
 /// `isAbortExceptionId id`: one of the abort exceptions (command, term, tactic).
+#[lean_obj::lean_export("Lean.Elab.isAbortExceptionId", boxed)]
 pub fn is_abort_exception_id(id: &InternalExceptionId) -> bool {
     same_id(
         id,
@@ -197,6 +208,7 @@ pub fn is_abort_exception_id(id: &InternalExceptionId) -> bool {
 }
 
 /// `isAbortException ex`
+#[lean_obj::lean_export("Lean.Elab.isAbortException", boxed)]
 pub fn is_abort_exception(ex: &Exception) -> bool {
     match ex.view() {
         ExceptionView::Internal { id, .. } => is_abort_exception_id(id),
@@ -205,6 +217,7 @@ pub fn is_abort_exception(ex: &Exception) -> bool {
 }
 
 /// `mkMessageCore fileName fileMap data severity pos endPos`: positions from the file map.
+#[lean_obj::lean_export("Lean.Elab.mkMessageCore", boxed, repr(x3 = u8))]
 pub fn mk_message_core(
     file_name: LString,
     file_map: FileMap,
@@ -281,36 +294,66 @@ fn register(name: &str) -> InitResult {
 }
 
 /// `builtin_initialize postponeExceptionId ← registerInternalExceptionId `postpone`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3148402294._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_postpone_exception_id() -> InitResult {
     register("postpone")
 }
 
 /// `builtin_initialize unsupportedSyntaxExceptionId ← registerInternalExceptionId
 /// `unsupportedSyntax`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.2911972506._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_unsupported_syntax_exception_id() -> InitResult {
     register("unsupportedSyntax")
 }
 
 /// `builtin_initialize abortCommandExceptionId ← registerInternalExceptionId `abortCommandElab`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3103249956._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_abort_command_exception_id() -> InitResult {
     register("abortCommandElab")
 }
 
 /// `builtin_initialize abortTermExceptionId ← registerInternalExceptionId `abortTermElab`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.125629251._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_abort_term_exception_id() -> InitResult {
     register("abortTermElab")
 }
 
 /// `builtin_initialize abortTacticExceptionId ← registerInternalExceptionId `abortTactic`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3863513224._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_abort_tactic_exception_id() -> InitResult {
     register("abortTactic")
 }
 
 /// `builtin_initialize autoBoundImplicitExceptionId ← registerInternalExceptionId
 /// `autoBoundImplicit`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Exception.0.Lean.Elab.initFn._@.Lean.Elab.Exception.3789179955._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_auto_bound_implicit_exception_id() -> InitResult {
     register("autoBoundImplicit")
 }

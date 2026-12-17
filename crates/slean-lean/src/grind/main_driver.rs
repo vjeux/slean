@@ -116,18 +116,22 @@ pub fn mk_only_params(m: &mut MetaM<'_>, config: &Config) -> Res<Params> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.Grind.getDefaultExtensionState", boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
     pub fn get_default_extension_state(m: &mut MetaM<'_>) -> Res<ExtensionState> {
         super::get_default_extension_state(m)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Grind.getOnlyExtensionState", boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
     pub fn get_only_extension_state(m: &mut MetaM<'_>) -> Res<ExtensionState> {
         super::get_only_extension_state(m)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Grind.getLiaExtensions", boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
     pub fn get_lia_extensions(m: &mut MetaM<'_>) -> Res<LArray<ExtensionState>> {
         super::get_lia_extensions(m)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Grind.mkParams", boxed)]
     pub fn mk_params(
         m: &mut MetaM<'_>,
         config: Config,
@@ -136,10 +140,12 @@ pub mod exports {
         super::mk_params(m, &config, extensions)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Grind.mkDefaultParams", boxed)]
     pub fn mk_default_params(m: &mut MetaM<'_>, config: Config) -> Res<Params> {
         super::mk_default_params(m, &config)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Grind.mkOnlyParams", boxed)]
     pub fn mk_only_params(m: &mut MetaM<'_>, config: Config) -> Res<Params> {
         super::mk_only_params(m, &config)
     }
@@ -217,6 +223,7 @@ fn run_propagators(
 /// `mkMethods evalTactic?`: the propagators over the built-in `[grind_propagator]` registry as it
 /// is now, and the tactic evaluator (`EvalTactic.skip`, returning the goal, by default). The
 /// closures live in `GrindM`'s context for one run, never in the environment.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkMethods", boxed, red_arg(x0, void), red_arg_boxed)]
 pub fn mk_methods(
     _c: &mut lean_types::monad::CoreM<'_>,
     eval_tactic_q: lean_types::Option<Obj>,

@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Lambda.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on a lambda telescope, binder types included.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::sym::abstract_s::mk_lambda_fvars_s;
 use crate::sym::d_simp::d_simp_m::{Res, dsimp, sym, with_local_decl_s};
@@ -14,6 +14,7 @@ use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 
 /// `dsimpLambda e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.dsimpLambda", boxed)]
 pub fn dsimp_lambda(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     go(d, e, Vec::new(), false)
 }

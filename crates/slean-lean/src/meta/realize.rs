@@ -279,12 +279,15 @@ pub fn realize_value(
         Ok(res) => res,
         Err(err) => return Err(io_error_exception(m, err)),
     };
-    let Some(res) = lean_calls::init::dynamic::get_q_impl(
+    let Some(res) = slean_init::system::init::dynamic::get_q_impl(
         &res,
-        crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
+        ::lean_obj::retype_ref(
+            crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_VALUE_RESULT.get(),
+        ),
     )
     .get()
-    .cloned() else {
+    .cloned()
+    .map(::lean_obj::retype::<_, lean_types::lean::meta::basic::RealizeValueResult>) else {
         return realize_value_unreachable(2840, 48);
     };
     if let Some(snap) = res.snap_q().get().cloned() {
@@ -292,7 +295,7 @@ pub fn realize_value(
     }
     match res.res_q().view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
-            match lean_calls::init::dynamic::get_q_impl(a0, &inst_type_name_val)
+            match slean_init::system::init::dynamic::get_q_impl(a0, &inst_type_name_val)
                 .get()
                 .cloned()
             {
@@ -402,13 +405,16 @@ pub fn realize_const(
                 )
             };
             crate::env::core_m_ops::log_snapshot_task(m.inner_mut(), task)?;
-            if let Some(res) = lean_calls::init::dynamic::get_q_impl(
+            if let Some(res) = slean_init::system::init::dynamic::get_q_impl(
                 &dyn_,
-                crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
-                    .get(),
+                ::lean_obj::retype_ref(
+                    crate::lean_globals::lean::meta::basic::INST_TYPE_NAME_REALIZE_CONSTANT_RESULT
+                        .get(),
+                ),
             )
             .get()
             .cloned()
+            .map(::lean_obj::retype::<_, lean_types::lean::meta::basic::RealizeConstantResult>)
             {
                 if let Some(snap) = res.snap_q().get().cloned() {
                     log_realization_snapshot(m, snap)?;
@@ -650,6 +656,11 @@ pub mod exports {
     /// `realizeValue.realizeAndReport realize coreCtx env opts` (private): the body above run in
     /// a fresh Core state over `env` and `opts`; the result as a `RealizeValueResult` with the
     /// run's snapshot, as a `Dynamic`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Basic.0.Lean.Meta.realizeValue.realizeAndReport",
+        world,
+        boxed
+    )]
     pub fn realize_value_realize_and_report(
         realize: Obj,
         core_ctx: lean_types::lean::core_m::Context,
@@ -787,6 +798,11 @@ pub mod exports {
     /// `realizeConst.realizeAndReport constName realize coreCtx env opts` (private): the body above
     /// run in a fresh Core state over `env` and `opts` (and their heartbeat limit); the realized
     /// environment and a `RealizeConstantResult` (snapshot, caught exception) as a `Dynamic`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Basic.0.Lean.Meta.realizeConst.realizeAndReport",
+        world,
+        boxed
+    )]
     pub fn realize_const_realize_and_report(
         const_name: Name,
         realize: Obj,
@@ -871,6 +887,7 @@ pub mod exports {
     }
 
     /// `realizeConst forConst constName realize`.
+    #[lean_obj::lean_export("Lean.Meta.realizeConst", boxed)]
     pub fn realize_const(
         m: &mut MetaM<'_>,
         for_const: lean_types::init::prelude::Name,
@@ -882,6 +899,7 @@ pub mod exports {
 
     /// `realizeValue forConst key realize` with its four instances.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("Lean.Meta.realizeValue", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn realize_value(
         m: &mut MetaM<'_>,
         inst_beq: lean_types::init::prelude::BEq<Obj>,
@@ -906,6 +924,7 @@ pub mod exports {
     use super::*;
 
     /// `setAllDiagRanges snap pos endPos` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges", world, boxed)]
     pub fn set_all_diag_ranges(
         snap: SnapshotTree,
         pos: Position,

@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): `ToExpr` instances for the commutative ring solver's `Power`,
 //! `Mon`, `Poly` and `Expr`. The instances themselves stay Lean's globals.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use lean_obj::{Int, Nat};
@@ -130,6 +130,7 @@ fn nat_arg_expr(n: &Nat) -> Expr {
 }
 
 /// `ofPower p`: `Power.mk x k`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPower")]
 pub fn of_power(p: Power) -> Expr {
     // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
     // (`if_else_ge_4_37!`).
@@ -140,6 +141,7 @@ pub fn of_power(p: Power) -> Expr {
 }
 
 /// `ofMon m`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofMon")]
 pub fn of_mon(m: Mon) -> Expr {
     mon_expr(&m)
 }
@@ -152,6 +154,7 @@ fn mon_expr(m: &Mon) -> Expr {
 }
 
 /// `ofPoly p`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPoly")]
 pub fn of_poly(p: Poly) -> Expr {
     // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
     // (`if_else_ge_4_37!`).
@@ -169,6 +172,7 @@ fn poly_expr(p: &Poly) -> Expr {
 }
 
 /// `ofRingExpr e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofRingExpr")]
 pub fn of_ring_expr(e: RExpr) -> Expr {
     // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
     // (`if_else_ge_4_37!`).
@@ -223,21 +227,37 @@ fn to_expr_inst(
 }
 
 /// `instance : ToExpr Power`: `ofPower`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprPower",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_power() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_power(), POWER.get())
 }
 
 /// `instance : ToExpr Mon`: `ofMon`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprMon",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_mon() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_mon(), MON.get())
 }
 
 /// `instance : ToExpr Poly`: `ofPoly`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprPoly",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_poly() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_poly(), POLY.get())
 }
 
 /// `instance : ToExpr CommRing.Expr`: `ofRingExpr`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Arith.instToExprExpr",
+    module = "Lean.Meta.Sym.Arith.ToExpr"
+)]
 pub fn inst_to_expr_expr() -> lean_types::lean::to_expr::ToExpr<lean_obj::Obj> {
     to_expr_inst(inst_paps::of_ring_expr(), COMM_RING_EXPR.get())
 }

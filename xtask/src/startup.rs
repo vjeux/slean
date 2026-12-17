@@ -39,7 +39,7 @@ fn runnable(slean: &Path) -> Result<PathBuf, String> {
     if std::fs::hard_link(slean, &lean).is_err() {
         std::fs::copy(slean, &lean).map_err(|e| format!("{}: {e}", lean.display()))?;
     }
-    let sysroot = crate::gen_check::lean_sysroot()?;
+    let sysroot = crate::util::lean_sysroot()?;
     for d in ["lib", "include"] {
         if !tc.join(d).exists() {
             crate::util::symlink_any(&sysroot.join(d), &tc.join(d))
@@ -116,7 +116,7 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
     );
     if pct > ALLOWED_PERCENT {
         Err(format!(
-            "{line}: over the allowed +{ALLOWED_PERCENT}%. A port costs startup time: `cargo xtask abi-gen --exports --init-gaps --force` lists the modules left without Rust initializer steps"
+            "{line}: over the allowed +{ALLOWED_PERCENT}%. A port costs startup time: `cargo xtask abi-verify --init-gaps` lists the modules left without Rust initializer steps"
         ))
     } else {
         Ok(line)

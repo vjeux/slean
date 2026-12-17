@@ -12,8 +12,8 @@ Coe
 CoeHTC
 CoeHTCT
 CoeOTC
-CoeTC
 CoeOut
+CoeTC
 EStateM.Result
 EmptyCollection
 Except
@@ -67,6 +67,7 @@ Lake.Date
 Lake.Dependency
 Lake.DependencySrc
 Lake.Dynlib
+Lake.EResult
 Lake.ElanInstall
 Lake.Glob
 Lake.InitTemplate
@@ -87,6 +88,7 @@ Lake.ModuleExportInfo
 Lake.ModuleImportInfo
 Lake.ModuleLinkInfo
 Lake.ModuleMetaExportInfo
+Lake.OutputStatus
 Lake.PackageEntry
 Lake.PackageEntrySrc
 Lake.RegistryPkg

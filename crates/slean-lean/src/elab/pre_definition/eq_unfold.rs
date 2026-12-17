@@ -8,6 +8,7 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
 /// `tryURefl mvarId`: whether `rfl`, with smart unfolding off, closes the goal.
+#[lean_obj::lean_export("Lean.Meta.tryURefl", boxed)]
 pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> Result<bool, Exception> {
     let f = |o: lean_types::lean::data::options::Options| {
         crate::data::data::options::set_bool(
@@ -48,6 +49,7 @@ fn unexpected_unfold_type<T>(
 /// `realizeConst`, with the definition's equation options) on the unfolding theorem
 /// `f.eq_def : ∀ xs, f xs = rhs`, by `rfl` when it holds without smart unfolding, else by
 /// `funext` over the unfolding theorem; none without an unfolding theorem.
+#[lean_obj::lean_export("Lean.Meta.getConstUnfoldEqnFor?", boxed)]
 pub fn get_const_unfold_eqn_for_q(
     m: &mut MetaM<'_>,
     decl_name: lean_types::init::prelude::Name,

@@ -10,6 +10,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use slean_leanobj::fx::FxHashSet as HashSet;
 
 /// `NumObjs.main e`: the number of distinct `Expr` objects in `e`.
+#[lean_obj::lean_export("Lean.Expr.NumObjs.main")]
 pub fn num_objs_main(e: Expr) -> Nat {
     let mut visited = HashSet::default();
     let mut stack = vec![e];
@@ -43,6 +44,7 @@ pub fn num_objs_main(e: Expr) -> Nat {
 }
 
 /// `NumApps.main e`: for each constant, the number of distinct applications it heads.
+#[lean_obj::lean_export("Lean.Expr.NumApps.main")]
 pub fn num_apps_main(e: Expr) -> Obj {
     struct S {
         visited: HashSet<usize>,
@@ -109,6 +111,7 @@ pub fn num_apps_main(e: Expr) -> Obj {
 }
 
 /// `Expr.numObjs e : IO Nat` (src/Lean/Util/NumObjs.lean): `return unsafe NumObjs.main e`.
+#[lean_obj::lean_export("Lean.Expr.numObjs", io, boxed)]
 pub fn num_objs(e: Expr) -> Result<Nat, lean_types::init::system::io_error::Error> {
     Ok(num_objs_main(e))
 }
@@ -116,6 +119,7 @@ pub fn num_objs(e: Expr) -> Result<Nat, lean_types::init::system::io_error::Erro
 /// `Expr.numApps e threshold : IO (Array (Name × Nat))` (src/Lean/Util/NumApps.lean): the
 /// application counts above `threshold`, in the counters' key order, then `qsort`ed by count,
 /// largest first.
+#[lean_obj::lean_export("Lean.Expr.numApps", io, boxed)]
 pub fn num_apps(
     e: Expr,
     threshold: &Nat,

@@ -9,6 +9,7 @@ use lean_types::lean::server::file_worker::signature_help::CandidateKind;
 use lean_types::prelude::*;
 
 /// `Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio k`.
+#[lean_obj::lean_export("Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio", boxed, repr(x0 = u8))]
 pub fn candidate_kind_prio(k: CandidateKind) -> Nat {
     Nat::small(match k {
         CandidateKind::PipeArg => 0,
@@ -18,6 +19,9 @@ pub fn candidate_kind_prio(k: CandidateKind) -> Nat {
 }
 
 /// `lineCommentPosition? s`: where `--` first occurs.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.lineCommentPosition?"
+)]
 pub fn line_comment_position_q(s: LString) -> LOption<StringPos> {
     match s.as_str().find("--") {
         Some(i) => LOption::some(StringPos::mk(PosRaw::mk(Nat::small(i)))),
@@ -26,6 +30,10 @@ pub fn line_comment_position_q(s: LString) -> LOption<StringPos> {
 }
 
 /// `isPositionInLineComment text pos`: whether `pos` is after a `--` on its line.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.isPositionInLineComment",
+    boxed
+)]
 pub fn is_position_in_line_comment(text: FileMap, pos: &PosRaw) -> bool {
     let line = crate::data::data::position::to_position(text.clone(), pos)
         .line()
@@ -67,6 +75,10 @@ fn kc(kind: Option<CandidateKind>, control: SearchControl) -> KindControl {
 
 /// `findSignatureHelp?.determineCandidateKind stx parent`: whether `stx` (with parent `parent`)
 /// is a candidate for the signature help at `requestedPos`, and whether to keep searching.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?.determineCandidateKind",
+    boxed
+)]
 pub fn determine_candidate_kind(
     text: FileMap,
     ctx_q: &LOption<SignatureHelpContext>,
@@ -166,6 +178,11 @@ pub mod search {
 
     /// `determineSignatureHelp tree appStx`: the signature of the application whose `TermInfo` has
     /// the same range (with trailing whitespace) as `appStx`.
+    #[lean_obj::lean_export(
+        "Lean.Server.FileWorker.SignatureHelp.determineSignatureHelp",
+        io,
+        boxed
+    )]
     pub fn determine_signature_help(
         tree: InfoTree,
         app_stx: Syntax,
@@ -176,11 +193,12 @@ pub mod search {
             let i = Info::from_obj(support::arg1(args));
             let r = match i.view() {
                 InfoView::OfTermInfo { i: ti } => {
-                    let a = syntax_calls::syntax_get_range_with_trailing_q(
+                    let a = crate::data::vocab::syntax::get_range_with_trailing_q(
                         ti.to_elab_info().stx(),
                         false,
                     );
-                    let b = syntax_calls::syntax_get_range_with_trailing_q(target.get(), false);
+                    let b =
+                        crate::data::vocab::syntax::get_range_with_trailing_q(target.get(), false);
                     ranges_eq(&a, &b)
                 }
                 _ => false,
@@ -239,7 +257,8 @@ pub mod search {
             app_ctx,
             app_info.lctx().clone(),
             act.into_obj(),
-        )?;
+        )
+        .map(lean_obj::retype)?;
         let Some(fmt) = fmt.get() else {
             return Ok(LOption::none());
         };
@@ -254,6 +273,7 @@ pub mod search {
     }
 
     /// `findSignatureHelp? text ctx? cmdStx tree requestedPos`.
+    #[lean_obj::lean_export("Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?", io, boxed)]
     pub fn find_signature_help_q(
         text: FileMap,
         ctx_q: &LOption<SignatureHelpContext>,
@@ -261,13 +281,13 @@ pub mod search {
         tree: InfoTree,
         requested_pos: PosRaw,
     ) -> Result<LOption<SignatureHelp>, IoError> {
-        if is_position_in_line_comment(text.clone(), &requested_pos) {
+        if super::is_position_in_line_comment(text.clone(), &requested_pos) {
             return Ok(LOption::none());
         }
         let rp = Shared::new(requested_pos.clone());
         let visit = crate::server::support::closure_fn(1, move |args| {
             let stx = Syntax::from_obj(support::arg1(args));
-            let r = match syntax_calls::syntax_get_range_with_trailing_q(&stx, true).get() {
+            let r = match crate::data::vocab::syntax::get_range_with_trailing_q(&stx, true).get() {
                 None => false,
                 Some(range) => range_contains(range, rp.get(), true),
             };
@@ -284,7 +304,7 @@ pub mod search {
             support::of_bool(!has_args)
         })
         .into_obj();
-        let stack = syntax_calls::find_stack_q(cmd_stx, visit, accept);
+        let stack = crate::data::vocab::syntax::find_stack_q(cmd_stx, visit, accept);
         let Some(stack) = stack.get() else {
             return Ok(LOption::none());
         };
@@ -293,8 +313,13 @@ pub mod search {
         for i in 0..stack.len() {
             let stx = stack[i].clone();
             let parent = stack.get(i + 1).cloned().unwrap_or_else(Syntax::missing);
-            let r =
-                determine_candidate_kind(text.clone(), ctx_q, &requested_pos, stx.clone(), parent);
+            let r = super::determine_candidate_kind(
+                text.clone(),
+                ctx_q,
+                &requested_pos,
+                stx.clone(),
+                parent,
+            );
             if let Some(kind) = r.fst().get() {
                 candidates.push((kind.get(), stx));
             }

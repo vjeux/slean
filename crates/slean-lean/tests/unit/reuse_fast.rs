@@ -1,0 +1,161 @@
+//! Unit tests of `slean_lean::reuse::fast`, moved from `src/reuse/fast.rs` (the crate's library has no unit-test
+//! target: spec 004 FR34).
+
+#![allow(unused_imports)]
+
+use slean_lean::reuse::fast::*;
+use slean_record::{ConstPart, Fp, Read};
+use std::collections::{HashMap, HashSet};
+
+mod tests {
+    use super::*;
+
+    /// spec 030 FR24: the edit is the differing middle of the two texts, its suffix never
+    /// overlapping its prefix (an insertion of text that repeats its neighbor).
+    #[test]
+    fn edits_are_the_differing_middle() {
+        assert_eq!(edit("abc", "abc"), None);
+        assert_eq!(
+            edit("theorem a := x\n", "theorem a := yz\n"),
+            Some(Edit {
+                start: 13,
+                old_end: 14,
+                new_end: 15
+            })
+        );
+        // Inserting "aa" into "aaaa": the suffix stops where the prefix ends.
+        assert_eq!(
+            edit("aaaa", "aaaaaa"),
+            Some(Edit {
+                start: 4,
+                old_end: 4,
+                new_end: 6
+            })
+        );
+        assert_eq!(
+            edit("ab", "b"),
+            Some(Edit {
+                start: 0,
+                old_end: 1,
+                new_end: 0
+            })
+        );
+        let e = edit("a\nb\nc", "a\nB\nc").unwrap();
+        assert!(keeps_lines("a\nb\nc", "a\nB\nc", &e));
+        let e = edit("a\nb\nc", "a\nb\n\nc").unwrap();
+        assert!(!keeps_lines("a\nb\nc", "a\nb\n\nc", &e));
+        assert_eq!(line_shift("a\nb\nc", "a\nb\n\nc", &e), 1);
+        let e = edit("a\nb\nc\nd", "a\nd").unwrap();
+        assert_eq!(line_shift("a\nb\nc\nd", "a\nd", &e), -2);
+    }
+
+    /// spec 030 FR24: an edit replaces the commands from the one holding its start up to the first
+    /// starting at or after its end, across commands too, and takes the fast path only with a
+    /// command after those.
+    #[test]
+    fn the_edited_commands_hold_the_whole_edit() {
+        // Four commands, then the end of the input.
+        let spans = [(0, 10), (10, 25), (25, 40), (40, 55), (55, 56)];
+        let at = |start, old_end| Edit {
+            start,
+            old_end,
+            new_end: old_end,
+        };
+        assert_eq!(edited_commands(&spans, &at(12, 20)), Some((1, 2)));
+        assert_eq!(edited_commands(&spans, &at(10, 25)), Some((1, 2)));
+        // Across two commands, and text inserted where a command starts.
+        assert_eq!(edited_commands(&spans, &at(20, 30)), Some((1, 3)));
+        assert_eq!(edited_commands(&spans, &at(10, 40)), Some((1, 3)));
+        assert_eq!(edited_commands(&spans, &at(10, 10)), Some((1, 2)));
+        assert_eq!(edited_commands(&spans, &at(9, 9)), Some((0, 1)));
+        // Nothing but the end of the input after the edit.
+        assert_eq!(edited_commands(&spans, &at(45, 50)), None);
+        assert_eq!(edited_commands(&spans, &at(30, 50)), None);
+        assert_eq!(edited_commands(&spans, &at(56, 56)), None);
+    }
+
+    /// spec 030 FR24: a later command conflicts with the edited command's changes exactly when it
+    /// read a changed part of a constant (or a later part), the set of constants after a
+    /// constant came or went, a changed extension (a changed key of a keyed one), or something
+    /// the recordings do not track.
+    /// spec 030 FR24: a later command mentions a declaration when its text holds the name's last
+    /// component as a whole identifier.
+    #[test]
+    fn mentions_find_whole_identifiers() {
+        let text =
+            "protected alias \u{27e8}A.mp, B.mpr\u{27e9} := sortedGE_map_toDual\n#check foo.mp\n";
+        assert!(mentions(text, "List.sortedGE_map_toDual"));
+        assert!(mentions(text, "_private.M.0.foo"));
+        assert!(mentions(text, "foo"));
+        assert!(!mentions(text, "fo"));
+        assert!(!mentions(text, "sortedGE_map"));
+        assert!(!mentions("theorem foo' : True", "foo"));
+        assert!(mentions(
+            "example := \u{ab}my thm\u{bb}",
+            "\u{ab}my thm\u{bb}"
+        ));
+        assert!(!mentions("", "foo"));
+    }
+
+    #[test]
+    fn later_commands_conflict_only_on_what_changed() {
+        let mut changed = Changed::default();
+        changed.constant(1, ConstPart::Body);
+        changed.extension(10, Some([100].into_iter().collect()));
+        changed.extension(11, None);
+        let read = |r: Read| vec![(r, 0)];
+        let c = |name, part| Read::Const { name, part };
+        assert_eq!(conflict(&read(c(1, ConstPart::Interface)), &changed), None);
+        assert!(conflict(&read(c(1, ConstPart::Body)), &changed).is_some());
+        assert_eq!(conflict(&read(c(2, ConstPart::Body)), &changed), None);
+        assert_eq!(conflict(&read(Read::ConstSet { scope: 0 }), &changed), None);
+        assert_eq!(
+            conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed),
+            None
+        );
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 100 }), &changed).is_some());
+        assert!(conflict(&read(Read::ExtKey { ext: 11, key: 5 }), &changed).is_some());
+        assert!(conflict(&read(Read::Ext { ext: 10 }), &changed).is_some());
+        assert_eq!(conflict(&read(Read::Ext { ext: 12 }), &changed), None);
+        assert!(conflict(&read(Read::Volatile), &changed).is_some());
+        assert_eq!(conflict(&read(Read::Option { name: 3 }), &changed), None);
+        // A constant that came or went: its existence, and every iteration over constants.
+        changed.constant(2, ConstPart::Exists);
+        assert!(conflict(&read(c(2, ConstPart::Exists)), &changed).is_some());
+        assert!(conflict(&read(Read::ConstSet { scope: 0 }), &changed).is_some());
+        // The earliest changed part wins; a whole-extension change covers every key.
+        changed.constant(1, ConstPart::Kind);
+        assert!(conflict(&read(c(1, ConstPart::Interface)), &changed).is_some());
+        changed.extension(10, None);
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed).is_some());
+    }
+
+    /// spec 030 FR24: a later command keeps its quotation context unless its text's hash is a
+    /// context the edit traded, or its search could run into one (the context below is taken).
+    #[test]
+    fn quotation_contexts_move_only_through_collisions() {
+        let m = |i| ("M".to_string(), i);
+        let taken: HashSet<(String, u64)> = [m(10), m(20), m(21)].into_iter().collect();
+        assert!(quot_contexts_kept(&[m(50), m(70)], &taken, &[10, 20]));
+        // A later command whose text hashes to a traded context.
+        assert!(!quot_contexts_kept(&[m(50)], &taken, &[50]));
+        // A search from 20 runs through 21 into 22.
+        assert!(!quot_contexts_kept(&[m(22)], &taken, &[]));
+        assert!(quot_contexts_kept(&[], &taken, &[1]));
+    }
+
+    /// spec 030 FR24: a whole read of a positional extension (declaration ranges) does not see a
+    /// key-by-key change to the edited command's declarations; a key read of a changed key, and
+    /// a whole read after a whole change, do.
+    #[test]
+    fn positional_extensions_hide_earlier_declarations_from_whole_reads() {
+        let mut changed = Changed::default();
+        changed.positional.insert(10);
+        changed.extension(10, Some([100].into_iter().collect()));
+        let read = |r: Read| vec![(r, 0)];
+        assert_eq!(conflict(&read(Read::Ext { ext: 10 }), &changed), None);
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 100 }), &changed).is_some());
+        changed.extension(10, None);
+        assert!(conflict(&read(Read::Ext { ext: 10 }), &changed).is_some());
+    }
+}

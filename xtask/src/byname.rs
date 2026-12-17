@@ -14,7 +14,8 @@
 //!   enumerated; one whose name is computed is listed apart, with its expression, unless it is a
 //!   reviewed site of [`DYNAMIC`] (the wrappers whose names come from their callers, the IR
 //!   interpreter and JIT, user dynlibs);
-//! - the names the generated glue passes to those APIs, read from each `src/gen/exports.rs`'s
+//! - the names the glue passes to those APIs, read from the module-initializer tables (spec 016
+//!   FR67, [`scan_module_init`]) and from each hand-written block's
 //!   `export!` inputs: `forward` entries (`original!`), port symbols (`original_cached`, when
 //!   the port is switched off or checked), `globals`/`aliases`/`scalar_globals` and global ports
 //!   (`original_global`, `set_original_global`, `original_addr(_if_linked)`), initializers (the
@@ -125,6 +126,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, AOT)",
     ),
     (
+        "crates/slean-ir-capi/src/lib.rs",
+        "dynsym::lookup",
+        "spec 004 FR36: the executable-symbol check slean-ir-capi registers into slean-ir (`abi::set_own_symbols_lack`), a wrapper: the name is its caller's (slean-ir's `surely_not_native`, a native declaration's symbol)",
+    ),
+    (
         "crates/slean-ir/src/interp.rs",
         "lookup_symbol",
         "the IR interpreter: the C symbol of a declaration it calls natively (its IR's extern/native name, or the mangled name of a compiled declaration: any declaration of the loaded modules)",
@@ -165,7 +171,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "AOT: the ahead-of-time libraries next to the Lean files (paths from their manifests)",
     ),
     (
-        "crates/slean-ir/src/capi.rs",
+        "crates/slean-ir-capi/src/lib.rs",
         "lookup_symbol",
         "slean-ir's C API: `slean_cpp_<symbol>` for the C++ symbol its caller names; boxed forms of IR declarations",
     ),
@@ -426,12 +432,14 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
         if !rel.contains("/gen/") && krate != "lean-obj-macros" {
             scan_originals(&krate, &rel, &text, &table, &mut rows, &mut dynamic);
         }
-        // The `export!` inputs: the generated glue, and hand-written blocks (self-tests, natives).
+        // spec 016 FR67: a crate's module-initializer table, the generated glue's module tables.
+        if rel.ends_with(&format!("/{}", crate::module_init::FILE)) {
+            scan_module_init(&krate, &rel, &text, &mut rows);
+            continue;
+        }
+        // The `export!` inputs: hand-written blocks (self-tests, natives).
         if text.contains("lean_obj::export!") {
             scan_exports(&krate, &rel, &text, &mut rows);
-            if rel.ends_with("/src/gen/exports.rs") {
-                continue;
-            }
         }
         // Proc-macro templates take their names from the macro inputs (the export! inputs read
         // above), and so do macro_rules! templates (`stringify!($x)`): both skipped.
@@ -837,8 +845,98 @@ fn push_site(
     });
 }
 
-/// The names a generated `src/gen/exports.rs` hands to the by-name APIs, from its `export!`
-/// inputs.
+/// spec 016 FR67: the names a crate's module-initializer table hands to the by-name APIs: its
+/// modules' initializers, their globals and their steps' symbols, as a module table's.
+fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
+    let Ok(entries) = crate::module_init::parse(text) else {
+        return;
+    };
+    let line_of = |needle: &str| {
+        text.lines()
+            .position(|l| l.contains(needle))
+            .map_or(0, |i| i + 1)
+    };
+    let mut push = |needle: &str, api: &str, symbol: &str| {
+        rows.push(Row {
+            krate: krate.to_string(),
+            loc: format!("{rel}:{}", line_of(needle)),
+            api: api.to_string(),
+            symbol: symbol.to_string(),
+        });
+    };
+    for e in &entries {
+        let stem = lean_export_abi::module_initializer(&e.module);
+        let header = format!("{:?} {{", e.module);
+        for s in [
+            format!("runtime_initialize_{stem}"),
+            format!("meta_initialize_{stem}"),
+            format!("initialize_{stem}"),
+        ] {
+            push(
+                &header,
+                "module_init! (the original's initializer when the port is off)",
+                &s,
+            );
+        }
+        for g in &e.globals {
+            push(g, "global (original_global, set_original_global)", g);
+        }
+        for g in &e.scalar_globals {
+            let s = g.split(':').next().unwrap_or(g).trim();
+            push(
+                g,
+                "scalar global (original_addr, original_addr_if_linked)",
+                s,
+            );
+        }
+        for item in e.steps.iter().chain(&e.meta_steps) {
+            let toks: Vec<&str> = item.split_whitespace().collect();
+            match toks.first().copied() {
+                Some("init") => {
+                    if let Some(sym) = toks.get(1) {
+                        push(item, "init step (resolve: the init entry's function)", sym);
+                    }
+                    if let (Some(&"->"), Some(g)) = (toks.get(2), toks.get(3)) {
+                        let api = if toks.len() > 4 {
+                            "init step scalar global (original_addr_if_linked)"
+                        } else {
+                            "init step global (set_original_global)"
+                        };
+                        push(item, api, g);
+                    }
+                }
+                Some("builtin") => {
+                    if let Some(sym) = toks.get(1) {
+                        push(
+                            item,
+                            "builtin step (resolve: the registration's original, checked or unported)",
+                            sym,
+                        );
+                    }
+                }
+                Some("constant") => {
+                    if let Some(sym) = toks.get(1) {
+                        push(
+                            item,
+                            "constant step (set_original_global / original_addr_if_linked)",
+                            sym,
+                        );
+                    }
+                    if let Some(d) = toks.get(2) {
+                        push(
+                            item,
+                            "constant step (eval_constant: the declaration's IR, interpreted)",
+                            d.trim_matches('"'),
+                        );
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+/// The names an `export!` block hands to the by-name APIs, from its inputs.
 fn scan_exports(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
     let mut inside = false;
     let mut pending = false;
@@ -1093,8 +1191,8 @@ macro_rules! m { ($g:ident) => { $crate::port::original_global(stringify!($g)) }
         assert!(dynamic[0].fed_by.is_empty(), "unreviewed");
     }
 
-    /// spec 040 FR41: a port whose fallback calls its own symbol through lean_calls is found (it
-    /// recurses in the all-Rust binary), and one calling another port's symbol is not.
+    /// spec 040 FR41: a port whose fallback calls its own symbol through an `import!` item is found
+    /// (it recurses in the all-Rust binary), and one calling another port's symbol is not.
     #[test]
     fn a_port_calling_its_own_symbol_is_found() {
         let root = std::env::temp_dir().join(format!("byname-rec-{}", std::process::id()));
@@ -1104,17 +1202,13 @@ macro_rules! m { ($g:ident) => { $crate::port::original_global(stringify!($g)) }
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, t).unwrap();
         };
-        w(
-            "crates/slean-x/ports.txt",
-            "# compiled (hot accessor): Lean.Expr.foo! = vocab::foo_bang\nLean.Expr.bar = vocab::bar\n",
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-x"),
+            "pub mod vocab;\n",
         );
         w(
             "crates/slean-x/src/vocab.rs",
-            "pub fn foo_bang(e: &Expr) -> Expr { match e { _ => lean_calls::lean::expr::foo_bang(e) } }\npub fn bar(e: &Expr) -> Expr { lean_calls::lean::expr::foo_bang(e) }\n",
-        );
-        w(
-            "crates/lean-calls/src/lean/expr.rs",
-            "lean_obj::import! {\n    pub fn foo_bang(a0: &Expr) -> Expr = \"l_Lean_Expr_foo_x21\";\n}\n",
+            "lean_obj::import! {\n    fn compiled_foo_bang(a0: &Expr) -> Expr = \"l_Lean_Expr_foo_x21\";\n}\n#[lean_obj::lean_export(\"Lean.Expr.foo!\")]\npub fn foo_bang(e: &Expr) -> Expr { match e { _ => compiled_foo_bang(e) } }\n#[lean_obj::lean_export(\"Lean.Expr.bar\")]\npub fn bar(e: &Expr) -> Expr { compiled_foo_bang(e) }\n",
         );
         let rec = recursions(&root, &Originals::default());
         let _ = std::fs::remove_dir_all(&root);
@@ -1211,7 +1305,7 @@ lean_obj::export! {
 }
 "#;
         let mut rows = Vec::new();
-        scan_exports("c", "crates/c/src/gen/exports.rs", text, &mut rows);
+        scan_exports("c", "crates/c/src/selftest.rs", text, &mut rows);
         let names: BTreeSet<&str> = rows.iter().map(|r| r.symbol.as_str()).collect();
         for n in [
             "initialize_Lean_M",
@@ -1731,7 +1825,7 @@ pub struct Recursion {
     pub loc: String,
     /// The port (crate-relative Rust path).
     pub port: String,
-    /// How it calls (`lean_calls::…`, an `import!` item, `originals::…`) and the symbol.
+    /// How it calls (an `import!` item, `originals::…`) and the symbol.
     pub via: String,
     pub symbol: String,
     /// The port providing the symbol, and how it comes back (empty: the port itself).
@@ -1740,7 +1834,7 @@ pub struct Recursion {
     pub kind: &'static str,
 }
 
-/// A call into compiled Lean (`lean_calls`, an `import!` item) whose symbol the port itself
+/// A call into compiled Lean (an `import!` item) whose symbol the port itself
 /// provides: it recurses until the stack overflows.
 pub const KIND_SELF: &str = "self: recurses until the stack overflows";
 /// A typed original (`originals::f`, `slean_orig_<symbol>`) of the port's own symbol: the
@@ -1788,40 +1882,6 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
                     .or_insert_with(|| (krate.clone(), path.clone()));
             }
         }
-        // The exact symbols of the glue's port blocks (switched on or pending).
-        if let Ok(glue) = std::fs::read_to_string(e.path().join("src/gen/exports.rs")) {
-            let mut cur: Option<String> = None;
-            for raw in glue.lines() {
-                let l = raw.trim();
-                if let Some(r) = l.strip_prefix("port \"") {
-                    cur = r.split_once("= ").map(|(_, p)| {
-                        let p = p.trim().trim_end_matches('{').trim();
-                        p.strip_prefix("crate::").unwrap_or(p).to_string()
-                    });
-                } else if l == "}" {
-                    cur = None;
-                } else if let Some(p) = &cur {
-                    let sym = fn_symbol(l)
-                        .or_else(|| {
-                            l.strip_prefix("boxed ")
-                                .map(|r| r.trim_end_matches(';').trim().to_string())
-                        })
-                        .or_else(|| {
-                            l.strip_prefix("red_arg ").map(|r| {
-                                r.split('(')
-                                    .next()
-                                    .unwrap_or(r)
-                                    .trim()
-                                    .trim_end_matches(';')
-                                    .to_string()
-                            })
-                        });
-                    if let Some(s) = sym {
-                        out.insert(s, (krate.clone(), p.clone()));
-                    }
-                }
-            }
-        }
         // spec 016 FR67: an attributed crate's port entries are its functions' attributes.
         if crate::lean_export::is_attributed(&e.path())
             && let Ok(src) = crate::lean_export::scan(&e.path())
@@ -1830,45 +1890,6 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
                 for s in crate::lean_export::entry_symbols(f) {
                     out.insert(s, (krate.clone(), f.rust.clone()));
                 }
-            }
-        }
-    }
-    out
-}
-
-/// lean-calls' typed calls: `lean_calls::<module path>::<fn>` → C symbol.
-fn lean_calls_symbols(root: &Path) -> std::collections::BTreeMap<String, String> {
-    let mut out = std::collections::BTreeMap::new();
-    let base = root.join("crates/lean-calls/src");
-    let mut stack = vec![base.clone()];
-    while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                stack.push(p);
-                continue;
-            }
-            let rel = p
-                .strip_prefix(&base)
-                .unwrap_or(&p)
-                .to_string_lossy()
-                .replace('\\', "/");
-            let Some(stem) = rel.strip_suffix(".rs") else {
-                continue;
-            };
-            let stem = stem.strip_suffix("/mod").unwrap_or(stem);
-            if stem == "lib" {
-                continue;
-            }
-            let module = format!("lean_calls::{}", stem.replace('/', "::"));
-            let Ok(text) = std::fs::read_to_string(&p) else {
-                continue;
-            };
-            for (name, sym) in import_items(&text) {
-                out.insert(format!("{module}::{name}"), sym);
             }
         }
     }
@@ -1971,22 +1992,10 @@ fn delegations(
     code: &str,
     body_at: usize,
     body: &str,
-    calls: &std::collections::BTreeMap<String, String>,
     table: &Originals,
 ) -> Vec<(usize, String, String)> {
     let mut out = Vec::new();
     let b = body.as_bytes();
-    let ident_end = |i: usize| {
-        let mut j = i;
-        while j < b.len() && (is_ident(b[j]) || (b[j] == b':' && b.get(j + 1) == Some(&b':'))) {
-            if b[j] == b':' {
-                j += 2;
-            } else {
-                j += 1;
-            }
-        }
-        j
-    };
     let next_is_call = |j: usize| {
         let mut k = j;
         while k < b.len() && b[k] == b' ' {
@@ -1994,40 +2003,8 @@ fn delegations(
         }
         b.get(k) == Some(&b'(') || body[k.min(body.len())..].starts_with("::<")
     };
-    // Qualified `lean_calls::a::b::f(`.
-    let mut from = 0;
-    while let Some(k) = body[from..].find("lean_calls::") {
-        let at = from + k;
-        from = at + 12;
-        if at > 0 && is_ident(b[at - 1]) {
-            continue;
-        }
-        let end = ident_end(at);
-        let path = body[at..end].trim_end_matches(':');
-        if next_is_call(end) {
-            if let Some(sym) = calls.get(path) {
-                out.push((body_at + at, path.to_string(), sym.clone()));
-            }
-        }
-    }
-    // `use lean_calls::…` bindings of the file, and its own `import!` items.
+    // The file's own `import!` items.
     let mut aliases: Vec<(String, String)> = Vec::new();
-    let mut from = 0;
-    while let Some(k) = code[from..].find("use lean_calls::") {
-        let at = from + k;
-        from = at + 4;
-        let Some(end) = code[at..].find(';') else {
-            continue;
-        };
-        let tree: String = code[at + 4..at + end]
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
-        for (path, alias) in flatten_use(&tree) {
-            let last = path.rsplit("::").next().unwrap_or(&path).to_string();
-            aliases.push((alias.unwrap_or(last), path));
-        }
-    }
     for (name, sym) in import_items(code) {
         aliases.push((name.clone(), format!("import! {name} = {sym}")));
     }
@@ -2050,21 +2027,6 @@ fn delegations(
             {
                 if next_is_call(end) {
                     out.push((body_at + at, format!("import! {alias}"), sym.to_string()));
-                }
-                continue;
-            }
-            // A function binding (`f(`) or a module alias (`m::f(`).
-            if next_is_call(end) {
-                if let Some(sym) = calls.get(path.as_str()) {
-                    out.push((body_at + at, path.clone(), sym.clone()));
-                }
-            } else if body[end..].starts_with("::") {
-                let fend = ident_end(end + 2);
-                let full = format!("{path}{}", &body[end..fend]);
-                if next_is_call(fend) {
-                    if let Some(sym) = calls.get(full.trim_end_matches(':')) {
-                        out.push((body_at + at, full.clone(), sym.clone()));
-                    }
                 }
             }
         }
@@ -2190,7 +2152,6 @@ fn blank_non_default_version_arms(code: &str) -> String {
 /// The finish tree's self-recursive delegations (spec 040 FR41).
 pub fn recursions(root: &Path, table: &Originals) -> Vec<Recursion> {
     let provs = providers(root);
-    let calls = lean_calls_symbols(root);
     // Each port function's delegations: (krate, path) → [(loc, via, symbol)].
     let mut edges: std::collections::BTreeMap<(String, String), Vec<(String, String, String)>> =
         std::collections::BTreeMap::new();
@@ -2226,7 +2187,7 @@ pub fn recursions(root: &Path, table: &Originals) -> Vec<Recursion> {
             .to_string_lossy()
             .replace('\\', "/");
         let body_at = code[..at].len() + (body.as_ptr() as usize - code[at..].as_ptr() as usize);
-        let ds = delegations(&code, body_at, body, &calls, table);
+        let ds = delegations(&code, body_at, body, table);
         let list: Vec<(String, String, String)> = ds
             .into_iter()
             .map(|(off, via, sym)| (format!("{rel}:{}", line_of(&code, off)), via, sym))

@@ -32,6 +32,7 @@ pub struct LeanDeclIdent {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.LeanILeanHeaderSetupInfoParams")]
+#[derive(LeanToJson, LeanFromJson)]
 pub struct LeanILeanHeaderSetupInfoParams {
     version: lean_obj::Nat,
     is_setup_failure: bool,
@@ -47,6 +48,11 @@ pub struct LeanIdentifier {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.LeanIleanInfoParams")]
+#[derive(LeanToJson, LeanFromJson)]
+#[lean(field = "version", get = version, ty = lean_obj::Nat)]
+#[lean(field = "references", get = references, ty = crate::lean_std::data::tree_map::basic::TreeMap<RefIdent, RefInfo>, via = ModuleRefsJson)]
+#[lean(field = "decls", get = decls, ty = crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, DeclInfo>, via = DeclsJson)]
+#[lean(mk = <LeanIleanInfoParams as LeanIleanInfoParamsApi>::mk(version, references, decls))]
 pub struct LeanIleanInfoParams {
     version: lean_obj::Nat,
     references: crate::lean_std::data::tree_map::basic::TreeMap<RefIdent, RefInfo>,
@@ -194,4 +200,49 @@ pub mod kinds {
     pub struct RefIdentJsonRepr;
     pub struct RefInfo;
     pub struct Location;
+}
+
+/// `Lean.Lsp.ModuleRefs`'s JSON instances (Lean/Data/Lsp/Internal.lean), hand-written there (keyed
+/// by each identifier's compressed JSON), the runtime's port: other types' fields reach them
+/// through this wrapper (lean-derive's `via`: `W(field)` to write, `W.0` read).
+pub struct ModuleRefsJson<T = crate::lean_std::data::tree_map::basic::TreeMap<RefIdent, RefInfo>>(
+    pub T,
+);
+
+impl crate::derive::ToJson
+    for ModuleRefsJson<&crate::lean_std::data::tree_map::basic::TreeMap<RefIdent, RefInfo>>
+{
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::module_refs_to_json(lean_obj::Value::as_obj(self.0))
+    }
+}
+
+impl crate::derive::FromJson for ModuleRefsJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        R::module_refs_from_json(j).map(|o| Self(lean_obj::Value::from_obj(o)))
+    }
+}
+
+/// `Lean.Lsp.Decls`'s JSON instances (Lean/Data/Lsp/Internal.lean), the runtime's port: other
+/// types' fields reach them through this wrapper (lean-derive's `via`).
+pub struct DeclsJson<
+    T = crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, DeclInfo>,
+>(pub T);
+
+impl crate::derive::ToJson
+    for DeclsJson<&crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::LString, DeclInfo>>
+{
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::decls_to_json(lean_obj::Value::as_obj(self.0))
+    }
+}
+
+impl crate::derive::FromJson for DeclsJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        R::decls_from_json(j).map(|o| Self(lean_obj::Value::from_obj(o)))
+    }
 }

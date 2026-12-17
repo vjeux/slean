@@ -9,10 +9,108 @@
 
 use crate::util::Args;
 use sha2::{Digest, Sha256};
-use slean_version::{LeanMinor, SourceTarball};
 use std::io::{BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
+
+/// The exact Lean release this branch targets (spec 036 DEC-3, DEC-4).
+pub const DEFAULT_LEAN_VERSION: &str = "4.36.0";
+
+/// Pinned upstream GitHub source tarball for a Lean release (spec 036 FR7, DEC-3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceTarball {
+    pub version: &'static str,
+    pub url: &'static str,
+    pub sha256: &'static str,
+}
+
+/// Pinned official GitHub source tarballs for every supported exact Lean patch release
+/// (spec 036 FR7, DEC-3; kept solely in `xtask` for `upstream-audit` and branch bring-up).
+pub const SOURCE_TARBALL_4_33_0: SourceTarball = SourceTarball {
+    version: "4.33.0",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.33.0.tar.gz",
+    sha256: "348d0839049a7cbb72b5e82196670e4ded6e1f8ec4610cd6c5188b2754a1f24c",
+};
+pub const SOURCE_TARBALL_4_33_1: SourceTarball = SourceTarball {
+    version: "4.33.1",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.33.1.tar.gz",
+    sha256: "561b500da16419aec0baeba5dc47ad11979b5bdcd30a02aafc88c3eed599b766",
+};
+pub const SOURCE_TARBALL_4_34_0: SourceTarball = SourceTarball {
+    version: "4.34.0",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.34.0.tar.gz",
+    sha256: "c6a2f9c57cebbe390beef82fafcb3a66274301cb9f9a70ceba0b125661533981",
+};
+pub const SOURCE_TARBALL_4_34_1: SourceTarball = SourceTarball {
+    version: "4.34.1",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.34.1.tar.gz",
+    sha256: "9bb0bed7bae752a281e9923163d50da4193e36480cf5f639658e2e1502294056",
+};
+pub const SOURCE_TARBALL_4_35_0: SourceTarball = SourceTarball {
+    version: "4.35.0",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.35.0.tar.gz",
+    sha256: "6747b099d03d3675f2716e7cf5924a16bfbf75822b13a3d36f51f933ffcc307b",
+};
+pub const SOURCE_TARBALL_4_36_0: SourceTarball = SourceTarball {
+    version: "4.36.0",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.36.0.tar.gz",
+    sha256: "9057b59c21958c68b2052fb0411e575f8ed5479b7f931a219b86be7833602eaf",
+};
+pub const SOURCE_TARBALL_4_37_0: SourceTarball = SourceTarball {
+    version: "4.37.0",
+    url: "https://github.com/leanprover/lean4/archive/refs/tags/v4.37.0.tar.gz",
+    sha256: "6d5a6f42f3d58eefe280f51ce5364fcca54c2f677b10a37fd189606804302a9b",
+};
+
+/// Every pinned exact Lean patch release tarball (spec 036 FR7, DEC-3).
+pub const ALL_SOURCE_TARBALLS: [SourceTarball; 7] = [
+    SOURCE_TARBALL_4_33_0,
+    SOURCE_TARBALL_4_33_1,
+    SOURCE_TARBALL_4_34_0,
+    SOURCE_TARBALL_4_34_1,
+    SOURCE_TARBALL_4_35_0,
+    SOURCE_TARBALL_4_36_0,
+    SOURCE_TARBALL_4_37_0,
+];
+
+/// Pinned source tarball for an exact release tag (`"4.33.0"`, `"v4.34.0"`, `"leanprover/lean4:v4.34.1"`)
+/// or a minor (`"4.35"` -> its default patch) (spec 036 FR7, DEC-3).
+pub fn source_tarball_for(raw: &str) -> Result<SourceTarball, String> {
+    let s = raw.trim();
+    let s = s.strip_prefix("leanprover/lean4:").unwrap_or(s);
+    let s = s.strip_prefix('v').unwrap_or(s);
+    let core = s.split('-').next().unwrap_or(s);
+    if let Some(pin) = ALL_SOURCE_TARBALLS.iter().find(|t| t.version == core) {
+        return Ok(*pin);
+    }
+    match core {
+        "4.33" => Ok(SOURCE_TARBALL_4_33_1),
+        "4.34" => Ok(SOURCE_TARBALL_4_34_1),
+        "4.35" => Ok(SOURCE_TARBALL_4_35_0),
+        "4.36" => Ok(SOURCE_TARBALL_4_36_0),
+        "4.37" => Ok(SOURCE_TARBALL_4_37_0),
+        _ => Err(format!(
+            "unsupported Lean version `{raw}` (pinned: 4.33.0, 4.33.1, 4.34.0, 4.34.1, 4.35.0, 4.36.0, 4.37.0)"
+        )),
+    }
+}
+
+/// Verified upstream `leanprover/lean4` git commit hash for an exact patch tag (`"4.33.0"`..`"4.37.0"`)
+/// (spec 036 DEC-3).
+#[allow(dead_code)]
+pub fn githash_for(raw: &str) -> Result<&'static str, String> {
+    let pin = source_tarball_for(raw)?;
+    Ok(match pin.version {
+        "4.33.0" => "d8b18978322de05a8f3dba51ef03cf5461676c17",
+        "4.33.1" => "819816b2e0a3bf405af45ae5c7af2491d8f5bee6",
+        "4.34.0" => "293d5d0c0c3f3dded4688b3ccd6a33939ac5102b",
+        "4.34.1" => "5045d0056413266e57c625dcd7c365b10e377c52",
+        "4.35.0" => "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+        "4.36.0" => "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+        "4.37.0" => "8ace68f13a4e75a6379035dc8cb6366221ca8c1d",
+        other => return Err(format!("no pinned githash for Lean `{other}`")),
+    })
+}
 
 pub const USAGE: &str = "  lean-src [--lean-version V] [--cache-dir DIR] [--refresh]
       Ensure upstream Lean's verified Init/Std/Lean/lake .lean sources (plus LICENSE) are
@@ -160,21 +258,19 @@ pub fn vendored() -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Ensure `minor`'s verified `Init`/`Std`/`Lean`/`lake` source tree exists under
-/// [`default_cache_root`], returning `<cache>/<version>` (which contains `LICENSE`,
-/// `src/Init.lean`, `src/Init/`, `src/Std.lean`, `src/Std/`, `src/Lean.lean`, `src/Lean/`,
-/// `src/lake/Lake.lean`, `src/lake/Lake/`). Never hits the network when a verified copy is
-/// already cached.
-pub fn ensure(minor: LeanMinor) -> Result<PathBuf, String> {
-    if minor.is_default() {
-        return vendored();
-    }
-    ensure_in(minor, &default_cache_root()?, false)
+/// Ensure this branch's verified `Init`/`Std`/`Lean`/`lake` source tree (from vendored `stdlib/`).
+pub fn ensure() -> Result<PathBuf, String> {
+    vendored()
 }
 
-/// Like [`ensure`], under an explicit `cache_root` (`refresh` forces a fresh download/verify).
-pub fn ensure_in(minor: LeanMinor, cache_root: &Path, refresh: bool) -> Result<PathBuf, String> {
-    let pin = minor.source_tarball();
+/// Fetch and verify an exact Lean patch release tag (e.g. `"4.33.0"`, `"4.34.0"`;
+/// spec 036 FR7, DEC-3) under an explicit `cache_root`.
+pub fn ensure_release_in(
+    version: &str,
+    cache_root: &Path,
+    refresh: bool,
+) -> Result<PathBuf, String> {
+    let pin = source_tarball_for(version)?;
     ensure_from(pin, cache_root, Path::new("curl"), refresh)
 }
 
@@ -434,9 +530,10 @@ fn sha256_file(path: &Path) -> Result<String, String> {
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["lean-version", "cache-dir"])?;
     args.check(&["lean-version", "cache-dir", "refresh"])?;
-    let minor = match args.value("lean-version") {
-        Some(v) => LeanMinor::parse(v)?,
-        None => LeanMinor::V4_36,
+    let raw_version = args.value("lean-version");
+    let pin = match raw_version {
+        Some(v) => source_tarball_for(v)?,
+        None => SOURCE_TARBALL_4_36_0,
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),
@@ -444,10 +541,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     // The default version's sources are the repository's own; --cache-dir or --refresh fetches its
     // tarball still (to check `stdlib/` against it).
-    let dir = if minor.is_default() && args.value("cache-dir").is_none() && !args.has("refresh") {
+    let dir = if pin.version == DEFAULT_LEAN_VERSION
+        && args.value("cache-dir").is_none()
+        && !args.has("refresh")
+    {
         vendored()?
     } else {
-        ensure_in(minor, &cache_root, args.has("refresh"))?
+        ensure_release_in(pin.version, &cache_root, args.has("refresh"))?
     };
     println!("{}", dir.display());
     Ok(())
@@ -499,7 +599,7 @@ mod tests {
     fn the_vendored_sources_are_leans_byte_for_byte() {
         let dir = vendored().unwrap();
         assert_eq!(tree_digest(files_on_disk(&dir).unwrap()), STDLIB_DIGEST);
-        assert_eq!(ensure(LeanMinor::V4_36).unwrap(), dir);
+        assert_eq!(ensure().unwrap(), dir);
         assert!(dir.join("src/lake/Lake.lean").is_file());
         assert!(!dir.join("src/include").exists(), "headers are slean-rt's");
     }
@@ -674,6 +774,31 @@ mod tests {
         let dir2 = ensure_from(pin, &cache, Path::new("/nonexistent/curl"), false).unwrap();
         assert_eq!(dir2, dir);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// spec 036 FR7: every supported Lean release pins a verified GitHub source tarball URL and
+    /// 64-hex SHA-256 digest (and exact commit hash).
+    #[test]
+    fn source_tarballs_are_pinned_for_every_minor() {
+        for pin in ALL_SOURCE_TARBALLS {
+            assert!(
+                pin.url
+                    .starts_with("https://github.com/leanprover/lean4/archive/refs/tags/v"),
+                "{}",
+                pin.url
+            );
+            assert!(pin.url.ends_with(".tar.gz"), "{}", pin.url);
+            assert_eq!(pin.sha256.len(), 64, "{}", pin.version);
+            assert!(
+                pin.sha256
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+                "{}",
+                pin.sha256
+            );
+            assert_eq!(source_tarball_for(pin.version).unwrap(), pin);
+            assert_eq!(githash_for(pin.version).unwrap().len(), 40);
+        }
     }
 
     /// spec 036 FR7: a SHA-256 mismatch fails loudly naming expected vs actual digests and extracts

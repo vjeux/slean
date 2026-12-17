@@ -31,27 +31,32 @@ fn modify_mctx(f: Obj, s: Obj, idx: usize) -> Obj {
 
 /// `AbstractMVars.instMonadMCtxM._lam_0` (AbstractMVars.lean:32): `getMCtx`, `mctx` being
 /// `State`'s field 2.
+#[lean_obj::lean_export("Lean.Meta.AbstractMVars.instMonadMCtxM._lam_0", boxed)]
 pub fn abstract_mvars_get_mctx(s: &Obj, s_owned: Obj) -> Obj {
     get_mctx(s, s_owned, 2)
 }
 
 /// `AbstractMVars.instMonadMCtxM._lam_1` (AbstractMVars.lean:33): `modifyMCtx`.
+#[lean_obj::lean_export("Lean.Meta.AbstractMVars.instMonadMCtxM._lam_1")]
 pub fn abstract_mvars_modify_mctx(f: Obj, s: Obj) -> Obj {
     modify_mctx(f, s, 2)
 }
 
 /// `SynthInstance.MkTableKey.instMonadMCtxM._lam_0` (SynthInstance.lean:114): `getMCtx`,
 /// `mctx` being `MkTableKey.State`'s field 3.
+#[lean_obj::lean_export("Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._lam_0", boxed)]
 pub fn mk_table_key_get_mctx(s: &Obj, s_owned: Obj) -> Obj {
     get_mctx(s, s_owned, 3)
 }
 
 /// `SynthInstance.MkTableKey.instMonadMCtxM._lam_1` (SynthInstance.lean:115): `modifyMCtx`.
+#[lean_obj::lean_export("Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._lam_1")]
 pub fn mk_table_key_modify_mctx(f: Obj, s: Obj) -> Obj {
     modify_mctx(f, s, 3)
 }
 
 /// `instBEqInstanceEntry._lam_0 e₁ e₂` (Instances.lean:67): `e₁.val == e₂.val` (Expr.eqv).
+#[lean_obj::lean_export("Lean.Meta.instBEqInstanceEntry._lam_0", boxed)]
 pub fn inst_beq_instance_entry(a: &Obj, b: &Obj) -> u8 {
     use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
     (InstanceEntry::cast_ref(a).val() == InstanceEntry::cast_ref(b).val()) as u8
@@ -67,6 +72,7 @@ lean_obj::import! {
 /// it the element `ToString` instances of `paramsPos` (`Option Nat`), `indicesPos` (`Nat`),
 /// `produceMotive` (`Bool`) and `univLevelPos` (`RecursorUnivLevelPos`): one field per line
 /// between braces, `motive` being `numParams`.
+#[lean_obj::lean_export("Lean.Meta.RecursorInfo.instToString._lam_0")]
 pub fn recursor_info_to_string(
     params_inst: Obj,
     indices_inst: Obj,
@@ -142,6 +148,7 @@ fn ca_cache_ref(st: &StRef<CaState>) -> lean_obj::monad::LeanRef<Obj> {
 /// `instMonadCacheExprCheckAssignmentM`'s `findCached?` (ExprDefEq.lean:991): `(← get).cache.get?
 /// e`, under the reader context and the state reference of `CheckAssignmentM`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_1", io, boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn check_assignment_find_cached(
     e: &lean_types::lean::expr::Expr,
     _ctx: &CaCtx,
@@ -163,6 +170,7 @@ pub fn check_assignment_find_cached(
 /// `instMonadCacheExprCheckAssignmentM`'s `cache` (ExprDefEq.lean:994): `modify fun s => { s with
 /// cache := s.cache.insert e r }`, the map taken out of the reference while it is updated.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM._private_3", io, boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn check_assignment_cache(
     e: lean_types::lean::expr::Expr,
     r: lean_types::lean::expr::Expr,
@@ -187,6 +195,7 @@ pub fn check_assignment_cache(
 /// `CheckAssignment.findCached? e` (private, ExprDefEq.lean): the instance's `findCached?`
 /// (inlined user code calls it by name).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?", io, boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn check_assignment_find_cached_private(
     e: &lean_types::lean::expr::Expr,
     ctx: &CaCtx,
@@ -202,6 +211,7 @@ pub fn check_assignment_find_cached_private(
 
 /// `CheckAssignment.cache e r` (private, ExprDefEq.lean): the instance's `cache`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache", io, boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn check_assignment_cache_private(
     e: lean_types::lean::expr::Expr,
     r: lean_types::lean::expr::Expr,
@@ -218,6 +228,7 @@ pub fn check_assignment_cache_private(
 /// `instToFormatUnificationHints._lam_0 inst h` (UnificationHint.lean, `format h.discrTree`), the
 /// closure FR46's generated instance constant is: `DiscrTree.format` at the captured
 /// `ToFormat Name`. `UnificationHints` is a one-field structure, so `h` is its tree.
+#[lean_obj::lean_export("Lean.Meta.instToFormatUnificationHints._lam_0")]
 pub fn inst_to_format_unification_hints(tofmt: Obj, h: Obj) -> Obj {
     crate::meta::discr_tree::basic::exports::format_e(Value::from_obj(tofmt), Value::from_obj(h))
         .into_obj()
@@ -225,6 +236,7 @@ pub fn inst_to_format_unification_hints(tofmt: Obj, h: Obj) -> Obj {
 
 /// `instToJsonSuggestionStyle._lam_0 s` (TryThis.lean: `SuggestionStyle := Json deriving
 /// ToJson`), the closure FR46's generated instance constant is: the style is its JSON.
+#[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle._lam_0", boxed)]
 pub fn inst_to_json_suggestion_style(s: &Obj) -> Obj {
     s.clone()
 }

@@ -1067,6 +1067,7 @@ pub fn curry(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr) -> R<Expr> {
 pub mod exports {
 
     /// `ArgsPacker.curryParam argsPacker value type k`.
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.curryParam", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn curry_param(
         m: &mut MetaM<'_>,
         p: ArgsPacker,
@@ -1078,11 +1079,13 @@ pub mod exports {
     }
 
     /// `argsPacker.numFuncs`: the number of packed functions.
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.numFuncs", boxed)]
     pub fn num_funcs(ap: &lean_types::lean::meta::args_packer::basic::ArgsPacker) -> Nat {
         use lean_types::lean::meta::args_packer::basic::ArgsPackerApi as _;
         Nat::small(ap.var_namess().len())
     }
     /// `argsPacker.arities`: each packed function's arity.
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.arities")]
     pub fn arities(ap: lean_types::lean::meta::args_packer::basic::ArgsPacker) -> LArray<Nat> {
         use lean_types::lean::meta::args_packer::basic::ArgsPackerApi as _;
         ap.var_namess()
@@ -1091,6 +1094,7 @@ pub mod exports {
             .collect()
     }
     /// `argsPacker.onlyOneUnary`: one function of one argument.
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.onlyOneUnary", boxed)]
     pub fn only_one_unary(ap: &lean_types::lean::meta::args_packer::basic::ArgsPacker) -> bool {
         use lean_types::lean::meta::args_packer::basic::ArgsPackerApi as _;
         let v = ap.var_namess();
@@ -1113,24 +1117,31 @@ pub mod exports {
         var_namess(p.var_namess())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.packType", boxed)]
     pub fn unary_pack_type(m: &mut MetaM<'_>, xs: LArray<Expr>) -> R<Expr> {
         unary::pack_type(m, &v(&xs))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.pack", boxed)]
     pub fn unary_pack(ty: &Expr, args: &LArray<Expr>) -> Expr {
         unary::pack(ty, &v(args))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.unpack", boxed)]
     pub fn unary_unpack(arity: &Nat, e: Expr) -> lean_types::Option<LArray<Expr>> {
         lean_types::Option::from_option(unary::unpack(n(arity), &e).map(LArray::from_vec))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.uncurryType", boxed)]
     pub fn unary_uncurry_type(m: &mut MetaM<'_>, var_names: LArray<Name>, ty: Expr) -> R<Expr> {
         unary::uncurry_type(m, &names(&var_names), &ty)
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Unary.uncurry", boxed)]
     pub fn unary_uncurry(m: &mut MetaM<'_>, var_names: LArray<Name>, e: Expr) -> R<Expr> {
         unary::uncurry(m, &names(&var_names), &e)
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.packType", boxed)]
     pub fn mutual_pack_type(m: &mut MetaM<'_>, ds: LArray<Expr>) -> R<Expr> {
         mutual::pack_type(m, &v(&ds))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.pack", boxed)]
     pub fn mutual_pack(
         m: &mut MetaM<'_>,
         num_funcs: &Nat,
@@ -1140,20 +1151,25 @@ pub mod exports {
     ) -> R<Expr> {
         mutual::pack(m, n(num_funcs), &domain, n(fidx), &arg)
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.unpack", boxed)]
     pub fn mutual_unpack(num_funcs: &Nat, e: Expr) -> lean_types::Option<Prod<Nat, Expr>> {
         lean_types::Option::from_option(
             mutual::unpack(n(num_funcs), &e).map(|(i, e)| Prod::new(Nat::small(i), e)),
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.mkCodomain", boxed)]
     pub fn mutual_mk_codomain(m: &mut MetaM<'_>, types: LArray<Expr>, x: Expr) -> R<Expr> {
         mutual::mk_codomain(m, &v(&types), &x)
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.uncurryType", boxed)]
     pub fn mutual_uncurry_type(m: &mut MetaM<'_>, types: LArray<Expr>) -> R<Expr> {
         mutual::uncurry_type(m, &v(&types))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.uncurryTypeND", boxed)]
     pub fn mutual_uncurry_type_nd(m: &mut MetaM<'_>, types: LArray<Expr>) -> R<Expr> {
         mutual::uncurry_type_nd(m, &v(&types))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.uncurryWithType", boxed)]
     pub fn mutual_uncurry_with_type(
         m: &mut MetaM<'_>,
         result_type: Expr,
@@ -1161,15 +1177,19 @@ pub mod exports {
     ) -> R<Expr> {
         mutual::uncurry_with_type(m, &result_type, &v(&es))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.uncurry", boxed)]
     pub fn mutual_uncurry(m: &mut MetaM<'_>, es: LArray<Expr>) -> R<Expr> {
         mutual::uncurry(m, &v(&es))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.uncurryND", boxed)]
     pub fn mutual_uncurry_nd(m: &mut MetaM<'_>, es: LArray<Expr>) -> R<Expr> {
         mutual::uncurry_nd(m, &v(&es))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.curryType", boxed)]
     pub fn mutual_curry_type(m: &mut MetaM<'_>, k: &Nat, ty: Expr) -> R<LArray<Expr>> {
         Ok(LArray::from_vec(mutual::curry_type(m, n(k), &ty)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.pack", boxed)]
     pub fn pack(
         m: &mut MetaM<'_>,
         p: &ArgsPacker,
@@ -1179,17 +1199,21 @@ pub mod exports {
     ) -> R<Expr> {
         super::pack(m, &vn(p), &domain, n(&fidx), &v(args))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.unpack", boxed)]
     pub fn unpack(p: &ArgsPacker, e: Expr) -> lean_types::Option<Prod<Nat, LArray<Expr>>> {
         lean_types::Option::from_option(
             super::unpack(&vn(p), &e).map(|(i, a)| Prod::new(Nat::small(i), LArray::from_vec(a))),
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.uncurryType", boxed)]
     pub fn uncurry_type(m: &mut MetaM<'_>, p: &ArgsPacker, types: &LArray<Expr>) -> R<Expr> {
         super::uncurry_type(m, &vn(p), &v(types))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.uncurry", boxed)]
     pub fn uncurry(m: &mut MetaM<'_>, p: &ArgsPacker, es: &LArray<Expr>) -> R<Expr> {
         super::uncurry(m, &vn(p), &v(es))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.uncurryWithType", boxed)]
     pub fn uncurry_with_type(
         m: &mut MetaM<'_>,
         p: &ArgsPacker,
@@ -1198,15 +1222,19 @@ pub mod exports {
     ) -> R<Expr> {
         super::uncurry_with_type(m, &vn(p), &result_type, &v(es))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.uncurryND", boxed)]
     pub fn uncurry_nd(m: &mut MetaM<'_>, p: &ArgsPacker, es: &LArray<Expr>) -> R<Expr> {
         super::uncurry_nd(m, &vn(p), &v(es))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.curryProj", boxed)]
     pub fn curry_proj(m: &mut MetaM<'_>, p: &ArgsPacker, e: Expr, i: Nat) -> R<Expr> {
         super::curry_proj(m, &vn(p), &e, n(&i))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.curryType", boxed)]
     pub fn curry_type(m: &mut MetaM<'_>, p: &ArgsPacker, t: Expr) -> R<LArray<Expr>> {
         Ok(LArray::from_vec(super::curry_type(m, &vn(p), &t)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.curry", boxed)]
     pub fn curry(m: &mut MetaM<'_>, p: &ArgsPacker, e: Expr) -> R<Expr> {
         super::curry(m, &vn(p), &e)
     }

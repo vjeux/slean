@@ -32,6 +32,7 @@ pub mod exports {
         keys = "c:GetElem.getElem:8 c:Array:1 * c:Nat:0 * * * * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Array.reduceGetElem", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_get_elem(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_GET_ELEM.get(), 8) else {
             return Ok(dcontinue());
@@ -43,7 +44,7 @@ pub mod exports {
             xs[n].clone()
         } else {
             ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
-                ::lean_obj::retype_ref(lc::expr::INST_INHABITED_EXPR.get()),
+                ::lean_obj::retype_ref(crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get()),
                 lean_obj::LString::new("Error: index out of bounds"),
             ))
         };
@@ -57,6 +58,7 @@ pub mod exports {
         keys = "c:GetElem?.getElem?:7 c:Array:1 * c:Nat:0 * * * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Array.reduceGetElem?", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_get_elem_q(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_GET_ELEM_Q.get(), 7) else {
             return Ok(dcontinue());
@@ -80,6 +82,7 @@ pub mod exports {
         keys = "c:GetElem?.getElem!:8 c:Array:1 * c:Nat:0 * * * * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("Array.reduceGetElem!", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_get_elem_bang(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_GET_ELEM_BANG.get(), 8) else {
             return Ok(dcontinue());

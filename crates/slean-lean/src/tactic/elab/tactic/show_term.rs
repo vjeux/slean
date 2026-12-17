@@ -115,6 +115,7 @@ pub mod exports {
         range = "13:27-19:31",
         selection = "13:31-13:43"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.ShowTerm.evalShowTerm", boxed)]
     pub fn eval_show_term(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_show_term(t, &stx)
@@ -129,6 +130,7 @@ pub mod exports {
         range = "22:38-28:34",
         selection = "22:42-22:54"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.ShowTerm.elabShowTerm", boxed)]
     pub fn elab_show_term(
         t: &mut TermM<'_>,
         stx: Syntax,

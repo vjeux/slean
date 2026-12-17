@@ -56,6 +56,7 @@ fn elab_with_attribute(
 }
 
 /// `elabSymSimproc stx`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabSymSimproc", boxed)]
 pub fn elab_sym_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
     let attr =
@@ -66,6 +67,7 @@ pub fn elab_sym_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
 }
 
 /// `elabSymDischarger stx`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabSymDischarger", boxed)]
 pub fn elab_sym_discharger(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
     let attr =
@@ -76,6 +78,7 @@ pub fn elab_sym_discharger(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
 }
 
 /// `elabSymDSimproc stx`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabSymDSimproc", boxed)]
 pub fn elab_sym_d_simproc(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     let stx = &stx;
     let attr =

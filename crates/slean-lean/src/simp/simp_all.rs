@@ -281,6 +281,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.simpAll`.
+    #[lean_obj::lean_export("Lean.Meta.simpAll", boxed)]
     pub fn simp_all(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

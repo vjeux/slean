@@ -45,6 +45,7 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.rename", boxed)]
     pub fn rename(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

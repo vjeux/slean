@@ -262,14 +262,18 @@ pub mod lean_consts {
         pap fn p_l_std_tactic_bvdecide_bvunop_tostring_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVUnOp_toString" / 1;
         pap fn p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instToStringBVBit___lam__0" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinOp.instToString")] pub c_l_std_tactic_bvdecide_bvbinop_insttostring "Std.Tactic.BVDecide.BVBinOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinPred.instToString")] pub c_l_std_tactic_bvdecide_bvbinpred_insttostring "Std.Tactic.BVDecide.BVBinPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.instToString")] pub c_l_std_tactic_bvdecide_bvpred_insttostring "Std.Tactic.BVDecide.BVPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvpred_tostring_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVUnOp.instToString")] pub c_l_std_tactic_bvdecide_bvunop_insttostring "Std.Tactic.BVDecide.BVUnOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvunop_tostring_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instInhabitedBVBit")] pub c_l_std_tactic_bvdecide_instinhabitedbvbit "Std.Tactic.BVDecide.instInhabitedBVBit" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinOp.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvbinop_insttostring "Std.Tactic.BVDecide.BVBinOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinop_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVBinPred.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvbinpred_insttostring "Std.Tactic.BVDecide.BVBinPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvbinpred_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvpred_insttostring "Std.Tactic.BVDecide.BVPred.instToString" = { obj(p_l_std_tactic_bvdecide_bvpred_tostring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVUnOp.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvunop_insttostring "Std.Tactic.BVDecide.BVUnOp.instToString" = { obj(p_l_std_tactic_bvdecide_bvunop_tostring_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instInhabitedBVBit", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_instinhabitedbvbit "Std.Tactic.BVDecide.instInhabitedBVBit" = {
         let v6962_x_1 = nat(1);
         let v6962_x_2 = nat(0);
         ctor(0, [v6962_x_2.clone(), v6962_x_1.clone(), v6962_x_2.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit")] pub c_l_std_tactic_bvdecide_insttostringbvbit "Std.Tactic.BVDecide.instToStringBVBit" = { obj(p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instToStringBVBit", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_insttostringbvbit "Std.Tactic.BVDecide.instToStringBVBit" = { obj(p_l_std_tactic_bvdecide_insttostringbvbit_lam_0_0()) } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "computed/derived.rs"]
+pub mod derived;

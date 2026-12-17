@@ -581,6 +581,7 @@ pub(crate) fn simp_jp_cases(m: &mut CompilerM<'_>, code: &Code) -> Res<Option<Co
 }
 
 /// `Simp.simpJpCases?` as exported: the code owned.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.simpJpCases?", boxed)]
 pub fn simp_jp_cases_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_types::Option<Code>> {
     Ok(match simp_jp_cases(m, &code)? {
         Some(c) => lean_types::Option::some(c),
@@ -609,11 +610,16 @@ pub mod entries {
     }
 
     /// `Simp.isJpCases? decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.isJpCases?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn is_jp_cases_q(m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<lean_types::Option<Nat>> {
         Ok(opt(is_jp_cases(m, decl)))
     }
 
     /// `isJpCases?.go code prefixSize` (its `decl` and `small` captured).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.isJpCases?.go",
+        boxed
+    )]
     pub fn is_jp_cases_q_go(
         decl: &FunDecl,
         small: &Nat,
@@ -625,12 +631,20 @@ pub mod entries {
     }
 
     /// `extractJpCases code`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.extractJpCases",
+        boxed
+    )]
     pub fn extract_jp_cases_entry(code: &Code) -> Prod<LArray<CodeDecl>, Cases> {
         let (decls, cases) = extract_jp_cases(code);
         Prod::new(LArray::from_vec(decls), cases)
     }
 
     /// `extractJpCases.go code decls`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.extractJpCases.go",
+        boxed
+    )]
     pub fn extract_jp_cases_go(
         code: &Code,
         decls: LArray<CodeDecl>,
@@ -642,6 +656,10 @@ pub mod entries {
     }
 
     /// `mkJpAlt decls params targetParamIdx fields k default`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.mkJpAlt",
+        boxed
+    )]
     pub fn mk_jp_alt_entry(
         m: &mut CompilerM<'_>,
         decls: LArray<CodeDecl>,
@@ -659,6 +677,10 @@ pub mod entries {
     }
 
     /// `mkJmpNewArgs args targetParamIdx fields dependsOnTarget`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.mkJmpNewArgs",
+        boxed
+    )]
     pub fn mk_jmp_new_args_entry(
         args: LArray<Arg>,
         target_param_idx: Nat,
@@ -676,6 +698,10 @@ pub mod entries {
     }
 
     /// `mkJmpArgsAtJp params targetParamIdx fields dependsOnTarget`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.mkJmpArgsAtJp",
+        boxed
+    )]
     pub fn mk_jmp_args_at_jp_entry(
         params: LArray<Param>,
         target_param_idx: Nat,
@@ -691,6 +717,7 @@ pub mod entries {
     type InfoMap = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, LInfo>;
 
     /// `JpCasesInfoMap.isCandidate info`: some join point has a constructor jump.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.JpCasesInfoMap.isCandidate", boxed)]
     pub fn jp_cases_info_map_is_candidate(info: &lean_obj::Obj) -> bool {
         use lean_containers::tree_map::TreeMapExt;
         use lean_containers::tree_set::TreeSetExt;
@@ -701,6 +728,7 @@ pub mod entries {
     /// `Simp.collectJpCasesInfo code`: the native collection from a fresh state, as Lean's
     /// `FVarIdMap JpCasesInfo` (keys by `Name.quickCmp` of their names, constructor names in a
     /// `NameSet`).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.collectJpCasesInfo", boxed)]
     pub fn collect_jp_cases_info_entry(m: &mut CompilerM<'_>, code: Code) -> Res<lean_obj::Obj> {
         use lean_containers::tree_map::TreeMapExt;
         use lean_containers::tree_set::TreeSetExt;

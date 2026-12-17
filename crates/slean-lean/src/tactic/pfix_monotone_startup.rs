@@ -10,6 +10,12 @@ use lean_types::lean::exception::Exception;
 /// "monotonicity theorem", add := fun decl _ kind => MetaM.run' do … }`: its `initFn` (`ref` the
 /// initFn's own name; `add` the pap of the exported `_lam_3` over the closed terms' `0`, `{}`, the
 /// error thunk `_lam_0` and `"Lean"`; `erase` the default `_lam_4`), FR26.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_partial_fixpoint_monotone_attr() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
@@ -39,6 +45,11 @@ pub fn init_fn_partial_fixpoint_monotone_attr() -> Result<Obj, IoError> {
 /// `partial_fixpoint_monotone`'s error thunk (`initFn._lam_0`, over `"Lean"`): ``throwError
 /// "`[partial_fixpoint_monotone]` attribute only applies to lemmas proving {.ofConstName
 /// ``monotone}"``.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_0._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn partial_fixpoint_monotone_not_monotone(
     m: &mut lean_types::monad::MetaM<'_>,
     lean: Obj,
@@ -63,6 +74,11 @@ pub fn partial_fixpoint_monotone_not_monotone(
 /// inst_α β inst_β f`; `f` (beta-reduced, eta-expanded unless a lambda, `headBetaUnderLambda`)
 /// under one binder gives the discrimination-tree key, and `monotoneExt.add (decl, key) kind`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_3._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn partial_fixpoint_monotone_add(
     m: &mut lean_types::monad::CoreM<'_>,
     _zero: Obj,
@@ -164,6 +180,11 @@ pub fn partial_fixpoint_monotone_add(
 
 /// `partial_fixpoint_monotone`'s default `erase` (`initFn._lam_4`): the attribute cannot be
 /// erased.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._lam_4._@.Lean.Elab.Tactic.Monotonicity.1250514167._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn partial_fixpoint_monotone_erase(
     m: &mut lean_types::monad::CoreM<'_>,
     attr: Obj,

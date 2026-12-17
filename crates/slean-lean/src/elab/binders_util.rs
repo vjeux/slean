@@ -21,6 +21,7 @@ fn set_arg(stx: &Syntax, i: usize, a: Syntax) -> Syntax {
 }
 
 /// `expandOptType ref optType`: the type of an `optType` (`(" : " term)?`), or a hole at `ref`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandOptType", boxed)]
 pub fn expand_opt_type(r#ref: &Syntax, opt_type: &Syntax) -> Syntax {
     if slean_init::core_data::init::meta::defs::syntax_is_none(opt_type) {
         slean_init::core_data::init::meta::defs::mk_hole(r#ref, false)
@@ -32,6 +33,7 @@ pub fn expand_opt_type(r#ref: &Syntax, opt_type: &Syntax) -> Syntax {
 }
 
 /// `getMatchAltsNumPatterns matchAlts`: the number of patterns of the first alternative.
+#[lean_obj::lean_export("Lean.Elab.Term.getMatchAltsNumPatterns", boxed)]
 pub fn get_match_alts_num_patterns(match_alts: &Syntax) -> Nat {
     let alt0 = arg(&arg(match_alts, 0), 0);
     let pats =
@@ -40,6 +42,7 @@ pub fn get_match_alts_num_patterns(match_alts: &Syntax) -> Nat {
 }
 
 /// `expandMatchAlt stx`: `| 0 | 1 => rhs` as `| 0 => rhs` and `| 1 => rhs`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMatchAlt")]
 pub fn expand_match_alt(stx: TSyntax) -> LArray<TSyntax> {
     let patss = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(stx.raw(), 1));
     if patss.len() <= 1 {
@@ -64,6 +67,7 @@ pub fn expand_match_alt(stx: TSyntax) -> LArray<TSyntax> {
 
 /// `shouldExpandMatchAlt alt`: whether the alternative `| p₁ | p₂ … => rhs` has several pattern
 /// sequences.
+#[lean_obj::lean_export("Lean.Elab.Term.shouldExpandMatchAlt", boxed)]
 pub fn should_expand_match_alt(stx: TSyntax) -> bool {
     let raw = stx.raw();
     if !crate::elab::quot::is_of_kind(
@@ -77,6 +81,10 @@ pub fn should_expand_match_alt(stx: TSyntax) -> bool {
 
 /// `expandMatchAlts?.expand alts` (private in Lean): the alternatives with each multi-pattern one
 /// split (`expandMatchAlt`), or `none` when none needs it.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BindersUtil.0.Lean.Elab.Term.expandMatchAlts?.expand",
+    boxed
+)]
 pub fn expand_match_alts_q_expand(
     alts: &LArray<TSyntax>,
     _ctx: &lean_types::init::prelude::Context,
@@ -100,6 +108,7 @@ pub fn expand_match_alts_q_expand(
 
 /// `clearInMatchAlt alt vars`: the alternative's right-hand side wrapped in `clear% v;` for each
 /// of `vars` (built unhygienically, without source info).
+#[lean_obj::lean_export("Lean.Elab.Term.clearInMatchAlt", boxed)]
 pub fn clear_in_match_alt(stx: TSyntax, vars: &LArray<TSyntax>) -> TSyntax {
     let raw = stx.raw().clone();
     let SyntaxView::Node { args, .. } = raw.view() else {
@@ -134,6 +143,7 @@ pub fn clear_in_match_alt(stx: TSyntax, vars: &LArray<TSyntax>) -> TSyntax {
 /// `clearInMatch stx vars`: the `match` with `clear% v;` for each of `vars` in front of every
 /// alternative's right-hand side (rebuilt as Lean's quotation does: atoms and nodes take the
 /// macro reference's synthetic info).
+#[lean_obj::lean_export("Lean.Elab.Term.clearInMatch", boxed)]
 pub fn clear_in_match(
     stx: Syntax,
     vars: &LArray<TSyntax>,
@@ -232,6 +242,7 @@ fn build_match(
 
 /// `expandMatchAlts? stx`: a `match` term or `do` element whose multi-pattern alternatives are
 /// split, or `none` when none needs it.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMatchAlts?", boxed)]
 pub fn expand_match_alts_q(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,

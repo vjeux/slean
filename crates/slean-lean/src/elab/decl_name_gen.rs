@@ -157,6 +157,9 @@ fn mk_base_name(m: &mut MetaM<'_>, st: &mut MkNameState, e: Expr) -> Result<Stri
 }
 
 /// `moduleToSuffix mod`: `Lean.Elab.DefView` becomes `_lean_elab_defView`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.moduleToSuffix"
+)]
 pub fn module_to_suffix(n: Name) -> LString {
     fn go(n: &Name, out: &mut String) {
         match n.view() {
@@ -206,6 +209,7 @@ fn has_macro_scoped_const(e: &Expr) -> bool {
 /// `NameGen.mkBaseNameWithSuffix pre type`: an informative base name for a term of type `type`,
 /// suffixed with the project's module name unless it mentions a declaration of this module or
 /// project (fresh macro scopes when the type mentions a macro-scoped constant).
+#[lean_obj::lean_export("Lean.Elab.Command.NameGen.mkBaseNameWithSuffix", boxed)]
 pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Result<Name> {
     use lean_types::OptionApi;
     use lean_types::lean::core_m::StateApi as _;
@@ -244,6 +248,7 @@ pub fn mk_base_name_with_suffix(m: &mut MetaM<'_>, pre: LString, ty: Expr) -> Re
 
 /// `getParentProjArg e`: the structure projected by `e` when `e` is a full application of a
 /// projection to a parent structure (a subobject field).
+#[lean_obj::lean_export("_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.getParentProjArg", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn get_parent_proj_arg(m: &mut MetaM<'_>, e: &Expr) -> Result<LOption<Expr>> {
     let e = e.clone();
     use lean_types::OptionApi;
@@ -306,6 +311,10 @@ impl std::hash::Hash for ExprKey {
 
 /// `winnowExpr e`: `e` with universes and the arguments that do not matter for naming removed
 /// (proofs and unmentionable subterms become `.bvar 0`; the result may have loose fvars).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.winnowExpr",
+    boxed
+)]
 pub fn winnow_expr(m: &mut MetaM<'_>, e: Expr) -> Result<Expr> {
     let mut cache = std::collections::HashMap::new();
     winnow_visit(m, &mut cache, &e)
@@ -467,6 +476,7 @@ fn winnow_visit_core(
 
 /// `NameGen.mkBaseNameWithSuffix' pre binders type`: `mkBaseNameWithSuffix` on the elaborated
 /// binders and type (a fresh `pre` when they do not elaborate), made unused (`mkUnusedBaseName`).
+#[lean_obj::lean_export("Lean.Elab.Command.NameGen.mkBaseNameWithSuffix'", boxed)]
 pub fn mk_base_name_with_suffix_prime(
     m: &mut lean_types::monad::TermM<'_>,
     pre: LString,
@@ -537,6 +547,7 @@ pub fn mk_base_name_with_suffix_prime(
 
 /// `mkInstanceName binders type`: an instance name from the binders and type, the command state
 /// restored afterwards (`try runTermElabM ... finally set savedState`).
+#[lean_obj::lean_export("Lean.Elab.Command.mkInstanceName", boxed)]
 pub fn mk_instance_name(
     m: &mut lean_types::monad::CommandM<'_>,
     binders: lean_obj::LArray<lean_types::init::prelude::Syntax>,
@@ -629,6 +640,7 @@ pub mod mk_base_name_core_entries {
     use super::*;
 
     /// `mkBaseNameCore e omitTopForall`.
+    #[lean_obj::lean_export("_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore", monad = DeclMkNameM, boxed)]
     pub fn mk_base_name_core(
         h: &mut MkNameH<'_>,
         e: Expr,
@@ -637,10 +649,12 @@ pub mod mk_base_name_core_entries {
         Ok(LString::new(&lean_core_visit(h, &e, omit_top_forall)))
     }
     /// `mkBaseNameCore.visit e omitTopForall`.
+    #[lean_obj::lean_export("_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore.visit", monad = DeclMkNameM, boxed)]
     pub fn visit(h: &mut MkNameH<'_>, e: Expr, omit_top_forall: bool) -> Result<LString> {
         Ok(LString::new(&lean_core_visit(h, &e, omit_top_forall)))
     }
     /// `mkBaseNameCore.visit' e omitTopForall`.
+    #[lean_obj::lean_export("_private.Lean.Elab.DeclNameGen.0.Lean.Elab.Command.NameGen.mkBaseNameCore.visit'", monad = DeclMkNameM, boxed)]
     pub fn visit_prime(h: &mut MkNameH<'_>, e: Expr, omit_top_forall: bool) -> Result<LString> {
         Ok(LString::new(&lean_core_visit_prime(h, &e, omit_top_forall)))
     }

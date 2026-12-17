@@ -97,6 +97,10 @@ fn add_norm_sym_theorem(m: &mut MetaM<'_>, thms: Theorems, thm: &SimpTheorem) ->
 }
 
 /// `addNormSymTheorem`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.NormSym.0.Lean.Meta.Grind.addNormSymTheorem",
+    boxed
+)]
 pub fn entry_add_norm_sym_theorem(
     m: &mut MetaM<'_>,
     thms: Theorems,
@@ -108,6 +112,7 @@ pub fn entry_add_norm_sym_theorem(
 /// `mkNormSymTheorems`: `[grind norm ↓]` as `pre` (with `Nat.not_le_eq`/`Int.not_le_eq`), the
 /// `[grind norm]` theorems and the equational theorems of the `[grind unfold]` declarations (not
 /// reducible ones) as `post`, and the `rfl` ones with the unfolded declarations for `Sym.dsimp`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkNormSymTheorems", boxed)]
 pub fn mk_norm_sym_theorems(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems> {
@@ -265,6 +270,7 @@ fn chain(and_then: fn(Obj, Obj) -> lean_obj::closure::Closure, fs: Vec<Obj>) -> 
 /// configuration), pushes negations, normalizes arithmetic on the left-hand side and rewrites
 /// with the `↓` theorems; `post` rewrites with the other theorems, evaluates ground terms (bit-vector
 /// literals kept as `OfNat.ofNat`) and applies the `grind` simprocs.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkNormSymMethods", boxed)]
 pub fn mk_norm_sym_methods(
     config: &lean_types::init::grind::config::Config,
     thms: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems,
@@ -327,6 +333,7 @@ pub fn mk_norm_sym_methods(
 /// `mkNormSymDSimpMethods config thms`: the `Sym.dsimp` methods approximating the legacy `grind`
 /// `dsimp` step: `pre` reduces beta, projections and matches (`zeta`/`zetaDelta` per the
 /// configuration); `post` rewrites with the `rfl` theorems and unfolds, then evaluates ground terms.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkNormSymDSimpMethods", boxed)]
 pub fn mk_norm_sym_d_simp_methods(
     config: &lean_types::init::grind::config::Config,
     thms: lean_types::lean::meta::tactic::grind::norm_sym::NormSymTheorems,

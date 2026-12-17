@@ -44,6 +44,7 @@ strings! {
 }
 
 /// `ReducibilityStatus.toAttrString s`.
+#[lean_obj::lean_export("Lean.ReducibilityStatus.toAttrString", boxed, repr(x0 = u8))]
 pub fn to_attr_string(s: ReducibilityStatus) -> LString {
     match s {
         ReducibilityStatus::Reducible => &S_REDUCIBLE,
@@ -192,14 +193,17 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
     }
 }
 /// `getReducibilityStatusCore env declName` (`@[export]`ed for its compiled callers).
+#[lean_obj::lean_export("Lean.getReducibilityStatusCore", boxed, ret_repr = u8)]
 pub fn get_reducibility_status_core_ex(env: LeanEnvironment, n: Name) -> ReducibilityStatus {
     get_reducibility_status_core(&env, &n)
 }
 /// `isImplicitReducibleCore env declName`.
+#[lean_obj::lean_export("Lean.isImplicitReducibleCore", boxed)]
 pub fn is_implicit_reducible_core(env: LeanEnvironment, n: Name) -> bool {
     get_reducibility_status_core(&env, &n) == ReducibilityStatus::ImplicitReducible
 }
 /// `isInstanceReducibleCore env declName`.
+#[lean_obj::lean_export("Lean.isInstanceReducibleCore", boxed)]
 pub fn is_instance_reducible_core(env: LeanEnvironment, n: Name) -> bool {
     get_reducibility_status_core(&env, &n) == ReducibilityStatus::InstanceReducible
 }
@@ -243,6 +247,7 @@ fn with_env(
     )
 }
 /// `getReducibilityStatus declName`.
+#[lean_obj::lean_export("Lean.getReducibilityStatus", erased = [0], red_arg(x1, x2, x3))]
 pub fn get_reducibility_status(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     with_env(&monad, &menv, n, |n, env| {
         status_obj(get_reducibility_status_core(env, n))
@@ -254,18 +259,22 @@ fn status_is(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name, s: ReducibilitySta
     })
 }
 /// `isReducible declName`.
+#[lean_obj::lean_export("Lean.isReducible", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     status_is(monad, menv, n, ReducibilityStatus::Reducible)
 }
 /// `isIrreducible declName`.
+#[lean_obj::lean_export("Lean.isIrreducible", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_irreducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     status_is(monad, menv, n, ReducibilityStatus::Irreducible)
 }
 /// `isImplicitReducible declName`.
+#[lean_obj::lean_export("Lean.isImplicitReducible", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_implicit_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     status_is(monad, menv, n, ReducibilityStatus::ImplicitReducible)
 }
 /// `isInstanceReducible declName`.
+#[lean_obj::lean_export("Lean.isInstanceReducible", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_instance_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     status_is(monad, menv, n, ReducibilityStatus::InstanceReducible)
 }
@@ -278,20 +287,24 @@ fn set_status(menv: &MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
     Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
 }
 /// `setReducibilityStatus declName s`.
+#[lean_obj::lean_export("Lean.setReducibilityStatus", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed, repr(x3 = u8))]
 pub fn set_reducibility_status(menv: MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
     set_status(&menv, n, s)
 }
 /// `setReducibleAttribute declName`.
+#[lean_obj::lean_export("Lean.setReducibleAttribute", erased = [0], red_arg(x1, x2))]
 pub fn set_reducible_attribute(menv: MonadEnv<Obj>, n: Name) -> Obj {
     set_status(&menv, n, ReducibilityStatus::Reducible)
 }
 /// `setIrreducibleAttribute declName`.
+#[lean_obj::lean_export("Lean.setIrreducibleAttribute", erased = [0], red_arg(x1, x2))]
 pub fn set_irreducible_attribute(menv: MonadEnv<Obj>, n: Name) -> Obj {
     set_status(&menv, n, ReducibilityStatus::Irreducible)
 }
 
 /// `setReducibilityStatusCore env declName status attrKind currNamespace` (private): a global
 /// status as [`set_status_global`]; a scoped or local one through `reducibilityExtraExt`.
+#[lean_obj::lean_export("_private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore", boxed, repr(x2 = u8, x3 = u8))]
 pub fn set_reducibility_status_core(
     env: LeanEnvironment,
     decl_name: Name,
@@ -611,6 +624,7 @@ pub mod handler {
 
     /// `validate declName status attrKind`: under `withoutExporting`, unless
     /// `allowUnsafeReducibility` is set.
+    #[lean_obj::lean_export("_private.Lean.ReducibilityAttrs.0.Lean.validate", boxed, repr(x1 = u8, x2 = u8))]
     pub fn validate(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -626,6 +640,7 @@ pub mod handler {
     }
 
     /// `addAttr status declName stx attrKind`.
+    #[lean_obj::lean_export("_private.Lean.ReducibilityAttrs.0.Lean.addAttr", boxed, repr(x0 = u8, x3 = u8))]
     pub fn add_attr(
         m: &mut CoreM<'_>,
         status: ReducibilityStatus,

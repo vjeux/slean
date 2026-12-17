@@ -1186,9 +1186,6 @@ impl Emit {
             LitValueView::Nat { val } => {
                 if *val < Nat::from_u64(1 << 32) {
                     format!("lean_unsigned_to_nat({val}u)")
-                } else if slean_version::TARGET.minor() >= 37 && val.to_u64().is_some() {
-                    // v4.37's `emitLit`: a literal below `UInt64.size` through `lean_uint64_to_nat`.
-                    format!("lean_uint64_to_nat({val}ULL)")
                 } else {
                     format!("lean_cstr_to_nat(\"{val}\")")
                 }
@@ -1852,8 +1849,7 @@ impl Emit {
     fn emit_init_fn(&mut self, m: &mut CompilerM<'_>, phases: IRPhases) -> Res<()> {
         let env = env_of(m);
         let imp_init_fns = self.import_init_fns(m, Some(phases))?;
-        // v4.34 on: every module initializes the runtime for itself (v4.33: only `main` does).
-        let lean_init_fn_q = if slean_version::LEAN_MINOR == 33 || phases == IRPhases::Comptime {
+        let lean_init_fn_q = if phases == IRPhases::Comptime {
             None
         } else if uses_module_from(&env, LEAN.get())
             && !crate::data::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
@@ -1973,11 +1969,7 @@ impl Emit {
                 "  lean_initialize_runtime_module();",
             )
         };
-        let v4_33 = slean_version::LEAN_MINOR == 33;
         self.emit_ln("char ** lean_setup_args(int argc, char ** argv);");
-        if v4_33 {
-            self.emit_ln(init_decl);
-        }
         for l in [
             "#if defined(WIN32) || defined(_WIN32)",
             "#include <windows.h>",
@@ -2022,9 +2014,6 @@ impl Emit {
             "  argv = lean_setup_args(argc, argv);",
         ] {
             self.emit_ln(l);
-        }
-        if v4_33 {
-            self.emit_ln(init_call);
         }
         for l in [
             res_line.as_str(),
@@ -2117,6 +2106,7 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.emitCForDecls`: the C code of `decls` and what they use.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.emitCForDecls", boxed)]
 pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>) -> Res<LString> {
     let names: Vec<Name> = decls.iter().cloned().collect();
     let (local_decls, other_module_decls) = collect_used_decls_rs(m, &names)?;
@@ -2177,12 +2167,17 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
 }
 
 /// `Lean.Compiler.LCNF.emitC`: the C code of the current module.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.emitC", boxed)]
 pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
     let decls = crate::compiler::lcnf::phase_ext::get_local_impure_decls(m)?;
     emit_c_for_decls(m, mod_name, &decls)
 }
 
 /// `Lean.Compiler.LCNF.quoteString`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString",
+    boxed
+)]
 pub fn quote_string_entry(s: &LString) -> LString {
     LString::new(&quote_string(s.as_str()))
 }

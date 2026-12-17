@@ -6,7 +6,7 @@ use super::*;
 /// `evalPropStep p result`.
 pub fn eval_prop_step(m: &mut SimpM<'_>, p: &Expr, result: bool) -> R<Step> {
     let d = crate::meta::app_builder::mk_decide(m.meta_m(), p.clone())?;
-    let d_arg = lc::expr::app_arg_bang(&d);
+    let d_arg = crate::data::vocab::expr::app_arg_bang(&d);
     let (c, lemma, b) = if result {
         (N_TRUE.get(), N_EQ_TRUE_OF_DECIDE.get(), N_BOOL_TRUE.get())
     } else {
@@ -29,6 +29,7 @@ pub mod exports {
     use super::*;
 
     /// `Lean.Meta.Simp.evalPropStep p result`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.evalPropStep", monad = MetaSimpM, boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_prop_step(m: &mut SimpM<'_>, p: Expr, result: bool) -> R<Step> {
         super::eval_prop_step(m, &p, result)
     }
@@ -43,11 +44,13 @@ pub mod exports {
     }
 
     /// `evalEqPropStep e eq mkNeProof`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.evalEqPropStep", monad = MetaSimpM, boxed)]
     pub fn eval_eq_prop_step(m: &mut SimpM<'_>, e: Expr, eq: bool, k: lean_obj::Obj) -> R<Step> {
         super::eval_eq_prop_step(m, &e, eq, |m| run_proof(m, &k))
     }
 
     /// `evalNePropStep e ne mkNeProof`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.evalNePropStep", monad = MetaSimpM, boxed)]
     pub fn eval_ne_prop_step(m: &mut SimpM<'_>, e: Expr, ne: bool, k: lean_obj::Obj) -> R<Step> {
         super::eval_ne_prop_step(m, &e, ne, |m| run_proof(m, &k))
     }
@@ -63,11 +66,11 @@ crate::static_name! {
 
 /// `e.appFn!.appFn!.appArg!`, `e.appFn!.appArg!` and the universe of `@Eq.{u} α a b` / `@Ne.{u} α a b`.
 fn eq_parts(e: &Expr) -> (Expr, Expr, Level) {
-    let f = lc::expr::app_fn_bang(e);
-    let ff = lc::expr::app_fn_bang(&f);
-    let alpha = lc::expr::app_arg_bang(&ff);
-    let a = lc::expr::app_arg_bang(&f);
-    let head = lc::expr::app_fn_bang(&ff);
+    let f = crate::data::vocab::expr::app_fn_bang(e);
+    let ff = crate::data::vocab::expr::app_fn_bang(&f);
+    let alpha = crate::data::vocab::expr::app_arg_bang(&ff);
+    let a = crate::data::vocab::expr::app_arg_bang(&f);
+    let head = crate::data::vocab::expr::app_fn_bang(&ff);
     // `constLevels!.head!`: `Eq`/`Ne` have one universe.
     let u = match head.view() {
         ExprView::Const { us, .. } => lean_types::ListApi::iter(us).next().cloned(),

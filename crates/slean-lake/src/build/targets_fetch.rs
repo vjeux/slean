@@ -83,29 +83,30 @@ fn id(r: Obj) -> Obj {
 
 fetch_fns! {
     /// `Lake.Package.fetchTargetJob self target`: the package's target, as an opaque job.
-    fetch_target_job(this: Obj, target: Name) => |this, target| infos::target(target, this), opaque;
+    #[lean_obj::lean_export("Lake.Package.fetchTargetJob", world, boxed)] fetch_target_job(this: Obj, target: Name) => |this, target| infos::target(target, this), opaque;
     /// `Lake.Package.fetchFacetJob name self`: the package's facet, as an opaque job.
-    package_fetch_facet_job(facet: Name, this: Obj) => |facet, this| infos::package_facet(facet, this), opaque;
+    #[lean_obj::lean_export("Lake.Package.fetchFacetJob", world, boxed)] package_fetch_facet_job(facet: Name, this: Obj) => |facet, this| infos::package_facet(facet, this), opaque;
     /// `Lake.Module.fetchFacetJob name self`: the module's facet, as an opaque job.
-    module_fetch_facet_job(facet: Name, this: Obj) => |facet, this| infos::module_facet(facet, this), opaque;
+    #[lean_obj::lean_export("Lake.Module.fetchFacetJob", world, boxed)] module_fetch_facet_job(facet: Name, this: Obj) => |facet, this| infos::module_facet(facet, this), opaque;
     /// `Lake.LeanLib.fetchFacetJob name self`: the library's facet, as an opaque job.
-    lean_lib_fetch_facet_job(facet: Name, this: Obj) => |facet, this| infos::lean_lib_facet(facet, this), opaque;
+    #[lean_obj::lean_export("Lake.LeanLib.fetchFacetJob", world, boxed)] lean_lib_fetch_facet_job(facet: Name, this: Obj) => |facet, this| infos::lean_lib_facet(facet, this), opaque;
     /// `Lake.LibraryFacetDecl.fetch lib self`: the declared facet of the library.
-    library_facet_decl_fetch(lib: Obj, this: Obj) => |lib, this| infos::lean_lib_facet_core(name(field(&this, 0)), lib), id;
+    #[lean_obj::lean_export("Lake.LibraryFacetDecl.fetch", erased = [0, 3], world, boxed)] library_facet_decl_fetch(lib: Obj, this: Obj) => |lib, this| infos::lean_lib_facet_core(name(field(&this, 0)), lib), id;
     /// `Lake.ModuleFacetDecl.fetch mod self`: the declared facet of the module.
-    module_facet_decl_fetch(m: Obj, this: Obj) => |m, this| infos::module_facet_core(name(field(&this, 0)), m), id;
+    #[lean_obj::lean_export("Lake.ModuleFacetDecl.fetch", erased = [0, 3], world, boxed)] module_facet_decl_fetch(m: Obj, this: Obj) => |m, this| infos::module_facet_core(name(field(&this, 0)), m), id;
     /// `Lake.LeanLib.fetch self`: the library's default facet.
-    lean_lib_fetch(this: Obj) => |this| infos::lean_lib_default(this), id;
+    #[lean_obj::lean_export("Lake.LeanLib.fetch", world, boxed)] lean_lib_fetch(this: Obj) => |this| infos::lean_lib_default(this), id;
     /// `Lake.LeanExe.fetch self`: the executable.
-    lean_exe_fetch(this: Obj) => |this| infos::lean_exe_exe(this), id;
+    #[lean_obj::lean_export("Lake.LeanExe.fetch", world, boxed)] lean_exe_fetch(this: Obj) => |this| infos::lean_exe_exe(this), id;
     /// `Lake.InputFile.fetch self`: the input file.
-    input_file_fetch(this: Obj) => |this| infos::input_file_default(this), id;
+    #[lean_obj::lean_export("Lake.InputFile.fetch", world, boxed)] input_file_fetch(this: Obj) => |this| infos::input_file_default(this), id;
     /// `Lake.InputDir.fetch self`: the input directory.
-    input_dir_fetch(this: Obj) => |this| infos::input_dir_default(this), id;
+    #[lean_obj::lean_export("Lake.InputDir.fetch", world, boxed)] input_dir_fetch(this: Obj) => |this| infos::input_dir_default(this), id;
 }
 
 /// `Lake.PackageFacetDecl.fetch pkg self`: the declared facet of the package.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.PackageFacetDecl.fetch", erased = [0, 3], world, boxed)]
 pub fn package_facet_decl_fetch(
     p: Obj,
     this: &Obj,
@@ -137,6 +138,7 @@ fn target_decl_package(this: &Obj, ctx: &Obj, log: Obj) -> Result<(Obj, Obj), Ob
 
 /// `Lake.TargetDecl.fetch self`: the declared target of its package.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.TargetDecl.fetch", erased = [0, 2], world, boxed, red_arg(x1, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8, void), red_arg_boxed)]
 pub fn target_decl_fetch(
     this: Obj,
     fetch: Obj,
@@ -157,6 +159,7 @@ pub fn target_decl_fetch(
 
 /// `Lake.TargetDecl.fetchJob self`: the declared target, as an opaque job.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.TargetDecl.fetchJob", world, boxed)]
 pub fn target_decl_fetch_job(
     this: Obj,
     fetch: Obj,
@@ -214,13 +217,13 @@ macro_rules! decl_fetch_fns {
 
 decl_fetch_fns! {
     /// `Lake.LeanLibDecl.fetch self`: the declared library's default facet.
-    lean_lib_decl_fetch => infos::lean_lib_default;
+    #[lean_obj::lean_export("Lake.LeanLibDecl.fetch", world, boxed)] lean_lib_decl_fetch => infos::lean_lib_default;
     /// `Lake.LeanExeDecl.fetch self`: the declared executable.
-    lean_exe_decl_fetch => infos::lean_exe_exe;
+    #[lean_obj::lean_export("Lake.LeanExeDecl.fetch", world, boxed)] lean_exe_decl_fetch => infos::lean_exe_exe;
     /// `Lake.InputFileDecl.fetch self`: the declared input file.
-    input_file_decl_fetch => infos::input_file_default;
+    #[lean_obj::lean_export("Lake.InputFileDecl.fetch", world, boxed)] input_file_decl_fetch => infos::input_file_default;
     /// `Lake.InputDirDecl.fetch self`: the declared input directory.
-    input_dir_decl_fetch => infos::input_dir_default;
+    #[lean_obj::lean_export("Lake.InputDirDecl.fetch", world, boxed)] input_dir_decl_fetch => infos::input_dir_default;
 }
 
 // ----- `KConfigDecl.get` and its kind-specific forms (monad-generic).
@@ -229,6 +232,10 @@ decl_fetch_fns! {
 /// declaration's package looked up by key in the workspace (`map` over the workspace read),
 /// then the configuration target, or the error "package of target '<pkg>/<name>' not found in
 /// workspace".
+#[lean_obj::lean_export(
+    "Lake.KConfigDecl.get._redArg",
+    types(x0 = "lean_obj::Obj", x1 = "lean_obj::Obj", x2 = "lean_obj::Obj")
+)]
 pub fn kconfig_decl_get(monad: impl Value, err: impl Value, lake: impl Value, this: Obj) -> Obj {
     use lean_obj::closure::Closure;
     let m = monad.as_obj().ctor().expect("a Monad");
@@ -281,6 +288,7 @@ pub fn kconfig_decl_get(monad: impl Value, err: impl Value, lake: impl Value, th
 }
 
 /// `Lake.KConfigDecl.get` (with the kind's name).
+#[lean_obj::lean_export("Lake.KConfigDecl.get", erased = [0], boxed, types(x1 = "&lean_types::init::prelude::Name", x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
 pub fn kconfig_decl_get_kind(
     _kind: &impl Value,
     monad: impl Value,
@@ -292,6 +300,26 @@ pub fn kconfig_decl_get_kind(
 }
 
 /// `Lake.LeanLibDecl.get` / `LeanExeDecl.get` / `InputFileDecl.get` / `InputDirDecl.get`.
+#[lean_obj::lean_export(
+    "Lake.LeanLibDecl.get._redArg",
+    types(x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
+#[lean_obj::lean_export(
+    "Lake.LeanExeDecl.get._redArg",
+    types(x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
+#[lean_obj::lean_export(
+    "Lake.InputFileDecl.get._redArg",
+    types(x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
+#[lean_obj::lean_export(
+    "Lake.InputDirDecl.get._redArg",
+    types(x1 = "lean_obj::Obj", x2 = "lean_obj::Obj", x3 = "lean_obj::Obj")
+)]
+#[lean_obj::lean_export("Lake.InputDirDecl.get", erased = [0], types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
+#[lean_obj::lean_export("Lake.InputFileDecl.get", erased = [0], types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
+#[lean_obj::lean_export("Lake.LeanExeDecl.get", erased = [0], types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
+#[lean_obj::lean_export("Lake.LeanLibDecl.get", erased = [0], types(x2 = "lean_types::init::prelude::Monad<lean_obj::Obj>", x3 = "lean_obj::Obj", x4 = "lean_obj::Obj"))]
 pub fn decl_get(this: Obj, monad: impl Value, err: impl Value, lake: impl Value) -> Obj {
     kconfig_decl_get(monad, err, lake, this)
 }

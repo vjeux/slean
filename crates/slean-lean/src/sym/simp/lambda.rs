@@ -3,8 +3,8 @@
 //! custom function extensionality theorem for all its binders at once (`mkFunextFor`).
 //!
 //! `simpLambda'` takes a Rust closure; its compiled entry wraps the compiled one it is given.
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
 use crate::name;
@@ -243,16 +243,22 @@ fn get_funext(d: &mut SimpM<'_>, e: &Expr, xs: &LArray<Expr>, b: &Expr) -> Res<E
 }
 
 /// `simpLambda e` (`simpLambda' simp`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLambda", boxed)]
 pub fn simp_lambda(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_lambda_prime(d, &mut |d, b| simp(d, b), &e)
 }
 
 /// `mkFunextFor xs β` (the compiled signature's argument forms).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Lambda.0.Lean.Meta.Sym.Simp.mkFunextFor",
+    boxed
+)]
 pub fn entry_mk_funext_for(m: &mut MetaM<'_>, xs: LArray<Expr>, beta: Expr) -> Res<Expr> {
     mk_funext_for(m, &xs, &beta)
 }
 
 /// `simpLambda' simpBody e` for a compiled `simpBody`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLambda'", boxed)]
 pub fn entry_simp_lambda_prime(
     d: &mut SimpM<'_>,
     simp_body: lean_obj::Obj,

@@ -85,14 +85,26 @@ fn declare_command(kind: &str, kw: &str) -> ParserDescr {
 }
 
 /// `ensureEvalTermInstance`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.ensureEvalTermInstance",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn ensure_eval_term_instance() -> ParserDescr {
     ensure_command("ensureEvalTermInstance", "ensure_eval_term_instance ")
 }
 /// `ensureEvalExprInstance`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.ensureEvalExprInstance",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn ensure_eval_expr_instance() -> ParserDescr {
     ensure_command("ensureEvalExprInstance", "ensure_eval_expr_instance ")
 }
 /// `ensureEvalTermExprInstances`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.ensureEvalTermExprInstances",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn ensure_eval_term_expr_instances() -> ParserDescr {
     ensure_command(
         "ensureEvalTermExprInstances",
@@ -100,6 +112,10 @@ pub fn ensure_eval_term_expr_instances() -> ParserDescr {
     )
 }
 /// `deriveEvalExprUsingMeta`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.deriveEvalExprUsingMeta",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn derive_eval_expr_using_meta() -> ParserDescr {
     ensure_command(
         "deriveEvalExprUsingMeta",
@@ -107,6 +123,10 @@ pub fn derive_eval_expr_using_meta() -> ParserDescr {
     )
 }
 /// `configEntryOmit`: `&"omit " ident,+,?`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntryOmit",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entry_omit() -> ParserDescr {
     antiquot_node(
         "configEntryOmit",
@@ -117,6 +137,10 @@ pub fn config_entry_omit() -> ParserDescr {
     )
 }
 /// `configEntryHandlerKeyPrefix`: `ident (noWs "." noWs "*")?`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntryHandlerKeyPrefix",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entry_handler_key_prefix() -> ParserDescr {
     antiquot_node(
         "configEntryHandlerKeyPrefix",
@@ -133,10 +157,18 @@ pub fn config_entry_handler_key_prefix() -> ParserDescr {
     )
 }
 /// `configEntryHandlerKeyWildcard`: `"*"`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntryHandlerKeyWildcard",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entry_handler_key_wildcard() -> ParserDescr {
     antiquot_node("configEntryHandlerKeyWildcard", sym("*"))
 }
 /// `configEntryHandlerKey`: `configEntryHandlerKeyPrefix <|> configEntryHandlerKeyWildcard`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntryHandlerKey",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entry_handler_key() -> ParserDescr {
     antiquot_node(
         "configEntryHandlerKey",
@@ -147,6 +179,10 @@ pub fn config_entry_handler_key() -> ParserDescr {
     )
 }
 /// `configEntryHandler`: `&"option " configEntryHandlerKey " := " term`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntryHandler",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entry_handler() -> ParserDescr {
     antiquot_node(
         "configEntryHandler",
@@ -163,6 +199,10 @@ pub fn config_entry_handler() -> ParserDescr {
     )
 }
 /// `configEntry`: `ppGroup(configEntryOmit <|> configEntryHandler)`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntry",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entry() -> ParserDescr {
     antiquot_node(
         "configEntry",
@@ -173,6 +213,10 @@ pub fn config_entry() -> ParserDescr {
     )
 }
 /// `configEntries`: `" where" sepByIndentSemicolon(configEntry)`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.configEntries",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn config_entries() -> ParserDescr {
     antiquot_node(
         "configEntries",
@@ -181,6 +225,10 @@ pub fn config_entries() -> ParserDescr {
 }
 /// `defEvalConfigItemCmd`: `(docComment)? (visibility)? attrKind "def_eval_config_item " ident
 /// bracketedBinder* " for " ident (configEntries)?`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.defEvalConfigItemCmd",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn def_eval_config_item_cmd() -> ParserDescr {
     node(
         "defEvalConfigItemCmd",
@@ -212,18 +260,34 @@ pub fn def_eval_config_item_cmd() -> ParserDescr {
     )
 }
 /// `declareCoreConfigElab`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.declareCoreConfigElab",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn declare_core_config_elab() -> ParserDescr {
     declare_command("declareCoreConfigElab", "declare_core_config_elab")
 }
 /// `declareTermConfigElab`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.declareTermConfigElab",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn declare_term_config_elab() -> ParserDescr {
     declare_command("declareTermConfigElab", "declare_term_config_elab")
 }
 /// `declareTacticConfig`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.declareTacticConfig",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn declare_tactic_config() -> ParserDescr {
     declare_command("declareTacticConfig", "declare_config_elab")
 }
 /// `declareCommandConfig`.
+#[lean_obj::lean_export(
+    "Lean.Elab.ConfigEval.declareCommandConfig",
+    module = "Lean.Elab.ConfigEval.Commands"
+)]
 pub fn declare_command_config() -> ParserDescr {
     declare_command("declareCommandConfig", "declare_command_config_elab")
 }

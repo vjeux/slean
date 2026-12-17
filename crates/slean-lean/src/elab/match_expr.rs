@@ -509,36 +509,43 @@ pub mod entries {
     use super::*;
 
     /// `toElseAlt?`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.toElseAlt?")]
     pub fn to_else_alt_q(stx: Syntax) -> lean_types::Option<ElseAlt> {
         lean_types::Option::from_option(super::to_else_alt_q(&stx))
     }
 
     /// `toAlt?`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.toAlt?")]
     pub fn to_alt_q(stx: Syntax) -> lean_types::Option<Alt> {
         lean_types::Option::from_option(super::to_alt_q(&stx))
     }
 
     /// `getFunNamesToMatch`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.getFunNamesToMatch", boxed)]
     pub fn get_fun_names_to_match(alts: &List<Alt>) -> List<TSyntax> {
         List::from_vec(super::get_fun_names_to_match(alts))
     }
 
     /// `shouldSaveActual`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.shouldSaveActual", boxed)]
     pub fn should_save_actual(alts: &List<Alt>) -> bool {
         super::should_save_actual(alts)
     }
 
     /// `getAltFor?`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.getAltFor?", boxed)]
     pub fn get_alt_for_q(alts: &List<Alt>, fun_name: &TSyntax) -> lean_types::Option<Alt> {
         lean_types::Option::from_option(super::get_alt_for_q(alts, fun_name))
     }
 
     /// `next`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.next")]
     pub fn next(alts: List<Alt>, actual: TSyntax) -> List<Alt> {
         List::from_vec(super::next(&alts, &actual))
     }
 
     /// `initK` (MacroM).
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.initK", boxed)]
     pub fn init_k(alt: Alt, ctx: &Context, st: State) -> EResult<MacroException, State, Alt> {
         let mut m = MacroM::new(ctx, st);
         let r = super::init_k(&mut m, alt);
@@ -546,6 +553,7 @@ pub mod entries {
     }
 
     /// `getParams` (MacroM).
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.getParams", boxed)]
     pub fn get_params(
         alt: Alt,
         ctx: &Context,
@@ -558,6 +566,7 @@ pub mod entries {
     }
 
     /// `getActuals` (MacroM).
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.getActuals", boxed)]
     pub fn get_actuals(
         discr: TSyntax,
         alt: Alt,
@@ -571,6 +580,7 @@ pub mod entries {
     }
 
     /// `toDoubleQuotedName`.
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.toDoubleQuotedName")]
     pub fn to_double_quoted_name(ident: TSyntax) -> TSyntax {
         tsyntax(super::to_double_quoted_name(&ident))
     }
@@ -581,6 +591,10 @@ pub mod gen_entries {
     use super::*;
 
     /// `generate.loop` (MacroM).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.MatchExpr.0.Lean.Elab.Term.MatchExpr.generate.loop",
+        boxed
+    )]
     pub fn generate_loop(
         k_else: TSyntax,
         discr: TSyntax,
@@ -594,6 +608,7 @@ pub mod gen_entries {
     }
 
     /// `generate` (MacroM).
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.generate", boxed)]
     pub fn generate(
         discr: TSyntax,
         alts: List<Alt>,
@@ -607,6 +622,7 @@ pub mod gen_entries {
     }
 
     /// `main` (MacroM).
+    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.main", boxed)]
     pub fn main(
         discr: TSyntax,
         alts: LArray<Syntax>,
@@ -628,6 +644,7 @@ pub mod gen_entries {
         range = "203:44-207:31",
         selection = "203:48-203:63"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Term.expandMatchExpr", boxed)]
     pub fn expand_match_expr(
         stx: Syntax,
         ctx: &Context,
@@ -646,6 +663,7 @@ pub mod gen_entries {
         range = "209:42-215:31",
         selection = "209:46-209:59"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Term.expandLetExpr", boxed)]
     pub fn expand_let_expr(
         stx: Syntax,
         ctx: &Context,

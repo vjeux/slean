@@ -131,6 +131,53 @@ pub unsafe fn lookup_process_symbol(name: &CStr) -> *mut c_void {
     }
 }
 
+/// spec 011 FR33 (Windows): every entry of slean's in-process symbol table (spec 035 FR11), its
+/// run-time address and name, for the image that holds this code: the executable, or slean's
+/// libleanshared.dll in a program that imports Lean (spec 035 FR10). Empty when that image has no
+/// table (`slean_win_symtab_all`, beside the lookup [`lookup_process_symbol`] calls).
+#[cfg(windows)]
+pub fn process_symbol_table() -> Vec<(usize, String)> {
+    #[repr(C)]
+    struct Entry {
+        name: *const core::ffi::c_char,
+        addr: *mut c_void,
+    }
+    type WinSymtabAll = unsafe extern "C" fn(*mut usize) -> *const Entry;
+    // SAFETY: the table's module is found from an address in its image (FROM_ADDRESS) without a
+    // reference to release (UNCHANGED_REFCOUNT); `slean_win_symtab_all` (xtask's
+    // `win_symtab_source`) writes the length of `slean_win_syms` and returns it, a constant array
+    // of that many entries of a NUL-terminated name and an address, read within it.
+    unsafe {
+        use windows_sys::Win32::System::LibraryLoader::{
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            GetModuleHandleExW, GetProcAddress,
+        };
+        let mut own = core::ptr::null_mut();
+        let at = process_symbol_table as *const ();
+        let flags =
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+        if GetModuleHandleExW(flags, at.cast(), &mut own) == 0 || own.is_null() {
+            return Vec::new();
+        }
+        let Some(all) = GetProcAddress(own, c"slean_win_symtab_all".as_ptr().cast()) else {
+            return Vec::new();
+        };
+        let all = core::mem::transmute::<_, WinSymtabAll>(all);
+        let mut n = 0usize;
+        let table = all(&mut n);
+        if table.is_null() {
+            return Vec::new();
+        }
+        core::slice::from_raw_parts(table, n)
+            .iter()
+            .map(|e| {
+                let name = CStr::from_ptr(e.name).to_string_lossy().into_owned();
+                (e.addr as usize, name)
+            })
+            .collect()
+    }
+}
+
 /// C structs whose all-zero bit pattern is a valid value: integers, arrays of them and raw
 /// pointers, which the C call then fills in.
 ///

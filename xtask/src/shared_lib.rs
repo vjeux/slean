@@ -62,6 +62,7 @@ pub const ALIASES: &[&str] = if cfg!(target_vendor = "apple") {
         "libInit_shared.dylib",
         "libleanshared_1.dylib",
         "libleanshared_2.dylib",
+        "libleanshared_3.dylib",
     ]
 } else {
     &[

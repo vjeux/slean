@@ -21,7 +21,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_TACTIC_SIMPLEMMA: lean_obj::Obj = "l_Lean_Parser_Tactic_simpLemma";
         pub static G_L_LEAN_PARSER_TACTIC_SIMPSTAR: lean_obj::Obj = "l_Lean_Parser_Tactic_simpStar";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.spec")] pub c_l_lean_parser_attr_spec "Lean.Parser.Attr.spec" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.spec", module = "Std.WP.Tactic")] pub c_l_lean_parser_attr_spec "Lean.Parser.Attr.spec" = {
         let v1645_x_1 = nat(0);
         let v1644_x_1 = s("prio");
         let v1645_x_2 = f_l_lean_name_mkstr1(v1644_x_1.clone());
@@ -54,8 +54,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_spec_closed_3 "Lean.Parser.Attr.spec._closed_3" = { s("spec") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_spec_closed_6 "Lean.Parser.Attr.spec._closed_6" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_spec_closed_9 "Lean.Parser.Attr.spec._closed_9" = { let x_1 = s("optional"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.vcgenDischarge")] pub c_l_lean_parser_category_vcgendischarge "Lean.Parser.Category.vcgenDischarge" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.frameAlt")] pub c_l_lean_parser_tactic_framealt "Lean.Parser.Tactic.frameAlt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.vcgenDischarge", module = "Std.WP.Tactic")] pub c_l_lean_parser_category_vcgendischarge "Lean.Parser.Category.vcgenDischarge" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.frameAlt", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_framealt "Lean.Parser.Tactic.frameAlt" = {
         let v2860_x_1 = c_l_lean_parser_tactic_invariantdotalt_closed_16();
         let v2859_x_1 = c_l_lean_parser_tactic_invariantcasealt_closed_7();
         let v2856_x_1 = G_L_LEAN_BINDERIDENT.get().clone();
@@ -96,7 +96,7 @@ pub mod lean_consts {
         let x_3 = c_l_lean_parser_attr_spec_closed_6();
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.vcgen")] pub c_l_lean_parser_tactic_grind_vcgen "Lean.Parser.Tactic.Grind.vcgen" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.Grind.vcgen", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_grind_vcgen "Lean.Parser.Tactic.Grind.vcgen" = {
         let v3556_x_1 = c_l_lean_parser_tactic_vcgen_closed_51();
         let v3556_x_2 = nat(1022);
         let v3555_x_1 = c_l_lean_parser_tactic_vcgen_closed_0();
@@ -107,7 +107,7 @@ pub mod lean_consts {
         let v3556_x_3 = f_l_lean_name_mkstr5(v3555_x_5.clone(), v3555_x_4.clone(), v3555_x_3.clone(), v3555_x_2.clone(), v3555_x_1.clone());
         ctor(3, [v3556_x_3.clone(), v3556_x_2.clone(), v3556_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantAlts")] pub c_l_lean_parser_tactic_invariantalts "Lean.Parser.Tactic.invariantAlts" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantAlts", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_invariantalts "Lean.Parser.Tactic.invariantAlts" = {
         let v3719_x_1 = c_l_lean_parser_tactic_invariantcasealt();
         let v3719_x_2 = c_l_lean_parser_tactic_invariantdotalt();
         let v3719_x_3 = c_l_lean_parser_tactic_invariantskw_closed_3();
@@ -133,7 +133,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantalts_closed_0 "Lean.Parser.Tactic.invariantAlts._closed_0" = { s("invariantAlts") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantalts_closed_3 "Lean.Parser.Tactic.invariantAlts._closed_3" = { let x_1 = s("withPosition"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantalts_closed_5 "Lean.Parser.Tactic.invariantAlts._closed_5" = { let x_1 = s("many"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantCaseAlt")] pub c_l_lean_parser_tactic_invariantcasealt "Lean.Parser.Tactic.invariantCaseAlt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantCaseAlt", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_invariantcasealt "Lean.Parser.Tactic.invariantCaseAlt" = {
         let v3730_x_1 = c_l_lean_parser_tactic_invariantdotalt_closed_16();
         let v3729_x_1 = c_l_lean_parser_tactic_invariantcasealt_closed_7();
         let v3727_x_1 = G_L_LEAN_PARSER_TACTIC_CASEARG.get().clone();
@@ -161,7 +161,7 @@ pub mod lean_consts {
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantcasealt_closed_7 "Lean.Parser.Tactic.invariantCaseAlt._closed_7" = { let x_1 = s(" => "); ctor(5, [x_1.clone()], 0).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantDotAlt")] pub c_l_lean_parser_tactic_invariantdotalt "Lean.Parser.Tactic.invariantDotAlt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantDotAlt", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_invariantdotalt "Lean.Parser.Tactic.invariantDotAlt" = {
         let v3735_x_1 = c_l_lean_parser_tactic_invariantdotalt_closed_16();
         let v3743_x_1 = G_L_LEAN_CDOTTK.get().clone();
         let v3743_x_2 = c_l_lean_parser_tactic_invariantdotalt_closed_8();
@@ -204,7 +204,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v3739_x_1.clone());
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantsKW")] pub c_l_lean_parser_tactic_invariantskw "Lean.Parser.Tactic.invariantsKW" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.invariantsKW", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_invariantskw "Lean.Parser.Tactic.invariantsKW" = {
         let v3746_x_1 = 0u8;
         let v3746_x_2 = c_l_lean_parser_tactic_invariantskw_closed_9();
         let v3747_x_1 = ctor(6, [v3746_x_2.clone()], 1).u8(0, v3746_x_1).finish();
@@ -236,7 +236,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantskw_closed_4 "Lean.Parser.Tactic.invariantsKW._closed_4" = { s("invariants ") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantskw_closed_5 "Lean.Parser.Tactic.invariantsKW._closed_5" = { s("token") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_invariantskw_closed_9 "Lean.Parser.Tactic.invariantsKW._closed_9" = { s("invariants? ") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgen")] pub c_l_lean_parser_tactic_vcgen "Lean.Parser.Tactic.vcgen" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgen", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_vcgen "Lean.Parser.Tactic.vcgen" = {
         let v5047_x_1 = c_l_lean_parser_tactic_vcgendischarge_quot_closed_8();
         let v5046_x_1 = 0u8;
         let v5046_x_2 = s(" with ");
@@ -357,7 +357,7 @@ pub mod lean_consts {
         let x_3 = c_l_lean_parser_attr_spec_closed_6();
         ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischarge.quot")] pub c_l_lean_parser_tactic_vcgendischarge_quot "Lean.Parser.Tactic.vcgenDischarge.quot" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischarge.quot", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_vcgendischarge_quot "Lean.Parser.Tactic.vcgenDischarge.quot" = {
         let v5056_x_1 = s(")");
         let v5057_x_1 = ctor(5, [v5056_x_1.clone()], 0).finish();
         let v5057_x_2 = c_l_lean_parser_tactic_vcgendischarge_quot_closed_8();
@@ -388,7 +388,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v5065_x_1.clone());
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischargeGrind")] pub c_l_lean_parser_tactic_vcgendischargegrind "Lean.Parser.Tactic.vcgenDischargeGrind" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischargeGrind", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_vcgendischargegrind "Lean.Parser.Tactic.vcgenDischargeGrind" = {
         let v5071_x_1 = nat(0);
         let v5070_x_1 = s("grind");
         let v5071_x_2 = f_l_lean_name_mkstr1(v5070_x_1.clone());
@@ -401,7 +401,7 @@ pub mod lean_consts {
         let v5072_x_3 = f_l_lean_name_mkstr4(v5068_x_4.clone(), v5068_x_3.clone(), v5068_x_2.clone(), v5068_x_1.clone());
         ctor(3, [v5072_x_3.clone(), v5072_x_2.clone(), v5072_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischargeTactic")] pub c_l_lean_parser_tactic_vcgendischargetactic "Lean.Parser.Tactic.vcgenDischargeTactic" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.vcgenDischargeTactic", module = "Std.WP.Tactic")] pub c_l_lean_parser_tactic_vcgendischargetactic "Lean.Parser.Tactic.vcgenDischargeTactic" = {
         let v5077_x_1 = nat(0);
         let v5076_x_1 = s("tactic");
         let v5077_x_2 = f_l_lean_name_mkstr1(v5076_x_1.clone());

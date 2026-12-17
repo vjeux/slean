@@ -112,6 +112,7 @@ fn anonymous_ident() -> Obj {
     range = "1272:2-1272:18",
     selection = "1272:2-1272:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.assert.getArgs", boxed)]
 pub fn assert_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::assert(m, xs)?, args)
@@ -132,6 +133,7 @@ pub fn assert_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     range = "1237:2-1237:18",
     selection = "1237:2-1237:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.assert'.getArgs", boxed)]
 pub fn assert_prime_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::assert_prime(m, xs)?, args)
@@ -145,6 +147,7 @@ pub fn assert_prime_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<I
     range = "395:2-395:18",
     selection = "395:2-395:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.attr.getArgs", boxed)]
 pub fn attr_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::attr(m, xs)?, args)
@@ -162,6 +165,7 @@ pub fn attr_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     range = "371:2-371:18",
     selection = "371:2-371:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.conv.getArgs", boxed)]
 pub fn conv_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::conv(m, xs)?, args)
@@ -186,6 +190,7 @@ pub fn conv_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     range = "633:2-633:18",
     selection = "633:2-633:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.givenInstance.getArgs", boxed)]
 pub fn given_instance_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (show, args) = flag(m, "show", true, args)?;
     let args = no_more(m, args)?;
@@ -211,6 +216,7 @@ pub fn given_instance_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<
     range = "529:2-529:18",
     selection = "529:2-529:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.given.getArgs", boxed)]
 pub fn given_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (ty, args) = named(m, OPTION_STR_LIT.get(), "type", none(), args)?;
     let (type_is_meta, args) = flag(m, "typeIsMeta", false, args)?;
@@ -228,6 +234,7 @@ pub fn given_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args
     range = "1098:2-1098:23",
     selection = "1098:2-1098:23"
 )]
+#[lean_obj::lean_export("Lean.Doc.leanRole.getArgs", boxed)]
 pub fn lean_role_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (ty, args) = named(m, OPTION_STR_LIT.get(), "type", none(), args)?;
     let args = no_more(m, args)?;
@@ -242,6 +249,7 @@ pub fn lean_role_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, 
     range = "1125:2-1125:24",
     selection = "1125:2-1125:24"
 )]
+#[lean_obj::lean_export("Lean.Doc.leanTerm.getArgs", boxed)]
 pub fn lean_term_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk, Args>> {
     let args = no_more(m, args)?;
     done(super::lean_term(m, code)?, args)
@@ -263,6 +271,7 @@ pub fn lean_term_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Pro
     range = "914:2-914:24",
     selection = "914:2-914:24"
 )]
+#[lean_obj::lean_export("Lean.Doc.lean.getArgs", boxed)]
 pub fn lean_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk, Args>> {
     let (name, args) = named(m, OPTION_IDENT.get(), "name", none(), args)?;
     let (error, args) = flag(m, "error", false, args)?;
@@ -285,6 +294,7 @@ pub fn lean_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk
     range = "1068:2-1068:18",
     selection = "1068:2-1068:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.lit.getArgs", boxed)]
 pub fn lit_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::lit(m, xs)?, args)
@@ -300,6 +310,7 @@ pub fn lit_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>>
     range = "1336:2-1336:18",
     selection = "1336:2-1336:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.manual.getArgs", boxed)]
 pub fn manual_get_args(m: &mut DocM<'_>, content: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (domain, args) = positional(m, IDENT.get(), "domain", args)?;
     let (name, args) = positional(m, STRING.get(), "name", args)?;
@@ -319,6 +330,7 @@ pub fn manual_get_args(m: &mut DocM<'_>, content: Obj, args: Args) -> R<Prod<Inl
     range = "239:2-239:18",
     selection = "239:2-239:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.module.getArgs", boxed)]
 pub fn module_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (checked, args) = flag(m, "checked", true, args)?;
     let args = no_more(m, args)?;
@@ -333,6 +345,7 @@ pub fn module_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     range = "151:2-151:18",
     selection = "151:2-151:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.name.getArgs", boxed)]
 pub fn name_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     use lean_types::lean::elab::doc_string::builtin::scopes::DocScope;
     let (full, args) = named(m, OPTION_IDENT.get(), "full", none(), args)?;
@@ -356,6 +369,7 @@ pub fn name_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     range = "1297:2-1297:21",
     selection = "1297:2-1297:21"
 )]
+#[lean_obj::lean_export("Lean.Doc.open.getArgs", boxed)]
 pub fn open_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     let (n, args) = positional(m, IDENT.get(), "n", args)?;
     let (scoped, args) = flag(m, "scoped", false, args)?;
@@ -377,6 +391,7 @@ pub fn open_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     range = "1152:2-1152:18",
     selection = "1152:2-1152:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.option.getArgs", boxed)]
 pub fn option_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::option(m, xs)?, args)
@@ -390,6 +405,7 @@ pub fn option_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     range = "1025:2-1025:24",
     selection = "1025:2-1025:24"
 )]
+#[lean_obj::lean_export("Lean.Doc.output.getArgs", boxed)]
 pub fn output_get_args(m: &mut DocM<'_>, code: TSyntax, args: Args) -> R<Prod<Blk, Args>> {
     let (name, args) = positional(m, IDENT.get(), "name", args)?;
     let (severity, args) = named(m, OPTION_SEVERITY.get(), "severity", none(), args)?;
@@ -413,6 +429,7 @@ pub fn output_get_args(m: &mut DocM<'_>, code: TSyntax, args: Args) -> R<Prod<Bl
     range = "1320:2-1320:21",
     selection = "1320:2-1320:21"
 )]
+#[lean_obj::lean_export("Lean.Doc.set_option.getArgs", boxed)]
 pub fn set_option_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     use lean_types::lean::data::kv_map::DataValue;
     let (option, args) = positional(m, IDENT.get(), "option", args)?;
@@ -432,6 +449,7 @@ pub fn set_option_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     range = "469:2-469:18",
     selection = "469:2-469:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.syntaxCat.getArgs", boxed)]
 pub fn syntax_cat_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::syntax_cat(m, xs)?, args)
@@ -445,6 +463,7 @@ pub fn syntax_cat_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl,
     range = "495:2-495:18",
     selection = "495:2-495:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.syntax.getArgs", boxed)]
 pub fn syntax_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (cat, args) = positional(m, IDENT.get(), "cat", args)?;
     let args = no_more(m, args)?;
@@ -464,6 +483,7 @@ pub fn syntax_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     range = "306:2-306:18",
     selection = "306:2-306:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.tactic.getArgs", boxed)]
 pub fn tactic_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (checked, args) = flag(m, "checked", true, args)?;
     let args = no_more(m, args)?;
@@ -487,6 +507,7 @@ pub fn tactic_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     range = "423:2-423:18",
     selection = "423:2-423:18"
 )]
+#[lean_obj::lean_export("Lean.Doc.kw.getArgs", boxed)]
 pub fn kw_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (cat, args) = named(m, IDENT.get(), "cat", anonymous_ident(), args)?;
     let (of, args) = named(m, IDENT.get(), "of", anonymous_ident(), args)?;
@@ -514,6 +535,7 @@ pub fn kw_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> 
     range = "429:18-429:34",
     selection = "429:18-429:34"
 )]
+#[lean_obj::lean_export("Lean.Doc.kw?.getArgs", boxed)]
 pub fn kw_q_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (cat, args) = named(m, IDENT.get(), "cat", anonymous_ident(), args)?;
     let (of, args) = named(m, IDENT.get(), "of", anonymous_ident(), args)?;
@@ -541,6 +563,7 @@ pub fn kw_q_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     range = "453:18-453:34",
     selection = "453:18-453:34"
 )]
+#[lean_obj::lean_export("Lean.Doc.kw!.getArgs", boxed)]
 pub fn kw_bang_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
     use lean_types::lean::elab::doc_string::builtin::scopes::DocScope;
     let (of, args) = named(m, OPTION_IDENT.get(), "of", none(), args)?;

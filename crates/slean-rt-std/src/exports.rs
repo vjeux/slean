@@ -3,59 +3,10 @@
 //! Lean and lean.h's inline functions reach them. Compiled only with slean-rt's `abi` feature,
 //! which makes slean the runtime (otherwise these names bind to whichever runtime is linked).
 
-// Version-specific C-ABI shims (spec 036 FR3):
-// - `lean_string_to_utf8`: borrowed (`b_obj_arg`) in <= v4.35, owned (`obj_arg`) in >= v4.36.
-// - `lean_string_data`: `LEAN_EXPORT` in <= v4.35 (`String.data` removed in v4.36).
-// (`lean_string_push` is exported unconditionally by `slean-rt-core::lean_h_exports`.)
-slean_version::if_else_ge_4_36!({
-    lean_obj::export! {
-        native fn lean_string_to_utf8(s: lean_obj::LString) -> lean_obj::LByteArray = crate::string::to_utf8;
-    }
-} else {
-    lean_obj::export! {
-        native fn lean_string_to_utf8(s: &lean_obj::LString) -> lean_obj::LByteArray = crate::string::to_utf8_borrowed;
-        native fn lean_string_data(s: lean_obj::LString) -> lean_types::List<lean_types::Boxed<u32>> = crate::string::data;
-        native fn lean_decode_lossy_utf8(a: &lean_obj::LByteArray) -> lean_obj::LString = crate::string::decode_lossy_utf8;
-        native fn lean_get_max_ctor_fields(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_fields;
-    }
-});
-
-// `Lean.IR.Checker`'s other limits: on v4.35 and v4.36 slean-core exports them (ports of the
-// checker's `@[extern]` declarations); v4.33 and v4.34 hold those, and their compiled checker calls
-// the symbols when its module initializes, so slean-rt-std exports them there.
-slean_version::if_lt_4_35! {
-    lean_obj::export! {
-        native fn lean_get_max_ctor_scalars_size(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_scalars_size;
-        native fn lean_get_max_ctor_tag(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_tag;
-        native fn lean_get_usize_size(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_usize_size;
-    }
+lean_obj::export! {
+    native fn lean_string_to_utf8(s: lean_obj::LString) -> lean_obj::LByteArray = crate::string::to_utf8;
+    native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
 }
-
-// - `lean_slice_dec_lt`: `LEAN_EXPORT` in <= v4.36 (gone in v4.37).
-// - v4.37 adds `lean_nat_big_shiftl` (`lean_nat_shiftl` became lean.h's `static inline`, calling it past
-//   the small cases), `lean_nat_big_hash` (`Literal.natHash`, lean.h's `lean_nat_hash` of a big
-//   number), `lean_nat_trailing_zeros`, `lean_int_trailing_zeros`, `lean_nat_extended_gcd` and
-//   `lean_string_memcmp_{lt,compare}`.
-slean_version::if_else_ge_4_37!({
-    lean_obj::export! {
-        native fn lean_nat_big_shiftl(a: &lean_obj::Nat, b: &lean_obj::Nat) -> lean_obj::Nat = crate::nat::shiftl;
-        native fn lean_nat_big_hash(a: &lean_obj::Nat) -> u64 = crate::nat::big_hash;
-        native fn lean_nat_trailing_zeros(a: &lean_obj::Nat) -> lean_obj::Nat = crate::nat::trailing_zeros;
-        native fn lean_int_trailing_zeros(a: &lean_obj::Int) -> lean_obj::Nat = crate::nat::int_trailing_zeros;
-        native fn lean_nat_extended_gcd(a: &lean_obj::Nat, b: &lean_obj::Nat) -> lean_obj::Obj = crate::nat::extended_gcd;
-        native fn lean_string_memcmp_lt(s1: &lean_obj::LString, s2: &lean_obj::LString, lstart: &lean_obj::Nat, rstart: &lean_obj::Nat, len: &lean_obj::Nat) -> bool = crate::string::memcmp_lt;
-        native fn lean_string_memcmp_compare(s1: &lean_obj::LString, s2: &lean_obj::LString, lstart: &lean_obj::Nat, rstart: &lean_obj::Nat, len: &lean_obj::Nat) -> u8 = crate::string::memcmp_compare;
-        // lean.h's inlines behind `Literal.natHash`, `mixHash32` and `UInt64.mulMod`, as symbols for the
-        // code that calls an extern by name (lean-calls, the JIT)
-        native fn lean_nat_hash(a: &lean_obj::Nat) -> u64 = crate::nat::big_hash;
-        native fn lean_uint32_mix_hash(h: u32, k: u32) -> u32 = slean_rt::lean::lean_uint32_mix_hash;
-        native fn lean_uint64_mul_mod(a: u64, b: u64, modulus: u64) -> u64 = slean_rt::lean::lean_uint64_mul_mod;
-    }
-} else {
-    lean_obj::export! {
-        native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
-    }
-});
 
 lean_obj::export! {
     native fn lean_string_from_utf8_unchecked(a: lean_obj::LByteArray) -> lean_obj::LString = crate::string::from_utf8_unchecked;

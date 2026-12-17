@@ -2,7 +2,7 @@
 //! Apache 2.0): `T.ctorIdx a` propagated upward once `a`'s class holds a constructor
 //! application (cf. the `reduceCtorIdx` simproc).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::{Res, core, meta, panic_m, sym};
 use crate::grind::meta_calls::infer_type;
@@ -34,6 +34,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 }
 
 /// `propagateCtorIdxUp e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateCtorIdxUp", boxed)]
 pub fn propagate_ctor_idx_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let (f, xs) = app_spine(&e);
     let ExprView::Const {

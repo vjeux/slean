@@ -37,6 +37,7 @@ fn matches_null(s: &Syntax, n: usize) -> bool {
     decl = "Lean.Elab.Do.elabDoIf",
     lean_src = "Lean/Elab/BuiltinDo/If.lean:43"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoIf", boxed)]
 pub fn elab_do_if(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doIf|if $cond:doIfCond then $thenSeq else $elseSeq)`
     let s = Syntax::cast_ref(stx.as_obj()).clone();
@@ -136,6 +137,10 @@ fn elab_if_branches(
 }
 
 /// `elabDoIf.elabIte cond thenSeq elseSeq dec`: `if cond then … else …` on syntax.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.If.0.Lean.Elab.Do.elabDoIf.elabIte",
+    boxed
+)]
 pub fn elab_do_if_elab_ite(
     m: &mut DoElabM<'_>,
     cond: TSyntax,
@@ -168,6 +173,10 @@ pub fn elab_do_if_elab_ite(
 }
 
 /// `elabDoIf.elabDite h cond thenSeq elseSeq dec`: `if h : cond then … else …` on syntax.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.If.0.Lean.Elab.Do.elabDoIf.elabDite",
+    boxed
+)]
 pub fn elab_do_if_elab_dite(
     m: &mut DoElabM<'_>,
     h: TSyntax,
@@ -294,6 +303,7 @@ pub(crate) fn match_else(q: &Q, discr: Syntax, pat: Syntax, t: Syntax, e: Syntax
     lean_src = "Lean/Elab/BuiltinDo/If.lean:25",
     doc
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.expandDoIf", boxed)]
 pub fn expand_do_if(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,

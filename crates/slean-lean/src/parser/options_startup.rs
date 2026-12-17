@@ -5,16 +5,16 @@
 // src/Lean/Parser/Extension.lean
 crate::builtin_options! {
     namespace "Lean.Parser";
-    init_fn_internal_parse_quot_with_current_stage = "internal.parseQuotWithCurrentStage": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.4243742150._hygCtx._hyg.4", io, boxed)] init_fn_internal_parse_quot_with_current_stage = "internal.parseQuotWithCurrentStage": Bool = false,
         "(Lean bootstrapping) use parsers from the current stage inside quotations";
 }
 
 // src/Lean/DocString/Extension.lean
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_doc_verso = "doc.verso": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1462683259._hygCtx._hyg.4", io, boxed)] init_fn_doc_verso = "doc.verso": Bool = false,
         "whether to use Verso syntax in docstrings";
-    init_fn_doc_verso_module = "doc.verso.module": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2096677768._hygCtx._hyg.4", io, boxed)] init_fn_doc_verso_module = "doc.verso.module": Bool = false,
         "whether to use Verso syntax in module docstrings (falls back to `doc.verso` if not set)";
 }
 
@@ -29,6 +29,11 @@ fn empty_name_map_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_er
 
 /// `private builtin_initialize builtinDocStrings : IO.Ref (NameMap String) ← IO.mkRef {}`
 /// (src/Lean/DocString/Extension.lean:126): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1174734686._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_doc_strings()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     empty_name_map_ref()
@@ -36,6 +41,11 @@ pub fn init_fn_builtin_doc_strings()
 
 /// `private builtin_initialize builtinVersoDocStrings : IO.Ref (NameMap VersoDocString) ← IO.mkRef
 /// {}` (src/Lean/DocString/Extension.lean:138): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.797151674._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_verso_doc_strings()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     empty_name_map_ref()
@@ -52,6 +62,11 @@ fn mk_ref(v: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::init::system::i
 
 /// `builtin_initialize builtinTokenTable : IO.Ref TokenTable ← IO.mkRef {}` (line 20): the empty
 /// trie.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3332318574._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_token_table()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_ref(crate::data::data::trie::empty().into_obj())
@@ -65,12 +80,22 @@ fn empty_persistent_hash_map_ref()
 
 /// `builtin_initialize builtinSyntaxNodeKindSetRef : IO.Ref SyntaxNodeKindSet ← IO.mkRef {}` (line
 /// 23).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.848551512._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_syntax_node_kind_set_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     empty_persistent_hash_map_ref()
 }
 
 /// `builtin_initialize builtinParserCategoriesRef : IO.Ref ParserCategories ← IO.mkRef {}` (line 40).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3941088830._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_builtin_parser_categories_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     empty_persistent_hash_map_ref()
@@ -78,6 +103,11 @@ pub fn init_fn_builtin_parser_categories_ref()
 
 /// `builtin_initialize parserAliasesRef : IO.Ref (NameMap ParserAliasValue) ← IO.mkRef {}` (line
 /// 223): the empty map (a tree map's leaf, `box(1)`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.1840072248._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parser_aliases_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_ref(lean_obj::Obj::boxed(1))
@@ -85,6 +115,11 @@ pub fn init_fn_parser_aliases_ref()
 
 /// `builtin_initialize parserAlias2kindRef : IO.Ref (NameMap SyntaxNodeKind) ← IO.mkRef {}` (line
 /// 224).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.1409780179._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parser_alias2kind_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_ref(lean_obj::Obj::boxed(1))
@@ -92,6 +127,11 @@ pub fn init_fn_parser_alias2kind_ref()
 
 /// `builtin_initialize parserAliases2infoRef : IO.Ref (NameMap ParserAliasInfo) ← IO.mkRef {}`
 /// (line 225).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.1856488369._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parser_aliases2info_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_ref(lean_obj::Obj::boxed(1))
@@ -99,6 +139,11 @@ pub fn init_fn_parser_aliases2info_ref()
 
 /// `builtin_initialize parserAttributeHooks : IO.Ref (List ParserAttributeHook) ← IO.mkRef {}`
 /// (line 313): the empty list.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.917526378._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_parser_attribute_hooks()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_ref(lean_obj::Obj::boxed(0))
@@ -110,6 +155,11 @@ lean_obj::import! {
 }
 
 /// `builtin_initialize categoryParserFnRef.set categoryParserFnImpl` (line 436).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.767730617._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_set_category_parser_fn() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(
@@ -126,6 +176,10 @@ pub fn init_fn_set_category_parser_fn() -> Result<(), lean_types::init::system::
 
 /// `categoryParserFnRef`'s initial function, `fun (_ : Name) => whitespace` (the initFn's
 /// `_lam_0`): the category name is ignored and `whitespace` runs on the context and state.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Basic.367397207._hygCtx._hyg.2",
+    boxed
+)]
 pub fn category_parser_fn_default(
     _cat: &lean_obj::Obj,
     c: lean_obj::Obj,
@@ -146,6 +200,11 @@ lean_obj::import! {
 
 /// `builtin_initialize categoryParserFnRef : IO.Ref CategoryParserFn ← IO.mkRef fun (_ : Name)
 /// => whitespace`: its `initFn`, a new reference to the initial function's closure.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Basic.367397207._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_category_parser_fn_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
@@ -158,6 +217,11 @@ pub fn init_fn_category_parser_fn_ref()
 
 /// `categoryParserFnExtension`'s initial state, `categoryParserFnRef.get` (the initFn's `_lam_0`,
 /// an `IO` action over the borrowed reference).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Basic.281847278._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn category_parser_fn_ext_initial(r: &lean_obj::Obj) -> lean_obj::Obj {
     let v = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(r.clone())
         .expect("an IO.Ref")
@@ -168,6 +232,11 @@ pub fn category_parser_fn_ext_initial(r: &lean_obj::Obj) -> lean_obj::Obj {
 /// `builtin_initialize categoryParserFnExtension : EnvExtension CategoryParserFn ←
 /// registerEnvExtension $ categoryParserFnRef.get` (`asyncMode := .mainOnly`, `name :=
 /// decl_name%`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Basic.281847278._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_category_parser_fn_extension() -> Result<
     lean_types::lean::environment::EnvExtension<lean_obj::Obj>,
     lean_types::init::system::io_error::Error,

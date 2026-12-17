@@ -249,6 +249,10 @@ pub mod exports {
         decl = "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondNoThrow",
         lean_src = "Lean/Elab/Tactic/Do/Syntax.lean:20"
     )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondNoThrow",
+        boxed
+    )]
     pub fn unexpand_post_cond_no_throw(
         m: &mut lean_types::monad::DelabM<'_>,
     ) -> Result<lean_types::init::prelude::TSyntax, Exception> {
@@ -260,6 +264,10 @@ pub mod exports {
         "PostCond.mayThrow",
         decl = "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondMayThrow",
         lean_src = "Lean/Elab/Tactic/Do/Syntax.lean:29"
+    )]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondMayThrow",
+        boxed
     )]
     pub fn unexpand_post_cond_may_throw(
         m: &mut lean_types::monad::DelabM<'_>,
@@ -273,6 +281,7 @@ pub mod exports {
         decl = "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.elabTriple",
         lean_src = "Lean/Elab/Tactic/Do/Syntax.lean:37"
     )]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.elabTriple", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn elab_triple(
         m: &mut TermM<'_>,
         stx: Syntax,

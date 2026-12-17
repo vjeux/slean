@@ -323,6 +323,7 @@ pub mod exports {
 
     /// `forallAltVarsTelescope.go altType altInfo k ys args mask i type`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltVarsTelescope.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn forall_alt_vars_telescope_go(
         m: &mut MetaM<'_>,
         alt_type: Expr,
@@ -360,12 +361,17 @@ pub mod exports {
     }
 
     /// `forallAltVarsTelescope.isNamedPatternProof type h`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltVarsTelescope.isNamedPatternProof",
+        boxed
+    )]
     pub fn is_named_pattern_proof(ty: &Expr, h: Expr) -> bool {
         super::is_named_pattern_proof(ty, &h)
     }
 
     /// `forallAltTelescope.go altType numDiscrEqs k ys eqs args mask i type`.
     #[allow(clippy::too_many_arguments)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltTelescope.go", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
     pub fn forall_alt_telescope_go(
         m: &mut MetaM<'_>,
         alt_type: Expr,
@@ -405,6 +411,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.forallAltVarsTelescope", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn forall_alt_vars_telescope(
         m: &mut MetaM<'_>,
         alt_type: Expr,
@@ -426,6 +433,7 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Match.forallAltTelescope", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn forall_alt_telescope(
         m: &mut MetaM<'_>,
         alt_type: Expr,

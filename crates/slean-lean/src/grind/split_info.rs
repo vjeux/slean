@@ -36,6 +36,7 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 }
 
 /// `SplitInfo.hash s`: the hash of its term (`eq` for an argument split).
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.hash", boxed)]
 pub fn split_info_hash(s: &SplitInfo) -> u64 {
     match s.view() {
         SplitInfoView::Default { e, .. } | SplitInfoView::Imp { e, .. } => e.key_hash(),
@@ -45,6 +46,7 @@ pub fn split_info_hash(s: &SplitInfo) -> u64 {
 }
 
 /// `SplitInfo.beq a b`: the same kind and structurally equal terms.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.beq", boxed)]
 pub fn split_info_beq(a: &SplitInfo, b: &SplitInfo) -> bool {
     match (a.view(), b.view()) {
         (SplitInfoView::Default { e: e1, .. }, SplitInfoView::Default { e: e2, .. }) => {
@@ -73,6 +75,7 @@ pub fn split_info_beq(a: &SplitInfo, b: &SplitInfo) -> bool {
 
 /// `SplitInfo.getExpr s`: the term, the domain of an implication, the equality of an argument
 /// split.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.getExpr", boxed)]
 pub fn split_info_get_expr(s: &SplitInfo) -> Expr {
     match s.view() {
         SplitInfoView::Default { e, .. } => e.clone(),
@@ -86,6 +89,7 @@ pub fn split_info_get_expr(s: &SplitInfo) -> Expr {
 }
 
 /// `SplitInfo.source s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.source", boxed)]
 pub fn split_info_source(s: &SplitInfo) -> SplitSource {
     match s.view() {
         SplitInfoView::Default { source, .. }
@@ -96,6 +100,7 @@ pub fn split_info_source(s: &SplitInfo) -> SplitSource {
 }
 
 /// `SplitInfo.lt a b`: by kind (`default` < `imp` < `arg`), then by `Expr.lt` of their terms.
+#[lean_obj::lean_export("Lean.Meta.Grind.SplitInfo.lt", boxed)]
 pub fn split_info_lt(a: &SplitInfo, b: &SplitInfo) -> bool {
     match (a.view(), b.view()) {
         (SplitInfoView::Default { e: e1, .. }, SplitInfoView::Default { e: e2, .. }) => {
@@ -141,6 +146,7 @@ fn modify_split(g: &mut GoalM<'_>, f: impl FnOnce(SplitState) -> SplitState) {
 }
 
 /// `isKnownCaseSplit s`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isKnownCaseSplit", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_known_case_split(g: &mut GoalM<'_>, s: &SplitInfo) -> Res<bool> {
     let st = split_state(g);
     Ok(
@@ -150,12 +156,14 @@ pub fn is_known_case_split(g: &mut GoalM<'_>, s: &SplitInfo) -> Res<bool> {
 }
 
 /// `isResolvedCaseSplit e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isResolvedCaseSplit", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn is_resolved_case_split(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let st = split_state(g);
     Ok(PersistentHashSet::<ExprPtr>::cast_ref(st.resolved()).contains(&ExprPtr::mk(e.clone())))
 }
 
 /// `markCaseSplitAsResolved e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.markCaseSplitAsResolved", boxed)]
 pub fn mark_case_split_as_resolved(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if is_resolved_case_split(g, &e)? {
         return Ok(());
@@ -171,6 +179,7 @@ pub fn mark_case_split_as_resolved(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `updateSplitArgPosMap sinfo` (private): an argument split's position recorded for its pair.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.updateSplitArgPosMap", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn update_split_arg_pos_map(g: &mut GoalM<'_>, sinfo: &SplitInfo) -> Res<()> {
     let SplitInfoView::Arg { a, b, i, .. } = sinfo.view() else {
         return Ok(());
@@ -187,6 +196,7 @@ pub fn update_split_arg_pos_map(g: &mut GoalM<'_>, sinfo: &SplitInfo) -> Res<()>
 }
 
 /// `addSplitCandidate sinfo`.
+#[lean_obj::lean_export("Lean.Meta.Grind.addSplitCandidate", boxed)]
 pub fn add_split_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
     if is_known_case_split(g, &sinfo)? {
         return Ok(());
@@ -213,6 +223,7 @@ pub fn add_split_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
 }
 
 /// `addLookaheadCandidate sinfo`.
+#[lean_obj::lean_export("Lean.Meta.Grind.addLookaheadCandidate", boxed)]
 pub fn add_lookahead_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
     let ex = split_info_get_expr(&sinfo);
     trace_goal(g, CLS_LOOKAHEAD_ADD.get(), |_| Ok(m!(ex.clone())))?;
@@ -273,6 +284,7 @@ pub fn get_eqc(g: &mut GoalM<'_>, e: &Expr, sort: bool) -> Res<List<Expr>> {
 
 /// `Goal.getEqcs goal sort`: every class, from its root, in `exprs` order (by generation and
 /// `Expr.lt` of its first element when sorted).
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getEqcs", boxed)]
 pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
     let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
         Vec::new(),
@@ -301,16 +313,19 @@ pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
 }
 
 /// `getEqcs`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getEqcs", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_eqcs(g: &mut GoalM<'_>) -> Res<List<List<Expr>>> {
     Ok(g.with_state(|goal| goal_get_eqcs(goal, false)))
 }
 
 /// `Goal.getEqc`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.getEqc", boxed)]
 pub fn entry_goal_get_eqc(goal: &Goal, e: Expr, sort: bool) -> List<Expr> {
     goal_get_eqc(goal, &e, sort)
 }
 
 /// `getEqc`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getEqc", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_get_eqc(g: &mut GoalM<'_>, e: Expr, sort: bool) -> Res<List<Expr>> {
     get_eqc(g, &e, sort)
 }

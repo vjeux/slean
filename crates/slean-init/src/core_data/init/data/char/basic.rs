@@ -11,10 +11,10 @@ pub fn char_is_whitespace(c: char) -> bool {
 pub mod lean_consts {
     use lean_obj::cst::boxed;
     /// `Char.instInhabited`
-    #[lean_obj::lean_export("Char.instInhabited")]
+    #[lean_obj::lean_export("Char.instInhabited", module = "Init.Data.Char.Basic")]
     pub fn c_l_char_instinhabited() -> u32 {
         65u32
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLE")] pub c_l_char_instle "Char.instLE" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLT")] pub c_l_char_instlt "Char.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLE", module = "Init.Data.Char.Basic")] pub c_l_char_instle "Char.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Char.instLT", module = "Init.Data.Char.Basic")] pub c_l_char_instlt "Char.instLT" = { boxed(0) } }
 }

@@ -36,23 +36,32 @@ fn set_bool(r: &LeanRef<Obj>, b: bool) {
 
 /// `enableInitializersExecution` (`lean_enable_initializer_execution`): `initialize` code runs
 /// when importing .olean files from now on.
+#[lean_obj::lean_export(
+    "Lean.enableInitializersExecution",
+    symbol = "lean_enable_initializer_execution",
+    world,
+    boxed
+)]
 pub fn enable_initializers_execution() -> Obj {
     set_bool(&run_initializers_ref(), true);
     Obj::boxed(0)
 }
 
 /// `isInitializerExecutionEnabled`.
+#[lean_obj::lean_export("Lean.isInitializerExecutionEnabled", world, boxed)]
 pub fn is_initializer_execution_enabled() -> bool {
     get_bool(&run_initializers_ref())
 }
 
 /// `initializing`: executing `builtin_initialize` declarations (`IO.initializing`) or importing
 /// modules.
+#[lean_obj::lean_export("Lean.initializing", world, boxed)]
 pub fn initializing() -> bool {
     lean_types::externs::init::system::io::initializing() || get_bool(&importing_ref())
 }
 
 /// `withImporting x`: `x` with the "importing" flag on, both flags off afterwards.
+#[lean_obj::lean_export("Lean.withImporting", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn with_importing(x: Obj) -> Result<Obj, IoError> {
     set_bool(&importing_ref(), true);
     let r = decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
@@ -63,6 +72,12 @@ pub fn with_importing(x: Obj) -> Result<Obj, IoError> {
 }
 
 /// `setInitializing initializing` (private, `lean_set_initializing`): the "importing" flag.
+#[lean_obj::lean_export(
+    "_private.Lean.ImportingFlag.0.Lean.setInitializing",
+    symbol = "lean_set_initializing",
+    world,
+    boxed
+)]
 pub fn set_initializing(initializing: bool) -> Obj {
     set_bool(&importing_ref(), initializing);
     Obj::boxed(0)

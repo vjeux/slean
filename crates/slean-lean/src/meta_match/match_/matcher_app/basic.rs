@@ -153,10 +153,12 @@ pub fn to_expr(ma: &MatcherApp) -> Expr {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.altNumParams")]
     pub fn alt_num_params(ma: MatcherApp) -> LArray<Nat> {
         LArray::from_vec(super::alt_num_params(&ma).into_iter().map(nat).collect())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.MatcherApp.toExpr")]
     pub fn to_expr(ma: MatcherApp) -> Expr {
         super::to_expr(&ma)
     }
@@ -206,6 +208,7 @@ pub mod generic {
         ))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.matchMatcherApp?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
     pub fn match_matcher_app_q(
         inst_monad: Monad<Obj>,
         inst_env: MonadEnv<Obj>,

@@ -67,12 +67,7 @@ pub fn mk_data(
 pub fn mk_app_data(f_data: u64, a_data: u64) -> u64 {
     let depth = (approx_depth(f_data).max(approx_depth(a_data)) + 1).min(255);
     let range = bvar_range(f_data).max(bvar_range(a_data));
-    // v4.37 (expr.cpp): `lean_uint32_mix_hash` of the two hashes; before, `hash` of the two words
-    let h = if slean_version::HAS_EXPR_APP_MIX_HASH {
-        uint32_mix_hash(f_data as u32, a_data as u32)
-    } else {
-        hash(f_data, a_data) as u32
-    };
+    let h = hash(f_data, a_data) as u32;
     ((f_data | a_data) & (15u64 << 40))
         | (h as u64)
         | ((depth as u64) << 32)
@@ -89,13 +84,7 @@ mod tests {
 
     #[test]
     fn mk_data_packs_fields() {
-        // a `uint64_t` hash keeps its low 32 bits (<= v4.36); a v4.37 hash is 32 bits
-        let h = if slean_version::HAS_EXPR_MK_DATA_U32 {
-            0x9abc_def0
-        } else {
-            0x1234_5678_9abc_def0_u64 as DataHash
-        };
-        let d = mk_data(h, &boxed(3), 300, 1, 0, 1, 0).unwrap();
+        let d = mk_data(0x1234_5678_9abc_def0_u64, &boxed(3), 300, 1, 0, 1, 0).unwrap();
         assert_eq!(d as u32, 0x9abc_def0);
         assert_eq!(approx_depth(d), 255);
         assert_eq!(bvar_range(d), 3);
@@ -111,25 +100,6 @@ mod tests {
         assert_eq!(approx_depth(d), 10);
         assert_eq!(bvar_range(d), 5);
         assert_eq!((d >> 40) & 15, 0b0011);
-        let h = if slean_version::HAS_EXPR_APP_MIX_HASH {
-            uint32_mix_hash(f as u32, a as u32)
-        } else {
-            hash(f, a) as u32
-        };
-        assert_eq!(d as u32, h);
-    }
-
-    /// spec 036 FR3: v4.37's `mixHash32` is slean-term's, which re-encodes v4.37.0-rc2's oleans byte for
-    /// byte.
-    #[test]
-    fn uint32_mix_hash_is_v4_37_s() {
-        let mut x: u32 = 7;
-        for i in 0..1000u32 {
-            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            assert_eq!(
-                uint32_mix_hash(x, i),
-                slean_term::hash::lean_uint32_mix_hash(x, i)
-            );
-        }
+        assert_eq!(d as u32, hash(f, a) as u32);
     }
 }

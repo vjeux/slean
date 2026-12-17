@@ -12,6 +12,9 @@ pub struct LazyTraceChildren {
 
 #[lean_obj::lean_enum("Lean.Widget.MsgEmbed")]
 #[derive(LeanInhabited, LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableMsgEmbed._@.Lean.Widget.InteractiveDiagnostic.1765450820._hygCtx._hyg.1"
+))]
 #[lean(default = <MsgEmbed as MsgEmbedApi>::expr(<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::widget::interactive_code::SubexprInfo>>::text(lean_obj::LString::new(""))))]
 pub enum MsgEmbed {
     Expr(

@@ -34,23 +34,23 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     }
     /// `instDecidableFalse`
-    #[lean_obj::lean_export("instDecidableFalse")]
+    #[lean_obj::lean_export("instDecidableFalse", module = "Init.Core")]
     pub fn c_l_instdecidablefalse() -> u8 {
         0u8
     }
     /// `instDecidableTrue`
-    #[lean_obj::lean_export("instDecidableTrue")]
+    #[lean_obj::lean_export("instDecidableTrue", module = "Init.Core")]
     pub fn c_l_instdecidabletrue() -> u8 {
         1u8
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedProp")] pub c_l_instinhabitedprop "instInhabitedProp" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedPUnit")] pub c_l_instinhabitedpunit "instInhabitedPUnit" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedTrue")] pub c_l_instinhabitedtrue "instInhabitedTrue" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instTransIff")] pub c_l_insttransiff "instTransIff" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.dedicated")] pub c_l_task_priority_dedicated "Task.Priority.dedicated" = { nat(9) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.default")] pub c_l_task_priority_default "Task.Priority.default" = { nat(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.max")] pub c_l_task_priority_max "Task.Priority.max" = { nat(8) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term∅")] pub c_l_term_u2205 "«term∅»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedProp", module = "Init.Core")] pub c_l_instinhabitedprop "instInhabitedProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedPUnit", module = "Init.Core")] pub c_l_instinhabitedpunit "instInhabitedPUnit" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instInhabitedTrue", module = "Init.Core")] pub c_l_instinhabitedtrue "instInhabitedTrue" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instTransIff", module = "Init.Core")] pub c_l_insttransiff "instTransIff" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.dedicated", module = "Init.Core")] pub c_l_task_priority_dedicated "Task.Priority.dedicated" = { nat(9) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.default", module = "Init.Core")] pub c_l_task_priority_default "Task.Priority.default" = { nat(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Task.Priority.max", module = "Init.Core")] pub c_l_task_priority_max "Task.Priority.max" = { nat(8) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("term∅", module = "Init.Core")] pub c_l_term_u2205 "«term∅»" = {
         let v8118_x_1 = s("∅");
         let v8119_x_1 = ctor(5, [v8118_x_1.clone()], 0).finish();
         let v8119_x_2 = nat(1024);
@@ -58,7 +58,7 @@ pub mod lean_consts {
         let v8119_x_3 = f_l_lean_name_mkstr1(v8116_x_1.clone());
         ctor(3, [v8119_x_3.clone(), v8119_x_2.clone(), v8119_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("term{}")] pub c_l_term_x7b_x7d "«term{}»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("term{}", module = "Init.Core")] pub c_l_term_x7b_x7d "«term{}»" = {
         let v8147_x_1 = s("}");
         let v8148_x_1 = ctor(5, [v8147_x_1.clone()], 0).finish();
         let v8145_x_1 = s("{");
@@ -72,3 +72,7 @@ pub mod lean_consts {
         ctor(3, [v8149_x_3.clone(), v8149_x_2.clone(), v8149_x_1.clone()], 0).finish()
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "core/derived.rs"]
+pub mod derived;

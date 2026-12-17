@@ -263,19 +263,3 @@ pub fn build_summary(trees: &PersistentArray<InfoTree>) -> CommandInfoSummary {
         has_binder_fvar,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    /// spec 023 FR8: `next_linter_epoch` advances monotonically on each `run_linters` entry so
-    /// cached `CommandInfoSummary` entries from an earlier command can never collide with a new
-    /// command even if the allocator reuses the `PersistentArray` address.
-    #[test]
-    fn linter_epoch_advances_monotonically() {
-        let e0 = crate::elab::info_tree::batch::current_linter_epoch();
-        let e1 = crate::elab::info_tree::batch::next_linter_epoch();
-        let e2 = crate::elab::info_tree::batch::next_linter_epoch();
-        assert_eq!(e1, e0.wrapping_add(1));
-        assert_eq!(e2, e1.wrapping_add(1));
-        assert_eq!(crate::elab::info_tree::batch::current_linter_epoch(), e2);
-    }
-}

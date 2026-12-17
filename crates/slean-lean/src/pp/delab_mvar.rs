@@ -485,10 +485,12 @@ pub mod entries {
     use super::*;
 
     /// `delabMVarAux`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabMVarAux", boxed)]
     pub fn delab_mvar_aux(m: &mut DelabM<'_>, mvar: MVarId) -> R<TSyntax> {
         super::delab_mvar_aux(m, &mvar)
     }
     /// `checkDelayedMVarAssignment`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.checkDelayedMVarAssignment", boxed)]
     pub fn check_delayed_mvar_assignment(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -497,18 +499,28 @@ pub mod entries {
         super::check_delayed_mvar_assignment(m, &e, &decl)
     }
     /// `getDelayedMVarIdPending`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getDelayedMVarIdPending", boxed)]
     pub fn get_delayed_mvar_id_pending(m: &mut MetaM<'_>, pending: MVarId) -> R<MVarId> {
         super::get_delayed_mvar_id_pending(m, pending)
     }
     /// `mkDescribeMVar`.
+    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.mkDescribeMVar", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
     pub fn mk_describe_mvar(m: &mut DelabM<'_>, mvar: MVarId, from_delayed: bool) -> R<Obj> {
         super::mk_describe_mvar(m, mvar, from_delayed)
     }
     /// `delabMVarAsStr` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.delabMVarAsStr",
+        boxed
+    )]
     pub fn delab_mvar_as_str(m: &mut MetaM<'_>, mvar: MVarId) -> R<LString> {
         Ok(LString::new(&super::delab_mvar_as_str(m, &mvar)?))
     }
     /// `describeMVar` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.describeMVar",
+        boxed
+    )]
     pub fn describe_mvar(
         m: &mut MetaM<'_>,
         mvar: MVarId,
@@ -531,6 +543,11 @@ lean_obj::import! {
 
 /// `mkDescribeMVar._lam_0` (src/Lean/PrettyPrinter/Delaborator/Metavariable.lean): `fun ppCtx =>
 /// ppCtx.runMetaM do describeMVar mvarId lctxInitIndices (fromDelayed := fromDelayed)`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.mkDescribeMVar._redArg._lam_0",
+    world,
+    boxed
+)]
 pub fn mk_describe_mvar_lam_0(mvar: Obj, init_indices: Obj, from_delayed: u8, pp_ctx: Obj) -> Obj {
     let x = describe_mvar_pap(mvar, init_indices, Obj::boxed(usize::from(from_delayed)));
     let r = crate::meta::basic_misc::exports::pp_context_run_meta_m(

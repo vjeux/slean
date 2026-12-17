@@ -11,7 +11,7 @@ lean_obj::import! {
 }
 
 /// `Float32.nan`: `.ofModel .nan`.
-#[lean_obj::lean_export("Float32.nan")]
+#[lean_obj::lean_export("Float32.nan", module = "Init.Data.Float.Float32")]
 pub fn nan() -> f32 {
     f32::from_bits(
         crate::arith::init::data::float::model::float32::lean_consts::c_l_float32_model_nan(),
@@ -19,7 +19,7 @@ pub fn nan() -> f32 {
 }
 
 /// `Float32.inf`: `.ofModel .inf`.
-#[lean_obj::lean_export("Float32.inf")]
+#[lean_obj::lean_export("Float32.inf", module = "Init.Data.Float.Float32")]
 pub fn inf() -> f32 {
     f32::from_bits(
         crate::arith::init::data::float::model::float32::lean_consts::c_l_float32_model_inf(),
@@ -27,12 +27,13 @@ pub fn inf() -> f32 {
 }
 
 /// `instInhabitedFloat32`: `UInt64.toFloat32 0`.
-#[lean_obj::lean_export("instInhabitedFloat32")]
+#[lean_obj::lean_export("instInhabitedFloat32", module = "Init.Data.Float.Float32")]
 pub fn inst_inhabited_float32() -> f32 {
     0.0
 }
 
 /// `Float32.abs` (`@[extern "fabsf"]`): the sign bit cleared.
+#[lean_obj::lean_export("Float32.abs", symbol = "fabsf", boxed)]
 pub fn abs(x: f32) -> f32 {
     x.abs()
 }
@@ -81,18 +82,18 @@ pub mod lean_consts {
         pap fn p_l_float32_sub_boxed_0() -> lean_obj::closure::Closure = "l_Float32_sub___boxed" / 2;
         pap fn p_l_float32_tostring_boxed_0() -> lean_obj::closure::Closure = "l_Float32_toString___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instAddFloat32")] pub c_l_instaddfloat32 "instAddFloat32" = { obj(p_l_float32_add_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instBEqFloat32")] pub c_l_instbeqfloat32 "instBEqFloat32" = { obj(p_l_float32_beq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instDivFloat32")] pub c_l_instdivfloat32 "instDivFloat32" = { obj(p_l_float32_div_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat32")] pub c_l_insthomogeneouspowfloat32 "instHomogeneousPowFloat32" = { obj(p_l_float32_pow_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat32")] pub c_l_instlefloat32 "instLEFloat32" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat32")] pub c_l_instltfloat32 "instLTFloat32" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat32")] pub c_l_instmaxfloat32 "instMaxFloat32" = { obj(p_l_float32_maximum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat32")] pub c_l_instminfloat32 "instMinFloat32" = { obj(p_l_float32_minimum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat32")] pub c_l_instmulfloat32 "instMulFloat32" = { obj(p_l_float32_mul_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat32")] pub c_l_instnegfloat32 "instNegFloat32" = { obj(p_l_float32_neg_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat32")] pub c_l_instrepratomfloat32 "instReprAtomFloat32" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instReprFloat32")] pub c_l_instreprfloat32 "instReprFloat32" = { obj(p_l_float32_repr_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instSubFloat32")] pub c_l_instsubfloat32 "instSubFloat32" = { obj(p_l_float32_sub_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloat32")] pub c_l_insttostringfloat32 "instToStringFloat32" = { obj(p_l_float32_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instAddFloat32", module = "Init.Data.Float.Float32")] pub c_l_instaddfloat32 "instAddFloat32" = { obj(p_l_float32_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instBEqFloat32", module = "Init.Data.Float.Float32")] pub c_l_instbeqfloat32 "instBEqFloat32" = { obj(p_l_float32_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instDivFloat32", module = "Init.Data.Float.Float32")] pub c_l_instdivfloat32 "instDivFloat32" = { obj(p_l_float32_div_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat32", module = "Init.Data.Float.Float32")] pub c_l_insthomogeneouspowfloat32 "instHomogeneousPowFloat32" = { obj(p_l_float32_pow_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat32", module = "Init.Data.Float.Float32")] pub c_l_instlefloat32 "instLEFloat32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat32", module = "Init.Data.Float.Float32")] pub c_l_instltfloat32 "instLTFloat32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat32", module = "Init.Data.Float.Float32")] pub c_l_instmaxfloat32 "instMaxFloat32" = { obj(p_l_float32_maximum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat32", module = "Init.Data.Float.Float32")] pub c_l_instminfloat32 "instMinFloat32" = { obj(p_l_float32_minimum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat32", module = "Init.Data.Float.Float32")] pub c_l_instmulfloat32 "instMulFloat32" = { obj(p_l_float32_mul_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat32", module = "Init.Data.Float.Float32")] pub c_l_instnegfloat32 "instNegFloat32" = { obj(p_l_float32_neg_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat32", module = "Init.Data.Float.Float32")] pub c_l_instrepratomfloat32 "instReprAtomFloat32" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instReprFloat32", module = "Init.Data.Float.Float32")] pub c_l_instreprfloat32 "instReprFloat32" = { obj(p_l_float32_repr_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instSubFloat32", module = "Init.Data.Float.Float32")] pub c_l_instsubfloat32 "instSubFloat32" = { obj(p_l_float32_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringFloat32", module = "Init.Data.Float.Float32")] pub c_l_insttostringfloat32 "instToStringFloat32" = { obj(p_l_float32_tostring_boxed_0()) } }
 }

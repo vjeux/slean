@@ -10,15 +10,13 @@ pub const USAGE: &str =
     "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...] [--base REF]
       The checks before every push to main, on the committed tree: fetches origin, requires
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
-      untracked Rust files, then `cargo fmt --all --check`, `cargo xtask gen-check` (the generated
-      sources the pushed commits touch, regenerated and compared), `cargo build --workspace
-      --all-targets`, `cargo xtask spec-check` and `cargo xtask unsafe-report --check` (what CI
-      runs).
+      untracked Rust files, then `cargo fmt --all --check`, `cargo build --workspace
+      --all-targets`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check` (what CI
+      runs), byname-check, env-check and abi-verify.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
-      gen-check only reruns the generators both sides touch, `cargo check` replaces the build,
-      and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
+      `cargo check` replaces the build, and no tests. --check-only type-checks (`cargo check`) instead of building (the merge
       queue's check of a batch; CI builds what lands). --batch-sides R1,R2,... (the merge queue:
       ranges of commits that each passed the full pre-push): as --retry-incoming over every pair.
 ";
@@ -115,9 +113,9 @@ pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, 
     Ok(graph)
 }
 
-/// The Lean modules two crates swap (an `export!` block for the same `module` in two crates'
-/// `src/gen/exports.rs`): each defines the module's exports, so a binary holding both fails to
-/// link. An error names each such module and its crates (spec 004 FR15).
+/// The Lean modules two crates swap (an entry for the same module in two crates'
+/// module-initializer tables, spec 016 FR67): each defines the module's exports, so a binary
+/// holding both fails to link. An error names each such module and its crates (spec 004 FR15).
 pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
     let swaps = module_swaps(root);
     let twice: Vec<String> = swaps
@@ -129,34 +127,25 @@ pub fn check_unique_swaps(root: &std::path::Path) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "Lean modules swapped by two crates (their exports would be defined twice): {}; keep each module's entries in one crate's ports.txt",
+            "Lean modules swapped by two crates (their exports would be defined twice): {}; keep each module's entry in one crate's src/module_init.rs",
             twice.join("; ")
         ))
     }
 }
 
-/// Each Lean module an `export!` block swaps, with the crates whose generated exports hold one.
+/// Each Lean module a crate's module-initializer table swaps, with the crates whose table holds
+/// it.
 pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String, Vec<String>> {
     let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
         return out;
     };
     for d in dirs.flatten() {
-        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
-            continue;
-        };
         let name = d.file_name().to_string_lossy().to_string();
-        for l in text.lines() {
-            if let Some(m) = l
-                .trim()
-                .strip_prefix("module ")
-                .and_then(|r| r.split_once('"'))
-                .and_then(|(_, r)| r.split_once('"'))
-            {
-                let v = out.entry(m.0.to_string()).or_default();
-                if !v.contains(&name) {
-                    v.push(name.clone());
-                }
+        for e in crate::module_init::tables_of(&d.path()) {
+            let v = out.entry(e.module).or_default();
+            if !v.contains(&name) {
+                v.push(name.clone());
             }
         }
     }
@@ -222,7 +211,6 @@ pub fn retry_build_reason(
     incoming: &[&str],
     pushed: &[&str],
     graph: &std::collections::BTreeMap<String, Vec<String>>,
-    gens: &[crate::gen_check::Generator],
 ) -> Option<String> {
     let global = |f: &&&str| {
         f.ends_with("Cargo.toml")
@@ -233,12 +221,6 @@ pub fn retry_build_reason(
     if let Some(f) = incoming.iter().chain(pushed).find(global) {
         return Some(format!("{f} changed"));
     }
-    if let Some(g) = crate::gen_check::selected_both(gens, pushed, incoming).first() {
-        return Some(format!(
-            "both sides change the {} generator's sources",
-            g.name
-        ));
-    }
     let crate_of = |f: &str| {
         graph
             .keys()
@@ -247,13 +229,7 @@ pub fn retry_build_reason(
             .cloned()
     };
     let crates = |files: &[&str]| -> Vec<String> {
-        // The lean-calls generator's data files are no source of their crate (the generator check
-        // above covers them).
-        let mut v: Vec<String> = files
-            .iter()
-            .filter(|f| !crate::gen_check::CALLS_DATA.contains(f))
-            .filter_map(|f| crate_of(f))
-            .collect();
+        let mut v: Vec<String> = files.iter().filter_map(|f| crate_of(f)).collect();
         v.sort();
         v.dedup();
         v
@@ -319,11 +295,10 @@ struct Phases {
 static PHASE_BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(3600);
 
 /// A phase's budget in seconds: `SLEAN_PHASE_BUDGETS=build=3600,tests=1800` overrides the
-/// defaults (fmt and spec 5 min, gen 15, build 45, tests 30).
+/// defaults (fmt and spec 5 min, build 45, tests 30).
 pub fn phase_budget(name: &str) -> u64 {
     let default = match name {
         "fmt" | "spec" | "setup" => 300,
-        "gen" => 900,
         "build" => 2700,
         "tests" => 1800,
         _ => 3600,
@@ -465,13 +440,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let pushed_files = git(&["diff", "--name-only", &format!("{main}..HEAD")])?;
 
         let graph = crate_graph()?;
-        let gens = crate::gen_check::generators(&repo_root());
         let old = range.split("..").next().unwrap_or(range);
         let inc: Vec<&str> =
             without_workspace_lock(&repo_root(), old, incoming_files.lines().collect());
         let pushed: Vec<&str> =
             without_workspace_lock(&repo_root(), old, pushed_files.lines().collect());
-        match retry_build_reason(&inc, &pushed, &graph, &gens) {
+        match retry_build_reason(&inc, &pushed, &graph) {
             None => {
                 eprintln!(
                     "pre-push: the incoming and the pushed commits change unrelated crates: no build"
@@ -496,10 +470,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect::<Result<_, _>>()?;
         let lists: Vec<Vec<&str>> = files.iter().map(|f| f.lines().collect()).collect();
         let graph = crate_graph()?;
-        let gens = crate::gen_check::generators(&repo_root());
         let why = (0..lists.len()).find_map(|i| {
-            (i + 1..lists.len())
-                .find_map(|j| retry_build_reason(&lists[i], &lists[j], &graph, &gens))
+            (i + 1..lists.len()).find_map(|j| retry_build_reason(&lists[i], &lists[j], &graph))
         });
         match why {
             None => {
@@ -521,8 +493,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     // spec 004 FR19: a change to documentation only (specs, Markdown, porting/ and perf/ notes;
-    // no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file) skips fmt, gen-check
-    // and the build: spec-check alone when a spec changed (vjeux, Dec 11: a Markdown commit
+    // no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file) skips fmt and the
+    // build: spec-check alone when a spec changed (vjeux, Dec 11: a Markdown commit
     // took a 17-minute build).
     let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")]).unwrap_or_default();
     if incoming.is_none()
@@ -544,29 +516,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): the Rust files the pushed
     // commits change, each with its crate's edition, not all of the workspace's (15 s a land).
     fmt_changed(&base_ref)?;
-    phases.start("gen");
-    // spec 004 FR1: the generated sources the pushed commits touch (inputs or outputs) match
-    // their generators. The lander regenerates and commits them before its one check
-    // (SLEAN_GEN_CHECKED names that commit: skipped only for exactly that HEAD).
-    let gen_checked = std::env::var("SLEAN_GEN_CHECKED").ok().is_some_and(|c| {
-        !c.is_empty() && git(&["rev-parse", "HEAD"]).is_ok_and(|h| h.trim() == c.trim())
-    });
-    if gen_checked {
-        eprintln!(
-            "pre-push: generated sources regenerated and committed by the lander at this HEAD"
-        );
-    } else {
-        match (&incoming, &sides) {
-            (_, Some(ranges)) => crate::gen_check::check_sides(ranges)?,
-            (None, None) => crate::gen_check::check(&base_ref, false)?,
-            (Some(range), None) => crate::gen_check::check_retry(&base_ref, range)?,
-        }
-    }
     // The checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
     // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
     // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
     phases.start("spec");
-    let checks_base = base_ref.clone();
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
@@ -576,16 +529,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
         eprintln!("pre-push: byname-check --check");
         crate::byname::check(&crate::util::repo_root())?;
-        // spec 016 FR55: lean-calls crossings into Lean/Lake only go down (seconds).
-        eprintln!("pre-push: direct-calls --check");
-        crate::direct_calls::check_crossings(&crate::util::repo_root(), &checks_base)?;
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
-        // spec 004 FR20: every crate's ports.txt has no stale marks or overridden perf holds.
-        eprintln!("pre-push: ports-check");
-        crate::ports_check::run(std::iter::empty())?;
-        // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR.
+        // spec 016 FR70: every #[lean_export] and every import!'s ownership against the IR, and
+        // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
         crate::lean_export::verify_cmd(std::iter::empty())?;
         Ok(())
@@ -730,7 +678,7 @@ fn resurrected_files<'a>(
     added
         .filter(|f| !f.is_empty())
         // Generated files come and go with their generators.
-        .filter(|f| !f.contains("/src/gen/") && !f.starts_with("crates/lean-calls/"))
+        .filter(|f| !f.contains("/src/gen/"))
         .filter(|f| {
             !messages
                 .lines()
@@ -782,24 +730,31 @@ mod tests {
         );
     }
 
-    /// spec 004 FR15: a Lean module swapped by two crates (an export! block for it in both
-    /// crates' generated exports) is refused, naming the module and the crates.
+    /// spec 004 FR15: a Lean module swapped by two crates (an entry for it in both crates'
+    /// module-initializer tables) is refused, naming the module and the crates.
     #[test]
     fn a_module_swapped_by_two_crates_is_refused() {
         let dir = std::env::temp_dir().join(format!("slean-swaps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
+        let table = |modules: &[&str]| {
+            let entries: String = modules
+                .iter()
+                .map(|m| format!("    \"{m}\" {{}}\n"))
+                .collect();
+            format!("lean_obj::lean_module_init! {{\n{entries}}}\n")
+        };
         for (c, m) in [("a", "Lean.M"), ("b", "Lean.N")] {
-            std::fs::create_dir_all(dir.join(format!("crates/{c}/src/gen"))).unwrap();
+            std::fs::create_dir_all(dir.join(format!("crates/{c}/src"))).unwrap();
             std::fs::write(
-                dir.join(format!("crates/{c}/src/gen/exports.rs")),
-                format!("lean_obj::export! {{\n    module x = \"{m}\";\n}}\n"),
+                dir.join(format!("crates/{c}/src/module_init.rs")),
+                table(&[m]),
             )
             .unwrap();
         }
         assert!(check_unique_swaps(&dir).is_ok());
         std::fs::write(
-            dir.join("crates/b/src/gen/exports.rs"),
-            "lean_obj::export! {\n    module x = \"Lean.N\";\n}\nlean_obj::export! {\n    module y = \"Lean.M\";\n}\n",
+            dir.join("crates/b/src/module_init.rs"),
+            table(&["Lean.N", "Lean.M"]),
         )
         .unwrap();
         let e = check_unique_swaps(&dir).unwrap_err();
@@ -809,8 +764,8 @@ mod tests {
 
     /// spec 004 FR13: a retry inside the push lock skips the build when the incoming and the
     /// pushed commits change unrelated crates and nothing global; it builds when a crate is
-    /// shared or one side's crate depends (transitively) on the other's, when a manifest or the
-    /// lock file changed, or when both sides change one generator's interacting sources.
+    /// shared or one side's crate depends (transitively) on the other's, or when a manifest or the
+    /// lock file changed.
     #[test]
     fn a_retry_builds_only_when_the_two_sides_are_related() {
         let graph: std::collections::BTreeMap<String, Vec<String>> = [
@@ -826,8 +781,7 @@ mod tests {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
         .collect();
-        let gens = crate::gen_check::generators(&crate::util::repo_root());
-        let why = |inc: &[&str], pushed: &[&str]| retry_build_reason(inc, pushed, &graph, &gens);
+        let why = |inc: &[&str], pushed: &[&str]| retry_build_reason(inc, pushed, &graph);
         assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
         assert_eq!(
             why(
@@ -850,35 +804,18 @@ mod tests {
         );
         assert!(why(&["Cargo.lock"], &["crates/a/src/y.rs"]).is_some());
         assert!(why(&["crates/d/Cargo.toml"], &["crates/a/src/y.rs"]).is_some());
-        // Two porters' batches: their own ports.txt and exports.rs, unrelated crates.
+        // Two porters' batches: their own sources and tables, unrelated crates.
         assert_eq!(
             why(
                 &[
-                    "crates/slean-lean/ports.txt",
-                    "crates/slean-lean/src/gen/exports.rs"
+                    "crates/slean-lean/src/meta/x.rs",
+                    "crates/slean-lean/src/module_init.rs"
                 ],
                 &[
-                    "crates/slean-lake/ports.txt",
-                    "crates/slean-lake/src/gen/exports.rs"
+                    "crates/slean-lake/src/build/y.rs",
+                    "crates/slean-lake/src/module_init.rs"
                 ]
             ),
-            None
-        );
-        assert!(
-            why(
-                &["crates/lean-abi-gen/calls.txt"],
-                &[
-                    "crates/lean-abi-gen/calls.txt",
-                    "crates/slean-lake/src/x.rs"
-                ]
-            )
-            .is_some(),
-            "both regenerate lean-calls"
-        );
-        // calls.txt is the lean-calls generator's data, no source of lean-abi-gen: an xtask push
-        // needs no build for it; a change to lean-abi-gen's code does.
-        assert_eq!(
-            why(&["crates/lean-abi-gen/calls.txt"], &["xtask/src/push.rs"]),
             None
         );
         assert!(why(&["crates/lean-abi-gen/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
@@ -918,10 +855,8 @@ mod tests {
     #[test]
     fn pre_push_refuses_untracked_rust_sources() {
         assert_eq!(
-            untracked_sources(
-                "?? crates/lean-calls/src/lean/data/name_map.rs\n?? notes.txt\n M x.rs\n"
-            ),
-            vec!["crates/lean-calls/src/lean/data/name_map.rs"]
+            untracked_sources("?? crates/slean-lean/src/data/name_map.rs\n?? notes.txt\n M x.rs\n"),
+            vec!["crates/slean-lean/src/data/name_map.rs"]
         );
         assert!(untracked_sources("?? perf/out.json\n").is_empty());
     }
@@ -932,5 +867,59 @@ mod tests {
         assert!(clean_index("").is_ok());
         assert!(clean_index("R  crates/a/src/x.rs -> crates/b/src/x.rs\n").is_err());
         assert!(clean_index(" M Cargo.lock\n").is_err());
+    }
+
+    /// spec 004 FR34: slean-lean's library has no unit-test, benchmark or doctest target, so the
+    /// build's `cargo check --all-targets` type-checks it once; its tests are integration tests.
+    #[test]
+    fn the_lean_crate_has_no_unit_test_target() {
+        let root = crate::util::repo_root().join("crates/slean-lean");
+        let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let lib = manifest
+            .split("\n[")
+            .find(|s| s.starts_with("lib]"))
+            .expect("a [lib] section");
+        for key in ["test = false", "bench = false", "doctest = false"] {
+            assert!(lib.lines().any(|l| l.trim() == key), "[lib] lacks {key}");
+        }
+        assert!(root.join("tests/unit/main.rs").is_file());
+    }
+
+    /// spec 004 FR37: slean-lean's library does not depend on slean-cadical (CaDiCaL's C++ build
+    /// would run before its compile; its integration tests may, as a dev-dependency); slean-driver,
+    /// which registers the in-process search, does (positive control).
+    #[test]
+    fn the_lean_crate_does_not_wait_for_cadical() {
+        let deps = |c: &str| {
+            let m = std::fs::read_to_string(
+                crate::util::repo_root().join(format!("crates/{c}/Cargo.toml")),
+            )
+            .unwrap();
+            let normal = m
+                .split("\n[")
+                .find(|s| s.starts_with("dependencies]"))
+                .unwrap_or("")
+                .to_string();
+            normal
+                .lines()
+                .any(|l| l.trim_start().starts_with("slean-cadical ="))
+        };
+        assert!(!deps("slean-lean"));
+        assert!(deps("slean-driver"));
+    }
+
+    /// spec 004 FR36: slean-ir depends on neither slean-lean nor lean-obj (no feature of its turns
+    /// them on), so its dependents never wait for the Lean crate; slean-ir-capi, its C entry
+    /// points, does (positive control).
+    #[test]
+    fn slean_ir_does_not_wait_for_the_lean_crate() {
+        let manifest = |c: &str| {
+            std::fs::read_to_string(crate::util::repo_root().join(format!("crates/{c}/Cargo.toml")))
+                .unwrap()
+        };
+        let names = |m: &str, dep: &str| m.lines().any(|l| l.trim_start().starts_with(dep));
+        let ir = manifest("slean-ir");
+        assert!(!names(&ir, "slean-lean =") && !names(&ir, "lean-obj ="));
+        assert!(names(&manifest("slean-ir-capi"), "slean-lean ="));
     }
 }

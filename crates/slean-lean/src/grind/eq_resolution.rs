@@ -2,8 +2,8 @@
 //! Corporation, Apache 2.0): equality resolution, `∀ x y, f x = f (g y y) → g x y = y` to
 //! `∀ y, g (g y y) y = y`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::mk_eq_refl;
@@ -241,6 +241,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
 }
 
 /// `eqResolution prop`: `(prop', proof : prop → prop')` with the equality hypotheses resolved.
+#[lean_obj::lean_export("Lean.Meta.Grind.eqResolution", boxed)]
 pub fn eq_resolution(m: &mut MetaM<'_>, prop: Expr) -> Res<LOption<Prod<Expr, Expr>>> {
     m.with_local_decl(
         H.get().clone(),

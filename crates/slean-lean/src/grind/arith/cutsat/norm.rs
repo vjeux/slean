@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Int` terms converted inside cutsat to
 //! `Int.Internal.Linear.Expr` (terms of other types reach cutsat after the preprocessor ran).
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use super::var::mk_var;
 use crate::grind::handles::{Res, meta, sym};
@@ -25,6 +25,7 @@ name! {
 
 /// `toLinearExpr e generation`: `e` as a linear expression; other terms become variables
 /// (internalized first when new).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toLinearExpr", boxed)]
 pub fn to_linear_expr(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<LinExpr> {
     let to_var = |g: &mut GoalM<'_>, e: &Expr| -> Res<LinExpr> {
         let e = crate::sym::sym_m::share_common(sym(g), e.clone())?;

@@ -7,6 +7,7 @@
 use lean_obj::{LString, Obj, Value};
 
 /// `Lake.hexEncodeByte`: an upper-case hex digit, `*` past 15.
+#[lean_obj::lean_export("Lake.hexEncodeByte", boxed)]
 pub fn hex_encode_byte(b: u8) -> char {
     match b {
         0..=9 => char::from(b'0' + b),
@@ -22,6 +23,7 @@ fn escape_byte(b: u8, s: &mut String) {
 }
 
 /// `Lake.uriEscapeByte b s`: `s` then `%XY`.
+#[lean_obj::lean_export("Lake.uriEscapeByte", boxed)]
 pub fn uri_escape_byte(b: u8, s: LString) -> LString {
     let mut out = s.as_str().to_string();
     escape_byte(b, &mut out);
@@ -36,6 +38,7 @@ fn escape_char(c: char, s: &mut String) {
 }
 
 /// `Lake.uriEscapeChar c s`: `s` then each UTF-8 byte of `c` escaped.
+#[lean_obj::lean_export("Lake.uriEscapeChar", boxed)]
 pub fn uri_escape_char(c: char, s: LString) -> LString {
     let mut out = s.as_str().to_string();
     escape_char(c, &mut out);
@@ -43,6 +46,7 @@ pub fn uri_escape_char(c: char, s: LString) -> LString {
 }
 
 /// `Lake.isUriUnreservedMark`: `-`, `_`, `.` or `~`.
+#[lean_obj::lean_export("Lake.isUriUnreservedMark", boxed)]
 pub fn is_uri_unreserved_mark(c: char) -> bool {
     matches!(c, '-' | '_' | '.' | '~')
 }
@@ -56,6 +60,7 @@ fn encode_char(c: char, s: &mut String) {
 }
 
 /// `Lake.uriEncodeChar c s`: `s` then `c`, escaped unless it is alphanumeric or unreserved.
+#[lean_obj::lean_export("Lake.uriEncodeChar", boxed)]
 pub fn uri_encode_char(c: char, s: LString) -> LString {
     let mut out = s.as_str().to_string();
     encode_char(c, &mut out);
@@ -63,6 +68,7 @@ pub fn uri_encode_char(c: char, s: LString) -> LString {
 }
 
 /// `Lake.uriEncode s init`: `init` then each character of `s` encoded.
+#[lean_obj::lean_export("Lake.uriEncode", boxed)]
 pub fn uri_encode(s: &LString, init: LString) -> LString {
     let mut out = init.as_str().to_string();
     for c in s.as_str().chars() {
@@ -87,6 +93,7 @@ mod tests {
 }
 
 /// `Lake.Internal.getCurl`: `CURL` from the environment, else `curl`.
+#[lean_obj::lean_export("Lake.Internal.getCurl", world, boxed)]
 pub fn get_curl() -> LString {
     use lean_types::containers::OptionApi;
     match lean_types::externs::init::system::io::get_env(&LString::new("CURL")).get() {
@@ -97,6 +104,7 @@ pub fn get_curl() -> LString {
 
 /// `Lake.getUrl url headers`: the body of a `GET` request of the URL (silent `curl`,
 /// following redirects, with three retries), each header passed with `-H`.
+#[lean_obj::lean_export("Lake.getUrl", world, boxed)]
 pub fn get_url(
     url: LString,
     headers: &lean_obj::LArray<LString>,
@@ -170,6 +178,7 @@ pub(crate) fn get_url_q_in(
 }
 
 /// `Lake.getUrl? url headers`: the body of a `GET` request, nothing on a 404.
+#[lean_obj::lean_export("Lake.getUrl?", world, boxed)]
 pub fn get_url_q(
     url: LString,
     headers: &lean_obj::LArray<LString>,
@@ -206,6 +215,7 @@ fn bind_k(bind: &lean_obj::Obj, x: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj:
 }
 
 /// `Lake.foldlUtf8M c f init`: `f` folded over the UTF-8 bytes of `c`, in the monad.
+#[lean_obj::lean_export("Lake.foldlUtf8M", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed)]
 pub fn foldl_utf8_m(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     c: char,
@@ -231,6 +241,7 @@ pub fn foldl_utf8_m(
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_0`: the last byte, `f s (v.toUInt8 &&& mask ||| or)`.
+#[lean_obj::lean_export("Lake.foldlUtf8M._redArg._lam_0", boxed)]
 pub fn foldl_utf8_m_lam_0(
     v: u32,
     mask: u8,
@@ -242,6 +253,7 @@ pub fn foldl_utf8_m_lam_0(
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_1`: the byte of bits 6.., then `k`.
+#[lean_obj::lean_export("Lake.foldlUtf8M._redArg._lam_1", boxed)]
 pub fn foldl_utf8_m_lam_1(
     v: u32,
     mask: u8,
@@ -255,6 +267,7 @@ pub fn foldl_utf8_m_lam_1(
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_2`: a 4-byte character's second byte, then its last two.
+#[lean_obj::lean_export("Lake.foldlUtf8M._redArg._lam_2", boxed)]
 pub fn foldl_utf8_m_lam_2(
     v: u32,
     f: lean_obj::Obj,
@@ -270,11 +283,13 @@ pub fn foldl_utf8_m_lam_2(
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_3`: a 2-byte character's last byte.
+#[lean_obj::lean_export("Lake.foldlUtf8M._redArg._lam_3", boxed)]
 pub fn foldl_utf8_m_lam_3(v: u32, f: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     step(&f, s, (v as u8) & 0x3f | 0x80)
 }
 
 /// `Lake.foldlUtf8M._redArg._lam_4`: a 3-byte character's second byte, then its last.
+#[lean_obj::lean_export("Lake.foldlUtf8M._redArg._lam_4", boxed)]
 pub fn foldl_utf8_m_lam_4(
     v: u32,
     f: lean_obj::Obj,
@@ -293,6 +308,7 @@ pub fn foldl_utf8_m_lam_4(
 }
 
 /// `Lake.foldlUtf8 c f init`: `Id.run <| foldlUtf8M c (pure <| f · ·) init`.
+#[lean_obj::lean_export("Lake.foldlUtf8", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
 pub fn foldl_utf8(c: char, f: lean_obj::Obj, init: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value;
     let g = utf8_pure_k_pap(f).into_obj();
@@ -307,6 +323,7 @@ pub fn foldl_utf8(c: char, f: lean_obj::Obj, init: lean_obj::Obj) -> lean_obj::O
 }
 
 /// `Lake.foldlUtf8._redArg._lam_0`: `fun s b => pure (f s b)` (`Id`).
+#[lean_obj::lean_export("Lake.foldlUtf8._redArg._lam_0", boxed)]
 pub fn foldl_utf8_lam_0(f: lean_obj::Obj, s: lean_obj::Obj, b: u8) -> lean_obj::Obj {
     step(&f, s, b)
 }

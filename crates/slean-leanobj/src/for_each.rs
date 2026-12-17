@@ -207,7 +207,7 @@ pub fn call(p: &lean_obj::closure::Closure, e: &Expr) -> usize {
 }
 
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
-// them directly instead of through lean-calls).
+// them directly).
 
 /// `Expr.findImpl? p e`: the first subterm (partial applications included) satisfying `p`.
 pub fn find_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {

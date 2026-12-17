@@ -79,7 +79,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_getelem_macrorules_term_x5b_x5d_x21_1_closed_0 "«_aux_Init_GetElem___macroRules_term__[_]_!_1»._closed_0" = { s("getElem!") } }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_getelem_macrorules_term_x5b_x5d_x3f_1_closed_0 "«_aux_Init_GetElem___macroRules_term__[_]_?_1»._closed_0" = { s("getElem?") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("LawfulGetElem.getElem!_def._autoParam")] pub c_l_lawfulgetelem_getelem_x21_def_autoparam "LawfulGetElem.getElem!_def._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("LawfulGetElem.getElem!_def._autoParam", module = "Init.GetElem")] pub c_l_lawfulgetelem_getelem_x21_def_autoparam "LawfulGetElem.getElem!_def._autoParam" = {
         let v708_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_5();
         let v704_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_44();
         let v698_x_1 = boxed(0);
@@ -152,7 +152,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lawfulgetelem_getelem_x21_def_autoparam_closed_10 "LawfulGetElem.getElem!_def._autoParam._closed_10" = { s("outOfBounds_eq_default") } }
     lean_obj::lean_const! { pub(crate) c_l_lawfulgetelem_getelem_x21_def_autoparam_closed_6 "LawfulGetElem.getElem!_def._autoParam._closed_6" = { let x_1 = s(","); f_l_lean_mkatom(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("LawfulGetElem.getElem?_def._autoParam")] pub c_l_lawfulgetelem_getelem_x3f_def_autoparam "LawfulGetElem.getElem?_def._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("LawfulGetElem.getElem?_def._autoParam", module = "Init.GetElem")] pub c_l_lawfulgetelem_getelem_x3f_def_autoparam "LawfulGetElem.getElem?_def._autoParam" = {
         let v763_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_5();
         let v761_x_1 = c_l_lawfulgetelem_getelem_x3f_def_autoparam_closed_54();
         let v762_x_1 = f_l_lean_mkatom(v761_x_1.clone());
@@ -343,5 +343,5 @@ pub mod lean_consts {
         let x_2 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(v783_x_2.clone()).push(v783_x_1.clone()));
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instGetElemNatTrue")] pub c_l_lean_syntax_instgetelemnattrue "Lean.Syntax.instGetElemNatTrue" = { obj(p_l_lean_syntax_instgetelemnattrue_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Syntax.instGetElemNatTrue", module = "Init.GetElem")] pub c_l_lean_syntax_instgetelemnattrue "Lean.Syntax.instGetElemNatTrue" = { obj(p_l_lean_syntax_instgetelemnattrue_lam_0_boxed_0()) } }
 }

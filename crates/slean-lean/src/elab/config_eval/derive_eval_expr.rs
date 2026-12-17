@@ -56,6 +56,7 @@ pub mod entries {
     use super::*;
 
     /// `EvalExpr.withSimpleEvalExpr` (its type argument erased).
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.withSimpleEvalExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_simple_eval_expr(
         m: &mut MetaM<'_>,
         c: Name,
@@ -159,6 +160,7 @@ pub mod meta_eval_entries {
     use super::*;
 
     /// `evalMetaEval α typeName moduleName? e` (its type argument erased).
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.evalMetaEval", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn eval_meta_eval(
         m: &mut MetaM<'_>,
         type_name: Name,
@@ -905,6 +907,7 @@ pub mod cmd_entries {
         lean_types::Option::from_option(vis.get().map(|s| s.raw().clone()))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ensureEvalExpr", boxed)]
     pub fn ensure_eval_expr(
         m: &mut CommandM<'_>,
         vis: lean_types::Option<TSyntax>,
@@ -916,6 +919,7 @@ pub mod cmd_entries {
         super::ensure_eval_expr(m, &vis_syntax(vis), kind.raw(), &cmd_ref, &type_ref, &ty)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.deriveEvalExprUsingMetaEval", boxed)]
     pub fn derive_eval_expr_using_meta_eval(
         m: &mut CommandM<'_>,
         vis: lean_types::Option<TSyntax>,

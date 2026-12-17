@@ -1099,10 +1099,6 @@ pub fn compiler_made(s: &str) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Signature shapes, for the skeleton generator.
 
-// Windows reserves `aux.*` as a DOS device name; keep the Rust module name `aux` while storing it
-// in `aux_calls.rs` so Windows checkouts succeed (spec 035 FR11).
-#[path = "calls/aux_calls.rs"]
-pub mod aux;
 pub mod exports;
 pub mod ground;
 pub mod sig;

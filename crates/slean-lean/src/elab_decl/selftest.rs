@@ -1,7 +1,7 @@
 //! The differential test's entry points (crates/slean-elab-decl/tests/lean): each `@[extern
 //! "l_SleanElabDecl_*"]` declaration there is a `native` `export!` entry here. The plain one runs
 //! the generic port on the caller's dictionaries; the `Orig` one calls the generic compiled symbol
-//! through lean-calls, which reaches the port's generated entry (every port is on). The test
+//! through an `import!` item, which reaches the port's generated entry (every port is on). The test
 //! compares the two. No `unsafe`: the entries are `export!`'s generated glue.
 //! spec 022 FR10.
 

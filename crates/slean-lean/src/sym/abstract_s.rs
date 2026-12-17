@@ -4,8 +4,8 @@
 //! `mkForallFVarsS` on top of them, skipping the subterms whose maximal free variable
 //! (`Sym.State.maxFVar`) precedes the abstracted ones.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::alpha_share_builder::{
     ShareCommon, lift_builder, mk_bvar_s, mk_forall_s, mk_lambda_s,
@@ -193,6 +193,7 @@ pub fn mk_forall_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr) -> Res<E
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `abstractFVarsRange e start xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVarsRange", boxed)]
 pub fn entry_abstract_fvars_range(
     s: &mut SymM<'_>,
     e: Expr,
@@ -203,6 +204,7 @@ pub fn entry_abstract_fvars_range(
 }
 
 /// `abstractFVarsPrefix e n xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVarsPrefix", boxed)]
 pub fn entry_abstract_fvars_prefix(
     s: &mut SymM<'_>,
     e: Expr,
@@ -213,16 +215,19 @@ pub fn entry_abstract_fvars_prefix(
 }
 
 /// `abstractFVars e xs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVars", boxed)]
 pub fn entry_abstract_fvars(s: &mut SymM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Expr> {
     abstract_fvars(s, &e, &xs)
 }
 
 /// `mkLambdaFVarsS xs e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkLambdaFVarsS", boxed)]
 pub fn entry_mk_lambda_fvars_s(s: &mut SymM<'_>, xs: LArray<Expr>, e: Expr) -> Res<Expr> {
     mk_lambda_fvars_s(s, &xs, &e)
 }
 
 /// `mkForallFVarsS xs e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkForallFVarsS", boxed)]
 pub fn entry_mk_forall_fvars_s(s: &mut SymM<'_>, xs: LArray<Expr>, e: Expr) -> Res<Expr> {
     mk_forall_fvars_s(s, &xs, &e)
 }

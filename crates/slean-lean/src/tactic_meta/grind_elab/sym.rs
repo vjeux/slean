@@ -90,6 +90,10 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
 }
 
 /// The export of `evalIntroCore` (`ids`, a `TSyntaxArray`, as the compiled array object).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalIntroCore",
+    boxed
+)]
 pub fn entry_eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: Obj) -> Res<()> {
     let ids = lean_obj::LArray::<Syntax>::from_obj(ids);
     let ids: Vec<Syntax> = ids.iter().cloned().collect();
@@ -97,6 +101,7 @@ pub fn entry_eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: O
 }
 
 /// `evalIntrosCore internalize`: every binder introduced, then the goal internalized when asked.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalIntrosCore", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> {
     ensure_sym(t)?;
     let hyg = hygienic(t);
@@ -121,6 +126,7 @@ pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> 
 }
 
 /// `getOrCreateBackwardRule declName`: the declaration's backward rule, cached by name.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackwardRule", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_or_create_backward_rule(t: &mut GrindTacticM<'_>, decl_name: Name) -> Res<BackwardRule> {
     let cache = get(t).cache().clone();
     let by_name =
@@ -150,6 +156,7 @@ pub fn get_or_create_backward_rule(t: &mut GrindTacticM<'_>, decl_name: Name) ->
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalize",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:110"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalize", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
@@ -171,6 +178,7 @@ pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalizeAll",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:117"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymInternalizeAll", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sym_internalize_all(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
@@ -187,6 +195,7 @@ pub fn eval_sym_internalize_all(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymByContra",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:123"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymByContra", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
@@ -214,6 +223,9 @@ pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
 }
 
 /// `defaultDischargerConfig cfg`: one round of E-matching with few instances.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.defaultDischargerConfig"
+)]
 pub fn default_discharger_config(cfg: Config) -> Config {
     cfg.with_ematch(Nat::small(1))
         .with_gen(Nat::small(1))
@@ -222,6 +234,7 @@ pub fn default_discharger_config(cfg: Config) -> Config {
 }
 
 /// `mkDefaultDischarger goal`: `grind` on `goal` with `defaultDischargerConfig`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkDefaultDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let ctx = g.inner().ctx().clone();
     let cfg = default_discharger_config(ctx.config().clone());
@@ -269,6 +282,10 @@ name! {
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntro",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:43"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntro",
+    boxed
+)]
 pub fn eval_sym_intro(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     if crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_SYM_INTRO.get()) {
@@ -289,6 +306,7 @@ pub fn eval_sym_intro(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntros",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:61"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymIntros", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sym_intros(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     if crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_SYM_INTROS.get()) {
@@ -304,6 +322,10 @@ name! {
 }
 
 /// `getOrCreateBackwardRuleFromTerm term`: the term's backward rule, cached by its source range.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.getOrCreateBackwardRuleFromTerm",
+    boxed
+)]
 pub fn get_or_create_backward_rule_from_term(
     t: &mut GrindTacticM<'_>,
     term: Syntax,
@@ -372,6 +394,10 @@ pub fn get_or_create_backward_rule_from_term(
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymApply",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:91"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymApply",
+    boxed
+)]
 pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     use lean_types::lean::meta::sym::grind::ApplyResultView;
@@ -415,6 +441,10 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `resolveExtraTheorems ids?`: the extra `simp` theorems, local hypotheses first by user name,
 /// then global declarations.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.resolveExtraTheorems",
+    boxed
+)]
 pub fn resolve_extra_theorems(
     t: &mut GrindTacticM<'_>,
     ids: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
@@ -473,6 +503,12 @@ lean_obj::import! {
 }
 
 /// `trivialSimproc`: `fun _ => return .rfl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.trivialSimproc",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn trivial_simproc(
     _d: &mut lean_types::monad::SimpM<'_>,
     _e: &lean_types::lean::expr::Expr,
@@ -598,6 +634,10 @@ pub fn elab_simp_variant(
 }
 
 /// The export of `elabOptSimproc`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptSimproc",
+    boxed
+)]
 pub fn entry_elab_opt_simproc(
     t: &mut GrindTacticM<'_>,
     stx: lean_types::Option<Syntax>,
@@ -606,6 +646,10 @@ pub fn entry_elab_opt_simproc(
 }
 
 /// The export of `elabOptDischarger`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptDischarger",
+    boxed
+)]
 pub fn entry_elab_opt_discharger(
     t: &mut GrindTacticM<'_>,
     stx: lean_types::Option<Syntax>,
@@ -614,6 +658,10 @@ pub fn entry_elab_opt_discharger(
 }
 
 /// The export of `addExtraTheorems`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.addExtraTheorems",
+    boxed
+)]
 pub fn entry_add_extra_theorems(
     t: &mut GrindTacticM<'_>,
     post: Obj,
@@ -624,6 +672,10 @@ pub fn entry_add_extra_theorems(
 }
 
 /// The export of `mkSimpDefaultMethods`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkSimpDefaultMethods",
+    boxed
+)]
 pub fn entry_mk_simp_default_methods(
     t: &mut GrindTacticM<'_>,
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
@@ -633,6 +685,10 @@ pub fn entry_mk_simp_default_methods(
 }
 
 /// The export of `elabSimpVariant`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabSimpVariant",
+    boxed
+)]
 pub fn entry_elab_simp_variant(
     t: &mut GrindTacticM<'_>,
     variant_name: Name,
@@ -682,6 +738,10 @@ fn grind_with_mvar_context<R>(
     "Lean.Parser.Tactic.Grind.symSimp",
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymSimp",
     lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:214"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymSimp",
+    boxed
 )]
 pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::elab::tactic::grind::basic::{

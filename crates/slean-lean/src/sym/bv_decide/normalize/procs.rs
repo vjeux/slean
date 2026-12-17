@@ -619,16 +619,25 @@ pub fn is_supported_match(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `shortCircuitProc e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit.0.Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitProc",
+    boxed
+)]
 pub fn entry_short_circuit_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     short_circuit_proc(d, &e)
 }
 
 /// `toBitVecOfNatProc e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.toBitVecOfNatProc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_to_bit_vec_of_nat_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     to_bit_vec_of_nat_proc(d, &e)
 }
 
 /// `dsimpProj' e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Reduction.0.Lean.Meta.Tactic.BVDecide.Normalize.dsimpProj'",
+    boxed
+)]
 pub fn entry_dsimp_proj_q(
     d: &mut DSimpM<'_>,
     e: Expr,
@@ -637,16 +646,22 @@ pub fn entry_dsimp_proj_q(
 }
 
 /// `applyIteSimproc headSyms e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc", boxed)]
 pub fn entry_apply_ite_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: Expr) -> Res<R> {
     apply_ite_simproc(d, head_syms, &e)
 }
 
 /// `applyCondSimproc headSyms e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc", boxed)]
 pub fn entry_apply_cond_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: Expr) -> Res<R> {
     apply_cond_simproc(d, head_syms, &e)
 }
 
 /// `projCtorProc projFns ctors e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.projCtorProc",
+    boxed
+)]
 pub fn entry_proj_ctor_proc(
     d: &mut SimpM<'_>,
     proj_fns: &HashMap<
@@ -660,6 +675,7 @@ pub fn entry_proj_ctor_proc(
 }
 
 /// `isSupportedMatch declName`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.isSupportedMatch", boxed)]
 pub fn entry_is_supported_match(
     m: &mut MetaM<'_>,
     decl_name: Name,

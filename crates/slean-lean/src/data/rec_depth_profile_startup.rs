@@ -5,10 +5,10 @@
 
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_max_rec_depth = "maxRecDepth": Nat = 512,
+    #[lean_obj::lean_export("_private.Lean.Util.RecDepth.0.Lean.initFn._@.Lean.Util.RecDepth.797063591._hygCtx._hyg.4", io, boxed)] init_fn_max_rec_depth = "maxRecDepth": Nat = 512,
         "maximum recursion depth for many Lean procedures, 0 means no limit";
-    init_fn_profiler = "profiler": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.2256275618._hygCtx._hyg.4", io, boxed)] init_fn_profiler = "profiler": Bool = false,
         "show exclusive execution times of various Lean components\n\nSee also `trace.profiler` for an alternative profiling system with structured output.";
-    init_fn_profiler_threshold = "profiler.threshold": Nat = 100,
+    #[lean_obj::lean_export("_private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx._hyg.4", io, boxed)] init_fn_profiler_threshold = "profiler.threshold": Nat = 100,
         "threshold in milliseconds, profiling times under threshold will not be reported individually";
 }

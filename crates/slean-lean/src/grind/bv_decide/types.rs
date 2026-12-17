@@ -14,11 +14,13 @@ lean_obj::global! {
 }
 
 /// `getCaches`: `bvExt.getState`.
+#[lean_obj::lean_export("Lean.Meta.Grind.BVDecide.getCaches", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn get_caches(g: &mut GoalM<'_>) -> Res<Caches> {
     crate::grind::solver_ext::solver_extension_get_state(g, BV_EXT.get()).map(Caches::from_obj)
 }
 
 /// `setCaches caches`: `bvExt.modifyState fun _ => caches`.
+#[lean_obj::lean_export("Lean.Meta.Grind.BVDecide.setCaches", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn set_caches(g: &mut GoalM<'_>, caches: Caches) -> Res<()> {
     let caches = caches.into_obj();
     crate::grind::solver_ext::solver_extension_modify_state(g, BV_EXT.get(), move |_| caches);

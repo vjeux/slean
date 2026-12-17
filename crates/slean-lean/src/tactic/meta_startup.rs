@@ -12,54 +12,59 @@ use crate::meta::startup::*;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "AC", "Main"];
     namespace ["Lean", "Meta", "AC"];
-    init_fn_meta_a_c = 4236260923: "Meta.AC", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.AC.Main.0.Lean.Meta.AC.initFn._@.Lean.Meta.Tactic.AC.Main.4236260923._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_a_c = 4236260923: "Meta.AC", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Acyclic"];
     namespace ["Lean", "MVarId"];
-    init_fn_meta_tactic_acyclic = 1360063758: "Meta.Tactic.acyclic", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Acyclic.0.Lean.MVarId.initFn._@.Lean.Meta.Tactic.Acyclic.1360063758._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_acyclic = 1360063758: "Meta.Tactic.acyclic", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Cases"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_tactic_cases = 4241171151: "Meta.Tactic.cases", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cases.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Cases.4241171151._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_cases = 4241171151: "Meta.Tactic.cases", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Contradiction"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_tactic_contradiction = 911661800: "Meta.Tactic.contradiction", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Contradiction.911661800._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_contradiction = 911661800: "Meta.Tactic.contradiction", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "LibrarySearch"];
     namespace ["Lean", "Meta", "LibrarySearch"];
-    init_fn_tactic_library_search = 4259869437: "Tactic.librarySearch", false;
-    init_fn_tactic_library_search_lemmas = 472600257: "Tactic.librarySearch.lemmas", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.4259869437._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_tactic_library_search = 4259869437: "Tactic.librarySearch", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.472600257._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_tactic_library_search_lemmas = 472600257: "Tactic.librarySearch.lemmas", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Rewrites"];
     namespace ["Lean", "Meta", "Rewrites"];
-    init_fn_tactic_rewrites = 2316440083: "Tactic.rewrites", false;
-    init_fn_tactic_rewrites_lemmas = 414759425: "Tactic.rewrites.lemmas", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.2316440083._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_tactic_rewrites = 2316440083: "Tactic.rewrites", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.414759425._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_tactic_rewrites_lemmas = 414759425: "Tactic.rewrites.lemmas", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "SolveByElim"];
     namespace ["Lean", "Meta", "SolveByElim"];
-    init_fn_meta_tactic_solve_by_elim = 1979843508: "Meta.Tactic.solveByElim", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.initFn._@.Lean.Meta.Tactic.SolveByElim.1979843508._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_solve_by_elim = 1979843508: "Meta.Tactic.solveByElim", false;
 }
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "SplitIf"];
     namespace ["Lean", "Meta"];
-    init_fn_meta_tactic_split_if = 3526097586: "Meta.Tactic.splitIf", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.SplitIf.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.SplitIf.3526097586._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_split_if = 3526097586: "Meta.Tactic.splitIf", false;
 }
 
 /// `builtin_initialize … : IO.Ref (Option …) ← IO.mkRef none` (Lean.Meta.Tactic.LibrarySearch): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.2955776588._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_library_search_ref_2955776588()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     Ok(
@@ -70,6 +75,11 @@ pub fn init_fn_library_search_ref_2955776588()
 }
 
 /// `builtin_initialize … : IO.Ref (Option …) ← IO.mkRef none` (Lean.Meta.Tactic.LibrarySearch): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.858108106._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_library_search_ref_858108106()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     Ok(
@@ -80,6 +90,11 @@ pub fn init_fn_library_search_ref_858108106()
 }
 
 /// `builtin_initialize … ← registerInternalExceptionId `Lean.Meta.LibrarySearch.abortSpeculation` (Lean.Meta.Tactic.LibrarySearch): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.initFn._@.Lean.Meta.Tactic.LibrarySearch.989218885._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_lean_meta_library_search_abort_speculation_exception_id() -> Result<
     lean_types::lean::internal_exception_id::InternalExceptionId,
     lean_types::init::system::io_error::Error,
@@ -96,6 +111,11 @@ pub fn init_fn_lean_meta_library_search_abort_speculation_exception_id() -> Resu
 }
 
 /// `builtin_initialize … ← registerSimpAttr `push_cast` (Lean.Meta.Tactic.NormCast): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1498661328._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_push_cast_simp_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::simp::attr::exports::register_simp_attr(
@@ -107,6 +127,11 @@ pub fn init_fn_push_cast_simp_attr()
 }
 
 /// `builtin_initialize … : IO.Ref (Option …) ← IO.mkRef none` (Lean.Meta.Tactic.Rewrites): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.initFn._@.Lean.Meta.Tactic.Rewrites.1824551397._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_rewrites_ref_1824551397()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     Ok(
@@ -121,6 +146,11 @@ pub fn init_fn_rewrites_ref_1824551397()
 /// `builtin_initialize funIndInfoExt : MapDeclarationExtension FunIndInfo ←
 /// mkMapDeclarationExtension` (Lean.Meta.Tactic.FunIndInfo; the default `exportEntriesFn`): its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.FunIndInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.FunIndInfo.2193198776._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_fun_ind_info_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     mk_map_declaration_extension(
@@ -133,6 +163,11 @@ pub fn init_fn_fun_ind_info_ext() -> Result<lean_obj::Obj, lean_types::init::sys
 /// CustomEliminators ← registerSimpleScopedEnvExtension { initial := {}, addEntry :=
 /// addCustomEliminatorEntry, finalizeImport := fun { map } => { map := map.switch } }`
 /// (Lean.Meta.Tactic.ElimInfo; `CustomEliminators` is its `SMap`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.1692558223._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_custom_eliminator_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_containers::SMapExt as _;
@@ -160,6 +195,11 @@ pub fn init_fn_custom_eliminator_ext()
 /// `builtin_initialize symmExt : SimpleScopedEnvExtension (Name × Array DiscrTree.Key) (DiscrTree
 /// Name) ← registerSimpleScopedEnvExtension { addEntry := fun dt (n, ks) => dt.insertKeyValue ks
 /// n, initial := {} }` (Lean.Meta.Tactic.Symm): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._@.Lean.Meta.Tactic.Symm.1414739777._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::{Prod, ProdApi as _};
@@ -191,6 +231,11 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
 /// `builtin_initialize monotoneExt : SimpleScopedEnvExtension (Name × Array DiscrTree.Key)
 /// (DiscrTree Name) ← registerSimpleScopedEnvExtension { addEntry := fun dt (n, ks) =>
 /// dt.insertKeyValue ks n, initial := {} }` (Lean.Elab.Tactic.Monotonicity): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Monotonicity.0.Lean.Meta.Monotonicity.initFn._@.Lean.Elab.Tactic.Monotonicity.4195581025._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::{Prod, ProdApi as _};
@@ -227,6 +272,11 @@ pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system:
 /// Symm's `symm` attribute's `add` (`_lam_0`; the first two arguments are hoisted constants):
 /// at `MetaM.run'`, the declaration's type a lemma `x ∼ y → y ∼ x` (its conclusion reduced),
 /// then `symmExt.add (decl, key) kind` with the relation's discrimination-tree path.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_0._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn symm_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -298,6 +348,11 @@ pub fn symm_attr_add(
 }
 
 /// Symm's `symm` attribute's `erase` (`_lam_1`; the attribute's name captured): the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._lam_1._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn symm_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -307,6 +362,12 @@ pub fn symm_attr_erase(
 }
 
 /// Symm's `builtin_initialize registerBuiltinAttribute { name := `symm, … }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Symm.0.Lean.Meta.Symm.initFn._@.Lean.Meta.Tactic.Symm.3447505512._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_symm_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Meta", "Tactic", "Symm"],
@@ -332,6 +393,11 @@ lean_obj::import! {
 
 /// ElimInfo's `induction_eliminator` attribute's `add` (`_lam_0`; two hoisted constants first):
 /// `discard <| addCustomEliminator declName attrKind (induction := true) |>.run {} {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn induction_eliminator_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -349,6 +415,11 @@ pub fn induction_eliminator_attr_add(
 
 /// ElimInfo's `cases_eliminator` attribute's `add` (`_lam_0`; two hoisted constants first):
 /// `discard <| addCustomEliminator declName attrKind (induction := false) |>.run {} {}`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn cases_eliminator_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -366,6 +437,11 @@ pub fn cases_eliminator_attr_add(
 
 /// ElimInfo's attributes' shared `erase` (`_lam_1` of the first; the attribute's name
 /// captured): the default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn elim_info_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -376,6 +452,12 @@ pub fn elim_info_attr_erase(
 
 /// ElimInfo's `builtin_initialize registerBuiltinAttribute { name := `induction_eliminator, … }`:
 /// its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.2729305610._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_induction_eliminator_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -399,6 +481,12 @@ pub fn init_fn_induction_eliminator_attr()
 
 /// ElimInfo's `builtin_initialize registerBuiltinAttribute { name := `cases_eliminator, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.ElimInfo.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.ElimInfo.913872705._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_cases_eliminator_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let r = crate::core::rt::names::hygienic_private_name(
@@ -429,6 +517,11 @@ lean_obj::import! {
 /// NormCast's `builtin_initialize normCastExt : NormCastExtension ← pure { up := ← mkSimpExt
 /// (decl_name% ++ `up), down := ← mkSimpExt (decl_name% ++ `down), squash := ← mkSimpExt
 /// (decl_name% ++ `squash) }`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1076155456._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_norm_cast_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::tactic::norm_cast::{NormCastExtension, NormCastExtensionApi as _};
     let ext = |s: &str| {
@@ -476,6 +569,11 @@ fn norm_cast_unreachable<T>(line: usize, col: usize) -> CoreR<T> {
 /// ``MetaM.run'``: `` let `(attr| norm_cast $[$label:normCastLabel]? $[$prio]?) := stx |
 /// unreachable! ``, the priority from the numeral (default 1000), then the label's string literal
 /// (`isStrLit?`) picks `addElim`, `addMove` or `addSquash`, and none `addInfer`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_1._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn norm_cast_attr_add(
     c: &mut lean_types::monad::CoreM<'_>,
     _x0: lean_obj::Obj,
@@ -551,6 +649,11 @@ pub fn norm_cast_attr_add(
 
 /// NormCast's `norm_cast` attribute's `erase` (`_lam_2`; the attribute's name captured): the
 /// default.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_2._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn norm_cast_attr_erase(
     c: &mut lean_types::monad::CoreM<'_>,
     attr: lean_obj::Obj,
@@ -561,6 +664,12 @@ pub fn norm_cast_attr_erase(
 
 /// NormCast's `builtin_initialize registerBuiltinAttribute { name := `norm_cast, … }`: its
 /// `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_norm_cast_attr() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     let r = crate::core::rt::names::hygienic_private_name(

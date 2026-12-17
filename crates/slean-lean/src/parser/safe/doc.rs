@@ -1268,17 +1268,6 @@ pub fn with_current_stack_size(p: &Closure, c: &ParserContext, s: ParserState) -
 /// `skipChFn ch`: `expectFn (· == ch) s!"'{ch}'"` (v4.35 and earlier: `satisfyFn (· == ch) ch.toString`,
 /// which expects nothing and reports the character itself as unexpected).
 pub fn skip_ch_fn(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
-    if slean_version::LEAN_MINOR < 36 {
-        let i = state_pos(&s);
-        return if at_end(c, i) {
-            mk_eoi_error(s, List::nil())
-        } else if get(c, i) == ch {
-            next(s, input(c), i)
-        } else {
-            let msg = char::from_u32(ch).unwrap_or('\u{fffd}').to_string();
-            mk_unexpected_error(s, LString::new(&msg), List::nil(), true)
-        };
-    }
     let expected = LString::new(&format!("'{}'", char::from_u32(ch).unwrap_or('\u{fffd}')));
     let i = state_pos(&s);
     if at_end(c, i) {
@@ -1911,15 +1900,7 @@ pub fn newline_or_unexpected(msg: &LString, c: &ParserContext, s: ParserState) -
     } else if get(c, i) == '\n' as u32 {
         next(s, input(c), i)
     } else {
-        // v4.35 and earlier name the character itself, quoted
-        let m = if slean_version::LEAN_MINOR < 36 {
-            format!(
-                "unexpected '{}'",
-                char::from_u32(get(c, i)).unwrap_or('\u{fffd}')
-            )
-        } else {
-            format!("unexpected {}", describe_char(get(c, i)).as_str())
-        };
+        let m = format!("unexpected {}", describe_char(get(c, i)).as_str());
         mk_unexpected_error(s, LString::new(&m), List::from_vec(vec![msg.clone()]), true)
     }
 }
@@ -2184,10 +2165,6 @@ pub fn linebreak_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> Par
 /// `notInLink ctxt`.
 pub fn not_in_link(ctxt: &InlineCtxt, s: ParserState) -> ParserState {
     if ctxt.in_link() {
-        // v4.35 and earlier: a plain error
-        if slean_version::LEAN_MINOR < 36 {
-            return mk_error(s, "Already in a link");
-        }
         mk_unexpected_error(s, ls("a link inside a link"), List::nil(), true)
     } else {
         s
@@ -4987,12 +4964,7 @@ pub fn if_verso_module_docs_fn(
 
 /// `ifVerso ifVerso ifNotVerso`.
 pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
-    // v4.35 and earlier: the default (empty) info
-    let info: ParserInfo = if slean_version::LEAN_MINOR < 36 {
-        b::info_default()
-    } else {
-        b::orelse_info(a.info(), b2.info())
-    };
+    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
     b::mk_parser(
         info,
         super::imports::if_verso_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
@@ -5001,12 +4973,7 @@ pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
 
 /// `ifVersoModuleDocs ifVerso ifNotVerso`.
 pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
-    // v4.35 and earlier: the default (empty) info
-    let info: ParserInfo = if slean_version::LEAN_MINOR < 36 {
-        b::info_default()
-    } else {
-        b::orelse_info(a.info(), b2.info())
-    };
+    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
     b::mk_parser(
         info,
         super::imports::if_verso_module_docs_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
@@ -5026,6 +4993,7 @@ pub fn without_verso_syntax(p: &Parser) -> Parser {
 /// reported. A token the error names gives the range (the parser's own `unexpected` text kept,
 /// else one describing the token); else at the end or at a newline there is no range; else the
 /// character at `pos`, or the whole run of a growable delimiter character.
+#[lean_obj::lean_export("Lean.Doc.Parser.locateError", boxed)]
 pub fn locate_error(
     ictx: &lean_types::lean::parser::types::InputContext,
     p: lean_types::init::prelude::PosRaw,
@@ -5134,6 +5102,7 @@ fn parenthesizer_or_else(
 }
 
 /// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
+#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.formatter", boxed, types(ret = "()"))]
 pub fn if_verso_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -5143,6 +5112,7 @@ pub fn if_verso_formatter(
 }
 
 /// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
+#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.parenthesizer", boxed, types(ret = "()"))]
 pub fn if_verso_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -5152,6 +5122,11 @@ pub fn if_verso_parenthesizer(
 }
 
 /// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.ifVersoModuleDocs.formatter",
+    boxed,
+    types(ret = "()")
+)]
 pub fn if_verso_module_docs_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -5161,6 +5136,11 @@ pub fn if_verso_module_docs_formatter(
 }
 
 /// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
+#[lean_obj::lean_export(
+    "Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer",
+    boxed,
+    types(ret = "()")
+)]
 pub fn if_verso_module_docs_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -5171,6 +5151,7 @@ pub fn if_verso_module_docs_parenthesizer(
 
 /// `withoutVersoSyntax._lam_0` (src/Lean/DocString/Parser.lean): `fun c => { c with options :=
 /// c.options.set `doc.verso false }`, the context adaptation its closure carries.
+#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax._lam_0")]
 pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::data::kv_map::DataValueApi as _;
     let c = ParserContext::from_obj(c);
@@ -5186,6 +5167,7 @@ pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `afterMarker marker ws contents c s`, exported: the parser functions compiled code passes.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker")]
 pub fn after_marker_entry(
     marker: Obj,
     ws: Obj,
@@ -5204,11 +5186,13 @@ pub fn after_marker_entry(
 }
 
 /// `afterMarker`'s `_lam_0 contents c s`: `contents c s`.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_0")]
 pub fn after_marker_lam_0(contents: Obj, c: Obj, s: Obj) -> Obj {
     Closure::from_obj(contents).apply2(c, s)
 }
 
 /// `afterMarker`'s `_lam_1 p q c s`: `andthenFn p q c s`.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_1")]
 pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
     let (p, q) = (Closure::from_obj(p), Closure::from_obj(q));
     let c = ParserContext::from_obj(c);
@@ -5216,6 +5200,7 @@ pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
 }
 
 /// `afterMarker`'s `_lam_2 ws k c s`: `withPositionHere (withTrailing ws >> k) c s`.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_2")]
 pub fn after_marker_lam_2(ws: Obj, k: Obj, c: Obj, s: Obj) -> Obj {
     let (ws, k) = (Closure::from_obj(ws), Closure::from_obj(k));
     let body = rs(move |c, s| {

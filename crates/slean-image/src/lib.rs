@@ -801,10 +801,27 @@ fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, S
         if cfg!(target_os = "macos") {
             return Ok(std::collections::HashMap::new());
         }
-        let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
-        let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
-        let bias = if pie { me.base as u64 } else { 0 };
-        Ok(syms.into_iter().map(|(v, n)| (v + bias, n)).collect())
+        // spec 011 FR33: Windows: no `/proc/self/exe` and no exported Lean functions (PE caps
+        // exports at 65,535): the executable's in-process symbol table, at run-time addresses,
+        // which a hit's `dlsym_addr` searches by name
+        #[cfg(windows)]
+        {
+            let t: std::collections::HashMap<u64, String> = lean_obj::dynsym::own_symbols()
+                .into_iter()
+                .map(|(a, n)| (a as u64, n))
+                .collect();
+            if t.is_empty() {
+                return Err("no in-process symbol table (slean_win_symtab_all)".to_string());
+            }
+            Ok(t)
+        }
+        #[cfg(not(windows))]
+        {
+            let me = dl_info(code_names as *const core::ffi::c_void).ok_or("no load address")?;
+            let (syms, pie) = verify::exported_functions(Path::new("/proc/self/exe"))?;
+            let bias = if pie { me.base as u64 } else { 0 };
+            Ok(syms.into_iter().map(|(v, n)| (v + bias, n)).collect())
+        }
     })
     .as_ref()
     .map_err(Clone::clone)

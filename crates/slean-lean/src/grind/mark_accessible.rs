@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/MarkAccessible.lean` (Copyright Lean FRO,
 //! LLC, Apache 2.0): the `__grind_mark` user names of grind's preprocessing (`clean := false`).
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
@@ -17,6 +17,7 @@ use lean_types::prelude::*;
 const GRIND_MARK: &str = "__grind_mark";
 
 /// `getOriginalName? name`: `p` for the marked name `p.__grind_mark`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getOriginalName?", boxed)]
 pub fn get_original_name_q(name: &Name) -> LOption<Name> {
     match name.view() {
         NameView::Str { pre, str } if str.as_str() == GRIND_MARK => LOption::some(pre.clone()),
@@ -25,11 +26,13 @@ pub fn get_original_name_q(name: &Name) -> LOption<Name> {
 }
 
 /// `markGrindName userName`.
+#[lean_obj::lean_export("Lean.Meta.Grind.markGrindName")]
 pub fn mark_grind_name(user_name: Name) -> Name {
     Name::str(user_name, LString::new(GRIND_MARK))
 }
 
 /// `mvarId.markAccessible`: a new goal whose accessible hypotheses' names are marked.
+#[lean_obj::lean_export("Lean.MVarId.markAccessible", boxed)]
 pub fn mvar_id_mark_accessible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {

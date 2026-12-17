@@ -4,6 +4,9 @@
 
 #[lean_obj::lean_struct("Lean.Widget.InteractiveGoal")]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableInteractiveGoal._@.Lean.Widget.InteractiveGoal.3114798910._hygCtx._hyg.1"
+))]
 #[lean(field = "hyps", get = to_interactive_goal_core.hyps, ty = lean_obj::LArray<InteractiveHypothesisBundle>)]
 #[lean(field = "type", get = to_interactive_goal_core.r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>)]
 #[lean(field = "ctx", get = to_interactive_goal_core.ctx, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::types::ContextInfo>)]
@@ -38,12 +41,18 @@ pub struct InteractiveGoalCore {
 
 #[lean_obj::lean_struct("Lean.Widget.InteractiveGoals", trivial)]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableInteractiveGoals._@.Lean.Widget.InteractiveGoal.1490754142._hygCtx._hyg.1"
+))]
 pub struct InteractiveGoals {
     goals: lean_obj::LArray<InteractiveGoal>,
 }
 
 #[lean_obj::lean_struct("Lean.Widget.InteractiveHypothesisBundle")]
 #[derive(LeanInhabited, LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableInteractiveHypothesisBundle._@.Lean.Widget.InteractiveGoal.562241082._hygCtx._hyg.1"
+))]
 #[lean(default = <InteractiveHypothesisBundle as InteractiveHypothesisBundleApi>::mk(<lean_obj::LArray<lean_obj::LString>>::new(), <lean_obj::LArray<crate::lean::expr::FVarId>>::new(), <crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::widget::interactive_code::SubexprInfo>>::text(lean_obj::LString::new("")), <crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none()))]
 pub struct InteractiveHypothesisBundle {
     names: lean_obj::LArray<lean_obj::LString>,
@@ -69,6 +78,9 @@ pub struct InteractiveHypothesisBundle {
 
 #[lean_obj::lean_struct("Lean.Widget.InteractiveTermGoal")]
 #[derive(LeanRpcEncodable)]
+#[lean(inst(
+    RpcEncodable = "Lean.Widget.instRpcEncodableInteractiveTermGoal._@.Lean.Widget.InteractiveGoal.2553565095._hygCtx._hyg.1"
+))]
 #[lean(field = "hyps", get = to_interactive_goal_core.hyps, ty = lean_obj::LArray<InteractiveHypothesisBundle>)]
 #[lean(field = "type", get = to_interactive_goal_core.r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>)]
 #[lean(field = "ctx", get = to_interactive_goal_core.ctx, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::types::ContextInfo>)]

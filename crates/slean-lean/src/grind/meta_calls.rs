@@ -1,4 +1,4 @@
-//! slean-meta's ports called directly, with lean-calls' signatures (perf: no round trip through
+//! slean-meta's ports called directly, with typed viewss (perf: no round trip through
 //! the exported C entries: slot dispatch, port checks, argument marshalling, `EST.Out` result).
 //! (Nothing switches a module back to its original: spec 004 FR27.)
 

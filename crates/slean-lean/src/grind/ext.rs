@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): an extensionality theorem instantiated for a disequality
 //! `lhs = rhs` the goal knows to be `False`.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{
@@ -167,6 +167,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
 }
 
 /// `instantiateExtTheorem`'s C entry signature (`thm` owned).
+#[lean_obj::lean_export("Lean.Meta.Grind.instantiateExtTheorem", boxed)]
 pub fn entry_instantiate_ext_theorem(g: &mut GoalM<'_>, thm: ExtTheorem, e: Expr) -> Res<()> {
     instantiate_ext_theorem(g, &thm, e)
 }

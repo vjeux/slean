@@ -90,6 +90,10 @@ fn intros0() -> Closure {
     decl = "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.evalHaveSilent",
     lean_src = "Lean/Elab/Tactic/Grind/Have.lean:45"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.evalHaveSilent",
+    boxed
+)]
 pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
     with_main_context(t, |t| {
@@ -151,6 +155,10 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// The export of `elabTerm` (the syntax owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.elabTerm",
+    boxed
+)]
 pub fn entry_elab_term(
     t: &mut GrindTacticM<'_>,
     stx: Syntax,
@@ -161,6 +169,10 @@ pub fn entry_elab_term(
 }
 
 /// The export of `elabTerm.go` (the syntax owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.elabTerm.go",
+    boxed
+)]
 pub fn entry_elab_term_go(
     t: &mut GrindTacticM<'_>,
     stx: Syntax,
@@ -185,6 +197,10 @@ name! {
     "Lean.Parser.Tactic.Grind.have",
     decl = "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.evalHave",
     lean_src = "Lean/Elab/Tactic/Grind/Have.lean:31"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Have.0.Lean.Elab.Tactic.Grind.evalHave",
+    boxed
 )]
 pub fn eval_have(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     with_main_context(t, move |t| {

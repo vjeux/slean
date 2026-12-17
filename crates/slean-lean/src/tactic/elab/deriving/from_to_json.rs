@@ -1223,6 +1223,7 @@ pub fn mk_from_json_instance_handler(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonInstanceHandler", boxed)]
     pub fn mk_to_json_instance_handler(
         c: &mut lean_types::monad::CommandM<'_>,
         decl_names: &LArray<Name>,
@@ -1231,6 +1232,7 @@ pub mod exports {
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_to_json_instance_handler(c, &names)
     }
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonInstanceHandler", boxed)]
     pub fn mk_from_json_instance_handler(
         c: &mut lean_types::monad::CommandM<'_>,
         decl_names: &LArray<Name>,
@@ -1248,16 +1250,19 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonHeader", boxed)]
     pub fn mk_to_json_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
         crate::tactic::init_ports();
         super::mk_to_json_header(meta(t), &ind_val)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonHeader", boxed)]
     pub fn mk_from_json_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
         crate::tactic::init_ports();
         super::mk_from_json_header(meta(t), &ind_val)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonBodyForStruct", boxed)]
     pub fn mk_to_json_body_for_struct(
         t: &mut TermM<'_>,
         header: &Header,
@@ -1271,6 +1276,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonBodyForInduct", boxed)]
     pub fn mk_to_json_body_for_induct(
         t: &mut TermM<'_>,
         ctx: &Context,
@@ -1286,6 +1292,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonBodyForStruct", boxed)]
     pub fn mk_from_json_body_for_struct(
         t: &mut TermM<'_>,
         ind_name: Name,
@@ -1297,6 +1304,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonBodyForInduct", boxed)]
     pub fn mk_from_json_body_for_induct(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1310,6 +1318,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonBody", boxed)]
     pub fn mk_to_json_body(
         t: &mut TermM<'_>,
         ctx: &Context,
@@ -1320,6 +1329,7 @@ pub mod exports {
         Ok(tstx(super::mk_to_json_body(meta(t), ctx, &header, e)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonBody", boxed)]
     pub fn mk_from_json_body(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1329,6 +1339,7 @@ pub mod exports {
         Ok(tstx(super::mk_from_json_body(meta(t), &ctx, e)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonAuxFunction", boxed)]
     pub fn mk_to_json_aux_function(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1338,6 +1349,7 @@ pub mod exports {
         Ok(tstx(super::mk_to_json_aux_function(t, &ctx, nat(i))?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonAuxFunction", boxed)]
     pub fn mk_from_json_aux_function(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1347,6 +1359,7 @@ pub mod exports {
         Ok(tstx(super::mk_from_json_aux_function(t, &ctx, nat(i))?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonMutualBlock", boxed)]
     pub fn mk_to_json_mutual_block(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1355,6 +1368,7 @@ pub mod exports {
         Ok(tstx(super::mk_to_json_mutual_block(t, &ctx)?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonMutualBlock", boxed)]
     pub fn mk_from_json_mutual_block(
         t: &mut TermM<'_>,
         ctx: Context,
@@ -1363,6 +1377,10 @@ pub mod exports {
         Ok(tstx(super::mk_from_json_mutual_block(t, &ctx)?))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.mkToJsonInstance",
+        boxed
+    )]
     pub fn mk_to_json_instance(
         t: &mut TermM<'_>,
         decl_name: Name,
@@ -1376,6 +1394,10 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.mkFromJsonInstance",
+        boxed
+    )]
     pub fn mk_from_json_instance(
         t: &mut TermM<'_>,
         decl_name: Name,

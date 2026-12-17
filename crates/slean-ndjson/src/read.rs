@@ -768,7 +768,6 @@ fn read_fast_with(
         for _ in 0..threads {
             let (next, bail, store, maps, records_at, bulk) =
                 (&next, &bail, &store, &maps, &records_at, &bulk);
-            let remap = remap;
             let tx = tx.clone();
             s.spawn(move || {
                 let mut rb = ReadBuf::default();

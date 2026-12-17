@@ -212,6 +212,7 @@ pub fn cleanup_core(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.cleanup", boxed)]
     pub fn cleanup(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -221,6 +222,7 @@ pub mod exports {
         cleanup_core(m, mvar_id, to_preserve, indirect_props)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cleanup.0.Lean.Meta.cleanupCore", boxed)]
     pub fn cleanup_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

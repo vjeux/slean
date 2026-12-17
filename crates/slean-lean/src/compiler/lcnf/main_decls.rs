@@ -138,10 +138,12 @@ pub mod entries {
     use super::*;
 
     /// `shouldGenerateCode`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.shouldGenerateCode", boxed)]
     pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         super::should_generate_code(m, &decl_name)
     }
     /// `isValidMainType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isValidMainType", boxed)]
     pub fn is_valid_main_type(ty: &Expr) -> bool {
         super::is_valid_main_type(ty)
     }
@@ -237,6 +239,7 @@ pub mod driver_entries {
     use super::*;
 
     /// `PassManager.run`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassManager.run", boxed)]
     pub fn pass_manager_run(
         m: &mut lean_types::monad::CompilerM<'_>,
         decl_names: &lean_obj::LArray<Name>,
@@ -246,6 +249,7 @@ pub mod driver_entries {
     }
 
     /// `main`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.main", boxed)]
     pub fn main(
         m: &mut CoreM<'_>,
         decl_names: lean_obj::LArray<Name>,
@@ -255,6 +259,7 @@ pub mod driver_entries {
     }
 
     /// `resumeCompilation`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation", boxed)]
     pub fn resume_compilation(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -264,6 +269,7 @@ pub mod driver_entries {
     }
 
     /// `checkpoint`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkpoint", boxed, repr(x0 = u8))]
     pub fn checkpoint(
         m: &mut lean_types::monad::CompilerM<'_>,
         pu: lean_types::lean::compiler::lcnf::basic::Purity,
@@ -503,9 +509,6 @@ fn with_at_least_max_rec_depth<R>(
         .max_rec_depth()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
-    if slean_version::TARGET.minor() >= 37 && (cur == 0 || max <= cur) {
-        return x(m);
-    }
     let cold = ctx
         .to_cold()
         .clone()
@@ -1013,6 +1016,7 @@ fn run_body(
 
 /// `resumeCompilation._lam_1` (src/Lean/Compiler/LCNF/Main.lean): `fun s => declNames.foldl
 /// (·.erase) s` over `postponedCompileDeclsExt`'s `NameMap` state.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation._lam_1", boxed)]
 pub fn resume_compilation_lam_1(decl_names: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_containers::TreeMapExt as _;
     use lean_obj::Value as _;
@@ -1024,3 +1028,7 @@ pub fn resume_compilation_lam_1(decl_names: &lean_obj::Obj, s: lean_obj::Obj) ->
         .fold(map, |m, n| m.erase(lean_containers::name::quick_cmp, n))
         .into_obj()
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "main_decls/derived.rs"]
+pub mod derived;

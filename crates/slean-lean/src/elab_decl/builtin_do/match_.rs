@@ -77,6 +77,10 @@ fn match_discr(discr: &Syntax) -> Option<(Option<Syntax>, Syntax)> {
 
 /// `elabDoSeqWithRefinedType type doSeq dec` (private): `doSeq` with the block's result type
 /// refined to the `γ` of `type = m γ`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabDoSeqWithRefinedType",
+    boxed
+)]
 pub fn elab_do_seq_with_refined_type(
     m: &mut DoElabM<'_>,
     ty: Expr,
@@ -118,6 +122,10 @@ pub fn elab_do_seq_with_refined_type(
 }
 
 /// `tryPostponeIfDiscrTypeIsMVar discrs` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.tryPostponeIfDiscrTypeIsMVar",
+    boxed
+)]
 pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R<()> {
     for discr in LArray::<Syntax>::cast_ref(discrs).iter() {
         let Some((_, term)) = match_discr(discr) else {
@@ -158,6 +166,10 @@ fn term_fresh_binder_name(m: &mut TermM<'_>) -> Name {
 }
 
 /// `mkUserNameFor e` (private): a fresh user name, after `e`'s when it is a variable.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.mkUserNameFor",
+    boxed
+)]
 pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> R<Name> {
     match e.view() {
         ExprView::Fvar { fvar_id } => {
@@ -172,6 +184,7 @@ pub fn mk_user_name_for(m: &mut TermM<'_>, e: Expr) -> R<Name> {
 }
 
 /// `elabDiscrs discrStxs` (private): the elaborated discriminants and their equation names.
+#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabDiscrs", boxed)]
 pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
     let mut discrs = Vec::new();
     for discr_stx in LArray::<Syntax>::cast_ref(discr_stxs).iter() {
@@ -202,6 +215,10 @@ pub fn elab_discrs(m: &mut TermM<'_>, discr_stxs: &Obj) -> R<LArray<Discr>> {
 
 /// `elabPatterns patternStxs numDiscrs matchType` (private): the alternative's patterns against
 /// the motive's binder types.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabPatterns",
+    boxed
+)]
 pub fn elab_patterns(
     m: &mut TermM<'_>,
     pattern_stxs: LArray<Syntax>,
@@ -260,6 +277,7 @@ pub fn elab_patterns(
 
 /// `withElaboratedLHS patternVarDecls patternStxs lhsStx numDiscrs matchType k`: `k` on the
 /// alternative's elaborated left-hand side.
+#[lean_obj::lean_export("Lean.Elab.Do.withElaboratedLHS", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn with_elaborated_lhs(
     m: &mut TermM<'_>,
     pattern_var_decls: LArray<lean_types::lean::elab::r#match::PatternVarDecl>,
@@ -310,6 +328,10 @@ pub fn with_elaborated_lhs(
 
 /// `elabMatchAlt discrs matchType alt dec` (private): an alternative's left-hand side, and its
 /// right-hand side abstracted over the pattern variables and equations.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabMatchAlt",
+    boxed
+)]
 pub fn elab_match_alt(
     m: &mut DoElabM<'_>,
     discrs: LArray<Discr>,
@@ -405,6 +427,10 @@ pub fn elab_match_alt(
 
 /// `elabMatchAlts discrs alts dec` (private): the motive and each alternative's left-hand side
 /// and right-hand side.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabMatchAlts",
+    boxed
+)]
 pub fn elab_match_alts(
     m: &mut DoElabM<'_>,
     discrs: LArray<Discr>,
@@ -447,6 +473,10 @@ pub fn elab_match_alts(
 
 /// `compileMatch discrs matchType lhss rhss` (private): the matcher, added to the environment,
 /// applied to the motive, the discriminants and the alternatives.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.compileMatch",
+    boxed
+)]
 pub fn compile_match(
     m: &mut DoElabM<'_>,
     discrs: LArray<Discr>,
@@ -519,6 +549,10 @@ pub fn compile_match(
 
 /// `elabDoMatchCore discrs alts nondupDec` (private): the non-dependent `match`, its
 /// continuation shared by the alternatives.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.elabDoMatchCore",
+    boxed
+)]
 pub fn elab_do_match_core(
     m: &mut DoElabM<'_>,
     discrs: Obj,
@@ -600,6 +634,7 @@ pub fn elab_do_match_core(
 }
 
 /// `isSyntaxMatch alts`: some alternative has a syntax-quotation pattern.
+#[lean_obj::lean_export("Lean.Elab.Do.isSyntaxMatch", boxed)]
 pub fn is_syntax_match(alts: &LArray<TSyntax>) -> bool {
     alts.iter().any(|alt| {
         // `(matchAltExpr| | $pats,* => $_)`
@@ -623,6 +658,7 @@ pub fn is_syntax_match(alts: &LArray<TSyntax>) -> bool {
 }
 
 /// `getAltsPatternVars alts`: the variables the alternatives' patterns bind.
+#[lean_obj::lean_export("Lean.Elab.Do.getAltsPatternVars", boxed)]
 pub fn get_alts_pattern_vars(m: &mut TermM<'_>, alts: &Obj) -> R<LArray<TSyntax>> {
     let mut vars: Vec<TSyntax> = Vec::new();
     for alt in LArray::<Syntax>::cast_ref(alts).iter() {
@@ -684,6 +720,10 @@ fn opt_param(s: &Syntax, k: &'static LeanLazy<Name>, i: u64) -> Result<Option<Sy
 
 /// `expandNonAtomicDiscrs? discrs` (private): the discriminants with each non-atomic one
 /// elaborated on its own (cf. `Term.expandNonAtomicDiscrs?`), or `none` when all are atomic.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.expandNonAtomicDiscrs?",
+    boxed
+)]
 pub fn expand_non_atomic_discrs_q(m: &mut DoElabM<'_>, discrs: &Obj) -> R<LOption<Obj>> {
     let discrs = LArray::<Syntax>::cast_ref(discrs).clone();
     // matchDiscr := leading_parser optional (ident >> ":") >> termParser
@@ -739,6 +779,7 @@ pub fn expand_non_atomic_discrs_q(m: &mut DoElabM<'_>, discrs: &Obj) -> R<LOptio
     decl = "Lean.Elab.Do.elabDoMatch",
     lean_src = "Lean/Elab/BuiltinDo/Match.lean:236"
 )]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoMatch", boxed)]
 pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doMatch| match $[(dependent := $dep)]? $[(generalizing := $gen?)]? $(motive?)? $discrs,* with $alts:matchAlt*)`
     let s = raw(&stx);
@@ -979,6 +1020,10 @@ static K_MOTIVE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "
 
 /// `expandToTermMatch stx dec` (private): a `doMatch` as a term-level `match` whose right-hand
 /// sides are elaborated `do` sequences (for `match_syntax` and `match (dependent := true)`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Match.0.Lean.Elab.Do.expandToTermMatch",
+    boxed
+)]
 pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
     // `(doMatch| match $[(dependent := $dep?)]? $[(generalizing := $gen?)]? $[(motive := $motive?)]? $discrs:matchDiscr,* with $alts:matchAlt*)`
     let s = raw(&stx);

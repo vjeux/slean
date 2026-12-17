@@ -59,6 +59,7 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.Meta.findLocalDeclWithType?", boxed)]
     pub fn find_local_decl_with_type_q(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -69,10 +70,12 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.assumptionCore", boxed)]
     pub fn assumption_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         super::assumption_core(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.assumption", boxed)]
     pub fn assumption(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
         super::assumption(m, &mvar_id)
     }

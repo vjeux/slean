@@ -511,6 +511,9 @@ pub(crate) struct Vk<
     /// A lookup found no constant where a loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
+    /// The names of those lookups, for the check to run again with them loaded
+    /// ([`Worker::check_decoded`]).
+    missed_names: std::cell::RefCell<Vec<NameId>>,
     base: &'a Frozen,
     /// `base`'s expressions, read without synchronization.
     exprs: ExprTable<'a>,
@@ -661,6 +664,9 @@ pub(crate) struct Vk<
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
+    /// Under Lean's `diagnostics`, the definitions unfolded, by constant (spec 014 FR15):
+    /// `Some` while counting ([`Worker::count_unfolds`]).
+    diag_unfolds: Option<FxHashMap<NameId, u64>>,
     /// Unfoldings by constant (`SLEAN_DEBUG=unfold`), printed after each declaration.
     debug_unfold_counts: FxHashMap<NameId, u64>,
     /// Derived rules fired, by constant (`SLEAN_DEBUG=unfold`).
@@ -686,9 +692,6 @@ pub(crate) struct Vk<
     steps: u64,
     step_budget: u64,
     cancel: Option<fn() -> bool>,
-    /// A poll declined (out of steps or cancelled): that decline is not a recursion limit for
-    /// the reference port to take over ([`Worker::check`]).
-    pub(crate) limit_hit: bool,
     /// The session about to start keeps the overlay's universe levels and their caches.
     keep_levels: bool,
     /// The run's heavy-declaration gate and this worker's claim on it (spec 014 FR28).
@@ -773,6 +776,15 @@ impl Dirty {
 }
 
 /// [`Vk::dirty`] indexes.
+/// A check's decline past its step budget ([`Worker::set_limits`]), which Lean's kernel reports as a
+/// deterministic timeout where its heartbeats run out (spec 014 FR31, spec 001 DEC-6).
+pub const OUT_OF_STEPS: &str = "step budget exhausted";
+/// A cancelled check's decline ([`Worker::set_limits`]).
+pub const CANCELLED: &str = "cancelled";
+/// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
+/// as `deepRecursion` where its stack runs out.
+pub const OUT_OF_STACK: &str = "deep recursion";
+
 pub(crate) const D_EVAL_OPEN: usize = 0;
 pub(crate) const D_EVAL_CLOSED: usize = 1;
 pub(crate) const D_INST: usize = 2;
@@ -1023,6 +1035,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             scoped: 0,
             eager: false,
             debug_unfolds: 0,
+            diag_unfolds: None,
             debug_unfold_counts: FxHashMap::default(),
             debug_fires: 0,
             debug_fire_counts: FxHashMap::default(),
@@ -1051,12 +1064,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             epoch: 0,
             session_key: 0,
             missed: std::cell::Cell::new(false),
+            missed_names: std::cell::RefCell::new(Vec::new()),
             poll_left: POLL_EVERY,
             poll_interval: POLL_EVERY,
             steps: 0,
             step_budget: u64::MAX,
             cancel: None,
-            limit_hit: false,
             keep_levels: false,
             heavy: None,
             heavy_deferred: None,
@@ -1455,12 +1468,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.steps = self.steps.saturating_add(u64::from(self.poll_interval));
         self.next_poll();
         if self.cancel.is_some_and(|c| c()) {
-            self.limit_hit = true;
-            return decline("cancelled");
+            return decline(CANCELLED);
         }
         if self.steps > self.step_budget {
-            self.limit_hit = true;
-            return decline("step budget exhausted");
+            return decline(OUT_OF_STEPS);
         }
         // A worker of under 2^18 values, environment nodes and overlay terms, and of big numbers
         // of under [`heavy::HEAVY_STEP`] bytes, holds well under [`heavy::HEAVY_FROM`].
@@ -1504,7 +1515,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             claim.gate.budget() >> 20
         );
         self.heavy_deferred = Some((claim.ticket, held));
-        self.limit_hit = true;
         decline("deferred: the run's heavy declarations hold its memory budget")
     }
 
@@ -1571,7 +1581,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let marker = 0u8;
         let sp = &marker as *const u8 as usize;
         if sp < self.stack_floor {
-            return decline("deep recursion");
+            return decline(OUT_OF_STACK);
         }
         Ok(())
     }
@@ -1701,6 +1711,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(c) => *c,
             None => {
                 self.missed.set(true);
+                self.missed_names.borrow_mut().push(n);
                 None
             }
         }

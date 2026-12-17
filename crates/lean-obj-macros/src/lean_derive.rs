@@ -1,5 +1,5 @@
 //! spec 016 FR69 (DEC-7): `#[derive(LeanBEq, LeanHashable, LeanRepr, LeanToJson, LeanFromJson,
-//! LeanInhabited, LeanOrd, LeanDecidableEq, LeanConfig, LeanRpcEncodable)]` on a `#[lean_struct]`
+//! LeanInhabited, LeanOrd, LeanDecidableEq, LeanConfig, LeanRpcEncodable, LeanToExpr)]` on a `#[lean_struct]`
 //! or `#[lean_enum]`: the instances Lean's deriving handlers generate, written by lean-derive's
 //! derives (spec 002 FR17) over the item's own fields and constructors.
 //!
@@ -83,6 +83,7 @@ fn lean_derive_name(p: &Path) -> Option<&'static str> {
         "LeanDecidableEq" => "DecidableEq",
         "LeanConfig" => "LeanConfig",
         "LeanRpcEncodable" => "RpcEncodable",
+        "LeanToExpr" => "ToExpr",
         _ => return None,
     })
 }
@@ -103,7 +104,7 @@ pub(crate) fn take(attrs: &mut Vec<Attribute>) -> syn::Result<Derives> {
                 let Some(n) = lean_derive_name(&p) else {
                     return Err(syn::Error::new_spanned(
                         &p,
-                        "a Lean type derives `LeanBEq`, `LeanHashable`, `LeanRepr`, `LeanToJson`, `LeanFromJson`, `LeanInhabited`, `LeanOrd`, `LeanDecidableEq`, `LeanConfig` or `LeanRpcEncodable` (Lean's instances; its Rust traits come with the handle)",
+                        "a Lean type derives `LeanBEq`, `LeanHashable`, `LeanRepr`, `LeanToJson`, `LeanFromJson`, `LeanInhabited`, `LeanOrd`, `LeanDecidableEq`, `LeanConfig`, `LeanRpcEncodable` or `LeanToExpr` (Lean's instances; its Rust traits come with the handle)",
                     ));
                 };
                 d.names.push(Ident::new(n, Span::call_site()));

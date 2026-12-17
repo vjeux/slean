@@ -311,6 +311,7 @@ pub mod entries {
     use super::*;
 
     /// `getDeclInfo?`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclInfo?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn get_decl_info_q(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -321,10 +322,12 @@ pub mod entries {
         })
     }
     /// `declIsNotUnsafe`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.declIsNotUnsafe", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn decl_is_not_unsafe(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         Ok(super::decl_is_not_unsafe(m, &decl_name))
     }
     /// `toDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.toDecl", boxed)]
     pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         super::to_decl(m, decl_name)
     }

@@ -275,6 +275,7 @@ pub fn unfold(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.getSimpUnfoldContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_simp_unfold_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -282,6 +283,7 @@ pub mod exports {
         super::get_simp_unfold_context(m)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.unfold", boxed)]
     pub fn unfold(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -291,6 +293,7 @@ pub mod exports {
         super::unfold(m, e, &decl_name)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.unfold.pre", boxed)]
     pub fn unfold_pre(
         sm: &mut lean_types::monad::MetaSimpM<'_>,
         unfold_thm: Name,
@@ -300,6 +303,7 @@ pub mod exports {
         super::unfold_pre(sm, &unfold_thm, &e)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.unfoldTarget", boxed)]
     pub fn unfold_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -309,6 +313,7 @@ pub mod exports {
         super::unfold_target(m, &mvar_id, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.unfoldLocalDecl", boxed)]
     pub fn unfold_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -319,6 +324,7 @@ pub mod exports {
         super::unfold_local_decl(m, &mvar_id, &fvar_id, &decl_name)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.zetaDeltaTarget", boxed)]
     pub fn zeta_delta_target(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -328,6 +334,7 @@ pub mod exports {
         super::zeta_delta_target(m, &mvar_id, &decl_fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.zetaDeltaLocalDecl", boxed)]
     pub fn zeta_delta_local_decl(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

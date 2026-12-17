@@ -96,6 +96,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("reduceIte", monad = MetaSimpM, boxed)]
     pub fn reduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_ITE.get(), 5) else {
@@ -130,6 +131,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("reduceDIte", monad = MetaSimpM, boxed)]
     pub fn reduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_DITE.get(), 5) else {
@@ -140,7 +142,7 @@ pub mod exports {
         if is_true(r.expr()) {
             let pr = proof_of(m, &r)?;
             let h = Expr::app(Expr::app(mk_const(N_OF_EQ_TRUE.get()), c), pr.clone());
-            let e_new = lc::expr::head_beta(Expr::app(args[3].clone(), h));
+            let e_new = crate::data::vocab::expr2::head_beta(Expr::app(args[3].clone(), h));
             let pr_new = Expr::app(
                 mk_app5(Expr::r#const(N_DITE_EQ_LEFT.get().clone(), us), &args),
                 pr,
@@ -150,7 +152,7 @@ pub mod exports {
         if is_false(r.expr()) {
             let pr = proof_of(m, &r)?;
             let h = Expr::app(Expr::app(mk_const(N_OF_EQ_FALSE.get()), c), pr.clone());
-            let e_new = lc::expr::head_beta(Expr::app(args[4].clone(), h));
+            let e_new = crate::data::vocab::expr2::head_beta(Expr::app(args[4].clone(), h));
             let pr_new = Expr::app(
                 mk_app5(Expr::r#const(N_DITE_EQ_RIGHT.get().clone(), us), &args),
                 pr,
@@ -168,6 +170,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("dreduceIte", monad = MetaSimpM, boxed)]
     pub fn dreduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if !m.simp_ctx().in_d_simp() {
             return Ok(dcontinue());
@@ -195,6 +198,7 @@ pub mod exports {
         sets = "simp seval",
         pre
     )]
+    #[lean_obj::lean_export("dreduceDIte", monad = MetaSimpM, boxed)]
     pub fn dreduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if !m.simp_ctx().in_d_simp() {
             return Ok(dcontinue());
@@ -212,12 +216,18 @@ pub mod exports {
                 Ok(match decided(m, &i)? {
                     Some(true) => {
                         let h = crate::meta::app_builder::mk_expected_prop_hint(hint_proof, c);
-                        TransformStep::visit(lc::expr::head_beta(Expr::app(args[3].clone(), h)))
+                        TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
+                            args[3].clone(),
+                            h,
+                        )))
                     }
                     Some(false) => {
                         let not_c = Expr::app(mk_const(N_NOT.get()), c);
                         let h = crate::meta::app_builder::mk_expected_prop_hint(hint_proof, not_c);
-                        TransformStep::visit(lc::expr::head_beta(Expr::app(args[4].clone(), h)))
+                        TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
+                            args[4].clone(),
+                            h,
+                        )))
                     }
                     None => dcontinue(),
                 })
@@ -233,6 +243,7 @@ pub mod exports {
         keys = "c:Eq:3 * * *",
         sets = "simp seval"
     )]
+    #[lean_obj::lean_export("reduceCtorEq", monad = MetaSimpM, boxed)]
     pub fn reduce_ctor_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         // `withReducibleAndInstances do let_expr Eq _ lhs rhs ← e | …`: the transparency does not
         // reach `instantiateMVarsIfMVarApp`, so the match runs first.
@@ -256,7 +267,7 @@ pub mod exports {
                     lean_types::lean::expr::BinderInfo::Default,
                     e.clone(),
                     |mm, h| {
-                        let nc = lc::meta::app_builder::mk_no_confusion(
+                        let nc = crate::meta::app_builder::exports::mk_no_confusion(
                             mm,
                             mk_const(N_FALSE.get()),
                             h.clone(),

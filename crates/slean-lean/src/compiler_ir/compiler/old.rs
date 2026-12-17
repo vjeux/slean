@@ -11,11 +11,13 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
 
 /// `Lean.Compiler.mkEagerLambdaLiftingName`: `n._elambda_<idx>`.
+#[lean_obj::lean_export("Lean.Compiler.mkEagerLambdaLiftingName")]
 pub fn mk_eager_lambda_lifting_name(n: Name, idx: Nat) -> Name {
     Name::str(n, LString::new(&format!("_elambda_{idx}")))
 }
 
 /// `Lean.Compiler.isEagerLambdaLiftingName`.
+#[lean_obj::lean_export("Lean.Compiler.isEagerLambdaLiftingName", boxed)]
 pub fn is_eager_lambda_lifting_name(n: &Name) -> bool {
     let mut n = n;
     loop {
@@ -33,6 +35,7 @@ pub fn is_eager_lambda_lifting_name(n: &Name) -> bool {
 }
 
 /// `Lean.Compiler.getDeclNamesForCodeGen`: the definitions a declaration adds that get code.
+#[lean_obj::lean_export("Lean.Compiler.getDeclNamesForCodeGen")]
 pub fn get_decl_names_for_code_gen(d: Declaration) -> LArray<Name> {
     match d.view() {
         DeclarationView::DefnDecl { val } => {
@@ -55,6 +58,7 @@ pub fn get_decl_names_for_code_gen(d: Declaration) -> LArray<Name> {
 }
 
 /// `Lean.Compiler.checkIsDefinition`.
+#[lean_obj::lean_export("Lean.Compiler.checkIsDefinition")]
 pub fn check_is_definition(env: LeanEnvironment, n: Name) -> Except<LString, lean_obj::Obj> {
     let info = crate::env::environment::find_async_q(env, n.clone(), false);
     let Some(info) = info.get() else {
@@ -80,11 +84,13 @@ pub fn name_to_string(n: &Name) -> String {
 }
 
 /// `Lean.Compiler.mkUnsafeRecName`: `declName._unsafe_rec`.
+#[lean_obj::lean_export("Lean.Compiler.mkUnsafeRecName")]
 pub fn mk_unsafe_rec_name(decl_name: Name) -> Name {
     Name::str(decl_name, LString::new("_unsafe_rec"))
 }
 
 /// `Lean.Compiler.isUnsafeRecName?`.
+#[lean_obj::lean_export("Lean.Compiler.isUnsafeRecName?", boxed)]
 pub fn is_unsafe_rec_name_q(n: &Name) -> LOption<Name> {
     match n.view() {
         NameView::Str { pre, str } if str.as_str() == "_unsafe_rec" => LOption::some(pre.clone()),

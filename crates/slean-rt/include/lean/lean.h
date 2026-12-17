@@ -520,11 +520,6 @@ LEAN_EXPORT void lean_free_small_object_core(lean_object * o);
 
 LEAN_EXPORT lean_object * lean_alloc_object(size_t sz);
 LEAN_EXPORT void lean_free_object(lean_object * o);
-#if LEAN_VERSION_MINOR >= 37
-/* v4.37 */
-LEAN_EXPORT void lean_dealloc(void * o, size_t sz);
-LEAN_EXPORT void * lean_alloc_memory(size_t sz);
-#endif
 
 static inline lean_object * lean_alloc_small_object(unsigned sz) {
     // NOTE: `sz` is known at compile time for most callers, folding the branch below
@@ -765,12 +760,6 @@ static inline bool lean_is_exclusive(lean_object * o) {
 }
 
 static inline uint8_t lean_is_exclusive_obj(lean_object * o) {
-#if LEAN_VERSION_MINOR >= 37
-    /* v4.37 (#15677): a scalar is exclusive */
-    if (lean_is_scalar(o)) {
-        return 1;
-    }
-#endif
     return lean_is_exclusive(o);
 }
 
@@ -1576,10 +1565,6 @@ static inline uint8_t lean_string_dec_lt(b_lean_obj_arg s1, b_lean_obj_arg s2) {
 LEAN_EXPORT uint64_t lean_string_hash(b_lean_obj_arg);
 LEAN_EXPORT lean_obj_res lean_string_of_usize(size_t);
 LEAN_EXPORT uint8_t lean_string_memcmp(b_lean_obj_arg s1, b_lean_obj_arg s2, b_lean_obj_arg lstart, b_lean_obj_arg rstart, b_lean_obj_arg len);
-#if LEAN_VERSION_MINOR >= 37
-LEAN_EXPORT uint8_t lean_string_memcmp_lt(b_lean_obj_arg s1, b_lean_obj_arg s2, b_lean_obj_arg lstart, b_lean_obj_arg rstart, b_lean_obj_arg len);
-LEAN_EXPORT uint8_t lean_string_memcmp_compare(b_lean_obj_arg s1, b_lean_obj_arg s2, b_lean_obj_arg lstart, b_lean_obj_arg rstart, b_lean_obj_arg len);
-#endif
 LEAN_EXPORT uint64_t lean_slice_hash(b_lean_obj_arg);
 LEAN_EXPORT uint8_t lean_slice_dec_lt(b_lean_obj_arg s1, b_lean_obj_arg s2);
 
@@ -1623,18 +1608,7 @@ LEAN_EXPORT void lean_init_task_manager(void);
 LEAN_EXPORT void lean_init_task_manager_using(unsigned num_workers);
 LEAN_EXPORT void lean_finalize_task_manager(void);
 
-#if LEAN_VERSION_MINOR >= 37
-/* v4.37: all priorities above `Task.Priority.max` mean the same; `UINT_MAX` is reserved for synchronous tasks. */
-static inline unsigned lean_task_prio_of_nat(lean_obj_arg prio) {
-    if (LEAN_LIKELY(lean_is_scalar(prio) && lean_unbox(prio) < UINT_MAX))
-        return (unsigned)lean_unbox(prio);
-    lean_dec(prio);
-    return UINT_MAX - 1;
-}
-#define LEAN_TASK_PRIO(prio) lean_task_prio_of_nat(prio)
-#else
 #define LEAN_TASK_PRIO(prio) lean_unbox(prio)
-#endif
 
 LEAN_EXPORT lean_obj_res lean_task_spawn_core(lean_obj_arg c, unsigned prio, bool keep_alive);
 /* Run a closure `Unit -> A` as a `Task A` */
@@ -1889,11 +1863,7 @@ static inline lean_obj_res lean_nat_lxor(b_lean_obj_arg a1, b_lean_obj_arg a2) {
     }
 }
 
-#if LEAN_VERSION_MINOR >= 37
-LEAN_EXPORT lean_obj_res lean_nat_big_shiftl(b_lean_obj_arg a1, b_lean_obj_arg a2);
-#else
 LEAN_EXPORT lean_obj_res lean_nat_shiftl(b_lean_obj_arg a1, b_lean_obj_arg a2);
-#endif
 LEAN_EXPORT lean_obj_res lean_nat_big_shiftr(b_lean_obj_arg a1, b_lean_obj_arg a2);
 LEAN_EXPORT lean_obj_res lean_nat_pow(b_lean_obj_arg a1, b_lean_obj_arg a2);
 LEAN_EXPORT lean_obj_res lean_nat_powmod(b_lean_obj_arg b, b_lean_obj_arg e, b_lean_obj_arg m);
@@ -1901,32 +1871,6 @@ LEAN_EXPORT lean_obj_res lean_nat_gcd(b_lean_obj_arg a1, b_lean_obj_arg a2);
 LEAN_EXPORT lean_obj_res lean_nat_log2(b_lean_obj_arg a);
 /* Upper bound on the size in bytes of the representation of `a` (one word for scalars). Returns a raw `size_t`, not a boxed `Nat`. */
 LEAN_EXPORT size_t lean_nat_size_in_bytes(b_lean_obj_arg a);
-#if LEAN_VERSION_MINOR >= 37
-LEAN_EXPORT lean_obj_res lean_nat_extended_gcd(b_lean_obj_arg a1, b_lean_obj_arg a2);
-LEAN_EXPORT lean_obj_res lean_nat_trailing_zeros(b_lean_obj_arg a);
-LEAN_EXPORT uint64_t lean_nat_big_hash(b_lean_obj_arg a);
-/* Hash that depends on all bits of `a`. It is `a` itself if `a < 2^64`. */
-static inline uint64_t lean_nat_hash(b_lean_obj_arg a) { return lean_is_scalar(a) ? (uint64_t)lean_unbox(a) : lean_nat_big_hash(a); }
-
-static inline lean_obj_res lean_nat_shiftl(b_lean_obj_arg a1, b_lean_obj_arg a2) {
-    if (LEAN_LIKELY(lean_is_scalar(a1))) {
-        size_t s1 = lean_unbox(a1);
-        /* `0 <<< s2 = 0` holds even for shift amounts that do not fit in a machine word. */
-        if (s1 == 0)
-            return a1;
-        if (LEAN_LIKELY(lean_is_scalar(a2))) {
-            size_t s2 = lean_unbox(a2);
-            if (LEAN_LIKELY(s2 < sizeof(size_t)*8)) {
-                size_t r = s1 << s2;
-                /* `(r >> s2) == s1` rules out bits shifted out of the machine word. */
-                if (r <= LEAN_MAX_SMALL_NAT && (r >> s2) == s1)
-                    return lean_box(r);
-            }
-        }
-    }
-    return lean_nat_big_shiftl(a1, a2);
-}
-#endif
 
 static inline lean_obj_res lean_nat_shiftr(b_lean_obj_arg a1, b_lean_obj_arg a2) {
     if (LEAN_LIKELY(lean_is_scalar(a1) && lean_is_scalar(a2))) {
@@ -1952,9 +1896,6 @@ LEAN_EXPORT lean_object * lean_int_big_div_exact(lean_object * a1, lean_object *
 LEAN_EXPORT lean_object * lean_int_big_mod(lean_object * a1, lean_object * a2);
 LEAN_EXPORT lean_object * lean_int_big_ediv(lean_object * a1, lean_object * a2);
 LEAN_EXPORT lean_object * lean_int_big_emod(lean_object * a1, lean_object * a2);
-#if LEAN_VERSION_MINOR >= 37
-LEAN_EXPORT lean_obj_res lean_int_trailing_zeros(b_lean_obj_arg a);
-#endif
 LEAN_EXPORT bool lean_int_big_eq(lean_object * a1, lean_object * a2);
 LEAN_EXPORT bool lean_int_big_le(lean_object * a1, lean_object * a2);
 LEAN_EXPORT bool lean_int_big_lt(lean_object * a1, lean_object * a2);
@@ -2391,32 +2332,6 @@ static inline uint64_t lean_uint64_of_nat_mk(lean_obj_arg a) { uint64_t r = lean
 static inline uint64_t lean_uint64_add(uint64_t a1, uint64_t a2) { return a1+a2; }
 static inline uint64_t lean_uint64_sub(uint64_t a1, uint64_t a2) { return a1-a2; }
 static inline uint64_t lean_uint64_mul(uint64_t a1, uint64_t a2) { return 1U*a1*a2; }
-#if LEAN_VERSION_MINOR >= 37
-#if !defined(__SIZEOF_INT128__)
-static inline uint64_t lean_uint64_add_mod(uint64_t a, uint64_t b, uint64_t modulus) {
-    return a >= modulus - b ? a - (modulus - b) : a + b;
-}
-#endif
-static inline uint64_t lean_uint64_mul_mod(uint64_t a, uint64_t b, uint64_t modulus) {
-    if (modulus == 0) return a * b;
-    if (modulus == 1) return 0;
-#if defined(__SIZEOF_INT128__)
-    __uint128_t product = (__uint128_t)a * (__uint128_t)b;
-    if (product <= UINT64_MAX) return (uint64_t)product % modulus;
-    return (uint64_t)(product % modulus);
-#else
-    /* Double and add keeps every intermediate below modulus without requiring 128-bit words. */
-    a %= modulus;
-    uint64_t result = 0;
-    while (b != 0) {
-        if (b & 1) result = lean_uint64_add_mod(result, a, modulus);
-        b >>= 1;
-        if (b != 0) a = lean_uint64_add_mod(a, a, modulus);
-    }
-    return result;
-#endif
-}
-#endif
 static inline uint64_t lean_uint64_div(uint64_t a1, uint64_t a2) { return a2 == 0 ? 0  : a1/a2; }
 static inline uint64_t lean_uint64_mod(uint64_t a1, uint64_t a2) { return a2 == 0 ? a1 : a1%a2; }
 static inline uint64_t lean_uint64_land(uint64_t a, uint64_t b) { return a & b; }
@@ -2447,16 +2362,6 @@ static inline uint64_t lean_uint64_mix_hash(uint64_t h, uint64_t k) {
     h *= m;
     return h;
 }
-#if LEAN_VERSION_MINOR >= 37
-static inline uint32_t lean_uint32_mix_hash(uint32_t h, uint32_t k) {
-    k *= 0xcc9e2d51;
-    k ^= k >> 15;
-    k *= 0x1b873593;
-    h ^= k;
-    h = (h << 13) | (h >> 19);
-    return h * 5 + 0xe6546b64;
-}
-#endif
 
 /* UInt64 -> other */
 static inline uint8_t lean_uint64_to_uint8(uint64_t a) { return ((uint8_t)a); }

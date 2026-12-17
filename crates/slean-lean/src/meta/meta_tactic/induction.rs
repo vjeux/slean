@@ -572,6 +572,7 @@ pub fn induction(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.getMajorTypeIndices", boxed)]
     pub fn get_major_type_indices(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -583,6 +584,7 @@ pub mod exports {
         Ok(LArray::from_vec(r))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkRecursorAppPrefix", boxed)]
     pub fn mk_recursor_app_prefix(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -595,6 +597,7 @@ pub mod exports {
         super::mk_recursor_app_prefix(m, &mvar_id, &tactic_name, &major_fvar_id, &info, &indices)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.induction", boxed)]
     pub fn induction(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

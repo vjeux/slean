@@ -187,7 +187,7 @@ pub mod lean_consts {
         pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_4_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__4" / 2;
         pap fn p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Std_Internal_Parsec_String_instInputSigmaStringPosCharRaw___lam__5___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw")] pub c_l_std_internal_parsec_string_instinputsigmastringposcharraw "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw", module = "Std.Internal.Parsec.String")] pub c_l_std_internal_parsec_string_instinputsigmastringposcharraw "Std.Internal.Parsec.String.instInputSigmaStringPosCharRaw" = {
         let v5581_x_1 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_5_boxed_0());
         let v5581_x_2 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_4_0());
         let v5581_x_3 = obj(p_l_std_internal_parsec_string_instinputsigmastringposcharraw_lam_3_boxed_0());

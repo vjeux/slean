@@ -213,6 +213,7 @@ pub fn native_eq_true(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.nativeEqTrue", boxed)]
     pub fn native_eq_true(
         m: &mut MetaM<'_>,
         tactic_name: Name,

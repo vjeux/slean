@@ -183,24 +183,31 @@ fn call2(f: &Obj, a: Obj, b: Obj) -> Obj {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn trie_size(t: &T) -> Nat {
         super::trie_size(t)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.mkNode", erased = [0], red_arg(x1, x2))]
     pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
         super::mk_node(vs, cs)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.asNode", erased = [0], red_arg(x1))]
     pub fn as_node(t: T) -> Prod<LArray<Obj>, Children> {
         super::as_node(&t)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeValues", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn node_values(t: &T) -> LArray<Obj> {
         super::node_values(t)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeChildren", erased = [0], red_arg(x1))]
     pub fn node_children(t: T) -> Children {
         super::node_children(&t)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.isEmptyNode", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn is_empty_node(t: &T) -> bool {
         super::is_empty_node(t)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.fold", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn trie_fold(keys: LArray<Key>, f: Obj, init: Obj, t: T) -> Obj {
         super::trie_fold(
             &keys,
@@ -209,9 +216,11 @@ pub mod exports {
             &t,
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.foldValues", erased = [0, 1], red_arg(x2, x3, x4))]
     pub fn trie_fold_values(f: Obj, init: Obj, t: T) -> Obj {
         super::trie_fold_values(&|s, a| call2(&f, s, a.clone()), init, &t)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.fold", erased = [0, 1], red_arg(x2, x3, x4))]
     pub fn fold(f: Obj, init: Obj, d: DiscrTree<Obj>) -> Obj {
         super::fold(
             &|s, k, a| call3(&f, s, k.clone().into_obj(), a.clone()),
@@ -219,9 +228,11 @@ pub mod exports {
             &d,
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.foldValues", erased = [0, 1], red_arg(x2, x3, x4))]
     pub fn fold_values(f: Obj, init: Obj, d: DiscrTree<Obj>) -> Obj {
         super::fold_values(&|s, a| call2(&f, s, a.clone()), init, &d)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.containsValueP", erased = [0], boxed, red_arg(x1, x2))]
     pub fn contains_value_p(d: DiscrTree<Obj>, f: Obj) -> bool {
         let r = super::fold_values(
             &|r, a| {
@@ -234,12 +245,15 @@ pub mod exports {
         );
         r.unbox() == Some(1)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.values", erased = [0], red_arg(x1))]
     pub fn values(d: DiscrTree<Obj>) -> LArray<Obj> {
         super::values(&d)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.toArray", erased = [0], red_arg(x1))]
     pub fn to_array(d: DiscrTree<Obj>) -> LArray<Prod<LArray<Key>, Obj>> {
         super::to_array(&d)
     }
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.size", erased = [0], red_arg(x1))]
     pub fn size(d: DiscrTree<Obj>) -> Nat {
         super::size(&d)
     }

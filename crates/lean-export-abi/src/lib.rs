@@ -38,6 +38,8 @@ pub struct ExportArgs {
     pub lean: String,
     /// `symbol = "c_name"`: an `@[export c_name]` declaration's C symbol (default: [`mangle`]).
     pub symbol: Option<String>,
+    /// `module = "M"`: a constant's module, whose initializer stores its global (spec 016 FR22).
+    pub module: Option<String>,
     /// `erased = [i, ..]`: the C positions of erased arguments (`_ O`), not passed to Rust.
     pub erased: Vec<usize>,
     /// `io`: an `IO` declaration with no monad handle: a trailing world argument, an `EIO` result.
@@ -62,9 +64,13 @@ pub struct ExportArgs {
     pub reprs: Vec<(usize, String)>,
     /// `ret_repr = u8`: the result is an enumeration returned as its representation.
     pub ret_repr: Option<String>,
-    /// `types(x0 = "&lean_types::List<Name>")`: the C type of an argument the function takes
-    /// generically (`P0`): the instance its glue calls it at.
+    /// `types(x0 = "&lean_types::List<Name>")`: the C type of an argument the function takes as
+    /// another type than its C one (generically, `P0`; through a conversion, `impl Borrow<Name>`
+    /// for `&Name`): the type its glue receives and converts, as a port block's did.
     pub types: Vec<(usize, String)>,
+    /// `types(ret = "u16")`: likewise the C type of the result (an enumeration's view the glue
+    /// converts to its representation).
+    pub ret_type: Option<String>,
     /// `pending = "reason"`: the glue is type-checked only, neither exported nor swapped in (spec
     /// 016 FR27).
     pub pending: Option<String>,
@@ -106,6 +112,10 @@ impl Parse for ExportArgs {
                 "symbol" => {
                     input.parse::<Token![=]>()?;
                     a.symbol = Some(input.parse::<LitStr>()?.value());
+                }
+                "module" => {
+                    input.parse::<Token![=]>()?;
+                    a.module = Some(input.parse::<LitStr>()?.value());
                 }
                 "erased" => {
                     input.parse::<Token![=]>()?;
@@ -174,11 +184,19 @@ impl Parse for ExportArgs {
                     syn::parenthesized!(inner in input);
                     while !inner.is_empty() {
                         let x: Ident = inner.parse()?;
+                        if x == "ret" {
+                            inner.parse::<Token![=]>()?;
+                            a.ret_type = Some(inner.parse::<LitStr>()?.value());
+                            if !inner.is_empty() {
+                                inner.parse::<Token![,]>()?;
+                            }
+                            continue;
+                        }
                         let i = x
                             .to_string()
                             .strip_prefix('x')
                             .and_then(|n| n.parse::<usize>().ok())
-                            .ok_or_else(|| syn::Error::new(x.span(), "expected `x<n>`"))?;
+                            .ok_or_else(|| syn::Error::new(x.span(), "expected `x<n>` or `ret`"))?;
                         inner.parse::<Token![=]>()?;
                         let t: LitStr = inner.parse()?;
                         a.types.push((i, t.value()));
@@ -217,6 +235,9 @@ impl ExportArgs {
         let mut s = format!("{:?}", self.lean);
         if let Some(x) = &self.symbol {
             let _ = write!(s, ", symbol = {x:?}");
+        }
+        if let Some(m) = &self.module {
+            let _ = write!(s, ", module = {m:?}");
         }
         if !self.erased.is_empty() {
             let _ = write!(s, ", erased = [{}]", join(&self.erased));
@@ -265,12 +286,15 @@ impl ExportArgs {
         if let Some(r) = &self.ret_repr {
             let _ = write!(s, ", ret_repr = {r}");
         }
-        if !self.types.is_empty() {
-            let ts: Vec<String> = self
+        if !self.types.is_empty() || self.ret_type.is_some() {
+            let mut ts: Vec<String> = self
                 .types
                 .iter()
                 .map(|(i, t)| format!("x{i} = {t:?}"))
                 .collect();
+            if let Some(t) = &self.ret_type {
+                ts.push(format!("ret = {t:?}"));
+            }
             let _ = write!(s, ", types({})", ts.join(", "));
         }
         if let Some(p) = &self.pending {
@@ -484,6 +508,15 @@ pub fn mangle(lean: &str) -> String {
     r
 }
 
+/// spec 016 FR67: the stem of module `module`'s initializers (`initialize_<stem>`,
+/// `runtime_initialize_<stem>`, `meta_initialize_<stem>`): its name mangled as Lean's
+/// `Name.mangle ""` (`mkModuleInitializationFunctionName`).
+pub fn module_initializer(module: &str) -> String {
+    let mut r = String::new();
+    mangle_aux(&parse_name(module), &mut r);
+    r
+}
+
 // ---- Monad handles
 
 /// A monad handle (lean-types' `monad` module) and the slots its compiled functions take: one role
@@ -557,6 +590,8 @@ fn objectify(ty: &Type, generics: &[String]) -> Type {
         {
             syn::parse_quote!(::lean_obj::Obj)
         }
+        // An argument-position `impl Value` is a type parameter too: the glue passes it an object.
+        Type::ImplTrait(_) => syn::parse_quote!(::lean_obj::Obj),
         Type::Reference(r) => {
             let mut r = r.clone();
             r.lifetime = None;
@@ -653,6 +688,12 @@ pub fn port_block(
     if rest.is_empty() && args.erased.is_empty() && !args.io && !args.world && handle.is_none() {
         return Ok(None);
     }
+    if args.module.is_some() {
+        return Err(
+            "module = \"M\" names a constant's module (spec 016 FR22): a function with arguments has none"
+                .into(),
+        );
+    }
     let n_explicit = rest.len() + args.erased.len();
     if let Some(e) = args.erased.iter().find(|e| **e >= n_explicit) {
         return Err(format!(
@@ -722,16 +763,22 @@ pub fn port_block(
         .as_ref()
         .map(|r| Ident::new(r, Span::call_site()));
     let ret = if handle.is_some() || args.io {
-        let ok = objectify(
-            &ok_type(&ret_ty).unwrap_or_else(|| syn::parse_quote!(::lean_obj::Obj)),
-            &generics,
-        );
+        let ok = match &args.ret_type {
+            Some(s) => syn::parse_str::<Type>(s).map_err(|e| format!("types(ret = {s:?}): {e}"))?,
+            None => objectify(
+                &ok_type(&ret_ty).unwrap_or_else(|| syn::parse_quote!(::lean_obj::Obj)),
+                &generics,
+            ),
+        };
         match repr {
             Some(r) => quote!(eio #r as #ok),
             None => quote!(eio #ok),
         }
     } else {
-        let t = objectify(&ret_ty, &generics);
+        let t = match &args.ret_type {
+            Some(s) => syn::parse_str::<Type>(s).map_err(|e| format!("types(ret = {s:?}): {e}"))?,
+            None => objectify(&ret_ty, &generics),
+        };
         match repr {
             Some(r) => quote!(#r as #t),
             None => quote!(#t),
@@ -795,6 +842,9 @@ pub struct Skeleton {
     /// Each argument's type as the block writes it (`None` for an erased argument, the world, a
     /// slot, or an enumeration passed as its representation).
     pub tys: Vec<Option<String>>,
+    /// The result's type as the block writes it (an `EIO` result's value type; `None` for a
+    /// representation).
+    pub ret_ty: Option<String>,
     pub ret: String,
     pub via: Option<String>,
     pub boxed: Option<String>,
@@ -895,8 +945,13 @@ impl Parse for SkParam {
         let ty: Type = input.parse()?;
         if input.peek(Token![as]) {
             input.parse::<Token![as]>()?;
-            let _: Type = input.parse()?;
-            return Ok(SkParam(format!("\u{1}{}", c_scalar(&ty).unwrap_or("?"))));
+            let view: Type = input.parse()?;
+            // The representation, then (after `\u{2}`) the view the glue converts it to.
+            return Ok(SkParam(format!(
+                "\u{1}{}\u{2}{}",
+                c_scalar(&ty).unwrap_or("?"),
+                quote!(#view)
+            )));
         }
         // Kept raw here; [`Skeleton::parse`] names the types through its renames.
         Ok(SkParam(format!("\u{0}{}", quote!(#ty))))
@@ -938,6 +993,7 @@ impl Skeleton {
                 body.parse::<Ident>()?;
             }
             let rty: Type = body.parse()?;
+            let ret_ty = (!body.peek(Token![as])).then(|| quote!(#rty).to_string());
             let mut ret = value_kind(&rty, rename);
             let ret_repr = body.peek(Token![as]);
             if ret_repr {
@@ -992,9 +1048,16 @@ impl Skeleton {
                 }
             }
             let mut reprs = Vec::new();
+            // A representation's view (`u8 as T`: `T`) is the argument's written type too.
             let tys: Vec<Option<String>> = raw
                 .iter()
-                .map(|SkParam(s)| s.strip_prefix('\u{0}').map(String::from))
+                .map(|SkParam(s)| {
+                    s.strip_prefix('\u{0}').map(String::from).or_else(|| {
+                        s.strip_prefix('\u{1}')
+                            .and_then(|r| r.split_once('\u{2}'))
+                            .map(|(_, v)| v.to_string())
+                    })
+                })
                 .collect();
             let params = raw
                 .into_iter()
@@ -1002,7 +1065,7 @@ impl Skeleton {
                 .map(|(i, SkParam(s))| {
                     if let Some(c) = s.strip_prefix('\u{1}') {
                         reprs.push(i);
-                        return c.to_string();
+                        return c.split('\u{2}').next().unwrap_or(c).to_string();
                     }
                     match s.strip_prefix('\u{0}') {
                         Some(t) => match syn::parse_str::<Type>(t) {
@@ -1018,6 +1081,7 @@ impl Skeleton {
                 symbol: symbol.to_string(),
                 params,
                 tys,
+                ret_ty,
                 ret,
                 via,
                 boxed,
@@ -1112,6 +1176,21 @@ mod tests {
         assert!(port_block(&a, &f.sig, &quote!(crate::c)).unwrap().is_none());
     }
 
+    /// spec 016 FR22: a constant names its module (`module = "M"`, after `symbol`), whose
+    /// initializer stores its global; a function with arguments has none.
+    #[test]
+    fn a_constant_names_its_module() {
+        let text = r#""Lean.c", symbol = "c_sym", module = "Lean.M""#;
+        let a: ExportArgs = syn::parse_str(text).unwrap();
+        assert_eq!(a.module.as_deref(), Some("Lean.M"));
+        assert_eq!(a.render(), text);
+        let c: syn::ItemFn = syn::parse_str("fn c() -> Name { todo!() }").unwrap();
+        assert!(port_block(&a, &c.sig, &quote!(crate::c)).unwrap().is_none());
+        let f: syn::ItemFn = syn::parse_str("fn f(n: &Name) -> Name { todo!() }").unwrap();
+        let e = port_block(&a, &f.sig, &quote!(crate::f)).unwrap_err();
+        assert!(e.contains("a constant's module"), "{e}");
+    }
+
     /// spec 016 FR67: a `BaseIO` declaration (`world`) takes the world last and returns its result
     /// plain; `io`'s result is `EIO`.
     #[test]
@@ -1130,5 +1209,21 @@ mod tests {
         let b = port_block(&io, &g.sig, &quote!(crate::g)).unwrap().unwrap();
         let sk = Skeleton::parse(&b.to_string(), &|s| s.to_string()).unwrap();
         assert_eq!(sk.ret, "eio Name");
+    }
+
+    /// spec 016 FR67: an argument-position `impl Trait` is a type parameter: the glue passes the
+    /// function an object (`impl Trait` names no type its C argument could take).
+    #[test]
+    fn an_impl_trait_argument_takes_an_object() {
+        let f: syn::ItemFn =
+            syn::parse_str("fn of_build(to_json: impl Value, trace: &Obj) -> Obj { todo!() }")
+                .unwrap();
+        let a: ExportArgs = syn::parse_str(r#""Lake.f""#).unwrap();
+        let b = port_block(&a, &f.sig, &quote!(crate::of_build))
+            .unwrap()
+            .unwrap();
+        assert!(!b.to_string().contains("impl"), "{b}");
+        let sk = Skeleton::parse(&b.to_string(), &|s| s.to_string()).unwrap();
+        assert_eq!(sk.params, ["Obj", "&Obj"]);
     }
 }

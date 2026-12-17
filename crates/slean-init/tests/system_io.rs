@@ -45,19 +45,19 @@ fn files_read_and_write_as_lean_reads_and_writes_them() {
         b"one\ntwo\r\nthree"
     );
 
-    let h = lean_calls::init::system::io::mk(&path(&f), 0).unwrap();
+    let h = lean_types::externs::init::system::io::mk(&path(&f), 0).unwrap();
     let lines = io::stream_lines(io::of_handle(h)).unwrap();
     let lines: Vec<&str> = lines.iter().map(|l| l.as_str()).collect();
     assert_eq!(lines, ["one", "two", "three"]);
 
-    let h = lean_calls::init::system::io::mk(&path(&f), 0).unwrap();
+    let h = lean_types::externs::init::system::io::mk(&path(&f), 0).unwrap();
     assert_eq!(
         io::handle_read_to_end(&h).unwrap().as_str(),
         "one\ntwo\r\nthree"
     );
 
     // through the stream's `read`, whose `USize` argument arrives boxed (`lean_box_usize`)
-    let h = lean_calls::init::system::io::mk(&path(&f), 0).unwrap();
+    let h = lean_types::externs::init::system::io::mk(&path(&f), 0).unwrap();
     let all = io::stream_read_bin_to_end(io::of_handle(h)).unwrap();
     assert_eq!(
         LByteArray::cast_ref(all.as_obj()).as_slice(),
@@ -153,7 +153,7 @@ fn buffer_streams_read_and_write_at_their_position() {
     );
     let bytes = ByteArray::from_obj(LByteArray::from_slice(b"c\0d").into_obj());
     call(&s, s.write(), vec![bytes.into_obj(), Obj::boxed(0)]);
-    let b = lean_calls::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
+    let b = lean_types::externs::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
         Obj,
         Buffer,
     >::cast_ref(&r));
@@ -237,16 +237,16 @@ fn references_task_states_and_directory_entries() {
     use lean_types::init::system::io::{DirEntry, DirEntryApi as _, TaskState};
     use slean_init::system::init::system::st;
     init();
-    let r = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(1));
+    let r = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(1));
     st::prim_ref_set(&r, Obj::boxed(2));
     assert_eq!(
-        lean_calls::init::system::st::r_ref_get_(&r).unbox(),
+        lean_types::externs::init::system::st::r_ref_get_(&r).unbox(),
         Some(2)
     );
     let add_ten = Closure::from_fn(1, |a| Obj::boxed(a[0].unbox().unwrap() + 10));
     st::prim_ref_modify_unsafe(&r, add_ten.into_obj());
     assert_eq!(
-        lean_calls::init::system::st::r_ref_get_(&r).unbox(),
+        lean_types::externs::init::system::st::r_ref_get_(&r).unbox(),
         Some(12)
     );
     // `(old, old + 1)`: returns the old value and stores the next
@@ -259,7 +259,7 @@ fn references_task_states_and_directory_entries() {
         Some(12)
     );
     assert_eq!(
-        lean_calls::init::system::st::r_ref_get_(&r).unbox(),
+        lean_types::externs::init::system::st::r_ref_get_(&r).unbox(),
         Some(13)
     );
     assert_eq!(

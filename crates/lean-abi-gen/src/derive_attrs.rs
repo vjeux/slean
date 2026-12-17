@@ -87,7 +87,39 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         &["ToJson", "FromJson"],
     ),
     ("lean::setup::ImportArtifacts", &["ToJson", "FromJson"]),
+    // `#[module, isPrivate, isAll, isMeta]` (Lean/Data/Lsp/Internal.lean).
+    (
+        "lean::data::lsp::internal::ImportInfo",
+        &["ToJson", "FromJson"],
+    ),
+    // `Trace.hasToJson` (Lean/Data/Lsp/InitShutdown.lean).
+    ("lean::data::lsp::init_shutdown::Trace", &["ToJson"]),
+    // Lean/Data/Lsp/InitShutdown.lean's local instances (`String`s, LogConfig's filters).
+    (
+        "lean_std::data::hash_set::basic::HashSet",
+        &["ToJson", "FromJson"],
+    ),
+    // Hand-written in Lean/Data/Lsp/LanguageFeatures.lean, the runtime's port.
+    (
+        "lean::data::lsp::language_features::ResolvableCompletionItemData",
+        &["ToJson", "FromJson"],
+    ),
+    // Their `Dynamic`'s type name (Lean/DocString/Extension.lean).
+    ("lean::doc_string::extension::ElabInline", &["Repr"]),
+    ("lean::doc_string::extension::ElabBlock", &["Repr"]),
     ("lean::setup::Plugin", &["FromJson"]),
+    // Hand-written in Lean/Data/Lsp/TextSync.lean.
+    (
+        "lean::data::lsp::text_sync::TextDocumentContentChangeEvent",
+        &["ToJson", "FromJson"],
+    ),
+    // By `Origin.key` (Lean/Meta/Tactic/Grind/Theorems.lean).
+    (
+        "lean::meta::tactic::grind::theorems::Origin",
+        &["BEq", "Hashable"],
+    ),
+    // `⟨(·.toString)⟩` (Lake/Util/Version.lean).
+    ("lake::util::version::StdVer", &["ToJson"]),
     (
         "lean_std::time::date_time::DateTime",
         &["ToJson", "FromJson"],
@@ -302,6 +334,36 @@ const VIA: &[(&str, &[&str], &str)] = &[
         &["ToJson", "FromJson"],
         "crate::derive_hand::RpcRefJson",
     ),
+    // The ilean maps' hand-written instances (Lean/Data/Lsp/Internal.lean), the runtime's port.
+    (
+        "Lean.Lsp.ModuleRefs",
+        &["ToJson", "FromJson"],
+        "crate::lean::data::lsp::internal::ModuleRefsJson",
+    ),
+    (
+        "Lean.Lsp.Decls",
+        &["ToJson", "FromJson"],
+        "crate::lean::data::lsp::internal::DeclsJson",
+    ),
+    // `Array (Target α)`, each target its `BuildKey` object shown as `Lake.Target.mk <key>`
+    // (Lake/Build/Target/Basic.lean).
+    (
+        "Lake.TargetArray",
+        &["Repr"],
+        "crate::lake::build::target::basic::TargetArrayRepr",
+    ),
+    // One-field structures stored as their scalar, whose derived `Repr` is a structure's
+    // (`{ val := n }`), not their field's.
+    (
+        "Lake.Hash",
+        &["Repr"],
+        "crate::lake::build::trace::HashRepr",
+    ),
+    (
+        "Lean.Meta.CanUnfoldPredicateConfig",
+        &["Repr"],
+        "crate::lean::meta::basic::CanUnfoldPredicateConfigRepr",
+    ),
     // `Lake.Hash`'s own (a hex string), not its `UInt64` field's.
     (
         "Lake.Hash",
@@ -498,58 +560,7 @@ impl TypeDb {
                 self.register_derived(&decls, &t, c, m, &inst);
             }
         }
-        self.find_type_names(search);
         Ok(())
-    }
-
-    /// `deriving TypeName` (Lean/Elab/Deriving/TypeName.lean) writes `unsafe def instImpl :
-    /// TypeName T := .mk _ `T`, an opaque `inst` implemented by it, and `instance : TypeName T :=
-    /// inst`. `TypeName.mk` casts the name, so each compiled one is `T`'s `Name`.
-    fn find_type_names(&mut self, search: &[PathBuf]) {
-        let mut by_module: FxHashMap<String, Vec<(String, String)>> = FxHashMap::default();
-        for r in self.db.consts() {
-            let (head, args) = self.head_args(ExprId(r.ty));
-            if head.as_deref() != Some("TypeName") || args.len() != 1 {
-                continue;
-            }
-            let (Some(ty), targs) = self.head_args(args[0]) else {
-                continue;
-            };
-            if !targs.is_empty() {
-                continue;
-            }
-            let name = self.name(slean_term::NameId(r.name));
-            // The handler's own constants: `instImpl._@…`, or an instance whose value is its
-            // `inst._@…` (a hand-written `TypeName` instance is FR46's).
-            let derived = name.contains(".instImpl._@.")
-                || (r.kind == slean_db::format::kind::DEFN
-                    && r.value != slean_db::format::NONE
-                    && self
-                        .head_args(ExprId(r.value))
-                        .0
-                        .is_some_and(|v| v.contains(".inst._@.")));
-            if !derived {
-                continue;
-            }
-            if let Some(m) = self.module_of(&name) {
-                by_module.entry(m).or_default().push((name, ty));
-            }
-        }
-        let mut modules: Vec<_> = by_module.into_iter().collect();
-        modules.sort();
-        for (module, items) in modules {
-            let Some(decls) = ir_decls(search, &module) else {
-                continue;
-            };
-            for (name, ty) in items {
-                if decls.get(&name).is_some_and(|(p, _)| p.is_empty()) {
-                    self.type_names.push((name, ty));
-                }
-            }
-        }
-        self.type_names.sort();
-        // A constant's exported and private versions are two records.
-        self.type_names.dedup();
     }
 
     /// The instances of the derive classes, by (type, class): every constant whose name's last
@@ -812,6 +823,13 @@ impl TypeDb {
     /// over a scalar has none: its view is the scalar's Rust type.
     fn trivial_shape(&self, ind: &Inductive) -> Option<Shape> {
         let tr = self.trivial.get(&ind.name)?;
+        // A generic one-field structure (`ListItem α`): its constructor's one field over the
+        // type parameters, as a generic structure's.
+        let g = self.type_params(ind);
+        if !g.is_empty() {
+            let cv = self.ctor_view(ind, &tr.ctor, &g);
+            return (cv.fields.len() == 1).then_some(Shape::Structure(cv));
+        }
         let (fname, ty, getter) = self.trivial_field(ind)?;
         getter.as_ref()?;
         let mut cv = self.ctor_view(ind, &tr.ctor, &[]);
@@ -1300,6 +1318,10 @@ impl TypeDb {
             }
             // A `NameMap α` (a definition, untyped in the views) reads as the `Std.TreeMap`
             // it is for `Repr` (NameMap's instance is TreeMap's, `inferInstanceAs`) and JSON.
+            // `Empty` (no view) reads as lean-types' `Empty`, whose `Repr` is never called.
+            RustTy::Obj if classes == ["Repr"] && head.as_deref() == Some("Empty") => {
+                Some("crate::Empty".to_string())
+            }
             RustTy::Obj
                 if classes
                     .iter()
@@ -1446,6 +1468,13 @@ impl TypeDb {
                     head.as_deref(),
                     Some("Lean.Firefox.Milliseconds" | "Lean.Firefox.Microseconds")
                 ) && matches!(class, "ToJson" | "FromJson")));
+        // A one-field structure stored as its scalar, or a type without a view
+        // (`Lake.TargetArray`), with a wrapper of its own (`VIA`).
+        if matches!(ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Obj)
+            && head.as_deref().is_some_and(|h| via(class, h).is_some())
+        {
+            return true;
+        }
         if matches!(
             ty,
             RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
@@ -1468,6 +1497,8 @@ impl TypeDb {
             }
         }
         match ty {
+            // `Empty` (no view): its `Repr` is never called, lean-types' `Empty`'s (`cast_ty`).
+            RustTy::Obj if repr && head.as_deref() == Some("Empty") => true,
             // A `NameMap α` field's `Repr` or JSON: TreeMap's over `α`'s (`cast_ty`; NameMap's
             // JSON instances are `NameMap.toJson`/`fromJson?`, written for `TreeMap Name α`).
             RustTy::Obj if repr || matches!(class, "ToJson" | "FromJson") => head
@@ -1502,9 +1533,10 @@ impl TypeDb {
                 args,
                 trivial: true,
             } => {
-                // A hand-written base's generic type (`Std.HashMap α β`): its arguments too.
+                // A generic type's application (`ListItem (Block i b)`, a hand-written base's
+                // `Std.HashMap α β`): its arguments too.
                 (args.is_empty()
-                    || (hand_base(class, path)
+                    || ((ok.contains(path) || hand_base(class, path))
                         && args
                             .iter()
                             .enumerate()
@@ -1581,7 +1613,6 @@ impl TypeDb {
             .map(|ind| (inst_name(&ind.name), ind.name.clone()))
             .collect();
         let mut ok: FxHashSet<String> = cands.iter().map(|ind| ind.name.clone()).collect();
-        let mut skipped = Vec::new();
         loop {
             let mut exprs = FxHashMap::default();
             let mut bad = Vec::new();
@@ -1610,14 +1641,11 @@ impl TypeDb {
                     }
                 }
                 *self.inhabited.lock().expect("inhabited") = exprs;
-                skipped.sort();
-                *self.inhabited_skipped.lock().expect("inhabited") = skipped;
                 // The classes' sets hold view paths.
                 return ok.iter().filter_map(|n| self.view_path(n)).collect();
             }
-            for (n, r) in bad {
+            for (n, _) in bad {
                 ok.remove(&n);
-                skipped.push(format!("{n} ({r})"));
             }
         }
     }
@@ -1684,10 +1712,6 @@ impl TypeDb {
                 Some(Shape::Structure(cv)) => match self.flattened(ind, &cv, &[], 0) {
                     Some(fs) => fs.into_iter().map(|f| (f.ty, f.expr)).collect(),
                     None => {
-                        self.derive_skipped.lock().expect("derive_skipped").push(format!(
-                            "{} {class} (a field lean-derive cannot flatten: one depending on another field)",
-                            ind.name
-                        ));
                         continue;
                     }
                 },
@@ -1791,9 +1815,8 @@ impl TypeDb {
                     }
                 }
                 drop(repr_via);
-                let mut skipped = self.derive_skipped.lock().expect("derive_skipped");
                 for (p, tys) in &cands {
-                    if !ok.contains(p) {
+                    if !ok.contains(p) && std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
                         let t = tys
                             .iter()
                             .enumerate()
@@ -1803,10 +1826,7 @@ impl TypeDb {
                                     && !field_native(p, *i, &ok)
                             })
                             .map(|(_, (t, _))| t);
-                        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
-                            eprintln!("derive {class} {p}: field type {t:?}");
-                        }
-                        skipped.push(format!("{p} {class} (field type {t:?})"));
+                        eprintln!("derive {class} {p}: field type {t:?}");
                     }
                 }
                 return ok;
@@ -1869,9 +1889,11 @@ impl TypeDb {
                 ));
                 if classes.iter().any(|c| !raw_class(c)) {
                     for f in self.flattened(ind, &cv, &[], 0)? {
-                        // A field reaching its JSON through a wrapper (`VIA`).
+                        // A field reaching its JSON through a wrapper (`VIA`); a `Repr`
+                        // wrapper is its `reprfield`'s.
                         let w = classes
                             .iter()
+                            .filter(|c| **c != "Repr")
                             .find_map(|c| self.field_via(c, &f.ty, f.expr))
                             .map(|(w, opt)| {
                                 format!(", {} = {w}", if opt { "via_opt" } else { "via" })
@@ -1943,6 +1965,22 @@ impl TypeDb {
                                 "#[lean(reprfield = \"{}\", get = {}, inst = \"{inst}\")]\n",
                                 f.lean_name, f.ident
                             ));
+                        } else if let Some(w) =
+                            matches!(f.ty, RustTy::Bool | RustTy::Scalar(_) | RustTy::Obj)
+                                .then(|| {
+                                    exprs
+                                        .get(i)
+                                        .and_then(|(_, e)| self.head_args(*e).0)
+                                        .and_then(|h| via("Repr", &h))
+                                })
+                                .flatten()
+                        {
+                            // A one-field structure stored as its scalar, or a type without a
+                            // view: its wrapper's (`VIA`).
+                            s.push_str(&format!(
+                                "#[lean(reprfield = \"{}\", get = {}, via = {w})]\n",
+                                f.lean_name, f.ident
+                            ));
                         } else if matches!(f.ty, RustTy::Char) {
                             // A `Char` (its `u32`): `Char.quote`'s.
                             s.push_str(&format!(
@@ -1951,7 +1989,15 @@ impl TypeDb {
                             ));
                         } else {
                             // A field read as another type for its `Repr` (`cast_ty`).
-                            let cast = matches!(f.ty, RustTy::Obj)
+                            // (A scalar field has no object to read as another type.)
+                            let scalar = matches!(
+                                f.ty,
+                                RustTy::Bool
+                                    | RustTy::Scalar(_)
+                                    | RustTy::Char
+                                    | RustTy::Enum { .. }
+                            );
+                            let cast = (!scalar)
                                 .then(|| {
                                     self.cast_ty(&["Repr"], &f.ty, exprs.get(i).map(|(_, e)| *e))
                                 })
@@ -2091,66 +2137,6 @@ impl TypeDb {
             self.head_args(e).0.as_deref(),
             Some("Bool" | "Decidable" | "DecidableEq" | "DecidableRel" | "DecidablePred")
         )
-    }
-
-    /// `declare_config_elab`'s derived `EvalExpr` instances (`ensureEvalExpr`, spec 002 FR17):
-    /// (configuration type, instance, its `evalExpr`), for every instance constant named
-    /// `…instEvalExpr…` of type `Lean.Elab.ConfigEval.EvalExpr S` with an `evalExpr` definition.
-    pub fn eval_expr_instances(&self) -> Vec<(String, String, String)> {
-        self.config_eval_instances("EvalExpr", "evalExpr")
-    }
-
-    /// Whether `name` is an enumeration (an inductive type of nullary constructors only, a
-    /// scalar to compiled code).
-    pub fn is_enumeration(&self, name: &str) -> bool {
-        self.inductive(name).is_some_and(|ind| {
-            ind.num_params == 0
-                && ind.num_indices == 0
-                && ind.ctors.len() > 1
-                && ind
-                    .ctors
-                    .iter()
-                    .all(|c| self.ctor_fields(&ind, c).is_empty())
-        })
-    }
-
-    /// The derived `EvalTerm` instances (`ensureEvalTerm`, `ensure_eval_term_expr_instances`):
-    /// (configuration type, instance, its `evalTerm`).
-    pub fn eval_term_instances(&self) -> Vec<(String, String, String)> {
-        self.config_eval_instances("EvalTerm", "evalTerm")
-    }
-
-    fn config_eval_instances(&self, class: &str, method: &str) -> Vec<(String, String, String)> {
-        let t = self.db.terms();
-        let mut out = Vec::new();
-        let prefix = format!("inst{class}");
-        let class = format!("Lean.Elab.ConfigEval.{class}");
-        for c in self.db.consts() {
-            let name = self.name(slean_term::NameId(c.name));
-            if !name
-                .rsplit('.')
-                .next()
-                .is_some_and(|l| l.starts_with(prefix.as_str()))
-            {
-                continue;
-            }
-            let ExprView::App(f, a) = t.expr_view(ExprId(c.ty)) else {
-                continue;
-            };
-            let (ExprView::Const(fc, _), ExprView::Const(s, _)) = (t.expr_view(f), t.expr_view(a))
-            else {
-                continue;
-            };
-            if self.name(fc) != class {
-                continue;
-            }
-            let eval = format!("{name}.{method}");
-            if self.record(&eval).is_some() {
-                out.push((self.name(s), name, eval));
-            }
-        }
-        out.sort();
-        out
     }
 
     /// The types `#[derive(LeanConfig)]` describes (spec 002 FR20, DEC-12): every `S` some

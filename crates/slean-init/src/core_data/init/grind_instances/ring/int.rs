@@ -28,7 +28,7 @@ pub mod lean_consts {
         pap fn p_l_int_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int_sub___boxed" / 2;
         pap fn p_l_lean_grind_instcommringint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Grind_instCommRingInt___lam__0___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.instCommRingInt")] pub c_l_lean_grind_instcommringint "Lean.Grind.instCommRingInt" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.instCommRingInt", module = "Init.GrindInstances.Ring.Int")] pub c_l_lean_grind_instcommringint "Lean.Grind.instCommRingInt" = {
         let v1116_x_1 = c_l_lean_grind_instcommringint_closed_2();
         let v1109_x_1 = obj(p_l_instsmulofmul_redarg_lam_0_1(v1116_x_1.clone()));
         let v1109_x_2 = obj(p_l_instintcastint_lam_0_boxed_0());

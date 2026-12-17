@@ -595,7 +595,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         std::fs::canonicalize(&mathlib).map_err(|e| format!("{}: {e}", mathlib.display()))?;
     let reference_tc = match a.value("reference-toolchain") {
         Some(t) => PathBuf::from(t),
-        None => crate::gen_check::lean_sysroot()?,
+        None => crate::util::lean_sysroot()?,
     };
     let rounds: usize = a
         .value("rounds")

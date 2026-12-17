@@ -304,12 +304,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(None);
         }
         if !m.is_none() {
+            if self.diag_unfolds.is_some() {
+                self.count_unfold(v);
+            }
             return Ok(Some(m));
         }
         let r = self.unfold_miss(v)?;
         stat!(self.unfolds);
         self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
         Ok(r)
+    }
+
+    /// Under `diagnostics`, one more unfolding of `v`'s head constant.
+    #[cold]
+    fn count_unfold(&mut self, v: V) {
+        if let Some((c, _, _)) = self.const_head(v)
+            && let Some(counts) = &mut self.diag_unfolds
+        {
+            *counts.entry(c).or_insert(0) += 1;
+        }
     }
 
     fn unfold_miss(&mut self, v: V) -> R<Option<V>> {
@@ -320,6 +333,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some((d, _)) = self.delta_info(v) else {
             return Ok(None);
         };
+        if self.diag_unfolds.is_some() {
+            self.count_unfold(v);
+        }
         if self.debug {
             self.debug_unfolds += 1;
             *self.debug_unfold_counts.entry(c).or_insert(0) += 1;
@@ -707,7 +723,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn check_nat_size(&self, bytes: usize) -> R<()> {
+    /// `check_nat_size`: a numeral of `bytes` bytes past `LEAN_NAT_MAX_SIZE` is refused.
+    pub(super) fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
             return reject(crate::tc::NAT_TOO_BIG);
         }
@@ -788,6 +805,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(x) = self.nat_small(a)
                 && x < u64::MAX
             {
+                self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
                 return Ok(Some(self.mk_nat_small(x + 1)));
             }
             let x = self.nat_lit_ext_value(a) + 1u32;
@@ -863,6 +881,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 _ => None,
             };
             if let Some(r) = r {
+                // `add`, `sub` and `mul` check their result's size, a small one included.
+                if which <= 2 {
+                    self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
+                }
                 return Ok(Some(self.mk_nat_small(r)));
             }
         }
@@ -880,11 +902,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 r
             }
             1 => {
-                if v1 >= v2 {
-                    v1 - v2
-                } else {
-                    BigUint::zero()
-                }
+                let r = if v1 >= v2 { v1 - v2 } else { BigUint::zero() };
+                self.check_nat_size(nat_bytes(&r))?;
+                r
             }
             2 => {
                 let r = v1 * v2;

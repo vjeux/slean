@@ -172,57 +172,12 @@ pub fn measurements(text: &str) -> String {
     out
 }
 
-/// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
-/// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
-/// outputs that differ only in the generated counters' values read the same, while two IDs merged
-/// into one, or one split into two, still differ. A `_fvar.` right after a letter,
-/// digit or `_` is part of another name and stays; `_uniq.` is renumbered there too (a completion
-/// item names a free variable `f_uniq.52`: its user name glued to its unique name).
-pub fn alpha_ids(text: &str) -> String {
-    let b = text.as_bytes();
-    let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
-    let mut out = String::with_capacity(text.len());
-    let (mut i, mut last) = (0, 0);
-    while i < b.len() {
-        let boundary = i == 0 || !is_word(b[i - 1]);
-        let prefix = if b[i..].starts_with(b"?m.") {
-            Some((0, 3))
-        } else if b[i..].starts_with(b"?u.") {
-            Some((1, 3))
-        } else if b[i..].starts_with(b"_uniq.") {
-            Some((2, 6))
-        } else if boundary && b[i..].starts_with(b"_fvar.") {
-            Some((3, 6))
-        } else {
-            None
-        };
-        let Some((kind, len)) = prefix else {
-            i += 1;
-            continue;
-        };
-        let start = i + len;
-        let mut j = start;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j == start {
-            i += 1;
-            continue;
-        }
-        let next = maps[kind].len() + 1;
-        let n = *maps[kind].entry(&text[start..j]).or_insert(next);
-        out.push_str(&text[last..start]);
-        out.push_str(&n.to_string());
-        (i, last) = (j, j);
-    }
-    out.push_str(&text[last..]);
-    out
-}
+/// spec 001 FR1, DEC-9: each side's generated IDs renumbered by first appearance (slean-olean's,
+/// which `#guard_msgs` compares its docstring with too).
+pub use slean_olean::equiv::alpha_ids;
 
 /// spec 001 FR1, DEC-9: two message texts compare equal up to [`alpha_ids`].
-pub fn same_messages(a: &str, b: &str) -> bool {
-    a == b || alpha_ids(a) == alpha_ids(b)
-}
+pub use slean_olean::equiv::same_up_to_ids as same_messages;
 
 /// Equality of two outputs up to a carriage return at the end of a line, like
 /// `diff --strip-trailing-cr`, and up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9).
@@ -341,10 +296,13 @@ fn digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Whether a diagnostic body is the kernel's deterministic timeout (its heartbeat budget spent:
-/// `(kernel) deterministic timeout`, or a timeout `at 'kernel'`/`` at `kernel` ``).
+/// Whether a diagnostic body is one of the kernel's resource limits: its deterministic timeout
+/// (its heartbeat budget spent: `(kernel) deterministic timeout`, or a timeout `at
+/// 'kernel'`/`` at `kernel` ``), or its recursion depth (`(kernel) deep recursion detected`),
+/// which slean's kernel reaches at other points than Lean's (spec 001 DEC-6).
 fn kernel_timeout(body: &str) -> bool {
-    (body.starts_with("(kernel)") && body.contains("deterministic timeout"))
+    (body.starts_with("(kernel)")
+        && (body.contains("deterministic timeout") || body.contains("deep recursion")))
         || (body.contains("deterministic) timeout") && body.contains("kernel"))
 }
 
@@ -452,8 +410,8 @@ pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
         return KernelComparison::Same;
     }
     let (reference, slean) = (
-        without_kernel_wording_guards(reference),
-        without_kernel_wording_guards(slean),
+        without_kernel_counters_in(&without_kernel_wording_guards(reference)),
+        without_kernel_counters_in(&without_kernel_wording_guards(slean)),
     );
     if kernel_normalized(&reference, false) == kernel_normalized(&slean, false) {
         return KernelComparison::KernelWording;
@@ -462,6 +420,94 @@ pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
         return KernelComparison::KernelTimeout;
     }
     KernelComparison::Differs
+}
+
+/// Lean's hint after the counters `diagnostics` reports (`Lean/Util/Diagnostics.lean`).
+const DIAG_HINT: &str =
+    "use `set_option diagnostics.threshold <num>` to control threshold for reporting counters";
+
+/// Whether line `l` of a message is one of the kernel's `diagnostics` counters: `[kernel] unfolded
+/// declarations (max: …, num: …):` or one of its `[kernel] <constant> ↦ <count>` lines.
+fn kernel_counter(l: &str) -> bool {
+    text_alone(l.trim_start()).starts_with("[kernel] ")
+}
+
+/// A message's first line without the severity Lean leaves out when it prints the message as its
+/// text alone (an information's, a trace's).
+fn text_alone(l: &str) -> &str {
+    l.strip_prefix("info: ")
+        .or_else(|| l.strip_prefix("trace: "))
+        .unwrap_or(l)
+}
+
+/// What is left of a message (its lines, the first one's severity included or not) once the
+/// kernel's `diagnostics` counters are set aside (spec 040 FR45, spec 001 DEC-6: they count the
+/// evaluation-based kernel's unfoldings): `None` when nothing but them and Lean's hint is left, the
+/// message itself when it holds none.
+fn without_kernel_counters(lines: &[&str]) -> Option<Vec<String>> {
+    if !lines.iter().any(|l| kernel_counter(l)) {
+        return Some(lines.iter().map(|l| l.to_string()).collect());
+    }
+    let rest: Vec<String> = lines
+        .iter()
+        .filter(|l| !kernel_counter(l))
+        .map(|l| l.to_string())
+        .collect();
+    // Lean's frame around the counters: the trace's header and its hint.
+    let frame_only = rest.iter().all(|l| {
+        let t = l.trim();
+        let t = text_alone(t).trim();
+        t.is_empty() || t == DIAG_HINT || t == DIAG_HEADER
+    });
+    (!frame_only).then_some(rest)
+}
+
+/// The first line of the trace `diagnostics` reports its counters in.
+const DIAG_HEADER: &str = "[diag] Diagnostics";
+
+/// `text` with each diagnostic's kernel `diagnostics` counters set aside
+/// ([`without_kernel_counters`]): a diagnostic that held nothing else is left out.
+fn without_kernel_counters_in(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        // An information printed as its text alone (`lean` prints one so): the trace and its
+        // indented lines.
+        if lines[i].trim_end() == DIAG_HEADER {
+            let end = (i + 1..lines.len())
+                .find(|&j| !lines[j].starts_with(char::is_whitespace) || lines[j].trim().is_empty())
+                .unwrap_or(lines.len());
+            if let Some(rest) = without_kernel_counters(&lines[i..end]) {
+                out.extend(rest);
+            }
+            i = end;
+            continue;
+        }
+        let Some((prefix, body)) = diagnostic_header(lines[i]) else {
+            out.push(lines[i].to_string());
+            i += 1;
+            continue;
+        };
+        let mut end = (i + 1..lines.len())
+            .find(|&j| diagnostic_header(lines[j]).is_some())
+            .unwrap_or(lines.len());
+        // Blank lines after the message are not of it.
+        while end > i + 1 && lines[end - 1].trim().is_empty() {
+            end -= 1;
+        }
+        let mut msg = vec![body];
+        msg.extend_from_slice(&lines[i + 1..end]);
+        if let Some(rest) = without_kernel_counters(&msg) {
+            let mut rest = rest.into_iter();
+            if let Some(first) = rest.next() {
+                out.push(format!("{prefix}{}", first.trim_start()));
+            }
+            out.extend(rest);
+        }
+        i = end;
+    }
+    out.join("\n")
 }
 
 /// The body of `#guard_msgs`'s failure (Lean's `Elab/GuardMsgs.lean`), whose continuation lines
@@ -481,8 +527,13 @@ fn without_kernel_wording_guards(text: &str) -> String {
         if body.trim_end() != GUARD_MSGS_FAILED {
             continue;
         }
+        // The diff ends at the next diagnostic or at the next message printed as its text alone
+        // (one a later `#guard_msgs` put back): a line of neither side of the diff.
         let end = (i + 1..lines.len())
-            .find(|&j| diagnostic_header(lines[j]).is_some())
+            .find(|&j| {
+                diagnostic_header(lines[j]).is_some()
+                    || !(lines[j].is_empty() || lines[j].starts_with(['-', '+', ' ']))
+            })
             .unwrap_or(lines.len());
         let Some(generated) = kernel_wording_only(&lines[i + 1..end]) else {
             continue;
@@ -503,7 +554,7 @@ fn without_kernel_wording_guards(text: &str) -> String {
 /// Where the generated messages a failed `#guard_msgs` put back on the log start, in the output
 /// `before` it: the messages, in their order, end right before it, each printed as Lean prints it
 /// (`<position>: error: …` and `<position>: warning: …` with their continuation lines, an
-/// information's text alone), a kernel rejection's in any wording.
+/// information's or a trace's text alone), a kernel rejection's in any wording.
 fn put_back(before: &[&str], generated: &[String]) -> Option<usize> {
     let mut at = before.len();
     for m in generated.iter().rev() {
@@ -522,8 +573,8 @@ fn put_back(before: &[&str], generated: &[String]) -> Option<usize> {
             at = h;
             continue;
         }
-        if let Some(info) = ls.first().and_then(|l| l.strip_prefix("info: ")) {
-            ls[0] = info;
+        if let Some(first) = ls.first().copied() {
+            ls[0] = text_alone(first);
         }
         let start = at.checked_sub(ls.len())?;
         let printed = &before[start..at];
@@ -577,10 +628,19 @@ fn kernel_wording_only(diff: &[&str]) -> Option<Vec<String>> {
             .collect()
     };
     let (e, g) = (messages(&expected), messages(&generated));
-    let kernel = e
-        .iter()
-        .any(|m| m.lines().next().and_then(kernel_verdict).is_some());
-    if !kernel || reduced(&e) != reduced(&g) {
+    let kernel = e.iter().chain(&g).any(|m| {
+        m.lines().next().and_then(kernel_verdict).is_some() || m.lines().any(kernel_counter)
+    });
+    // The kernel's `diagnostics` counters set aside, a message of nothing else left out.
+    let counted = |ms: &[String]| -> Vec<String> {
+        ms.iter()
+            .filter_map(|m| {
+                let ls: Vec<&str> = m.lines().collect();
+                without_kernel_counters(&ls).map(|r| r.join("\n"))
+            })
+            .collect()
+    };
+    if !kernel || reduced(&counted(&e)) != reduced(&counted(&g)) {
         return None;
     }
     Some(g)
@@ -782,6 +842,19 @@ mod kernel_tests {
             kernel_comparison(timeout, "t.lean:9:2: info: no\n"),
             KernelComparison::Differs
         );
+        // spec 001 DEC-6: the kernel's recursion depth, which slean's kernel reaches at other
+        // points than Lean's, is one of its limits too; the elaborator's is not.
+        let deep = "t.lean:7:0: error: (kernel) deep recursion detected, use `set_option maxRecDepth <num>` to increase the limit\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(deep, accepted),
+            KernelComparison::KernelTimeout
+        );
+        let elab_deep =
+            "t.lean:7:0: error: maximum recursion depth has been reached\nt.lean:9:2: info: ok\n";
+        assert_eq!(
+            kernel_comparison(elab_deep, accepted),
+            KernelComparison::Differs
+        );
     }
 
     /// spec 040 FR45 (d): a `#guard_msgs` whose docstring has Lean's kernel message fails on slean's
@@ -844,6 +917,89 @@ mod kernel_tests {
             kernel_comparison(reference, &other),
             KernelComparison::Differs
         );
+    }
+
+    /// spec 040 FR45, spec 001 DEC-6: the kernel's `diagnostics` counters (`[kernel] unfolded
+    /// declarations …`, the evaluation-based kernel's unfoldings) are set aside: a message of
+    /// nothing else on one side only, other counts, or a section of them inside a message with
+    /// other counters compares as kernel wording, in the output and in a `#guard_msgs` docstring.
+    /// Positive controls: another counter's count, and another message, still differ.
+    #[test]
+    fn the_kernel_s_diagnostics_counters_are_set_aside() {
+        let hint = "use `set_option diagnostics.threshold <num>` to control threshold for reporting counters";
+        let kernel = format!(
+            "t.lean:3:0: info: [kernel] unfolded declarations (max: 86, num: 1):\n  [kernel] OfNat.ofNat \u{21a6} 86\n{hint}\n"
+        );
+        let reference = format!("{kernel}t.lean:5:0: error: boom\n");
+        let wording = |a: &str, b: &str| kernel_comparison(a, b) == KernelComparison::KernelWording;
+        assert!(wording(&reference, "t.lean:5:0: error: boom\n"));
+        assert!(wording(&reference, &reference.replace("86", "12")));
+        assert!(!wording(&reference, "t.lean:5:0: error: bang\n"));
+        let mixed = format!(
+            "t.lean:3:0: info: [reduction] unfolded declarations (max: 9, num: 1):\n  [reduction] Nat.add \u{21a6} 9\n  [kernel] unfolded declarations (max: 86, num: 1):\n    [kernel] OfNat.ofNat \u{21a6} 86\n  {hint}\n"
+        );
+        let no_kernel = format!(
+            "t.lean:3:0: info: [reduction] unfolded declarations (max: 9, num: 1):\n  [reduction] Nat.add \u{21a6} 9\n  {hint}\n"
+        );
+        assert!(wording(&mixed, &no_kernel));
+        assert!(wording(&mixed, &mixed.replace("86", "3")));
+        assert!(!wording(&mixed, &mixed.replace("\u{21a6} 9", "\u{21a6} 8")));
+        // A `#guard_msgs` whose docstring differs from the generated messages in the counters (an
+        // information put back is printed as its text alone).
+        let guard = |diff: &str| {
+            format!(
+                "t.lean:2:0: info: before\n[kernel] unfolded declarations (max: 12, num: 1):\n  [kernel] OfNat.ofNat \u{21a6} 12\n  {hint}\nt.lean:3:0: error: \u{274c}\u{fe0f} Docstring on `#guard_msgs` does not match generated message:\n\n{diff}t.lean:9:2: info: ok\n"
+            )
+        };
+        let passed = "t.lean:2:0: info: before\nt.lean:9:2: info: ok\n";
+        let counts = guard(&format!(
+            "- info: [kernel] unfolded declarations (max: 86, num: 1):\n-   [kernel] OfNat.ofNat \u{21a6} 86\n+ info: [kernel] unfolded declarations (max: 12, num: 1):\n+   [kernel] OfNat.ofNat \u{21a6} 12\n    {hint}\n"
+        ));
+        assert!(wording(passed, &counts));
+        let more = guard(&format!(
+            "- info: [kernel] unfolded declarations (max: 86, num: 1):\n-   [kernel] OfNat.ofNat \u{21a6} 86\n+ info: [kernel] unfolded declarations (max: 12, num: 1):\n+   [kernel] OfNat.ofNat \u{21a6} 12\n    {hint}\n  ---\n- info: 3\n+ info: 4\n"
+        ));
+        assert!(!wording(passed, &more));
+        // `lean`'s output, which prints an information as its text alone: a `[diag] Diagnostics`
+        // trace of the kernel's counters alone on one side, and beside the elaborator's.
+        let trace = format!(
+            "[diag] Diagnostics\n  [kernel] unfolded declarations (max: 86, num: 1):\n    [kernel] OfNat.ofNat \u{21a6} 86\n  {hint}\nt.lean:30:0: error: boom\n"
+        );
+        assert!(wording(&trace, "t.lean:30:0: error: boom\n"));
+        assert!(wording(&trace, &trace.replace("86", "112")));
+        let both = format!(
+            "[diag] Diagnostics\n  [reduction] unfolded declarations (max: 79, num: 1):\n    [reduction] Nat.rec \u{21a6} 79\n  [kernel] unfolded declarations (max: 80, num: 1):\n    [kernel] Nat.rec \u{21a6} 80\n  {hint}\n"
+        );
+        let elab_only = format!(
+            "[diag] Diagnostics\n  [reduction] unfolded declarations (max: 79, num: 1):\n    [reduction] Nat.rec \u{21a6} 79\n  {hint}\n"
+        );
+        assert!(wording(&both, &elab_only));
+        assert!(!wording(&both, &elab_only.replace("79", "78")));
+        assert!(!wording(&trace, "t.lean:30:0: error: bang\n"));
+        // A `#guard_msgs` over traces (Lean's tests/elab/ack): the generated traces put back as
+        // their text alone, the kernel's counters differing.
+        let simp = format!(
+            "[simp] Diagnostics\n  [simp] used theorems (max: 57, num: 1):\n    [simp] ack.eq_3 \u{21a6} 57\n  {hint}\n"
+        );
+        let traced = format!(
+            "t.lean:2:0: info: before\n{simp}[diag] Diagnostics\n  [kernel] unfolded declarations (max: 112, num: 1):\n    [kernel] OfNat.ofNat \u{21a6} 112\n  {hint}\nt.lean:23:0: error: \u{274c}\u{fe0f} Docstring on `#guard_msgs` does not match generated message:\n\n  trace: [simp] Diagnostics\n    [simp] used theorems (max: 57, num: 1):\n      [simp] ack.eq_3 \u{21a6} 57\n    {hint}\n  ---\n  trace: [diag] Diagnostics\n-   [kernel] unfolded declarations (max: 86, num: 1):\n-     [kernel] OfNat.ofNat \u{21a6} 86\n+   [kernel] unfolded declarations (max: 112, num: 1):\n+     [kernel] OfNat.ofNat \u{21a6} 112\n    {hint}\nt.lean:9:2: info: ok\n"
+        );
+        assert!(wording(passed, &traced));
+        // Two such `#guard_msgs` in a row: the second's traces, put back as their text alone,
+        // end the first's diff.
+        let block = traced
+            .trim_start_matches("t.lean:2:0: info: before\n")
+            .trim_end_matches("t.lean:9:2: info: ok\n")
+            .to_string();
+        let twice = format!("t.lean:2:0: info: before\n{block}{block}t.lean:9:2: info: ok\n");
+        assert!(wording(passed, &twice));
+        // The elaborator's trace put back is not the generated one (positive control).
+        let other = traced.replacen(
+            "ack.eq_3 \u{21a6} 57\n  use",
+            "ack.eq_3 \u{21a6} 58\n  use",
+            1,
+        );
+        assert!(!wording(passed, &other));
     }
 
     /// spec 040 FR45 (e): a kernel exception's message printed outside a diagnostic (leanchecker's

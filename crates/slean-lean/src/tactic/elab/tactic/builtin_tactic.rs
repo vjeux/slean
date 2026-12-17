@@ -2516,12 +2516,16 @@ pub mod exports {
     use super::*;
 
     /// `getCaseGoals.mkSuggestions names` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.mkSuggestions"
+    )]
     pub fn mk_suggestions(names: LArray<Name>) -> LArray<lean_types::lean::meta::hint::Suggestion> {
         crate::tactic::init_ports();
         let names: Vec<Name> = names.iter().cloned().collect();
         super::mk_suggestions(&names)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.forEachVar", boxed)]
     pub fn for_each_var(
         t: &mut TacticM<'_>,
         hs: &LArray<Syntax>,
@@ -2552,6 +2556,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:188",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalTacticSeqBracketed", boxed)]
     pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_tactic_seq_bracketed(t, &stx)
@@ -2571,6 +2576,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:196",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalTacticCDot", boxed)]
     pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_tactic_c_dot(t, &stx)
@@ -2590,6 +2596,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:207",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalFocus", boxed)]
     pub fn eval_focus(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_focus(t, &stx)
@@ -2609,6 +2616,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:501",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalCase", boxed)]
     pub fn eval_case(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_case(t, &stx)
@@ -2621,6 +2629,7 @@ pub mod exports {
         range = "513:26-528:31",
         selection = "513:30-513:39"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalCase'", boxed)]
     pub fn eval_case_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_case_prime(t, &stx)
@@ -2633,6 +2642,7 @@ pub mod exports {
         range = "530:28-532:31",
         selection = "530:32-530:55"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalRenameInaccessibles", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_rename_inaccessibles(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_rename_inaccessibles(t, &stx)
@@ -2645,6 +2655,7 @@ pub mod exports {
         range = "406:46-407:42",
         selection = "406:50-406:62"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSubstEqs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_subst_eqs(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_subst_eqs(t, stx)
@@ -2652,6 +2663,7 @@ pub mod exports {
 
     /// `withNarrowedArgTacticReuse argIdx act stx` at `TacticM` (the compiled specialization at
     /// `evalWithAnnotateState`, which slean-elab's `runTactic` calls; `act` a Lean closure).
+    #[lean_obj::lean_export("Lean.Elab.Term.withNarrowedArgTacticReuse._at_.Lean.Elab.Tactic.evalWithAnnotateState.spec_0", erased = [0], via = "Lean.Elab.Tactic.TacticM", boxed)]
     pub fn with_narrowed_arg_tactic_reuse_spec(
         t: &mut TacticM<'_>,
         arg_idx: lean_obj::Obj,
@@ -2681,6 +2693,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:24",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalWithAnnotateState", boxed)]
     pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_with_annotate_state(t, &stx)
@@ -2693,6 +2706,7 @@ pub mod exports {
         range = "113:23-114:23",
         selection = "113:27-113:35"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSeq1", boxed)]
     pub fn eval_seq1(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_seq1(t, stx)
@@ -2712,6 +2726,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:116",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalParen", boxed)]
     pub fn eval_paren(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_paren(t, &stx)
@@ -2731,6 +2746,7 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:184",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalTacticSeq1Indented", boxed)]
     pub fn eval_tactic_seq1_indented(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_tactic_seq1_indented(t, &stx)
@@ -2750,21 +2766,22 @@ pub mod exports {
         lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:279",
         ordinal = "1"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalTacticSeq", boxed)]
     pub fn eval_tactic_seq(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_tactic_seq(t, &stx)
     }
 
     macro_rules! tactic_exports {
-        (borrowed: $($b:ident),* ; owned: $($o:ident),* $(,)?) => {
+        (borrowed: $($(#[$b_lean:meta])* $b:ident),* ; owned: $($(#[$o_lean:meta])* $o:ident),* $(,)?) => {
             $(
-                pub fn $b(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+                $(#[$b_lean])* pub fn $b(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     crate::tactic::init_ports();
                     super::$b(t, stx)
                 }
             )*
             $(
-                pub fn $o(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+                $(#[$o_lean])* pub fn $o(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
                     crate::tactic::init_ports();
                     super::$o(t, &stx)
                 }
@@ -2773,40 +2790,44 @@ pub mod exports {
     }
 
     tactic_exports!(
-        borrowed: eval_done,
-        eval_rotate_left,
-        eval_rotate_right,
-        eval_any_goals,
-        eval_skip,
-        eval_fail_if_success,
-        eval_assumption,
-        eval_contradiction,
-        eval_refl,
-        eval_subst_vars,
-        eval_first,
-        eval_left,
-        eval_right,
-        eval_all_goals,
-        eval_trace_state,
-        eval_trace_message,
-        eval_dbg_trace,
-        eval_sleep,
-        eval_clear_value;
-        owned: eval_choice,
-        eval_intros,
-        eval_revert,
-        eval_clear,
-        eval_subst,
-        eval_fail,
-        eval_intro,
-        eval_unknown,
-        eval_intro_match,
-        elab_set_option,
-        eval_open,
-        eval_run_tac,
-        eval_replace,
+        borrowed: #[lean_obj::lean_export("Lean.Elab.Tactic.evalDone", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_done,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalRotateLeft", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)] eval_rotate_left,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalRotateRight", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)] eval_rotate_right,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalAnyGoals", boxed)] eval_any_goals,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalSkip", boxed, red_arg(void), red_arg_boxed)] eval_skip,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalFailIfSuccess", boxed)] eval_fail_if_success,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalAssumption", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_assumption,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalContradiction", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_contradiction,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalRefl", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_refl,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalSubstVars", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_subst_vars,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalFirst", boxed)] eval_first,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalLeft", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_left,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalRight", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_right,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalAllGoals", boxed)] eval_all_goals,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalTraceState", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_trace_state,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalTraceMessage", boxed)] eval_trace_message,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalDbgTrace", boxed)] eval_dbg_trace,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalSleep", boxed, red_arg(x0 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_sleep,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalClearValue", boxed)] eval_clear_value;
+        owned: #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoice", boxed)] eval_choice,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntros", boxed)] eval_intros,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalRevert", boxed)] eval_revert,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalClear", boxed)] eval_clear,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalSubst", boxed)] eval_subst,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalFail", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_fail,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntro", boxed)] eval_intro,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalUnknown", boxed)] eval_unknown,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntroMatch", boxed)] eval_intro_match,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.elabSetOption", boxed)] elab_set_option,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalOpen", boxed)] eval_open,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalRunTac", boxed)] eval_run_tac,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalReplace", boxed)] eval_replace,
     );
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.findTag?",
+        boxed
+    )]
     pub fn find_tag_q(
         t: &mut TacticM<'_>,
         mvar_ids: List<MVarId>,
@@ -2816,6 +2837,10 @@ pub mod exports {
         super::find_tag_q(t, &mvar_ids, tag).map(lean_types::Option::from_option)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals",
+        boxed
+    )]
     pub fn get_case_goals(
         t: &mut TacticM<'_>,
         tag: lean_types::init::prelude::TSyntax,
@@ -2825,6 +2850,10 @@ pub mod exports {
         Ok(lean_types::Prod::new(g, gs))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.notFound",
+        boxed
+    )]
     pub fn case_not_found(
         t: &mut TacticM<'_>,
         available: List<MVarId>,
@@ -2835,16 +2864,23 @@ pub mod exports {
         super::case_not_found(t, &available, &tag, &Syntax::from_obj(tag_stx.into_obj()))
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.getUserName", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn case_get_user_name(t: &mut TacticM<'_>, mv: MVarId) -> TacticResult<Name> {
         crate::tactic::init_ports();
         super::case_get_user_name(t, &mv)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.showTagName"
+    )]
     pub fn show_tag_name(tag: Name) -> lean_types::lean::message::MessageData {
         crate::tactic::init_ports();
         super::show_tag_name(&tag)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.commaList"
+    )]
     pub fn comma_list(
         items: List<lean_types::lean::message::MessageData>,
     ) -> lean_types::lean::message::MessageData {
@@ -2852,21 +2888,34 @@ pub mod exports {
         super::comma_list(items.iter().cloned().collect())
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSepTactics", boxed)]
     pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_sep_tactics(t, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalSepTactics.goEven",
+        boxed
+    )]
     pub fn sep_go_even(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::sep_go_even(t, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalSepTactics.goOdd",
+        boxed
+    )]
     pub fn sep_go_odd(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::sep_go_odd(t, &stx)
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalIntro.evalArg",
+        boxed
+    )]
     pub fn intro_eval_arg(
         t: &mut TacticM<'_>,
         a: lean_types::init::prelude::TSyntax,
@@ -2875,6 +2924,10 @@ pub mod exports {
         super::intro_eval_arg(t, &Syntax::from_obj(a.into_obj()))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalIntro.introStep",
+        boxed
+    )]
     pub fn intro_step(
         t: &mut TacticM<'_>,
         nref: Syntax,
@@ -2885,11 +2938,19 @@ pub mod exports {
         super::intro_step(t, &nref, &n, type_stx.get().cloned())
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getOptRotation",
+        boxed
+    )]
     pub fn get_opt_rotation(stx: &Syntax) -> lean_obj::Nat {
         crate::tactic::init_ports();
         lean_obj::Nat::small(super::get_opt_rotation(stx))
     }
 
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalFirst.loop",
+        boxed
+    )]
     pub fn first_loop(
         t: &mut TacticM<'_>,
         tacs: &lean_obj::LArray<Syntax>,
@@ -2900,6 +2961,7 @@ pub mod exports {
         super::first_loop(t, &tacs, i.to_small().unwrap_or(usize::MAX))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoiceAux", boxed)]
     pub fn eval_choice_aux(
         t: &mut TacticM<'_>,
         choice_stx: Syntax,

@@ -341,6 +341,7 @@ pub mod exports {
     use super::*;
 
     /// `getContext` (private).
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Conv.Pattern.0.Lean.Elab.Tactic.Conv.getContext", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn get_context(
         m: &mut MetaM<'_>,
     ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -355,11 +356,13 @@ pub mod exports {
         range = "105:50-142:31",
         selection = "105:54-105:65"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalPattern", boxed)]
     pub fn eval_pattern(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_pattern(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.matchPattern?", boxed)]
     pub fn match_pattern_q(
         m: &mut MetaM<'_>,
         pattern: AbstractMVarsResult,

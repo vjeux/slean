@@ -1,3 +1,14 @@
 [alias]
 # The `xtask` profile (Cargo.toml): optimized, no LTO, so editing xtask never pays a thin-LTO link.
 xtask = "run --profile xtask --package xtask --"
+
+# spec 004 FR35: rustc's parallel front end (`-Zthreads`), 8 threads per rustc, for every build in
+# the repository: slean-lean's type check and borrow check (135 s of its 200 s check, one thread
+# before) run on 8 threads. The option is unstable on stable rustc, so RUSTC_BOOTSTRAP, and
+# `-Zallow-features=` keeps the language stable (no crate may turn on an unstable feature). A build
+# that sets RUSTFLAGS replaces these flags: xtask's start from them (`util::base_rustflags`).
+[build]
+rustflags = ["-Zthreads=8", "-Zallow-features="]
+
+[env]
+RUSTC_BOOTSTRAP = "1"

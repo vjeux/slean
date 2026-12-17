@@ -5,7 +5,10 @@
 //! the `slean_exports` link section (Mach-O `__DATA,slean_exports`; PE/COFF pointers in
 //! `.slexp$a`..`.slexp$z`, as spec 035 FR11's builtins). `lean_obj::slot` indexes both on an
 //! import's first lookup. The C entries themselves are kept by the module tables that list their
-//! symbols (`keep [..]`).
+//! symbols (`keep [..]`). A constant's `#[lean_export]` defines its C global next to it and
+//! registers it here ([`GlobalPort`], spec 016 FR22): its module's initializer stores the value
+//! ([`store_module_constants`]), and a Rust reader that comes first computes it
+//! ([`crate::ffi::Global::get`]).
 
 #[cfg(windows)]
 use std::sync::OnceLock;
@@ -17,7 +20,35 @@ pub struct ExportEntry {
     pub symbol: &'static str,
     /// The port's slot function, of its symbol's slot signature (spec 016 FR26).
     pub slot: &'static (dyn std::any::Any + Send + Sync),
+    /// A constant's C global (spec 016 FR22): `None` for a function.
+    pub global: Option<&'static GlobalPort>,
 }
+
+/// spec 016 FR22, FR67: a constant's C global, which its `#[lean_export]` function defines next
+/// to it (`#[unsafe(no_mangle)] static mut <symbol>`) and stores its value into, once and
+/// persistent: from its module's initializer ([`store_module_constants`]), or from the first Rust
+/// reader that comes before it ([`crate::ffi::Global::get`]).
+#[derive(Clone, Copy, Debug)]
+pub struct GlobalPort {
+    /// The global's C symbol.
+    pub symbol: &'static str,
+    /// The Lean module whose initializer stores it (the attribute's `module = "M"`).
+    pub module: &'static str,
+    /// The global's address.
+    pub slot: GlobalSlot,
+    /// Stores the value into the global (computed once; later calls store the same object).
+    pub force: fn(),
+}
+
+/// The address of a constant's C global, as static data.
+#[derive(Clone, Copy, Debug)]
+#[repr(transparent)]
+pub struct GlobalSlot(pub *const ());
+
+// SAFETY: the address of a `'static` global, only compared and read through its forcer.
+unsafe impl Sync for GlobalSlot {}
+// SAFETY: as `Sync`: an address, never dereferenced here.
+unsafe impl Send for GlobalSlot {}
 
 /// Pointer wrapper placed in COFF `.slexp$m` on Windows (spec 035 FR11): every slot in `.slexp$a`
 /// .. `.slexp$z` is a single pointer, so COFF inter-object section padding (zero bytes, read as
@@ -59,6 +90,7 @@ lean_export_entry!(
     SENTINEL = ExportEntry {
         symbol: "",
         slot: &(),
+        global: None,
     }
 );
 
@@ -110,6 +142,52 @@ pub fn entries() -> &'static [ExportEntry] {
             )
         })
     }
+}
+
+/// A map hashed as the slot index hashes (FxHash: a few instructions a key, where SipHash's
+/// rounds cost a startup tens of millions of instructions over the binary's constants).
+type FxMap<K, V> =
+    std::collections::HashMap<K, V, std::hash::BuildHasherDefault<crate::slot::FxHasher>>;
+
+/// The binary's constants (spec 016 FR22) by Lean module, indexed once from the section.
+fn constants_by_module() -> &'static FxMap<&'static str, Vec<&'static GlobalPort>> {
+    static BY_MODULE: std::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
+        std::sync::OnceLock::new();
+    BY_MODULE.get_or_init(|| {
+        let globals: Vec<&'static GlobalPort> = entries().iter().filter_map(|e| e.global).collect();
+        let mut m: FxMap<&'static str, Vec<&'static GlobalPort>> =
+            FxMap::with_capacity_and_hasher(globals.len() / 4, Default::default());
+        for g in globals {
+            m.entry(g.module).or_default().push(g);
+        }
+        m
+    })
+}
+
+/// spec 016 FR22: stores the value of every constant of `module` into its C global, but those of
+/// `scheduled` (sorted: the module initializer's first step; its schedule stores those at their
+/// place, calling their forcers, as they may read globals its init entries set).
+pub fn store_module_constants(module: &str, scheduled: &[&str]) {
+    for g in constants_by_module().get(module).into_iter().flatten() {
+        if scheduled.binary_search(&g.symbol).is_err() {
+            (g.force)();
+        }
+    }
+}
+
+/// The forcer of the constant whose C global is at `addr`, if a `#[lean_export]` defines it.
+pub(crate) fn forcer_at(addr: usize) -> Option<fn()> {
+    static BY_ADDR: std::sync::OnceLock<FxMap<usize, fn()>> = std::sync::OnceLock::new();
+    BY_ADDR
+        .get_or_init(|| {
+            let globals = entries().iter().filter_map(|e| e.global);
+            let mut m =
+                FxMap::with_capacity_and_hasher(globals.clone().count(), Default::default());
+            m.extend(globals.map(|g| (g.slot.0 as usize, g.force)));
+            m
+        })
+        .get(&addr)
+        .copied()
 }
 
 #[cfg(test)]

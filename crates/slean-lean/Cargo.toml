@@ -6,16 +6,22 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+# spec 004 FR34: no unit-test, benchmark or doctest target: `cargo check --all-targets` (pre-push, the
+# lander) type-checks this crate once, not a second time with `cfg(test)` (as a test or a benchmark)
+# for its unit tests, which are integration tests in tests/unit.
+[lib]
+test = false
+doctest = false
+bench = false
+
 [dependencies]
 blake3 = { workspace = true }
-lean-calls = { path = "../lean-calls" }
 lean-containers = { path = "../lean-containers" }
 lean-glue = { path = "../lean-glue" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
 rustc-hash = { workspace = true }
 serde_json = { workspace = true }
-slean-cadical = { path = "../slean-cadical" }
 slean-config = { path = "../slean-config" }
 slean-db = { path = "../slean-db" }
 slean-hash = { path = "../slean-hash" }
@@ -26,6 +32,8 @@ slean-leanobj = { path = "../slean-leanobj" }
 # Step 3: the native Meta engines (isDefEq, SynthInstance) on the kernel's arena.
 slean-meta-arena = { path = "../slean-meta-arena" }
 slean-olean = { path = "../slean-olean" }
+# CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.
+slean-olean-abi = { path = "../slean-olean-abi" }
 slean-omega = { path = "../slean-omega" }
 slean-record = { path = "../slean-record", features = ["keyed"] }
 slean-rt = { path = "../slean-rt" }
@@ -33,7 +41,6 @@ slean-rt-std = { path = "../slean-rt-std" }
 slean-sat = { path = "../slean-sat" }
 slean-sat-lean = { path = "../slean-sat-lean" }
 slean-term = { path = "../slean-term" }
-slean-version = { path = "../slean-version" }
 smallvec = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
@@ -43,3 +50,15 @@ nix = { workspace = true, features = ["signal"] }
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }
 slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+# The C entries the crate's ports import and the binary links from the crates above this one
+# (`lean_instantiate_expr_mvars`, `lean_eval_const`, `slean_import_image_*`, ...): the frontend
+# brings them all (its `cpp` ports, slean-ir's capi, slean-image).
+slean-frontend = { path = "../slean-frontend" }
+# The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from
+# slean-driver's slean-cadical (spec 004 FR37: not a dependency of this crate's library).
+slean-cadical = { path = "../slean-cadical" }
+
+[features]
+# tests/unit (spec 004 FR34) links the runtime as slean's binary does (`lean_profileit` and the
+# executable's other entries): `cargo test -p slean-lean --features test-runtime`.
+test-runtime = ["slean-rt/lean-lib"]

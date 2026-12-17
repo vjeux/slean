@@ -2,13 +2,12 @@
 //! (spec 024 FR4): a module's formatters and parenthesizers, read from its .olean like its parsers
 //! (`grammar_gen.rs`), written as safe Rust. A definition's value applies combinators to literals
 //! and to other formatters; the Rust function runs it in the monad: the head combinator is called
-//! through lean-calls (or the module's own generated function) with the handle, and a formatter
+//! through its port (or the module's own generated function) with the handle, and a formatter
 //! argument becomes a closure over its own generated code (`fclo`/`pclo`). Definitions whose
-//! callees don't all resolve, or whose values are code (lambdas, `do` blocks), stay compiled.
+//! callees don't all resolve, or whose values are code (lambdas, `do` blocks), are left out.
 
 use crate::grammar_gen::{
-    Callee, GrammarKind, Index, Term, emit, lean_calls_paths, read_module, rust_fn_name, translate,
-    with_direct_calls,
+    Callee, GrammarKind, Index, Term, callees, emit, read_module, rust_fn_name, translate,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -111,6 +110,11 @@ impl PpStatics {
         format!("PP_C{n}.get().clone()")
     }
 }
+/// Whether a callee's parameter type `ty` is the untyped object (`Obj`, `&lean_obj::Obj`).
+fn is_obj(ty: &str) -> bool {
+    ty.trim_start_matches('&').rsplit("::").next() == Some("Obj")
+}
+
 impl Ctx<'_> {
     fn monad(&self) -> &'static str {
         kind_names(self.kind).0
@@ -273,10 +277,9 @@ impl Ctx<'_> {
         } else if let Some(e) = self.special_value(t, ty.as_deref()) {
             e
         } else if let (Term::Param(i), Some(ty)) = (t, ty.as_deref()) {
-            // an object parameter where the callee takes its typed view
-            let base = ty.trim_start_matches('&');
-            if self.ptypes[*i] == PType::Opaque && base != "lean_obj::Obj" {
-                format!("<{base} as Value>::from_obj({}.clone())", self.params[*i])
+            // an object parameter where the callee takes its typed view (the parameter's type)
+            if self.ptypes[*i] == PType::Opaque && !is_obj(ty) {
+                format!("::lean_obj::retype({}.clone())", self.params[*i])
             } else {
                 format!("{}.clone()", self.params[*i])
             }
@@ -319,7 +322,7 @@ impl Ctx<'_> {
     }
 
     fn special_value(&mut self, t: &Term, ty: Option<&str>) -> Option<String> {
-        let wants_obj = ty.is_some_and(|ty| ty.trim_start_matches('&') == "lean_obj::Obj");
+        let wants_obj = ty.is_some_and(is_obj);
         let obj = |e: String| {
             if wants_obj {
                 format!("{e}.into_obj()")
@@ -344,8 +347,9 @@ impl Ctx<'_> {
             {
                 let x = self.value(&args[0], false, None);
                 let y = self.value(&args[1], false, None);
+                // `Name.append`: slean-init's port, called directly (spec 016 FR55).
                 return Some(obj(format!(
-                    "lean_calls::init::prelude::name_append({x}, {y})"
+                    "slean_init::core_data::init::prelude::name_append({x}, {y})"
                 )));
             }
             ("HAppend.hAppend", 2) if self.is_str_term(&args[0]) || self.is_str_term(&args[1]) => {
@@ -396,15 +400,11 @@ impl Ctx<'_> {
         let rest = c.borrowed.len() - args.len();
         let call_args: Vec<String> = (0..c.borrowed.len())
             .map(|i| {
-                let ty = c.types.get(i).cloned().unwrap_or_default();
-                let base = ty.trim_start_matches('&').to_string();
+                // each read back as the callee's parameter type
                 let v = if i < args.len() {
-                    format!("<{base} as Value>::from_obj(caps[{i}].clone())")
+                    format!("::lean_obj::retype(caps[{i}].clone())")
                 } else {
-                    format!(
-                        "<{base} as Value>::from_obj(xs[{}].clone())",
-                        i - args.len()
-                    )
+                    format!("::lean_obj::retype(xs[{}].clone())", i - args.len())
                 };
                 if c.borrowed.get(i).copied().unwrap_or(false) {
                     format!("&{v}")
@@ -522,11 +522,7 @@ pub fn emit_pp_module(
             Err(_) => BTreeMap::new(),
         };
     let index = Index::load(lib, module)?;
-    let calls = with_direct_calls(
-        lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?,
-        &crate::util::repo_root(),
-        out_crate,
-    );
+    let calls = callees(&crate::util::repo_root(), out_crate)?;
     // spec 002 FR19: a formatter or parenthesizer Lean registers as builtin (its `_regBuiltin`
     // init entry) carries its registry attribute, keyed by its parser's full name.
     let unquote = |s: &str| s.replace(['«', '»'], "");
@@ -641,7 +637,7 @@ pub fn emit_pp_module(
     }
     let file = module.replace('.', "/");
     let mut out = format!(
-        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright Microsoft Corporation, Apache\n//! 2.0): its formatters and parenthesizers, generated by `cargo xtask grammar-gen --emit-pp\n//! {module}` from their definitions in {file}.olean (spec 024 FR4): each runs its combinators\n//! through lean-calls, a formatter argument a closure over its own code. Generated; do not edit.\n\n#![forbid(unsafe_code)]\n#![allow(unused_imports, unused_variables, dead_code, non_snake_case, clippy::redundant_closure)]\n\nuse lean_obj::closure::Closure;\nuse lean_obj::{{LString, Nat, Obj, Value}};\nuse lean_types::init::prelude::Name;\nuse lean_types::lean::exception::Exception;\nuse lean_types::monad::{{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM}};\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n\n/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery),\n/// thread-local: built and run within one formatting call, never shared across threads.\nfn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {{\n    Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {{\n        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)\n    }})\n    .into_obj()\n}}\n\n/// Runs the formatter `p`.\nfn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {{\n    if let Some(d) = slean_lean::pp::direct::formatter(p) {{\n        return d(m);\n    }}\n    Closure::from_obj(p.clone())\n        .call(m, Vec::new())\n        .map(drop)\n        .map_err(Exception::from_obj)\n}}\n\n/// A parenthesizer: a closure running `f` (boxed), thread-local as a formatter.\nfn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj {{\n    Closure::from_monadic_fn_local::<ParenthesizerFamily>(0, move |m, _| {{\n        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)\n    }})\n    .into_obj()\n}}\n\n/// Runs the parenthesizer `p`.\nfn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {{\n    if let Some(d) = slean_lean::pp::direct::parenthesizer(p) {{\n        return d(m);\n    }}\n    Closure::from_obj(p.clone())\n        .call(m, Vec::new())\n        .map(drop)\n        .map_err(Exception::from_obj)\n}}\n"
+        "//! Port of Lean v4.36.0's `src/{file}.lean` (Copyright Microsoft Corporation, Apache\n//! 2.0): its formatters and parenthesizers, generated by `cargo xtask grammar-gen --emit-pp\n//! {module}` from their definitions in {file}.olean (spec 024 FR4): each calls its combinators'\n//! ports, a formatter argument a closure over its own code. Hand-maintained: rerunning the command rewrites it.\n\n#![forbid(unsafe_code)]\n#![allow(unused_imports, unused_variables, dead_code, non_snake_case, clippy::redundant_closure)]\n\nuse lean_obj::closure::Closure;\nuse lean_obj::{{LString, Nat, Obj, Value}};\nuse lean_types::init::prelude::Name;\nuse lean_types::lean::exception::Exception;\nuse lean_types::monad::{{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM}};\nuse lean_types::prelude::*;\n\nuse slean_lean::core::rt::names::name;\n\n/// A formatter: a closure running `f` (boxed: one instantiation of the closure machinery),\n/// thread-local: built and run within one formatting call, never shared across threads.\nfn fclo(f: Box<dyn Fn(&mut FormatterM<'_>) -> Result<(), Exception>>) -> Obj {{\n    Closure::from_monadic_fn_local::<FormatterFamily>(0, move |m, _| {{\n        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)\n    }})\n    .into_obj()\n}}\n\n/// Runs the formatter `p`.\nfn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {{\n    if let Some(d) = slean_lean::pp::direct::formatter(p) {{\n        return d(m);\n    }}\n    Closure::from_obj(p.clone())\n        .call(m, Vec::new())\n        .map(drop)\n        .map_err(Exception::from_obj)\n}}\n\n/// A parenthesizer: a closure running `f` (boxed), thread-local as a formatter.\nfn pclo(f: Box<dyn Fn(&mut ParenthesizerM<'_>) -> Result<(), Exception>>) -> Obj {{\n    Closure::from_monadic_fn_local::<ParenthesizerFamily>(0, move |m, _| {{\n        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)\n    }})\n    .into_obj()\n}}\n\n/// Runs the parenthesizer `p`.\nfn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {{\n    if let Some(d) = slean_lean::pp::direct::parenthesizer(p) {{\n        return d(m);\n    }}\n    Closure::from_obj(p.clone())\n        .call(m, Vec::new())\n        .map(drop)\n        .map_err(Exception::from_obj)\n}}\n"
     );
     let mut left_out = Vec::new();
     let prelude_len = {
@@ -855,7 +851,7 @@ pub fn with_direct_module(text: String, out_crate: &str) -> String {
             .join(out_crate)
             .join("Cargo.toml"),
     )
-    .map(|t| crate::direct_calls::workspace_deps(&t))
+    .map(|t| crate::util::workspace_deps(&t))
     .unwrap_or_default();
     direct_module_in(text, out_crate, deps.contains_key("slean-lean"))
 }
@@ -1181,7 +1177,7 @@ mod tests {
         calls.insert(
             "Lean.PrettyPrinter.Formatter.andthen.formatter".to_string(),
             monadic(
-                "lean_calls::lean::pretty_printer::formatter::andthen_formatter",
+                "crate::pp::formatter::andthen_formatter",
                 "FormatterM",
                 &[true, false, false],
             ),
@@ -1189,7 +1185,7 @@ mod tests {
         calls.insert(
             "Lean.PrettyPrinter.Formatter.withFn.formatter".to_string(),
             monadic(
-                "lean_calls::lean::pretty_printer::formatter::with_fn_formatter",
+                "crate::pp::formatter::with_fn_formatter",
                 "FormatterM",
                 &[true, false, false],
             ),
@@ -1232,11 +1228,11 @@ mod tests {
         assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(
             out,
-            "{ lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, Obj::boxed(0), \
+            "{ crate::pp::formatter::with_fn_formatter(m, Obj::boxed(0), \
              fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m)))).map(drop)?; \
              term_argument_formatter(m) }"
         );
-        // a lambda anywhere else leaves the definition compiled
+        // a lambda anywhere else leaves the definition out
         let bad = Term::Call(
             "Lean.PrettyPrinter.Formatter.andthen.formatter".into(),
             vec![Term::Unsupported("a lambda".into()), Term::Ref("x".into())],

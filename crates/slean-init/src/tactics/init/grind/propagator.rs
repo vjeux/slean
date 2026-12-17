@@ -14,7 +14,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_PARSER_TACTIC_SIMPPOST: lean_obj::Obj = "l_Lean_Parser_Tactic_simpPost";
         pub static G_L_LEAN_PARSER_TACTIC_SIMPPRE: lean_obj::Obj = "l_Lean_Parser_Tactic_simpPre";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command_Builtin_grind_propagator____:=_")] pub c_l_lean_parser_command_builtin_grind_propagator_x3a_x3d "Lean.Parser.«command_Builtin_grind_propagator____:=_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command_Builtin_grind_propagator____:=_", module = "Init.Grind.Propagator")] pub c_l_lean_parser_command_builtin_grind_propagator_x3a_x3d "Lean.Parser.«command_Builtin_grind_propagator____:=_»" = {
         let v1720_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_35();
         let v1719_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_31();
         let v1718_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_21();
@@ -42,7 +42,7 @@ pub mod lean_consts {
         let v1712_x_3 = f_l_lean_name_mkstr3(v1711_x_3.clone(), v1711_x_2.clone(), v1711_x_1.clone());
         ctor(3, [v1712_x_3.clone(), v1712_x_2.clone(), v1712_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command_Grind_propagator___(_):=_")] pub c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d "Lean.Parser.«command_Grind_propagator___(_):=_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.command_Grind_propagator___(_):=_", module = "Init.Grind.Propagator")] pub c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d "Lean.Parser.«command_Grind_propagator___(_):=_»" = {
         let v1801_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_35();
         let v1798_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_31();
         let v1794_x_1 = s(")");
@@ -114,7 +114,7 @@ pub mod lean_consts {
         let x_1 = s("andthen");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.grindPropagatorBuiltinAttr")] pub c_l_lean_parser_grindpropagatorbuiltinattr "Lean.Parser.grindPropagatorBuiltinAttr" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.grindPropagatorBuiltinAttr", module = "Init.Grind.Propagator")] pub c_l_lean_parser_grindpropagatorbuiltinattr "Lean.Parser.grindPropagatorBuiltinAttr" = {
         let v1912_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_21();
         let v1911_x_1 = c_l_lean_parser_command_grind_propagator_x28_x29_x3a_x3d_00_closed_17();
         let v1910_x_1 = 0u8;

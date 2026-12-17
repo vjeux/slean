@@ -11,6 +11,10 @@ use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
 /// `Array.finIdxOf? keys k` of discrimination tree keys (`PersistentHashMap.alterAux`'s collision
 /// node lookup in `DiscrTree.insertKeyValue`, at `addSimpTheorem`): the index of the first key
 /// equal to `k` (the derived `BEq Key`), if any.
+#[lean_obj::lean_export(
+    "Array.finIdxOf?._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_5",
+    boxed
+)]
 pub fn discr_tree_keys_fin_idx_of(keys: &Obj, k: &Obj) -> Obj {
     use lean_containers::Key as _;
     let k = Key::cast_ref(k);
@@ -26,6 +30,10 @@ pub fn discr_tree_keys_fin_idx_of(keys: &Obj, k: &Obj) -> Obj {
 /// `PersistentHashMap.insertAux n h depth k v` of a discrimination tree's root (keys hashed by
 /// `Key.hash`, compared by the derived `BEq Key`; `alterAux`'s insertion in
 /// `DiscrTree.insertKeyValue`, at `addSimpTheorem`).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.alterAux._at_.Lean.Meta.DiscrTree.insertKeyValue._at_.Lean.Meta.SimpTheorems.addSimpTheorem.spec_0.spec_1.spec_6._redArg",
+    boxed
+)]
 pub fn discr_tree_root_insert_aux(n: Obj, h: usize, depth: usize, k: Obj, v: Obj) -> Obj {
     lean_containers::phash_map::raw::insert_aux(
         &lean_containers::key::Static::<Key>::OPS,
@@ -51,6 +59,10 @@ impl KeyOps for OriginOps {
 
 /// `PersistentHashMap.contains m k` of a `PHashSet Origin` (`eraseIfExists`'s
 /// `d.lemmaNames.contains thmId`; a set is its map).
+#[lean_obj::lean_export(
+    "Lean.PersistentHashMap.contains._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.eraseIfExists.spec_0._redArg",
+    boxed
+)]
 pub fn origin_set_contains(m: &Obj, k: &Obj) -> u8 {
     let ops = OriginOps;
     let h = ops.hash(k);

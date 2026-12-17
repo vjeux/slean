@@ -2,8 +2,8 @@
 //! Apache 2.0): `∀ x₁ … xₙ, a ∧ b` split into `(∀ x₁ … xₙ, a) ∧ (∀ x₁ … xₙ, b)` when some binder
 //! is dependent.
 //!
-//! Safe code over lean-types handles and slean-meta's `MetaOps`, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and slean-meta's `MetaOps`;
+//! entries from export!.
 
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;
@@ -214,6 +214,7 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
 
 /// `forallImpAnd? e`: `(∀ xs, a, ∀ xs, b, h : e = (… ∧ …))` when `e` ends in a conjunction under
 /// a dependent binder.
+#[lean_obj::lean_export("Lean.Meta.Grind.forallImpAnd?", boxed)]
 pub fn forall_imp_and_q(m: &mut MetaM<'_>, e: Expr) -> Res<LOption<Prod<Expr, Prod<Expr, Expr>>>> {
     if !is_candidate(&e) {
         return Ok(LOption::none());

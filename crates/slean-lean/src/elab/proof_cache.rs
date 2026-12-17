@@ -75,8 +75,8 @@ thread_local! {
 /// The proof-term cache's part of this thread's elaboration session
 /// ([`crate::session::ElabSession`]).
 #[derive(Default)]
-pub(crate) struct Session {
-    pub(crate) hits: std::cell::Cell<u64>,
+pub struct Session {
+    pub hits: std::cell::Cell<u64>,
     pre_split: std::cell::Cell<(u128, u128)>,
 }
 
@@ -2465,7 +2465,7 @@ impl Probe {
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
         let tk = core.ctx().to_cold().cancel_tk_q().clone();
-        let add_decl = lean_calls::lean::environment::environment_add_decl_core_; // lean-calls: the kernel's entry (`lean_add_decl`), slean-kernel's
+        let add_decl = lean_types::externs::lean::environment::environment_add_decl_core_; // the kernel's entry (`lean_add_decl`), slean-kernel's
         let t1 = Instant::now();
         let r = add_decl(kenv, max_hb, max_rec, &decl, &tk);
         let t_kernel = t1.elapsed().as_micros();
@@ -3002,7 +3002,7 @@ impl Scratch<'_> {
 
     fn add(&mut self, d: &Declaration) -> Result<(), String> {
         use lean_types::init::prelude::ExceptView;
-        let add = lean_calls::lean::environment::environment_add_decl_without_checking_; // lean-calls: the kernel's entry (`lean_add_decl_without_checking`)
+        let add = lean_types::externs::lean::environment::environment_add_decl_without_checking_; // the kernel's entry (`lean_add_decl_without_checking`)
         let r = add(self.kenv.clone(), d);
         match r.view() {
             ExceptView::Ok { a0 } => {
@@ -4105,7 +4105,7 @@ fn mod_uses_in(
     view: ModUseView,
 ) -> List<Obj> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES // lean-calls: the extension object
+    let ext = crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES // the extension object
         .get()
         .clone();
     let mode = match view {
@@ -4170,7 +4170,7 @@ fn new_mod_uses(
 
 fn mod_uses_ext() -> lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> {
     lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
-        lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES // lean-calls: the extension object
+        crate::lean_globals::lean::extra_mod_uses::EXTRA_MOD_USES // the extension object
             .get()
             .clone(),
     )

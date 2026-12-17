@@ -1,7 +1,6 @@
 //! Port of Lean v4.36.0's `src/Lean/Elab/ErrorUtils.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): English ordinals (`Nat.toOrdinal`), Oxford-comma lists (`List.toOxford`) and
-//! plurals (`Nat.plural`) for error messages. Safe Rust over lean-types (SAFETY.md tier 3); calls
-//! into compiled Lean go through lean-calls. The instances (`HasOxfordStrings`,
+//! plurals (`Nat.plural`) for error messages. Safe Rust over lean-types (SAFETY.md tier 3). The instances (`HasOxfordStrings`,
 //! `HasPluralDefaults`) are the module's constants, built by its initializer from Lean's code.
 
 use lean_obj::closure::Closure;
@@ -13,6 +12,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 
 /// `Nat.toOrdinal : Nat -> String`
+#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.Nat.toOrdinal")]
 pub fn to_ordinal(n: Nat) -> LString {
     let n = &n;
     const NAMES: [&str; 11] = [
@@ -80,6 +80,10 @@ pub fn plural_message_data(x: MessageData) -> MessageData {
 }
 
 /// `instance : HasOxfordStrings String`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
     use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
     HasOxfordStrings::mk(
@@ -91,6 +95,10 @@ pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
 }
 
 /// `instance : HasOxfordStrings MessageData`: each string as `MessageData.ofFormat (.text s)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsMessageData",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
     use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
     let m = |s: &str| {
@@ -102,6 +110,10 @@ pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
 }
 
 /// `instance : HasPluralDefaults String`: `singular := ""`, `plural := (· ++ "s")`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsString",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_plural_defaults_string() -> HasPluralDefaults<LString> {
     use lean_types::lean::elab::error_utils::HasPluralDefaultsApi;
     let plural = Closure::from_fn(1, |mut args| {
@@ -111,6 +123,10 @@ pub fn inst_has_plural_defaults_string() -> HasPluralDefaults<LString> {
 }
 
 /// `instance : HasPluralDefaults MessageData`: `singular := .nil`, `plural := m!"{·}s"`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ErrorUtils.0.Lean.instHasPluralDefaultsMessageData",
+    module = "Lean.Elab.ErrorUtils"
+)]
 pub fn inst_has_plural_defaults_message_data() -> HasPluralDefaults<MessageData> {
     use lean_types::lean::elab::error_utils::HasPluralDefaultsApi;
     let plural = Closure::from_fn(1, |mut args| {
@@ -123,11 +139,13 @@ pub fn inst_has_plural_defaults_message_data() -> HasPluralDefaults<MessageData>
 }
 
 /// `List.toOxford`'s entry: `Append α` is a structure of its one function.
+#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.List.toOxford", erased = [0], red_arg(x1, x2, x3))]
 pub fn to_oxford_entry(append: Append<Obj>, strs: HasOxfordStrings<Obj>, xs: List<Obj>) -> Obj {
     to_oxford(Closure::cast_ref(append.view()), &strs, &xs)
 }
 
 /// `Nat.plural`'s entry (the instance is only for the defaults, which the caller applied).
+#[lean_obj::lean_export("_private.Lean.Elab.ErrorUtils.0.Nat.plural", erased = [0], boxed, red_arg(x2 borrowed, x3 borrowed, x4 borrowed), red_arg_boxed)]
 pub fn plural_entry(
     _inst: &HasPluralDefaults<Obj>,
     count: &Nat,

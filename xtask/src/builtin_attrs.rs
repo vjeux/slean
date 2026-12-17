@@ -1,7 +1,7 @@
 //! The registration attributes of spec 002 FR19 for the generated constants: a declaration's
 //! keyed attribute, parser, doc string and declaration ranges, read from its `_regBuiltin` init
 //! entries' IR in the original (`fr19_module`) and written as the attribute block the constant's
-//! function carries (`fr19_attribute`), for `abi-gen --exports --constants` and `grammar-gen`.
+//! function carries (`fr19_attribute`), for `grammar-gen`.
 
 use slean_ir::name::{Comp, Name};
 use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, LitVal, Nat, Terminal};

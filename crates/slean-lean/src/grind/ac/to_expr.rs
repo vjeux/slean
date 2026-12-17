@@ -2,8 +2,8 @@
 //! Inc. or its affiliates, Apache 2.0): `ToExpr` for `AC.Seq` and `AC.Expr`. The instances stay
 //! Lean's globals.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::arith::to_expr::nat_to_expr;
@@ -25,6 +25,7 @@ fn konst(n: &Name) -> Expr {
 }
 
 /// `ofSeq m`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.ofSeq")]
 pub fn of_seq(m: Seq) -> Expr {
     seq_expr(&m)
 }
@@ -40,6 +41,7 @@ fn seq_expr(m: &Seq) -> Expr {
 }
 
 /// `ofExpr m`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.ofExpr")]
 pub fn of_expr(m: AcExpr) -> Expr {
     ac_expr(&m)
 }
@@ -72,6 +74,10 @@ fn to_expr_dict(f: lean_obj::closure::Closure, ty: &[&str]) -> lean_obj::Obj {
 }
 
 /// `AC.instToExprSeq`: `{ toExpr := ofSeq, toTypeExpr := mkConst ``AC.Seq }`, built once.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.AC.instToExprSeq",
+    module = "Lean.Meta.Tactic.Grind.AC.ToExpr"
+)]
 pub fn inst_to_expr_seq() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(to_expr_paps::of_seq(), &["Lean", "Grind", "AC", "Seq"])
@@ -80,6 +86,10 @@ pub fn inst_to_expr_seq() -> lean_obj::Obj {
 }
 
 /// `AC.instToExprExpr`: `{ toExpr := ofExpr, toTypeExpr := mkConst ``AC.Expr }`, built once.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.AC.instToExprExpr",
+    module = "Lean.Meta.Tactic.Grind.AC.ToExpr"
+)]
 pub fn inst_to_expr_expr() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         to_expr_dict(to_expr_paps::of_expr(), &["Lean", "Grind", "AC", "Expr"])

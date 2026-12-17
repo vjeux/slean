@@ -666,7 +666,7 @@ fn mk_ref<S: Value>(init: S) -> StateCell<S> {
 }
 
 /// A Lean `IO.Ref`/`ST.Ref` holding a `T`, owned (spec 021 FR12): a builtin reference (a
-/// `builtin_initialize r : IO.Ref T`, as a lean-calls `Obj` such as `PARSER_ALIASES_REF`) or a new
+/// `builtin_initialize r : IO.Ref T`, an `Obj` global such as `PARSER_ALIASES_REF`) or a new
 /// one ([`LeanRef::alloc`]), read and written as `ST.Ref.get`, `set` and `modify` do.
 pub struct LeanRef<T: Value> {
     cell: StateCell<T>,

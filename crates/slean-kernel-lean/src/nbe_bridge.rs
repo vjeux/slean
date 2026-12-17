@@ -1,8 +1,8 @@
 //! slean-kernel on `addDecl` and the kernel queries (spec 014 FR15, FR29): the slean-term kernel that
 //! decides definitional equality by evaluation checks a declaration the elaborator adds, and its
-//! port of Lean's type checker decides what that one declines or does not handle: an inductive block,
-//! the quotient package, a declaration under `diagnostics`, Lean's exception for a rejection (spec
-//! 014 FR31), `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check`, and on a Lean version whose
+//! port of Lean's type checker decides what that one declines or does not handle: an inductive block's
+//! generated terms, the quotient package, Lean's exception for a rejection (spec 014 FR31),
+//! `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check`, and on a Lean version whose
 //! kernel rules differ from the evaluation-based kernel's (v4.37) every declaration
 //! ([`add_checked`]). An accepted declaration is added without checking. With
 //! `SLEAN_LOG=fast-kernel-all[=<file>]`, every declaration decided gets a line ([`add_checked`]),
@@ -51,23 +51,6 @@ use slean_term::{
 use slean_term::{Frozen, Terms};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
-
-/// Whether the evaluation-based kernel's definitional-equality rules are those of Lean
-/// 4.`minor`'s kernel: it decides as the kernels up to v4.36 do (it passed the GRH and oracle runs
-/// on v4.35, kernel-perf). v4.37 eta-expands partially applied structure constructors, checks
-/// proof irrelevance before `whnf_core`, leaves a proof major premise as it is and eta-expands one
-/// only for a recursor eliminating into all universes: there the evaluation-based kernel rejected
-/// `tests/elab/12520_1.lean`'s examples, which v4.37 accepts.
-fn fast_kernel_rules_match(minor: usize) -> bool {
-    minor < 37
-}
-
-/// The evaluation-based kernel decides (spec 036 FR3): the Lean version slean targets has its
-/// rules; otherwise slean-kernel's reference port, which follows that version's
-/// ([`slean_kernel::Checker::v4_37`]).
-fn evaluation_kernel_decides() -> bool {
-    fast_kernel_rules_match(slean_version::TARGET.minor())
-}
 
 /// The fast kernel's verdict on a declaration.
 #[derive(Clone, Debug)]
@@ -240,13 +223,10 @@ fn check_caught(env: &Environment, d: &LDecl) -> Verdict {
 ///
 /// slean-kernel decides every declaration, in a batch elaboration (`lean` on one file, spec 010
 /// FR17) as in a long-lived process (the language server's file workers, `--run`, the REPL,
-/// Lake): its evaluation-based kernel, and its port of Lean's type checker for an inductive
-/// block, the quotient package, `diagnostics`, Lean's exceptions and whatever the evaluation-based
-/// kernel declines. A declaration's own terms go with its check, loaded constants come without
-/// their values, and the stores are pooled across threads and bounded ([`with_known`]).
-///
-/// spec 036 FR3: on a Lean version whose kernel rules differ from the evaluation-based kernel's,
-/// the port decides, following that version's rules ([`evaluation_kernel_decides`]).
+/// Lake): its evaluation-based kernel, with the target version's kernel rules (spec 036 FR3), and
+/// its port of Lean's type checker for an inductive block's generated terms and the quotient
+/// package. A declaration's own terms go with its check, loaded constants come without their
+/// values, and the stores are pooled across threads and bounded ([`with_known`]).
 pub(crate) fn add_checked(
     env: &Environment,
     d: &LDecl,
@@ -307,46 +287,108 @@ fn decide(
             crate::exception::KernelError::DeterministicTimeout,
         ));
     }
-    // Under `diagnostics`, the port checks the declaration, counting its unfoldings as Lean's
-    // kernel counts them (spec 014 FR15).
-    if env.get_diag().is_enabled() {
-        if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
-            return inductive(env, d, true);
-        }
-        return match port_check(env, d, kind, true) {
-            Ok(Port::Accepts(counts)) => {
-                let diag = with_unfolds(env, &counts);
-                env.add_unchecked(d).map(|e| e.set_diag(&diag))
-            }
-            Ok(Port::Rejects(ex)) => Err(ex),
-            Err(why) => declined(env, d, &why),
-        };
-    }
+    // Under `diagnostics`, the check counts the definitions it unfolds (spec 014 FR15; their
+    // counts are the evaluation-based kernel's, spec 001 DEC-6).
+    let diag = env.get_diag().is_enabled();
     // A cancelled check stops as Lean's kernel stops one (spec 014 FR15).
     if crate::interrupt::cancel_requested() {
         return Err(Box::new(crate::exception::KernelError::Interrupted));
     }
-    // slean-kernel's own speculative check, valid for this environment.
-    if let Some(e) = speculated() {
+    // slean-kernel's own speculative check, valid for this environment (which counted nothing).
+    if !diag && let Some(e) = speculated() {
         return Ok(e);
     }
     if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
-        return inductive(env, d, false);
+        return inductive(env, d, diag);
     }
-    if !evaluation_kernel_decides() {
-        return by_port(env, d);
+    let (mut v, mut counts) = counted_check(env, d, diag);
+    // spec 014 FR31: out of this thread's stack, the check runs again on a thread with a large one.
+    if matches!(&v, Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK) {
+        (v, counts) = counted_check_on_big_stack(env, d, diag);
     }
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    let v = check_caught(env, d);
-    DEPTH_LIMIT.with(|c| c.set(None));
     match v {
-        Verdict::Accept => env.add_unchecked(d),
+        Verdict::Accept => match counts {
+            Some(counts) => {
+                let diag = with_unfolds(env, &counts);
+                env.add_unchecked(d).map(|e| e.set_diag(&diag))
+            }
+            None => env.add_unchecked(d),
+        },
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
         Verdict::Reject(m) => Err(rejection(env, d, &m)),
         Verdict::Refused(m) => Err(crate::exception::other(env, &m)),
-        // Declined (near Lean's kernel's recursion limit, which the port counts as Lean's kernel
-        // does, spec 014 FR31, or out of the evaluation-based kernel's reach): the port decides.
-        _ => by_port(env, d),
+        // Lean's kernel's limits, where the evaluation-based kernel reaches its own (spec 001
+        // DEC-6); otherwise out of its reach, which no declaration of Lean's tests or library
+        // meets (spec 014 FR15): no second checker takes it.
+        Verdict::Decline(why) => match limit_exception(&why) {
+            Some(ex) => Err(ex),
+            None => declined(env, d, &Verdict::Decline(why).label()),
+        },
+        other => declined(env, d, &other.label()),
+    }
+}
+
+/// slean-kernel's check of `d` in `env` and, under `diagnostics` (`diag`), the definitions it
+/// unfolded (spec 014 FR15).
+fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<Vec<(Name, u64)>>) {
+    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
+    UNFOLDS.with(|u| *u.borrow_mut() = diag.then(Vec::new));
+    let v = check_caught(env, d);
+    let counts = UNFOLDS.with(|u| u.borrow_mut().take());
+    DEPTH_LIMIT.with(|c| c.set(None));
+    (v, counts)
+}
+
+/// The stack of the thread a check runs on again when its own thread's stack is too small for it
+/// (spec 014 FR31): Lean's tests/elab_bench/simp_congr checks a large inductive's auxiliary
+/// definitions on a thread with less than the evaluation-based kernel's margin left.
+const BIG_STACK: usize = 1 << 30;
+
+/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's kernel
+/// scope, whose tick count it leaves where the check ends.
+fn counted_check_on_big_stack(
+    env: &Environment,
+    d: &LDecl,
+    diag: bool,
+) -> (Verdict, Option<Vec<(Name, u64)>>) {
+    let (shared_env, shared_d) = (
+        SharedObj::new(env.obj().clone()),
+        SharedObj::new(d.obj().clone()),
+    );
+    let scope = crate::interrupt::Scope::current();
+    let run = || {
+        let _scopes = scope.enter();
+        let env = Environment::from_obj(shared_env.get().clone());
+        let (v, counts) = counted_check(&env, LDecl::cast_ref(shared_d.get()), diag);
+        let counts: Option<Vec<(SharedObj, u64)>> = counts.map(|c| {
+            c.into_iter()
+                .map(|(n, k)| (SharedObj::new(n.into_obj()), k))
+                .collect()
+        });
+        (v, counts, crate::interrupt::ticks())
+    };
+    let joined = std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .name("slean-kernel-deep".into())
+            .stack_size(BIG_STACK)
+            .spawn_scoped(s, run)
+            .map(|h| h.join())
+    });
+    match joined {
+        Ok(Ok((v, counts, ticks))) => {
+            crate::interrupt::set_ticks(ticks);
+            let counts = counts.map(|c| {
+                c.into_iter()
+                    .map(|(n, k)| (Name::from_obj(n.into_inner()), k))
+                    .collect()
+            });
+            (v, counts)
+        }
+        // No such thread, or its check panicked (which `check_caught` catches): out of stack.
+        _ => (
+            Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into()),
+            None,
+        ),
     }
 }
 
@@ -354,6 +396,14 @@ fn decide(
 /// kernel would stop at its first step.
 fn heartbeats_spent() -> bool {
     crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max)
+}
+
+/// Unfolding counts by constant of `st`, with Lean's names, in the order of the names.
+fn named_counts(st: &impl Terms, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
+    let mut counts = counts.to_vec();
+    counts.sort_unstable();
+    let mut enc = Enc::new(st);
+    counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect()
 }
 
 /// The diagnostics of `env` with `counts`, the unfoldings of a check, recorded.
@@ -474,17 +524,6 @@ fn info_cval(c: &LInfo) -> &LConstantVal {
     }
 }
 
-/// slean-kernel's port of Lean's type checker decides `d` (spec 014 FR15).
-fn by_port(env: &Environment, d: &LDecl) -> R<Environment> {
-    // The port's loads need no margin under the recursion limit.
-    DEPTH_LIMIT.with(|c| c.set(None));
-    match port_check(env, d, decl_kind(d), false) {
-        Ok(Port::Accepts(_)) => env.add_unchecked(d),
-        Ok(Port::Rejects(ex)) => Err(ex),
-        Err(why) => declined(env, d, &why),
-    }
-}
-
 /// slean-kernel could not decide `d` (`why`): an error, which no declaration of Lean's tests or
 /// library meets (the census, spec 014 FR15), marked `slean: unsupported:` (spec 040 FR3: the
 /// oracle declines an item that meets one, a difference DIFFERENCES.md records).
@@ -499,13 +538,10 @@ fn declined(env: &Environment, d: &LDecl, why: &str) -> R<Environment> {
     ))
 }
 
-/// An inductive block or the quotient package, checked by slean-kernel's port and its generated
-/// constants added (with `unfolds`, its unfoldings counted as Lean's kernel counts them).
+/// An inductive block or the quotient package, checked by slean-kernel and its generated constants
+/// added (with `unfolds`, the definitions its checks unfold counted).
 fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
-    DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
-    let r = nbe_inductive_caught(env, d, unfolds);
-    DEPTH_LIMIT.with(|c| c.set(None));
-    match r {
+    match nbe_inductive_caught(env, d, unfolds) {
         IndOutcome::Added(e) => Ok(e),
         IndOutcome::Stopped(ex) => Err(ex),
         IndOutcome::Rejected(ex) => Err(ex),
@@ -1295,11 +1331,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.values = false;
         dec.kvt = Some(self.kvt);
         let c = dec.constant(&ci);
-        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
-            && dec.max_depth > limit / 2
-        {
-            return Err("a term nested near the reference's depth limit".into());
-        }
         if let Some(why) = dec.unsupported {
             return Err(why.into());
         }
@@ -1346,11 +1377,6 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
         let e = dec.expr(value);
-        if let Some(limit) = DEPTH_LIMIT.with(|c| c.get())
-            && dec.max_depth > limit / 2
-        {
-            return Err("a term nested near the reference's depth limit".into());
-        }
         if let Some(why) = dec.unsupported {
             return Err(why.into());
         }
@@ -1482,6 +1508,9 @@ impl Drop for Known {
 }
 
 thread_local! {
+    /// Under Lean's `diagnostics`, the definitions the current check unfolded, by constant: `Some`
+    /// (empty) asks the check to count them (spec 014 FR15).
+    static UNFOLDS: std::cell::RefCell<Option<Vec<(Name, u64)>>> = const { std::cell::RefCell::new(None) };
     /// The last check's time decoding, setting up its worker and checking, in milliseconds (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static PHASES: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) };
@@ -1502,8 +1531,8 @@ thread_local! {
     /// The objects of this file the store's memo kept alive after the last check (for
     /// `SLEAN_LOG=fast-kernel-all`).
     static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// The recursion depth Lean's kernel allows the current check: a declaration nested deeper goes
-    /// to slean-kernel's reference port, which reports `deepRecursion` as Lean's kernel does.
+    /// The recursion depth Lean's kernel allows the current check: a declaration's own term
+    /// nested deeper is `deepRecursion` ([`past_the_depth_limit`]).
     static DEPTH_LIMIT: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
     /// ([`Dec::unsupported`]).
@@ -1677,7 +1706,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
                     if room < slean_kernel::tc::STACK_MARGIN {
                         return (
-                            slean_kernel::tc::decline("no stack room for the check"),
+                            slean_kernel::tc::decline(slean_kernel::nbe::OUT_OF_STACK),
                             Some(buffers),
                             None,
                         );
@@ -1690,11 +1719,13 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                                 frozen, env_ref, buffers, &loading,
                             );
                         w.set_stack_room(room);
+                        // The port has the room it had alone (spec 014 FR31), not the worker's
+                        // margin for a declaration it takes after the evaluation-based checker.
+                        w.port().set_stack_room(room);
                         w.set_limits(
                             crate::interrupt::heartbeat_budget().map(|h| h as u64),
                             Some(crate::interrupt::cancel_requested),
                         );
-                        lean_limits(w.port());
                         let r = if quot {
                             w.port().add_quot()
                         } else {
@@ -1704,8 +1735,6 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                                     .expect("an inductive block")
                             })
                         };
-                        // Past the limit, the reference stops at once (the count is past it).
-                        let _ = lean_limits_back(w.port());
                         return (r.map(|_| ()), Some(w.into_buffers()), None);
                     }
                     let t1 = Instant::now();
@@ -1723,12 +1752,21 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     setup.set(t1.elapsed());
                     // The declaration's constants, decoded into the worker's overlay at orders 1..
                     // (index 0 is never checked), and gone with the check.
+                    let count = UNFOLDS.with(|u| u.borrow().is_some());
+                    if count {
+                        w.count_unfolds();
+                    }
                     let r = w.check_decoded(|local| {
                         let (own, _) = decode_own_into(d, theorems, local, &depth);
                         let mut decls = vec![own[0].clone()];
                         decls.extend(own);
                         decls
                     });
+                    if count {
+                        let (counts, st) = w.take_unfolds();
+                        let named = named_counts(st, &counts);
+                        UNFOLDS.with(|u| *u.borrow_mut() = Some(named));
+                    }
                     (r, Some(w.into_buffers()), None)
     };
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
@@ -1769,10 +1807,8 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         }
         Err(p) => std::panic::resume_unwind(p),
     };
-    // A term nested near Lean's kernel's recursion limit: the check is slean-kernel's reference
-    // port's, which reports `deepRecursion` where the fast kernel would not.
-    if too_deep_for_the_reference(depth.get()) {
-        return Verdict::Unsupported(TOO_DEEP);
+    if past_the_depth_limit(depth.get()) {
+        return Verdict::Decline(TOO_DEEP.into());
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
@@ -2066,16 +2102,18 @@ fn named_member<'a>(e: &Expr, names: &[&'a Name]) -> Option<&'a Name> {
     None
 }
 
-/// Why the fast kernel leaves a declaration to slean-kernel's reference port ([`too_deep_for_the_reference`]).
-const TOO_DEEP: &str = "a term nested near the reference's depth limit";
+/// A declaration with a term nested past the scope's recursion depth ([`past_the_depth_limit`]),
+/// which is `deepRecursion`.
+const TOO_DEEP: &str = "a term nested past the scope's recursion depth";
 
-/// Whether a term nested `depth` deep is near Lean's kernel's recursion limit, which reports
-/// `deepRecursion` where the fast kernel would not: such a check is slean-kernel's reference
-/// port's, which counts its recursion depth as Lean's kernel does.
-fn too_deep_for_the_reference(depth: usize) -> bool {
+/// Whether a term nested `depth` deep is past the scope's recursion depth (`maxRecDepth` times
+/// the kernel's factor, spec 036 FR2): Lean's kernel, which recurses at least once a level to
+/// check it, reports `deepRecursion` there, and so does slean-kernel (spec 014 FR31; spec 001
+/// DEC-6: it may meet its own stack's end sooner, or later than Lean's kernel's count).
+fn past_the_depth_limit(depth: usize) -> bool {
     DEPTH_LIMIT
         .with(|c| c.get())
-        .is_some_and(|limit| depth > limit / 2)
+        .is_some_and(|limit| depth > limit)
 }
 
 fn decode_with<B: TermsMut>(
@@ -2711,10 +2749,9 @@ enum IndOutcome {
     Declined(String),
 }
 
-/// Checks the inductive declaration `d` (or the quotient package) with slean-kernel's port and adds the
+/// Checks the inductive declaration `d` (or the quotient package) with slean-kernel and adds the
 /// constants it generates (spec 014 FR15), on this thread: Lean objects are made here. With
-/// `unfolds`, the check's unfoldings go to the environment's diagnostics, counted as Lean's kernel
-/// counts them.
+/// `unfolds`, the definitions both its checkers unfold go to the environment's diagnostics.
 fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
     let kind = decl_kind(d);
     if kind == DeclKind::Quot && env.is_quot_initialized() {
@@ -2759,16 +2796,22 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
-            // This thread's own stack: a check that needs more declines.
-            w.set_stack_room(crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN));
+            // This thread's own stack: a check that needs more declines. The port uses what is
+            // left but a small buffer for its loader's calls into Lean (spec 014 FR31; Lean's
+            // tests/elab_bench/simp_congr checks a large inductive's auxiliary definitions on a
+            // thread with less than the evaluation-based checker's margin left), not the worker's
+            // margin for a declaration it takes after the evaluation-based checker.
+            let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
+            w.set_stack_room(room);
+            w.port().set_stack_room(room);
             w.set_limits(
                 crate::interrupt::heartbeat_budget().map(|h| h as u64),
                 Some(crate::interrupt::cancel_requested),
             );
-            lean_limits(w.port());
+            // Under diagnostics, both checkers count the definitions they unfold (spec 014 FR15).
             if unfolds {
                 w.port().unfolds = Some(FxHashMap::default());
-                w.port().v4_36_rec_order = true;
+                w.count_unfolds();
             }
             // The block's metadata, for the generated constants that hold it (a constructor's type
             // with a `match`, its recursor's minor premise).
@@ -2787,23 +2830,21 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             };
             let r = if kind == DeclKind::Quot {
                 w.port().add_quot()
-            } else if unfolds {
-                // Diagnostics count the unfoldings as Lean's kernel makes them: the port's.
-                w.port().add_inductive_decoded(decode)
             } else {
                 w.add_inductive_decoded(decode)
             };
+            let mut counts: Option<Vec<(Name, u64)>> = None;
+            if unfolds {
+                let (c, st) = w.take_unfolds();
+                counts = Some(named_counts(st, &c));
+            }
             let tc = w.port();
-            // Past one of Lean's kernel's limits, its exception (spec 014 FR31); the port counts its
-            // recursion depth as Lean's kernel does.
-            let stopped = lean_limits_back(tc);
             let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
                 slean_kernel::tc::decline(why)
             } else {
                 r
             };
             let outcome = match r {
-                _ if stopped.is_some() => IndOutcome::Stopped(stopped.expect("stopped")),
                 Ok(generated) => {
                     let mut enc = Enc::new(&tc.st);
                     enc.mdatas = std::mem::take(&mut kvs);
@@ -2825,12 +2866,11 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                         if kind == DeclKind::Quot {
                             out.mark_quot_initialized_pub();
                         }
-                        if let Some(counts) = tc.unfolds.take() {
-                            let mut counts: Vec<(NameId, u64)> = counts.into_iter().collect();
-                            counts.sort_unstable();
-                            let counts: Vec<(Name, u64)> =
-                                counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
-                            out = out.set_diag(&with_unfolds(env, &counts));
+                        if let Some(port) = tc.unfolds.take() {
+                            let port: Vec<(NameId, u64)> = port.into_iter().collect();
+                            let mut all = counts.take().unwrap_or_default();
+                            all.extend(named_counts(&tc.st, &port));
+                            out = out.set_diag(&with_unfolds(env, &all));
                         }
                         IndOutcome::Added(out)
                     }
@@ -2846,10 +2886,11 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                         lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
                     )
                 }
-                Err(e) if out_of_stack(&e) => {
-                    IndOutcome::Stopped(Box::new(crate::exception::KernelError::DeepRecursion))
-                }
-                Err(e) => IndOutcome::Declined(one_line(&e.msg)),
+                // spec 014 FR31: past one of the checkers' limits, Lean's kernel's exception.
+                Err(e) => match stopped_at_limit(&e) {
+                    Some(ex) => IndOutcome::Stopped(ex),
+                    None => IndOutcome::Declined(one_line(&e.msg)),
+                },
             };
             (outcome, w.into_buffers())
         };
@@ -2894,8 +2935,8 @@ fn nbe_inductive_caught(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutco
 /// `add(d, false)`, the addition without checking (`addDeclWithoutChecking`, and the elaborator's
 /// additions of what it already checked): a declaration is only added to the environment, except an
 /// inductive block and the quotient package, which Lean's kernel checks and generates the constants
-/// of either way (`add_inductive`, `add_quot`): slean-kernel's port does, as on `addDecl` (spec 014
-/// FR15), counting its unfoldings under `diagnostics`.
+/// of either way (`add_inductive`, `add_quot`): slean-kernel does, as on `addDecl` (spec 014 FR15),
+/// counting the definitions it unfolds under `diagnostics`.
 pub(crate) fn add_unchecked(env: &Environment, d: &LDecl) -> R<Environment> {
     if matches!(decl_kind(d), DeclKind::Inductive | DeclKind::Quot) {
         return inductive(env, d, env.get_diag().is_enabled());
@@ -2964,7 +3005,7 @@ pub(crate) fn kernel_query(
             }
             let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
             tc.set_stack_room(room);
-            lean_limits(&mut tc);
+            tc.set_limits(crate::interrupt::heartbeat_budget().map(|h| h as u64));
             tc.begin_declaration(None, td::DefinitionSafety::Safe);
             // The reference's terms: its order of reduction where the fast kernel's differs.
             tc.v4_36_rec_order = true;
@@ -3024,9 +3065,6 @@ pub(crate) fn kernel_query(
                 Query::Check => tc.check_ignore_undefined_universes(ids[0]).map(Ok),
                 Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).map(Err),
             };
-            if let Some(timeout) = lean_limits_back(&tc) {
-                return Ok(Err(timeout));
-            }
             match answer {
                 Ok(Ok(e)) => {
                     let mut enc = Enc::new(&tc.st);
@@ -3051,10 +3089,10 @@ pub(crate) fn kernel_query(
                         .map(Err)
                         .ok_or_else(|| "a term not given back".into())
                 }
-                Err(e) if out_of_stack(&e) => {
-                    Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion)))
-                }
-                Err(e) => Err(format!("declined: {}", e.msg)),
+                Err(e) => match stopped_at_limit(&e) {
+                    Some(ex) => Ok(Err(ex)),
+                    None => Err(format!("declined: {}", e.msg)),
+                },
             }
         };
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
@@ -3153,169 +3191,43 @@ fn decode_query(
     r
 }
 
-/// Lean's kernel's rules for slean-kernel's reference port, those of the Lean version slean targets
-/// (spec 036 FR2: v4.37's where they differ), and its limits (spec 014 FR31): its heartbeats, counted
-/// from where this thread's are, to the scope's limit, past which the port stops with a
-/// deterministic timeout, and its recursion depth, to the scope's limit, past which it stops with
-/// `deepRecursion` ([`lean_limits_back`]).
-fn lean_limits(tc: &mut slean_kernel::Checker<'_>) {
-    tc.v4_37 = crate::V4_37;
-    tc.ticks = crate::interrupt::ticks() as u64;
-    tc.max_ticks = crate::interrupt::heartbeat_budget().unwrap_or(0) as u64;
-    tc.max_lean_depth =
-        crate::interrupt::rec_depth_budget().map_or(0, |d| u32::try_from(d).unwrap_or(u32::MAX));
-}
-
-/// The port's heartbeats back to this thread's count, as Lean's kernel leaves it after the check;
-/// with Lean's exception if the port stopped at a limit (a deterministic timeout, `deepRecursion`).
-fn lean_limits_back(tc: &slean_kernel::Checker<'_>) -> Option<Box<crate::exception::KernelError>> {
+/// Lean's kernel's exception where slean-kernel's checkers stop at one of their limits, declining
+/// with `why` (spec 014 FR31, spec 001 DEC-6): past the scope's heartbeats (their step budgets,
+/// [`slean_kernel::nbe::Worker::set_limits`]), a deterministic timeout, the thread's count left past
+/// the limit as Lean's kernel leaves it, where the next check (the declaration `addDecl` then adds
+/// as an axiom) stops at its first step; cancelled, an interruption; out of stack, or a
+/// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
+fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    crate::interrupt::set_ticks(tc.ticks as usize);
-    if tc.timed_out {
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_STACK, OUT_OF_STEPS};
+    if why == OUT_OF_STEPS {
+        if let Some(max) = crate::interrupt::heartbeat_budget() {
+            crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
+        }
         Some(Box::new(K::DeterministicTimeout))
-    } else if tc.deep {
+    } else if why == CANCELLED {
+        Some(Box::new(K::Interrupted))
+    } else if why == OUT_OF_STACK || why == TOO_DEEP {
         Some(Box::new(K::DeepRecursion))
     } else {
         None
     }
 }
 
+/// [`limit_exception`] of a checker's error: of a decline only.
+fn stopped_at_limit(
+    e: &slean_kernel::tc::KernelError,
+) -> Option<Box<crate::exception::KernelError>> {
+    (e.failure == slean_kernel::Failure::Decline)
+        .then(|| limit_exception(&e.msg))
+        .flatten()
+}
+
 /// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
 /// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
-/// thread has, and past it reports `deepRecursion` ([`DEEP_RECURSION_DECLINE`]; spec 014 FR31). The
+/// thread has, and past it reports `deepRecursion` ([`limit_exception`]; spec 014 FR31). The
 /// evaluation-based kernel keeps `STACK_MARGIN` (32 MiB) and declines below it, for the port.
 const PORT_STACK_MARGIN: usize = 1 << 20;
-
-/// slean-kernel's decline when a check would recurse past its stack room: Lean's kernel's stack
-/// check raises `deepRecursion` there.
-const DEEP_RECURSION_DECLINE: &str = "deep recursion";
-
-/// Whether `e` is slean-kernel's decline at its stack room, which Lean's kernel reports as
-/// `deepRecursion`.
-fn out_of_stack(e: &slean_kernel::tc::KernelError) -> bool {
-    e.failure == slean_kernel::Failure::Decline && e.msg == DEEP_RECURSION_DECLINE
-}
-
-/// What slean-kernel's reference port made of a declaration ([`port_check`]).
-enum Port {
-    /// Accepted, with the unfoldings Lean's kernel counts under `diagnostics` (by constant),
-    /// when asked for.
-    Accepts(Vec<(Name, u64)>),
-    /// Rejected, with Lean's exception.
-    Rejects(Box<crate::exception::KernelError>),
-}
-
-/// slean-kernel's reference port's check of `d`; with `unfolds`, its unfoldings counted as Lean's
-/// kernel counts them under `diagnostics` (its reductions in v4.36's order, as the counts are).
-fn port_check(env: &Environment, d: &LDecl, kind: DeclKind, unfolds: bool) -> Result<Port, String> {
-    with_known(|known| {
-        let skip = match prepare(known, env, d) {
-            Ok(skip) => skip,
-            // The declaration's own checks, made by decoding (spec 014 FR31): its rejection.
-            Err(Verdict::Refused(m)) => {
-                return Ok(Port::Rejects(crate::exception::other(env, &m)));
-            }
-            Err(v) => return Err(format!("decoding: {}", v.label())),
-        };
-        let frozen = known.store.as_ref().ok_or("no store")?;
-        let theorems = known.theorems;
-        let loading = slean_kernel::Loading::new(Loader::new(
-            env,
-            theorems,
-            &skip,
-            &known.locals_held,
-            &known.serials,
-            &known.objs,
-            &known.names,
-            &known.kvt,
-        ));
-        let env_ref = &known.env;
-        let kvt = &known.kvt;
-        let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
-        let run = || -> Result<Port, String> {
-            if room == 0 {
-                return Ok(Port::Rejects(Box::new(
-                    crate::exception::KernelError::DeepRecursion,
-                )));
-            }
-            let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
-            tc.set_stack_room(room);
-            lean_limits(&mut tc);
-            if unfolds {
-                tc.unfolds = Some(FxHashMap::default());
-                tc.v4_36_rec_order = true;
-            }
-            // The declaration's terms, their objects and metadata kept for the report.
-            let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
-            let mut kvs: Vec<Obj> = Vec::new();
-            let mut unsupported = None;
-            let mut decode = |local: &mut slean_term::Local<'_>| {
-                let mut dec = Dec::new(local, Memo::default(), theorems);
-                dec.scratch = true;
-                dec.by_id = Some(FxHashMap::default());
-                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
-                let r = decode_own(d, &mut dec);
-                unsupported = dec.unsupported;
-                by_id = dec.by_id.take().unwrap_or_default();
-                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
-                r
-            };
-            let r = if kind == DeclKind::Inductive {
-                tc.add_inductive_decoded(|local| decode(local).1.expect("an inductive block"))
-                    .map(|_| ())
-            } else {
-                tc.check_own_decoded(|local| {
-                    let (own, _) = decode(local);
-                    let mut decls = vec![own[0].clone()];
-                    decls.extend(own);
-                    decls
-                })
-            };
-            if let Some(why) = unsupported {
-                return Err(format!("unsupported ({why})"));
-            }
-            if let Some(timeout) = lean_limits_back(&tc) {
-                return Ok(Port::Rejects(timeout));
-            }
-            let e = match r {
-                Ok(()) => {
-                    let mut counts: Vec<(NameId, u64)> =
-                        tc.unfolds.take().unwrap_or_default().into_iter().collect();
-                    counts.sort_unstable();
-                    let mut enc = Enc::new(&tc.st);
-                    let counts = counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect();
-                    return Ok(Port::Accepts(counts));
-                }
-                Err(e) => e,
-            };
-            if out_of_stack(&e) {
-                return Ok(Port::Rejects(Box::new(
-                    crate::exception::KernelError::DeepRecursion,
-                )));
-            }
-            if e.failure != slean_kernel::Failure::Reject {
-                return Err(format!(
-                    "the reference port declines ({})",
-                    one_line(&e.msg)
-                ));
-            }
-            let Some(rej) = e.detail.as_deref() else {
-                return Err(format!("no report of Lean's ({})", one_line(&e.msg)));
-            };
-            encode_rejection(env, Some(d), &tc.st, &e.msg, rej, (by_id, kvs, kvt), None)
-                .map(Port::Rejects)
-                .ok_or_else(|| "a term not given back".into())
-        };
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
-            .unwrap_or_else(|_| Err("a panic".into()));
-        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
-        let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
-        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
-        drop(loading);
-        known.keep_loaded(imported, fresh, asked);
-        r
-    })
-}
 
 /// Lean's exception for slean-kernel's rejection `rej` of `d` (its terms in `t`, the objects they
 /// were decoded from in `by_id`, its metadata in `kvs`): the local context's variables named as the
@@ -3437,10 +3349,7 @@ fn encode_rejection<T: Terms>(
 /// environment (spec 013 FR9, spec 014 FR15), with the recursion budget of the speculation's
 /// scope: whether it accepts.
 pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
-    // spec 036 FR3: where its rules are not the target version's, the evaluation-based kernel
-    // decides nothing, speculatively either (v4.37 leaves a proof major premise unreduced: an
-    // acceptance under v4.36's rules would stand).
-    if decl_kind(d) == DeclKind::Inductive || !evaluation_kernel_decides() {
+    if decl_kind(d) == DeclKind::Inductive {
         return false;
     }
     DEPTH_LIMIT.with(|c| c.set(crate::interrupt::rec_depth_budget()));
@@ -3453,34 +3362,35 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
 mod tests {
     use super::*;
 
-    /// spec 014 FR31: slean-kernel's decline at its stack room is Lean's `deepRecursion`, no other
-    /// decline or rejection is, and the port keeps only a small buffer below it.
+    /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
+    /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep
+    /// `deepRecursion`), no other decline or rejection is, and the port keeps only a small buffer
+    /// below its stack room.
     #[test]
-    fn the_port_out_of_stack_room_is_deep_recursion() {
+    fn the_checkers_limits_are_lean_s_exceptions() {
+        use crate::exception::KernelError as K;
+        use slean_kernel::nbe::{CANCELLED, OUT_OF_STACK, OUT_OF_STEPS};
         let e = |r: slean_kernel::R<()>| r.expect_err("an error");
-        assert!(out_of_stack(&e(slean_kernel::tc::decline(
-            DEEP_RECURSION_DECLINE
-        ))));
-        assert!(!out_of_stack(&e(slean_kernel::tc::decline("unsupported"))));
-        assert!(!out_of_stack(&e(slean_kernel::tc::reject(
-            DEEP_RECURSION_DECLINE
-        ))));
+        let stop = |r| stopped_at_limit(&e(r)).map(|b| *b);
+        assert!(matches!(
+            stop(slean_kernel::tc::decline(OUT_OF_STEPS)),
+            Some(K::DeterministicTimeout)
+        ));
+        assert!(matches!(
+            stop(slean_kernel::tc::decline(CANCELLED)),
+            Some(K::Interrupted)
+        ));
+        assert!(matches!(
+            stop(slean_kernel::tc::decline(OUT_OF_STACK)),
+            Some(K::DeepRecursion)
+        ));
+        assert!(matches!(
+            stop(slean_kernel::tc::decline(TOO_DEEP)),
+            Some(K::DeepRecursion)
+        ));
+        assert!(stop(slean_kernel::tc::decline("unsupported")).is_none());
+        assert!(stop(slean_kernel::tc::reject(OUT_OF_STACK)).is_none());
         assert!(PORT_STACK_MARGIN < slean_kernel::tc::STACK_MARGIN);
-    }
-
-    /// spec 036 FR3 with spec 014 FR15: on a Lean version whose kernel rules differ from the
-    /// evaluation-based kernel's (v4.37), slean-kernel's reference port decides, following that
-    /// version's rules (v4.37's tests/elab/12520_1.lean); up to v4.36 the evaluation-based kernel.
-    #[test]
-    fn the_port_decides_where_the_kernel_rules_differ() {
-        for minor in 33..=36 {
-            assert!(fast_kernel_rules_match(minor), "4.{minor}");
-        }
-        assert!(!fast_kernel_rules_match(37));
-        assert_eq!(
-            evaluation_kernel_decides(),
-            slean_version::TARGET.minor() < 37
-        );
     }
 
     /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.

@@ -2,7 +2,7 @@
 //! Corporation, Apache 2.0): `proj_i (ctor … a_i …) = a_i` for a projection whose argument's
 //! class holds a constructor application.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::{Res, get_enode, meta, sym, trace_goal};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
@@ -36,6 +36,7 @@ fn is_app_of(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
 }
 
 /// `propagateProjEq parent`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateProjEq", boxed)]
 pub fn propagate_proj_eq(g: &mut GoalM<'_>, parent: Expr) -> Res<()> {
     let (f, args) = app_spine(&parent);
     let ExprView::Const { decl_name, .. } = f.view() else {

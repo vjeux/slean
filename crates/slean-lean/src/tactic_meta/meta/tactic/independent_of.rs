@@ -46,6 +46,7 @@ pub fn is_independent_of(m: &mut MetaM<'_>, l: &[MVarId], g: &MVarId) -> MetaRes
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.isIndependentOf", boxed)]
     pub fn is_independent_of(m: &mut MetaM<'_>, l: List<MVarId>, g: MVarId) -> MetaResult<bool> {
         crate::tactic_meta::init_ports();
         let l: Vec<MVarId> = l.iter().cloned().collect();

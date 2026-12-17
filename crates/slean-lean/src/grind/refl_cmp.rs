@@ -2,8 +2,8 @@
 //! (Copyright Lean FRO, LLC, Apache 2.0): the `Std.ReflCmp` and `Std.LawfulEqCmp` theorems of a
 //! comparison operator (cached in the grind state), and the equalities they propagate.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; entries from export!.
+//! Safe code over lean-types handles and lean-containers;
+//! entries from export!.
 
 use crate::grind::handles::{Res, sym};
 use crate::grind::meta_calls::get_level;
@@ -123,11 +123,13 @@ fn cached(g: &mut GrindM<'_>, op: Expr, refl: bool) -> Res<LOption<Expr>> {
 }
 
 /// `getReflCmpThm? op`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getReflCmpThm?", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_refl_cmp_thm_q(g: &mut GrindM<'_>, op: Expr) -> Res<LOption<Expr>> {
     cached(g, op, true)
 }
 
 /// `getLawfulEqCmpThm? op`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getLawfulEqCmpThm?", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_lawful_eq_cmp_thm_q(g: &mut GrindM<'_>, op: Expr) -> Res<LOption<Expr>> {
     cached(g, op, false)
 }
@@ -148,6 +150,7 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 }
 
 /// `propagateReflCmp e`: `op a b = .eq` once `a = b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateReflCmp", boxed)]
 pub fn propagate_refl_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some(op) = crate::grind::util::get_bin_op(&e).get().cloned() else {
         return Ok(());
@@ -166,6 +169,7 @@ pub fn propagate_refl_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateLawfulEqCmp e`: `a = b` once `op a b = .eq`.
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateLawfulEqCmp", boxed)]
 pub fn propagate_lawful_eq_cmp(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some(op) = crate::grind::util::get_bin_op(&e).get().cloned() else {
         return Ok(());

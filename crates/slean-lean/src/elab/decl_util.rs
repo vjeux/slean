@@ -12,6 +12,7 @@ fn arg(stx: &Syntax, i: u64) -> Syntax {
 }
 
 /// `expandOptDeclSig stx`: the binders and the optional type.
+#[lean_obj::lean_export("Lean.Elab.expandOptDeclSig", boxed)]
 pub fn expand_opt_decl_sig(stx: &Syntax) -> Prod<Syntax, LOption<Syntax>> {
     let binders = arg(stx, 0);
     let opt_type = arg(stx, 1);
@@ -24,6 +25,7 @@ pub fn expand_opt_decl_sig(stx: &Syntax) -> Prod<Syntax, LOption<Syntax>> {
 }
 
 /// `expandDeclSig stx`: the binders and the type.
+#[lean_obj::lean_export("Lean.Elab.expandDeclSig", boxed)]
 pub fn expand_decl_sig(stx: &Syntax) -> Prod<Syntax, Syntax> {
     let binders = arg(stx, 0);
     let type_spec = arg(stx, 1);
@@ -33,6 +35,7 @@ pub fn expand_decl_sig(stx: &Syntax) -> Prod<Syntax, Syntax> {
 /// `sortDeclLevelParams scopeParams allUserParams usedParams`: the used parameters, the user's
 /// explicit ones first in their order, then the others in `Name.lt` order; an error for a user
 /// parameter that is neither used nor a scope parameter.
+#[lean_obj::lean_export("Lean.Elab.sortDeclLevelParams", boxed)]
 pub fn sort_decl_level_params(
     scope_params: &List<Name>,
     all_user_params: List<Name>,
@@ -82,6 +85,7 @@ pub fn sort_decl_level_params(
 /// two types (after `whnf`) checked compatible (binder annotations, names up to hygienic instance
 /// names, definitionally equal domains) and introduced once, then `k` on the parameters and the
 /// two remaining types.
+#[lean_obj::lean_export("Lean.Meta.forallTelescopeCompatibleAux", erased = [0], boxed)]
 pub fn forall_telescope_compatible_aux(
     m: &mut lean_types::monad::MetaM<'_>,
     k: lean_obj::Obj,
@@ -199,6 +203,11 @@ pub fn forall_telescope_compatible_aux(
 
 /// `forallTelescopeCompatibleAux` without its erased type argument (its `_redArg`, as compiled
 /// callers call it).
+#[lean_obj::lean_export(
+    "Lean.Meta.forallTelescopeCompatibleAux._redArg",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
 pub fn forall_telescope_compatible_aux_red_arg(
     m: &mut lean_types::monad::MetaM<'_>,
     k: lean_obj::Obj,

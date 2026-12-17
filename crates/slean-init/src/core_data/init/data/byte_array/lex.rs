@@ -54,8 +54,8 @@ pub mod lean_consts {
         pap fn p_l_bytearray_instlinearorderpackage_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ByteArray_instLinearOrderPackage___lam__0___boxed" / 2;
         pap fn p_l_bytearray_instlinearorderpackage_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_ByteArray_instLinearOrderPackage___lam__1___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLE")] pub c_l_bytearray_instle "ByteArray.instLE" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLinearOrderPackage")] pub c_l_bytearray_instlinearorderpackage "ByteArray.instLinearOrderPackage" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLE", module = "Init.Data.ByteArray.Lex")] pub c_l_bytearray_instle "ByteArray.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLinearOrderPackage", module = "Init.Data.ByteArray.Lex")] pub c_l_bytearray_instlinearorderpackage "ByteArray.instLinearOrderPackage" = {
         let v132_x_1 = obj(p_l_bytearray_instlinearorderpackage_lam_1_boxed_0());
         let v132_x_2 = obj(p_l_bytearray_instlinearorderpackage_lam_0_boxed_0());
         let v131_x_1 = c_l_bytearray_instord_closed_0();
@@ -68,8 +68,8 @@ pub mod lean_consts {
         let v132_x_3 = ctor(0, [v131_x_2.clone(), v131_x_1.clone()], 0).finish();
         ctor(0, [v132_x_3.clone(), v132_x_2.clone(), v132_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLT")] pub c_l_bytearray_instlt "ByteArray.instLT" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instOrd")] pub c_l_bytearray_instord "ByteArray.instOrd" = { c_l_bytearray_instord_closed_0() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instLT", module = "Init.Data.ByteArray.Lex")] pub c_l_bytearray_instlt "ByteArray.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("ByteArray.instOrd", module = "Init.Data.ByteArray.Lex")] pub c_l_bytearray_instord "ByteArray.instOrd" = { c_l_bytearray_instord_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_bytearray_instord_closed_0 "ByteArray.instOrd._closed_0" = { obj(p_l_bytearray_compare_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt")] pub c_l_private_init_data_bytearray_lex_0_bytearray_insttransnotlt "_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt", module = "Init.Data.ByteArray.Lex")] pub c_l_private_init_data_bytearray_lex_0_bytearray_insttransnotlt "_private.Init.Data.ByteArray.Lex.0.ByteArray.instTransNotLt" = { boxed(0) } }
 }

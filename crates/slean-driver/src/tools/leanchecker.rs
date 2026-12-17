@@ -25,42 +25,28 @@ mod linked {
         fn initialize_lake_load_manifest(builtin: u8) -> Obj = "initialize_Lake_Load_Manifest";
     }
 
-    slean_version::if_ge_4_35! {
-        lean_obj::import! {
-            /// `initialize_LeanExport_Parse builtin` (imported from v4.35).
-            fn initialize_leanexport_parse(builtin: u8) -> Obj = "initialize_LeanExport_Parse";
-        }
+    lean_obj::import! {
+        /// `initialize_LeanExport_Parse builtin`.
+        fn initialize_leanexport_parse(builtin: u8) -> Obj = "initialize_LeanExport_Parse";
     }
 
     /// `initialize_LeanChecker builtin` as Lean's compiler generates it (lean4
     /// `src/LeanChecker.lean`): `lean_initialize()` first (the runtime and the whole of `Init`, `Std`
     /// and `Lean`, whose builtin delaborators print a declaration's type), then `Init`, `Lean.CoreM`,
-    /// `Lean.Replay`, `Lake.Load.Manifest` and, from v4.35, `LeanExport.Parse`; its own declarations
+    /// `Lean.Replay`, `Lake.Load.Manifest` and `LeanExport.Parse`; its own declarations
     /// are the Rust driver's.
     fn initialize(builtin: u8) -> Obj {
         lean_obj::lean_main::lean_initialize(false);
-        slean_version::if_else_ge_4_35!({
-            lean_obj::lean_main::initialize_imports(
-                builtin,
-                &[
-                    initialize_init,
-                    initialize_lean_core_m,
-                    initialize_lean_replay,
-                    initialize_lake_load_manifest,
-                    initialize_leanexport_parse,
-                ],
-            )
-        } else {
-            lean_obj::lean_main::initialize_imports(
-                builtin,
-                &[
-                    initialize_init,
-                    initialize_lean_core_m,
-                    initialize_lean_replay,
-                    initialize_lake_load_manifest,
-                ],
-            )
-        })
+        lean_obj::lean_main::initialize_imports(
+            builtin,
+            &[
+                initialize_init,
+                initialize_lean_core_m,
+                initialize_lean_replay,
+                initialize_lake_load_manifest,
+                initialize_leanexport_parse,
+            ],
+        )
     }
 
     /// `main args`: the ported driver; its `UInt32` is the process's exit code.

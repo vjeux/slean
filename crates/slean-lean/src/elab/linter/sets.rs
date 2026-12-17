@@ -70,11 +70,13 @@ pub mod entries {
     use super::*;
 
     /// `registerSet setName ref`.
+    #[lean_obj::lean_export("Lean.Linter.registerSet", io, boxed)]
     pub fn register_set(set_name: Name, r#ref: Name) -> Result<LeanOption<Boxed<bool>>, IoError> {
         super::register_set(set_name, r#ref)
     }
 
     /// `insertLinterSet setName linterNames` (its monad argument erased).
+    #[lean_obj::lean_export("Lean.Linter.insertLinterSet", erased = [0], red_arg(x1, x2, x3))]
     pub fn insert_linter_set(
         inst: MonadEnv<Obj>,
         set_name: Name,

@@ -92,6 +92,7 @@ fn unreachable_ir_type(decl: &str, line: u32) -> IRType {
 }
 
 /// `Lean.IR.nameToIRType` (`USize` is not one of its names).
+#[lean_obj::lean_export("Lean.IR.nameToIRType", boxed)]
 pub fn name_to_ir_type(n: &Name) -> IRType {
     match impure_type_of_name(n) {
         Some(ImpureType::Usize) | None => unreachable_ir_type("Lean.IR.nameToIRType", 32),
@@ -100,6 +101,7 @@ pub fn name_to_ir_type(n: &Name) -> IRType {
 }
 
 /// `Lean.IR.toIRType`: the IR type of an impure LCNF type.
+#[lean_obj::lean_export("Lean.IR.toIRType", boxed)]
 pub fn to_ir_type(ty: &Expr) -> IRType {
     match impure_type(ty) {
         Some(t) => ir_type_of(t),

@@ -7,7 +7,10 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-slean-ir = { path = "../slean-ir", features = ["capi"] }
+slean-ir = { path = "../slean-ir" }
+# spec 004 FR36: the IR interpreter's C entry points (lean_eval_const, ...), installed before any Lean
+# code runs (`interpreter_entry_points`).
+slean-ir-capi = { path = "../slean-ir-capi" }
 # spec 035 FR10: Lean's C compiler and linker flags (leanc's, the one source).
 slean-leanc = { path = "../slean-leanc" }
 slean-leanobj = { path = "../slean-leanobj" }
@@ -19,7 +22,6 @@ slean-sat-lean = { path = "../slean-sat-lean" }
 slean-init = { path = "../slean-init" }
 slean-olean-abi = { path = "../slean-olean-abi" }
 slean-rt = { path = "../slean-rt" }
-slean-version = { path = "../slean-version" }
 # The C exports of the expression utilities (spec 003 DEC-4: export!'s native form).
 lean-obj = { path = "../lean-obj" }
 lean-containers = { path = "../lean-containers" }

@@ -4,7 +4,7 @@
 //!
 //! The file's monad `M` is private to it and never escapes `trim`: its context and state are
 //! plain Rust here (PORT-DESIGN: data that never escapes). Safe code over lean-types handles;
-//! its C entry is generated (`ports.txt`, `gen/exports.rs`).
+//! its C entry is generated (by its `#[lean_export]` attributes).
 
 use lean_obj::{Int, LArray, LString, Nat};
 use lean_types::init::prelude::{Except, ExceptApi};
@@ -299,6 +299,7 @@ pub fn trim(proof: &LArray<IntAction>) -> Result<Vec<IntAction>, String> {
 }
 
 /// `trim proof` (the compiled signature's forms: `Except String (Array IntAction)`).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LRAT.trim", boxed)]
 pub fn entry_trim(proof: &LArray<IntAction>) -> Except<LString, LArray<IntAction>> {
     match trim(proof) {
         Ok(v) => Except::ok(LArray::from_vec(v)),

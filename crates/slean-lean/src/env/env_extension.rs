@@ -7,7 +7,6 @@
 //! `mkTagDeclarationExtension`, `mkMapDeclarationExtension`), `replayOfFilter` and the
 //! `Inhabited` instances stay Lean's (forwarded by the generated exports).
 
-use lean_calls::lean::environment as env;
 use lean_containers::{TreeMapExt, TreeSetExt, name::quick_cmp};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -59,7 +58,7 @@ fn write_key<A: Value, B: Value, S: Value>(
 
 /// `ext.getState (asyncMode) (asyncDecl) env`, not recorded as a whole-extension read (the caller
 /// recorded its key): this crate's `PersistentEnvExtension.getState` called directly on the
-/// borrowed environment and name (no lean-calls crossing, no clones; `default` is built only on
+/// borrowed environment and name (no clones; `default` is built only on
 /// the original's panic path).
 fn get_state_unrecorded<A: Value, B: Value, S: Value>(
     default: impl FnOnce() -> S,
@@ -161,6 +160,7 @@ fn bin_search<T: Value>(
 }
 
 /// `mkStateFromImportedEntries addEntryFn initState as`.
+#[lean_obj::lean_export("Lean.mkStateFromImportedEntries", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn mk_state_from_imported_entries(
     add_entry_fn: Obj,
     init_state: Obj,
@@ -178,24 +178,27 @@ fn simple_default(inst: Inhabited<Obj>) -> Prod<List<Obj>, Obj> {
 }
 
 /// `SimplePersistentEnvExtension.getEntries ext env asyncMode`.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.getEntries", erased = [0, 1], boxed, red_arg(x2, x3 borrowed, x4, x5 borrowed), red_arg_boxed)]
 pub fn simple_get_entries(
     inst: Inhabited<Obj>,
     ext: &Obj,
     environment: LeanEnvironment,
     mode: &AsyncMode,
 ) -> List<Obj> {
-    let s = env::get_state(
-        Inhabited::mk(simple_default(inst)),
-        simple(ext),
-        environment,
-        mode,
-        Name::anonymous(),
-        false,
-    );
+    let s: Prod<List<Obj>, Obj> =
+        ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
+            Inhabited::mk(simple_default(inst).into_obj()),
+            ::lean_obj::retype_ref(simple(ext)),
+            environment,
+            mode,
+            Name::anonymous(),
+            false,
+        ));
     s.fst().clone()
 }
 
 /// `SimplePersistentEnvExtension.getState ext env asyncMode asyncDecl`.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.getState", erased = [0, 1], boxed, red_arg(x2, x3 borrowed, x4, x5 borrowed, x6), red_arg_boxed)]
 pub fn simple_get_state(
     inst: Inhabited<Obj>,
     ext: &Obj,
@@ -270,6 +273,7 @@ lean_obj::import! {
 
 /// `SimplePersistentEnvExtension.setState`'s update (`_lam_0`, given the state):
 /// `fun (entries, _) => (entries, s)`.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.setState._redArg._lam_0")]
 pub fn spes_lam_0(st: Obj, p: Obj) -> Obj {
     let p = Prod::<List<Obj>, Obj>::from_obj(p);
     Prod::new(p.fst().clone(), st).into_obj()
@@ -277,6 +281,7 @@ pub fn spes_lam_0(st: Obj, p: Obj) -> Obj {
 
 /// `SimplePersistentEnvExtension.modifyState`'s update (`_lam_0`, given `f`):
 /// `fun (entries, s) => (entries, f s)`.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.modifyState._redArg._lam_0")]
 pub fn spems_lam_0(f: Obj, p: Obj) -> Obj {
     let p = Prod::<List<Obj>, Obj>::from_obj(p);
     let st = Closure::from_obj(f).apply1(p.snd().clone());
@@ -284,11 +289,13 @@ pub fn spems_lam_0(f: Obj, p: Obj) -> Obj {
 }
 
 /// `SimplePersistentEnvExtension.setState ext env s`.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.setState", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn simple_set_state(ext: Obj, environment: LeanEnvironment, s: Obj) -> LeanEnvironment {
     modify_pair(ext, environment, spes_lam_0_pap(s).into_obj())
 }
 
 /// `SimplePersistentEnvExtension.modifyState ext env f`.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.modifyState", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn simple_modify_state(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironment {
     modify_pair(ext, environment, spems_lam_0_pap(f).into_obj())
 }
@@ -302,6 +309,7 @@ fn tag_default() -> Prod<List<Obj>, Obj> {
 }
 
 /// `TagDeclarationExtension.tag ext env declName`.
+#[lean_obj::lean_export("Lean.TagDeclarationExtension.tag")]
 pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironment {
     if decl.obj().unbox().is_some() {
         // Anonymous: ignored (partial elaboration).
@@ -352,12 +360,13 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
 }
 
 /// `TagDeclarationExtension.isTagged ext env declName asyncMode`.
+#[lean_obj::lean_export("Lean.TagDeclarationExtension.isTagged", boxed)]
 pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &AsyncMode) -> bool {
     is_tagged_ref(ext, &environment, &decl, mode)
 }
 
 /// [`is_tagged`] for Rust callers, the environment and the name borrowed: no reference count of
-/// the shared environment is written and nothing crosses lean-calls (a local declaration reads the
+/// the shared environment is written (a local declaration reads the
 /// state through this crate's `getState`, an imported one its module's entries through
 /// `getModuleEntries`, both called directly).
 pub fn is_tagged_ref(
@@ -387,6 +396,7 @@ pub fn is_tagged_ref(
 }
 
 /// `MapDeclarationExtension.insert ext env declName val allowOverwrite`.
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.insert", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
 pub fn map_insert(
     ext: MapDeclarationExtension<Obj>,
     environment: LeanEnvironment,
@@ -415,8 +425,7 @@ pub fn map_insert(
             &msg,
         );
     }
-    // Write-once since v4.36: up to v4.35 every insert adds its entry, over any before.
-    if !allow_overwrite && slean_version::LEAN_MINOR >= 36 {
+    if !allow_overwrite {
         read_key(&pext, &decl);
         let s = get_state_unrecorded(
             || TreeMap::<Name, Obj>::empty().into_obj(),
@@ -469,8 +478,9 @@ fn find_imported<'a>(
 }
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
-/// `MapDeclarationExtension.find?` over any view of the value (spec 016 FR54: lean-calls' item is
-/// generic, the export glue instantiates `Obj`; the same objects).
+/// `MapDeclarationExtension.find?` over any view of the value (spec 016 FR54: callers hold typed views,
+/// the export glue instantiates `Obj`; the same objects).
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
 pub fn map_find<T: lean_obj::Value>(
     inst: impl std::borrow::Borrow<Inhabited<T>>,
     ext: &MapDeclarationExtension<T>,
@@ -536,6 +546,7 @@ pub fn map_find_with<R>(
 }
 
 /// `MapDeclarationExtension.contains ext env declName asyncMode`.
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn map_contains(
     inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,
@@ -548,7 +559,7 @@ pub fn map_contains(
 }
 
 /// [`map_contains`] for Rust callers, the environment and the name borrowed: no reference count
-/// of the shared environment is written and nothing crosses lean-calls (as [`is_tagged_ref`]).
+/// of the shared environment is written (as [`is_tagged_ref`]).
 pub fn map_contains_ref(
     ext: &MapDeclarationExtension<Obj>,
     environment: &LeanEnvironment,
@@ -581,6 +592,7 @@ fn _uses(_: &Nat) {}
 
 /// `SimplePersistentEnvExtension.replayOfFilter p addEntryFn newEntries _ s`: the new entries `p s`
 /// keeps, and `s` with them added in order.
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.replayOfFilter", erased = [0, 1], boxed, red_arg(x2, x3, x4, x6))]
 pub fn replay_of_filter(
     p: Obj,
     add_entry_fn: Obj,
@@ -603,6 +615,7 @@ pub fn replay_of_filter(
 
 /// `registerSimplePersistentEnvExtension`'s `addEntryFn` (`_lam_0`, given the descriptor's):
 /// `fun (entries, s) e => (e :: entries, descr.addEntryFn s e)`.
+#[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_0")]
 pub fn rspe_add_entry_lam(add_entry_fn: Obj, s: Obj, e: Obj) -> Obj {
     let s = Prod::<List<Obj>, Obj>::from_obj(s);
     let entries = List::cons(e.clone(), s.fst().clone());
@@ -613,6 +626,7 @@ pub fn rspe_add_entry_lam(add_entry_fn: Obj, s: Obj, e: Obj) -> Obj {
 /// `registerSimplePersistentEnvExtension`'s `exportEntriesFnEx` (`_lam_1`, given the descriptor's
 /// `exportEntriesFnEx?` and `toArrayFn`): the descriptor's function on the entries in order, or
 /// `.uniform (toArrayFn entries.reverse)`.
+#[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_1")]
 pub fn rspe_export_entries_lam(export_q: Obj, to_array_fn: Obj, env: Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
     let s = Prod::<List<Obj>, Obj>::from_obj(s);
@@ -635,6 +649,7 @@ static RSPE_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 
 /// `registerSimplePersistentEnvExtension`'s `statsFn` (`_lam_2`): `format "number of local
 /// entries: " ++ format s.1.length`.
+#[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_2")]
 pub fn rspe_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = Prod::<List<Obj>, Obj>::from_obj(s);
@@ -647,6 +662,7 @@ static RSPE_NO_ENTRIES: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| LArray::<Obj>::new().into_obj());
 
 /// `registerSimplePersistentEnvExtension`'s `exportEntriesFn` (`_lam_3`): `fun _ => #[]`.
+#[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_3", boxed)]
 pub fn rspe_no_entries_lam(_s: &Obj) -> Obj {
     RSPE_NO_ENTRIES.get().clone()
 }
@@ -654,6 +670,11 @@ pub fn rspe_no_entries_lam(_s: &Obj) -> Obj {
 /// `registerSimplePersistentEnvExtension`'s `addImportedFn` (`_lam_4`, given the descriptor's and
 /// `[]`, an `ImportM` action returning its `EST.Out` cell): `fun as => pure ([], descr.addImportedFn
 /// as)`.
+#[lean_obj::lean_export(
+    "Lean.registerSimplePersistentEnvExtension._redArg._lam_4",
+    world,
+    boxed
+)]
 pub fn rspe_add_imported_lam(add_imported_fn: Obj, nil: Obj, as_: Obj, _ctx: &Obj) -> Obj {
     let st = Closure::cast_ref(&add_imported_fn).apply1(as_);
     lean_obj::closure::est_out(Ok(Prod::<Obj, Obj>::new(nil, st).into_obj()))
@@ -661,6 +682,7 @@ pub fn rspe_add_imported_lam(add_imported_fn: Obj, nil: Obj, as_: Obj, _ctx: &Ob
 
 /// `registerSimplePersistentEnvExtension`'s replay wrapper (`_lam_5`, given the descriptor's
 /// `replay`): the entries `newState` adds over `oldState` replayed on `s`, in front of `s`'s own.
+#[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_5", boxed)]
 pub fn rspe_replay_lam(replay: Obj, old: &Obj, new: Obj, _consts: &Obj, s: Obj) -> Obj {
     type St = Prod<List<Obj>, Obj>;
     let s = St::from_obj(s);
@@ -699,6 +721,7 @@ lean_obj::import! {
 
 /// `registerSimplePersistentEnvExtension descr`: a persistent extension whose state pairs the
 /// module's entries (newest first) with the descriptor's state.
+#[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension", erased = [0, 1], io, boxed, red_arg(x3, void), red_arg_boxed)]
 pub fn register_simple_persistent_env_extension(
     inst: &Inhabited<Obj>,
     descr: lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr<Obj, Obj>,
@@ -763,12 +786,14 @@ pub fn register_simple_persistent_env_extension(
 // ----- `mkTagDeclarationExtension` (its closures paps of its exported lambdas) -----
 
 /// `mkTagDeclarationExtension`'s `addImportedFn` (`_lam_0`): `fun _ => {}`.
+#[lean_obj::lean_export("Lean.mkTagDeclarationExtension._lam_0", boxed)]
 pub fn mtde_add_imported_lam(_as: &Obj) -> Obj {
     TreeSet::<Name>::empty().into_obj()
 }
 
 /// `mkTagDeclarationExtension`'s `toArrayFn` (`_lam_1`): `fun es => es.toArray.qsort
 /// Name.quickLt` (equal names are the same value, so any sort by `quickLt` is `qsort`'s order).
+#[lean_obj::lean_export("Lean.mkTagDeclarationExtension._lam_1")]
 pub fn mtde_to_array_lam(es: Obj) -> Obj {
     let mut v: Vec<Name> = List::<Name>::from_obj(es).iter().cloned().collect();
     v.sort_by(|a, b| quick_cmp(a, b));
@@ -776,6 +801,7 @@ pub fn mtde_to_array_lam(es: Obj) -> Obj {
 }
 
 /// `mkTagDeclarationExtension`'s replay filter (`_lam_2`): `fun s n => !s.contains n`.
+#[lean_obj::lean_export("Lean.mkTagDeclarationExtension._lam_2", boxed)]
 pub fn mtde_not_contains_lam(s: &Obj, n: &Obj) -> u8 {
     let s = TreeSet::<Name>::cast_ref(s);
     (!s.contains(quick_cmp, Name::cast_ref(n))) as u8
@@ -792,6 +818,7 @@ lean_obj::import! {
 
 /// `mkTagDeclarationExtension name asyncMode logWrites`: a simple persistent extension of the
 /// tagged declarations' names.
+#[lean_obj::lean_export("Lean.mkTagDeclarationExtension", io, boxed)]
 pub fn mk_tag_declaration_extension(
     name: Name,
     async_mode: lean_types::lean::environment::AsyncMode,
@@ -830,6 +857,7 @@ static MMDE_NO_ENTRIES: lean_obj::LeanLazy<Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::LArray::<Obj>::new().into_obj());
 
 /// `mkMapDeclarationExtension`'s `addEntryFn` (`_lam_0`): `fun s (n, v) => s.insert n v`.
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_0")]
 pub fn mmde_add_entry_lam(s: Obj, p: Obj) -> Obj {
     use lean_containers::TreeMapExt;
     use lean_types::ProdApi;
@@ -845,17 +873,20 @@ pub fn mmde_add_entry_lam(s: Obj, p: Obj) -> Obj {
 
 /// `mkMapDeclarationExtension`'s `exportEntriesFnEx` (`_lam_1`, given `exportEntriesFn`):
 /// `exportEntriesFn env s`.
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_1")]
 pub fn mmde_export_entries_lam(export_entries_fn: Obj, env: Obj, s: Obj) -> Obj {
     lean_obj::closure::Closure::from_obj(export_entries_fn).apply2(env, s)
 }
 
 /// `mkMapDeclarationExtension`'s `exportEntriesFn` (`_lam_2`): `fun _ => #[]`.
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_2", boxed)]
 pub fn mmde_no_entries_lam(_s: &Obj) -> Obj {
     MMDE_NO_ENTRIES.get().clone()
 }
 
 /// `mkMapDeclarationExtension`'s `replay?` (`_lam_3`): the new constants' values in `newState`,
 /// added to `s`.
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_3", boxed)]
 pub fn mmde_replay_lam(_old: &Obj, new: &Obj, consts: Obj, s: Obj) -> Obj {
     use lean_containers::TreeMapExt;
     let new = DeclMap::cast_ref(new);
@@ -872,12 +903,14 @@ pub fn mmde_replay_lam(_old: &Obj, new: &Obj, consts: Obj, s: Obj) -> Obj {
 
 /// `mkMapDeclarationExtension`'s `mkInitial` (`_lam_4`, given `{}`; an `IO` action returning its
 /// `EST.Out` cell).
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_4", world, boxed)]
 pub fn mmde_mk_initial_lam(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
 /// `mkMapDeclarationExtension`'s `addImportedFn` (`_lam_5`, given `{}`; an `ImportM` action
 /// returning its `EST.Out` cell).
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension._redArg._lam_5", world, boxed)]
 pub fn mmde_add_imported_lam(empty: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
@@ -905,6 +938,7 @@ lean_obj::import! {
 
 /// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`: a persistent extension
 /// of a value per declaration.
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
 pub fn mk_map_declaration_extension(
     name: Name,
     async_mode: lean_types::lean::environment::AsyncMode,
@@ -950,6 +984,11 @@ pub fn mk_map_declaration_extension(
 
 /// `_lam_0`, the default `addImportedFn`: `throw default` (``IO.userError "(`Inhabited.default`
 /// for `IO.Error`)"``).
+#[lean_obj::lean_export(
+    "Lean.TagDeclarationExtension.instInhabited._aux_1._lam_0",
+    world,
+    boxed
+)]
 pub fn tde_inhabited_lam_0(_a: &Obj, _b: &Obj) -> Obj {
     use lean_types::init::system::io_error::{Error, ErrorApi as _};
     lean_obj::closure::est_out(Err(Error::user_error(lean_obj::LString::new(
@@ -959,11 +998,13 @@ pub fn tde_inhabited_lam_0(_a: &Obj, _b: &Obj) -> Obj {
 }
 
 /// `_lam_1`, the default `addEntryFn`: `fun s _ => s`.
+#[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited._aux_1._lam_1", boxed)]
 pub fn tde_inhabited_lam_1(s: &Obj, _e: &Obj) -> Obj {
     s.clone()
 }
 
 /// `_lam_2`, the default `exportEntriesFn`: the empty `OLeanEntries`.
+#[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited._aux_1._lam_2", boxed)]
 pub fn tde_inhabited_lam_2(_env: &Obj, _s: &Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     OLeanEntries::<Obj>::mk(
@@ -975,6 +1016,7 @@ pub fn tde_inhabited_lam_2(_env: &Obj, _s: &Obj) -> Obj {
 }
 
 /// `_lam_3`, the default `statsFn`: `fun _ => .nil`.
+#[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited._aux_1._lam_3", boxed)]
 pub fn tde_inhabited_lam_3(_s: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     Format::nil().into_obj()
@@ -991,7 +1033,7 @@ pub mod lean_consts {
         pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__2___boxed" / 2;
         pap fn p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3___boxed" / 1;
     }
-    lean_obj::lean_const! { pub c_l_lean_tagdeclarationextension_instinhabited_aux_1 "Lean.TagDeclarationExtension.instInhabited._aux_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.TagDeclarationExtension.instInhabited._aux_1", module = "Lean.EnvExtension")] pub c_l_lean_tagdeclarationextension_instinhabited_aux_1 "Lean.TagDeclarationExtension.instInhabited._aux_1" = {
         let v1738_x_1 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_3_boxed_0());
         let v1738_x_2 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_2_boxed_0());
         let v1738_x_3 = obj(p_l_lean_tagdeclarationextension_instinhabited_aux_1_lam_1_boxed_0());
@@ -1001,3 +1043,7 @@ pub mod lean_consts {
         ctor(0, [v1738_x_6.clone(), v1738_x_5.clone(), v1738_x_4.clone(), v1738_x_3.clone(), v1738_x_2.clone(), v1738_x_1.clone()], 0).finish()
     } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "env_extension/derived.rs"]
+pub mod derived;

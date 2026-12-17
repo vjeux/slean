@@ -892,6 +892,7 @@ pub mod exports {
     use lean_types::{Option as LOption, Prod};
 
     /// `mkEqAndProof lhs rhs` (private).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Cases.0.Lean.Meta.mkEqAndProof", boxed)]
     pub fn mk_eq_and_proof(
         m: &mut MetaM<'_>,
         lhs: Expr,
@@ -902,6 +903,7 @@ pub mod exports {
         Ok(Prod::new(a, b))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.withNewEqs", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_new_eqs(
         m: &mut MetaM<'_>,
         targets: LArray<Expr>,
@@ -924,6 +926,7 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getInductiveUniverseAndParams", boxed)]
     pub fn get_inductive_universe_and_params(
         m: &mut MetaM<'_>,
         ty: Expr,
@@ -933,6 +936,7 @@ pub mod exports {
         Ok(Prod::new(us, LArray::from_vec(ps)))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.generalizeTargetsEq", boxed)]
     pub fn generalize_targets_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -944,6 +948,7 @@ pub mod exports {
         super::generalize_targets_eq(m, &mvar_id, motive_type, &targets)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.generalizeIndices'", boxed)]
     pub fn generalize_indices_prime(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -954,6 +959,7 @@ pub mod exports {
         super::generalize_indices_prime(m, &mvar_id, &e, var_name.get().cloned())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.generalizeIndices", boxed)]
     pub fn generalize_indices(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -963,6 +969,7 @@ pub mod exports {
         super::generalize_indices(m, &mvar_id, &fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Cases.unifyEqs?", owned_slots = [2], boxed)]
     pub fn unify_eqs_q(
         m: &mut MetaM<'_>,
         num_eqs: Nat,
@@ -975,6 +982,7 @@ pub mod exports {
         Ok(lopt(r.map(|(g, s)| Prod::new(g, s))))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Cases.cases", boxed)]
     pub fn cases(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -998,6 +1006,7 @@ pub mod exports {
         Ok(LArray::from_vec(r))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.cases", boxed)]
     pub fn mvar_cases(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1016,6 +1025,7 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.casesRec", boxed)]
     pub fn cases_rec(m: &mut MetaM<'_>, mvar_id: MVarId, p: Obj) -> MetaResult<List<MVarId>> {
         crate::tactic::init_ports();
         let p = Closure::from_obj(p);
@@ -1027,16 +1037,19 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.casesAnd", boxed)]
     pub fn cases_and(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::cases_and(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.substEqs", boxed)]
     pub fn subst_eqs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
         crate::tactic::init_ports();
         Ok(lopt(super::subst_eqs(m, &mvar_id)?))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.byCases", boxed)]
     pub fn by_cases(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -1048,6 +1061,7 @@ pub mod exports {
         Ok(Prod::new(a, b))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.byCasesDec", boxed)]
     pub fn by_cases_dec(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

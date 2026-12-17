@@ -12,6 +12,11 @@ use lean_types::prelude::*;
 /// `openInBrowser url`: best effort, the platform's "open this URL in the default browser"
 /// command (`cmd /c start "" url`, `open url` or `xdg-open url`) with its output discarded, and
 /// any error ignored (the URL is also printed for the user).
+#[lean_obj::lean_export(
+    "_private.Lean.Util.ProfilerServer.0.Lean.Firefox.openInBrowser",
+    io,
+    boxed
+)]
 pub fn open_in_browser(url: LString) -> Result<(), IoError> {
     let (cmd, args): (&str, Vec<LString>) = if cfg!(windows) {
         (
@@ -57,7 +62,7 @@ fn socket_error(e: std::io::Error) -> IoError {
 /// The HTTP/1.1 response the handler builds: `200 OK`, `Access-Control-Allow-Origin: *`, the
 /// `application/json` body (`Response.Builder.json`) and its length, and the end of the
 /// connection.
-fn profile_response(profile: &str) -> Vec<u8> {
+pub fn profile_response(profile: &str) -> Vec<u8> {
     let mut r = format!(
         "HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         profile.len()
@@ -69,7 +74,7 @@ fn profile_response(profile: &str) -> Vec<u8> {
 
 /// Reads a request's head (up to the blank line ending its headers): the handler ignores the
 /// request, so its body, if any, is not read.
-fn read_request_head(stream: &mut std::net::TcpStream) -> std::io::Result<()> {
+pub fn read_request_head(stream: &mut std::net::TcpStream) -> std::io::Result<()> {
     use std::io::Read;
     let mut head = Vec::new();
     let mut buf = [0u8; 4096];
@@ -85,7 +90,7 @@ fn read_request_head(stream: &mut std::net::TcpStream) -> std::io::Result<()> {
 
 /// The viewer's URL for the profile at `profile_url`: `https://profiler.firefox.com/from-url/`
 /// and the profile's URL with `:` and `/` escaped.
-fn viewer_url(profile_url: &str) -> String {
+pub fn viewer_url(profile_url: &str) -> String {
     let encoded = profile_url.replace(':', "%3A").replace('/', "%2F");
     format!("https://profiler.firefox.com/from-url/{encoded}/")
 }
@@ -93,6 +98,7 @@ fn viewer_url(profile_url: &str) -> String {
 /// `Lean.Firefox.Profile.serve profile` (Lean/Util/ProfilerServer.lean): the JSON profile served
 /// over HTTP on an ephemeral `127.0.0.1` port and opened at `https://profiler.firefox.com`; the
 /// server shuts down once the profile was fetched.
+#[lean_obj::lean_export("Lean.Firefox.Profile.serve", io, boxed)]
 pub fn profile_serve(profile: LString) -> Result<(), IoError> {
     use std::io::Write;
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(socket_error)?;
@@ -139,47 +145,4 @@ fn eprintln_spec(s: LString) -> Result<Obj, IoError> {
         LString::new(&t),
     )?;
     Ok(Obj::boxed(0))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// spec 002 FR28: the profile server answers as Std.Http's `Response.ok |>.header!
-    /// "Access-Control-Allow-Origin" "*" |>.json profile`, at the viewer URL Lean builds.
-    #[test]
-    fn the_profile_response_is_std_https() {
-        let r = String::from_utf8(profile_response("{\"a\":1}")).unwrap();
-        assert!(r.starts_with("HTTP/1.1 200 OK\r\n"), "{r}");
-        assert!(r.contains("\r\nAccess-Control-Allow-Origin: *\r\n"), "{r}");
-        assert!(r.contains("\r\nContent-Type: application/json\r\n"), "{r}");
-        assert!(r.contains("\r\nContent-Length: 7\r\n"), "{r}");
-        assert!(r.ends_with("\r\n\r\n{\"a\":1}"), "{r}");
-        assert_eq!(
-            viewer_url("http://127.0.0.1:4242/profile.json"),
-            "https://profiler.firefox.com/from-url/http%3A%2F%2F127.0.0.1%3A4242%2Fprofile.json/"
-        );
-    }
-
-    /// spec 002 FR28: a request's head is read up to its blank line, whatever its chunks.
-    #[test]
-    fn a_request_head_is_read_to_its_blank_line() {
-        use std::io::Write;
-        let l = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let addr = l.local_addr().unwrap();
-        let client = std::thread::spawn(move || {
-            let mut s = std::net::TcpStream::connect(addr).unwrap();
-            s.write_all(b"GET /profile.json HTTP/1.1\r\nHost: x\r\n")
-                .unwrap();
-            s.write_all(b"\r\n").unwrap();
-            let mut out = String::new();
-            std::io::Read::read_to_string(&mut s, &mut out).unwrap();
-            out
-        });
-        let (mut s, _) = l.accept().unwrap();
-        read_request_head(&mut s).unwrap();
-        s.write_all(&profile_response("[]")).unwrap();
-        drop(s);
-        assert!(client.join().unwrap().ends_with("\r\n\r\n[]"));
-    }
 }

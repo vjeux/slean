@@ -84,6 +84,7 @@ pub fn elab_as_aux_lemma(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.elabAsAuxLemma", boxed)]
     pub fn elab_as_aux_lemma(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::elab_as_aux_lemma(t, &stx)

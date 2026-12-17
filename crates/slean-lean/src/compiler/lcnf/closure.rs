@@ -304,6 +304,7 @@ pub mod entries {
     }
 
     /// `markVisited fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.markVisited", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn mark_visited(c: &mut ClosureM<'_>, fvar_id: FVarId) -> Res<()> {
         c.state().update(|s| {
             let v = s.visited().clone().insert(fvar_id);
@@ -313,6 +314,7 @@ pub mod entries {
     }
 
     /// `collectParams params`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectParams", boxed)]
     pub fn collect_params(c: &mut ClosureM<'_>, ps: &LArray<Param>) -> Res<()> {
         for p in ps.iter() {
             collect_type(c, p.r#type().clone())?;
@@ -321,6 +323,7 @@ pub mod entries {
     }
 
     /// `collectArg arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectArg", boxed)]
     pub fn collect_arg(c: &mut ClosureM<'_>, a: Arg) -> Res<()> {
         match a.view() {
             ArgView::Erased => Ok(()),
@@ -330,6 +333,7 @@ pub mod entries {
     }
 
     /// `collectLetValue e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectLetValue", boxed)]
     pub fn collect_let_value(c: &mut ClosureM<'_>, e: LetValue) -> Res<()> {
         match e.view() {
             LetValueView::Erased | LetValueView::Lit { .. } => Ok(()),
@@ -352,6 +356,7 @@ pub mod entries {
     }
 
     /// `collectCode c`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectCode", boxed)]
     pub fn collect_code(c: &mut ClosureM<'_>, code: Code) -> Res<()> {
         let mut code = code;
         loop {
@@ -391,6 +396,7 @@ pub mod entries {
     }
 
     /// `collectFunDecl decl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectFunDecl", boxed)]
     pub fn collect_fun_decl(c: &mut ClosureM<'_>, d: FunDecl) -> Res<()> {
         collect_type(c, d.r#type().clone())?;
         collect_params(c, d.params())?;
@@ -398,6 +404,7 @@ pub mod entries {
     }
 
     /// `collectFVar fvarId`: a variable of the scope is collected once, its dependencies first.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectFVar", boxed)]
     pub fn collect_fvar(c: &mut ClosureM<'_>, f: FVarId) -> Res<()> {
         if c.with_state(|s| s.visited().contains(&f)) {
             return Ok(());
@@ -455,6 +462,7 @@ pub mod entries {
     }
 
     /// `collectType type`: `type.forEachWhere Expr.isFVar`, a pre-order walk.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.collectType", boxed)]
     pub fn collect_type(c: &mut ClosureM<'_>, e: Expr) -> Res<()> {
         if !e.has_fvar() {
             return Ok(());
@@ -500,6 +508,7 @@ pub mod entries {
 
     /// `Closure.run x inScope abstract`: `x` run with that context from the empty state, then its
     /// parameters and its declarations without those of variables that became parameters.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Closure.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn run(
         m: &mut CompilerM<'_>,
         x: Obj,

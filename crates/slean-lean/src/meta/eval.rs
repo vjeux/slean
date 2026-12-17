@@ -189,6 +189,7 @@ pub fn eval_expr(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.evalExprCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
     pub fn eval_expr_core(
         m: &mut MetaM<'_>,
         value: Expr,
@@ -209,6 +210,7 @@ pub mod exports {
             check_meta,
         )
     }
+    #[lean_obj::lean_export("Lean.Meta.evalExpr'", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
     pub fn eval_expr_prime(
         m: &mut MetaM<'_>,
         type_name: Name,
@@ -218,6 +220,7 @@ pub mod exports {
     ) -> R<Obj> {
         super::eval_expr_prime(m, &type_name, &value, safety as u8, check_meta)
     }
+    #[lean_obj::lean_export("Lean.Meta.evalExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed, repr(x3 = u8))]
     pub fn eval_expr(
         m: &mut MetaM<'_>,
         expected_type: Expr,

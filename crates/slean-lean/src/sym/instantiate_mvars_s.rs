@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/InstantiateMVarsS.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): metavariable instantiation with a maximally shared result.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are
+//! generated (by its `#[lean_export]` attributes).
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -24,6 +24,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
 }
 
 /// `instantiateMVarsS e`: `e` with its metavariables instantiated, maximally shared.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateMVarsS", boxed)]
 pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if !(e.has_expr_mvar() || e.has_level_mvar()) {
         return Ok(e);
@@ -33,6 +34,7 @@ pub fn instantiate_mvars_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `instantiateMVarsIfMVarAppS e`: only when the head of `e` is a metavariable.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateMVarsIfMVarAppS", boxed)]
 pub fn instantiate_mvars_if_mvar_app_s(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     let mut f = &e;
     while let ExprView::App { r#fn, .. } = f.view() {

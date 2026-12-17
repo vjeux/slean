@@ -15,9 +15,7 @@ lean-containers = { path = "../lean-containers" }
 slean-config = { path = "../slean-config" }
 # The expression utilities' `Expr`, `Level` and `Name` (spec 003 DEC-4: lean-obj's safe API).
 lean-types = { path = "../lean-types" }
-lean-calls = { path = "../lean-calls" }
 # The target Lean version (spec 036): `Expr.Data`'s hash width and application hash.
-slean-version = { path = "../slean-version" }
 # Read-recording keys (`fingerprint`): BLAKE3-128 as slean-db's database computes them.
 slean-record = { path = "../slean-record" }
 

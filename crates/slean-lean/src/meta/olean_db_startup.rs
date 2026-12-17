@@ -15,7 +15,7 @@ use lean_types::monad::CoreM;
 
 crate::builtin_options! {
     namespace "Lean";
-    init_fn_use_backward = "backward.defeqAttrib.useBackward": Bool = false,
+    #[lean_obj::lean_export("_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.4069019935._hygCtx._hyg.4", io, boxed)] init_fn_use_backward = "backward.defeqAttrib.useBackward": Bool = false,
         "When true, `dsimp` also uses theorems tagged `@[backward_defeq]`, i.e. theorems inferred to be rfl only at default (not instance) transparency. Set this locally (e.g. `set_option backward.defeqAttrib.useBackward true in ...`) to restore the pre-stricter-inference behavior for a specific proof.";
 }
 
@@ -67,6 +67,11 @@ fn register(name: Obj, descr: &str, validate: Closure, r: Obj) -> Result<TagAttr
     range = "73:0-94:34",
     selection = "89:19-89:36"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.1921203779._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_backward_defeq_attr() -> Result<TagAttribute, IoError> {
     register(
         BACKWARD_DEFEQ.get().clone().into_obj(),
@@ -98,6 +103,11 @@ pub fn init_fn_backward_defeq_attr() -> Result<TagAttribute, IoError> {
     range = "96:0-122:34",
     selection = "114:19-114:28"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_defeq_attr() -> Result<TagAttribute, IoError> {
     register(
         DEFEQ.get().clone().into_obj(),
@@ -108,6 +118,11 @@ pub fn init_fn_defeq_attr() -> Result<TagAttribute, IoError> {
 }
 
 /// `@[defeq]`'s `validate`: `validateDefEqAttr declName; backwardDefeqAttr.setTag declName`.
+#[lean_obj::lean_export(
+    "_private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn defeq_validate(m: &mut CoreM<'_>, decl: lean_obj::Obj) -> Result<Obj, Exception> {
     let decl = lean_types::init::prelude::Name::from_obj(decl);
     crate::meta::def_eq_attrib::validate_def_eq_attr(m, decl.clone())?;
@@ -121,6 +136,11 @@ pub fn defeq_validate(m: &mut CoreM<'_>, decl: lean_obj::Obj) -> Result<Obj, Exc
 
 /// `private builtin_initialize reservedNameActionsRef : IO.Ref (Array ReservedNameAction) ←
 /// IO.mkRef #[]`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.ReservedNameAction.0.Lean.initFn._@.Lean.ReservedNameAction.2721971034._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_reserved_name_actions_ref() -> Result<Obj, IoError> {
     Ok(
         lean_obj::monad::LeanRef::<Obj>::alloc(LArray::<Obj>::new().into_obj())
@@ -132,5 +152,5 @@ pub fn init_fn_reserved_name_actions_ref() -> Result<Obj, IoError> {
 crate::builtin_trace_classes! {
     module ["Lean", "ReservedNameAction"];
     namespace ["Lean"];
-    init_fn_trace_reserved_name_action = 3863082579: "ReservedNameAction", false;
+    #[lean_obj::lean_export("_private.Lean.ReservedNameAction.0.Lean.initFn._@.Lean.ReservedNameAction.3863082579._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_trace_reserved_name_action = 3863082579: "ReservedNameAction", false;
 }

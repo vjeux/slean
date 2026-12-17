@@ -713,6 +713,7 @@ pub mod exports {
         range = "25:28-40:31",
         selection = "25:32-25:45"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSimpTrace", boxed, types(ret = "()"))]
     pub fn eval_simp_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::tactic_meta::init_ports();
         super::eval_simp_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
@@ -725,6 +726,7 @@ pub mod exports {
         range = "42:31-58:31",
         selection = "42:35-42:51"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSimpAllTrace", boxed, types(ret = "()"))]
     pub fn eval_simp_all_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::tactic_meta::init_ports();
         super::eval_simp_all_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
@@ -737,11 +739,18 @@ pub mod exports {
         range = "82:29-95:31",
         selection = "82:33-82:47"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalDSimpTrace", boxed, types(ret = "()"))]
     pub fn eval_dsimp_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::tactic_meta::init_ports();
         super::eval_dsimp_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
     }
 
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.filterSuggestionsAndLocalsFromSimpConfig",
+        boxed,
+        red_arg(x0, void),
+        red_arg_boxed
+    )]
     pub fn filter_suggestions_and_locals_from_simp_config(
         _m: &mut MetaM<'_>,
         cfg: TSyntax,
@@ -750,6 +759,7 @@ pub mod exports {
         Ok(super::filter_suggestions_and_locals_from_simp_config(&cfg))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.mkSimpCallStx", boxed)]
     pub fn mk_simp_call_stx(
         m: &mut MetaM<'_>,
         stx: Syntax,
@@ -759,6 +769,7 @@ pub mod exports {
         super::mk_simp_call_stx(m, &stx, used_simps)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.dsimpLocation'", boxed)]
     pub fn dsimp_location_prime(
         t: &mut TacticM<'_>,
         ctx: SimpContext,
@@ -769,6 +780,7 @@ pub mod exports {
         super::dsimp_location_prime(t, &ctx, &simprocs, &loc)
     }
 
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.SimpTrace.0.Lean.Elab.Tactic.dsimpLocation'.go", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn dsimp_location_prime_go(
         t: &mut TacticM<'_>,
         ctx: SimpContext,

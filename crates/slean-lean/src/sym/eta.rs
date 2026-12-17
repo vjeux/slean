@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): eta-reduction of `Sym` terms (`etaReduce`, and `etaReduceAll` over
 //! every subterm, with its address-keyed cache).
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -47,6 +47,7 @@ fn eta_reduce_aux(mut body: &Expr, n: usize, mut i: usize, default: &Expr) -> Ex
 
 /// `etaReduce e`: `f` for `fun x₁ ... xₙ => f x₁ ... xₙ` with `f` free of the `xᵢ`, else `e`
 /// itself (so pointer equality tells whether it reduced).
+#[lean_obj::lean_export("Lean.Meta.Sym.etaReduce", boxed)]
 pub fn eta_reduce(e: &Expr) -> Expr {
     if !matches!(e.view(), ExprView::Lam { .. }) {
         return e.clone();
@@ -61,6 +62,7 @@ pub fn eta_reduce(e: &Expr) -> Expr {
 }
 
 /// `isEtaReducible e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isEtaReducible", boxed)]
 pub fn is_eta_reducible(e: &Expr) -> bool {
     !eta_reduce(e).ptr_eq(e)
 }
@@ -198,6 +200,7 @@ fn visit(c: &mut lean_types::monad::CoreM<'_>, st: &mut Cache, e: &Expr) -> Res<
 }
 
 /// `etaReduceWithCache e c`: `etaReduce` at every subterm, reusing and extending the cache `c`.
+#[lean_obj::lean_export("Lean.Meta.Sym.etaReduceWithCache", boxed)]
 pub fn eta_reduce_with_cache(
     c: &mut lean_types::monad::CoreM<'_>,
     e: Expr,
@@ -210,6 +213,7 @@ pub fn eta_reduce_with_cache(
 }
 
 /// `etaReduceAll e`: `etaReduce` at every subterm; `e` itself when none is eta-reducible.
+#[lean_obj::lean_export("Lean.Meta.Sym.etaReduceAll", boxed)]
 pub fn eta_reduce_all(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     use lean_containers::HashMapExt;
     if !crate::sym::sym_m::exists_subterm(&e, &mut |e| is_eta_reducible(e)) {

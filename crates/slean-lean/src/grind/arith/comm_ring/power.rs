@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the propagator splitting `a ^ (b₁ + b₂)` into
 //! `a ^ b₁ * a ^ b₂` for every sum in the exponent's equivalence class.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from
+//! Safe code over lean-types handles; entries from
 //! export!.
 
 use crate::grind::handles::get_enode;
@@ -35,6 +35,7 @@ fn app_fn(e: &Expr) -> Option<&Expr> {
     lean_src = "Lean/Meta/Tactic/Grind/Arith/CommRing/Power.lean:19",
     up
 )]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.propagatePower", boxed)]
 pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let ec = crate::data::vocab::expr2::cleanup_annotations(e.clone());
     let (head, args) = spine(&ec);

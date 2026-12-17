@@ -274,5 +274,5 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_substring_raw_beq_boxed_0() -> lean_obj::closure::Closure = "l_Substring_Raw_beq___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Substring.Raw.hasBeq")] pub c_l_substring_raw_hasbeq "Substring.Raw.hasBeq" = { obj(p_l_substring_raw_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Substring.Raw.hasBeq", module = "Init.Data.String.Substring")] pub c_l_substring_raw_hasbeq "Substring.Raw.hasBeq" = { obj(p_l_substring_raw_beq_boxed_0()) } }
 }

@@ -53,6 +53,7 @@ pub mod exports {
         range = "13:48-16:18",
         selection = "13:52-13:61"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalDelta", boxed)]
     pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_delta(t, stx)

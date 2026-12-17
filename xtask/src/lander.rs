@@ -1,7 +1,7 @@
 //! The lander (spec 004 FR16/FR17): agents `cargo xtask submit` their gated HEAD to
 //! `land/<holder>`; one `cargo xtask lander` loop composes every ready branch onto main in a
-//! warm persistent worktree, checks the union once (incremental regeneration and build, through
-//! `cargo xtask push`, which also takes the push lock for the push itself), lands it, and bounces
+//! warm persistent worktree, checks the union once (an incremental build, through `cargo xtask
+//! push`, which also takes the push lock for the push itself), lands it, and bounces
 //! a branch that conflicts or fails (`bounced/<holder>`, the error in its message).
 
 use std::path::{Path, PathBuf};
@@ -33,7 +33,7 @@ fn holder() -> Result<String, String> {
 }
 
 /// spec 004 FR19, spec 006 FR7: the commits the lander and `cargo xtask push` make themselves
-/// (deduplicated manifests, regenerated files, a rewritten Cargo.lock) carry the checkout's own
+/// (deduplicated manifests, a rewritten Cargo.lock) carry the checkout's own
 /// git identity, never one written in the repository. Err, naming the fix, when `dir` has no
 /// `user.name` or `user.email`: those commits would fail, and the lander's are best effort.
 pub fn commit_identity(dir: &Path) -> Result<(), String> {
@@ -397,32 +397,13 @@ fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
     );
 }
 
-/// spec 004 FR19: each generator gen-check ran and its time (`<name> <seconds> s`), from its
-/// output's `gen-check: <name> (cargo xtask …)` and `gen-check: ok in <n> s` lines.
-pub fn generator_timings(out: &str) -> Vec<String> {
-    let mut res = vec![];
-    let mut current: Option<&str> = None;
-    for l in out.lines() {
-        let Some(rest) = l.strip_prefix("gen-check: ") else {
-            continue;
-        };
-        if let Some(secs) = rest.strip_prefix("ok in ") {
-            if let Some(name) = current.take() {
-                res.push(format!("{name} {}", secs.trim()));
-            }
-        } else if let Some((name, _)) = rest.split_once(" (cargo xtask ") {
-            current = Some(name);
-        }
-    }
-    res
-}
-
 /// spec 004 FR19: what `cargo xtask submit` checks before it pushes, so that what would bounce
 /// at the lander is refused here, in seconds to minutes, instead of 40 minutes later (vjeux, Dec
 /// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
 /// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
-/// against the commits' base on main: fmt, gen-check, build, spec-check, unsafe-report,
-/// byname-check, direct-calls and ports-check. `--no-check` skips those (not the hostname check).
+/// against the commits' base on main: fmt, build, spec-check, unsafe-report,
+/// byname-check, env-check and abi-verify. `--no-check` skips those (not the hostname
+/// check).
 fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
     let _ = git(
         dir,
@@ -639,15 +620,13 @@ fn bounce(dir: &Path, b: &Branch, why: &str) {
     );
 }
 
-/// Composes `set` onto origin/main in `dir` (main's side for generated-only conflicts); the
-/// branch whose rebase stops on a source conflict, with git's output.
-fn compose(dir: &Path, set: &[&Branch]) -> Result<bool, (usize, String)> {
+/// Composes `set` onto origin/main in `dir`; the branch whose rebase stops on a conflict, with
+/// git's output.
+fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
     let e = |s: String| (usize::MAX, s);
-    // Whether a generated conflict took main's side, which only a regeneration makes right.
-    let mut generated_conflict = false;
     let _ = git(dir, &["rebase", "--abort"]);
     git(dir, &["checkout", "-q", "-f", "--detach", "origin/main"]).map_err(e)?;
-    // Untracked leftovers of an interrupted attempt (a regeneration killed midway) go too, so the
+    // Untracked leftovers of an interrupted attempt (a check killed midway) go too, so the
     // union starts from main exactly (Dec 11: a dirty tree failed every later push's rebase).
     let _ = git(dir, &["clean", "-fdq", "--", "crates", "xtask", "specs"]);
     for (i, b) in set.iter().enumerate() {
@@ -657,75 +636,34 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<bool, (usize, String)> {
             .trim()
             .to_string();
         git(dir, &["branch", "-f", "lander-tmp", &b.tip]).map_err(e)?;
-        match crate::push::rebase_collect(
+        // Upstream origin/main, not the merge base: rebase then skips the commits whose patch is
+        // already on main (a resubmit that bundles landed commits: elab-decl, runtime).
+        if let Err(out) = crate::push::rebase_with(
             dir,
-            // Upstream origin/main, not the merge base: rebase then skips the commits whose patch
-            // is already on main (a resubmit that bundles landed commits: elab-decl, runtime).
             &["rebase", "-q", "--onto", &head, "origin/main", "lander-tmp"],
-            // Generated conflicts take main's side without regenerating here: the union's check
-            // (pre-push's gen-check) regenerates once for all of them, and push commits the drift
-            // (elab-decl's union spent 727 s composing with a regeneration per conflict).
-            false,
         ) {
-            Err(out) => {
-                let _ = git(dir, &["rebase", "--abort"]);
-                return Err((i, conflict_note(&out)));
-            }
-            Ok((pending, files)) => {
-                generated_conflict |= !pending.is_empty() || !files.is_empty();
-                // Main's side of a generated conflict is only right if the union regenerates it.
-                // A toolchain-only box (no Lean build: target/slean/obj) cannot run the exports
-                // generators, so main's side would silently drop the branch's exports (Dec 11:
-                // frontend's elabAppFn entries): the branch rebases and regenerates instead.
-                let blocked: Vec<&str> = pending
-                    .iter()
-                    .filter(|g| g.args.iter().any(|a| a == "--exports"))
-                    .map(|g| g.name.as_str())
-                    .collect();
-                if !blocked.is_empty() && !dir.join("target/slean/obj").is_dir() {
-                    return Err((
-                        i,
-                        format!(
-                            "a rebase conflict in generated files ({}) needs {} to regenerate, which the lander's box cannot run (no Lean build): rebase onto main and regenerate them (spec 004 FR20)",
-                            files.join(", "),
-                            blocked.join(", ")
-                        ),
-                    ));
-                }
-            }
+            let _ = git(dir, &["rebase", "--abort"]);
+            return Err((i, conflict_note(&out)));
         }
         git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
     }
-    Ok(generated_conflict)
+    Ok(())
 }
 
-/// spec 004 FR20: a bounce for a rebase conflict leads with the hand-written files that
-/// conflicted (the reason it bounced), the generated ones marked as regenerated (the lander takes
-/// main's side of a generated-only conflict and regenerates), then git's output (the coordinator,
-/// Dec 12: olean/db's batch 16 read as an exports.rs bounce, where specs/002 and a ports.txt line
-/// were the hand conflicts).
+/// spec 004 FR20: a bounce for a rebase conflict leads with the files that conflicted (the reason
+/// it bounced), then git's output (the coordinator, Dec 12: olean/db's batch 16 read as an
+/// exports.rs bounce, where specs/002 and a ports.txt line were the conflicts).
 fn conflict_note(out: &str) -> String {
     let files: Vec<&str> = out
         .lines()
         .filter_map(|l| l.split_once("Merge conflict in ").map(|(_, f)| f.trim()))
         .collect();
-    let generated = |f: &str| f.contains("/src/gen/") || f.starts_with("crates/lean-calls/");
-    let hand: Vec<&str> = files.iter().copied().filter(|f| !generated(f)).collect();
-    let regen: Vec<&str> = files.iter().copied().filter(|f| generated(f)).collect();
-    if hand.is_empty() {
+    if files.is_empty() {
         return out.to_string();
     }
     format!(
-        "hand-written conflict(s), the reason for the bounce: {}{}\n\n{out}",
-        hand.join(", "),
-        if regen.is_empty() {
-            String::new()
-        } else {
-            format!(
-                "\n(generated, the lander would have regenerated them: {})",
-                regen.join(", ")
-            )
-        }
+        "conflict(s), the reason for the bounce: {}\n\n{out}",
+        files.join(", ")
     )
 }
 
@@ -746,7 +684,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     );
     let t_compose = std::time::Instant::now();
     set_phase(&set, "compose", 600);
-    let generated_conflict = match compose(dir, &set) {
+    match compose(dir, &set) {
         Err((i, why)) if i < set.len() => {
             bounce(
                 dir,
@@ -765,21 +703,14 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             println!("lander: composing failed: {why}");
             return 0;
         }
-        Ok(c) => c,
-    };
+        Ok(()) => {}
+    }
     let names: Vec<&str> = set.iter().map(|b| b.holder.as_str()).collect();
     println!(
         "lander: checking and pushing the union of {}",
         names.join(", ")
     );
     let compose_s = t_compose.elapsed().as_secs();
-    // Unions always drift (each branch regenerated against its own base): regenerate once and
-    // commit, then check once with the generation step skipped for exactly that commit (the
-    // coordinator: check → drift → commit → recheck ran the regeneration twice per union).
-    let t_gen = std::time::Instant::now();
-    // Hand-written lines after a generated block's end marker must survive the regeneration
-    // (tactic-do, Dec 10: the derived-instances regeneration rewrote slean-data's ports.txt from
-    // its marker to the end of the file and silently dropped 7 hand-written lines).
     // The same dependency line added on both sides of a merge at different places is doubled,
     // which cargo refuses (olean/db, Dec 10: eight crates' `slean-data` keys): keep the first.
     if dedupe_manifests(dir) {
@@ -790,143 +721,31 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
                 "commit",
                 "-q",
                 "-m",
-                "Cargo.toml keys and ports.txt entries a merge doubled verbatim, deduplicated (lander)",
+                "Cargo.toml keys a merge doubled verbatim, deduplicated (lander)",
             ],
         );
     }
-    let tails = ports_tails(dir);
-    set_phase(&set, "regenerate", 1200);
-    // A union changing generator code regenerates everything (`gen-check --all`): which outputs a
-    // generator change affects is not knowable from the changed files (Dec 11: gen1's union
-    // re-ran the exports but not the new closed constants on 11 crates, leaving 360 constants
-    // unexported).
-    let mut gen_args = vec!["xtask", "gen-check", "--base", "origin/main"];
-    if set.iter().any(|b| touches_generator(dir, b)) {
-        gen_args.push("--all");
-    }
-    // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): one branch whose rebase
-    // took no generated file's side, changing no generator code, where main's commits since the
-    // branch left it and the branch's own do not both touch a generator's inputs or outputs,
-    // lands with the generated sources it brought: each side's stay what that side regenerated,
-    // and a regeneration (7 to 11 minutes) would only reproduce them.
-    let skip_regen = set.len() == 1
-        && !generated_conflict
-        && !touches_generator(dir, set[0])
-        && generated_sides_disjoint(dir, set[0]);
-    let regen = if skip_regen {
-        println!(
-            "lander: the regeneration is skipped: one branch, no generated conflict, and no generator input changed on both sides (spec 004 DEC-7)"
-        );
-        None
-    } else {
-        Some(
-            run_with_budget(
-                Command::new("cargo").args(&gen_args).current_dir(dir),
-                std::time::Duration::from_secs(1200),
-            )
-            .map(|(o, in_time)| {
-                if !in_time {
-                    println!("lander: the regeneration overran its 20-minute budget and was killed (spec 004 FR19)");
-                }
-                o
-            }),
-        )
-    };
-    let gen_out = regen
-        .as_ref()
-        .and_then(|r| r.as_ref().ok())
-        .map(|o| {
-            format!(
-                "{}{}",
-                String::from_utf8_lossy(&o.stdout),
-                String::from_utf8_lossy(&o.stderr)
-            )
-        })
-        .unwrap_or_default();
-    let gen_ok = regen
-        .as_ref()
-        .is_none_or(|r| r.as_ref().is_ok_and(|o| o.status.success()));
-    // spec 004 FR19: where the regeneration's time went, generator by generator (the coordinator,
-    // Dec 15: a union that touches ports.txt regenerates for 7 to 9 minutes).
-    let timings = generator_timings(&gen_out);
-    if !timings.is_empty() {
-        println!("lander: regeneration: {}", timings.join(", "));
-    }
-    let drift = gen_out.contains("differ from the commit once regenerated");
-    let mut gen_checked = String::new();
-    let mut pre_fail: Option<String> = None;
-    let dropped = dropped_tail_lines(dir, &tails);
-    if pre_fail.is_none() && !dropped.is_empty() {
-        let msg = format!(
-            "pre-push failed: the regeneration would drop hand-written lines inside or after a generated block (move them above the block's header): {}",
-            dropped.join("; ")
-        );
-        println!("lander: {msg}");
-        let _ = git(dir, &["checkout", "--", "."]);
-        pre_fail = Some(msg);
-    }
-    if pre_fail.is_none() && !gen_ok && !drift {
-        // The regeneration itself failed: its output is the union's failure (never a dirty tree
-        // handed to the push, whose rebase would then fail for every branch: Dec 11, IR).
-        let tail: Vec<&str> = gen_out.lines().rev().take(40).collect();
-        let tail: Vec<&str> = tail.into_iter().rev().collect();
-        let msg = format!(
-            "pre-push failed: the lander's regeneration (gen-check) failed:\n{}",
-            tail.join("\n")
-        );
-        println!("lander: the regeneration failed");
-        let _ = git(dir, &["checkout", "-q", "-f", "--", "."]);
-        let _ = git(dir, &["clean", "-fdq", "--", "crates"]);
-        pre_fail = Some(msg);
-    }
-    if pre_fail.is_none() && (gen_ok || drift) {
-        let changed = git(dir, &["status", "--porcelain", "--", "crates"])
-            .map(|r| r.1)
-            .unwrap_or_default();
-        if !changed.trim().is_empty() {
-            // New generated files (a crate's first constants.rs) as well as changed ones.
-            let _ = git(dir, &["add", "-u"]);
-            let _ = git(dir, &["add", "-A", "--", "crates"]);
-            let _ = git(
-                dir,
-                &[
-                    "commit",
-                    "-q",
-                    "-m",
-                    "generated files regenerated for the lander's union (generated)",
-                ],
+    let t_push = std::time::Instant::now();
+    set_phase(&set, "push", 5400);
+    let o = run_with_budget(
+        Command::new("cargo")
+            .args(["xtask", "push"])
+            .env("SLEAN_PUSH_HOLDER", "lander")
+            .env("SLEAN_CHECK_ONLY", "1")
+            .current_dir(dir),
+        std::time::Duration::from_secs(5400),
+    )
+    .map(|(o, in_time)| {
+        if !in_time {
+            println!(
+                "lander: the push overran its 90-minute budget and was killed (spec 004 FR19)"
             );
         }
-        gen_checked = git(dir, &["rev-parse", "HEAD"])
-            .map(|r| r.1.trim().to_string())
-            .unwrap_or_default();
-    }
-    let gen_s = t_gen.elapsed().as_secs();
-    let t_push = std::time::Instant::now();
-    let o = match &pre_fail {
-        Some(m) => Err(std::io::Error::other(m.clone())),
-        None => {
-            set_phase(&set, "push", 5400);
-            run_with_budget(
-                Command::new("cargo")
-                    .args(["xtask", "push"])
-                    .env("SLEAN_PUSH_HOLDER", "lander")
-                    .env("SLEAN_GEN_CHECKED", &gen_checked)
-                    .env("SLEAN_CHECK_ONLY", "1")
-                    .current_dir(dir),
-                std::time::Duration::from_secs(5400),
-            )
-            .map(|(o, in_time)| {
-                if !in_time {
-                    println!("lander: the push overran its 90-minute budget and was killed (spec 004 FR19)");
-                }
-                o
-            })
-        }
-    };
+        o
+    });
     let push_s = t_push.elapsed().as_secs();
     // The coordinator's per-union phases: compose (apply/rebase), then pre-push's (setup, fmt,
-    // gen = regeneration, build, spec, tests) and the whole push (lock wait, push).
+    // build, spec, tests) and the whole push (lock wait, push).
     let phases = std::fs::read_to_string(dir.join("target/prepush-timings.txt"))
         .ok()
         .and_then(|t| t.lines().last().map(str::to_string))
@@ -984,7 +803,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
         })
         .collect();
     let summary = format!(
-        "lander-summary: {} branch(es) ({}); compose {compose_s} s; regenerate {gen_s} s; pre-push {phases}; push {push_s} s; {}; gates: {}",
+        "lander-summary: {} branch(es) ({}); compose {compose_s} s; pre-push {phases}; push {push_s} s; {}; gates: {}",
         set.len(),
         names.join(", "),
         if ok { "landed" } else { "failed" },
@@ -1047,9 +866,7 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
     // of bisecting with a full check per step (Dec 11: the tails guard and a spec-check error
     // each cost two 20-minute attempts).
     if failed && set.len() > 1 {
-        let culprits: Vec<&Branch> = if out.contains("would drop hand-written lines") {
-            tail_culprits(dir, &set)
-        } else if out.contains("error: spec ") {
+        let culprits: Vec<&Branch> = if out.contains("error: spec ") {
             spec_culprits(dir, &set, &out)
         } else {
             vec![]
@@ -1299,25 +1116,11 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                         );
                         attempt_docs(&dir, b)
                     } else {
-                        // The Lean ABI generator's own code lands alone (spec 004 DEC-7,
-                        // `forces_solo`); every other branch goes in unions of at most five,
-                        // oldest first (spec 004 FR19: a short union build). The older of the
-                        // two queues goes first.
-                        let (mut generator, mut plain): (Vec<&Branch>, Vec<&Branch>) =
-                            set.iter().partition(|b| forces_solo(&dir, b));
+                        // Unions of at most five, oldest first (spec 004 FR19: a short union build).
+                        let mut plain: Vec<&Branch> = set.iter().collect();
                         plain.sort_by_key(|b| b.time);
-                        generator.sort_by_key(|b| b.time);
-                        let generator_first = match (generator.first(), plain.first()) {
-                            (Some(g), Some(p)) => g.time < p.time,
-                            (Some(_), None) => true,
-                            _ => false,
-                        };
-                        if generator_first {
-                            attempt(&dir, vec![generator[0]])
-                        } else {
-                            plain.truncate(5);
-                            attempt(&dir, plain)
-                        }
+                        plain.truncate(5);
+                        attempt(&dir, plain)
                     };
                     attempted = true;
                     println!("lander: {n} landed");
@@ -1413,149 +1216,6 @@ fn attempt_docs(dir: &Path, b: &Branch) -> usize {
     0
 }
 
-/// Generator code (not its data tables, which owners change and which regenerate only the crates
-/// they affect: spec 016 FR40).
-const GENERATOR_SOURCES: &[&str] = &[
-    "crates/lean-abi-gen/src/",
-    "xtask/src/gen_check.rs",
-    "xtask/src/abi_gen.rs",
-    "xtask/src/rt.rs",
-    "xtask/src/grammar_gen.rs",
-];
-
-/// Whether a branch changes generator code since it left main.
-fn touches_generator(dir: &Path, b: &Branch) -> bool {
-    git(
-        dir,
-        &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
-    )
-    .map(|(_, out)| {
-        out.lines()
-            .any(|f| GENERATOR_SOURCES.iter().any(|p| f.starts_with(p)))
-    })
-    .unwrap_or(false)
-}
-
-/// spec 004 DEC-7 (vjeux, Dec 16): whether a branch lands alone, outside any union: only for a
-/// change to the Lean ABI generator itself (`crates/lean-abi-gen/src/`), whose regeneration of
-/// everything a failure would charge to every branch beside it; the generator's xtask drivers
-/// join unions (which then regenerate everything, `touches_generator`).
-fn forces_solo(dir: &Path, b: &Branch) -> bool {
-    git(
-        dir,
-        &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
-    )
-    .map(|(_, out)| solo_files(&out.lines().collect::<Vec<_>>()))
-    .unwrap_or(false)
-}
-
-/// spec 004 DEC-7: whether changed `files` make a branch land alone ([`forces_solo`]).
-pub fn solo_files(files: &[&str]) -> bool {
-    files
-        .iter()
-        .any(|f| f.starts_with("crates/lean-abi-gen/src/"))
-}
-
-/// spec 004 DEC-7: whether main's commits since `b` left it and `b`'s own do not both concern a
-/// generator (an input or an output of one): then each side's generated sources stay what that
-/// side regenerated, and the union needs no regeneration.
-fn generated_sides_disjoint(dir: &Path, b: &Branch) -> bool {
-    let Ok((true, base)) = git(dir, &["merge-base", "origin/main", &b.tip]) else {
-        return false;
-    };
-    let base = base.trim();
-    let files = |range: String| -> Vec<String> {
-        git(dir, &["diff", "--name-only", &range])
-            .map(|(_, s)| s.lines().map(String::from).collect())
-            .unwrap_or_default()
-    };
-    let main_side = files(format!("{base}..origin/main"));
-    let branch_side = files(format!("{base}..{}", b.tip));
-    sides_disjoint(
-        &crate::gen_check::generators(dir),
-        &main_side.iter().map(String::as_str).collect::<Vec<_>>(),
-        &branch_side.iter().map(String::as_str).collect::<Vec<_>>(),
-    )
-}
-
-/// spec 004 DEC-7: whether at most one of two sides' changed files concerns any of `generators`.
-pub fn sides_disjoint(
-    generators: &[crate::gen_check::Generator],
-    main_side: &[&str],
-    branch_side: &[&str],
-) -> bool {
-    crate::gen_check::selected(generators, main_side).is_empty()
-        || crate::gen_check::selected(generators, branch_side).is_empty()
-}
-
-/// The lines after `# ---- end of …` markers in every crate's ports.txt: hand-written lines that a
-/// generated block's regeneration must keep.
-fn ports_tails(dir: &Path) -> Vec<(std::path::PathBuf, Vec<String>)> {
-    let mut out = vec![];
-    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
-        return out;
-    };
-    for e in rd.flatten() {
-        let p = e.path().join("ports.txt");
-        let Ok(t) = std::fs::read_to_string(&p) else {
-            continue;
-        };
-        // Hand lines a regeneration would drop: after a generated block's end marker, and inside
-        // the block (anything not of its generated `NAME = derived::fn` form: Dec 11, 80 module and
-        // initFn lines placed under the header vanished in a union's regeneration).
-        let (mut after, mut inside) = (false, false);
-        let mut lines = vec![];
-        let mut kept = vec![];
-        for l in t.lines() {
-            if l.starts_with("# ---- end of ") {
-                inside = false;
-                after = true;
-                kept.append(&mut lines);
-                continue;
-            }
-            if l.starts_with("# ---- ") && l.contains("generated") {
-                inside = true;
-                after = false;
-                kept.append(&mut lines);
-                continue;
-            }
-            if inside && !l.trim().is_empty() && !is_generated_line(l) {
-                kept.push(l.to_string());
-            }
-            if after && !l.trim().is_empty() {
-                lines.push(l.to_string());
-            }
-        }
-        lines.append(&mut kept);
-        if !lines.is_empty() {
-            out.push((p, lines));
-        }
-    }
-    out
-}
-
-/// The recorded tail lines a regeneration removed (file: first lines).
-fn dropped_tail_lines(_dir: &Path, tails: &[(std::path::PathBuf, Vec<String>)]) -> Vec<String> {
-    let mut out = vec![];
-    for (p, lines) in tails {
-        let now = std::fs::read_to_string(p).unwrap_or_default();
-        let have: std::collections::HashSet<&str> = now.lines().collect();
-        let gone: Vec<&String> = lines
-            .iter()
-            .filter(|l| !have.contains(l.as_str()))
-            .collect();
-        if !gone.is_empty() {
-            out.push(format!(
-                "{}: {} line(s), e.g. {}",
-                p.display(),
-                gone.len(),
-                gone[0]
-            ));
-        }
-    }
-    out
-}
-
 /// Drops repeated identical lines (the same `key = value`) within a TOML section of every
 /// crate's Cargo.toml; whether any file changed.
 fn dedupe_manifests(dir: &Path) -> bool {
@@ -1586,64 +1246,33 @@ fn dedupe_manifests(dir: &Path) -> bool {
             changed = true;
         }
     }
-    // A ports.txt entry repeated verbatim (the same key, path and state) is one entry twice: a
-    // branch re-adding entries main already has (IR's six PushProj lines next to kernel's, Dec 10)
-    // made the generated export! define their module twice. Comment lines are left alone.
-    let Ok(rd) = std::fs::read_dir(dir.join("crates")) else {
-        return changed;
-    };
-    for e in rd.flatten() {
-        let p = e.path().join("ports.txt");
-        let Ok(text) = std::fs::read_to_string(&p) else {
-            continue;
-        };
-        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-        let mut out = String::new();
-        let mut dropped = false;
-        for l in text.lines() {
-            let t = l.trim();
-            if !t.is_empty()
-                && !t.starts_with('#')
-                && t.contains(" = ")
-                && !seen.insert(t.to_string())
-            {
-                dropped = true;
-                continue;
-            }
-            out.push_str(l);
-            out.push('\n');
-        }
-        if dropped && std::fs::write(&p, out).is_ok() {
-            changed = true;
-        }
-    }
     changed
 }
 
 #[cfg(test)]
 mod tests {
-    /// spec 004 FR20: a rebase-conflict bounce leads with the hand-written files and marks the
-    /// generated ones as regenerated (positive control: a generated-only output is kept as is).
+    /// spec 004 FR20: a rebase-conflict bounce leads with the files that conflicted (positive
+    /// control: an output naming none is kept as is).
     #[test]
-    fn conflict_bounces_lead_with_the_hand_written_files() {
-        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/ports.txt\nerror: could not apply 544bd48";
+    fn conflict_bounces_lead_with_the_conflicted_files() {
+        let out = "CONFLICT (content): Merge conflict in crates/slean-lean/src/lean_globals.rs\nCONFLICT (content): Merge conflict in crates/slean-lean/src/module_init.rs\nerror: could not apply 544bd48";
         let n = super::conflict_note(out);
         assert!(
             n.starts_with(
-                "hand-written conflict(s), the reason for the bounce: crates/slean-lean/ports.txt\n(generated, the lander would have regenerated them: crates/slean-lean/src/gen/exports.rs)"
+                "conflict(s), the reason for the bounce: crates/slean-lean/src/lean_globals.rs, crates/slean-lean/src/module_init.rs\n"
             ),
             "{n}"
         );
         assert!(n.ends_with(out), "{n}");
-        let gen_only = "CONFLICT (content): Merge conflict in crates/x/src/gen/exports.rs\n";
-        assert_eq!(super::conflict_note(gen_only), gen_only);
+        let none = "error: cannot rebase\n";
+        assert_eq!(super::conflict_note(none), none);
     }
 
-    /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section, and
-    /// ports.txt entries repeated verbatim, are deduplicated in the composed union; distinct lines
-    /// and comments stay (positive control: a clean tree changes nothing).
+    /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section are
+    /// deduplicated in the composed union; distinct lines stay (positive control: a clean tree
+    /// changes nothing).
     #[test]
-    fn doubled_manifest_keys_and_port_entries_are_deduplicated() {
+    fn doubled_manifest_keys_are_deduplicated() {
         let root = std::env::temp_dir().join(format!("lander-dedupe-{}", std::process::id()));
         let c = root.join("crates/x");
         std::fs::create_dir_all(&c).unwrap();
@@ -1652,18 +1281,10 @@ mod tests {
             "[package]\nname = \"x\"\n\n[dependencies]\nslean-data = { path = \"../slean-data\" }\nlean-obj = { path = \"../lean-obj\" }\nslean-data = { path = \"../slean-data\" }\n",
         )
         .unwrap();
-        std::fs::write(
-            c.join("ports.txt"),
-            "# a comment\nLean.A.f = a::f\n# a comment\nLean.A.g = a::g\nLean.A.f = a::f\n",
-        )
-        .unwrap();
         assert!(super::dedupe_manifests(&root));
         let toml = std::fs::read_to_string(c.join("Cargo.toml")).unwrap();
         assert_eq!(toml.matches("slean-data =").count(), 1, "{toml}");
         assert!(toml.contains("lean-obj ="));
-        let ports = std::fs::read_to_string(c.join("ports.txt")).unwrap();
-        assert_eq!(ports.matches("Lean.A.f = a::f").count(), 1, "{ports}");
-        assert_eq!(ports.matches("# a comment").count(), 2, "{ports}");
         assert!(!super::dedupe_manifests(&root));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1756,7 +1377,7 @@ fn kill_group(pid: u32) {
 }
 
 /// A path the documentation fast lane accepts (spec 004 FR19): specs, Markdown, porting/ and
-/// perf/ notes; never Rust, a Cargo file, ports.txt, calls*.txt, handles.txt, lean-patches/ or
+/// perf/ notes; never Rust, a Cargo file, calls*.txt, handles.txt, lean-patches/ or
 /// .cargo/.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
@@ -1767,7 +1388,6 @@ pub fn is_doc_path(p: &str) -> bool {
         || p.starts_with("perf/");
     let code = p.ends_with(".rs")
         || name.starts_with("Cargo.")
-        || name == "ports.txt"
         || (name.starts_with("calls") && name.ends_with(".txt"))
         || name == "handles.txt"
         || name.ends_with("-handles.txt")
@@ -1947,54 +1567,6 @@ fn publish_status(dir: &Path, text: &str) -> bool {
     .is_ok_and(|r| r.0)
 }
 
-/// The branches whose own ports.txt files carry hand lines after a generated block's end
-/// marker (what the regeneration would drop): the tails guard's culprits.
-fn tail_culprits<'a>(dir: &Path, set: &[&'a Branch]) -> Vec<&'a Branch> {
-    // Hand lines at risk: after a generated block's end marker, or inside the block in any form
-    // other than its generated `NAME = derived::fn` lines.
-    let tail = |text: &str| -> Vec<String> {
-        let (mut inside, mut after) = (false, false);
-        let mut out = vec![];
-        for l in text.lines() {
-            if l.starts_with("# ---- end of ") {
-                inside = false;
-                after = true;
-                continue;
-            }
-            if l.starts_with("# ---- ") && l.contains("generated") {
-                inside = true;
-                after = false;
-                continue;
-            }
-            if !l.trim().is_empty() && (after || (inside && !is_generated_line(l))) {
-                out.push(l.to_string());
-            }
-        }
-        out
-    };
-    set.iter()
-        .copied()
-        .filter(|b| {
-            let files = git(
-                dir,
-                &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
-            )
-            .map(|r| r.1)
-            .unwrap_or_default();
-            files.lines().filter(|f| f.ends_with("ports.txt")).any(|f| {
-                let theirs = git(dir, &["show", &format!("{}:{f}", b.tip)])
-                    .map(|r| r.1)
-                    .unwrap_or_default();
-                let main = git(dir, &["show", &format!("origin/main:{f}")])
-                    .map(|r| r.1)
-                    .unwrap_or_default();
-                let (t, m) = (tail(&theirs), tail(&main));
-                t.iter().any(|l| !m.contains(l))
-            })
-        })
-        .collect()
-}
-
 /// The branches touching the spec a spec-check failure names (`error: spec <id> FR<n>: …`).
 fn spec_culprits<'a>(dir: &Path, set: &[&'a Branch], out: &str) -> Vec<&'a Branch> {
     let ids: Vec<String> = out
@@ -2074,7 +1646,7 @@ mod fr19_tests {
     }
 
     /// spec 004 FR19: the documentation fast lane takes specs, Markdown and porting/perf notes,
-    /// and no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file.
+    /// and no Rust, Cargo, calls, handles, lean-patches or .cargo file.
     #[test]
     fn documentation_paths_are_told_apart() {
         for p in [
@@ -2090,8 +1662,7 @@ mod fr19_tests {
             "xtask/src/lander.rs",
             "Cargo.toml",
             "crates/x/Cargo.lock",
-            "crates/x/ports.txt",
-            "crates/lean-abi-gen/calls-aux.txt",
+            "crates/lean-abi-gen/updates.txt",
             "crates/lean-abi-gen/import-handles.txt",
             ".cargo/config.toml",
             "perf/startup-gate.rs",
@@ -2106,67 +1677,6 @@ mod fr19_tests {
         assert_eq!(super::chrono_like(0), "1970-01-01 00:00 UTC");
         assert_eq!(super::chrono_like(1796978161), "2026-12-11 08:36 UTC");
     }
-}
-
-#[cfg(test)]
-mod tails_tests {
-    /// spec 004 FR20: hand lines inside a generated block (not of its `= derived::` form) are at
-    /// risk like those after its end marker; the block's generated lines are not (Dec 11: 80
-    /// module and initFn lines under the header vanished in a union's regeneration).
-    #[test]
-    fn hand_lines_inside_a_generated_block_are_guarded() {
-        let dir = std::env::temp_dir().join(format!("lander-tails-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("crates/c")).unwrap();
-        std::fs::write(
-            dir.join("crates/c/ports.txt"),
-            "A = a::f\n\
-             # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n\
-             Lean.M = module\n\
-             X.instBEqY.beq = derived::x_beq\n\
-             # pending (init! would interpret): X.instBEqY = derived::x_inst\n\
-             # ---- end of derived instances ----\n\
-             # ---- generated constants ----\n\
-             Y.c = gen_constants::c_y\n\
-             # pending (generated constants, interpreted): Y.d = gen_constants::c_d\n\
-             # ---- end of generated constants ----\n\
-             B = b::g\n",
-        )
-        .unwrap();
-        let tails = super::ports_tails(&dir);
-        let lines: Vec<&String> = tails.iter().flat_map(|(_, l)| l).collect();
-        assert!(lines.iter().any(|l| *l == "Lean.M = module"), "{lines:?}");
-        assert!(lines.iter().any(|l| *l == "B = b::g"), "{lines:?}");
-        // Positive control: the generated lines and the hand line above the header are not at risk.
-        assert!(
-            !lines
-                .iter()
-                .any(|l| l.contains("derived::") || l.contains("gen_constants::")),
-            "{lines:?}"
-        );
-        assert!(!lines.iter().any(|l| *l == "A = a::f"), "{lines:?}");
-        // A regeneration that drops the inside line is reported.
-        std::fs::write(
-            dir.join("crates/c/ports.txt"),
-            "A = a::f\n\
-             # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----\n\
-             X.instBEqY.beq = derived::x_beq\n\
-             # ---- end of derived instances ----\n\
-             B = b::g\n",
-        )
-        .unwrap();
-        let dropped = super::dropped_tail_lines(&dir, &tails);
-        assert_eq!(dropped.len(), 1, "{dropped:?}");
-        assert!(dropped[0].contains("Lean.M = module"), "{dropped:?}");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
-/// A line a generated ports.txt block writes itself: `NAME = derived::fn` (spec 002 FR17's derived
-/// instances), pending forms included. Anything else inside a block is hand-written, and a
-/// regeneration would drop it.
-fn is_generated_line(l: &str) -> bool {
-    l.contains(" = derived::") || l.contains(" = gen_")
 }
 
 /// The last branch that failed alone: holder, tip, failure signature, main.
@@ -2240,22 +1750,6 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
-    /// spec 004 FR19: the lander names each generator the regeneration ran and its time
-    /// (positive control: output without generators names none).
-    #[test]
-    fn the_regeneration_is_timed_by_generator() {
-        let out = "gen-check: safe views and glue (cargo xtask abi-gen --safe)\nnoise\ngen-check: ok in 312 s\ngen-check: port exports (cargo xtask abi-gen --exports --force)\ngen-check: ok in 71 s\n";
-        assert_eq!(
-            super::generator_timings(out),
-            ["safe views and glue 312 s", "port exports 71 s"]
-        );
-        assert!(
-            super::generator_timings(
-                "gen-check: the pushed commits touch no generator's inputs or outputs\n"
-            )
-            .is_empty()
-        );
-    }
 
     /// spec 004 FR32, spec 036 FR7: the vendored Lean sources' lines and names are left out of the
     /// deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:
@@ -2304,39 +1798,6 @@ mod main_fault_tests {
             "an edited vendored tree is checked: {edited:?}"
         );
         let _ = std::fs::remove_dir_all(&repo);
-    }
-
-    /// spec 004 DEC-7: only the Lean ABI generator's own code lands alone, and a land needs no
-    /// regeneration when at most one side touches a generator's inputs or outputs (positive
-    /// control: both sides changing a ports.txt regenerate).
-    #[test]
-    fn lands_skip_the_work_that_cannot_change_anything() {
-        assert!(super::solo_files(&["crates/lean-abi-gen/src/lib.rs"]));
-        assert!(!super::solo_files(&[
-            "xtask/src/abi_gen.rs",
-            "xtask/src/lander.rs"
-        ]));
-        let g = vec![crate::gen_check::Generator {
-            name: "port exports".into(),
-            args: vec![],
-            inputs: vec!["/ports.txt".into()],
-            outputs: vec!["/src/gen/exports.rs".into()],
-        }];
-        assert!(super::sides_disjoint(
-            &g,
-            &["crates/a/ports.txt"],
-            &["crates/b/src/lib.rs"]
-        ));
-        assert!(super::sides_disjoint(
-            &g,
-            &["specs/x.md"],
-            &["crates/b/ports.txt"]
-        ));
-        assert!(!super::sides_disjoint(
-            &g,
-            &["crates/a/ports.txt"],
-            &["crates/b/ports.txt"]
-        ));
     }
 
     /// spec 004 FR32: a local deny-rules file's terms (comments and blank lines left out, case
@@ -2600,13 +2061,13 @@ mod main_fault_tests {
         // The reports every pre-push prints before its error don't make two failures alike.
         let reports = "slean-kernel: 11 unsafe blocks (budget 11)\nslean-term: 37 unsafe blocks (budget 37)\n";
         let d = format!(
-            "{reports}error: direct-calls --check: over budget:\n  slean-cli: 145 lean-calls crossings into Lean/Lake, budget 144\nerror: push: pre-push failed; nothing was pushed"
+            "{reports}error: env-check: not listed in specs/007:\n  SLEAN_FOO_BAR (crates/slean-cli/src/main.rs:145)\nerror: push: pre-push failed; nothing was pushed"
         );
         let e = format!(
             "{reports}error: byname-check: by-name lookups whose names cannot be enumerated statically:\n  crates/slean-ir/tests/plugin_shim.rs:72 lookup_native some\nerror: push: pre-push failed; nothing was pushed"
         );
         assert_ne!(super::failure_signature(&d), super::failure_signature(&e));
-        assert!(super::failure_signature(&d).contains("slean-cli: 145"));
+        assert!(super::failure_signature(&d).contains("SLEAN_FOO_BAR"));
         assert!(super::failure_signature(&e).contains("plugin_shim.rs:72"));
     }
 }

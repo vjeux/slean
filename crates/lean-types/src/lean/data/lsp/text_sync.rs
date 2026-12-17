@@ -3,6 +3,10 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
 
 #[lean_obj::lean_struct("Lean.Lsp.DidChangeTextDocumentParams")]
+#[derive(LeanToJson, LeanFromJson)]
+#[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier)]
+#[lean(field = "contentChanges", get = content_changes, ty = lean_obj::LArray<crate::lean::data::lsp::text_sync::TextDocumentContentChangeEvent>)]
+#[lean(mk = <crate::lean::data::lsp::text_sync::DidChangeTextDocumentParams as crate::lean::data::lsp::text_sync::DidChangeTextDocumentParamsApi>::mk(text_document, content_changes))]
 pub struct DidChangeTextDocumentParams {
     text_document: crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier,
     content_changes: lean_obj::LArray<TextDocumentContentChangeEvent>,

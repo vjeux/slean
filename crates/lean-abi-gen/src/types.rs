@@ -349,8 +349,8 @@ pub struct TypeDb {
     /// Instance function declaration -> what the instance object over it needs (set by
     /// [`TypeDb::find_derived`]).
     pub derived_fns: FxHashMap<String, DerivedFn>,
-    /// Type -> its derived `RpcEncodable` instance's `enc` and `dec` (crate::derive_rpc).
-    pub rpc_fns: FxHashMap<String, crate::derive_rpc::RpcFns>,
+    /// The types with a derived `RpcEncodable` instance (its `enc` and `dec`, crate::derive_rpc).
+    pub rpc_types: FxHashSet<String>,
     /// (Type name, class) -> its derived instance's name, when not `<ns>.inst<Class><Last>` (a
     /// `deriving instance` command names it after its own namespace: `Lean.Syntax.instRepr`).
     pub derived_inst: FxHashMap<(String, &'static str), String>,
@@ -360,9 +360,6 @@ pub struct TypeDb {
     /// (Type name, class) -> its derived function's declaration, when not `<instance>.<method>` (a
     /// private type's `.default` keeps the public name).
     pub derived_decl: FxHashMap<(String, &'static str), String>,
-    /// `deriving TypeName` (Lean/Elab/Deriving/TypeName.lean): each compiled `instImpl` (`.mk _ `T`)
-    /// and instance over it, with `T`: at runtime the instance is the `Name` itself.
-    pub type_names: Vec<(String, String)>,
     /// The structures (`structureExt`'s entries in the .olean files, Lean's `isStructure`), set by
     /// [`TypeDb::find_derived`].
     pub structures: FxHashSet<String>,
@@ -374,12 +371,6 @@ pub struct TypeDb {
     /// Type name -> the Rust expression of its derived `Inhabited` default (set by
     /// [`TypeDb::derivable`]).
     pub inhabited: std::sync::Mutex<FxHashMap<String, String>>,
-    /// The derived `Inhabited` defaults left out, and why.
-    pub inhabited_skipped: std::sync::Mutex<Vec<String>>,
-    /// The other derived instances lean-derive cannot generate yet, and why (a field depending on
-    /// another field, a field type without the class): `abi-gen --safe` lists them, so a port
-    /// that needs one knows it stays compiled (spec 002 FR17).
-    pub derive_skipped: std::sync::Mutex<Vec<String>>,
     /// spec 002 FR17: the structures whose derived `Repr` reaches fields with no Rust `Repr` of their
     /// type through the instance Lean's handler chose for them (`reprfield … inst = "D"`, a `def`
     /// type's: `Std.Time.Day.Ordinal`'s): view path -> (field's Lean name, instance).
@@ -690,17 +681,14 @@ impl TypeDb {
             emitted: None,
             derived: FxHashMap::default(),
             derived_fns: FxHashMap::default(),
-            rpc_fns: FxHashMap::default(),
+            rpc_types: FxHashSet::default(),
             derived_inst: FxHashMap::default(),
             ambiguous_inst: Default::default(),
             derived_decl: FxHashMap::default(),
-            type_names: Vec::new(),
             structures: FxHashSet::default(),
             struct_search: Vec::new(),
             struct_fields: Default::default(),
             inhabited: Default::default(),
-            inhabited_skipped: Default::default(),
-            derive_skipped: Default::default(),
             repr_via: Default::default(),
             rust_valued: Default::default(),
             updates: Default::default(),

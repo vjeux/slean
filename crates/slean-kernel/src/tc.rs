@@ -210,17 +210,59 @@ pub fn decline<T>(msg: impl Into<String>) -> R<T> {
     }))
 }
 
-/// Upper bound on the bytes of numerals the kernel computes: Lean's `LEAN_NAT_MAX_SIZE`
-/// (read once; 128 MiB by default, as in Lean).
+/// Upper bound on the bytes of numerals the kernel computes: Lean's `LEAN_NAT_MAX_SIZE`, read once
+/// ([`read_nat_size`]).
 pub(crate) fn nat_max_size() -> usize {
     static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *N.get_or_init(|| {
-        std::env::var("LEAN_NAT_MAX_SIZE")
-            .ok()
-            .and_then(|s| s.parse::<u64>().ok())
-            .map_or(128 * 1024 * 1024, |v| v as usize)
-    })
+    *N.get_or_init(|| read_nat_size(std::env::var_os("LEAN_NAT_MAX_SIZE").as_deref()))
 }
+
+/// `LEAN_NAT_MAX_SIZE_DEFAULT`: 128 MiB.
+const NAT_MAX_SIZE_DEFAULT: usize = 128 * 1024 * 1024;
+
+/// `read_nat_size_env` (src/kernel/type_checker.cpp): the value of `strtoull(s, &end, 10)`, the
+/// default when it read no digit or something follows the number. White space and a sign may come
+/// first, a negative number wraps around, and one past 64 bits is the largest.
+fn read_nat_size(value: Option<&std::ffi::OsStr>) -> usize {
+    let Some(s) = value else {
+        return NAT_MAX_SIZE_DEFAULT;
+    };
+    let b = s.as_encoded_bytes();
+    let mut i = b
+        .iter()
+        .take_while(|c| matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r'))
+        .count();
+    let neg = match b.get(i) {
+        Some(b'-') => {
+            i += 1;
+            true
+        }
+        Some(b'+') => {
+            i += 1;
+            false
+        }
+        _ => false,
+    };
+    let digits = &b[i..];
+    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
+        return NAT_MAX_SIZE_DEFAULT;
+    }
+    let mut v: u64 = 0;
+    for &d in digits {
+        match v
+            .checked_mul(10)
+            .and_then(|x| x.checked_add(u64::from(d - b'0')))
+        {
+            Some(x) => v = x,
+            None => return usize::MAX,
+        }
+    }
+    (if neg { v.wrapping_neg() } else { v }) as usize
+}
+
+/// The bytes Lean's kernel counts for a number below 2^64 (`lean_nat_size_in_bytes`: a scalar
+/// occupies one machine word, and so does a one-limb number; [`nat_bytes`]).
+pub(crate) const WORD_NAT_BYTES: usize = 8;
 
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
 const DEFAULT_STACK_ROOM: usize = 4 << 20;
@@ -356,26 +398,11 @@ pub struct Checker<'a, C = Kernel> {
     /// Lean v4.36.0's order in `inductive_reduce_rec`, the major premise reduced before structure
     /// eta, for the terms a query returns (spec 014 FR29); otherwise eta first, as Lean's master.
     pub v4_36_rec_order: bool,
-    /// Lean's kernel's heartbeats (`check_system`'s ticks: one per `whnf_core`, `infer_type_core`
-    /// and `is_def_eq_core`), the count so far and the limit past which the check stops with a
-    /// deterministic timeout (0: none), as Lean's kernel counts them (spec 014 FR31).
-    pub ticks: u64,
-    /// The heartbeat limit (0: none).
-    pub max_ticks: u64,
-    /// The check stopped past `max_ticks`.
-    pub timed_out: bool,
-    /// Lean's kernel's recursion depth ([`Checker::lean_enter`]) and its limit (0: none).
-    pub lean_depth: u32,
-    /// The recursion depth past which the check stops with `deepRecursion` (0: none).
-    pub max_lean_depth: u32,
-    /// The check stopped past `max_lean_depth`.
-    pub deep: bool,
-    /// Lean v4.37.0's kernel rules where they differ from v4.36's (spec 036 FR2): proof
-    /// irrelevance before `whnf_core`, structure eta against a constructor applied to fewer than
-    /// all its arguments, a recursor's major premise left as it is when a proof and eta-expanded
-    /// only for a recursor eliminating into all universes, an inductive block's types refused
-    /// with loose bound variables.
-    pub v4_37: bool,
+    /// The checker's steps (one per `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
+    /// Lean's kernel counts a heartbeat) and the budget past which a check declines with
+    /// [`crate::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
+    ticks: u64,
+    max_ticks: u64,
     /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
     /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
     pub unfolds: Option<FxHashMap<NameId, u64>>,
@@ -565,13 +592,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             lparams: None,
             safety: DefinitionSafety::Safe,
             v4_36_rec_order: false,
-            v4_37: false,
             ticks: 0,
             max_ticks: 0,
-            timed_out: false,
-            lean_depth: 0,
-            max_lean_depth: 0,
-            deep: false,
             unfolds: None,
             eager_reduce: false,
             infer_cache: [FxHashMap::default(), FxHashMap::default()],
@@ -1444,37 +1466,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let sp = std::hint::black_box(&marker) as *const u8 as usize;
         if self.stack_base.saturating_sub(sp) > self.stack_limit {
             self.depth -= 1;
-            return decline("deep recursion");
+            return decline(crate::nbe::OUT_OF_STACK);
         }
         Ok(())
     }
 
-    /// One level of Lean's kernel's recursion depth (`RecDepthGuard`), then one of its heartbeats
-    /// ([`Checker::tick`]), at the entry of `whnf_core`, `infer_type_core` and `is_def_eq_core`:
-    /// past `max_lean_depth`, `deepRecursion`, the check declined ([`Checker::deep`]).
-    #[inline]
-    fn lean_enter(&mut self) -> R<()> {
-        self.lean_depth += 1;
-        if self.max_lean_depth > 0 && self.lean_depth > self.max_lean_depth {
-            self.lean_depth -= 1;
-            self.deep = true;
-            return decline("deep recursion");
-        }
-        if let Err(e) = self.tick() {
-            self.lean_depth -= 1;
-            return Err(e);
-        }
-        Ok(())
+    /// Bounds the checks that follow: at most `steps` steps ([`Checker::tick`]), counted from
+    /// here; past them a check declines with [`crate::nbe::OUT_OF_STEPS`], which the bridge
+    /// reports as Lean reports its kernel's deterministic timeout (spec 014 FR31, spec 001 DEC-6).
+    pub fn set_limits(&mut self, steps: Option<u64>) {
+        self.ticks = 0;
+        self.max_ticks = steps.unwrap_or(0);
     }
 
-    /// One of Lean's kernel's heartbeats (`check_system`): past `max_ticks`, a deterministic
-    /// timeout, the check declined ([`Checker::timed_out`]).
+    /// One step, at the entry of `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
+    /// Lean's kernel counts a heartbeat (`check_system`): past `max_ticks`, the check declines.
     #[inline]
     fn tick(&mut self) -> R<()> {
         self.ticks += 1;
         if self.max_ticks > 0 && self.ticks > self.max_ticks {
-            self.timed_out = true;
-            return decline("deterministic timeout");
+            return decline(crate::nbe::OUT_OF_STEPS);
         }
         Ok(())
     }
@@ -1618,10 +1629,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 "type checker does not support loose bound variables, replace them with free variables before invoking it",
             );
         }
-        self.lean_enter()?;
-        let r = self.infer_core_entered(e, node, infer_only);
-        self.lean_depth -= 1;
-        r
+        self.tick()?;
+        self.infer_core_entered(e, node, infer_only)
     }
 
     fn infer_core_entered(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
@@ -1971,10 +1980,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
-        self.lean_enter()?;
-        let r = self.whnf_core_entered(e, cheap_rec, cheap_proj);
-        self.lean_depth -= 1;
-        r
+        self.tick()?;
+        self.whnf_core_entered(e, cheap_rec, cheap_proj)
     }
 
     fn whnf_core_entered(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
@@ -2367,17 +2374,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !self.is_const_named(self.st.app_head(e_type), induct) {
             return Ok(e);
         }
-        if self.v4_37 {
-            // Lean v4.37: eta only for a recursor that eliminates into all universes, one with more
-            // universe parameters than the first type of its block (the major's own type may be a
-            // nested auxiliary one).
-            let first = rec_val.all.first().copied().unwrap_or(induct);
-            self.ensure(first)?;
-            let first_lps = self.find_const(first).map(|c| c.cval().level_params.len());
-            if first_lps == Some(rec_val.cval.level_params.len()) {
-                return Ok(e);
-            }
-        } else if !large && self.is_prop(e_type)? {
+        if !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         Ok(self.expand_eta_struct(e_type, e))
@@ -2480,22 +2477,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit) && f.has_eta {
                 major = self.to_cnstr_when_eta(induct, major, cheap_rec, cheap_proj)?;
-            }
-        } else if self.v4_37 {
-            // Lean v4.37.0 (`inductive_reduce_rec`, src/kernel/inductive.h): v4.36's order, a proof
-            // major premise left as it is, then structure eta (v4.37's, [`Self::to_cnstr_when_structure`]).
-            if rec_val.k {
-                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
-            }
-            let mt = self.infer(major)?;
-            if !self.is_prop(mt)? {
-                major = self.whnf_major(major, cheap_rec, cheap_proj)?;
-            }
-            if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit)
-                && let Some(induct) = self.major_induct(rec_val)
-            {
-                major =
-                    self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
             }
         } else if self.v4_36_rec_order {
             // Lean v4.36.0 (`inductive_reduce_rec`, src/kernel/inductive.h): the major premise reduced
@@ -3103,10 +3084,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let fv = fv.clone();
             return self.try_eta_struct_renovated(t, s, &fv, f);
         }
-        if self.v4_37 {
-            let fv = fv.clone();
-            return self.try_eta_struct_v4_37(t, s, &fv);
-        }
         if s_args.len() != (fv.num_params + fv.num_fields) as usize {
             return Ok(false);
         }
@@ -3122,42 +3099,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let induct = fv.induct;
         for (i, &arg) in s_args.iter().enumerate().skip(np) {
             let proj = self.st.mk_proj(induct, (i - np) as u32, t);
-            if !self.is_def_eq(proj, arg)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    /// Lean v4.37's `try_eta_struct_core` (src/kernel/type_checker.cpp, v4.37.0): for a
-    /// non-recursive structure, also against its constructor applied to fewer than all its
-    /// parameters and fields, both sides then applied to fresh free variables for the missing
-    /// arguments (the binders of the constructor's type, `As -> fields -> I As`, so no `whnf`).
-    fn try_eta_struct_v4_37(&mut self, t: ExprId, s: ExprId, fv: &ConstructorVal) -> R<bool> {
-        if !self.is_non_rec_structure(fv.induct) {
-            return Ok(false);
-        }
-        let t_type = self.infer(t)?;
-        let mut s_type = self.infer(s)?;
-        if !self.is_def_eq(t_type, s_type)? {
-            return Ok(false);
-        }
-        let num_ctor_args = (fv.num_params + fv.num_fields) as usize;
-        let (mut t, mut s) = (t, s);
-        if self.spine(s).1.len() < num_ctor_args {
-            let mut fvars = Vec::new();
-            while let ExprView::Pi(x, d, b, bi) = self.view(s_type) {
-                let v = self.mk_local_decl(x, d, bi);
-                fvars.push(v);
-                s_type = instantiate1(&mut self.st, b, v);
-            }
-            t = self.st.mk_apps(t, &fvars);
-            s = self.st.mk_apps(s, &fvars);
-        }
-        let (_, s_args) = self.spine(s);
-        let np = fv.num_params as usize;
-        for (i, &arg) in s_args.iter().enumerate().skip(np) {
-            let proj = self.st.mk_proj(fv.induct, (i - np) as u32, t);
             if !self.is_def_eq(proj, arg)? {
                 return Ok(false);
             }
@@ -3532,10 +3473,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn is_def_eq_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        self.lean_enter()?;
-        let r = self.is_def_eq_core_entered(t, s);
-        self.lean_depth -= 1;
-        r
+        self.tick()?;
+        self.is_def_eq_core_entered(t, s)
     }
 
     fn is_def_eq_core_entered(&mut self, t: ExprId, s: ExprId) -> R<bool> {
@@ -3552,12 +3491,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 return Ok(true);
             }
         }
-        // Lean v4.37: proof irrelevance on the terms themselves, before `whnf_core`.
-        if self.v4_37
-            && let Some(r) = self.is_def_eq_proof_irrel(t, s)?
-        {
-            return Ok(r);
-        }
         let mut t_n = self.whnf_core(t, false, true)?;
         let mut s_n = self.whnf_core(s, false, true)?;
         if (t_n != t || s_n != s)
@@ -3569,9 +3502,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.mvar_head(t_n) || self.mvar_head(s_n) {
             return Self::mvar_decides();
         }
-        if !self.v4_37
-            && let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)?
-        {
+        if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
             return Ok(r);
         }
         if let Some(r) = self.lazy_delta_reduction(&mut t_n, &mut s_n)? {
@@ -3643,6 +3574,27 @@ mod nat_size_tests {
         assert_eq!(nat_bytes(&(BigUint::from(1u32) << 64)), 16);
         assert_eq!(nat_bytes(&((BigUint::from(1u32) << 128) - 1u32)), 16);
         assert_eq!(nat_bytes(&(BigUint::from(1u32) << 128)), 24);
+        assert_eq!(nat_bytes(&BigUint::from(u64::MAX)), super::WORD_NAT_BYTES);
+    }
+
+    /// spec 014 FR31: `LEAN_NAT_MAX_SIZE` is read as Lean's `read_nat_size_env` reads it
+    /// (`strtoull`; the outputs of stock Lean v4.36.0 on tests/data/fast_kernel_nat_tiny.lean under
+    /// these values agree).
+    #[test]
+    fn the_numeral_size_limit_is_read_as_lean_reads_it() {
+        use super::{NAT_MAX_SIZE_DEFAULT, read_nat_size};
+        let read = |s: &str| read_nat_size(Some(std::ffi::OsStr::new(s)));
+        assert_eq!(read_nat_size(None), NAT_MAX_SIZE_DEFAULT);
+        assert_eq!(read("4"), 4);
+        assert_eq!(read(" \t4"), 4);
+        assert_eq!(read("+4"), 4);
+        assert_eq!(read("-1"), usize::MAX);
+        assert_eq!(read("-0"), 0);
+        assert_eq!(read("99999999999999999999"), usize::MAX);
+        assert_eq!(read("18446744073709551615"), usize::MAX);
+        for default in ["", " ", "-", "4 ", "4x", "x", "0x10", "+-4"] {
+            assert_eq!(read(default), NAT_MAX_SIZE_DEFAULT, "{default:?}");
+        }
     }
 }
 

@@ -129,6 +129,11 @@ pub mod entries {
     use super::*;
 
     /// `unusedSimpArgs._lam_0` (`run`).
+    #[lean_obj::lean_export(
+        "Lean.Linter.unusedSimpArgs._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, cmd_stx: &Obj) -> Result<Obj, Exception> {
         let cmd_stx = cmd_stx.clone();
         run(m, &Syntax::from_obj(cmd_stx))?;
@@ -139,6 +144,7 @@ pub mod entries {
 /// `warnUnused stx i` (private, src/Lean/Linter/UnusedSimpArgs.lean:20): the lint on the `i`th simp
 /// argument of `stx`, with a hint whose suggestion omits it (and, for a `←` argument, a note that
 /// the arrow still removes the other direction).
+#[lean_obj::lean_export("_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.warnUnused", boxed)]
 pub fn warn_unused(
     m: &mut lean_types::monad::CoreM<'_>,
     stx: Syntax,

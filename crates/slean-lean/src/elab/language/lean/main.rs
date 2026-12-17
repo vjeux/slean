@@ -6,10 +6,10 @@
 //!
 //! `LeanProcessingM` (`ReaderT LeanProcessingContext BaseIO`) functions take the context
 //! borrowed; their `BaseIO` actions run directly. Tasks, promises and cancellation tokens are
-//! Lean's (lean-calls' `IO.Promise`, `IO.CancelToken`, `BaseIO.asTask`/`bindTask`/`chainTask`);
+//! Lean's (`IO.Promise`, `IO.CancelToken`, `BaseIO.asTask`/`bindTask`/`chainTask`);
 //! the continuations handed to them are closures over captured Lean values
 //! (`Closure::from_fn_with`, spec 003 FR13). Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::elab::language::basic::{
     diagnostics_empty, diagnostics_of_header_error, finished, get as snapshot_task_get, get_q,
@@ -124,12 +124,15 @@ fn finished_typed<T: Value>(stx: LOption<Syntax>, a: T) -> SnapshotTask<T> {
 /// `default : SnapshotTask α` for the `Inhabited α` instance `inst`.
 fn default_task<T: Value>(inst: &lean_types::init::prelude::Inhabited<T>) -> SnapshotTask<T> {
     ::lean_obj::retype(
-        crate::derived::lean_language_inst_inhabited_snapshot_task_default(inst.clone()),
+        crate::elab::language::basic::derived::lean_language_inst_inhabited_snapshot_task_default(
+            inst.clone(),
+        ),
     )
 }
 
 /// `LeanProcessingM.run act oldInputCtx?`: `act` under the context with the position of the
 /// first difference from the old input, when there is one.
+#[lean_obj::lean_export("Lean.Language.Lean.LeanProcessingM.run", erased = [0], world, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn lean_processing_m_run(
     act: Obj,
     old_input_ctx_q: LOption<InputContext>,
@@ -151,6 +154,7 @@ pub fn lean_processing_m_run(
 
 /// `isBeforeEditPos pos`: whether there was a previous run and `pos` is before the first textual
 /// change.
+#[lean_obj::lean_export("Lean.Language.Lean.isBeforeEditPos", world, boxed)]
 pub fn is_before_edit_pos(pos: &PosRaw, ctx: &LeanProcessingContext) -> bool {
     ctx.first_diff_pos_q()
         .get()
@@ -159,6 +163,7 @@ pub fn is_before_edit_pos(pos: &PosRaw, ctx: &LeanProcessingContext) -> bool {
 
 /// `withHeaderExceptions ex act` (private): `act`, or `ex` of a snapshot whose diagnostics are
 /// `act`'s exception as a header error.
+#[lean_obj::lean_export("_private.Lean.Language.Lean.0.Lean.Language.Lean.withHeaderExceptions", erased = [0], world, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &LeanProcessingContext) -> Obj {
     let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
     // not a Lean exception: the action's `IO` error (`(act ctx).toBaseIO`).
@@ -188,6 +193,7 @@ fn user_error(msg: String) -> IoError {
 
 /// `setOption opts decl name val`: `val` parsed by the type of `decl`'s default value and set in
 /// `opts`.
+#[lean_obj::lean_export("Lean.Language.Lean.setOption", io, boxed)]
 pub fn set_option(
     opts: Options,
     decl: OptionDecl,
@@ -236,6 +242,7 @@ pub fn set_option(
 /// `reparseOptions opts`: the options registered during import and left by the command line as
 /// strings parsed by their declarations; `weak.` prefixes removed, and an unknown option name an
 /// error unless it was weak.
+#[lean_obj::lean_export("Lean.Language.Lean.reparseOptions", io, boxed)]
 pub fn reparse_options(opts: Options) -> Result<Options, IoError> {
     reparse_options_in(None, opts)
 }
@@ -296,6 +303,7 @@ pub fn reparse_options_in(
 
 /// `getNiceCommandStartPos? stx` (private): the command's position, after its declaration
 /// modifiers (which are morally before the actual declaration).
+#[lean_obj::lean_export("_private.Lean.Language.Lean.0.Lean.Language.Lean.getNiceCommandStartPos?")]
 pub fn get_nice_command_start_pos_q(stx: Syntax) -> LOption<PosRaw> {
     let mut stx = stx;
     let k = mk_name(&["Lean", "Parser", "Command", "declModifiers"]);
@@ -307,6 +315,7 @@ pub fn get_nice_command_start_pos_q(stx: Syntax) -> LOption<PosRaw> {
 
 /// `waitForFinalCmdState? snap`: the final command state, waiting for every command, when the
 /// header was processed.
+#[lean_obj::lean_export("Lean.Language.Lean.waitForFinalCmdState?")]
 pub fn wait_for_final_cmd_state_q(
     snap: HeaderParsedSnapshot,
 ) -> LOption<lean_types::lean::elab::command::State> {
@@ -323,6 +332,9 @@ pub fn wait_for_final_cmd_state_q(
 }
 
 /// `waitForFinalCmdState?.goCmd snap`.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Lean.0.Lean.Language.Lean.waitForFinalCmdState?.goCmd"
+)]
 pub fn wait_for_final_cmd_state_q_go_cmd(
     snap: CommandParsedSnapshot,
 ) -> LOption<lean_types::lean::elab::command::State> {
@@ -343,6 +355,7 @@ pub fn wait_for_final_cmd_state_q_go_cmd(
 
 /// `foldCmdSnaps? snap init f`: `f` folded over the command snapshots in order, waiting for each
 /// command to be parsed; `none` if the header could not be processed.
+#[lean_obj::lean_export("Lean.Language.Lean.foldCmdSnaps?", erased = [0], red_arg(x1, x2, x3))]
 pub fn fold_cmd_snaps_q(snap: HeaderParsedSnapshot, init: Obj, f: Obj) -> LOption<Obj> {
     let Some(parsed) = snap.result_q().get() else {
         return LOption::none();
@@ -357,6 +370,7 @@ pub fn fold_cmd_snaps_q(snap: HeaderParsedSnapshot, init: Obj, f: Obj) -> LOptio
 }
 
 /// `foldCmdSnaps?.go snap acc`.
+#[lean_obj::lean_export("_private.Lean.Language.Lean.0.Lean.Language.Lean.foldCmdSnaps?.go", erased = [0], red_arg(x1, x2, x3))]
 pub fn fold_cmd_snaps_q_go(f: Obj, snap: CommandParsedSnapshot, acc: Obj) -> Obj {
     let (mut snap, mut acc) = (snap, acc);
     loop {
@@ -400,6 +414,7 @@ fn finished_leaf(
 /// `truncateToHeader snap`: `snap` with all elaborated command data discarded, retaining only the
 /// imported environment from the header (a synthetic terminal command whose state is the
 /// post-import one).
+#[lean_obj::lean_export("Lean.Language.Lean.truncateToHeader")]
 pub fn truncate_to_header(snap: HeaderParsedSnapshot) -> HeaderParsedSnapshot {
     let Some(parsed) = snap.result_q().get().cloned() else {
         return snap;
@@ -537,6 +552,11 @@ fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LSt
 /// `process.doElab stx revCmds cmdState beginPos snap cancelTk` (private): the command `stx`
 /// elaborated on `cmdState` (its per-command state reset), its exceptions logged and its
 /// captured output a message; the elaboration snapshot resolved. The full resulting state.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Lean.0.Lean.Language.Lean.process.doElab",
+    world,
+    boxed
+)]
 pub fn process_do_elab(
     stx: Syntax,
     rev_cmds: List<Syntax>,
@@ -608,22 +628,12 @@ pub fn process_do_elab(
             // `withLoggingExceptions act`
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {
                 let _ = crate::elab::info_tree::main::get_reset_info_trees(m);
-                if slean_version::HAS_SPLIT_MODULE_LINTERS_ASYNC {
-                    crate::elab::command::elab_command_top_level(m, stx.clone())?;
-                    if crate::parser::safe::entries2::is_terminal_command(stx.clone()) {
-                        let cmds: Vec<Syntax> = rev_cmds.iter().cloned().collect();
-                        let cmds: Vec<Syntax> = cmds.into_iter().rev().collect();
-                        crate::elab::command_linters::entries::run_module_linters_async(
-                            m,
-                            LArray::from_vec(cmds),
-                        )?;
-                    }
-                } else {
+                crate::elab::command::elab_command_top_level(m, stx.clone())?;
+                if crate::parser::safe::entries2::is_terminal_command(stx.clone()) {
                     let cmds: Vec<Syntax> = rev_cmds.iter().cloned().collect();
                     let cmds: Vec<Syntax> = cmds.into_iter().rev().collect();
-                    crate::elab::command::elab_command_top_level_with_cmds(
+                    crate::elab::command_linters::entries::run_module_linters_async(
                         m,
-                        stx.clone(),
                         LArray::from_vec(cmds),
                     )?;
                 }
@@ -801,12 +811,13 @@ fn parse_cmd_unchanged(
                     Obj::boxed(0)
                 },
             );
-            lean_calls::init::system::io::base_io_chain_task::<CommandParsedSnapshot>(
+            slean_init::system::init::system::io::base_io_chain_task(
                 Value::from_obj(caps[0].clone()),
                 k2.into_obj(),
                 Nat::small(0),
                 true,
-            )
+            );
+            Obj::boxed(0)
         },
     );
     slean_init::system::init::system::io::base_io_chain_task(
@@ -834,6 +845,11 @@ fn parse_cmd_unchanged(
 /// snapshot resolved into `prom`, then elaborated (in a new task when `sync`, as the
 /// fast-forwarding path is left), the following command parsed after it.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Lean.0.Lean.Language.Lean.process.parseCmd",
+    world,
+    boxed
+)]
 pub fn process_parse_cmd(
     old_q: LOption<CommandParsedSnapshot>,
     parser_state: lean_types::lean::parser::module::ModuleParserState,
@@ -1314,12 +1330,10 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                 Obj::boxed(0)
             },
         );
-        lean_calls::init::system::io::base_io_chain_task::<
-            lean_types::lean::elab::info_tree::types::InfoState,
-        >(
-            crate::elab::info_tree::basic::info_state_substitute_lazy(
+        slean_init::system::init::system::io::base_io_chain_task(
+            ::lean_obj::retype(crate::elab::info_tree::basic::info_state_substitute_lazy(
                 cmd_state.info_state().clone(),
-            ),
+            )),
             k.into_obj(),
             Nat::small(0),
             true,
@@ -1595,6 +1609,11 @@ fn mono_seconds() -> f64 {
 /// `process.processHeader stx origStx parserState` (private): a task processing the imports of
 /// the header `stx` (after `setupImports`), then the first command parsed (synchronously, the
 /// fast-forwarding path continuing in the task).
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Lean.0.Lean.Language.Lean.process.processHeader",
+    world,
+    boxed
+)]
 pub fn process_process_header(
     setup_imports: Obj,
     stx: lean_types::init::prelude::TSyntax,
@@ -1971,6 +1990,11 @@ fn parse_header_unchanged(
 
 /// `process.parseHeader old?` (private): the header parsed (or the old one reused when the edit
 /// is after the second command or the header is unchanged), its imports processed in a task.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Lean.0.Lean.Language.Lean.process.parseHeader",
+    world,
+    boxed
+)]
 pub fn process_parse_header(
     setup_imports: Obj,
     old_q: LOption<HeaderParsedSnapshot>,
@@ -2078,6 +2102,7 @@ pub fn process_parse_header(
 
 /// `process setupImports old?`: the entry point of the Lean language processor, the header
 /// parsed under the context with the old run's input (for reuse analysis).
+#[lean_obj::lean_export("Lean.Language.Lean.process", world, boxed)]
 pub fn process(
     setup_imports: Obj,
     old_q: LOption<HeaderParsedSnapshot>,
@@ -2107,6 +2132,7 @@ pub fn process(
 
 /// `processCommands inputCtx parserState commandState old?`: the commands processed without a
 /// header (for tool uses of the language processor), a task of the first command's snapshot.
+#[lean_obj::lean_export("Lean.Language.Lean.processCommands", world, boxed)]
 pub fn process_commands(
     input_ctx: &InputContext,
     parser_state: lean_types::lean::parser::module::ModuleParserState,
@@ -2150,6 +2176,7 @@ pub fn process_commands(
 
 /// `instMonadLiftProcessingTLeanProcessingT`'s `monadLift` (its `_lam_0`): the action run under
 /// the processing context of the Lean one.
+#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT._redArg._lam_0", erased = [0])]
 pub fn inst_monad_lift_processing_t_lean_processing_t_lam_0(act: Obj, ctx: Obj) -> Obj {
     let lctx = LeanProcessingContext::cast_ref(&ctx);
     Closure::cast_ref(&act).apply1(lctx.to_processing_context().clone().into_obj())
@@ -2163,6 +2190,7 @@ mod lift_paps {
 
 /// `instMonadLiftProcessingTLeanProcessingT`: `monadLift := fun act ctx => act
 /// ctx.toProcessingContext`, for any monad.
+#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_lift_processing_t_lean_processing_t() -> lean_types::init::prelude::MonadLift<Obj>
 {
     Value::from_obj(lift_paps::lam_0().into_obj())
@@ -2176,12 +2204,17 @@ mod lift_io_paps {
 
 /// `instMonadLiftLeanProcessingMLeanProcessingTIO`'s `monadLift` (its `_lam_0`): the `BaseIO`
 /// action run under the context, its value as `IO`'s result.
+#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io_lam_0(act: Obj, ctx: Obj) -> Obj {
     let v = Closure::cast_ref(&act).apply2(ctx, Obj::boxed(0));
     lean_obj::closure::est_out(Ok(v))
 }
 
 /// `instMonadLiftLeanProcessingMLeanProcessingTIO`.
+#[lean_obj::lean_export(
+    "Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO",
+    module = "Lean.Language.Lean"
+)]
 pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io()
 -> lean_types::init::prelude::MonadLift<Obj> {
     Value::from_obj(lift_io_paps::lam_0().into_obj())

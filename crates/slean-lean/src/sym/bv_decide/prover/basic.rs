@@ -102,6 +102,7 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
 }
 
 /// `reflectBV g`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reflectBV", boxed)]
 pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> {
     reflect_bv(m, &g)
 }
@@ -185,6 +186,7 @@ pub fn close_with_bv_reflection(
 }
 
 /// `closeWithBVReflection g unsatProver`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.closeWithBVReflection", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_close_with_bv_reflection(
     m: &mut ReifyM<'_>,
     g: MVarId,
@@ -194,6 +196,7 @@ pub fn entry_close_with_bv_reflection(
 }
 
 /// `UnsatProver.map f x g r`: `x g r`, its `.ok` value mapped by `f`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.UnsatProver.map", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
 pub fn entry_unsat_prover_map(
     l: &mut lean_types::monad::LemmaM<'_>,
     f: lean_obj::Obj,

@@ -33,34 +33,6 @@ pub fn migrated_file(module: &str) -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-/// spec 016 FR69: the derived declarations of the migrated modules' `#[derive(Lean..)]`
-/// (lean-export-abi's `derived`), each with its module's path in lean-types (`lean::message`) and
-/// whether it is a function the derive defines (else an instance the swapping crate builds as the
-/// closure over its method).
-pub fn derived_exports_of_migrated<'a>(
-    modules: impl IntoIterator<Item = &'a String>,
-) -> Result<std::collections::HashMap<String, (String, bool)>, String> {
-    let mut out = std::collections::HashMap::new();
-    for m in modules {
-        let Some(file) = migrated_file(m) else {
-            continue;
-        };
-        let text =
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let parsed = syn::parse_file(&text).map_err(|e| format!("{}: {e}", file.display()))?;
-        let rel = lean_abi_gen::types::module_path(m);
-        for item in &parsed.items {
-            let exports = lean_export_abi::derived::exports(item)
-                .map_err(|e| format!("{}: {e}", file.display()))?;
-            for e in exports {
-                let f = matches!(e.kind, lean_export_abi::derived::DerivedKind::Fn { .. });
-                out.insert(e.lean, (rel.clone(), f));
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// A field's place in a generated view.
 #[derive(Clone, Debug, PartialEq)]
 enum Place {
@@ -923,7 +895,7 @@ fn written_types(text: &str, pre: &str) -> Result<BTreeMap<String, TypeDesc>, St
 /// spec 016 FR68 (FR70's layout check): a migrated module's `#[lean_struct]`/`#[lean_enum]` items
 /// still lay out Lean's types as abi-gen's view of them does (`generated`, computed from the
 /// oleans): the same types, fields, names, types, places and shapes. abi-gen --safe runs it on
-/// every migrated module (gen-check), since nothing regenerates their files.
+/// every migrated module, since nothing regenerates their files.
 pub fn verify(module: &str, generated: &str) -> Result<(), String> {
     let Some(file) = migrated_file(module) else {
         return Ok(());
@@ -977,6 +949,27 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
             .ok()
             .flatten()
         })
+    }
+    fn skipped_classes(attrs: &[Attribute]) -> Vec<String> {
+        let mut out = Vec::new();
+        for a in attrs.iter().filter(|a| a.path().is_ident("lean")) {
+            let _ = a.parse_nested_meta(|m| {
+                if m.path.is_ident("skip") {
+                    m.parse_nested_meta(|c| {
+                        if let Some(id) = c.path.get_ident() {
+                            out.push(id.to_string());
+                        }
+                        Ok(())
+                    })?;
+                } else if m.input.peek(syn::token::Paren) {
+                    let _ = m.parse_nested_meta(|_| Ok(()));
+                } else if m.input.peek(Token![=]) {
+                    let _: proc_macro2::TokenStream = m.value()?.parse()?;
+                }
+                Ok(())
+            });
+        }
+        out
     }
     fn derives(attrs: &[Attribute]) -> Vec<String> {
         let mut out = Vec::new();
@@ -1039,8 +1032,14 @@ fn verify_derives(module: &str, generated: &str, text: &str, file: &str) -> Resu
             continue;
         };
         let allowed = model.get(&lean).cloned().unwrap_or_default();
+        // A `skip(C)` derive exports nothing: its impl serves other types' derives, which the
+        // model judges on their own.
+        let skipped = skipped_classes(attrs);
         for c in derives(attrs) {
-            if INSTANCE_CLASSES.contains(&c.as_str()) && !allowed.contains(&c) {
+            if INSTANCE_CLASSES.contains(&c.as_str())
+                && !allowed.contains(&c)
+                && !skipped.contains(&c)
+            {
                 refused.push(format!("{lean}: Lean{c}"));
             }
         }

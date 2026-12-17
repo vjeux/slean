@@ -168,11 +168,16 @@ pub mod exports {
     use super::*;
 
     /// `getLCtxWithExposedNames` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.ExposeNames.0.Lean.Meta.getLCtxWithExposedNames",
+        boxed
+    )]
     pub fn get_lctx_with_exposed_names(m: &mut MetaM<'_>) -> MetaResult<LocalContext> {
         crate::tactic::init_ports();
         super::get_lctx_with_exposed_names(m)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.withExposedNames", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn with_exposed_names(m: &mut MetaM<'_>, k: lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
         use lean_obj::Value;
         crate::tactic::init_ports();
@@ -183,6 +188,7 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.exposeNames", boxed)]
     pub fn expose_names(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         crate::tactic::init_ports();
         super::expose_names(m, &mvar_id)

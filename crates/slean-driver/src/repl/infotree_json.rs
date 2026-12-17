@@ -95,14 +95,8 @@ fn info_kind(i: &Info) -> &'static str {
         InfoView::OfErrorNameInfo { .. } => "ErrorNameInfo",
         InfoView::OfDocElabInfo { .. } => "DocElabInfo",
         InfoView::OfDocInfo { .. } => "DocInfo",
-        _ => slean_version::if_else_ge_4_36!({
-            match i.view() {
-                InfoView::OfChoiceResolutionInfo { .. } => "ChoiceResolutionInfo",
-                _ => unreachable!("Info's constructors"),
-            }
-        } else {
-            unreachable!("Info's constructors")
-        }),
+        InfoView::OfChoiceResolutionInfo { .. } => "ChoiceResolutionInfo",
+        _ => unreachable!("Info's constructors"),
     }
 }
 

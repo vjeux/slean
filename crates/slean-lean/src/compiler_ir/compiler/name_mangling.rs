@@ -25,7 +25,7 @@ fn push_hex(n: u32, val: u32, s: &mut String) {
 
 /// `String.mangleAux`: appends the mangled characters of `s` to `r`, a run of letters and digits
 /// copied at once (spec 015 FR34: module initializers' names are mangled at every import).
-fn mangle_aux(s: &str, r: &mut String) {
+pub fn mangle_aux(s: &str, r: &mut String) {
     let mut run = 0;
     for (i, c) in s.char_indices() {
         if c.is_ascii_alphabetic() || c.is_ascii_digit() {
@@ -58,6 +58,7 @@ pub fn mangle_str(s: &str) -> String {
 
 /// `String.Internal.mangle`: letters and digits stay, `_` doubles, every other character becomes
 /// `_x`, `_u` or `_U` and its code point in 2, 4 or 8 lowercase hexadecimal digits.
+#[lean_obj::lean_export("String.Internal.mangle", boxed)]
 pub fn string_internal_mangle(s: &LString) -> LString {
     LString::new(&mangle_str(s.as_str()))
 }
@@ -178,6 +179,7 @@ pub fn name_mangle_str(n: &Name, pre: &str) -> String {
 }
 
 /// `Lean.Name.mangle`.
+#[lean_obj::lean_export("Lean.Name.mangle")]
 pub fn name_mangle(n: Name, pre: LString) -> LString {
     let mut out = String::new();
     name_mangle_aux(&n, &mut out);
@@ -185,6 +187,7 @@ pub fn name_mangle(n: Name, pre: LString) -> LString {
 }
 
 /// `Lean.mkMangledBoxedName`: the mangled name of `mkBoxedName nm` from the mangled name of `nm`.
+#[lean_obj::lean_export("Lean.mkMangledBoxedName", symbol = "lean_mk_mangled_boxed_name")]
 pub fn mk_mangled_boxed_name(s: LString) -> LString {
     if s.as_str().ends_with("__") {
         s.append("_00__boxed")
@@ -206,11 +209,13 @@ fn package_prefix(pkg_q: &LOption<LString>) -> String {
 }
 
 /// `Lean.mkModuleInitializationStem`.
+#[lean_obj::lean_export("Lean.mkModuleInitializationStem", boxed)]
 pub fn mk_module_initialization_stem(module_name: Name, pkg_q: &LOption<LString>) -> LString {
     LString::new(&name_mangle_str(&module_name, &package_prefix(pkg_q)))
 }
 
 /// `Lean.mkModuleInitializationPrefix`.
+#[lean_obj::lean_export("Lean.mkModuleInitializationPrefix", boxed, repr(x0 = u8))]
 pub fn mk_module_initialization_prefix(phases: IRPhases) -> LString {
     LString::new(module_initialization_prefix(phases))
 }
@@ -224,6 +229,7 @@ fn module_initialization_prefix(phases: IRPhases) -> &'static str {
 }
 
 /// `Lean.mkModuleInitializationFunctionName`.
+#[lean_obj::lean_export("Lean.mkModuleInitializationFunctionName", boxed, repr(x2 = u8))]
 pub fn mk_module_initialization_function_name(
     module_name: Name,
     pkg_q: &LOption<LString>,
@@ -244,6 +250,7 @@ pub fn package_symbol_prefix(pkg_q: &LOption<LString>) -> String {
 }
 
 /// `Lean.mkPackageSymbolPrefix`.
+#[lean_obj::lean_export("Lean.mkPackageSymbolPrefix", boxed)]
 pub fn mk_package_symbol_prefix(pkg_q: &LOption<LString>) -> LString {
     LString::new(&package_symbol_prefix(pkg_q))
 }
@@ -372,6 +379,7 @@ pub fn demangle_str(s: &str) -> Name {
 }
 
 /// `Lean.Name.demangle`: the name `s = Name.mangle n ""` was produced from.
+#[lean_obj::lean_export("Lean.Name.demangle", boxed)]
 pub fn name_demangle(s: &LString) -> Name {
     demangle_str(s.as_str())
 }
@@ -385,70 +393,24 @@ pub fn demangle_q_str(s: &str) -> Option<Name> {
 }
 
 /// `Lean.Name.demangle?`: the demangled name, if `s` is the result of `Name.mangle _ ""`.
+#[lean_obj::lean_export("Lean.Name.demangle?", boxed)]
 pub fn name_demangle_q(s: &LString) -> LOption<Name> {
     LOption::from_option(demangle_q_str(s.as_str()))
-}
-
-#[cfg(test)]
-mod tests {
-    /// `String.mangleAux` as Lean writes it, a character at a time.
-    fn reference(s: &str) -> String {
-        let mut r = String::new();
-        for c in s.chars() {
-            if c.is_ascii_alphanumeric() {
-                r.push(c);
-            } else if c == '_' {
-                r.push_str("__");
-            } else if (c as u32) < 0x100 {
-                r.push_str(&format!("_x{:02x}", c as u32));
-            } else if (c as u32) < 0x10000 {
-                r.push_str(&format!("_u{:04x}", c as u32));
-            } else {
-                r.push_str(&format!("_U{:08x}", c as u32));
-            }
-        }
-        r
-    }
-
-    /// spec 015 FR34: mangling a string a run of letters and digits at a time gives what Lean's
-    /// `String.mangleAux` gives a character at a time: underscores, escapes of every width, and
-    /// runs at either end.
-    #[test]
-    fn mangling_by_runs_matches_lean() {
-        for s in [
-            "Lean",
-            "_closed_3",
-            "a_b__c_",
-            "x\u{ab}y",
-            "\u{3b1}\u{2081}",
-            "a\u{271d}",
-            "b'",
-            "",
-            "_",
-            "\u{1f600}z",
-            "\u{7f}\u{100}\u{ffff}\u{10000}",
-            "a.b c",
-        ] {
-            let mut r = String::from("pre");
-            super::mangle_aux(s, &mut r);
-            assert_eq!(r, format!("pre{}", reference(s)), "{s:?}");
-        }
-    }
 }
 
 /// This module's closed constants (spec 016 FR70): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1", module = "Lean.Compiler.NameMangling")] pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" = {
         let x_1 = 85u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1", module = "Lean.Compiler.NameMangling")] pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" = {
         let x_1 = 117u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1", module = "Lean.Compiler.NameMangling")] pub c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" = {
         let x_1 = 120u32;
         boxed(x_1 as usize)
     } }

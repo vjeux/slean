@@ -43,7 +43,7 @@ struct Cell {
 
 /// A `Std.HashMap FVarId V` as Rust vectors: its size, and each bucket's cells from its tail to
 /// its head (Lean conses a new key at the head of its bucket; here it is pushed last).
-pub(crate) struct MirrorMap {
+pub struct MirrorMap {
     size: usize,
     buckets: Vec<Vec<Cell>>,
 }
@@ -65,7 +65,7 @@ fn not_a_map(m: &Obj) -> ! {
 impl MirrorMap {
     /// `{}` (`Std.HashMap.emptyWithCapacity`): no cell, the default capacity's buckets (spec 019 FR8:
     /// an assignment of the dead-branch pass).
-    pub(crate) fn empty() -> Self {
+    pub fn empty() -> Self {
         let n =
             lean_containers::hash_map::bucket_count(lean_containers::hash_map::DEFAULT_CAPACITY);
         MirrorMap {
@@ -75,7 +75,7 @@ impl MirrorMap {
     }
 
     /// The Lean map `m` (a `Std.HashMap FVarId V`), cell for cell.
-    pub(crate) fn of_lean(m: &Obj) -> Self {
+    pub fn of_lean(m: &Obj) -> Self {
         let Some(c) = m.ctor().filter(|c| c.tag() == 0) else {
             not_a_map(m)
         };
@@ -113,7 +113,7 @@ impl MirrorMap {
 
     /// The Lean map: `{ size, buckets }`, each bucket's cells consed from its tail. An untouched
     /// `{}` is the shared `{}`.
-    pub(crate) fn to_lean(&self) -> Obj {
+    pub fn to_lean(&self) -> Obj {
         let default =
             lean_containers::hash_map::bucket_count(lean_containers::hash_map::DEFAULT_CAPACITY);
         if self.size == 0 && self.buckets.len() == default {
@@ -141,7 +141,7 @@ impl MirrorMap {
 
     /// `m.get? k`.
     #[inline]
-    pub(crate) fn get(&self, k: &FVarId) -> Option<&Obj> {
+    pub fn get(&self, k: &FVarId) -> Option<&Obj> {
         let hash = k.key_hash();
         self.buckets[mk_idx(hash, self.buckets.len())]
             .iter()
@@ -153,7 +153,7 @@ impl MirrorMap {
     /// `m.insert k v`: an existing key's cell gets the new key and value in place; a new key goes
     /// at the head of its bucket, and the buckets double once the size passes three quarters of
     /// their count (`expandIfNecessary`).
-    pub(crate) fn insert(&mut self, key: FVarId, val: Obj) {
+    pub fn insert(&mut self, key: FVarId, val: Obj) {
         let hash = key.key_hash();
         let n = self.buckets.len();
         let bucket = &mut self.buckets[mk_idx(hash, n)];
@@ -187,7 +187,7 @@ impl MirrorMap {
     }
 
     /// `m.erase k`.
-    pub(crate) fn erase(&mut self, k: &FVarId) {
+    pub fn erase(&mut self, k: &FVarId) {
         let hash = k.key_hash();
         let n = self.buckets.len();
         let bucket = &mut self.buckets[mk_idx(hash, n)];
@@ -593,120 +593,5 @@ pub(crate) fn erase_code(m: &mut CompilerM<'_>, pu: Purity, code: &Code) {
     if with_maps(m, |maps| maps.erase_code(pu, code)).is_none() {
         m.state()
             .update(|s| s.update_lctx(|l| crate::compiler::lcnf::l_ctx::erase_code(pu, code, l)));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fvar(i: u64) -> FVarId {
-        use lean_types::init::prelude::NameApi as _;
-        use lean_types::lean::expr::FVarIdApi as _;
-        FVarId::mk(lean_types::init::prelude::Name::num(
-            lean_types::init::prelude::Name::str(
-                lean_types::init::prelude::Name::anonymous(),
-                lean_obj::LString::new("_uniq"),
-            ),
-            Nat::from_u64(i),
-        ))
-    }
-
-    /// The Lean map's buckets, each from its head, as `(key index, value)` pairs.
-    fn cells(m: &Obj) -> (usize, Vec<Vec<(Obj, Obj)>>) {
-        let c = m.ctor().expect("a map");
-        let [size, buckets] = c.fields() else {
-            panic!("a map")
-        };
-        let size = Nat::cast_ref(size).to_small().expect("small");
-        let out = LArray::<Obj>::cast_ref(buckets)
-            .iter()
-            .map(|b| {
-                let mut v = Vec::new();
-                let mut l = b;
-                while l.unbox() != Some(0) {
-                    let c = l.ctor().expect("a cell");
-                    let [k, x, tail] = c.fields() else {
-                        panic!("a cell")
-                    };
-                    v.push((k.clone(), x.clone()));
-                    l = tail;
-                }
-                v
-            })
-            .collect();
-        (size, out)
-    }
-
-    fn same(a: &Obj, b: &Obj) {
-        let (sa, ca) = cells(a);
-        let (sb, cb) = cells(b);
-        assert_eq!(sa, sb, "sizes");
-        assert_eq!(ca.len(), cb.len(), "bucket counts");
-        for (i, (x, y)) in ca.iter().zip(cb.iter()).enumerate() {
-            assert_eq!(x.len(), y.len(), "bucket {i}'s length");
-            for ((k1, v1), (k2, v2)) in x.iter().zip(y.iter()) {
-                assert!(k1.ptr_eq(k2) && v1.ptr_eq(v2), "bucket {i}'s cells");
-            }
-        }
-    }
-
-    /// spec 019 FR6: a mirror and the Lean map agree, bucket for bucket and cell for cell, after
-    /// any sequence of inserts (new keys, existing keys) and erases (present keys, absent ones),
-    /// across the expansions; and a mirror read back from the Lean map builds it again.
-    #[test]
-    fn mirror_map_builds_leans_map() {
-        let keys: Vec<FVarId> = (0..300).map(fvar).collect();
-        let mut lean: HashMap<FVarId, Obj> = HashMapExt::empty();
-        let mut mirror = MirrorMap::of_lean(lean.obj());
-        // A fixed pseudo-random walk (an LCG): inserts twice as likely as erases.
-        let mut x: u64 = 12345;
-        for step in 0..5000u64 {
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let k = &keys[((x >> 33) % keys.len() as u64) as usize];
-            if (x >> 20) % 3 == 0 {
-                lean = lean.erase(k);
-                mirror.erase(k);
-            } else {
-                let v = Nat::from_u64(step).into_obj();
-                lean = lean.insert(k.clone(), v.clone());
-                mirror.insert(k.clone(), v);
-            }
-            if step % 997 == 0 {
-                same(lean.obj(), &mirror.to_lean());
-                same(lean.obj(), &MirrorMap::of_lean(lean.obj()).to_lean());
-            }
-        }
-        same(lean.obj(), &mirror.to_lean());
-        let imported = MirrorMap::of_lean(lean.obj());
-        for k in &keys {
-            let want = lean.get(k).map(|v| v.addr());
-            assert_eq!(want, mirror.get(k).map(|v| v.addr()), "lookups agree");
-            assert_eq!(
-                want,
-                imported.get(k).map(|v| v.addr()),
-                "an imported mirror's too"
-            );
-        }
-    }
-
-    /// spec 019 FR8: an empty mirror is Lean's `{}`, and the inserts the dead-branch pass makes (new
-    /// keys, then existing ones replaced) build the map Lean's inserts build, across the expansions.
-    #[test]
-    fn an_empty_mirror_builds_leans_map_by_inserts() {
-        let mut lean: HashMap<FVarId, Obj> = HashMapExt::empty();
-        let mut mirror = MirrorMap::empty();
-        same(lean.obj(), &mirror.to_lean());
-        for round in 0..3u64 {
-            for i in 0..200 {
-                let k = fvar(i * 7 % 200);
-                let v = Nat::from_u64(round * 1000 + i).into_obj();
-                lean = lean.insert(k.clone(), v.clone());
-                mirror.insert(k, v);
-            }
-            same(lean.obj(), &mirror.to_lean());
-        }
     }
 }

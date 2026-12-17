@@ -15,6 +15,7 @@ pub fn has_match_pattern_attribute(env: &LeanEnvironment, n: &Name) -> bool {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.hasMatchPatternAttribute", boxed)]
     pub fn has_match_pattern_attribute(env: LeanEnvironment, n: Name) -> bool {
         super::has_match_pattern_attribute(&env, &n)
     }

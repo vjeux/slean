@@ -142,14 +142,17 @@ pub mod exports {
     #[allow(unused_imports)]
     use lean_types::prelude::*;
 
+    #[lean_obj::lean_export("Lean.MVarId.clear", boxed)]
     pub fn clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
         super::clear(m, &mvar_id, &fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.tryClear", boxed)]
     pub fn try_clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
         super::try_clear(m, &mvar_id, &fvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.tryClearMany", boxed)]
     pub fn try_clear_many(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -159,6 +162,7 @@ pub mod exports {
         super::try_clear_many(m, &mvar_id, &ids)
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.tryClearMany'", boxed)]
     pub fn try_clear_many_prime(
         m: &mut MetaM<'_>,
         goal: MVarId,

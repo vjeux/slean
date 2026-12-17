@@ -4,8 +4,8 @@
 //!
 //! The file's monad `M` is private to it and never escapes `letToHave`: its context and state
 //! are plain Rust here (PORT-DESIGN: data that never escapes), the pointer-keyed maps keyed by
-//! address with their keys kept alive. Safe code over lean-types handles, calling compiled
-//! Lean through lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! address with their keys kept alive. Safe code over lean-types handles;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
@@ -592,6 +592,7 @@ fn infer_type_fallback(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Re
 
 /// `letToHave e`: the dependent `let`s of the closed term `e` that type check as `have`s
 /// converted.
+#[lean_obj::lean_export("Lean.Meta.Sym.letToHave", boxed)]
 pub fn let_to_have(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if crate::data::vocab::expr::has_loose_bvars(&e) {
         return throw_error(

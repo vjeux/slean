@@ -221,6 +221,14 @@ pub fn lookup(_name: &[u8]) -> Option<usize> {
     None
 }
 
+/// spec 011 FR33 (Windows): the Lean-ABI symbols of slean's own image (the executable, or
+/// libleanshared.dll), by run-time address and name: slean-rt-core's in-process table
+/// (`slean_win_syms`, spec 035 FR11), which [`dlsym_addr`] searches by name.
+#[cfg(windows)]
+pub fn own_symbols() -> Vec<(usize, String)> {
+    slean_rt::process_symbol_table()
+}
+
 /// Whether [`lookup`] has the GNU hash table of slean's own object (Linux ELF only).
 #[cfg(not(target_os = "linux"))]
 pub fn has_table() -> bool {

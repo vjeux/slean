@@ -38,6 +38,11 @@ fn register(mk_initial: Closure, name: &str) -> Result<Obj, IoError> {
 
 /// `builtin_initialize nameExt : EnvExtension (Nat × Name) ← registerEnvExtension (pure ⟨0,
 /// .anonymous⟩)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_name_ext() -> Result<Obj, IoError> {
     let initial = Prod::<Nat, Name>::new(Nat::small(0), Name::anonymous());
     register(
@@ -48,27 +53,52 @@ pub fn init_fn_name_ext() -> Result<Obj, IoError> {
 
 /// `builtin_initialize dirExt : EnvExtension (Option System.FilePath) ← registerEnvExtension
 /// (pure none)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_dir_ext() -> Result<Obj, IoError> {
     register(dir_ext_mk_initial(Obj::boxed(0)), "dirExt")
 }
 
 /// `builtin_initialize optsExt : EnvExtension (Option (NameMap String)) ← registerEnvExtension
 /// (pure none)`: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Extensions.0.Lake.initFn._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_opts_ext() -> Result<Obj, IoError> {
     register(opts_ext_mk_initial(Obj::boxed(0)), "optsExt")
 }
 
 /// nameExt's `initFn._lam_0`: `pure initial`, the IO action's result (`EST.Out.ok initial`).
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.855666303._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn name_ext_lam_0(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
 /// dirExt's `initFn._lam_0`: `pure none`'s result.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.4018895451._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn dir_ext_lam_0(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }
 
 /// optsExt's `initFn._lam_0`: `pure none`'s result.
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.Extensions.0.Lake.initFn._lam_0._@.Lake.DSL.Extensions.3376486231._hygCtx._hyg.2",
+    world,
+    boxed
+)]
 pub fn opts_ext_lam_0(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(initial))
 }

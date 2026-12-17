@@ -11,17 +11,6 @@ use crate::types::{Inductive, RustTy, TypeDb};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::ExprId;
 
-/// A derived `RpcEncodable` instance's functions: declaration name and IR borrow flags of `enc`
-/// (`α → StateM RpcObjectStore Json`) and `dec` (`Json → ExceptT String (ReaderT RpcObjectStore
-/// Id) α`).
-#[derive(Clone, Debug)]
-pub struct RpcFns {
-    pub enc: String,
-    pub enc_borrow: Vec<bool>,
-    pub dec: String,
-    pub dec_borrow: Vec<bool>,
-}
-
 /// The JSON leaves lean-types' derive_rpc.rs gives the default instance (`ToJson` + `FromJson`).
 const JSON_LEAVES: &[&str] = &[
     "lean::data::json::basic::Json",
@@ -46,7 +35,8 @@ const REF_TYPES: &[&str] = &[
 ];
 
 impl TypeDb {
-    /// Records type `t`'s derived `RpcEncodable` functions when its module's IR has them.
+    /// Records type `t` when its module's IR has its derived `RpcEncodable` instance's `enc` and
+    /// `dec` (`<ns>.instRpcEncodable<T>.enc._@…`).
     pub(crate) fn register_rpc_derived(
         &mut self,
         decls: &FxHashMap<String, (Vec<bool>, String)>,
@@ -56,24 +46,12 @@ impl TypeDb {
             Some((ns, last)) => format!("{ns}.instRpcEncodable{last}"),
             None => format!("instRpcEncodable{t}"),
         };
-        let pick = |m: &str| {
+        let has = |m: &str| {
             let prefix = format!("{inst}.{m}._@.");
-            decls
-                .iter()
-                .filter(|(n, _)| n.starts_with(&prefix))
-                .map(|(n, (b, _))| (n.clone(), b.clone()))
-                .min()
+            decls.keys().any(|n| n.starts_with(&prefix))
         };
-        if let (Some((enc, enc_borrow)), Some((dec, dec_borrow))) = (pick("enc"), pick("dec")) {
-            self.rpc_fns.insert(
-                t.to_string(),
-                RpcFns {
-                    enc,
-                    enc_borrow,
-                    dec,
-                    dec_borrow,
-                },
-            );
+        if has("enc") && has("dec") {
+            self.rpc_types.insert(t.to_string());
         }
     }
 
@@ -83,7 +61,7 @@ impl TypeDb {
     pub fn rpc_derivable(&self, chosen: &[Inductive]) -> FxHashSet<String> {
         let mut cands: FxHashMap<String, Vec<(RustTy, Option<ExprId>)>> = FxHashMap::default();
         for ind in chosen {
-            if !self.rpc_fns.contains_key(&ind.name) {
+            if !self.rpc_types.contains(&ind.name) {
                 continue;
             }
             let Some(path) = self.view_path(&ind.name) else {

@@ -74,7 +74,10 @@ pub fn m_refine_core(
             match binder_ident_ident(&raw(name)) {
                 Some(name) => {
                     let Some(prf) = mgoal_exact(m, goal, &name)? else {
-                        let r = slean_init::derived::lean_syntax_inst_repr_tsyntax_repr(
+                        let r = ::lean_types::init::prelude::lean_syntax_inst_repr_tsyntax_repr::<
+                            crate::data::derive_rt::Rt,
+                            _,
+                        >(
                             &List::cons(IDENT.get().clone(), List::nil()),
                             TSyntax::mk(name.clone()),
                             &lean_obj::Nat::small(0),
@@ -216,7 +219,7 @@ fn get_app_fn_prime(e: &Expr) -> Expr {
     }
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 /// `Lean.Parser.Tactic.«mrefinePat⟨_⟩»`, `«mrefinePat⌜_⌝»` and the other kinds `elabMExists`'s
 /// quotations build.
 fn kind(last: &str) -> lean_types::init::prelude::Name {
@@ -378,6 +381,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRefine",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Refine.lean:67"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMRefine", boxed)]
     pub fn elab_m_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_refine(t, &stx)
@@ -389,11 +393,13 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Do.ProofMode.elabMExists",
         lean_src = "Lean/Elab/Tactic/Do/ProofMode/Refine.lean:83"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.elabMExists", boxed)]
     pub fn elab_m_exists(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic_do::util::init();
         super::elab_m_exists(t, &stx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.patAsTerm", boxed)]
     pub fn pat_as_term(
         t: &mut TacticM<'_>,
         pat: MRefinePat,
@@ -407,6 +413,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.ProofMode.mRefineCore", boxed)]
     pub fn m_refine_core(
         t: &mut TacticM<'_>,
         goal: MGoal,

@@ -444,6 +444,7 @@ pub struct TSepArray {
 
 #[lean_obj::lean_struct("Lean.TSyntax", trivial)]
 #[derive(LeanRepr)]
+#[lean(inst(Repr = "Lean.Syntax.instReprTSyntax"), no_inst(Repr), extra(Repr = [&::lean_obj::Obj]))]
 pub struct TSyntax {
     raw: Syntax,
 }
@@ -564,6 +565,7 @@ pub struct OrElse<T0> {
 }
 
 #[lean_obj::lean_struct("PLift", ctor = "PLift.up", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct PLift<T0> {
     down: T0,
 }
@@ -595,6 +597,7 @@ pub struct SeqRight<T0> {
 
 #[lean_obj::lean_struct("String.Pos.Raw", trivial)]
 #[derive(LeanHashable)]
+#[lean(inst(Hashable = "String.instHashableRaw"))]
 pub struct PosRaw {
     byte_idx: lean_obj::Nat,
 }
@@ -612,6 +615,7 @@ pub struct Subtype<T0, T1> {
 }
 
 #[lean_obj::lean_struct("ULift", ctor = "ULift.up", trivial)]
+#[derive(LeanDecidableEq)]
 pub struct ULift<T0> {
     down: T0,
 }

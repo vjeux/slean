@@ -13,7 +13,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::MetaM;
 use crate::meta::expr_match::safe::{app_args, app_args_m};
 use crate::meta::imports::MetaResult;
-use lean_calls::lean as lc;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::{
@@ -227,7 +226,7 @@ impl Atoms {
     fn new() -> Self {
         Atoms {
             var_map: ::lean_obj::retype(
-                crate::derived::lean_meta_inst_inhabited_kexpr_map_default(),
+                crate::meta::k_expr_map::derived::lean_meta_inst_inhabited_kexpr_map_default(),
             ),
             vars: Vec::new(),
         }
@@ -349,6 +348,11 @@ pub mod util {
     }
 
     /// `parentIsTarget parent?` (Lean/Meta/Tactic/Simp/Arith.lean).
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.Arith.parentIsTarget",
+        boxed,
+        types(x0 = "lean_types::Option<lean_types::lean::expr::Expr>")
+    )]
     pub fn parent_is_target(parent: impl std::borrow::Borrow<lean_types::Option<Expr>>) -> bool {
         // Borrowed by v4.37's compiled signature, owned before.
         match parent.borrow().get() {
@@ -984,7 +988,7 @@ pub mod int {
 
     /// `toLinearExpr.visit e`.
     fn visit(m: &mut MetaM<'_>, st: &mut Atoms, e: &Expr) -> R<IExpr> {
-        use lc::meta::int_inst_testers as t;
+        use crate::meta::inst_testers::exports as t;
         let mul = |m: &mut MetaM<'_>, st: &mut Atoms, a: &Expr, b: &Expr| -> R<IExpr> {
             if let Some(k) = crate::meta::lit_values::get_int_value_q(m, a)? {
                 return Ok(IExpr::mul_l(k, to_linear_expr_m(m, st, b)?));
@@ -1014,7 +1018,7 @@ pub mod int {
             return Ok(IExpr::neg(to_linear_expr_m(m, st, &a[0])?));
         }
         if let Some(a) = app_args_m(m, e, N_NEG.get(), 3) {
-            if t::def_eq_is_inst_neg_int(m, a[1].clone())? {
+            if t::int_d_is_inst_neg_int(m, a[1].clone())? {
                 // v4.37 reifies a negative numeral `-n` as `.num (-n)`, as `Poly.toExpr` writes it,
                 // so the normal-form comparisons see an unchanged term as unchanged.
                 if false {
@@ -1030,13 +1034,13 @@ pub mod int {
             return bin(m, st, &a[0], &a[1], IExpr::add);
         }
         if let Some(a) = app_args_m(m, e, N_ADD.get(), 4) {
-            if t::def_eq_is_inst_add_int(m, a[1].clone())? {
+            if t::int_d_is_inst_add_int(m, a[1].clone())? {
                 return bin(m, st, &a[2], &a[3], IExpr::add);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HADD.get(), 6) {
-            if t::def_eq_is_inst_h_add_int(m, a[3].clone())? {
+            if t::int_d_is_inst_h_add_int(m, a[3].clone())? {
                 return bin(m, st, &a[4], &a[5], IExpr::add);
             }
             return as_var(m, st, e);
@@ -1045,13 +1049,13 @@ pub mod int {
             return bin(m, st, &a[0], &a[1], IExpr::sub);
         }
         if let Some(a) = app_args_m(m, e, N_SUB.get(), 4) {
-            if t::def_eq_is_inst_sub_int(m, a[1].clone())? {
+            if t::int_d_is_inst_sub_int(m, a[1].clone())? {
                 return bin(m, st, &a[2], &a[3], IExpr::sub);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HSUB.get(), 6) {
-            if t::def_eq_is_inst_h_sub_int(m, a[3].clone())? {
+            if t::int_d_is_inst_h_sub_int(m, a[3].clone())? {
                 return bin(m, st, &a[4], &a[5], IExpr::sub);
             }
             return as_var(m, st, e);
@@ -1060,13 +1064,13 @@ pub mod int {
             return mul(m, st, &a[0], &a[1]);
         }
         if let Some(a) = app_args_m(m, e, N_MUL.get(), 4) {
-            if t::def_eq_is_inst_mul_int(m, a[1].clone())? {
+            if t::int_d_is_inst_mul_int(m, a[1].clone())? {
                 return mul(m, st, &a[2], &a[3]);
             }
             return as_var(m, st, e);
         }
         if let Some(a) = app_args_m(m, e, N_HMUL.get(), 6) {
-            if t::def_eq_is_inst_h_mul_int(m, a[3].clone())? {
+            if t::int_d_is_inst_h_mul_int(m, a[3].clone())? {
                 return mul(m, st, &a[4], &a[5]);
             }
             return as_var(m, st, e);
@@ -1096,7 +1100,7 @@ pub mod int {
 
     /// `ToLinear.leCnstr? e`.
     fn le_cnstr_m(m: &mut MetaM<'_>, st: &mut Atoms, e: &Expr) -> R<Option<Pair>> {
-        use lc::meta::int_inst_testers as t;
+        use crate::meta::inst_testers::exports as t;
         let one = || IExpr::num(int(1));
         if let Some(x) = app_args_m(m, e, N_INT_LE.get(), 2) {
             let a = to_linear_expr_m(m, st, &x[0])?;
@@ -1113,7 +1117,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_le_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_e_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = to_linear_expr_m(m, st, &x[2])?;
@@ -1125,7 +1129,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_lt_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_t_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = IExpr::add(to_linear_expr_m(m, st, &x[2])?, one());
@@ -1137,7 +1141,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_le_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_e_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = to_linear_expr_m(m, st, &x[3])?;
@@ -1149,7 +1153,7 @@ pub mod int {
             if false {
                 return Ok(None);
             }
-            if !t::def_eq_is_inst_lt_int(m, x[1].clone())? {
+            if !t::int_d_is_inst_l_t_int(m, x[1].clone())? {
                 return Ok(None);
             }
             let a = IExpr::add(to_linear_expr_m(m, st, &x[3])?, one());
@@ -1256,16 +1260,22 @@ pub mod int {
     }
 
     /// `ToLinear.addAsVar e`: `e`'s atom as a variable (a new one if no atom is defeq to it).
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ToLinear.addAsVar", boxed)]
     pub fn entry_add_as_var(m: &mut lean_types::monad::IntToLinearM<'_>, e: Expr) -> R<IExpr> {
         with_atoms(m, |mm, st| as_var(mm, st, &e))
     }
 
     /// `ToLinear.toLinearExpr e`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr", boxed)]
     pub fn entry_to_linear_expr(m: &mut lean_types::monad::IntToLinearM<'_>, e: Expr) -> R<IExpr> {
         with_atoms(m, |mm, st| to_linear_expr_m(mm, st, &e))
     }
 
     /// `ToLinear.toLinearExpr.visit e` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Lean.Meta.Simp.Arith.Int.ToLinear.toLinearExpr.visit",
+        boxed
+    )]
     pub fn entry_visit(m: &mut lean_types::monad::IntToLinearM<'_>, e: Expr) -> R<IExpr> {
         with_atoms(m, |mm, st| visit(mm, st, &e))
     }
@@ -1279,6 +1289,7 @@ pub mod int {
     }
 
     /// `ToLinear.eqCnstr? e`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ToLinear.eqCnstr?", boxed)]
     pub fn entry_eq_cnstr_q(
         m: &mut lean_types::monad::IntToLinearM<'_>,
         e: Expr,
@@ -1287,6 +1298,7 @@ pub mod int {
     }
 
     /// `ToLinear.leCnstr? e`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ToLinear.leCnstr?", boxed)]
     pub fn entry_le_cnstr_q(
         m: &mut lean_types::monad::IntToLinearM<'_>,
         e: Expr,
@@ -1295,6 +1307,7 @@ pub mod int {
     }
 
     /// `ToLinear.dvdCnstr? e`.
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ToLinear.dvdCnstr?", boxed)]
     pub fn entry_dvd_cnstr_q(
         m: &mut lean_types::monad::IntToLinearM<'_>,
         e: Expr,
@@ -1307,6 +1320,7 @@ pub mod int {
     }
 
     /// `ToLinear.run x`: `x` run from the empty state; its value and the atoms.
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ToLinear.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn entry_run(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
@@ -1314,7 +1328,9 @@ pub mod int {
         use lean_obj::monad::MonadHandle as _;
         use lean_types::lean::meta::tactic::simp::arith::int::basic::{State, StateApi as _};
         let init = State::mk(
-            ::lean_obj::retype(crate::derived::lean_meta_inst_inhabited_kexpr_map_default()),
+            ::lean_obj::retype(
+                crate::meta::k_expr_map::derived::lean_meta_inst_inhabited_kexpr_map_default(),
+            ),
             LArray::new(),
         );
         let (r, s) = lean_obj::monad::StateLayer::run(init, m.reborrow(), |tl| {
@@ -1817,35 +1833,64 @@ pub mod exports {
     }
 
     // `e` is borrowed by v4.37's compiled signatures and owned before.
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.Arith.isLinearTerm?",
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_linear_term_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(util::is_linear_term_q(e.borrow()))
     }
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.Arith.isLinearTerm",
+        boxed,
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_linear_term(e: impl std::borrow::Borrow<Expr>) -> bool {
         util::is_linear_term(e.borrow())
     }
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.Arith.isLinearCnstr",
+        boxed,
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_linear_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
         util::is_linear_cnstr(e.borrow())
     }
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.Arith.isLinearPosCnstr",
+        boxed,
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_linear_pos_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
         util::is_linear_pos_cnstr(e.borrow())
     }
+    #[lean_obj::lean_export(
+        "Lean.Meta.Simp.Arith.isDvdCnstr",
+        boxed,
+        types(x0 = "lean_types::lean::expr::Expr")
+    )]
     pub fn is_dvd_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
         util::is_dvd_cnstr(e.borrow())
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.simpCnstr?", boxed)]
     pub fn nat_simp_cnstr_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(nat::simp_cnstr_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.simpCnstrPos?", boxed)]
     pub fn nat_simp_cnstr_pos_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(nat::simp_cnstr_pos_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.simpExpr?", boxed)]
     pub fn nat_simp_expr_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(nat::simp_expr_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.toLinearExpr", boxed)]
     pub fn nat_to_linear_expr(m: &mut MetaM<'_>, e: Expr) -> R<Prod<NExpr, LArray<Expr>>> {
         let (le, atoms) = nat::to_linear_expr(m, &e)?;
         Ok(Prod::new(le, arr(atoms)))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.toLinearCnstr?", boxed)]
     pub fn nat_to_linear_cnstr_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1854,46 +1899,58 @@ pub mod exports {
             nat::to_linear_cnstr_q(m, &e)?.map(|(c, atoms)| Prod::new(c, arr(atoms))),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.toContextExpr", boxed)]
     pub fn nat_to_context_expr(m: &mut MetaM<'_>, ctx: LArray<Expr>) -> R<Expr> {
         let ctx: Vec<Expr> = ctx.iter().cloned().collect();
         nat::to_context_expr(m, &ctx)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.LinearExpr.toExpr")]
     pub fn nat_linear_expr_to_expr(e: NExpr) -> Expr {
         nat::linear_expr_to_expr(&e)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.LinearCnstr.toExpr")]
     pub fn nat_linear_cnstr_to_expr(c: NCnstr) -> Expr {
         nat::linear_cnstr_to_expr(&c)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.LinearExpr.toArith", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed)]
     pub fn nat_linear_expr_to_arith(m: &mut MetaM<'_>, ctx: &LArray<Expr>, e: NExpr) -> R<Expr> {
         let _ = m;
         let ctx: Vec<Expr> = ctx.iter().cloned().collect();
         Ok(nat::linear_expr_to_arith(&ctx, &e))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.LinearCnstr.toArith", boxed, red_arg(x0 borrowed, x1, void), red_arg_boxed)]
     pub fn nat_linear_cnstr_to_arith(m: &mut MetaM<'_>, ctx: &LArray<Expr>, c: NCnstr) -> R<Expr> {
         let _ = m;
         let ctx: Vec<Expr> = ctx.iter().cloned().collect();
         Ok(nat::linear_cnstr_to_arith(&ctx, &c))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.simpEq?", boxed)]
     pub fn int_simp_eq_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(int::simp_eq_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.simpLe?", boxed)]
     pub fn int_simp_le_q(m: &mut MetaM<'_>, e: Expr, check_if_modified: bool) -> R<OPair> {
         Ok(opair(int::simp_le_q(m, &e, check_if_modified)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.simpRel?", boxed)]
     pub fn int_simp_rel_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(int::simp_rel_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.simpDvd?", boxed)]
     pub fn int_simp_dvd_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(int::simp_dvd_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.simpExpr?", boxed)]
     pub fn int_simp_expr_q(m: &mut MetaM<'_>, e: Expr) -> R<OPair> {
         Ok(opair(int::simp_expr_q(m, &e)?))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.toLinearExpr", boxed)]
     pub fn int_to_linear_expr(m: &mut MetaM<'_>, e: Expr) -> R<Prod<IExpr, LArray<Expr>>> {
         let (le, atoms) = int::to_linear_expr(m, &e)?;
         Ok(Prod::new(le, arr(atoms)))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.eqCnstr?", boxed)]
     pub fn int_eq_cnstr_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1902,6 +1959,7 @@ pub mod exports {
             int::eq_cnstr_q(m, &e)?.map(|(a, b, atoms)| Prod::new(a, Prod::new(b, arr(atoms)))),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.leCnstr?", boxed)]
     pub fn int_le_cnstr_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1910,6 +1968,7 @@ pub mod exports {
             int::le_cnstr_q(m, &e)?.map(|(a, b, atoms)| Prod::new(a, Prod::new(b, arr(atoms)))),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.dvdCnstr?", boxed)]
     pub fn int_dvd_cnstr_q(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -1918,32 +1977,57 @@ pub mod exports {
             int::dvd_cnstr_q(m, &e)?.map(|(d, le, atoms)| Prod::new(d, Prod::new(le, arr(atoms)))),
         ))
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.toContextExpr", boxed)]
     pub fn int_to_context_expr(m: &mut MetaM<'_>, ctx: LArray<Expr>) -> R<Expr> {
         let ctx: Vec<Expr> = ctx.iter().cloned().collect();
         int::to_context_expr(m, &ctx)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ofPoly")]
     pub fn int_of_poly(p: IPoly) -> Expr {
         int::of_poly(&p)
     }
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ofLinearExpr")]
     pub fn int_of_linear_expr(e: IExpr) -> Expr {
         int::of_linear_expr(&e)
     }
+    #[lean_obj::lean_export("Int.Internal.Linear.Poly.toExpr")]
     pub fn int_poly_to_expr(p: IPoly) -> IExpr {
         int::poly_to_expr(&p)
     }
+    #[lean_obj::lean_export(
+        "Int.Internal.Linear.Expr.denoteExpr",
+        boxed,
+        red_arg(x0, x1, void),
+        red_arg_boxed
+    )]
     pub fn int_expr_denote_expr(m: &mut MetaM<'_>, ctx: lean_obj::Obj, e: IExpr) -> R<Expr> {
         let _ = m;
         Ok(int::expr_denote_expr(&ctx_fn(ctx), &e))
     }
+    #[lean_obj::lean_export(
+        "Int.Internal.Linear.Poly.denoteExpr",
+        boxed,
+        red_arg(x0, x1, void),
+        red_arg_boxed
+    )]
     pub fn int_poly_denote_expr(m: &mut MetaM<'_>, ctx: lean_obj::Obj, p: IPoly) -> R<Expr> {
         let _ = m;
         Ok(int::poly_denote_expr(&ctx_fn(ctx), &p))
     }
-    /// `Int.Internal.Linear.Poly.toExpr.go e? p` (private; a lean-calls slot).
+    /// `Int.Internal.Linear.Poly.toExpr.go e? p` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.toExpr.go"
+    )]
     pub fn int_poly_to_expr_go(e: lean_types::Option<IExpr>, p: IPoly) -> IExpr {
         int::poly_to_expr_go(e.get().cloned(), &p)
     }
-    /// `Int.Internal.Linear.Poly.denoteExpr.go ctx r p` (private; a lean-calls slot).
+    /// `Int.Internal.Linear.Poly.denoteExpr.go ctx r p` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Poly.denoteExpr.go",
+        boxed,
+        red_arg(x0, x1, x2, void),
+        red_arg_boxed
+    )]
     pub fn int_poly_denote_expr_go(
         m: &mut MetaM<'_>,
         ctx: lean_obj::Obj,
@@ -1953,9 +2037,11 @@ pub mod exports {
         let _ = m;
         Ok(int::poly_denote_expr_go(&ctx_fn(ctx), r, &p))
     }
+    #[lean_obj::lean_export("Int.Internal.Linear.Poly.gcdCoeffs'", boxed)]
     pub fn int_poly_gcd_coeffs_prime(p: &IPoly) -> Nat {
         int::gcd_coeffs_prime(p)
     }
+    #[lean_obj::lean_export("Int.Internal.Linear.Poly.gcdAll", boxed)]
     pub fn int_poly_gcd_all(p: &IPoly) -> Nat {
         int::gcd_all(p)
     }
@@ -1982,6 +2068,7 @@ pub fn int_expr_apply_perm(
 }
 
 /// The export of `Int.Internal.Linear.Expr.applyPerm`.
+#[lean_obj::lean_export("Int.Internal.Linear.Expr.applyPerm", boxed)]
 pub fn entry_int_expr_apply_perm(
     perm: &lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>,
     e: lean_types::init::data::int::linear::Expr,
@@ -1989,11 +2076,19 @@ pub fn entry_int_expr_apply_perm(
     int_expr_apply_perm(perm, &e)
 }
 
-/// The export of `Int.Internal.Linear.Expr.applyPerm.go` (private; a lean-calls slot): `go e`
+/// The export of `Int.Internal.Linear.Expr.applyPerm.go` (private): `go e`
 /// over `applyPerm`'s permutation.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.Arith.Int.Basic.0.Int.Internal.Linear.Expr.applyPerm.go",
+    boxed
+)]
 pub fn entry_int_expr_apply_perm_go(
     perm: &lean_types::lean_std::data::hash_map::basic::HashMap<Nat, Nat>,
     e: lean_types::init::data::int::linear::Expr,
 ) -> lean_types::init::data::int::linear::Expr {
     int_expr_apply_perm(perm, &e)
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "arith/derived.rs"]
+pub mod derived;

@@ -288,14 +288,20 @@ pub mod exports {
     }
 
     /// `checkWithPtrEqType type`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkWithPtrEqType", boxed)]
     pub fn check_with_ptr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> R<()> {
         super::check_with_ptr_eq_type(m, ty)
     }
     /// `WithPtrEq.check type`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check", owned_slots = [4], boxed)]
     pub fn check(m: &mut WithPtrEqM<'_>, ty: Expr) -> R<()> {
         with_m(m, |m, cx, st| super::check(m, cx, st, &ty))
     }
     /// `WithPtrEq.check.checkInductive type val us args`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check.checkInductive",
+        boxed
+    )]
     pub fn check_inductive(
         m: &mut WithPtrEqM<'_>,
         ty: Expr,
@@ -309,10 +315,15 @@ pub mod exports {
         })
     }
     /// `WithPtrEq.check.throwStuck type`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check.throwStuck",
+        boxed
+    )]
     pub fn throw_stuck(m: &mut WithPtrEqM<'_>, ty: Expr) -> R<()> {
         with_m(m, |m, cx, _| super::throw_stuck(m, cx, &ty))
     }
     /// `WithPtrEq.throwUnsupported type reason`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.throwUnsupported", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn throw_unsupported(
         m: &mut WithPtrEqM<'_>,
         ty: Expr,

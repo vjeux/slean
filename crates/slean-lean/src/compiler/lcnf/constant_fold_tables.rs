@@ -810,13 +810,7 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ("shiftLeft", nat_shl as fn() -> Closure, 0usize),
         ("shiftRight", nat_shr, 1),
     ] {
-        // v4.37 folds `Nat.shiftLeft` with `foldNatShiftLeft` (only below `natShiftLeftThreshold`:
-        // the runtime aborts on larger shift amounts).
-        let fold = if sel == 0 && slean_version::TARGET.minor() >= 37 {
-            fold_nat_shift_left_v4_37()
-        } else {
-            mk_binary(n, n, n, o(nat_op()))
-        };
+        let fold = mk_binary(n, n, n, o(nat_op()));
         v.push((
             qn("Nat", op),
             first(vec![
@@ -1179,38 +1173,74 @@ fn table(i: usize) -> Obj {
 }
 
 /// `arithmeticFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn arithmetic_folders_entry() -> Obj {
     table(0)
 }
 /// `relationFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.relationFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn relation_folders_entry() -> Obj {
     table(1)
 }
 /// `conversionFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn conversion_folders_entry() -> Obj {
     table(2)
 }
 /// `higherOrderLiteralFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn higher_order_literal_folders_entry() -> Obj {
     table(3)
 }
 /// `stringFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.stringFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn string_folders_entry() -> Obj {
     table(4)
 }
 /// `hashFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.hashFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn hash_folders_entry() -> Obj {
     table(5)
 }
 /// `charFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.charFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn char_folders_entry() -> Obj {
     table(6)
 }
 /// `taskFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.taskFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn task_folders_entry() -> Obj {
     table(7)
 }
 /// `builtinFolders`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
 pub fn builtin_folders_entry() -> Obj {
     table(8)
 }
@@ -1232,39 +1262,47 @@ pub mod lam_entries {
     }
 
     /// `arithmeticFolders._lam_0`: `Nat.succ` (`n + 1`).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._lam_0", boxed)]
     pub fn nat_succ(n: &lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         Nat::cast_ref(n).add(&Nat::small(1)).into_obj()
     }
     /// `conversionFolders._lam_0`: `id` on `UInt64`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_0", boxed)]
     pub fn id_u64(x: u64) -> u64 {
         x
     }
     /// `conversionFolders._lam_1`: `id` on `UInt32`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_1", boxed)]
     pub fn id_u32(x: u32) -> u32 {
         x
     }
     /// `conversionFolders._lam_2`: `.usize (UInt64.ofNat v)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_2", boxed)]
     pub fn of_nat_usize(v: &lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         LitValue::usize(of_nat_bits(Nat::cast_ref(v), 64)).into_obj()
     }
     /// `conversionFolders._lam_3`: `.uint64 (UInt64.ofNat v)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_3", boxed)]
     pub fn of_nat_u64(v: &lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         LitValue::uint64(of_nat_bits(Nat::cast_ref(v), 64)).into_obj()
     }
     /// `conversionFolders._lam_4`: `.uint32 (UInt32.ofNat v)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_4", boxed)]
     pub fn of_nat_u32(v: &lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         LitValue::uint32(of_nat_bits(Nat::cast_ref(v), 32) as u32).into_obj()
     }
     /// `conversionFolders._lam_5`: `.uint16 (UInt16.ofNat v)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_5", boxed)]
     pub fn of_nat_u16(v: &lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         LitValue::uint16(of_nat_bits(Nat::cast_ref(v), 16) as u16).into_obj()
     }
     /// `conversionFolders._lam_6`: `.uint8 (UInt8.ofNat v)`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.conversionFolders._lam_6", boxed)]
     pub fn of_nat_u8(v: &lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         LitValue::uint8(of_nat_bits(Nat::cast_ref(v), 8) as u8).into_obj()
@@ -1310,42 +1348,82 @@ pub mod auto_entries {
     }
 
     /// `Folder.leftNeutral._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_neutral_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.rightNeutral._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn right_neutral_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftAnnihilator._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_annihilator_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.rightAnnihilator._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn right_annihilator_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.sameArg._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn same_arg_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.idempotent._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn idempotent_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightNeutral._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_right_neutral_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightNeutral._auto_3`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_right_neutral_auto_3() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightAnnihilator._auto_1`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_right_annihilator_auto_1() -> Syntax {
         by_simp()
     }
     /// `Folder.leftRightAnnihilator._auto_3`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3",
+        module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+    )]
     pub fn left_right_annihilator_auto_3() -> Syntax {
         by_simp()
     }

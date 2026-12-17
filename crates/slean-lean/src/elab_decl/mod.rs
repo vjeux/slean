@@ -3,8 +3,8 @@
 //! their mutual-inductive framework (`src/Lean/Elab/Structure.lean`, `Inductive.lean`,
 //! `MutualInductive.lean`), computed fields (`ComputedFields.lean`) and pattern variables
 //! (`PatternVar.lean`). One Rust file per Lean file, one function per definition, same names and
-//! order. Ported declarations are listed in `ports.txt`; `cargo xtask abi-gen --exports`
-//! generates their C entries in `gen/exports.rs`. Definitions that build syntax with quotations
+//! order. Each ported declaration's C entry is its function's `#[lean_export]` attribute
+//! (spec 016 FR67). Definitions that build syntax with quotations
 //! and derived instances stay compiled; monad-generic helpers run on their callers' dictionaries.
 
 #![forbid(unsafe_code)]

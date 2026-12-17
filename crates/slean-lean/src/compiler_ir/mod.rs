@@ -3,16 +3,10 @@
 //! `Lean.Compiler.IR` (the IR, its checker and lowering), the impure-phase LCNF passes and C
 //! emission (`Lean.Compiler.LCNF.{ToImpure, ExplicitBoxing, ExplicitRC, ResetReuse, ...,
 //! EmitC}`), and the compiler's attributes and name mangling (`Lean.Compiler.*`). One Rust file
-//! per Lean file, under the Lean file's path. Ported declarations are listed in `ports.txt`;
-//! `cargo xtask abi-gen --exports` generates their C entries in `gen/exports.rs` as
-//! `lean_obj::export!` invocations.
+//! per Lean file, under the Lean file's path. Each ported declaration's C entry is its function's
+//! `#[lean_export]` attribute (spec 016 FR67).
 
 #![forbid(unsafe_code)]
-
-// The unit-test binary links the runtime without Lean's compiled Init: slean-init defines the Init
-// functions the runtime calls (spec 010 FR20).
-#[cfg(test)]
-use slean_init as _;
 
 pub mod compiler {
     pub mod borrowed_annotation;
@@ -236,7 +230,7 @@ pub fn shared<T: lean_obj::Value>(v: T) -> T {
 
 /// The same Lean object at another of its Rust types: a typed value passed to, or returned by, a
 /// Rust port that takes the `Obj`-parameterized form (`ParametricAttribute<Obj>` for a
-/// `ParametricAttribute<Name>`), as lean-calls' generic signatures did implicitly.
+/// `ParametricAttribute<Name>`).
 pub(crate) fn recast<A: lean_obj::Value, B: lean_obj::Value>(a: A) -> B {
     B::from_obj(a.into_obj())
 }

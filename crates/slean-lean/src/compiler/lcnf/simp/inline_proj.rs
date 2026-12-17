@@ -196,6 +196,7 @@ fn visit(
 pub mod entries {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.inlineProjInst?", boxed)]
     pub fn inline_proj_inst_q(
         s: &mut LcnfSimpM<'_>,
         e: LetValue,
@@ -232,6 +233,10 @@ pub mod visit_entries {
     }
 
     /// `inlineProjInst?.visit fvarId projs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.InlineProj.0.Lean.Compiler.LCNF.Simp.inlineProjInst?.visit",
+        boxed
+    )]
     pub fn visit_entry(
         s: &mut InlineProjM<'_>,
         fvar_id: FVarId,
@@ -242,6 +247,10 @@ pub mod visit_entries {
     }
 
     /// `inlineProjInst?.visitCode code projs`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.Simp.InlineProj.0.Lean.Compiler.LCNF.Simp.inlineProjInst?.visitCode",
+        boxed
+    )]
     pub fn visit_code_entry(
         s: &mut InlineProjM<'_>,
         code: Code,

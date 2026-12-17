@@ -3,8 +3,8 @@
 //! with the new free variables in the hash-consing table and the hypotheses' types maximally
 //! shared.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls and slean-meta;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles, calling slean-meta;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
@@ -337,6 +337,7 @@ pub fn intro_n(s: &mut SymM<'_>, mvar_id: MVarId, num: usize, hygienic: bool) ->
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `introCore mvarId max names hygienic`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore", boxed)]
 pub fn entry_intro_core(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -356,6 +357,7 @@ pub fn entry_intro_core(
 }
 
 /// `introN mvarId num hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Sym.introN", boxed)]
 pub fn entry_intro_n(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -366,6 +368,7 @@ pub fn entry_intro_n(
 }
 
 /// `intros mvarId names hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Sym.intros", boxed)]
 pub fn entry_intros(
     s: &mut SymM<'_>,
     mvar_id: MVarId,

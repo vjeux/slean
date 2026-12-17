@@ -481,7 +481,8 @@ impl Closure {
     /// `pap f args`: the closure compiled Lean builds for a partial application of the compiled
     /// function at `fun` (its `___boxed` form when it has one) of `arity` parameters, over the
     /// leading arguments `fixed`: the very shape compiled code builds (spec 016 FR21; `import!`'s
-    /// `pap` items are its callers).
+    /// `pap` items are its callers, which pass an array: no heap buffer is made for the arguments,
+    /// as compiled code makes none).
     ///
     /// # Safety
     /// `fun` takes all `arity` parameters with the boxed convention (each an owned object, even
@@ -489,20 +490,34 @@ impl Closure {
     /// returns an owned object. Above `LEAN_CLOSURE_MAX_ARGS` (16) parameters it takes them as one
     /// `lean_object**` array, as the `___boxed` form compiled Lean emits for such a function does
     /// (slean-rt-core's apply calls it so).
-    pub unsafe fn pap(fun: *const c_void, arity: u32, fixed: Vec<Obj>) -> Closure {
+    pub unsafe fn pap<I>(fun: *const c_void, arity: u32, fixed: I) -> Closure
+    where
+        I: IntoIterator<Item = Obj>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let fixed = fixed.into_iter();
+        let n = fixed.len();
         // lean_alloc_closure's own condition; arities above 16 are applied through an array.
-        assert!(
-            fixed.len() < arity as usize,
-            "pap: {} fixed arguments of {arity}",
-            fixed.len()
-        );
+        if n >= arity as usize {
+            pap_misuse("no fewer fixed arguments than parameters", n);
+        }
         // SAFETY: a closure of `arity` parameters over `fun`, which takes them all boxed (the
-        // caller's contract), its first `fixed.len()` arguments set, each taking over one owned
-        // reference.
+        // caller's contract), its first `n` arguments set, each taking over one owned reference:
+        // exactly `n` are written (checked before the closure is used), none past its `n` slots.
+        // An array's loop unrolls into its stores: the checks fold away, as nothing takes the
+        // counters' addresses (the panics are out of line).
         unsafe {
-            let c = lean_alloc_closure(fun as *mut c_void, arity, fixed.len() as u32);
-            for (i, a) in fixed.into_iter().enumerate() {
-                lean_closure_set(c, i as u32, a.into_raw());
+            let c = lean_alloc_closure(fun as *mut c_void, arity, n as u32);
+            let mut set = 0;
+            for a in fixed {
+                if set == n {
+                    pap_misuse("an argument iterator longer than its length", n);
+                }
+                lean_closure_set(c, set as u32, a.into_raw());
+                set += 1;
+            }
+            if set != n {
+                pap_misuse("an argument iterator shorter than its length", set);
             }
             Closure(Obj::from_raw(c))
         }
@@ -741,4 +756,12 @@ fn monadic_args(mut own: Vec<Obj>, arity: usize, n: usize, scalars: u64) -> Mona
         })
         .collect();
     MonadicArgs { own, ctx, slots }
+}
+
+/// [`Closure::pap`]'s refusal (`what`, after `n` arguments). Out of line, so that the counters it
+/// reports stay in registers.
+#[cold]
+#[inline(never)]
+fn pap_misuse(what: &str, n: usize) -> ! {
+    panic!("pap: {what} ({n})")
 }

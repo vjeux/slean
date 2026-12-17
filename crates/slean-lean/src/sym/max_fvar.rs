@@ -2,8 +2,8 @@
 //! affiliates, Apache 2.0): the maximal free variable of a term, cached by address in
 //! `Sym.State.maxFVar`.
 //!
-//! Safe code over lean-types handles and lean-containers, calling compiled Lean through
-//! lean-calls; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles and lean-containers;
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_containers::PersistentHashMapExt;
 use lean_obj::Value;
@@ -120,7 +120,8 @@ pub fn get_max_fvar(e: &Expr, s: &mut SymM<'_>) -> Res<LOption<FVarId>> {
     }
 }
 
-/// The C entry's signature (gen/exports.rs): the monad handle first, `e` owned.
+/// The C entry's signature (its `#[lean_export]` attribute): the monad handle first, `e` owned.
+#[lean_obj::lean_export("Lean.Meta.Sym.getMaxFVar?", boxed)]
 pub fn entry_get_max_fvar(s: &mut SymM<'_>, e: Expr) -> Res<LOption<FVarId>> {
     get_max_fvar(&e, s)
 }

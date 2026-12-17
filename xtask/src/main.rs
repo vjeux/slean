@@ -6,7 +6,6 @@ mod bench_summary;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
-mod calls_usage;
 mod catch_check;
 mod cdn;
 mod ci_watch;
@@ -15,17 +14,12 @@ mod core_modules;
 mod core_selftest;
 mod corpus;
 mod dead_code;
-mod direct_calls;
-mod direct_calls_classify;
-mod direct_calls_unwrap;
 mod edit_replay;
 mod elab_prof;
 mod env_check;
 mod export_diff;
 mod externs;
 mod fast_gate;
-mod gen_check;
-mod globals_gen;
 mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
@@ -53,6 +47,7 @@ mod lsp_replay;
 mod mbe;
 mod merge_lines;
 mod module_ab;
+mod module_init;
 mod nightly;
 mod oracle;
 mod owners;
@@ -61,8 +56,6 @@ mod pantograph;
 mod pap_check;
 mod perf;
 mod perf_tests;
-mod port_drift;
-mod ports_check;
 mod post_merge;
 mod prepush;
 mod push;
@@ -86,12 +79,10 @@ mod stock_lean;
 mod symbols;
 mod sync_engines;
 mod tactic_prof;
-mod types_used;
 mod unsafe_report;
+mod upstream_audit;
 mod util;
 mod verify_batch;
-mod version_diff;
-mod version_gates;
 mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -114,7 +105,6 @@ fn usage() -> String {
         corpus::USAGE,
         perf::USAGE,
         lean_export::VERIFY_USAGE,
-        lean_export::MIGRATE_USAGE,
         prepush::USAGE,
         push::USAGE,
         merge_lines::USAGE,
@@ -124,19 +114,15 @@ fn usage() -> String {
         slean_native::USAGE,
         slean_native_corpus::USAGE,
         slean_native_corpus::STORE_TOOLCHAIN_USAGE,
-        port_drift::USAGE,
-        version_diff::USAGE,
+        upstream_audit::USAGE,
         startup::USAGE,
         byname::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
-        ports_check::USAGE,
         post_merge::USAGE,
         perf_tests::USAGE,
-        direct_calls::USAGE,
         images_aot_check::USAGE,
         lake_archive_check::USAGE,
-        gen_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
         ci_watch::USAGE,
@@ -210,22 +196,18 @@ fn main() {
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
         Some("merge-lines") => merge_lines::run(args),
-        Some("port-drift") => port_drift::run(args),
-        Some("version-diff") => version_diff::run(args),
+        Some("upstream-audit") => upstream_audit::run(args),
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
         Some("fast-gate") => fast_gate::run(args),
-        Some("ports-check") => ports_check::run(args),
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
-        Some("direct-calls") => direct_calls::run(args),
         Some("env-check") => env_check::run(args),
         Some("core-modules") => core_modules::run(args),
         Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
-        Some("gen-check") => gen_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
@@ -252,7 +234,6 @@ fn main() {
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
-        Some("migrate-ports-to-macro") => lean_export::migrate_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),

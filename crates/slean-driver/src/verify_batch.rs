@@ -633,7 +633,6 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
 pub(crate) fn link_ports() {
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     std::hint::black_box(slean_frontend::compacted_region_entry_points());
-    std::hint::black_box(slean_olean_abi::lean::entry_points());
     std::hint::black_box(slean_frontend::import_image_entry_points());
     std::hint::black_box(slean_frontend::lean_entry_points());
     std::hint::black_box(slean_frontend::kernel_entry_points());
@@ -666,11 +665,8 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
         true,
         PosRaw::mk(Nat::small(code.len())),
     );
-    // v4.37 adds `startPos := 0`.
-    let r = slean_version::if_else_ge_4_37!({
-        lean_calls::lean::parser::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))) // lean-calls: spec 036 FR4 (v4.37 arity)
-    } else {
-        slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
+    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())
+        .map(
             lean_obj::retype::<
                 _,
                 lean_types::Prod<
@@ -682,12 +678,11 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
                 >,
             >,
         )
-    })
-    .map_err(|e| {
-        slean_init::system::init::system::io_error::to_string(e)
-            .as_str()
-            .to_string()
-    })?;
+        .map_err(|e| {
+            slean_init::system::init::system::io_error::to_string(e)
+                .as_str()
+                .to_string()
+        })?;
     let (header, mps, msgs) = (
         r.fst().clone(),
         r.snd().fst().clone(),

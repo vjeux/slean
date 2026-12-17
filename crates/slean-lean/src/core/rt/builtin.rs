@@ -2,9 +2,9 @@
 //! `#[builtin_term_elab]`, `#[builtin_tactic]`, `#[builtin_doc]` and the like) when a module's
 //! `init!` step reaches it, in place of the original's `_regBuiltin…` init entry.
 
-use lean_calls::lean::declaration_range::add_builtin_declaration_ranges;
-use lean_calls::lean::doc_string::extension::add_builtin_doc_string;
-use lean_calls::lean::keyed_decls_attribute::add_builtin;
+use crate::env::declaration_range::add_builtin_declaration_ranges;
+use crate::env::keyed_decls_attribute::add_builtin;
+use crate::parser::safe::doc_extension::rest::add_builtin_doc_string;
 use lean_obj::builtin::{BuiltinData, BuiltinEntry, BuiltinPos, BuiltinTable};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
@@ -155,18 +155,18 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             } else {
                 shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
             };
-            add_builtin(table(*t), shared(name(key)), decl, value)
+            add_builtin(table(*t), shared(name(key)), decl, value).map(drop)
         }
         BuiltinData::DocString { doc } => {
             let doc = shared(LString::new(doc));
-            add_builtin_doc_string(decl, doc)
+            add_builtin_doc_string(decl, doc).map(drop)
         }
         BuiltinData::DeclRange {
             range: r,
             selection: s,
         } => {
             let ranges = shared(DeclarationRanges::mk(range(*r), range(*s)));
-            add_builtin_declaration_ranges(decl, ranges)
+            add_builtin_declaration_ranges(decl, ranges).map(drop)
         }
         BuiltinData::SimprocDecl {
             dsimproc,
@@ -174,13 +174,12 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            use lean_calls::lean::meta::tactic::simp::simproc as sp;
             let keys = simproc_keys(keys);
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             if *dsimproc {
-                sp::register_builtin_d_simproc(decl, keys, proc)
+                crate::simp::simproc::register_builtin_dsimproc(decl, keys, proc).map(drop)
             } else {
-                sp::register_builtin_simproc(decl, keys, proc)
+                crate::simp::simproc::register_builtin_simproc(decl, keys, proc).map(drop)
             }
         }
         BuiltinData::SimprocAttr {
@@ -190,21 +189,19 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            use lean_calls::lean::meta::tactic::simp::simproc as sp;
             use lean_types::init::core::{Sum, SumApi as _};
             let f = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             let proc = shared(if *dsimproc { Sum::inr(f) } else { Sum::inl(f) });
             if *seval {
-                sp::add_s_evalproc_builtin_attr(decl, *post, proc)
+                crate::simp::simproc::add_seval_proc_builtin_attr(decl, *post, proc).map(drop)
             } else {
-                sp::add_simproc_builtin_attr(decl, *post, proc)
+                crate::simp::simproc::add_simproc_builtin_attr(decl, *post, proc).map(drop)
             }
         }
         BuiltinData::CbvSimprocDecl { keys, boxed, arity } => {
-            use lean_calls::lean::meta::tactic::cbv::cbv_simproc as cbv;
             let keys = simproc_keys(keys);
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
-            cbv::register_builtin_cbv_simproc(decl, keys, proc)
+            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::exports::register_builtin_cbv_simproc(decl, keys, proc).map(drop)
         }
         BuiltinData::CbvSimprocAttr {
             phase,
@@ -212,9 +209,12 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             arity,
         } => {
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
-            lean_calls::lean::meta::tactic::cbv::cbv_simproc::add_cbv_simproc_builtin_attr(
-                decl, *phase, proc,
+            crate::tactic_meta::meta::tactic::cbv::cbv_simproc::exports::add_cbv_simproc_builtin_attr(
+                decl,
+                lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase::from_repr(*phase),
+                proc,
             )
+            .map(drop)
         }
         BuiltinData::GrindPropagator {
             up,
@@ -222,14 +222,15 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            use lean_calls::lean::meta::tactic::grind::propagator_attr as pa;
             // Lean's key is the function symbol the propagator handles, not its own name.
             let key = shared(name(key));
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             if *up {
-                pa::register_builtin_upward_propagator(key, proc)
+                crate::grind::propagator_attr::register_builtin_upward_propagator(key, proc)
+                    .map(drop)
             } else {
-                pa::register_builtin_downward_propagator(key, proc)
+                crate::grind::propagator_attr::register_builtin_downward_propagator(key, proc)
+                    .map(drop)
             }
         }
         BuiltinData::Parser {
@@ -244,9 +245,15 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             let cat = shared(name(category));
             let prio = lean_obj::Nat::from_u64(u64::from(*prio));
             if *leading {
-                lean_calls::lean::parser::extension::add_builtin_leading_parser(cat, decl, p, prio)
+                crate::parser::safe::extension::builtin_entries::add_builtin_leading_parser(
+                    cat, decl, p, prio,
+                )
+                .map(drop)
             } else {
-                lean_calls::lean::parser::extension::add_builtin_trailing_parser(cat, decl, p, prio)
+                crate::parser::safe::extension::builtin_entries::add_builtin_trailing_parser(
+                    cat, decl, p, prio,
+                )
+                .map(drop)
             }
         }
         BuiltinData::Call {
@@ -275,65 +282,74 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             };
             match *registrar {
                 "Lean.Elab.addBuiltinIncrementalElab" => {
-                    lean_calls::lean::elab::term::add_builtin_incremental_elab(n(0))
+                    crate::elab::term::elab_term::add_builtin_incremental_elab(n(0)).map(drop)
                 }
                 "Lean.Linter.MissingDocs.addBuiltinHandler" => {
-                    lean_calls::lean::linter::missing_docs::add_builtin_handler(
+                    crate::elab::linter::missing_docs::entries::add_builtin_handler(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Server.addBuiltinCodeActionProvider" => {
-                    lean_calls::lean::server::code_actions::basic::add_builtin_code_action_provider(
+                    crate::server::server::code_actions::basic::add_builtin_code_action_provider(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Doc.addBuiltinCodeSuggester" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_code_suggester(
+                    crate::doc::elab::doc_string::add_builtin_code_suggester(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Doc.addBuiltinCodeBlockSuggester" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_code_block_suggester(
+                    crate::doc::elab::doc_string::add_builtin_code_block_suggester(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Doc.addBuiltinRoleExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_role_expander(
+                    crate::doc::elab::doc_string::add_builtin_role_expander(
                         n(0),
                         n(1),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Doc.addBuiltinCodeBlockExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_code_block_expander(
+                    crate::doc::elab::doc_string::add_builtin_code_block_expander(
                         n(0),
                         n(1),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Doc.addBuiltinDirectiveExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_directive_expander(
+                    crate::doc::elab::doc_string::add_builtin_directive_expander(
                         n(0),
                         n(1),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Doc.addBuiltinCommandExpander" => {
-                    lean_calls::lean::elab::doc_string::add_builtin_command_expander(
+                    crate::doc::elab::doc_string::add_builtin_command_expander(
                         n(0),
                         n(1),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 "Lean.Widget.addBuiltinModule" => {
-                    lean_calls::lean::widget::user_widget::add_builtin_module(
+                    crate::server::widget::user_widget::exports::add_builtin_module(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )
+                    .map(drop)
                 }
                 other => {
                     eprintln!("slean: {}: no builtin registrar {other}", e.decl);

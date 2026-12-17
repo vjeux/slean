@@ -13,6 +13,7 @@ use lean_types::lean::meta::tactic::grind::types::{AnchorRef, AnchorRefApi};
 use lean_types::monad::CoreM;
 
 /// `elabAnchorRef anchor`: the anchor's digit count and value, which must fit in 64 bits.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabAnchorRef", boxed)]
 pub fn elab_anchor_ref(c: &mut CoreM<'_>, anchor: &TSyntax) -> Res<AnchorRef> {
     let num_digits = slean_init::core_data::init::meta::defs::tsyntax_get_hex_num_size(anchor);
     let val = slean_init::core_data::init::meta::defs::tsyntax_get_hex_num_val(anchor);

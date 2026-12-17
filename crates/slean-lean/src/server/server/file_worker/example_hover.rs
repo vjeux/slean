@@ -4,6 +4,9 @@ use lean_obj::{LArray, LString, Nat};
 
 /// `Lean.Server.FileWorker.Hover.addCommentAt indent line`: `-- ` inserted at column `indent`
 /// of a line with content (lines of spaces unchanged).
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.addCommentAt"
+)]
 pub fn hover_add_comment_at(indent: Nat, line: LString) -> LString {
     let n = indent.to_small().unwrap_or(usize::MAX);
     let s = line.as_str();
@@ -31,6 +34,10 @@ pub fn hover_add_comment_at(indent: Nat, line: LString) -> LString {
 }
 
 /// `Lean.Server.FileWorker.Hover.lines s`: the lines of `s`, newlines kept.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.ExampleHover.0.Lean.Server.FileWorker.Hover.lines",
+    boxed
+)]
 pub fn hover_lines(s: &LString) -> LArray<LString> {
     let s = s.as_str();
     let mut result = Vec::new();
@@ -56,6 +63,7 @@ enum RwState {
 
 /// `Lean.Server.FileWorker.Hover.rewriteExamples docstring`: the lines of `output` code blocks
 /// commented out.
+#[lean_obj::lean_export("Lean.Server.FileWorker.Hover.rewriteExamples", boxed)]
 pub fn hover_rewrite_examples(docstring: &LString) -> LString {
     let lines = hover_lines(docstring);
     let mut result = String::new();

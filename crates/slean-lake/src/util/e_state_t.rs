@@ -72,11 +72,13 @@ lean_obj::import! {
 // ----- `EResult`
 
 /// `Lake.EResult.state`.
+#[lean_obj::lean_export("Lake.EResult.state", erased = [0, 1, 2], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn state(r: &Obj) -> Obj {
     field(r, 1)
 }
 
 /// `Lake.EResult.modifyState f r`.
+#[lean_obj::lean_export("Lake.EResult.modifyState", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn modify_state(f: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     let s = app(&f, vec![s]);
@@ -84,12 +86,14 @@ pub fn modify_state(f: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EResult.setState s r`.
+#[lean_obj::lean_export("Lake.EResult.setState", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn set_state(s: Obj, r: Obj) -> Obj {
     let (tag, x, _) = parts(&r);
     if tag == 0 { ok(x, s) } else { error(x, s) }
 }
 
 /// `Lake.EResult.toProd`: `(.ok a, s)` or `(.error e, s)`.
+#[lean_obj::lean_export("Lake.EResult.toProd", erased = [0, 1, 2], red_arg(x3))]
 pub fn to_prod(r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     let ex = if tag == 0 {
@@ -101,24 +105,28 @@ pub fn to_prod(r: Obj) -> Obj {
 }
 
 /// `Lake.EResult.toProd?`: `(some a, s)` or `(none, s)`.
+#[lean_obj::lean_export("Lake.EResult.toProd?", erased = [0, 1, 2], red_arg(x3))]
 pub fn to_prod_q(r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     pair(if tag == 0 { some(x) } else { Obj::boxed(0) }, s)
 }
 
 /// `Lake.EResult.result?`.
+#[lean_obj::lean_export("Lake.EResult.result?", erased = [0, 1, 2], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn result_q(r: &Obj) -> Obj {
     let (tag, x, _) = parts(r);
     if tag == 0 { some(x) } else { Obj::boxed(0) }
 }
 
 /// `Lake.EResult.error?`.
+#[lean_obj::lean_export("Lake.EResult.error?", erased = [0, 1, 2], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn error_q(r: &Obj) -> Obj {
     let (tag, x, _) = parts(r);
     if tag == 1 { some(x) } else { Obj::boxed(0) }
 }
 
 /// `Lake.EResult.toExcept`.
+#[lean_obj::lean_export("Lake.EResult.toExcept", erased = [0, 1, 2], boxed, red_arg(x3 borrowed), red_arg_boxed)]
 pub fn to_except(r: &Obj) -> Obj {
     let (tag, x, _) = parts(r);
     // `Except.error` is tag 0, `Except.ok` tag 1
@@ -126,6 +134,7 @@ pub fn to_except(r: &Obj) -> Obj {
 }
 
 /// `Lake.EResult.map f r`.
+#[lean_obj::lean_export("Lake.EResult.map", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn map(f: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -136,23 +145,27 @@ pub fn map(f: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EResult.toEStateMResult` (the same layout).
+#[lean_obj::lean_export("Lake.EResult.toEStateMResult", erased = [0, 1, 2], red_arg(x3))]
 pub fn to_e_state_m_result(r: Obj) -> EStateMResult<Obj, Obj, Obj> {
     let (tag, x, s) = parts(&r);
     EStateMResult::from_obj(if tag == 0 { ok(x, s) } else { error(x, s) })
 }
 
 /// `Lake.EResult.ofEStateMResult` (the same layout).
+#[lean_obj::lean_export("Lake.EResult.ofEStateMResult", erased = [0, 1, 2], red_arg(x3))]
 pub fn of_e_state_m_result(r: EStateMResult<Obj, Obj, Obj>) -> Obj {
     let (tag, x, s) = parts(r.as_obj());
     if tag == 0 { ok(x, s) } else { error(x, s) }
 }
 
 /// `Lake.EResult.instInhabited`: `⟨.ok default default⟩`.
+#[lean_obj::lean_export("Lake.EResult.instInhabited", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn inst_inhabited(a: Inhabited<Obj>, s: Inhabited<Obj>) -> Inhabited<Obj> {
     Inhabited::from_obj(ok(a.into_obj(), s.into_obj()))
 }
 
 /// `Lake.EResult.instInhabited_1`: `⟨.error default default⟩`.
+#[lean_obj::lean_export("Lake.EResult.instInhabited_1", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn inst_inhabited_1(e: Inhabited<Obj>, s: Inhabited<Obj>) -> Inhabited<Obj> {
     Inhabited::from_obj(error(e.into_obj(), s.into_obj()))
 }
@@ -160,11 +173,13 @@ pub fn inst_inhabited_1(e: Inhabited<Obj>, s: Inhabited<Obj>) -> Inhabited<Obj> 
 // ----- `EStateT`'s operations
 
 /// `Lake.EStateT.mk x`: `x` (applied to the state).
+#[lean_obj::lean_export("Lake.EStateT.mk", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn mk(x: Obj, s: Obj) -> Obj {
     app(&x, vec![s])
 }
 
 /// `Lake.EStateT.run init self`: `self init`.
+#[lean_obj::lean_export("Lake.EStateT.run", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn run(init: Obj, x: Obj) -> Obj {
     app(&x, vec![init])
 }
@@ -175,6 +190,7 @@ fn fmap(functor: &Obj, f: Obj, m: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.run' init x`: `EResult.toExcept <$> x init`.
+#[lean_obj::lean_export("Lake.EStateT.run'", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn run_prime(functor: Functor<Obj>, init: Obj, x: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![init]);
@@ -186,6 +202,7 @@ pub fn run_prime(functor: Functor<Obj>, init: Obj, x: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.toStateT x`: `fun s => EResult.toProd <$> x s`.
+#[lean_obj::lean_export("Lake.EStateT.toStateT", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn to_state_t(functor: Functor<Obj>, x: Obj, s: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![s]);
@@ -197,6 +214,7 @@ pub fn to_state_t(functor: Functor<Obj>, x: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.toStateT? x`: `fun s => EResult.toProd? <$> x s`.
+#[lean_obj::lean_export("Lake.EStateT.toStateT?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn to_state_t_q(functor: Functor<Obj>, x: Obj, s: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![s]);
@@ -208,6 +226,7 @@ pub fn to_state_t_q(functor: Functor<Obj>, x: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.run? init x`: `EResult.toProd? <$> x init`.
+#[lean_obj::lean_export("Lake.EStateT.run?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn run_q(functor: Functor<Obj>, init: Obj, x: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![init]);
@@ -219,6 +238,7 @@ pub fn run_q(functor: Functor<Obj>, init: Obj, x: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.run?' init x`: `EResult.result? <$> x init`.
+#[lean_obj::lean_export("Lake.EStateT.run?'", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn run_q_prime(functor: Functor<Obj>, init: Obj, x: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![init]);
@@ -231,6 +251,7 @@ pub fn run_q_prime(functor: Functor<Obj>, init: Obj, x: Obj) -> Obj {
 
 /// `Lake.EStateT.catchExceptions x h`: `fun s => do match ← x s with | .ok a s => return (a,
 /// s) | .error e s => h e s`.
+#[lean_obj::lean_export("Lake.EStateT.catchExceptions", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn catch_exceptions(monad: Monad<Obj>, x: Obj, h: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -242,6 +263,7 @@ pub fn catch_exceptions(monad: Monad<Obj>, x: Obj, h: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.catchExceptions._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.EStateT.catchExceptions._redArg._lam_0")]
 pub fn catch_exceptions_lam_0(pure: Obj, h: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -252,6 +274,7 @@ pub fn catch_exceptions_lam_0(pure: Obj, h: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.lift x`: `fun s => do let a ← x; pure (.ok a s)`.
+#[lean_obj::lean_export("Lake.EStateT.lift", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn lift(monad: Monad<Obj>, x: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -262,17 +285,20 @@ pub fn lift(monad: Monad<Obj>, x: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.lift._redArg._lam_0`: `fun a => pure (.ok a s)`.
+#[lean_obj::lean_export("Lake.EStateT.lift._redArg._lam_0")]
 pub fn lift_lam_0(s: Obj, pure: Obj, a: Obj) -> Obj {
     app(&pure, vec![erased(), ok(a, s)])
 }
 
 /// `Lake.EStateT.pure a`: `fun s => pure (.ok a s)`.
+#[lean_obj::lean_export("Lake.EStateT.pure", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn pure(pure: Pure<Obj>, a: Obj, s: Obj) -> Obj {
     let pure = pure.into_obj();
     app(&pure, vec![erased(), ok(a, s)])
 }
 
 /// `Lake.EStateT.map f x`: `fun s => EResult.map f <$> x s`.
+#[lean_obj::lean_export("Lake.EStateT.map", erased = [0, 1, 2, 3, 4], red_arg(x5, x6, x7, x8))]
 pub fn e_state_t_map(functor: Functor<Obj>, f: Obj, x: Obj, s: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![s]);
@@ -280,12 +306,14 @@ pub fn e_state_t_map(functor: Functor<Obj>, f: Obj, x: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.map._redArg._lam_0`: `EResult.map f`.
+#[lean_obj::lean_export("Lake.EStateT.map._redArg._lam_0")]
 pub fn map_lam_0(f: Obj, r: Obj) -> Obj {
     map(f, r)
 }
 
 /// `Lake.EStateT.bind x f`: `fun s => do match ← x s with | .ok a s => f a s | .error e s =>
 /// pure (.error e s)`.
+#[lean_obj::lean_export("Lake.EStateT.bind", erased = [0, 1, 2, 3, 4], red_arg(x5, x6, x7, x8))]
 pub fn bind(monad: Monad<Obj>, x: Obj, f: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -297,6 +325,7 @@ pub fn bind(monad: Monad<Obj>, x: Obj, f: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.bind._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.EStateT.bind._redArg._lam_0")]
 pub fn bind_lam_0(f: Obj, pure: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -308,6 +337,7 @@ pub fn bind_lam_0(f: Obj, pure: Obj, r: Obj) -> Obj {
 
 /// `Lake.EStateT.seqRight x y`: `fun s => do match ← x s with | .ok _ s => y () s | .error e
 /// s => pure (.error e s)`.
+#[lean_obj::lean_export("Lake.EStateT.seqRight", erased = [0, 1, 2, 3, 4], red_arg(x5, x6, x7, x8))]
 pub fn seq_right(monad: Monad<Obj>, x: Obj, y: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -319,6 +349,7 @@ pub fn seq_right(monad: Monad<Obj>, x: Obj, y: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.seqRight._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.EStateT.seqRight._redArg._lam_0")]
 pub fn seq_right_lam_0(y: Obj, pure: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -329,18 +360,21 @@ pub fn seq_right_lam_0(y: Obj, pure: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.set s`: `fun _ => pure (.ok () s)`.
+#[lean_obj::lean_export("Lake.EStateT.set", erased = [0, 1, 2], boxed, red_arg(x3, x4))]
 pub fn set(pure: Pure<Obj>, s: Obj, _old: &Obj) -> Obj {
     let pure = pure.into_obj();
     app(&pure, vec![erased(), ok(Obj::boxed(0), s)])
 }
 
 /// `Lake.EStateT.get`: `fun s => pure (.ok s s)`.
+#[lean_obj::lean_export("Lake.EStateT.get", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn get(pure: Pure<Obj>, s: Obj) -> Obj {
     let pure = pure.into_obj();
     app(&pure, vec![erased(), ok(s.clone(), s)])
 }
 
 /// `Lake.EStateT.modifyGet f`: `fun s => match f s with | (a, s) => pure (.ok a s)`.
+#[lean_obj::lean_export("Lake.EStateT.modifyGet", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn modify_get(pure: Pure<Obj>, f: Obj, s: Obj) -> Obj {
     let pure = pure.into_obj();
     let p = app(&f, vec![s]);
@@ -348,12 +382,14 @@ pub fn modify_get(pure: Pure<Obj>, f: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.throw e`: `fun s => pure (.error e s)`.
+#[lean_obj::lean_export("Lake.EStateT.throw", erased = [0, 1, 2, 3], red_arg(x4, x5, x6))]
 pub fn throw(pure: Pure<Obj>, e: Obj, s: Obj) -> Obj {
     let pure = pure.into_obj();
     app(&pure, vec![erased(), error(e, s)])
 }
 
 /// `Lake.EStateT.tryCatch x handle`: `handle e s` on an error, else the result.
+#[lean_obj::lean_export("Lake.EStateT.tryCatch", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn try_catch(monad: Monad<Obj>, x: Obj, h: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -365,6 +401,7 @@ pub fn try_catch(monad: Monad<Obj>, x: Obj, h: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.tryCatch._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.EStateT.tryCatch._redArg._lam_0")]
 pub fn try_catch_lam_0(pure: Obj, h: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -375,6 +412,7 @@ pub fn try_catch_lam_0(pure: Obj, h: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.orElse x₁ x₂`: `x₂ () s` on an error, else the result.
+#[lean_obj::lean_export("Lake.EStateT.orElse", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn or_else(monad: Monad<Obj>, x1: Obj, x2: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -386,6 +424,7 @@ pub fn or_else(monad: Monad<Obj>, x1: Obj, x2: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.orElse._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.EStateT.orElse._redArg._lam_0")]
 pub fn or_else_lam_0(pure: Obj, x2: Obj, r: Obj) -> Obj {
     let (tag, _, s) = parts(&r);
     if tag == 0 {
@@ -396,6 +435,7 @@ pub fn or_else_lam_0(pure: Obj, x2: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.adaptExcept f x`: the error mapped by `f`.
+#[lean_obj::lean_export("Lake.EStateT.adaptExcept", erased = [0, 1, 2, 3, 4], red_arg(x5, x6, x7, x8))]
 pub fn adapt_except(functor: Functor<Obj>, f: Obj, x: Obj, s: Obj) -> Obj {
     let functor = functor.into_obj();
     let r = app(&x, vec![s]);
@@ -403,6 +443,7 @@ pub fn adapt_except(functor: Functor<Obj>, f: Obj, x: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.adaptExcept._redArg._lam_0`.
+#[lean_obj::lean_export("Lake.EStateT.adaptExcept._redArg._lam_0")]
 pub fn adapt_except_lam_0(f: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -414,6 +455,7 @@ pub fn adapt_except_lam_0(f: Obj, r: Obj) -> Obj {
 
 /// `Lake.EStateT.tryFinally' x f`: `x s`, then `f (some a)` or `f none` on its state; the pair
 /// of results, or the first error (the finalizer's wins).
+#[lean_obj::lean_export("Lake.EStateT.tryFinally'", erased = [0, 1, 2, 3, 4], red_arg(x5, x6, x7, x8))]
 pub fn try_finally_prime(monad: Monad<Obj>, x: Obj, f: Obj, s: Obj) -> Obj {
     let monad = monad.into_obj();
     let (bind, pure) = bind_pure(&monad);
@@ -423,6 +465,7 @@ pub fn try_finally_prime(monad: Monad<Obj>, x: Obj, f: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.tryFinally'._redArg._lam_2`: the finalizer on the action's result.
+#[lean_obj::lean_export("Lake.EStateT.tryFinally'._redArg._lam_2")]
 pub fn try_finally_prime_lam_2(pure: Obj, f: Obj, bind: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -442,6 +485,7 @@ pub fn try_finally_prime_lam_2(pure: Obj, f: Obj, bind: Obj, r: Obj) -> Obj {
 
 /// `Lake.EStateT.tryFinally'._redArg._lam_0`: after a success, `(a, b)` or the finalizer's
 /// error.
+#[lean_obj::lean_export("Lake.EStateT.tryFinally'._redArg._lam_0")]
 pub fn try_finally_prime_lam_0(a: Obj, pure: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     let out = if tag == 0 {
@@ -453,6 +497,7 @@ pub fn try_finally_prime_lam_0(a: Obj, pure: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.tryFinally'._redArg._lam_1`: after an error `e`, `e` or the finalizer's error.
+#[lean_obj::lean_export("Lake.EStateT.tryFinally'._redArg._lam_1")]
 pub fn try_finally_prime_lam_1(e: Obj, pure: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     let out = if tag == 0 { error(e, s) } else { error(x, s) };
@@ -460,11 +505,13 @@ pub fn try_finally_prime_lam_1(e: Obj, pure: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.toEStateM x`: `fun s => (x s).toEStateMResult`.
+#[lean_obj::lean_export("Lake.EStateT.toEStateM", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn to_e_state_m(x: Obj, s: Obj) -> EStateMResult<Obj, Obj, Obj> {
     to_e_state_m_result(app(&x, vec![s]))
 }
 
 /// `Lake.EStateT.ofEStateM x`: `fun s => .ofEStateMResult (x s)`.
+#[lean_obj::lean_export("Lake.EStateT.ofEStateM", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn of_e_state_m(x: Obj, s: Obj) -> Obj {
     of_e_state_m_result(EStateMResult::from_obj(app(&x, vec![s])))
 }
@@ -504,11 +551,13 @@ lean_obj::import! {
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_0`: `bind`'s continuation.
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_0")]
 pub fn inst_monad_lam_0(f: Obj, pure: Obj, r: Obj) -> Obj {
     bind_lam_0(f, pure, r)
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_1` (`bind`).
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_1", erased = [2, 3])]
 pub fn inst_monad_lam_1(pure: Obj, bind: Obj, x: Obj, f: Obj, s: Obj) -> Obj {
     let r = app(&x, vec![s]);
     app(
@@ -518,11 +567,13 @@ pub fn inst_monad_lam_1(pure: Obj, bind: Obj, x: Obj, f: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_2`: `seqRight`'s continuation.
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_2")]
 pub fn inst_monad_lam_2(y: Obj, pure: Obj, r: Obj) -> Obj {
     seq_right_lam_0(y, pure, r)
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_3` (`seqRight`).
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_3", erased = [2, 3])]
 pub fn inst_monad_lam_3(pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     let r = app(&x, vec![s]);
     app(
@@ -537,6 +588,7 @@ pub fn inst_monad_lam_3(pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_4`: `seqLeft`'s continuation (`y ()`, then `a`).
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_4")]
 pub fn inst_monad_lam_4(pure: Obj, y: Obj, bind: Obj, a: Obj, s: Obj) -> Obj {
     let k = est_const_k_pap(a, pure).into_obj();
     let yu = app(&y, vec![Obj::boxed(0)]);
@@ -544,22 +596,26 @@ pub fn inst_monad_lam_4(pure: Obj, y: Obj, bind: Obj, a: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_5` (`seqLeft` through the transformer's `bind`).
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_5", erased = [2, 3])]
 pub fn inst_monad_lam_5(pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     let k = est_seq_left_k_pap(pure, y, bind.clone()).into_obj();
     app(&bind, vec![erased(), erased(), x, k, s])
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_6`: `fun _ s => pure (.ok a s)`.
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_6", boxed)]
 pub fn inst_monad_lam_6(a: Obj, pure: Obj, _b: &Obj, s: Obj) -> Obj {
     app(&pure, vec![erased(), ok(a, s)])
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_7`: `EResult.map f`.
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_7")]
 pub fn inst_monad_lam_7(f: Obj, r: Obj) -> Obj {
     map(f, r)
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_8`: `seq`'s continuation.
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_8")]
 pub fn inst_monad_lam_8(functor: Obj, y: Obj, pure: Obj, r: Obj) -> Obj {
     let (tag, x, s) = parts(&r);
     if tag == 0 {
@@ -571,6 +627,7 @@ pub fn inst_monad_lam_8(functor: Obj, y: Obj, pure: Obj, r: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_9` (`seq`).
+#[lean_obj::lean_export("Lake.EStateT.instMonad._redArg._lam_9", erased = [3, 4])]
 pub fn inst_monad_lam_9(functor: Obj, pure: Obj, bind: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     let r = app(&x, vec![s]);
     app(
@@ -591,6 +648,7 @@ fn functor_of(functor: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.instMonad`: over the base monad's.
+#[lean_obj::lean_export("Lake.EStateT.instMonad", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
     let monad = monad.into_obj();
     let applicative = field(&monad, 0);
@@ -614,38 +672,45 @@ pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
 }
 
 /// `Lake.EStateT.instFunctor`: `⟨EStateT.map⟩` and its `mapConst`.
+#[lean_obj::lean_export("Lake.EStateT.instFunctor", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_functor(functor: Functor<Obj>) -> Functor<Obj> {
     Functor::from_obj(functor_of(functor.into_obj()))
 }
 
 /// `Lake.EStateT.instFunctor._redArg._lam_0`: `EResult.map f`.
+#[lean_obj::lean_export("Lake.EStateT.instFunctor._redArg._lam_0")]
 pub fn inst_functor_lam_0(f: Obj, r: Obj) -> Obj {
     map(f, r)
 }
 
 /// `Lake.EStateT.instFunctor._redArg._lam_1`: `EStateT.map`.
+#[lean_obj::lean_export("Lake.EStateT.instFunctor._redArg._lam_1", erased = [1, 2])]
 pub fn inst_functor_lam_1(functor: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
     let r = app(&x, vec![s]);
     fmap(&functor, est_functor_k_pap(f).into_obj(), r)
 }
 
 /// `Lake.EStateT.instFunctor._redArg._lam_2`: `mapConst a := map (Function.const _ a)`.
+#[lean_obj::lean_export("Lake.EStateT.instFunctor._redArg._lam_2", erased = [1, 2])]
 pub fn inst_functor_lam_2(map: Obj, a: Obj, x: Obj, s: Obj) -> Obj {
     let k = const_a_pap(erased(), erased(), a).into_obj();
     app(&map, vec![erased(), erased(), k, x, s])
 }
 
 /// `Lake.EStateT.instPure`: `⟨EStateT.pure⟩`.
+#[lean_obj::lean_export("Lake.EStateT.instPure", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_pure(pure: Pure<Obj>) -> Pure<Obj> {
     Pure::from_obj(est_pure_pap(pure.into_obj()).into_obj())
 }
 
 /// `Lake.EStateT.instPure._redArg._lam_0`: `EStateT.pure`.
+#[lean_obj::lean_export("Lake.EStateT.instPure._redArg._lam_0", erased = [1])]
 pub fn inst_pure_lam_0(pure: Obj, a: Obj, s: Obj) -> Obj {
     app(&pure, vec![erased(), ok(a, s)])
 }
 
 /// `Lake.EStateT.instMonadStateOfOfPure`: `⟨EStateT.set, EStateT.get, EStateT.modifyGet⟩`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadStateOfOfPure", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad_state_of_of_pure(pure: Pure<Obj>) -> Obj {
     let pure = pure.into_obj();
     let get = get_pap(erased(), erased(), erased(), pure.clone()).into_obj();
@@ -654,12 +719,14 @@ pub fn inst_monad_state_of_of_pure(pure: Pure<Obj>) -> Obj {
 }
 
 /// `Lake.EStateT.instMonadStateOfOfPure._redArg._lam_0`: `EStateT.modifyGet`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadStateOfOfPure._redArg._lam_0", erased = [1])]
 pub fn inst_monad_state_of_of_pure_lam_0(pure: Obj, f: Obj, s: Obj) -> Obj {
     let p = app(&f, vec![s]);
     app(&pure, vec![erased(), ok(field(&p, 0), field(&p, 1))])
 }
 
 /// `Lake.EStateT.instMonadExceptOfOfMonad`: `⟨EStateT.throw, EStateT.tryCatch⟩`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadExceptOfOfMonad", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad_except_of_of_monad(monad: Monad<Obj>) -> Obj {
     let (bind, pure) = bind_pure(monad.as_obj());
     let throw = exc_throw_pap(pure.clone()).into_obj();
@@ -668,11 +735,13 @@ pub fn inst_monad_except_of_of_monad(monad: Monad<Obj>) -> Obj {
 }
 
 /// `Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_2`: `EStateT.throw`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_2", erased = [1])]
 pub fn inst_monad_except_of_of_monad_lam_2(pure: Obj, e: Obj, s: Obj) -> Obj {
     app(&pure, vec![erased(), error(e, s)])
 }
 
 /// `Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_1`: `EStateT.tryCatch`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_1", erased = [2])]
 pub fn inst_monad_except_of_of_monad_lam_1(pure: Obj, bind: Obj, x: Obj, h: Obj, s: Obj) -> Obj {
     let r = app(&x, vec![s]);
     app(
@@ -682,21 +751,25 @@ pub fn inst_monad_except_of_of_monad_lam_1(pure: Obj, bind: Obj, x: Obj, h: Obj,
 }
 
 /// `Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_0`: `tryCatch`'s continuation.
+#[lean_obj::lean_export("Lake.EStateT.instMonadExceptOfOfMonad._redArg._lam_0")]
 pub fn inst_monad_except_of_of_monad_lam_0(pure: Obj, h: Obj, r: Obj) -> Obj {
     try_catch_lam_0(pure, h, r)
 }
 
 /// `Lake.EStateT.instOrElseOfMonad`: `⟨EStateT.orElse⟩`.
+#[lean_obj::lean_export("Lake.EStateT.instOrElseOfMonad", erased = [0, 1, 2, 3], red_arg(x4))]
 pub fn inst_or_else_of_monad(monad: Monad<Obj>) -> Obj {
     or_else_inst_pap(erased(), erased(), erased(), erased(), monad.into_obj()).into_obj()
 }
 
 /// `Lake.EStateT.instMonadLiftOfMonad`: `⟨EStateT.lift⟩`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadLiftOfMonad", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad_lift_of_monad(monad: Monad<Obj>) -> Obj {
     lift_inst_pap(monad.into_obj()).into_obj()
 }
 
 /// `Lake.EStateT.instMonadLiftOfMonad._redArg._lam_1`: `EStateT.lift`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadLiftOfMonad._redArg._lam_1", erased = [1])]
 pub fn inst_monad_lift_of_monad_lam_1(monad: Obj, x: Obj, s: Obj) -> Obj {
     let (bind, pure) = bind_pure(&monad);
     app(
@@ -706,16 +779,19 @@ pub fn inst_monad_lift_of_monad_lam_1(monad: Obj, x: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EStateT.instMonadLiftOfMonad._redArg._lam_0`: `fun a => pure (.ok a s)`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadLiftOfMonad._redArg._lam_0")]
 pub fn inst_monad_lift_of_monad_lam_0(s: Obj, pure: Obj, a: Obj) -> Obj {
     app(&pure, vec![erased(), ok(a, s)])
 }
 
 /// `Lake.EStateT.instMonadFinallyOfMonad`: `⟨EStateT.tryFinally'⟩`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadFinallyOfMonad", erased = [0, 1, 2], red_arg(x3))]
 pub fn inst_monad_finally_of_monad(monad: Monad<Obj>) -> Obj {
     finally_inst_pap(monad.into_obj()).into_obj()
 }
 
 /// `Lake.EStateT.instMonadFinallyOfMonad._redArg._lam_0`: `EStateT.tryFinally'`.
+#[lean_obj::lean_export("Lake.EStateT.instMonadFinallyOfMonad._redArg._lam_0", erased = [1, 2])]
 pub fn inst_monad_finally_of_monad_lam_0(monad: Obj, x: Obj, f: Obj, s: Obj) -> Obj {
     let (bind, pure) = bind_pure(&monad);
     let r = app(&x, vec![s]);
@@ -724,21 +800,27 @@ pub fn inst_monad_finally_of_monad_lam_0(monad: Obj, x: Obj, f: Obj, s: Obj) -> 
 }
 
 /// `Lake.EStateT.instMonadFinallyOfMonad._redArg._lam_2`: the finalizer on the action's result.
+#[lean_obj::lean_export("Lake.EStateT.instMonadFinallyOfMonad._redArg._lam_2")]
 pub fn inst_monad_finally_of_monad_lam_2(pure: Obj, f: Obj, bind: Obj, r: Obj) -> Obj {
     try_finally_prime_lam_2(pure, f, bind, r)
 }
 
 /// `Lake.EStateT.instInhabitedOfPure` (private): `fun s => pure (.error default s)`.
+#[lean_obj::lean_export("_private.Lake.Util.EStateT.0.Lake.EStateT.instInhabitedOfPure", erased = [0, 1, 2, 3], red_arg(x4, x5))]
 pub fn inst_inhabited_of_pure(e: Inhabited<Obj>, pure: Pure<Obj>) -> Inhabited<Obj> {
     Inhabited::from_obj(inhabited_k_pap(e.into_obj(), pure.into_obj()).into_obj())
 }
 
 /// `Lake.EStateT.instInhabitedOfPure._redArg._lam_0`.
+#[lean_obj::lean_export(
+    "_private.Lake.Util.EStateT.0.Lake.EStateT.instInhabitedOfPure._redArg._lam_0"
+)]
 pub fn inst_inhabited_of_pure_lam_0(e: Obj, pure: Obj, s: Obj) -> Obj {
     app(&pure, vec![erased(), error(e, s)])
 }
 
 /// `Lake.EResult.instFunctor`: `⟨EResult.map⟩` and its `mapConst`.
+#[lean_obj::lean_export("Lake.EResult.instFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn result_inst_functor() -> Obj {
     let map = result_map_pap().into_obj();
     let map_const = result_map_const_pap(map.clone()).into_obj();
@@ -746,11 +828,13 @@ pub fn result_inst_functor() -> Obj {
 }
 
 /// `Lake.EResult.instFunctor._redArg._lam_0`: `EResult.map`.
+#[lean_obj::lean_export("Lake.EResult.instFunctor._redArg._lam_0", erased = [0, 1])]
 pub fn result_inst_functor_lam_0(f: Obj, r: Obj) -> Obj {
     map(f, r)
 }
 
 /// `Lake.EResult.instFunctor._redArg._lam_1`: `mapConst a := map (Function.const _ a)`.
+#[lean_obj::lean_export("Lake.EResult.instFunctor._redArg._lam_1", erased = [1, 2])]
 pub fn result_inst_functor_lam_1(map: Obj, a: Obj, r: Obj) -> Obj {
     let k = const_a_pap(erased(), erased(), a).into_obj();
     app(&map, vec![erased(), erased(), k, r])

@@ -2,8 +2,8 @@
 //! LLC, Apache 2.0): the `bv_decide`, `bv_check` and `bv_normalize` tactics and their frontends.
 //!
 //! `bv_decide?` (`evalBvTraceTactic` with `BVTrace`) and `bv_check`'s tactic (`evalBvCheckTactic`)
-//! stay Lean's for now: their suggestions are syntax quotations. Calls into the `bv_decide`
-//! frontend (slean-sym) go through lean-calls. Safe code over lean-types handles; C entries from
+//! stay Lean's for now: their suggestions are syntax quotations. The `bv_decide`
+//! frontend (slean-sym) is called directly. Safe code over lean-types handles; C entries from
 //! the generated exports (`ports.txt`).
 
 use crate::tactic::runtime::TacticResult;
@@ -425,14 +425,17 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 pub mod exports {
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.ensureBvDecide", boxed)]
     pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
         super::ensure_bv_decide(c)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir", boxed)]
     pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         super::get_src_dir(m)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.mkContext", boxed)]
     pub fn bv_check_mk_context(
         m: &mut TermM<'_>,
         lrat_path: FilePath,
@@ -442,6 +445,7 @@ pub mod exports {
         super::bv_check_mk_context(m, lrat_path, cfg, types)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck", boxed)]
     pub fn bv_check(
         g: &mut lean_types::monad::GrindM<'_>,
         goal: MVarId,
@@ -451,6 +455,7 @@ pub mod exports {
         super::bv_check(g, goal, hypotheses, ctx)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck", boxed)]
     pub fn eval_bv_check(
         g: &mut lean_types::monad::GrindM<'_>,
         target: Target,
@@ -460,10 +465,12 @@ pub mod exports {
         super::eval_bv_check(g, target, ctx, warn)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName", boxed)]
     pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
         super::get_lrat_file_name(m)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.mkContext", boxed)]
     pub fn bv_trace_mk_context(
         m: &mut TermM<'_>,
         cfg: BVDecideConfig,
@@ -472,6 +479,7 @@ pub mod exports {
         super::bv_trace_mk_context(m, cfg, types)
     }
 
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.evalBvTrace", boxed)]
     pub fn eval_bv_trace(
         g: &mut lean_types::monad::GrindM<'_>,
         target: Target,
@@ -485,6 +493,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.BVDecide.evalBvDecide",
         lean_src = "Lean/Elab/Tactic/BVDecide.lean:199"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBvDecide", boxed)]
     pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_bv_decide(t, &stx)
@@ -495,6 +504,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.BVDecide.evalBVNormalize",
         lean_src = "Lean/Elab/Tactic/BVDecide.lean:260"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBVNormalize", boxed)]
     pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_bv_normalize(t, &stx)
@@ -720,6 +730,7 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     decl = "Lean.Elab.Tactic.BVDecide.evalBvCheckTactic",
     lean_src = "Lean/Elab/Tactic/BVDecide.lean:245"
 )]
+#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBvCheckTactic", boxed)]
 pub fn entry_eval_bv_check_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     crate::tactic::init_ports();
     eval_bv_check_tactic(t, &stx)
@@ -835,14 +846,14 @@ pub fn eval_bv_trace(
     let ctx2 = ctx.clone().with_config(cfg.clone().with_trim_proofs(false));
     let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(&target);
     let trace_res = grind_with_mvar_context(g, &goal, |g| {
-        lean_calls::lean::meta::tactic::bv_decide::main::bv_decide(g, target, ctx2)
+        crate::sym::bv_decide::main::entry_bv_decide(g, target, ctx2)
     })?;
 
     {
         use lean_types::lean::elab::tactic::bv_decide::{TraceAction, TraceActionApi};
-        use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
         use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCertApi;
-        let trace = trace_res.cegar_cert().clone();
+        // `bvDecide`'s port answers the result's certificate.
+        let trace = trace_res.clone();
         if trace.lrat_cert().get().is_none() {
             return Ok(TraceResult::mk(
                 trace.lemmas().clone(),
@@ -1200,6 +1211,7 @@ fn bv_trace_run(
     decl = "Lean.Elab.Tactic.BVDecide.evalBvTraceTactic",
     lean_src = "Lean/Elab/Tactic/BVDecide.lean:213"
 )]
+#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBvTraceTactic", boxed)]
 pub fn entry_eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     crate::tactic::init_ports();
     eval_bv_trace_tactic(t, &stx)

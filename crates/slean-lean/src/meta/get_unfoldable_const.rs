@@ -228,6 +228,7 @@ pub fn get_unfoldable_const_no_ex_q(
 pub mod exports {
 
     /// `canUnfoldDefault cfg info`.
+    #[lean_obj::lean_export("Lean.Meta.canUnfoldDefault", boxed)]
     pub fn can_unfold_default(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         cfg: &MetaConfig,
@@ -237,6 +238,7 @@ pub mod exports {
         Ok(m.with_env_ref(|env| super::can_unfold_default_env(env, cfg, info)))
     }
     /// `canUnfoldAtMatcher cfg info`.
+    #[lean_obj::lean_export("Lean.Meta.canUnfoldAtMatcher", boxed)]
     pub fn can_unfold_at_matcher(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         cfg: &MetaConfig,
@@ -247,12 +249,14 @@ pub mod exports {
     }
 
     /// `canUnfold info`.
+    #[lean_obj::lean_export("Lean.Meta.canUnfold", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn can_unfold(m: &mut MetaM<'_>, info: ConstantInfo) -> MetaResult<bool> {
         super::can_unfold_ported(m, &info)
     }
     use super::*;
 
     /// `getUnfoldableConst? constName`.
+    #[lean_obj::lean_export("Lean.Meta.getUnfoldableConst?", boxed)]
     pub fn get_unfoldable_const_q(
         m: &mut MetaM<'_>,
         n: Name,
@@ -261,6 +265,7 @@ pub mod exports {
     }
 
     /// `getUnfoldableConstNoEx? constName`.
+    #[lean_obj::lean_export("Lean.Meta.getUnfoldableConstNoEx?", boxed)]
     pub fn get_unfoldable_const_no_ex_q(
         m: &mut MetaM<'_>,
         n: Name,

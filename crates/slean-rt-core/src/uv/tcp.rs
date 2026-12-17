@@ -97,54 +97,27 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TcpObj {
 }
 
 /// `nullptr` if `size` is a valid receive buffer size (libuv would report an empty buffer as
-/// `UV_ENOBUFS`, which reads as a resource shortage). From v4.37 (uv/buffer.h; spec 036 FR3), a
-/// size of 4 GiB or more is refused too: libuv takes the length as 32 bits on Windows.
+/// `UV_ENOBUFS`, which reads as a resource shortage).
 ///
 /// # Safety
 /// The runtime's allocator is set up.
 pub(crate) unsafe fn recv_size_error(size: u64) -> Option<lean_obj_res> {
+    if size != 0 {
+        return None;
+    }
+    // SAFETY: the runtime's allocator is set up.
     unsafe {
-        let msg = if size == 0 {
-            "receive buffer size must be positive"
-        } else if slean_version::LEAN_MINOR >= 37 && size > u32::MAX as u64 {
-            "receive buffer size must be smaller than 4 GiB"
-        } else {
-            return None;
-        };
         Some(lean_io_result_mk_error(
             crate::io::lean_mk_io_error_invalid_argument(
                 libc::EINVAL as u32,
-                crate::string::mk_string(msg),
+                crate::string::mk_string("receive buffer size must be positive"),
             ),
         ))
     }
 }
 
-/// v4.37 (uv/buffer.h's `uv_send_bufs`; spec 036 FR3): libuv takes the lengths of the buffers to
-/// send and their count as `unsigned int`, so larger ones are refused rather than truncated. `None`
-/// until v4.36.
-pub(crate) unsafe fn send_bufs_error(data: b_lean_obj_arg) -> Option<lean_obj_res> {
-    // SAFETY: caller guarantees `data` is a valid borrowed Lean `Array ByteArray` object.
-    unsafe {
-        if slean_version::LEAN_MINOR < 37 {
-            return None;
-        }
-        let n = lean_array_size(data);
-        let msg = if n > u32::MAX as usize {
-            "too many buffers to send"
-        } else if (0..n).any(|i| lean_sarray_size(lean_array_get_core(data, i)) > u32::MAX as usize)
-        {
-            "buffer to send must be smaller than 4 GiB"
-        } else {
-            return None;
-        };
-        Some(lean_io_result_mk_error(
-            crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string(msg),
-            ),
-        ))
-    }
+pub(crate) unsafe fn send_bufs_error(_data: b_lean_obj_arg) -> Option<lean_obj_res> {
+    None
 }
 
 /// Sets the size of a receive buffer to the `nread` bytes it received; a read filling less than
@@ -966,10 +939,6 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> l
     }
 }
 
-/// `lean_uv_tcp_keepalive` `enable` parameter type: `int32_t` in <= v4.35, `uint8_t` in >= v4.36
-/// (spec 036 FR3).
-type KeepAliveEnable = slean_version::if_else_ge_4_36!({ u8 } else { i32 });
-
 /// `Std.Internal.UV.TCP.Socket.keepAlive (socket : @& Socket) (enable : Int8) (delay : UInt32) : IO Unit`
 ///
 /// # Safety
@@ -977,7 +946,7 @@ type KeepAliveEnable = slean_version::if_else_ge_4_36!({ u8 } else { i32 });
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_tcp_keepalive(
     socket: b_lean_obj_arg,
-    enable: KeepAliveEnable,
+    enable: u8,
     delay: u32,
 ) -> lean_obj_res {
     unsafe {
@@ -1053,14 +1022,5 @@ pub unsafe fn close(socket: b_lean_obj_arg) -> lean_obj_res {
             lean_dec(socket);
         }
         lean_io_result_mk_ok(lean_box(0))
-    }
-}
-
-slean_version::if_ge_4_37! {
-    /// `Std.Internal.UV.TCP.Socket.close (socket : @& Socket) : IO Unit`
-    #[abi]
-    pub unsafe extern "C-unwind" fn lean_uv_tcp_close(socket: b_lean_obj_arg) -> lean_obj_res {
-        // SAFETY: Lean's C ABI guarantees `socket` is a valid borrowed TCP socket external object.
-        unsafe { close(socket) }
     }
 }

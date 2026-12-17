@@ -694,6 +694,10 @@ fn with_fresh_ngen<R>(m: &mut EMatchM<'_>, x: impl FnOnce(&mut EMatchM<'_>) -> R
 }
 
 /// `instantiateTheorem c` (private): the theorem's instance for a complete match.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.instantiateTheorem",
+    boxed
+)]
 pub fn instantiate_theorem(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
     // `withDefault do withNewMCtxDepth do withFreshNGen do …`
     let ctx2 = meta_m(m).with_transparency(
@@ -830,17 +834,26 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `checkSize`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.EMatch.checkSize", boxed)]
 pub fn entry_check_size(m: &mut MetaM<'_>, e: Expr, threshold: &Nat) -> Res<bool> {
     check_size(m, &e, threshold)
 }
 
 /// `isValue`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.isValue",
+    boxed
+)]
 pub fn entry_is_value(m: &mut MetaM<'_>, e: Expr, strict: bool) -> Res<bool> {
     // v4.37's change is gated in `is_value` (`if_else_ge_4_37!`).
     is_value(m, &e, strict)
 }
 
 /// `checkConstraints`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.checkConstraints",
+    boxed
+)]
 pub fn entry_check_constraints(
     g: &mut GoalM<'_>,
     thm: EMatchTheorem,
@@ -853,6 +866,10 @@ pub fn entry_check_constraints(
 }
 
 /// `collectGuards`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.collectGuards",
+    boxed
+)]
 pub fn entry_collect_guards(
     g: &mut GoalM<'_>,
     thm: EMatchTheorem,
@@ -870,6 +887,10 @@ fn _unused(_: Context, _: EMatchTheoremConstraint) {}
 /// as `Expr.forEach` meets them (pre-order, function before argument, binder type before body)
 /// collected in a `Std.HashSet`, then its array. Subterms met again are skipped (Lean's cache is
 /// structural; skipping by address only revisits subterms whose constants are already in).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.collectConstsWithLevelMVars",
+    boxed
+)]
 pub fn collect_consts_with_level_mvars(
     _m: &mut lean_types::monad::CoreM<'_>,
     e: Expr,

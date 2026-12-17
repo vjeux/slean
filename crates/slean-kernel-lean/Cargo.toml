@@ -19,7 +19,6 @@ slean-config = { path = "../slean-config" }
 slean-kernel = { path = "../slean-kernel" }
 slean-term = { path = "../slean-term" }
 num-bigint = { workspace = true }
-slean-version = { path = "../slean-version" }
 
 
 [dev-dependencies]

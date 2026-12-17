@@ -43,7 +43,6 @@ pub const CORE: &[&str] = &[
     "slean-cli",
     "lean-glue",
     "lean-types",
-    "lean-calls",
 ];
 
 /// How much of the gate a change needs.
@@ -74,9 +73,13 @@ fn crate_of(p: &str) -> Option<&str> {
     None
 }
 
-/// Whether `path` is generated glue (`<crate>/src/gen/…`) or one of its generators.
+/// Whether `path` is glue every crate calling through it reaches: generated (`<crate>/src/gen/…`),
+/// a crate's module-initializer table (`<crate>/src/module_init.rs`, spec 016 FR67, which replaced
+/// the generated exports), or one of the generators.
 pub fn is_generated_glue(path: &str) -> bool {
-    path.contains("/src/gen/") || GLUE_GENERATORS.contains(&path)
+    path.contains("/src/gen/")
+        || path.ends_with("/src/module_init.rs")
+        || GLUE_GENERATORS.contains(&path)
 }
 
 /// The xtask sources that write the crates' generated glue.
@@ -245,7 +248,13 @@ pub const UNIT_TEST_FEATURES: &[(&str, &str)] = &[
     ("slean-rt-core", "abi"),
     // its lib tests (the AOT library's among them) link Lean's runtime
     ("slean-driver", "slean-runtime"),
+    // tests/unit links the runtime as slean's binary does
+    ("slean-lean", "test-runtime"),
 ];
+
+/// spec 004 FR34: crates whose library has no unit-test target, and the integration test that holds
+/// their unit tests, which the gate runs instead of `--lib`.
+pub const UNIT_TEST_TARGETS: &[(&str, &str)] = &[("slean-lean", "unit")];
 
 /// spec 004 FR2: the unit tests of the touched crates (`cargo test -p … --lib`; xtask with its own
 /// profile).
@@ -260,7 +269,16 @@ pub fn lib_test_runs(crates: &[&String]) -> Vec<Vec<String>> {
         .iter()
         .filter(|c| !UNIT_TESTS_UNLINKED.iter().any(|(n, _)| *n == c.as_str()))
         .map(|c| {
-            let mut run = vec!["test".into(), "--lib".into(), "-p".into(), c.to_string()];
+            let mut run = match UNIT_TEST_TARGETS.iter().find(|(n, _)| *n == c.as_str()) {
+                Some((_, t)) => vec![
+                    "test".into(),
+                    "-p".into(),
+                    c.to_string(),
+                    "--test".into(),
+                    t.to_string(),
+                ],
+                None => vec!["test".into(), "--lib".into(), "-p".into(), c.to_string()],
+            };
             if let Some((_, f)) = UNIT_TEST_FEATURES.iter().find(|(n, _)| *n == c.as_str()) {
                 run.extend(["--features".into(), f.to_string()]);
             }
@@ -562,6 +580,25 @@ mod tests {
         );
     }
 
+    /// spec 004 FR34: slean-lean's unit tests are its integration test `unit` (its library has
+    /// no unit-test target), run with the runtime feature they link with.
+    #[test]
+    fn the_lean_crate_s_unit_tests_run_as_its_unit_target() {
+        let lean = "slean-lean".to_string();
+        assert_eq!(
+            lib_test_runs(&[&lean]),
+            [v(&[
+                "test",
+                "-p",
+                "slean-lean",
+                "--test",
+                "unit",
+                "--features",
+                "test-runtime"
+            ])]
+        );
+    }
+
     /// spec 004 FR2: generated glue (`<crate>/src/gen/…`) and its generator (abi_gen.rs) take the
     /// whole fast gate, slean-tests included, even in a subsystem crate (positive control: the
     /// same crate's own source stays local).
@@ -572,7 +609,11 @@ mod tests {
             Tier::Core { .. }
         ));
         assert!(matches!(
-            tier(&v(&["crates/slean-lean/src/gen/exports.rs"])),
+            tier(&v(&["crates/slean-lean/src/gen/lean_globals.rs"])),
+            Tier::Core { .. }
+        ));
+        assert!(matches!(
+            tier(&v(&["crates/slean-lean/src/module_init.rs"])),
             Tier::Core { .. }
         ));
         assert!(matches!(

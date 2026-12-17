@@ -371,6 +371,7 @@ fn param_minimizer_search(
 /// `Action.instantiate' goal kna kp`: one E-matching round; when it instantiated something, `kp`
 /// on the new goal (its script, when tracing, behind the minimized `instantiate` step), else
 /// `kna` on the goal.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.instantiate'", boxed)]
 pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     use lean_types::init::grind::config::ConfigApi;
     let saved = save_state_if_tracing(m)?;
@@ -412,6 +413,7 @@ pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> R
 }
 
 /// `Action.instantiate goal kna kp`: `instantiate' >> assertAll`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.instantiate", boxed)]
 pub fn instantiate(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let k = cont(vec![kp], |m, c, g| assert_all(m, g, &c[0]));
     instantiate_prime(m, goal, kna, k)
@@ -437,11 +439,19 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
 }
 
 /// `collect`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.collect",
+    boxed
+)]
 pub fn entry_collect(e: Expr, map: &InstanceMap) -> LArray<EMatchTheorem> {
     LArray::from_vec(collect(&e, map))
 }
 
 /// `maskToThms`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.maskToThms",
+    boxed
+)]
 pub fn entry_mask_to_thms(
     thms: &LArray<EMatchTheorem>,
     mask: &LArray<lean_types::Boxed<bool>>,
@@ -452,6 +462,10 @@ pub fn entry_mask_to_thms(
 }
 
 /// `mkNewSeq`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.mkNewSeq",
+    boxed
+)]
 pub fn entry_mk_new_seq(
     m: &mut GrindM<'_>,
     goal: Goal,
@@ -464,6 +478,10 @@ pub fn entry_mk_new_seq(
 }
 
 /// `mkInstantiateTactic`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.mkInstantiateTactic",
+    boxed
+)]
 pub fn entry_mk_instantiate_tactic(
     m: &mut GrindM<'_>,
     goal: Goal,

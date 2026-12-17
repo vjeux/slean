@@ -1117,8 +1117,8 @@ pub mod lean_consts {
         pap fn p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed" / 3;
         pap fn p_l_io_taskstate_tostring_boxed_0() -> lean_obj::closure::Closure = "l_IO_TaskState_toString___boxed" / 1;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadAttachBaseIO")] pub c_l_instmonadattachbaseio "instMonadAttachBaseIO" = { obj(p_l_instmonadattachbaseio_aux_3_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadBaseIO")] pub c_l_instmonadbaseio "instMonadBaseIO" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadAttachBaseIO", module = "Init.System.IO")] pub c_l_instmonadattachbaseio "instMonadAttachBaseIO" = { obj(p_l_instmonadattachbaseio_aux_3_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadBaseIO", module = "Init.System.IO")] pub c_l_instmonadbaseio "instMonadBaseIO" = {
         let v447_x_1 = obj(p_l_instmonadbaseio_aux_13_boxed_0());
         let v445_x_1 = obj(p_l_instmonadbaseio_aux_11_boxed_0());
         let v445_x_2 = obj(p_l_instmonadbaseio_aux_9_boxed_0());
@@ -1130,9 +1130,9 @@ pub mod lean_consts {
         let v447_x_2 = ctor(0, [v445_x_5.clone(), v445_x_4.clone(), v445_x_3.clone(), v445_x_2.clone(), v445_x_1.clone()], 0).finish();
         ctor(0, [v447_x_2.clone(), v447_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadFinallyBaseIO")] pub c_l_instmonadfinallybaseio "instMonadFinallyBaseIO" = { obj(p_l_instmonadfinallybaseio_aux_1_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream")] pub c_l_io_fs_instinhabitedstream "IO.FS.instInhabitedStream" = { c_l_io_fs_instinhabitedstream_default() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream.default")] pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInhabitedStream.default" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMonadFinallyBaseIO", module = "Init.System.IO")] pub c_l_instmonadfinallybaseio "instMonadFinallyBaseIO" = { obj(p_l_instmonadfinallybaseio_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream", module = "Init.System.IO")] pub c_l_io_fs_instinhabitedstream "IO.FS.instInhabitedStream" = { c_l_io_fs_instinhabitedstream_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instInhabitedStream.default", module = "Init.System.IO")] pub c_l_io_fs_instinhabitedstream_default "IO.FS.instInhabitedStream.default" = {
         let v644_x_1 = 0u8;
         let v644_x_2 = boxed(v644_x_1 as usize);
         let v645_x_1 = obj(p_l_io_fs_instinhabitedstream_default_lam_5_boxed_1(v644_x_2.clone()));
@@ -1143,16 +1143,16 @@ pub mod lean_consts {
         let v645_x_6 = obj(p_l_io_fs_instinhabitedstream_default_lam_1_boxed_0());
         ctor(0, [v645_x_6.clone(), v645_x_5.clone(), v645_x_4.clone(), v645_x_3.clone(), v645_x_2.clone(), v645_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLESystemTime")] pub c_l_io_fs_instlesystemtime "IO.FS.instLESystemTime" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLTSystemTime")] pub c_l_io_fs_instltsystemtime "IO.FS.instLTSystemTime" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLETaskState")] pub c_l_io_instletaskstate "IO.instLETaskState" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLTTaskState")] pub c_l_io_instlttaskstate "IO.instLTTaskState" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMaxTaskState")] pub c_l_io_instmaxtaskstate "IO.instMaxTaskState" = { obj(p_l_io_instmaxtaskstate_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMinTaskState")] pub c_l_io_instmintaskstate "IO.instMinTaskState" = { obj(p_l_io_instmintaskstate_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO")] pub c_l_io_instmonadliftstrealworldbaseio "IO.instMonadLiftSTRealWorldBaseIO" = { obj(p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instToStringTaskState")] pub c_l_io_insttostringtaskstate "IO.instToStringTaskState" = { obj(p_l_io_taskstate_tostring_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.RealWorld.nonemptyType")] pub c_l_io_realworld_nonemptytype "IO.RealWorld.nonemptyType" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny._auto_1")] pub c_l_io_waitany_auto_1 "IO.waitAny._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLESystemTime", module = "Init.System.IO")] pub c_l_io_fs_instlesystemtime "IO.FS.instLESystemTime" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.FS.instLTSystemTime", module = "Init.System.IO")] pub c_l_io_fs_instltsystemtime "IO.FS.instLTSystemTime" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLETaskState", module = "Init.System.IO")] pub c_l_io_instletaskstate "IO.instLETaskState" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instLTTaskState", module = "Init.System.IO")] pub c_l_io_instlttaskstate "IO.instLTTaskState" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMaxTaskState", module = "Init.System.IO")] pub c_l_io_instmaxtaskstate "IO.instMaxTaskState" = { obj(p_l_io_instmaxtaskstate_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMinTaskState", module = "Init.System.IO")] pub c_l_io_instmintaskstate "IO.instMinTaskState" = { obj(p_l_io_instmintaskstate_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO", module = "Init.System.IO")] pub c_l_io_instmonadliftstrealworldbaseio "IO.instMonadLiftSTRealWorldBaseIO" = { obj(p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.instToStringTaskState", module = "Init.System.IO")] pub c_l_io_insttostringtaskstate "IO.instToStringTaskState" = { obj(p_l_io_taskstate_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.RealWorld.nonemptyType", module = "Init.System.IO")] pub c_l_io_realworld_nonemptytype "IO.RealWorld.nonemptyType" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny._auto_1", module = "Init.System.IO")] pub c_l_io_waitany_auto_1 "IO.waitAny._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
     lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_0 "IO.waitAny._auto_1._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_1 "IO.waitAny._auto_1._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_10 "IO.waitAny._auto_1._closed_10" = { s("exact") } }
@@ -1233,5 +1233,9 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_5 "IO.waitAny._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_io_waitany_auto_1_closed_9 "IO.waitAny._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny'._auto_1")] pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("IO.waitAny'._auto_1", module = "Init.System.IO")] pub c_l_io_waitany_x27_auto_1 "IO.waitAny'._auto_1" = { c_l_io_waitany_auto_1_closed_41() } }
 }
+
+/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
+#[path = "io/derived.rs"]
+pub mod derived;

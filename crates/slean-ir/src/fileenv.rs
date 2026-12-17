@@ -40,7 +40,9 @@ fn held_natively(search_path: &[PathBuf], m: &Name) -> Option<PathBuf> {
 
 struct Module {
     name: Name,
-    img: Image,
+    /// Its IR (or `.olean`) image, shared by every environment of the process that loads the same
+    /// file ([`shared_image`]).
+    img: Arc<Image>,
     /// Its `.olean`, for the attributes its IR file does not hold ([`Module::attrs`]).
     olean: Olean,
     package: Option<String>,
@@ -87,6 +89,22 @@ struct Attrs {
 }
 
 impl Module {
+    /// The names of its declarations, decoded, in its order (a name it declares twice, twice).
+    fn decl_names(&self, dec: &mut Decoder) -> Result<Vec<Name>, String> {
+        self.decls
+            .iter()
+            .map(|&p| {
+                FileObj {
+                    img: &self.img,
+                    ptr: p,
+                }
+                .field(0)
+                .and_then(|n| dec.name(n))
+                .map_err(|e| format!("{}: {e}", self.name))
+            })
+            .collect()
+    }
+
     /// [`Attrs`], read at first use.
     fn attrs(&self) -> Result<&Attrs, String> {
         self.attrs
@@ -148,6 +166,13 @@ pub struct ModuleInfo {
     pub uses_lean: bool,
 }
 
+/// A module's declaration names, sorted by name, each once.
+fn sorted_decls(mut ds: Vec<Name>) -> Vec<Name> {
+    ds.sort_by_cached_key(|n| n.to_string());
+    ds.dedup();
+    ds
+}
+
 pub struct FileEnv {
     mods: Vec<Module>,
     /// Every module's declarations by the hash of their names (`Name.hash`, cached in each name
@@ -174,6 +199,57 @@ fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
 
 pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
     Image::open_chain(&[ir.with_extension("ir.sig"), ir.to_path_buf()]).map_err(err(ir))
+}
+
+/// What identifies a file's contents between two opens: its device, inode, size and modification
+/// time; `None` for a path that is not a file (a region archive's part).
+fn file_id(path: &Path) -> Option<(u64, u64, u64, std::time::SystemTime)> {
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(path).ok()?;
+    #[cfg(unix)]
+    let (dev, ino) = (m.dev(), m.ino());
+    #[cfg(not(unix))]
+    let (dev, ino) = (0, 0);
+    Some((dev, ino, m.len(), m.modified().ok()?))
+}
+
+/// The image of the files `paths` (a chain [`Image::open_chain`] opens), opened once for every
+/// environment of the process that holds it at the same time (spec 035 FR10: Lake links a
+/// package's executables at once, each shim opening `Lean`'s 2,600 IR files, 350 MB mapped and
+/// read once per executable). An image is kept while an environment holds it, and opened again
+/// once a file of it changed (a rebuilt module).
+fn shared_image(
+    paths: &[PathBuf],
+    open: impl FnOnce() -> Result<Image, String>,
+) -> Result<Arc<Image>, String> {
+    type Id = Vec<Option<(u64, u64, u64, std::time::SystemTime)>>;
+    static IMAGES: std::sync::Mutex<Option<HashMap<Vec<PathBuf>, (Id, std::sync::Weak<Image>)>>> =
+        std::sync::Mutex::new(None);
+    let id: Id = paths.iter().map(|p| file_id(p)).collect();
+    // A part that is no file (read out of an archive) has no identity to check: not shared.
+    if id.iter().any(Option::is_none) {
+        return open().map(Arc::new);
+    }
+    let mut images = IMAGES.lock().unwrap_or_else(|e| e.into_inner());
+    let images = images.get_or_insert_with(HashMap::new);
+    if let Some((held, img)) = images.get(paths)
+        && *held == id
+        && let Some(img) = img.upgrade()
+    {
+        return Ok(img);
+    }
+    let img = Arc::new(open()?);
+    images.retain(|_, (_, w)| w.strong_count() > 0);
+    images.insert(paths.to_vec(), (id, Arc::downgrade(&img)));
+    Ok(img)
+}
+
+/// [`open_ir`] through [`shared_image`].
+fn open_ir_shared(ir: &Path) -> Result<Arc<Image>, String> {
+    shared_image(&[ir.with_extension("ir.sig"), ir.to_path_buf()], || {
+        open_ir(ir)
+    })
 }
 
 /// The entries of extension `ext` of the module data in `img`.
@@ -324,7 +400,12 @@ impl FileEnv {
             Some(o) => Olean::Open(o),
             None => Olean::Missing,
         };
-        env.add_module(Name::from_dotted("_main"), ir_img, olean, &mut dec)?;
+        env.add_module(
+            Name::from_dotted("_main"),
+            Arc::new(ir_img),
+            olean,
+            &mut dec,
+        )?;
         env.by_hash.sort_unstable();
         Ok(env)
     }
@@ -381,9 +462,11 @@ impl FileEnv {
                 Some(p) => Olean::Path(p),
                 None => Olean::Missing,
             };
-            (open_ir(&ir)?, olean)
+            (open_ir_shared(&ir)?, olean)
         } else if let Some(p) = &olean {
-            let img = Image::open_chain(&[p]).map_err(err(p))?;
+            let img = shared_image(std::slice::from_ref(p), || {
+                Image::open_chain(&[p]).map_err(err(p))
+            })?;
             (img, Olean::Path(p.clone()))
         } else {
             return Err(format!("module {m} not found in the search path"));
@@ -398,7 +481,7 @@ impl FileEnv {
     fn add_module(
         &mut self,
         m: Name,
-        img: Image,
+        img: Arc<Image>,
         olean: Olean,
         dec: &mut Decoder,
     ) -> Result<(), String> {
@@ -481,37 +564,12 @@ impl FileEnv {
     /// The modules, in import order (dependencies first), with what compiling their
     /// initialization functions needs.
     pub fn module_infos(&self) -> Result<Vec<ModuleInfo>, String> {
-        let by_name: HashMap<&Name, usize> = self
-            .mods
-            .iter()
-            .enumerate()
-            .map(|(i, m)| (&m.name, i))
-            .collect();
-        // `usesModuleFrom env Lean`: a module of package `Lean` in the import closure.
-        let lean = Name::from_dotted("Lean");
-        let mut uses_lean = vec![false; self.mods.len()];
-        for (i, m) in self.mods.iter().enumerate() {
-            uses_lean[i] = m.imports.iter().any(|(n, _)| {
-                lean.is_prefix_of(n) || by_name.get(n).is_some_and(|&j| uses_lean[j])
-            });
-        }
+        let by_name = self.module_index();
+        let uses_lean = self.uses_lean(&by_name);
         let mut dec = Decoder::new();
         let mut names: Vec<Vec<Name>> = Vec::with_capacity(self.mods.len());
         for m in &self.mods {
-            names.push(
-                m.decls
-                    .iter()
-                    .map(|&p| {
-                        let o = FileObj {
-                            img: &m.img,
-                            ptr: p,
-                        };
-                        o.field(0)
-                            .and_then(|n| dec.name(n))
-                            .map_err(|e| format!("{}: {e}", m.name))
-                    })
-                    .collect::<Result<Vec<Name>, String>>()?,
-            );
+            names.push(m.decl_names(&mut dec)?);
         }
         // A name declared by two modules is the last one's, as [`FileEnv::find`] finds it.
         let mut owner: FxMap<&Name, usize> = FxMap::default();
@@ -523,44 +581,113 @@ impl FileEnv {
         let owned: Vec<Vec<Name>> = names
             .iter()
             .enumerate()
-            .map(|(i, ns)| {
-                let mut ds: Vec<Name> = ns.iter().filter(|n| owner[n] == i).cloned().collect();
-                ds.sort_by_cached_key(|n| n.to_string());
-                ds.dedup();
-                ds
-            })
+            .map(|(i, ns)| sorted_decls(ns.iter().filter(|n| owner[n] == i).cloned().collect()))
             .collect();
         drop(owner);
+        owned
+            .into_iter()
+            .enumerate()
+            .map(|(i, ds)| self.module_info(i, &by_name, &uses_lean, ds))
+            .collect()
+    }
+
+    /// Each module's name, package and imports (with their `meta` flag), in import order: what
+    /// opening the environment read, no declaration decoded and no `.olean` opened.
+    pub fn module_headers(&self) -> impl Iterator<Item = (&Name, Option<&str>, &[(Name, bool)])> {
         self.mods
             .iter()
-            .zip(owned)
+            .map(|m| (&m.name, m.package.as_deref(), m.imports.as_slice()))
+    }
+
+    /// The infos of the modules `names` (other names are left out), in import order, as
+    /// [`FileEnv::module_infos`] gives them, but with every declaration listed only for a module
+    /// `whole` accepts (asked of its info before any is listed); another lists only its
+    /// `@[export]` declarations, whose C names other code may call. Only these modules'
+    /// attributes are read, and only their declarations' names decoded (spec 035 FR10: an
+    /// executable's shim needs a few modules out of `Lean`'s thousands, whose 180,000 names
+    /// [`FileEnv::module_infos`] decodes).
+    pub fn module_infos_of(
+        &self,
+        names: &HashSet<Name>,
+        whole: &dyn Fn(&ModuleInfo) -> bool,
+    ) -> Result<Vec<ModuleInfo>, String> {
+        let by_name = self.module_index();
+        let uses_lean = self.uses_lean(&by_name);
+        let mut dec = Decoder::new();
+        let mut out = Vec::new();
+        for (i, m) in self.mods.iter().enumerate() {
+            if !names.contains(&m.name) {
+                continue;
+            }
+            let mut info = self.module_info(i, &by_name, &uses_lean, Vec::new())?;
+            let all = whole(&info);
+            let exports = &m.attrs()?.exports;
+            let ds: Vec<Name> = m
+                .decl_names(&mut dec)?
+                .into_iter()
+                .filter(|n| all || exports.contains_key(n))
+                // A name declared by two modules is the last one's, as `find` finds it.
+                .filter(|n| self.find(n).is_some_and(|(j, _)| j == i))
+                .collect();
+            info.decls = sorted_decls(ds);
+            out.push(info);
+        }
+        Ok(out)
+    }
+
+    /// Each module's index, by name.
+    fn module_index(&self) -> HashMap<&Name, usize> {
+        self.mods
+            .iter()
             .enumerate()
-            .map(|(i, (m, ds))| {
-                let attrs = m.attrs()?;
-                Ok(ModuleInfo {
-                    name: m.name.clone(),
-                    package: m.package.clone(),
-                    is_module: attrs.is_module.unwrap_or(m.is_module_ir),
-                    imports: m
-                        .imports
-                        .iter()
-                        .map(|(n, meta)| {
-                            let pkg = by_name.get(n).and_then(|&j| self.mods[j].package.clone());
-                            (n.clone(), *meta, pkg)
-                        })
-                        .collect(),
-                    decls: ds,
-                    inits: attrs
-                        .builtin_inits
-                        .iter()
-                        .map(|(d, i)| (d.clone(), i.clone(), true))
-                        .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
-                        .collect(),
-                    meta: attrs.meta.clone(),
-                    uses_lean: uses_lean[i],
-                })
-            })
+            .map(|(i, m)| (&m.name, i))
             .collect()
+    }
+
+    /// `usesModuleFrom env Lean` of each module: a module of package `Lean` in its import closure.
+    fn uses_lean(&self, by_name: &HashMap<&Name, usize>) -> Vec<bool> {
+        let lean = Name::from_dotted("Lean");
+        let mut uses_lean = vec![false; self.mods.len()];
+        for (i, m) in self.mods.iter().enumerate() {
+            uses_lean[i] = m.imports.iter().any(|(n, _)| {
+                lean.is_prefix_of(n) || by_name.get(n).is_some_and(|&j| uses_lean[j])
+            });
+        }
+        uses_lean
+    }
+
+    /// Module `i`'s info, its declarations `decls`.
+    fn module_info(
+        &self,
+        i: usize,
+        by_name: &HashMap<&Name, usize>,
+        uses_lean: &[bool],
+        decls: Vec<Name>,
+    ) -> Result<ModuleInfo, String> {
+        let m = &self.mods[i];
+        let attrs = m.attrs()?;
+        Ok(ModuleInfo {
+            name: m.name.clone(),
+            package: m.package.clone(),
+            is_module: attrs.is_module.unwrap_or(m.is_module_ir),
+            imports: m
+                .imports
+                .iter()
+                .map(|(n, meta)| {
+                    let pkg = by_name.get(n).and_then(|&j| self.mods[j].package.clone());
+                    (n.clone(), *meta, pkg)
+                })
+                .collect(),
+            decls,
+            inits: attrs
+                .builtin_inits
+                .iter()
+                .map(|(d, i)| (d.clone(), i.clone(), true))
+                .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
+                .collect(),
+            meta: attrs.meta.clone(),
+            uses_lean: uses_lean[i],
+        })
     }
 
     /// Registers the environment so that stub closures can find it, and returns it.
@@ -723,5 +850,48 @@ impl Env for FileEnv {
     fn closure_ctx(&self) -> (Obj, Obj) {
         let (a, b) = self.identity();
         (a as Obj, b as Obj)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 035 FR10: environments of one process open at the same time share a module's image
+    /// (one mapping, not one per executable's shim), and a module whose file changed is opened
+    /// again.
+    #[test]
+    fn open_environments_share_their_modules_images() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        if !lib.join("Init").join("Prelude.ir").is_file() {
+            return;
+        }
+        let d = std::env::temp_dir().join(format!("slean-shared-image-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("Init")).unwrap();
+        for f in ["Prelude.ir", "Prelude.ir.sig", "Prelude.olean"] {
+            std::fs::copy(lib.join("Init").join(f), d.join("Init").join(f)).unwrap();
+        }
+        let prelude = Name::from_dotted("Init.Prelude");
+        let search = vec![d.clone()];
+        let a = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+        let b = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+        assert!(Arc::ptr_eq(&a.mods[0].img, &b.mods[0].img));
+        // The file rewritten (a rebuilt module): its new contents are opened.
+        let ir = d.join("Init").join("Prelude.ir");
+        let bytes = std::fs::read(&ir).unwrap();
+        std::fs::remove_file(&ir).unwrap();
+        std::fs::write(&ir, bytes).unwrap();
+        let c = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+        assert!(!Arc::ptr_eq(&a.mods[0].img, &c.mods[0].img));
+        assert_eq!(a.num_decls(), c.num_decls());
+        // Kept only while an environment holds it.
+        let weak = Arc::downgrade(&c.mods[0].img);
+        drop((a, b, c));
+        assert!(weak.upgrade().is_none());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

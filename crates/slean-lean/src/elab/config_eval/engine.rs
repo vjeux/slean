@@ -187,13 +187,13 @@ fn eval_term_ind(m: &mut TermM<'_>, ind: &'static ConfigInd, stx: &Syntax) -> R<
 }
 
 /// The derived `evalTerm` of a type (`ensureEvalTerm`, spec 002 FR17): [`eval_term`] over its
-/// descriptor. lean-derive's derived modules call it.
+/// descriptor, for the instances of [`super::ensured`].
 pub fn derived_eval_term(m: &mut TermM<'_>, ty: &'static ConfigTy, stx: &Syntax) -> R<(Obj, Expr)> {
     eval_term(m, ty, stx)
 }
 
 /// The derived `evalExpr` of a configuration type (`declare_config_elab`'s `ensureEvalExpr`,
-/// spec 002 FR17): [`eval_expr`] over its descriptor. lean-derive's derived modules call it.
+/// spec 002 FR17): [`eval_expr`] over its descriptor, for the instances of [`super::ensured`].
 pub fn derived_eval_expr(m: &mut MetaM<'_>, ty: &'static ConfigTy, e: &Expr) -> R<Obj> {
     eval_expr(m, ty, e)
 }

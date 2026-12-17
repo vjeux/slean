@@ -145,6 +145,9 @@ pub mod entries {
     use super::*;
 
     /// `getGlobalAttributesIn?` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.getGlobalAttributesIn?"
+    )]
     pub fn get_global_attributes_in(
         stx: Syntax,
     ) -> lean_types::Option<lean_types::Prod<Syntax, lean_obj::LArray<Syntax>>> {
@@ -156,6 +159,11 @@ pub mod entries {
         }
     }
     /// `globalAttributeIn._lam_0` (`run`'s body under `withSetOptionIn`).
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.globalAttributeIn._lam_0",
+        via = "Lean.Elab.Command.CommandElabM",
+        boxed
+    )]
     pub fn lam_0(m: &mut CommandM<'_>, stx: Obj) -> Result<Obj, Exception> {
         run(m, &Syntax::from_obj(stx))?;
         Ok(Obj::boxed(0))

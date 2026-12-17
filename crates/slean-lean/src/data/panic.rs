@@ -23,7 +23,10 @@ pub fn panic_with_pos<T: Value>(
         Nat::from_u64(col),
         &LString::new(msg),
     );
-    lean_calls::init::prelude::panic::<T>(&Inhabited::mk(default), msg)
+    T::from_obj(slean_init::core_data::init::prelude::panic(
+        lean_obj::retype_ref(&Inhabited::mk(default)),
+        msg,
+    ))
 }
 
 /// `toString n` for a `Name` inside an interpolated panic message (`Name.toString n`, escaped).

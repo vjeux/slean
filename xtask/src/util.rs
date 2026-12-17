@@ -89,12 +89,56 @@ pub fn socket_ready(sock: &Path) -> bool {
     }
 }
 
+/// A crate's dependencies on workspace crates: the crate directory each `path = "../<dir>"`
+/// names → the identifier the crate uses for it (the dependency key, `-` as `_`).
+pub fn workspace_deps(cargo_toml: &str) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut in_deps = false;
+    for line in cargo_toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            in_deps = t == "[dependencies]";
+            continue;
+        }
+        if !in_deps || t.starts_with('#') {
+            continue;
+        }
+        let Some((key, rest)) = t.split_once('=') else {
+            continue;
+        };
+        let Some(p) = rest.split("path = \"../").nth(1) else {
+            continue;
+        };
+        let dir: String = p.chars().take_while(|c| *c != '"').collect();
+        out.insert(dir, key.trim().replace('-', "_"));
+    }
+    out
+}
+
 /// The repository root (the parent of `xtask/`).
 pub fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
         .to_path_buf()
+}
+
+/// spec 004 FR35: the rustc flags `.cargo/config.toml` gives every cargo build without
+/// `RUSTFLAGS` (`build.rustflags`): rustc's parallel front end (`-Zthreads`, which rustc 1.100
+/// also takes as `--jobs-frontend` and rustc 1.98 only as `-Zthreads`), unstable on stable rustc
+/// (so the configuration's `RUSTC_BOOTSTRAP`), with no unstable language feature allowed.
+pub const CONFIG_RUSTFLAGS: &[&str] = &["-Zthreads=8", "-Zallow-features="];
+
+/// spec 004 FR35: the flags a build that sets `RUSTFLAGS` starts from, which replace the
+/// configuration's (cargo reads one or the other): `RUSTFLAGS` when set (`env`), else the
+/// configuration's ([`CONFIG_RUSTFLAGS`]), so that such a build keeps the parallel front end.
+pub fn base_rustflags_from(env: Option<String>) -> String {
+    env.unwrap_or_else(|| CONFIG_RUSTFLAGS.join(" "))
+}
+
+/// [`base_rustflags_from`] this process's `RUSTFLAGS`.
+pub fn base_rustflags() -> String {
+    base_rustflags_from(std::env::var("RUSTFLAGS").ok())
 }
 
 /// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
@@ -392,6 +436,33 @@ mod build_stamp_tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// spec 004 FR35: the repository's cargo configuration gives every build the parallel front
+    /// end ([`CONFIG_RUSTFLAGS`], unstable, so `RUSTC_BOOTSTRAP`, with no unstable feature
+    /// allowed), and a build that sets `RUSTFLAGS` starts from those flags unless `RUSTFLAGS` is
+    /// set already (positive control: a set `RUSTFLAGS` is kept as it is).
+    #[test]
+    fn every_build_gets_the_parallel_front_end() {
+        let config = std::fs::read_to_string(repo_root().join(".cargo/config.toml")).unwrap();
+        let listed = CONFIG_RUSTFLAGS
+            .iter()
+            .map(|f| format!("{f:?}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert!(
+            config
+                .lines()
+                .any(|l| l.trim() == format!("rustflags = [{listed}]")),
+            "build.rustflags is not [{listed}]"
+        );
+        assert!(
+            config
+                .lines()
+                .any(|l| l.trim() == "RUSTC_BOOTSTRAP = \"1\"")
+        );
+        assert_eq!(base_rustflags_from(None), "-Zthreads=8 -Zallow-features=");
+        assert_eq!(base_rustflags_from(Some("-Cfoo".into())), "-Cfoo");
+    }
 }
 
 /// spec 007 FR1: a cache home (`XDG_CACHE_HOME`) at `home` for a run that keeps some of slean's
@@ -490,4 +561,17 @@ pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
             p.display()
         ))
     }
+}
+
+/// Lean v4.36.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
+/// install of it.
+pub fn lean_sysroot() -> Result<PathBuf, String> {
+    std::env::var_os("LEAN_SYSROOT")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.36.0"))
+        })
+        .filter(|p| p.is_dir())
+        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
 }

@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Sym/IsClass.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `isClass?` without reduction or metavariable instantiation.
 //!
-//! Safe code over lean-types handles, calling compiled Lean through lean-calls; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are
+//! generated (by its `#[lean_export]` attributes).
 
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -11,6 +11,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 
 /// `isClass? env type`: the class at the head of `type`, under binders, `let`s and annotations.
+#[lean_obj::lean_export("Lean.Meta.Sym.isClass?", boxed)]
 pub fn is_class(env: LeanEnvironment, ty: &Expr) -> LOption<Name> {
     let mut e = ty;
     loop {

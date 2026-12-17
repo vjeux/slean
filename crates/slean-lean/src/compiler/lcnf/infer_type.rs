@@ -805,10 +805,12 @@ pub mod entries {
     }
 
     /// `inferType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.inferType", boxed)]
     pub fn infer_type(m: &mut CompilerM<'_>, e: Expr) -> Res<Expr> {
         super::infer_type(m, &e)
     }
     /// `inferAppType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.inferAppType", boxed, repr(x0 = u8))]
     pub fn infer_app_type(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -821,6 +823,7 @@ pub mod entries {
         super::infer_app_type_pu(m, fn_type, &args)
     }
     /// `Arg.inferType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.inferType", boxed, repr(x0 = u8))]
     pub fn arg_infer_type(m: &mut CompilerM<'_>, pu: Purity, arg: Arg) -> Res<Expr> {
         if !pure(pu) {
             return Ok(impure_unimplemented(
@@ -831,6 +834,7 @@ pub mod entries {
         super::arg_infer_type(m, &arg)
     }
     /// `LetValue.inferType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.LetValue.inferType", boxed, repr(x0 = u8))]
     pub fn let_value_infer_type(m: &mut CompilerM<'_>, pu: Purity, e: LetValue) -> Res<Expr> {
         if !pure(pu) {
             return Ok(impure_unimplemented(
@@ -841,6 +845,7 @@ pub mod entries {
         super::let_value_infer_type(m, &e)
     }
     /// `Code.inferType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.inferType", boxed, repr(x0 = u8))]
     pub fn code_infer_type(m: &mut CompilerM<'_>, pu: Purity, code: Code) -> Res<Expr> {
         if !pure(pu) {
             return Ok(impure_unimplemented(
@@ -851,6 +856,7 @@ pub mod entries {
         super::code_infer_type(m, &code)
     }
     /// `Code.inferParamType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.inferParamType", boxed, repr(x0 = u8))]
     pub fn code_infer_param_type(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -865,10 +871,12 @@ pub mod entries {
         super::mk_forall_fvars(m, &empty_lctx(), &xs, ty)
     }
     /// `Alt.inferType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.Alt.inferType", boxed, repr(x0 = u8))]
     pub fn alt_infer_type(m: &mut CompilerM<'_>, pu: Purity, alt: Alt) -> Res<Expr> {
         code_infer_type(m, pu, crate::compiler::lcnf::basic::alt_code(&alt).clone())
     }
     /// `mkAuxLetDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkAuxLetDecl", boxed, repr(x0 = u8))]
     pub fn mk_aux_let_decl(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -881,6 +889,7 @@ pub mod entries {
         crate::compiler::lcnf::compiler_m_ports::entries::mk_let_decl(m, pu, n, ty, e)
     }
     /// `mkForallParams`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkForallParams", boxed, repr(x0 = u8))]
     pub fn mk_forall_params(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -896,6 +905,7 @@ pub mod entries {
         super::mk_forall_params(m, &params, ty.clone())
     }
     /// `mkAuxFunDeclAux` (private).
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.mkAuxFunDeclAux", boxed, repr(x0 = u8))]
     pub fn mk_aux_fun_decl_aux(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -910,6 +920,7 @@ pub mod entries {
         crate::compiler::lcnf::compiler_m_ports::entries::mk_fun_decl(m, pu, n, ty, params, code)
     }
     /// `mkAuxFunDecl` (pure).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkAuxFunDecl", boxed)]
     pub fn mk_aux_fun_decl(
         m: &mut CompilerM<'_>,
         params: LArray<Param>,
@@ -919,6 +930,7 @@ pub mod entries {
         mk_aux_fun_decl_aux(m, Purity::Pure, params, code, prefix_name)
     }
     /// `mkAuxJpDecl`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkAuxJpDecl", boxed, repr(x0 = u8))]
     pub fn mk_aux_jp_decl(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -929,6 +941,7 @@ pub mod entries {
         mk_aux_fun_decl_aux(m, pu, params, code, prefix_name)
     }
     /// `mkAuxJpDecl'`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkAuxJpDecl'", boxed, repr(x0 = u8))]
     pub fn mk_aux_jp_decl_prime(
         m: &mut CompilerM<'_>,
         pu: Purity,
@@ -939,6 +952,7 @@ pub mod entries {
         mk_aux_fun_decl_aux(m, pu, LArray::from_vec(vec![param]), code, prefix_name)
     }
     /// `mkCasesResultType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkCasesResultType", boxed, repr(x0 = u8))]
     pub fn mk_cases_result_type(m: &mut CompilerM<'_>, pu: Purity, alts: LArray<Alt>) -> Res<Expr> {
         if alts.is_empty() {
             let msg = crate::data::vocab::message_format::string_to_message_data_port(
@@ -954,6 +968,7 @@ pub mod entries {
         Ok(result_type)
     }
     /// `isErasedCompatible`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isErasedCompatible", boxed)]
     pub fn is_erased_compatible(
         m: &mut CompilerM<'_>,
         ty: Expr,
@@ -963,6 +978,10 @@ pub mod entries {
         super::is_erased_compatible(m, &ty, pred_vars.iter().map(|b| b.get()).collect())
     }
     /// `isErasedCompatible.go type predVars` (the same walk).
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go",
+        boxed
+    )]
     pub fn is_erased_compatible_go(
         m: &mut CompilerM<'_>,
         ty: Expr,
@@ -971,10 +990,12 @@ pub mod entries {
         is_erased_compatible(m, ty, pred_vars)
     }
     /// `eqvTypes`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.eqvTypes", boxed)]
     pub fn eqv_types(a: Expr, b: Expr) -> bool {
         super::eqv_types(&a, &b)
     }
     /// `InferType.Pure.inferConstType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferConstType", boxed)]
     pub fn infer_const_type(
         m: &mut CompilerM<'_>,
         decl_name: Name,
@@ -983,6 +1004,7 @@ pub mod entries {
         super::infer_const_type(m, &decl_name, &us)
     }
     /// `InferType.Pure.inferLitValueType`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferLitValueType", boxed)]
     pub fn infer_lit_value_type(v: &LitValue) -> Expr {
         super::infer_lit_value_type(v)
     }
@@ -1001,18 +1023,21 @@ pub mod infer_m_entries {
     }
 
     /// `getBinderName fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.getBinderName", boxed)]
     pub fn get_binder_name(r: &mut LcnfInferTypeM<'_>, fvar_id: FVarId) -> Res<Name> {
         let l = lctx(r);
         super::get_binder_name(r.inner_mut(), &l, &fvar_id)
     }
 
     /// `getType fvarId`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.getType", boxed)]
     pub fn get_type(r: &mut LcnfInferTypeM<'_>, fvar_id: FVarId) -> Res<Expr> {
         let l = lctx(r);
         super::get_type(r.inner_mut(), &l, &fvar_id)
     }
 
     /// `mkForallFVars xs type`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.mkForallFVars", boxed)]
     pub fn mk_forall_fvars(r: &mut LcnfInferTypeM<'_>, xs: &LArray<Expr>, ty: &Expr) -> Res<Expr> {
         let l = lctx(r);
         let xs: Vec<Expr> = xs.iter().cloned().collect();
@@ -1020,6 +1045,7 @@ pub mod infer_m_entries {
     }
 
     /// `mkForallParams params type`: `mkForallFVars … |>.run {}` (an empty local context).
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.mkForallParams", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn pure_mk_forall_params(
         r: &mut LcnfInferTypeM<'_>,
         params: LArray<Param>,
@@ -1029,6 +1055,7 @@ pub mod infer_m_entries {
     }
 
     /// `withLocalDecl binderName type binderInfo k`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.withLocalDecl", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed, repr(x3 = u8))]
     pub fn with_local_decl(
         r: &mut LcnfInferTypeM<'_>,
         n: Name,
@@ -1053,6 +1080,7 @@ pub mod infer_m_entries {
     }
 
     /// `getLevel? type`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.getLevel?", boxed)]
     pub fn get_level_q(r: &mut LcnfInferTypeM<'_>, ty: Expr) -> Res<lean_types::Option<Level>> {
         let l = lctx(r);
         Ok(lean_types::Option::from_option(super::get_level_q(
@@ -1063,12 +1091,14 @@ pub mod infer_m_entries {
     }
 
     /// `inferAppType e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferAppType", boxed)]
     pub fn pure_infer_app_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
         let l = lctx(r);
         super::infer_app_type(r.inner_mut(), &l, &e)
     }
 
     /// `inferAppTypeCore fType args`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferAppTypeCore", boxed)]
     pub fn infer_app_type_core(
         r: &mut LcnfInferTypeM<'_>,
         f_type: Expr,
@@ -1079,18 +1109,21 @@ pub mod infer_m_entries {
     }
 
     /// `inferArgType arg`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferArgType", boxed)]
     pub fn infer_arg_type(r: &mut LcnfInferTypeM<'_>, arg: Arg) -> Res<Expr> {
         let l = lctx(r);
         super::infer_arg_type(r.inner_mut(), &l, &arg)
     }
 
     /// `inferForallType e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferForallType", boxed)]
     pub fn infer_forall_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
         let l = lctx(r);
         super::infer_forall_type(r.inner_mut(), &l, &e)
     }
 
     /// `inferForallType.go e fvars`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.InferType.Pure.inferForallType.go", owned_slots = [0], boxed)]
     pub fn infer_forall_type_go(
         r: &mut LcnfInferTypeM<'_>,
         e: Expr,
@@ -1101,12 +1134,14 @@ pub mod infer_m_entries {
     }
 
     /// `inferLambdaType e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferLambdaType", boxed)]
     pub fn infer_lambda_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
         let l = lctx(r);
         super::infer_lambda_type(r.inner_mut(), &l, &e)
     }
 
     /// `inferLambdaType.go e fvars all`.
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.InferType.Pure.inferLambdaType.go", owned_slots = [0], boxed)]
     pub fn infer_lambda_type_go(
         r: &mut LcnfInferTypeM<'_>,
         e: Expr,
@@ -1124,12 +1159,14 @@ pub mod infer_m_entries {
     }
 
     /// `inferLetValueType e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferLetValueType", boxed)]
     pub fn infer_let_value_type(r: &mut LcnfInferTypeM<'_>, v: LetValue) -> Res<Expr> {
         let l = lctx(r);
         super::infer_let_value_type(r.inner_mut(), &l, &v)
     }
 
     /// `inferProjType structName idx s`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferProjType", boxed)]
     pub fn infer_proj_type(
         r: &mut LcnfInferTypeM<'_>,
         struct_name: Name,
@@ -1141,6 +1178,7 @@ pub mod infer_m_entries {
     }
 
     /// `inferType e`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.InferType.Pure.inferType", boxed)]
     pub fn pure_infer_type(r: &mut LcnfInferTypeM<'_>, e: Expr) -> Res<Expr> {
         let l = lctx(r);
         super::infer_type_in(r.inner_mut(), &l, &e)

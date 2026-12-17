@@ -31,6 +31,31 @@ const UNIQ_RENAMED: [&str; 4] = [
     "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.specCacheExt",
 ];
 
+/// spec 001 DEC-9: the extensions whose entries each carry a whole metavariable context (Mathlib's
+/// `fun_prop` theorems: a `RefinedDiscrTree.LazyEntry`'s `mctx`, its local contexts and the terms
+/// over its metavariables), compared entry by entry up to a renaming of their `_uniq.<N>` names,
+/// with their `PersistentHashMap`s compared as maps (a map's trie follows its keys' hashes, so that
+/// a renaming reshapes it) and a term's or level's cached hash allowed to differ where a renamed
+/// name below it explains it.
+const MCTX_RENAMED: [&str; 2] = [
+    "Mathlib.Meta.FunProp.transitionTheoremsExt",
+    "Mathlib.Meta.FunProp.morTheoremsExt",
+];
+
+/// How an extension's entries compare up to a renaming of their generated names (spec 001 DEC-9).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Renamed {
+    /// Compiled declarations: their join points' parameters in the order their bodies read them.
+    Lcnf,
+    /// Structurally.
+    Plain,
+    /// Structurally, the compiler's fresh binder names renamed too.
+    Wide,
+    /// Structurally, with maps compared as maps and cached hashes as functions of what they hash
+    /// ([`MCTX_RENAMED`]).
+    Mctx,
+}
+
 /// How two equivalent module files differ.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Equivalence {
@@ -41,8 +66,9 @@ pub struct Equivalence {
     /// The auxiliary theorems of a theorem's proof (`<theorem>._proof_N`: part of that proof, DEC-7)
     /// whose statements differ.
     pub auxiliaries_differ: Vec<String>,
-    /// spec 001 DEC-9: the extensions ([`UNIQ_RENAMED`]) whose entries are the reference's only up to a
-    /// consistent renaming of their `_uniq.<N>` free variables.
+    /// spec 001 DEC-9: the extensions ([`UNIQ_RENAMED`], [`MCTX_RENAMED`], and the IR declarations
+    /// the caller compares) whose entries are the reference's only up to a consistent renaming of
+    /// their `_uniq.<N>` names.
     pub uniq_renamed: Vec<String>,
 }
 
@@ -171,12 +197,15 @@ pub fn equivalent_with(
             continue;
         }
         let ext = reference.name_string(nx)?;
-        if UNIQ_RENAMED.contains(&ext.as_str()) {
-            let (lcnf, wide) = (
-                UNIQ_RENAMED[..2].contains(&ext.as_str()),
-                ext == UNIQ_RENAMED[3],
-            );
-            if !same_up_to_uniq(reference, slean, ex, ey, lcnf, wide)? {
+        let renamed = match ext.as_str() {
+            e if UNIQ_RENAMED[..2].contains(&e) => Some(Renamed::Lcnf),
+            e if e == UNIQ_RENAMED[2] => Some(Renamed::Plain),
+            e if e == UNIQ_RENAMED[3] => Some(Renamed::Wide),
+            e if MCTX_RENAMED.contains(&e) => Some(Renamed::Mctx),
+            _ => None,
+        };
+        if let Some(how) = renamed {
+            if !same_up_to_uniq(reference, slean, ex, ey, how)? {
                 return Err(differ(format!("the entries of {ext}")));
             }
             out.uniq_renamed.push(ext);
@@ -223,10 +252,10 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
     Ok(())
 }
 
-/// spec 001 DEC-9: [`UNIQ_RENAMED`]'s entries, the reference's and slean's, compared one by one, each up to
-/// its own consistent renaming of `_uniq.<N>` names (a renaming merging two names or splitting one
-/// is no renaming: the entries differ).
-fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, lcnf: bool, wide: bool) -> Result<bool> {
+/// spec 001 DEC-9: [`UNIQ_RENAMED`]'s and [`MCTX_RENAMED`]'s entries, the reference's and slean's,
+/// compared one by one, each up to its own consistent renaming of `_uniq.<N>` names (a renaming
+/// merging two names or splitting one is no renaming: the entries differ).
+fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result<bool> {
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
@@ -238,11 +267,12 @@ fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, lcnf: bool, wide: boo
             b,
             equal: FxHashSet::default(),
             uniq: Some(Uniq {
-                wide,
+                wide: how == Renamed::Wide,
+                maps: how == Renamed::Mctx,
                 ..Uniq::default()
             }),
         };
-        let same = if lcnf {
+        let same = if how == Renamed::Lcnf {
             Lcnf {
                 cmp: &mut cmp,
                 orders: [FxHashMap::default(), FxHashMap::default()],
@@ -698,13 +728,112 @@ fn generated(img: &Image, p: Ptr, wide: bool) -> Result<Option<(String, Vec<u64>
 
 /// A renaming of `_uniq.<N>` names being built, both ways (each name of one side stands for one
 /// name of the other).
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Uniq {
     /// Whether the compiler's fresh binder names (`_jp.<N>`, `_x.<N>`, …) are renamed too, each
     /// prefix on its own (the specialization cache's keys hold them).
     wide: bool,
+    /// Whether `PersistentHashMap`s compare as maps, and a term's or level's cached hash may differ
+    /// where a renamed name below it explains it ([`MCTX_RENAMED`]).
+    maps: bool,
     ab: FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>,
     ba: FxHashMap<(String, Vec<u64>), (String, Vec<u64>)>,
+    /// With `maps`: the pairs compared that hold a name renamed to another number (the names
+    /// themselves, and what holds them), which a differing cached hash needs below it.
+    moved: FxHashSet<(u64, u64)>,
+    /// With `maps`: each pair of objects compared, its pairs of children.
+    kids: FxHashMap<(u64, u64), Vec<(u64, u64)>>,
+}
+
+/// A pair of `PersistentHashMap`s met while comparing ([`Uniq::maps`]): each side's entries, and
+/// whether its keys the renaming could not name yet were put back once already for the rest of the
+/// comparison to name them.
+struct MapPair {
+    a: Vec<(Ptr, Ptr)>,
+    b: Vec<(Ptr, Ptr)>,
+    again: bool,
+}
+
+/// A map key, as maps are paired: a generated name ([`generated`]) through the renaming, any other
+/// name by its text.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Key {
+    Generated((String, Vec<u64>)),
+    Named(String),
+}
+
+fn key_of(img: &Image, k: Ptr, wide: bool) -> Result<Option<Key>> {
+    if let Some(g) = generated(img, k, wide)? {
+        return Ok(Some(Key::Generated(g)));
+    }
+    Ok(img.name_string(k).ok().map(Key::Named))
+}
+
+/// The entries of the `PersistentHashMap` at `p` (src/Lean/Data/PersistentHashMap.lean, Lean
+/// v4.36.0: the map is its root `Node.entries`, an array of 32 entries, each `null` (boxed 2), a key
+/// and its value (`entry`), or a child node (`ref`); a child `Node.collision` holds keys and values
+/// side by side), else `None` when `p` is not one.
+fn map_entries(img: &Image, p: Ptr) -> Result<Option<Vec<(Ptr, Ptr)>>> {
+    let ctor = |q: Ptr| -> Result<Option<crate::image::Obj<'_>>> {
+        if q.is_scalar() || img.part_of(q.0).is_none() {
+            return Ok(None);
+        }
+        let o = img.obj(q)?;
+        Ok((o.is_ctor() && o.scalars().is_empty()).then_some(o))
+    };
+    let mut out = vec![];
+    let mut todo = vec![(p, true)];
+    while let Some((q, root)) = todo.pop() {
+        let Some(node) = ctor(q)? else {
+            return Ok(None);
+        };
+        match (node.tag(), node.num_objs()) {
+            (0, 1) => {
+                let es = node.field(0)?;
+                if es.is_scalar()
+                    || img.part_of(es.0).is_none()
+                    || img.obj(es)?.array_len().ok() != Some(32)
+                {
+                    return Ok(None);
+                }
+                for e in img.array(es)? {
+                    if e == Ptr::boxed(2) {
+                        continue;
+                    }
+                    let Some(entry) = ctor(e)? else {
+                        return Ok(None);
+                    };
+                    match (entry.tag(), entry.num_objs()) {
+                        (0, 2) => out.push((entry.field(0)?, entry.field(1)?)),
+                        (1, 1) => todo.push((entry.field(0)?, false)),
+                        _ => return Ok(None),
+                    }
+                }
+            }
+            (1, 2) if !root => {
+                let ks: Vec<Ptr> = img.array(node.field(0)?)?.collect();
+                let vs: Vec<Ptr> = img.array(node.field(1)?)?.collect();
+                if ks.len() != vs.len() {
+                    return Ok(None);
+                }
+                out.extend(ks.into_iter().zip(vs));
+            }
+            _ => return Ok(None),
+        }
+    }
+    Ok(Some(out))
+}
+
+/// Whether a constructor object has the shape of an `Expr` or a `Level` (src/Lean/Expr.lean,
+/// src/Lean/Level.lean): each constructor's object fields, then its cached `Data`, whose low 32
+/// bits hash the fields (the names under it included).
+fn hash_cached(o: &crate::image::Obj<'_>) -> bool {
+    // Object fields of `bvar fvar mvar sort const app lam forallE letE lit mdata proj`, and of
+    // `zero succ max imax param mvar`.
+    const EXPR: [usize; 12] = [1, 1, 1, 1, 2, 2, 3, 3, 4, 1, 2, 3];
+    const LEVEL: [usize; 6] = [0, 1, 2, 2, 1, 1];
+    let (tag, n) = (usize::from(o.tag()), o.num_objs());
+    o.scalars().len() >= 8 && (EXPR.get(tag) == Some(&n) || LEVEL.get(tag) == Some(&n))
 }
 
 /// Structural equality of objects across two images, each pair of objects compared once.
@@ -744,68 +873,317 @@ impl Cmp<'_> {
     }
 
     fn same_in(&mut self, x: Ptr, y: Ptr, added: &mut Vec<(u64, u64)>) -> Result<bool> {
+        let maps_on = self.uniq.as_ref().is_some_and(|u| u.maps);
+        let start = added.len();
         let mut todo = vec![(x, y)];
-        while let Some((x, y)) = todo.pop() {
-            if x.is_scalar() || y.is_scalar() {
-                if x != y {
-                    return Ok(false);
-                }
-                continue;
-            }
-            let (inside_a, inside_b) =
-                (self.a.part_of(x.0).is_some(), self.b.part_of(y.0).is_some());
-            if !inside_a || !inside_b {
-                if inside_a || inside_b || x != y {
-                    return Ok(false);
-                }
-                continue;
-            }
-            if let Some(wide) = self.uniq.as_ref().map(|u| u.wide)
-                && let (Some(i), Some(j)) =
-                    (generated(self.a, x, wide)?, generated(self.b, y, wide)?)
-            {
-                if i.0 != j.0 {
-                    return Ok(false);
-                }
-                let u = self.uniq.as_mut().expect("a renaming");
-                match (u.ab.get(&i), u.ba.get(&j)) {
-                    (None, None) => {
-                        u.ab.insert(i.clone(), j.clone());
-                        u.ba.insert(j, i);
+        // spec 001 DEC-9 (`Uniq::maps`): the maps met, paired once the rest has named their keys,
+        // and the term and level pairs whose cached hashes differ, each to be explained by a
+        // renamed name below it.
+        let mut maps: Vec<MapPair> = vec![];
+        let mut hashes: Vec<(u64, u64)> = vec![];
+        loop {
+            while let Some((x, y)) = todo.pop() {
+                if x.is_scalar() || y.is_scalar() {
+                    if x != y {
+                        return Ok(false);
                     }
-                    (Some(j2), Some(i2)) if *j2 == j && *i2 == i => {}
-                    _ => return Ok(false),
+                    continue;
                 }
-                continue;
+                let (inside_a, inside_b) =
+                    (self.a.part_of(x.0).is_some(), self.b.part_of(y.0).is_some());
+                if !inside_a || !inside_b {
+                    if inside_a || inside_b || x != y {
+                        return Ok(false);
+                    }
+                    continue;
+                }
+                if let Some(wide) = self.uniq.as_ref().map(|u| u.wide)
+                    && let (Some(i), Some(j)) =
+                        (generated(self.a, x, wide)?, generated(self.b, y, wide)?)
+                {
+                    if i.0 != j.0 {
+                        return Ok(false);
+                    }
+                    let u = self.uniq.as_mut().expect("a renaming");
+                    if u.maps && i != j {
+                        u.moved.insert((x.0, y.0));
+                    }
+                    match (u.ab.get(&i), u.ba.get(&j)) {
+                        (None, None) => {
+                            u.ab.insert(i.clone(), j.clone());
+                            u.ba.insert(j, i);
+                        }
+                        (Some(j2), Some(i2)) if *j2 == j && *i2 == i => {}
+                        _ => return Ok(false),
+                    }
+                    continue;
+                }
+                if !self.equal.insert((x.0, y.0)) {
+                    continue;
+                }
+                added.push((x.0, y.0));
+                if maps_on
+                    && let (Some(ea), Some(eb)) = (map_entries(self.a, x)?, map_entries(self.b, y)?)
+                {
+                    if ea.len() != eb.len() {
+                        return Ok(false);
+                    }
+                    maps.push(MapPair {
+                        a: ea,
+                        b: eb,
+                        again: false,
+                    });
+                    continue;
+                }
+                let (ox, oy) = (self.a.obj(x)?, self.b.obj(y)?);
+                if ox.tag() != oy.tag() || ox.other() != oy.other() {
+                    return Ok(false);
+                }
+                let same_data = if ox.is_ctor() {
+                    let (sx, sy) = (ox.scalars(), oy.scalars());
+                    if ox.num_objs() != oy.num_objs() || sx.len() != sy.len() {
+                        false
+                    } else if sx == sy {
+                        true
+                    } else if maps_on && hash_cached(&ox) && sx[4..] == sy[4..] {
+                        hashes.push((x.0, y.0));
+                        true
+                    } else {
+                        false
+                    }
+                } else if let (Ok(sx), Ok(sy)) = (ox.str(), oy.str()) {
+                    sx == sy
+                } else if let (Ok(sx), Ok(sy)) = (ox.sarray(), oy.sarray()) {
+                    sx == sy
+                } else if let (Ok(mx), Ok(my)) = (ox.mpz_limbs(), oy.mpz_limbs()) {
+                    mx == my
+                } else {
+                    // An array, or a runtime object compared by its children.
+                    ox.array_len().ok() == oy.array_len().ok()
+                };
+                let (cx, cy) = (ox.children(), oy.children());
+                if !same_data || cx.len() != cy.len() {
+                    return Ok(false);
+                }
+                if maps_on {
+                    let kids = cx.iter().zip(&cy).map(|(a, b)| (a.0, b.0)).collect();
+                    self.uniq
+                        .as_mut()
+                        .expect("a renaming")
+                        .kids
+                        .insert((x.0, y.0), kids);
+                }
+                todo.extend(cx.into_iter().zip(cy));
             }
-            if !self.equal.insert((x.0, y.0)) {
-                continue;
-            }
-            added.push((x.0, y.0));
-            let (ox, oy) = (self.a.obj(x)?, self.b.obj(y)?);
-            if ox.tag() != oy.tag() || ox.other() != oy.other() {
-                return Ok(false);
-            }
-            let same_data = if ox.is_ctor() {
-                ox.num_objs() == oy.num_objs() && ox.scalars() == oy.scalars()
-            } else if let (Ok(sx), Ok(sy)) = (ox.str(), oy.str()) {
-                sx == sy
-            } else if let (Ok(sx), Ok(sy)) = (ox.sarray(), oy.sarray()) {
-                sx == sy
-            } else if let (Ok(mx), Ok(my)) = (ox.mpz_limbs(), oy.mpz_limbs()) {
-                mx == my
-            } else {
-                // An array, or a runtime object compared by its children.
-                ox.array_len().ok() == oy.array_len().ok()
+            let Some(m) = maps.pop() else {
+                break;
             };
-            let (cx, cy) = (ox.children(), oy.children());
-            if !same_data || cx.len() != cy.len() {
+            if !self.pair_map(m, &mut maps, &mut todo)? {
                 return Ok(false);
             }
-            todo.extend(cx.into_iter().zip(cy));
+        }
+        Ok(!maps_on || self.hashes_explained(&added[start..], &hashes))
+    }
+
+    /// spec 001 DEC-9: pairs a map's entries by key, pushing each pair of keys and of values to
+    /// `todo`: a generated key with the entry of the name the renaming maps it to, any other key
+    /// with the entry of the same name. Keys the renaming does not name yet are put back once for
+    /// the rest of the comparison to name them, then each is tried against the entries left (the
+    /// first whose key and value compare equal).
+    fn pair_map(
+        &mut self,
+        m: MapPair,
+        maps: &mut Vec<MapPair>,
+        todo: &mut Vec<(Ptr, Ptr)>,
+    ) -> Result<bool> {
+        let wide = self.uniq.as_ref().is_some_and(|u| u.wide);
+        let mut index = FxHashMap::default();
+        for (j, &(k, _)) in m.b.iter().enumerate() {
+            let Some(key) = key_of(self.b, k, wide)? else {
+                return Ok(false);
+            };
+            if index.insert(key, j).is_some() {
+                return Ok(false);
+            }
+        }
+        let mut used = vec![false; m.b.len()];
+        let mut open = vec![];
+        for &(ka, va) in &m.a {
+            let Some(key) = key_of(self.a, ka, wide)? else {
+                return Ok(false);
+            };
+            let key = match key {
+                Key::Generated(g) => match self.uniq.as_ref().and_then(|u| u.ab.get(&g)) {
+                    Some(to) => Key::Generated(to.clone()),
+                    None => {
+                        open.push((ka, va));
+                        continue;
+                    }
+                },
+                named => named,
+            };
+            match index.get(&key) {
+                Some(&j) if !used[j] => {
+                    used[j] = true;
+                    todo.push((ka, m.b[j].0));
+                    todo.push((va, m.b[j].1));
+                }
+                _ => return Ok(false),
+            }
+        }
+        if open.is_empty() {
+            return Ok(true);
+        }
+        let rest: Vec<(Ptr, Ptr)> =
+            m.b.iter()
+                .zip(&used)
+                .filter(|&(_, &u)| !u)
+                .map(|(&e, _)| e)
+                .collect();
+        if !m.again {
+            maps.insert(
+                0,
+                MapPair {
+                    a: open,
+                    b: rest,
+                    again: true,
+                },
+            );
+            return Ok(true);
+        }
+        let mut rest: Vec<Option<(Ptr, Ptr)>> = rest.into_iter().map(Some).collect();
+        'keys: for (ka, va) in open {
+            for slot in &mut rest {
+                let Some((kb, vb)) = *slot else {
+                    continue;
+                };
+                let saved = self.uniq.clone();
+                if self.same(ka, kb)? && self.same(va, vb)? {
+                    *slot = None;
+                    continue 'keys;
+                }
+                self.uniq = saved;
+            }
+            return Ok(false);
         }
         Ok(true)
     }
+
+    /// spec 001 DEC-9: whether each of `hashes` (pairs of terms or levels whose cached hashes
+    /// differ) holds a name renamed to another number below it, found over the pairs `visited`
+    /// (the comparison's, children after their parents) to a fixed point.
+    fn hashes_explained(&mut self, visited: &[(u64, u64)], hashes: &[(u64, u64)]) -> bool {
+        let u = self.uniq.as_mut().expect("a renaming");
+        let (moved, kids) = (&mut u.moved, &u.kids);
+        loop {
+            let mut changed = false;
+            for p in visited.iter().rev() {
+                if !moved.contains(p)
+                    && kids
+                        .get(p)
+                        .is_some_and(|ks| ks.iter().any(|k| moved.contains(k)))
+                {
+                    moved.insert(*p);
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        hashes.iter().all(|p| moved.contains(p))
+    }
+}
+
+/// Whether `b` can be part of a name (`[A-Za-z0-9_]`).
+fn is_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+/// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
+/// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
+/// texts that differ only in the generated counters' values read the same, while two IDs merged
+/// into one, or one split into two, still differ. A `_fvar.` right after a letter, digit or `_` is
+/// part of another name and stays; `_uniq.` is renumbered there too (a completion item names a
+/// free variable `f_uniq.52`: its user name glued to its unique name). The oracle compares outputs
+/// through it, and `#guard_msgs` its docstring with the messages.
+pub fn alpha_ids(text: &str) -> String {
+    let b = text.as_bytes();
+    let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
+    let mut out = String::with_capacity(text.len());
+    let (mut i, mut last) = (0, 0);
+    while i < b.len() {
+        let boundary = i == 0 || !is_word(b[i - 1]);
+        let prefix = if b[i..].starts_with(b"?m.") {
+            Some((0, 3))
+        } else if b[i..].starts_with(b"?u.") {
+            Some((1, 3))
+        } else if b[i..].starts_with(b"_uniq.") {
+            Some((2, 6))
+        } else if boundary && b[i..].starts_with(b"_fvar.") {
+            Some((3, 6))
+        } else {
+            None
+        };
+        let Some((kind, len)) = prefix else {
+            i += 1;
+            continue;
+        };
+        let start = i + len;
+        let mut j = start;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j == start {
+            i += 1;
+            continue;
+        }
+        let next = maps[kind].len() + 1;
+        let n = *maps[kind].entry(&text[start..j]).or_insert(next);
+        out.push_str(&text[last..start]);
+        out.push_str(&n.to_string());
+        (i, last) = (j, j);
+    }
+    out.push_str(&text[last..]);
+    out
+}
+
+/// spec 001 FR1, DEC-9: two texts are the same up to [`alpha_ids`].
+pub fn same_up_to_ids(a: &str, b: &str) -> bool {
+    a == b || alpha_ids(a) == alpha_ids(b)
+}
+
+/// spec 001 DEC-9: whether `haystack` holds `needle` up to a consistent renaming of the generated
+/// IDs: a part of `haystack` that is `needle` once each of `needle`'s IDs is mapped to one of the
+/// same kind, two IDs never to one (`#guard_msgs (substring := true)`).
+pub fn contains_up_to_ids(haystack: &str, needle: &str) -> bool {
+    if haystack.contains(needle) {
+        return true;
+    }
+    let renamed = alpha_ids(needle);
+    // The IDs' numbers, each at most 20 digits long: a match is at most this much longer.
+    let ids = renamed
+        .as_bytes()
+        .windows(2)
+        .filter(|w| w[0] == b'.' && w[1].is_ascii_digit())
+        .count();
+    if renamed == needle && ids == 0 {
+        return false;
+    }
+    // Where `needle`'s first ID's number starts: the text before it must be in `haystack` as is.
+    let head = renamed
+        .as_bytes()
+        .windows(2)
+        .position(|w| w[0] == b'.' && w[1].is_ascii_digit())
+        .map_or(renamed.len(), |p| p + 1);
+    let head = &renamed[..head];
+    haystack.match_indices(head).any(|(p, _)| {
+        let mut end = (p + needle.len() + 20 * ids + 1).min(haystack.len());
+        while !haystack.is_char_boundary(end) {
+            end -= 1;
+        }
+        alpha_ids(&haystack[p..end]).starts_with(&renamed)
+    })
 }
 
 #[cfg(test)]
@@ -1141,5 +1519,260 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("declaration d"), "{err}");
+    }
+
+    /// spec 001 DEC-9: a text holds another up to the generated IDs' numbers (`#guard_msgs`'s
+    /// substring mode): `?m.5 = ?m.6` is in `x ?m.12 = ?m.13 y`, while a renaming that merges two
+    /// of its IDs, splits one, or crosses kinds is not one (positive controls).
+    #[test]
+    fn texts_hold_each_other_up_to_generated_ids() {
+        use super::{alpha_ids, contains_up_to_ids, same_up_to_ids};
+        assert!(contains_up_to_ids("x ?m.12 = ?m.13 y", "?m.5 = ?m.6"));
+        assert!(contains_up_to_ids("a ?m.3 b ?m.12 = ?m.12", "?m.5 = ?m.5"));
+        assert!(contains_up_to_ids("plain text", "text"));
+        assert!(
+            !contains_up_to_ids("x ?m.12 = ?m.12 y", "?m.5 = ?m.6"),
+            "merged"
+        );
+        assert!(
+            !contains_up_to_ids("x ?m.12 = ?m.13 y", "?m.5 = ?m.5"),
+            "split"
+        );
+        assert!(
+            !contains_up_to_ids("x ?u.12 = ?m.13 y", "?m.5 = ?m.6"),
+            "another kind"
+        );
+        assert!(!contains_up_to_ids("plain text", "other"));
+        // tests/elab/info_trees.lean under native `SynthInstance`: a child generator's
+        // `_uniq.<N>.<M>`, its first number renumbered.
+        assert!(same_up_to_ids(
+            "some Sort.{?_uniq.1} ... _uniq.47.3 @",
+            "some Sort.{?_uniq.1} ... _uniq.15.3 @"
+        ));
+        assert!(!same_up_to_ids(
+            "_uniq.47.3 _uniq.48.3",
+            "_uniq.15.3 _uniq.15.3"
+        ));
+        assert_eq!(alpha_ids("_uniq.47.3"), "_uniq.1.3");
+    }
+
+    /// Objects to write as a test image ([`crate::writer`]), by index.
+    #[derive(Default)]
+    struct Graph(Vec<GNode>);
+
+    enum GNode {
+        Ctor(u8, Vec<Child<usize>>, Vec<u8>),
+        Array(Vec<Child<usize>>),
+        Str(String),
+    }
+
+    use crate::writer::{Child, Compactor, Node, ObjGraph};
+
+    impl ObjGraph for Graph {
+        type Id = usize;
+        fn node(&self, id: usize) -> Result<Node<'_, usize>> {
+            Ok(match &self.0[id] {
+                GNode::Ctor(tag, fields, scalars) => Node::Ctor {
+                    tag: *tag,
+                    fields: fields.clone(),
+                    scalars,
+                },
+                GNode::Array(xs) => Node::Array(xs.clone()),
+                GNode::Str(s) => Node::String(s.as_bytes(), s.chars().count() as u64),
+            })
+        }
+    }
+
+    /// `Entry.null` of a `PersistentHashMap` node (boxed 2), and the anonymous name (boxed 0).
+    const NULL: Child<usize> = Child::Scalar(5);
+    const ANONYMOUS: Child<usize> = Child::Scalar(1);
+
+    impl Graph {
+        fn add(&mut self, n: GNode) -> Child<usize> {
+            self.0.push(n);
+            Child::Obj(self.0.len() - 1)
+        }
+
+        /// `Name.str .anonymous s`, its cached hash made from its text.
+        fn name(&mut self, s: &str) -> Child<usize> {
+            let text = self.add(GNode::Str(s.into()));
+            let hash = s
+                .bytes()
+                .fold(7u64, |h, c| h.wrapping_mul(31).wrapping_add(u64::from(c)));
+            self.add(GNode::Ctor(
+                1,
+                vec![ANONYMOUS, text],
+                hash.to_le_bytes().into(),
+            ))
+        }
+
+        /// `_uniq.<n>`.
+        fn uniq(&mut self, n: u64) -> Child<usize> {
+            let prefix = self.name("_uniq");
+            let hash = n.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            self.add(GNode::Ctor(
+                2,
+                vec![prefix, Child::Scalar(n << 1 | 1)],
+                hash.to_le_bytes().into(),
+            ))
+        }
+
+        /// An `Expr` constructor with its cached data: `hash`, then `flags` above bit 32.
+        fn expr(
+            &mut self,
+            tag: u8,
+            fields: Vec<Child<usize>>,
+            hash: u32,
+            flags: u32,
+        ) -> Child<usize> {
+            let data = u64::from(hash) | u64::from(flags) << 32;
+            self.add(GNode::Ctor(tag, fields, data.to_le_bytes().into()))
+        }
+
+        /// A `PersistentHashMap` node of 32 entries, the given slots filled.
+        fn node32(&mut self, slots: Vec<(usize, Child<usize>)>) -> Child<usize> {
+            let mut es = vec![NULL; 32];
+            for (i, e) in slots {
+                es[i] = e;
+            }
+            let es = self.add(GNode::Array(es));
+            self.add(GNode::Ctor(0, vec![es], vec![]))
+        }
+
+        /// A map of `kvs`: flat, each entry in a root slot; or deep, the first in a root slot and
+        /// the others in a collision node under two levels of child nodes (the trie another
+        /// numbering gives the same map).
+        fn map(&mut self, kvs: &[(Child<usize>, Child<usize>)], deep: bool) -> Child<usize> {
+            let mut entries = vec![];
+            for &(k, v) in kvs {
+                entries.push(self.add(GNode::Ctor(0, vec![k, v], vec![])));
+            }
+            if !deep {
+                let slots = entries
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, e)| ((i * 5 + 3) % 32, e))
+                    .collect();
+                return self.node32(slots);
+            }
+            let ks = self.add(GNode::Array(kvs[1..].iter().map(|e| e.0).collect()));
+            let vs = self.add(GNode::Array(kvs[1..].iter().map(|e| e.1).collect()));
+            let collision = self.add(GNode::Ctor(1, vec![ks, vs], vec![]));
+            let to_collision = self.add(GNode::Ctor(1, vec![collision], vec![]));
+            let inner = self.node32(vec![(4, to_collision)]);
+            let to_inner = self.add(GNode::Ctor(1, vec![inner], vec![]));
+            self.node32(vec![(9, entries[0]), (20, to_inner)])
+        }
+
+        fn write(&self, root: Child<usize>) -> Image {
+            let bytes = Compactor::new(0x1000_0000)
+                .write_part(
+                    self,
+                    root,
+                    "4.36.0",
+                    &"0".repeat(40),
+                    crate::header::FLAG_GMP,
+                    2,
+                )
+                .unwrap();
+            Image::from_parts(vec![
+                crate::image::Part::from_vec(PathBuf::from("M.olean"), bytes).unwrap(),
+            ])
+            .unwrap()
+        }
+    }
+
+    /// How [`mctx_entries`] changes its entry.
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum Change {
+        Nothing,
+        /// A declaration's kind (a scalar of an object that caches no hash).
+        Kind,
+        /// The two metavariables' declarations exchanged.
+        Swapped,
+        /// A constant's cached hash, nothing renamed under it.
+        Hash,
+        /// One more declaration in the map.
+        Extra,
+    }
+
+    /// An entry like a `fun_prop` theorem's (`MCTX_RENAMED`): a term over two metavariables
+    /// `_uniq.<first>` and `_uniq.<first + 1>` (its cached hashes following their numbers), and a
+    /// map of their declarations (each a user name and a type, with a kind), laid out `deep` or not.
+    fn mctx_entries(first: u64, deep: bool, change: Change) -> Image {
+        let mut g = Graph::default();
+        let (u1, u2) = (g.uniq(first), g.uniq(first + 1));
+        let hash = |k: u64| (first * k) as u32;
+        let m1 = g.expr(2, vec![u1], hash(31), 0x200);
+        let m2 = g.expr(2, vec![u2], hash(37), 0x200);
+        let term = g.expr(5, vec![m1, m2], hash(41), 0x201);
+        let nat = g.name("Nat");
+        let ty = g.expr(
+            4,
+            vec![nat, Child::Scalar(1)],
+            if change == Change::Hash {
+                0xdead
+            } else {
+                0xbeef
+            },
+            0x100,
+        );
+        let decl = |g: &mut Graph, user: &str, kind: u8| {
+            let user = g.name(user);
+            g.add(GNode::Ctor(
+                0,
+                vec![user, ty],
+                vec![kind, 0, 0, 0, 0, 0, 0, 0],
+            ))
+        };
+        let (x, y) = if change == Change::Swapped {
+            ("y", "x")
+        } else {
+            ("x", "y")
+        };
+        let d1 = decl(&mut g, x, if change == Change::Kind { 2 } else { 0 });
+        let d2 = decl(&mut g, y, 0);
+        let mut kvs = vec![(u1, d1), (u2, d2)];
+        if change == Change::Extra {
+            let u3 = g.uniq(first + 2);
+            kvs.push((u3, decl(&mut g, "z", 0)));
+        }
+        let map = g.map(&kvs, deep);
+        let entry = g.add(GNode::Ctor(0, vec![term, map], vec![]));
+        let root = g.add(GNode::Array(vec![entry]));
+        g.write(root)
+    }
+
+    /// spec 001 DEC-9 (`MCTX_RENAMED`, Mathlib's FDeriv.Const under native SynthInstance): an
+    /// entry carrying a metavariable context is the reference's up to a renaming of its `_uniq`
+    /// names, its `PersistentHashMap` compared as a map (the trie another numbering lays out
+    /// differently) and its terms' cached hashes where a renamed name below explains them; a
+    /// declaration's kind, two declarations exchanged, a hash nothing renamed explains and an extra
+    /// declaration differ, and so does the reshaped map compared as plain objects (positive
+    /// controls).
+    #[test]
+    fn metavariable_contexts_compare_up_to_renaming() {
+        let reference = mctx_entries(100, false, Change::Nothing);
+        let same = |img: &Image, how: Renamed| {
+            same_up_to_uniq(&reference, img, reference.root(), img.root(), how).unwrap()
+        };
+        assert!(same(
+            &mctx_entries(40, true, Change::Nothing),
+            Renamed::Mctx
+        ));
+        assert!(same(
+            &mctx_entries(40, false, Change::Nothing),
+            Renamed::Mctx
+        ));
+        for change in [Change::Kind, Change::Swapped, Change::Hash, Change::Extra] {
+            assert!(
+                !same(&mctx_entries(40, true, change), Renamed::Mctx),
+                "{change:?}"
+            );
+        }
+        assert!(!same(
+            &mctx_entries(40, true, Change::Nothing),
+            Renamed::Plain
+        ));
     }
 }

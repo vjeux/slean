@@ -72,7 +72,7 @@ pub mod lean_consts {
         pap fn p_l_int_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Int_shiftLeft___boxed" / 2;
         pap fn p_l_int_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Int_shiftRight___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instComplement")] pub c_l_int_instcomplement "Int.instComplement" = { obj(p_l_int_not_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftLeftNat")] pub c_l_int_insthshiftleftnat "Int.instHShiftLeftNat" = { obj(p_l_int_shiftleft_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftRightNat")] pub c_l_int_insthshiftrightnat "Int.instHShiftRightNat" = { obj(p_l_int_shiftright_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instComplement", module = "Init.Data.Int.Bitwise.Basic")] pub c_l_int_instcomplement "Int.instComplement" = { obj(p_l_int_not_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftLeftNat", module = "Init.Data.Int.Bitwise.Basic")] pub c_l_int_insthshiftleftnat "Int.instHShiftLeftNat" = { obj(p_l_int_shiftleft_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Int.instHShiftRightNat", module = "Init.Data.Int.Bitwise.Basic")] pub c_l_int_insthshiftrightnat "Int.instHShiftRightNat" = { obj(p_l_int_shiftright_boxed_0()) } }
 }

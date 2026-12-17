@@ -11,7 +11,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.mul_zero._autoParam")] pub c_l_lean_grind_commsemiring_mul_zero_autoparam "Lean.Grind.CommSemiring.mul_zero._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.mul_zero._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_commsemiring_mul_zero_autoparam "Lean.Grind.CommSemiring.mul_zero._autoParam" = {
         let v941_x_1 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_14();
         let v956_x_1 = c_l_lean_grind_commsemiring_one_mul_autoparam_closed_51();
         let v950_x_1 = boxed(0);
@@ -62,7 +62,7 @@ pub mod lean_consts {
         ctor(1, [v948_x_3.clone(), v948_x_2.clone(), v948_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_grind_commsemiring_mul_zero_autoparam_closed_0 "Lean.Grind.CommSemiring.mul_zero._autoParam._closed_0" = { s("zero_mul") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.one_mul._autoParam")] pub c_l_lean_grind_commsemiring_one_mul_autoparam "Lean.Grind.CommSemiring.one_mul._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.one_mul._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_commsemiring_one_mul_autoparam "Lean.Grind.CommSemiring.one_mul._autoParam" = {
         let v991_x_1 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_14();
         let v988_x_1 = c_l_lean_grind_commsemiring_one_mul_autoparam_closed_51();
         let v980_x_1 = boxed(0);
@@ -229,7 +229,7 @@ pub mod lean_consts {
         let x_2 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_5();
         obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone()).push(x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.right_distrib._autoParam")] pub c_l_lean_grind_commsemiring_right_distrib_autoparam "Lean.Grind.CommSemiring.right_distrib._autoParam" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommSemiring.right_distrib._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_commsemiring_right_distrib_autoparam "Lean.Grind.CommSemiring.right_distrib._autoParam" = {
         let v1035_x_1 = c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_14();
         let v1031_x_1 = c_l_lean_grind_commsemiring_one_mul_autoparam_closed_51();
         let v1028_x_1 = c_l_lean_grind_commsemiring_right_distrib_autoparam_closed_32();
@@ -349,12 +349,12 @@ pub mod lean_consts {
         let x_4 = boxed(2);
         ctor(3, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.intCast_neg._autoParam")] pub c_l_lean_grind_ring_intcast_neg_autoparam "Lean.Grind.Ring.intCast_neg._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.intCast_ofNat._autoParam")] pub c_l_lean_grind_ring_intcast_ofnat_autoparam "Lean.Grind.Ring.intCast_ofNat._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam")] pub c_l_lean_grind_ring_zsmul_natcast_eq_nsmul_autoparam "Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam")] pub c_l_lean_grind_semiring_nsmul_eq_natcast_mul_autoparam "Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.ofNat_eq_natCast._autoParam")] pub c_l_lean_grind_semiring_ofnat_eq_natcast_autoparam "Lean.Grind.Semiring.ofNat_eq_natCast._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.ofNat_succ._autoParam")] pub c_l_lean_grind_semiring_ofnat_succ_autoparam "Lean.Grind.Semiring.ofNat_succ._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.intCast_neg._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_ring_intcast_neg_autoparam "Lean.Grind.Ring.intCast_neg._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.intCast_ofNat._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_ring_intcast_ofnat_autoparam "Lean.Grind.Ring.intCast_ofNat._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_ring_zsmul_natcast_eq_nsmul_autoparam "Lean.Grind.Ring.zsmul_natCast_eq_nsmul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_semiring_nsmul_eq_natcast_mul_autoparam "Lean.Grind.Semiring.nsmul_eq_natCast_mul._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.ofNat_eq_natCast._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_semiring_ofnat_eq_natcast_autoparam "Lean.Grind.Semiring.ofNat_eq_natCast._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.Semiring.ofNat_succ._autoParam", module = "Init.Grind.Ring.Basic")] pub c_l_lean_grind_semiring_ofnat_succ_autoparam "Lean.Grind.Semiring.ofNat_succ._autoParam" = { c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_32() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_0 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_1 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_grind_semiring_ofnat_succ_autoparam_closed_10 "Lean.Grind.Semiring.ofNat_succ._autoParam._closed_10" = { s("intros") } }

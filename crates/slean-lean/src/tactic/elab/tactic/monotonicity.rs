@@ -570,6 +570,7 @@ pub mod exports {
     use super::*;
 
     /// `findMonoThms e` (user code that inlines `solveMonoStep`'s lambda calls it).
+    #[lean_obj::lean_export("Lean.Meta.Monotonicity.findMonoThms", boxed)]
     pub fn find_mono_thms(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -578,11 +579,13 @@ pub mod exports {
         super::find_mono_thms(m, &e).map(lean_obj::LArray::from_vec)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Monotonicity.headBetaUnderLambda")]
     pub fn head_beta_under_lambda(f: Expr) -> Expr {
         crate::tactic::init_ports();
         super::head_beta_under_lambda(&f)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Monotonicity.solveMonoStep", boxed)]
     pub fn solve_mono_step(
         m: &mut MetaM<'_>,
         fail_k: Obj,
@@ -592,6 +595,7 @@ pub mod exports {
         super::solve_mono_step(m, &FailK::Lean(fail_k), &goal)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.Monotonicity.solveMono", boxed, types(ret = "()"))]
     pub fn solve_mono(m: &mut MetaM<'_>, fail_k: Obj, goal: MVarId) -> MetaResult<Obj> {
         crate::tactic::init_ports();
         super::solve_mono(m, &FailK::Lean(fail_k), &goal).map(|()| Obj::boxed(0))
@@ -602,6 +606,7 @@ pub mod exports {
         decl = "Lean.Meta.Monotonicity.evalMonotonicity",
         lean_src = "Lean/Elab/Tactic/Monotonicity.lean:216"
     )]
+    #[lean_obj::lean_export("Lean.Meta.Monotonicity.evalMonotonicity", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_monotonicity(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,

@@ -7,6 +7,7 @@
     trivial
 )]
 #[derive(LeanInhabited)]
+#[lean(inst(Inhabited = "Lean.Meta.Grind.instInhabitedInstGraph"))]
 #[lean(default = <InstGraph as InstGraphApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::lean::meta::tactic::grind::types::EMatchDiagNode, NodeInfo> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean::meta::tactic::grind::types::EMatchDiagNode, NodeInfo>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean::meta::tactic::grind::types::EMatchDiagNode, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean::meta::tactic::grind::types::EMatchDiagNode, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean::meta::tactic::grind::types::EMatchDiagNode, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean::meta::tactic::grind::types::EMatchDiagNode, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean::meta::tactic::grind::types::EMatchDiagNode, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean::meta::tactic::grind::types::EMatchDiagNode, lean_obj::Obj>>::nil(); 16]))))))]
 pub struct InstGraph {
     info: crate::lean_std::data::hash_map::basic::HashMap<

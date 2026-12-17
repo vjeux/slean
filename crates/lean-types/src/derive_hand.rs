@@ -233,6 +233,32 @@ impl FromJson for CompletionItemTag {
     }
 }
 
+/// `Trace.hasToJson` (Lean/Data/Lsp/InitShutdown.lean): `"off"`, `"messages"`, `"verbose"`.
+use crate::lean::data::lsp::init_shutdown::Trace;
+impl ToJson for Trace {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::str(LString::new(match self {
+            Trace::Off => "off",
+            Trace::Messages => "messages",
+            Trace::Verbose => "verbose",
+        }))
+    }
+}
+
+/// `ToJson`/`FromJson ResolvableCompletionItemData` (Lean/Data/Lsp/LanguageFeatures.lean,
+/// hand-written: an array `[uri, line, character, cPos?, id?]`), the runtime's port.
+use crate::lean::data::lsp::language_features::ResolvableCompletionItemData;
+impl ToJson for ResolvableCompletionItemData {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        R::resolvable_completion_item_data_to_json(lean_obj::Value::as_obj(self))
+    }
+}
+impl FromJson for ResolvableCompletionItemData {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        R::resolvable_completion_item_data_from_json(j).map(lean_obj::Value::from_obj)
+    }
+}
+
 /// Lean/Data/Lsp/Basic.lean: `| MarkupKind.plaintext => str "plaintext" | MarkupKind.markdown => str "markdown"`.
 use crate::lean::data::lsp::basic::MarkupKind;
 impl ToJson for MarkupKind {
@@ -672,6 +698,120 @@ impl ToJson for ParameterInformationLabel {
         }
     }
 }
+use crate::lean_std::data::hash_set::basic::HashSet;
+/// The local `ToJson (Std.HashSet α)` of Lean/Data/Lsp/InitShutdown.lean, `.arr (s.toArray.map
+/// toJson)`, at `String` (its only use: LogConfig's method filters).
+impl ToJson for HashSet<LString> {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::arr(lean_obj::LArray::from_vec(
+            R::string_hash_set_to_array(lean_obj::Value::as_obj(self))
+                .iter()
+                .map(|x| x.to_json::<R>())
+                .collect(),
+        ))
+    }
+}
+/// The local `FromJson (Std.HashSet α)` of Lean/Data/Lsp/InitShutdown.lean: an array's elements
+/// (`a.mapM fromJson?`) into `Std.HashSet.ofArray`.
+impl FromJson for HashSet<LString> {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Arr { elems } => {
+                let xs = elems
+                    .iter()
+                    .map(|x| LString::from_json::<R>(x))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(lean_obj::Value::from_obj(R::string_hash_set_of_array(xs)))
+            }
+            _ => Err(LString::new(
+                "Expected array when converting JSON to Std.HashSet",
+            )),
+        }
+    }
+}
+use crate::lean::doc_string::extension::{ElabBlock, ElabBlockView, ElabInline, ElabInlineView};
+/// `instance : Repr ElabInline`/`ElabBlock` (Lean/DocString/Extension.lean), the precedence
+/// unread: `.custom val` as `"<T>.custom" ++ .line ++ "(.mk " ++ repr val.typeName ++ " _)"`
+/// (a `Dynamic`'s type name, the first of its pair: Init/Dynamic.lean), `.deferred index` as
+/// `"<T>.deferred" ++ .line ++ repr index`, each grouped.
+fn repr_elab<R: ReprRt>(
+    ty: &str,
+    custom: Option<&lean_obj::Obj>,
+    deferred: Option<&Nat>,
+) -> Format {
+    use crate::derive::group;
+    use crate::init::data::format::basic::FormatApi as _;
+    match (custom, deferred) {
+        (Some(val), _) => {
+            let name = <crate::Prod<Name, lean_obj::Obj> as lean_obj::Value>::cast_ref(val)
+                .fst()
+                .clone();
+            group(app(
+                app(
+                    app(
+                        app(text(&format!("{ty}.custom")), Format::line()),
+                        text("(.mk "),
+                    ),
+                    name.repr_prec::<R>(0),
+                ),
+                text(" _)"),
+            ))
+        }
+        (None, Some(index)) => group(app(
+            app(text(&format!("{ty}.deferred")), Format::line()),
+            index.repr_prec::<R>(0),
+        )),
+        (None, None) => unreachable!("a constructor"),
+    }
+}
+impl Repr for ElabInline {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        match self.view() {
+            ElabInlineView::Custom { val } => repr_elab::<R>("ElabInline", Some(&val), None),
+            ElabInlineView::Deferred { index } => repr_elab::<R>("ElabInline", None, Some(&index)),
+        }
+    }
+}
+impl Repr for ElabBlock {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        match self.view() {
+            ElabBlockView::Custom { val } => repr_elab::<R>("ElabBlock", Some(&val), None),
+            ElabBlockView::Deferred { index } => repr_elab::<R>("ElabBlock", None, Some(&index)),
+        }
+    }
+}
+use crate::lean::data::lsp::internal::{ImportInfo, ImportInfoApi};
+/// `instance : ToJson ImportInfo` (Lean/Data/Lsp/Internal.lean): the array
+/// `#[module, isPrivate, isAll, isMeta]`.
+impl ToJson for ImportInfo {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        <Json as JsonApi>::arr(lean_obj::LArray::from_vec(vec![
+            self.module().to_json::<R>(),
+            self.is_private().to_json::<R>(),
+            self.is_all().to_json::<R>(),
+            self.is_meta().to_json::<R>(),
+        ]))
+    }
+}
+/// `instance : FromJson ImportInfo`: an array of exactly those four, each read in order (the first
+/// failure's error); anything else, `"Expected array, got other JSON type"`.
+impl FromJson for ImportInfo {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Arr { elems } if elems.len() == 4 => {
+                let e = |i: usize| elems.get(i).expect("four elements");
+                let module = LString::from_json::<R>(e(0))?;
+                let is_private = bool::from_json::<R>(e(1))?;
+                let is_all = bool::from_json::<R>(e(2))?;
+                let is_meta = bool::from_json::<R>(e(3))?;
+                Ok(<Self as ImportInfoApi>::mk(
+                    module, is_private, is_all, is_meta,
+                ))
+            }
+            _ => Err(LString::new("Expected array, got other JSON type")),
+        }
+    }
+}
 /// `instance : FromJson ParameterInformationLabel`: a string, or an array of exactly two offsets.
 impl FromJson for ParameterInformationLabel {
     fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
@@ -1084,15 +1224,11 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for TreeMap<K, V
     }
 }
 
-/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean): the value's hash; from v4.37 a
-/// number's is `Literal.natHash` (`lean_nat_hash`), a hash of all its bits (spec 036 FR3).
+/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean).
 impl Hashable for crate::lean::expr::Literal {
     fn hash(&self) -> u64 {
         use crate::lean::expr::LiteralView;
         match self.view() {
-            LiteralView::NatVal { val } if slean_version::HAS_EXPR_APP_MIX_HASH => {
-                crate::computed::nat_hash_all_bits(val)
-            }
             LiteralView::NatVal { val } => Hashable::hash(val),
             LiteralView::StrVal { val } => Hashable::hash(val),
             LiteralView::_Phantom(n, _) => match n {},
@@ -1645,6 +1781,64 @@ pub fn float_array_beq(a: &crate::FloatArray, b: &crate::FloatArray) -> bool {
     let a = lean_obj::LFloatArray::cast_ref(a.as_obj()).as_slice();
     let b = lean_obj::LFloatArray::cast_ref(b.as_obj()).as_slice();
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
+}
+
+/// `Origin.key` (Lean/Meta/Tactic/Grind/Theorems.lean): the name that identifies a grind
+/// origin.
+fn grind_origin_key(o: &crate::lean::meta::tactic::grind::theorems::Origin) -> Name {
+    use crate::lean::meta::tactic::grind::theorems::OriginView;
+    match o.view() {
+        OriginView::Decl { decl_name } => decl_name.clone(),
+        OriginView::Fvar { fvar_id } => fvar_id.name().clone(),
+        OriginView::Stx { id, .. } => id.clone(),
+        OriginView::Local { id } => id.clone(),
+    }
+}
+/// `instance : BEq Origin` (Grind's): `a.key == b.key`.
+impl BEq for crate::lean::meta::tactic::grind::theorems::Origin {
+    fn beq(&self, other: &Self) -> bool {
+        grind_origin_key(self).beq(&grind_origin_key(other))
+    }
+}
+/// `instance : Hashable Origin` (Grind's): `hash a.key`.
+impl Hashable for crate::lean::meta::tactic::grind::theorems::Origin {
+    fn hash(&self) -> u64 {
+        grind_origin_key(self).hash()
+    }
+}
+
+use crate::lean::data::lsp::text_sync::{
+    TextDocumentContentChangeEvent, TextDocumentContentChangeEventApi as _,
+    TextDocumentContentChangeEventView,
+};
+/// `TextDocumentContentChangeEvent.hasToJson` (Lean/Data/Lsp/TextSync.lean): `{range, text}` or
+/// `{text}`.
+impl ToJson for TextDocumentContentChangeEvent {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            TextDocumentContentChangeEventView::RangeChange { range, text } => R::mk_obj(vec![
+                (LString::new("range"), range.to_json::<R>()),
+                (LString::new("text"), text.to_json::<R>()),
+            ]),
+            TextDocumentContentChangeEventView::FullChange { text } => {
+                R::mk_obj(vec![(LString::new("text"), text.to_json::<R>())])
+            }
+        }
+    }
+}
+/// `instance : FromJson TextDocumentContentChangeEvent`: a `rangeChange` from `range` and `text`,
+/// `<|>` a `fullChange` from `text` (the second's error when both fail).
+impl FromJson for TextDocumentContentChangeEvent {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let range_change = || -> Result<Self, LString> {
+            let range = crate::derive::get_obj_val_as::<R, _>(j, "range")?;
+            let text = crate::derive::get_obj_val_as::<R, LString>(j, "text")?;
+            Ok(Self::range_change(range, text))
+        };
+        range_change().or_else(|_| {
+            crate::derive::get_obj_val_as::<R, LString>(j, "text").map(Self::full_change)
+        })
+    }
 }
 
 #[cfg(test)]

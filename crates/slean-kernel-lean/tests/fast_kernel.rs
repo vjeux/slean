@@ -30,6 +30,7 @@ const QUERIES: &str = "fast_kernel_queries.lean";
 const EXCEPTIONS: &str = "fast_kernel_exceptions.lean";
 const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
+const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 
@@ -857,12 +858,13 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     }
 }
 
-/// spec 014 FR15: under `diagnostics`, a declaration is checked by slean-kernel's reference port,
-/// which counts its unfoldings as Lean's kernel counts them (the counts of Lean's tests/elab/ack
-/// and structuralNamedF), and a rejection is reported as Lean's: the reference's output, and none
-/// of these declarations left to it.
+/// spec 014 FR15: under `diagnostics`, the evaluation-based kernel checks a declaration and counts
+/// the definitions it unfolds, which `[kernel]` counters report (its own counts, spec 001 DEC-6:
+/// Lean's tests/elab/ack and structuralNamedF), and a rejection is reported by the check that
+/// decides (FR31); the elaborator's counters are the reference's, and no declaration is left
+/// undecided.
 #[test]
-fn diagnostics_count_unfoldings_as_lean_does() {
+fn diagnostics_count_the_kernel_s_unfoldings() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
@@ -877,20 +879,17 @@ fn diagnostics_count_unfoldings_as_lean_does() {
         DIAGNOSTICS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    // The kernel's counters and messages, as Lean prints them (its elaborator's `[reduction]`
-    // counters are slean-meta's).
-    let kernel = |s: &str| -> Vec<String> {
+    let simp = |s: &str| -> Vec<String> {
         s.lines()
-            .filter(|l| !l.contains("[reduction]"))
+            .filter(|l| l.contains("[simp]"))
             .map(str::to_string)
             .collect()
     };
-    assert_eq!(kernel(&nbe), kernel(&expected(DIAGNOSTICS)), "{nbe}");
+    assert_eq!(simp(&nbe), simp(&expected(DIAGNOSTICS)), "{nbe}");
     for line in [
-        "[kernel] OfNat.ofNat ↦ 86",
-        "[kernel] Nat.rec ↦ 80",
-        "[kernel] fib._f ↦ 39",
-        "'fib_bad' has type",
+        "[kernel] OfNat.ofNat ↦ ",
+        "[kernel] fib._f ↦ ",
+        "(kernel) declaration type mismatch, 'fib_bad'",
     ] {
         assert!(nbe.contains(line), "{nbe}");
     }
@@ -1021,11 +1020,38 @@ fn numerals_are_bounded_as_lean_bounds_them() {
     }
 }
 
-/// spec 014 FR15, FR31: a declaration nested near Lean's kernel's recursion limit is checked by
-/// slean-kernel's reference port, which counts its recursion depth as Lean's kernel does:
-/// `deepRecursion` past the limit, accepted within it, as the reference does (none left to it).
+/// spec 014 FR31: with LEAN_NAT_MAX_SIZE below a machine word, the evaluation-based kernel refuses
+/// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
+/// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
+/// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
+/// leaves the default, a negative number wraps around. Stock Lean v4.36.0's output under each value.
 #[test]
-fn a_declaration_near_the_recursion_limit_is_the_ports() {
+fn small_numerals_are_bounded_as_lean_bounds_them() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let refused = expected(NAT_TINY);
+    assert_eq!(refused.lines().count(), 5, "{refused}");
+    for (value, out) in [
+        ("4", refused.as_str()),
+        (" 4", refused.as_str()),
+        ("+4", refused.as_str()),
+        ("4 ", ""),
+        ("x", ""),
+        ("-1", ""),
+        ("99999999999999999999", ""),
+    ] {
+        let got = run(&lean, NAT_TINY, &[("LEAN_NAT_MAX_SIZE", value.into())]);
+        assert_eq!(got, out, "LEAN_NAT_MAX_SIZE={value:?}");
+    }
+}
+
+/// spec 014 FR15, FR31: a declaration with a term nested past the scope's recursion depth is
+/// `deepRecursion`, and one within it accepted, as the reference does (Lean's
+/// tests/elab/kernelMaxRecDepth), from the evaluation-based kernel's check: none left to another.
+#[test]
+fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;

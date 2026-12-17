@@ -77,6 +77,10 @@ fn show_state_at_stx(
 }
 
 /// `evalSepTactics stx`: the steps at even positions, the separators' tactic states saved.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalSepTactics",
+    boxed
+)]
 pub fn eval_sep_tactics(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let xs = args(stx);
     for (i, a) in xs.iter().enumerate() {
@@ -115,6 +119,10 @@ pub fn eval_sep_tactics(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalGrindSeq1Indented",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:52"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalGrindSeq1Indented",
+    boxed
+)]
 pub fn eval_grind_seq1_indented(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     eval_sep_tactics(t, &arg(&stx, 0))
 }
@@ -124,6 +132,10 @@ pub fn eval_grind_seq1_indented(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<(
     "Lean.Parser.Tactic.Grind.grindSeqBracketed",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalGrindSeqBracketed",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:56"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalGrindSeqBracketed",
+    boxed
 )]
 pub fn eval_grind_seq_bracketed(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::core_m::StateApi as _;
@@ -156,6 +168,10 @@ pub fn eval_grind_seq_bracketed(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalGrindSeq",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:64"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalGrindSeq",
+    boxed
+)]
 pub fn eval_grind_seq(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     eval_grind_tactic(t, arg(&stx, 0))
 }
@@ -166,6 +182,7 @@ pub fn eval_grind_seq(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalDone",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:68"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalDone", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_done(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     done(t)
 }
@@ -176,6 +193,7 @@ pub fn eval_done(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalSorry",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:71"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalSorry", boxed, red_arg(x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sorry(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let goal = get_main_goal(t)?;
     crate::tactic::meta::tactic::util::exports::admit(meta(t), goal.mvar_id().clone(), true)?;
@@ -188,6 +206,12 @@ pub fn eval_sorry(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalSkip",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:76"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalSkip",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
 pub fn eval_skip(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     Ok(())
 }
@@ -198,6 +222,7 @@ pub fn eval_skip(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalShowGoals",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:79"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalShowGoals", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_show_goals(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let goals = get_unsolved_goal_mvar_ids(t)?;
     let msg = crate::tactic::elab::tactic::basic::exports::goals_to_message_data(goals);
@@ -209,6 +234,10 @@ pub fn eval_show_goals(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     "Lean.Parser.Tactic.Grind.paren",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalParen",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:83"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalParen",
+    boxed
 )]
 pub fn eval_paren(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     eval_grind_tactic(t, arg(&stx, 1))
@@ -324,6 +353,7 @@ pub fn eval_check(
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalLIA",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:129"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalLIA", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_lia(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     eval_check(
         t,
@@ -339,6 +369,7 @@ pub fn eval_lia(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalLinarith",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:132"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalLinarith", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_linarith(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     eval_check(
         t,
@@ -354,6 +385,7 @@ pub fn eval_linarith(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalRing",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:135"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalRing", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_ring(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     eval_check(
         t,
@@ -373,6 +405,7 @@ pub fn eval_ring(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalAC",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:138"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalAC", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_ac(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     eval_check(
         t,
@@ -383,6 +416,10 @@ pub fn eval_ac(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
 }
 
 /// `logTheoremAnchor proof`: term info for `proof` at the current reference.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.logTheoremAnchor",
+    boxed
+)]
 pub fn log_theorem_anchor(m: &mut lean_types::monad::TermM<'_>, proof: Expr) -> Res<()> {
     use crate::core::rt::core_m::CoreOps;
     let stx = m.inner().inner().ref_();
@@ -400,6 +437,7 @@ pub fn log_theorem_anchor(m: &mut lean_types::monad::TermM<'_>, proof: Expr) -> 
 
 /// `ematchThms only thms`: the theorems instantiated on the main goal (only them with `only`),
 /// then the new facts asserted.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.ematchThms", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn ematch_thms(
     t: &mut GrindTacticM<'_>,
     only: bool,
@@ -433,6 +471,7 @@ pub fn ematch_thms(
 }
 
 /// `drainRawFacts`: the pending raw facts asserted; `true` when that closed the goal.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.drainRawFacts", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn drain_raw_facts(t: &mut GrindTacticM<'_>) -> Res<bool> {
     match lift_action_core(t, &assert_all_action())? {
         LiftActionCoreResult::Closed => Ok(true),
@@ -446,6 +485,7 @@ pub fn drain_raw_facts(t: &mut GrindTacticM<'_>) -> Res<bool> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesNext",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:371"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesNext", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     if drain_raw_facts(t)? {
         return Ok(());
@@ -461,6 +501,10 @@ pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     "Lean.Parser.Tactic.Grind.focus",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFocus",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:381"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFocus",
+    boxed
 )]
 pub fn eval_focus(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::core_m::StateApi as _;
@@ -490,6 +534,10 @@ pub fn eval_focus(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     "Lean.Parser.Tactic.Grind.allGoals",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalAllGoals",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:388"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalAllGoals",
+    boxed
 )]
 pub fn eval_all_goals(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let goals = get_goals(t)?;
@@ -537,6 +585,10 @@ pub fn eval_all_goals(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalWithAnnotateState",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:415"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalWithAnnotateState",
+    boxed
+)]
 pub fn eval_with_annotate_state(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let tac = arg(&stx, 2);
     with_tactic_info_context(t, &arg(&stx, 1), move |t| eval_grind_tactic(t, tac))
@@ -547,6 +599,10 @@ pub fn eval_with_annotate_state(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<(
     "Lean.Parser.Tactic.Grind.anyGoals",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalAnyGoals",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:419"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalAnyGoals",
+    boxed
 )]
 pub fn eval_any_goals(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let goals = get_goals(t)?;
@@ -589,6 +645,7 @@ pub fn eval_any_goals(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
 
 /// `renameInaccessibles mvarId hs`: the inaccessible names renamed (resetting the cached
 /// anchors when any is given).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.renameInaccessibles", boxed)]
 pub fn rename_inaccessibles(t: &mut GrindTacticM<'_>, mvar_id: MVarId, hs: Obj) -> Res<MVarId> {
     let empty = lean_obj::LArray::<Syntax>::from_obj(hs.clone()).len() == 0;
     let mvar_id = crate::tactic::elab::tactic::rename_inaccessibles::exports::rename_inaccessibles(
@@ -618,6 +675,10 @@ fn with_case_ref<R>(
     "Lean.Parser.Tactic.Grind.next",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalNext",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:441"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalNext",
+    boxed
 )]
 pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     if !is_of_kind(&stx, NEXT.get()) || num_args(&stx) != 4 {
@@ -653,6 +714,10 @@ pub fn eval_next(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFirst",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:509"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFirst",
+    boxed
+)]
 pub fn eval_first(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     if !is_of_kind(&stx, FIRST.get()) || num_args(&stx) != 2 {
         return throw_unsupported_syntax();
@@ -680,6 +745,10 @@ pub fn eval_first_loop(t: &mut GrindTacticM<'_>, s: &[Syntax], i: usize) -> Res<
 }
 
 /// The export of `evalFirst.loop`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFirst.loop",
+    boxed
+)]
 pub fn entry_eval_first_loop(
     t: &mut GrindTacticM<'_>,
     s: &lean_obj::LArray<lean_types::init::prelude::TSyntax>,
@@ -701,6 +770,10 @@ pub fn entry_eval_first_loop(
     "Lean.Parser.Tactic.Grind.failIfSuccess",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFailIfSuccess",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:519"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFailIfSuccess",
+    boxed
 )]
 pub fn eval_fail_if_success(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let tc = t.inner().ctx().clone().with_err_to_sorry(false);
@@ -732,6 +805,7 @@ pub fn eval_fail_if_success(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFail",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:525"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFail", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let goals = get_goals(t)?;
     let goals_msg = crate::data::vocab::message::message_join_sep(
@@ -768,6 +842,10 @@ pub fn eval_fail(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalRenameInaccessibles",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:533"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalRenameInaccessibles",
+    boxed
+)]
 pub fn eval_rename_inaccessibles(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     if !is_of_kind(&stx, RENAME_I.get()) || num_args(&stx) != 2 {
         return throw_unsupported_syntax();
@@ -784,6 +862,7 @@ pub fn eval_rename_inaccessibles(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<(
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalExposeNames",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:539"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalExposeNames", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_expose_names(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let goal = get_main_goal(t)?;
     let mvar_id = crate::tactic::meta::tactic::expose_names::exports::expose_names(
@@ -800,6 +879,7 @@ pub fn eval_expose_names(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabMBTC",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:554"
 )]
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabMBTC", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_mbtc(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     lift_goal_m(t, |g| {
         crate::grind::types_solvers::solvers_check(g)?;
@@ -827,6 +907,10 @@ name! {
 
 /// `logAnchor c`: term info for the split candidate at the current reference (a constant or free
 /// variable as itself, a type through `id sorry`, anything else as a displayable term).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.logAnchor",
+    boxed
+)]
 pub fn log_anchor(
     m: &mut lean_types::monad::TermM<'_>,
     c: &lean_types::lean::meta::tactic::grind::types::SplitInfo,
@@ -863,6 +947,10 @@ pub fn log_anchor(
     "Lean.Parser.Tactic.Grind.setConfig",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetConfig",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:550"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetConfig",
+    boxed
 )]
 pub fn elab_set_config(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let stx = &stx;
@@ -959,6 +1047,10 @@ pub fn get_case_goal_not_found<A>(
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCase",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:487"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCase",
+    boxed
+)]
 pub fn eval_case(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     if !is_of_kind(&stx, K_CASE.get()) || num_args(&stx) != 4 {
         return throw_unsupported_syntax();
@@ -989,6 +1081,10 @@ pub fn eval_case(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// The export of `findGrindTag?`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.findGrindTag?",
+    boxed
+)]
 pub fn entry_find_grind_tag_q(
     t: &mut GrindTacticM<'_>,
     goals: List<Goal>,
@@ -1001,6 +1097,10 @@ pub fn entry_find_grind_tag_q(
 }
 
 /// The export of `getCaseGoal` (the pair as a `Prod`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.getCaseGoal",
+    boxed
+)]
 pub fn entry_get_case_goal(
     t: &mut GrindTacticM<'_>,
     tag: lean_types::init::prelude::TSyntax,
@@ -1010,6 +1110,7 @@ pub fn entry_get_case_goal(
 }
 
 /// The export of `getCaseGoal.notFound`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.getCaseGoal.notFound", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_case_goal_not_found(
     t: &mut GrindTacticM<'_>,
     available: List<Goal>,
@@ -1019,6 +1120,10 @@ pub fn entry_get_case_goal_not_found(
 }
 
 /// `showStateAt ref filter?`: the state of the first goal, or an informational "no grind state".
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.showStateAt",
+    boxed
+)]
 pub fn show_state_at(
     t: &mut GrindTacticM<'_>,
     r: &Syntax,
@@ -1051,6 +1156,10 @@ pub fn show_state_at(
     "Lean.Parser.Tactic.Grind.finish",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFinish",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:88"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalFinish",
+    boxed
 )]
 pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::elab::tactic::grind::basic::ContextApi;
@@ -1107,6 +1216,10 @@ name! {
 
 /// `split? c`: the action splitting on the ready candidate `c`, then introducing and asserting
 /// the new hypotheses (one generation up for several cases or a recursive split).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.split?",
+    boxed
+)]
 pub fn split_q(
     g: &mut GrindM<'_>,
     c: lean_types::lean::meta::tactic::grind::types::SplitInfo,
@@ -1171,6 +1284,10 @@ pub fn split_q(
     "Lean.Parser.Tactic.Grind.cases",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCases",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:301"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCases",
+    boxed
 )]
 pub fn eval_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::{GoalStateApi, SplitStateApi};
@@ -1263,6 +1380,10 @@ pub fn eval_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 
 /// `mkCasesSuggestions candidates numDigits`: a `cases #anchor` suggestion per candidate, with
 /// an ordinal when an earlier candidate shares the displayed anchor prefix.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.mkCasesSuggestions",
+    boxed
+)]
 pub fn mk_cases_suggestions(
     m: &mut lean_types::monad::MetaM<'_>,
     candidates: &lean_obj::LArray<
@@ -1343,6 +1464,10 @@ pub fn mk_cases_suggestions(
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesTrace",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:361"
 )]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesTrace",
+    boxed
+)]
 pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::split::SplitCandidateAnchorsApi;
     if !is_of_kind(&stx, K_CASES_TRACE.get()) {
@@ -1414,6 +1539,10 @@ type EMatchTheorem = lean_types::lean::meta::tactic::grind::extension::EMatchThe
     "Lean.Parser.Tactic.Grind.instantiate",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:154"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate",
+    boxed
 )]
 pub fn eval_instantiate(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
@@ -1561,6 +1690,10 @@ pub fn eval_instantiate_elab_local_e_match_theorem(
 
 /// `evalInstantiate.elabEMatchTheorem declName kind minIndexable`: the declaration's E-matching
 /// theorems (equation theorems for a definition).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.elabEMatchTheorem",
+    boxed
+)]
 pub fn eval_instantiate_elab_e_match_theorem(
     t: &mut GrindTacticM<'_>,
     decl_name: Name,
@@ -1772,6 +1905,10 @@ pub fn eval_instantiate_elab_thm(
 }
 
 /// The export of `evalInstantiate.elabThm`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.elabThm",
+    boxed
+)]
 pub fn entry_eval_instantiate_elab_thm(
     t: &mut GrindTacticM<'_>,
     md: lean_types::Option<lean_types::init::prelude::TSyntax>,
@@ -1783,6 +1920,10 @@ pub fn entry_eval_instantiate_elab_thm(
 }
 
 /// The export of `evalInstantiate.elabLocalEMatchTheorem`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.elabLocalEMatchTheorem",
+    boxed
+)]
 pub fn entry_eval_instantiate_elab_local_e_match_theorem(
     t: &mut GrindTacticM<'_>,
     anchor: &lean_types::init::prelude::TSyntax,
@@ -1796,6 +1937,10 @@ pub fn entry_eval_instantiate_elab_local_e_match_theorem(
     "Lean.Parser.Tactic.Grind.setOption",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetOption",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:545"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.elabSetOption",
+    boxed
 )]
 pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     let (options, decl) = crate::elab::set_option::elab_set_option(
@@ -1833,6 +1978,10 @@ name! {
     "Lean.Parser.Tactic.Grind.nestedTacticCore",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalNestedTactic",
     lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:500"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalNestedTactic",
+    boxed
 )]
 pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::elab::tactic::basic::ContextApi as TContextApi;

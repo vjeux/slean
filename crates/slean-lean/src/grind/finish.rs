@@ -5,7 +5,6 @@
 //! (exported Rust entries) and the actions' exported entries; and `solve`, which runs it.
 
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
-#![cfg_attr(slean_non_default_abi, allow(unused_imports, dead_code))]
 use crate::grind::action::{action_loop, action_run, entry_and_then, entry_or_else};
 use crate::grind::handles::Res;
 use lean_obj::{Nat, Obj, Value};
@@ -34,12 +33,22 @@ lean_obj::import! {
 }
 
 /// `mkFinish`'s `_lam_0`: `splitNext <|> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_0",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lam_0(m: &mut GrindM<'_>, f: Obj, goal: Obj, kna: Obj, kp: Obj) -> Res<ActionResult> {
     let x = split_next(Obj::boxed(1), Obj::boxed(1)).into_obj();
     entry_or_else(m, x, f, Goal::from_obj(goal), kna, kp)
 }
 
 /// `mkFinish`'s `_lam_1`: `instantiate <|> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_1",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lam_1(m: &mut GrindM<'_>, f: Obj, goal: Obj, kna: Obj, kp: Obj) -> Res<ActionResult> {
     entry_or_else(
         m,
@@ -52,6 +61,11 @@ pub fn entry_lam_1(m: &mut GrindM<'_>, f: Obj, goal: Obj, kna: Obj, kp: Obj) -> 
 }
 
 /// `mkFinish`'s `_lam_2`: `a <|> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_2",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lam_2(
     m: &mut GrindM<'_>,
     a: Obj,
@@ -64,6 +78,11 @@ pub fn entry_lam_2(
 }
 
 /// `mkFinish`'s `_lam_3`: `f.loop maxIterations`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_3",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lam_3(
     m: &mut GrindM<'_>,
     max_iterations: &Obj,
@@ -82,11 +101,21 @@ pub fn entry_lam_3(
 }
 
 /// `mkFinish`'s `_lam_4`: `assertAll >> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_4",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lam_4(m: &mut GrindM<'_>, f: Obj, goal: Obj, kna: Obj, kp: Obj) -> Res<ActionResult> {
     entry_and_then(m, assert_all().into_obj(), f, Goal::from_obj(goal), kna, kp)
 }
 
 /// `mkFinish`'s `_lam_5`: `x >> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_5",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_lam_5(
     m: &mut GrindM<'_>,
     x: Obj,
@@ -113,6 +142,7 @@ pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::i
 
 /// `Grind.solve goal`: `none` when the `finish` action closes every subgoal, else the first
 /// subgoal left (or `goal`).
+#[lean_obj::lean_export("Lean.Meta.Grind.solve", boxed)]
 pub fn solve(m: &mut GrindM<'_>, goal: Goal) -> Res<LOption<Goal>> {
     let a = lift_io(m, mk_finish(Nat::small(10000)))?;
     let r = action_run(m, goal.clone(), &a)?;
@@ -142,6 +172,7 @@ fn lift_io<T>(
 }
 
 /// `Action.mkFinish`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkFinish", io, boxed)]
 pub fn entry_mk_finish(
     max_iterations: Nat,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
@@ -154,6 +185,11 @@ lean_obj::import! {
 }
 
 /// `Solvers.mkAction`'s `_lam_0`: `Action.assertAll`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Solvers.mkAction._lam_0",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_mk_action_lam_0(
     m: &mut GrindM<'_>,
     goal: Obj,
@@ -164,6 +200,11 @@ pub fn entry_mk_action_lam_0(
 }
 
 /// `Solvers.mkAction`'s `_lam_1`: `a >> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Solvers.mkAction._lam_1",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
 pub fn entry_mk_action_lam_1(
     m: &mut GrindM<'_>,
     a: Obj,
@@ -176,6 +217,7 @@ pub fn entry_mk_action_lam_1(
 }
 
 /// `Solvers.mkAction` (`Intro.lean`): `(← Solvers.mkActionCore) >> Action.assertAll`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkAction", io, boxed)]
 pub fn solvers_mk_action() -> Result<Obj, lean_types::init::system::io_error::Error> {
     let core = crate::grind::types_solvers::mk_action_core()?;
     Ok(mk_action_lam_1(core, mk_action_lam_0().into_obj()).into_obj())

@@ -168,12 +168,22 @@ fn shared_name(parts: &[&str]) -> Obj {
 }
 
 /// The attributes' default `erase` (tactic_alt's `_lam_0`; the attribute's name captured).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn attr_erase(c: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> R<Obj> {
     crate::meta::startup::attr_cannot_be_erased(c, &attr)
 }
 
 /// `tactic_alt`'s `add` (`_lam_3`; seven hoisted values first).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn tactic_alt_attr_add(
     c: &mut CoreM<'_>,
     _x0: Obj,
@@ -197,6 +207,11 @@ pub fn tactic_alt_attr_add(
 }
 
 /// `tactic_tag`'s `add` (`_lam_1`; four hoisted values first).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_1._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn tactic_tag_attr_add(
     c: &mut CoreM<'_>,
     _x0: Obj,
@@ -218,6 +233,11 @@ pub fn tactic_tag_attr_add(
 
 /// `tactic_name`'s `add` (`_lam_0`; five hoisted values first).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
 pub fn tactic_name_attr_add(
     c: &mut CoreM<'_>,
     _x0: Obj,
@@ -536,6 +556,12 @@ fn tactic_name_add(c: &mut CoreM<'_>, decl: Name, stx: Syntax, kind: AttributeKi
 }
 
 /// The `tactic_alt` attribute's `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_tactic_alt_attr() -> IoResult {
     use lean_types::lean::attributes::AttributeApplicationTime;
     register(
@@ -559,6 +585,12 @@ pub fn init_fn_tactic_alt_attr() -> IoResult {
 }
 
 /// The `tactic_tag` attribute's `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.1176478476._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_tactic_tag_attr() -> IoResult {
     use lean_types::lean::attributes::AttributeApplicationTime;
     register(
@@ -576,6 +608,12 @@ pub fn init_fn_tactic_tag_attr() -> IoResult {
 }
 
 /// The `tactic_name` attribute's `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
 pub fn init_fn_tactic_name_attr() -> IoResult {
     use lean_types::lean::attributes::AttributeApplicationTime;
     register(
@@ -644,6 +682,11 @@ fn tactic_docs_on_tactics(c: &mut CoreM<'_>, cat_name: &Name, decl_name: &Name) 
 
 /// `builtin_initialize registerParserAttributeHook tacticDocsOnTactics`: its `initFn`
 /// (`ParserAttributeHook` is represented by its only field, `postAdd`).
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._@.Lean.Parser.Tactic.Doc.2735967850._hygCtx._hyg.2",
+    io,
+    boxed
+)]
 pub fn init_fn_tactic_docs_on_tactics() -> Result<(), lean_types::init::system::io_error::Error> {
     let post_add = Closure::from_monadic_fn::<CoreFamily>(3, |c, mut args| {
         let _built_in = args.pop();

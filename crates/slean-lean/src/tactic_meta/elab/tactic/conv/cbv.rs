@@ -53,6 +53,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Conv.evalCbv",
         lean_src = "Lean/Elab/Tactic/Conv/Cbv.lean:19"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalCbv", boxed, types(ret = "()"))]
     pub fn eval_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::tactic_meta::init_ports();
         super::eval_cbv(t, &stx).map(|()| lean_obj::Obj::boxed(0))

@@ -87,6 +87,7 @@ pub mod exports {
         range = "13:0-20:31",
         selection = "13:4-13:12"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSymm", boxed)]
     pub fn eval_symm(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_symm(t, &stx)
@@ -99,6 +100,7 @@ pub mod exports {
         range = "23:0-27:31",
         selection = "23:4-23:20"
     )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSymmSaturate", boxed)]
     pub fn eval_symm_saturate(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_symm_saturate(t, &stx)

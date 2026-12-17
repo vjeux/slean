@@ -411,6 +411,7 @@ pub mod exports {
         Prod::new(LArray::from_vec(r.0), r.1)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.introNCore", boxed)]
     pub fn intro_n_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -430,6 +431,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.introN", boxed)]
     pub fn intro_n(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -448,6 +450,7 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.introNP", boxed)]
     pub fn intro_np(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -457,6 +460,7 @@ pub mod exports {
         Ok(pair(super::intro_np(m, &mvar_id, n)?))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.intro", boxed)]
     pub fn intro(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -466,6 +470,7 @@ pub mod exports {
         Ok(Prod::new(f, g))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.intro1Core", boxed)]
     pub fn intro1_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -475,28 +480,34 @@ pub mod exports {
         Ok(Prod::new(f, g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.intro1", boxed)]
     pub fn intro1(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
         let (f, g) = super::intro1(m, &mvar_id)?;
         Ok(Prod::new(f, g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.intro1P", boxed)]
     pub fn intro1p(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<FVarId, MVarId>> {
         let (f, g) = super::intro1p(m, &mvar_id)?;
         Ok(Prod::new(f, g))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.intro1_", boxed)]
     pub fn intro1_underscore(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::intro1_underscore(m, &mvar_id)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.getIntrosSize", boxed)]
     pub fn get_intros_size(e: &Expr) -> Nat {
         Nat::small(super::get_intros_size(e))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.intros", boxed)]
     pub fn intros(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
         Ok(pair(super::intros(m, &mvar_id)?))
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkFreshBinderNameForTacticCore", boxed, red_arg(x0 borrowed, x1, x2, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn mk_fresh_binder_name_for_tactic_core(
         m: &mut MetaM<'_>,
         lctx: &LocalContext,
@@ -506,6 +517,7 @@ pub mod exports {
         super::mk_fresh_binder_name_for_tactic_core(m, lctx, binder_name, hygienic)
     }
 
+    #[lean_obj::lean_export("Lean.Meta.mkFreshBinderNameForTactic", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
     pub fn mk_fresh_binder_name_for_tactic(
         m: &mut MetaM<'_>,
         binder_name: Name,

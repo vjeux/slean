@@ -1,5 +1,5 @@
 //! Ports of Lake's `Lake.Config.*` (`src/lake/Lake/Config`), one Rust module per Lean module, on
-//! the safe API (their entries are export!, `gen/exports.rs`). `Lake.Config.Defaults`, whose
+//! the safe API (their entries are their `#[lean_export]` attributes). `Lake.Config.Defaults`, whose
 //! definitions are path constants Lean's initializer computes, is Lean's compiled code.
 
 pub mod artifact;
@@ -14,6 +14,7 @@ pub mod dynlib;
 /// (`#[derive(LakeConfig)]`).
 pub mod encoding;
 pub mod env;
+pub mod extern_lib_config;
 pub mod facet_config;
 pub mod glob;
 pub mod input_file_config;

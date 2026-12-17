@@ -44,6 +44,8 @@ pub mod mutex;
 pub mod nat;
 pub mod object;
 pub(crate) mod os;
+#[cfg(windows)]
+pub use os::process_symbol_table;
 pub use os::{lookup_process_symbol, process_exited};
 pub mod process;
 pub(crate) mod rc_census;

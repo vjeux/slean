@@ -129,7 +129,7 @@ pub struct EMatchDiagInfo {
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.EMatchDiagNode")]
-#[derive(LeanInhabited)]
+#[derive(LeanInhabited, LeanBEq, LeanHashable)]
 #[lean(default = <EMatchDiagNode as EMatchDiagNodeApi>::mk(<crate::lean::meta::tactic::grind::theorems::Origin as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
 pub struct EMatchDiagNode {
     origin: crate::lean::meta::tactic::grind::theorems::Origin,
@@ -493,13 +493,16 @@ impl lean_obj::HashEq for kinds::CongrTheoremCacheKey {
     }
 }
 
-/// `Hash`/`Eq` of [`EMatchDiagNode`] from Lean's instances (spec 026 FR8).
+/// `Hash`/`Eq` of [`EMatchDiagNode`]: its derived instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::EMatchDiagNode {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash(o)
+        crate::derive::Hashable::hash(<EMatchDiagNode as lean_obj::Value>::cast_ref(o))
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq(a, b)
+        crate::derive::BEq::beq(
+            <EMatchDiagNode as lean_obj::Value>::cast_ref(a),
+            <EMatchDiagNode as lean_obj::Value>::cast_ref(b),
+        )
     }
 }
 
