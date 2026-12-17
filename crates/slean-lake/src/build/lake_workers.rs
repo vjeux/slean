@@ -23,15 +23,40 @@ pub struct Ran {
 
 struct Worker {
     child: Child,
-    stdin: ChildStdin,
+    /// Its input: closed, the worker ends at the end of it ([`Worker::finish`]).
+    stdin: Option<ChildStdin>,
     stdout: BufReader<ChildStdout>,
 }
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        // Its input closed (dropped with it) ends it; a worker dropped for an error may be stuck.
+        // A worker dropped for an error may be stuck: ended at once (one already waited for
+        // returns its status again).
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+impl Worker {
+    /// Ends a worker between requests: its input closed, it ends at the end of it, and it is
+    /// waited for (its resources count in the build's own).
+    fn finish(mut self) {
+        drop(self.stdin.take());
+        let _ = self.child.wait();
+    }
+}
+
+/// spec 031 FR66: ends every idle worker and waits for it, and starts no more: the build's end
+/// (`lake`'s main returning, or `IO.Process.exit`), so that no worker outlives the build and the
+/// build's resource usage includes its workers'.
+pub fn shutdown() {
+    let idle = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        pool.unavailable = true;
+        std::mem::take(&mut pool.idle)
+    };
+    for w in idle {
+        w.finish();
     }
 }
 
@@ -68,13 +93,15 @@ pub fn count() -> usize {
     threads.min(by_memory).max(1)
 }
 
-/// The anonymous memory (MiB) past which a worker retires after an answer: half the machine's
-/// memory shared among the workers, at most 8 GiB each (`SLEAN_TUNE=lake-worker-rss-mib`
-/// overrides it).
+/// The anonymous memory (MiB) past which a worker retires after an answer: 2 GiB, or half the
+/// machine's memory shared among the workers when that is less (at least 1 GiB);
+/// `SLEAN_TUNE=lake-worker-rss-mib` overrides it. A larger budget keeps more imports and more
+/// memory, and builds no faster (cedar-lean and TauCeti, budgets of 2, 4 and 8 GiB: the same wall
+/// time or worse, 25–60% more memory).
 pub fn rss_budget_mib(workers: usize) -> u64 {
     slean_config::tune::<u64>("lake-worker-rss-mib").unwrap_or_else(|| {
         let share = mem_total_mib().map_or(u64::MAX, |m| m / 2 / workers.max(1) as u64);
-        share.clamp(1024, 8192)
+        share.clamp(1024, 2048)
     })
 }
 
@@ -107,7 +134,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     match exchange(&mut worker, &req, id) {
         Exchange::Ran(ran, retire) => {
             if retire {
-                drop(worker);
+                worker.finish();
                 lost();
             } else {
                 checkin(worker);
@@ -186,7 +213,7 @@ fn start(lean: &str, env: &[(String, String)], rss_budget_mib: u64) -> Option<Wo
         .stderr(Stdio::inherit())
         .spawn()
         .ok()?;
-    let stdin = child.stdin.take()?;
+    let stdin = Some(child.stdin.take()?);
     let mut stdout = BufReader::new(child.stdout.take()?);
     let mut ready = String::new();
     let w = Worker {
@@ -216,8 +243,11 @@ enum Exchange {
 }
 
 fn exchange(w: &mut Worker, req: &str, id: u64) -> Exchange {
-    if writeln!(w.stdin, "{req}")
-        .and_then(|()| w.stdin.flush())
+    let Some(stdin) = w.stdin.as_mut() else {
+        return Exchange::Broken;
+    };
+    if writeln!(stdin, "{req}")
+        .and_then(|()| stdin.flush())
         .is_err()
     {
         return Exchange::Broken;

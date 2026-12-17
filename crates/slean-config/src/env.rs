@@ -349,7 +349,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "lake-worker-rss-mib",
-        "The anonymous memory (MiB) past which a `lake build` worker retires after its answer (spec 031 FR66; default: half the machine's memory shared among the workers, at most 8192 each).",
+        "The anonymous memory (MiB) past which a `lake build` worker retires after its answer (spec 031 FR66; default 2048, or half the machine's memory shared among the workers when less).",
     ),
     e(
         "precompile",
