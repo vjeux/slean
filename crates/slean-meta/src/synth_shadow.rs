@@ -744,6 +744,9 @@ pub(crate) fn shadow(
                 let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
                 if !names_agree && std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
                     let base = ngen_before.idx().to_u64().unwrap_or(0);
+                    if step_log_on() {
+                        eprintln!("synth-lean-steps:\n    {}", step_log_take().join("\n    "));
+                    }
                     eprintln!(
                         "synth-names: lean +{} native +{} for {}\n    {}",
                         ngen_after.to_u64().unwrap_or(0).wrapping_sub(base),
@@ -1210,4 +1213,50 @@ fn count_fresh(chk: &mut slean_kernel::Checker<'_, MetaCtx>, fun_info: bool) {
             s.fresh_infer += 1;
         }
     }
+}
+
+thread_local! {
+    /// Lean's search steps with its name generator's index (PELAB_SYNTH_DEBUG_STEPS), one frame per
+    /// search (nested ones included), printed beside the engine's trace when the names differ.
+    static STEP_LOG: std::cell::RefCell<Vec<Vec<String>>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The frame of the search that just ended.
+    static STEP_LAST: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Whether Lean's search steps are logged.
+pub(crate) fn step_log_on() -> bool {
+    enabled() && std::env::var_os("PELAB_SYNTH_DEBUG_STEPS").is_some()
+}
+
+/// A step of Lean's search ([`STEP_LOG`]).
+pub(crate) fn step_log(s: String) {
+    STEP_LOG.with(|l| {
+        if let Some(f) = l.borrow_mut().last_mut() {
+            f.push(s);
+        }
+    });
+}
+
+/// A search starts: a frame of its own.
+pub(crate) fn step_log_push() {
+    STEP_LOG.with(|l| l.borrow_mut().push(Vec::new()));
+}
+
+/// A search ended: its frame kept for the shadow.
+pub(crate) fn step_log_pop() {
+    let f = STEP_LOG.with(|l| {
+        let mut l = l.borrow_mut();
+        let f = l.pop().unwrap_or_default();
+        // A nested search's steps also go to the enclosing one's, indented.
+        if let Some(p) = l.last_mut() {
+            p.push("  [nested search]".to_string());
+            p.extend(f.iter().map(|s| format!("    {s}")));
+        }
+        f
+    });
+    STEP_LAST.with(|l| *l.borrow_mut() = f);
+}
+
+fn step_log_take() -> Vec<String> {
+    STEP_LAST.with(|l| std::mem::take(&mut *l.borrow_mut()))
 }

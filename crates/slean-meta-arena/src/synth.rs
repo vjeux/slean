@@ -1274,9 +1274,22 @@ impl Synth {
             return Ok(());
         }
         self.generator_stack[top].curr_instance_idx = idx;
-        crate::trace(|| format!("apply {} to goal {}", chk.pp(inst.val), chk.pp(key)));
+        crate::trace(|| {
+            format!(
+                "apply {} to goal {} (ngen {})",
+                chk.pp(inst.val),
+                chk.pp(key),
+                chk.ctx.mctx().ngen.idx
+            )
+        });
         let resolved = with_mctx(chk, &mctx, |chk| try_resolve(chk, mvar, &inst))?;
-        crate::trace(|| format!("  tryResolve {}", resolved.is_some()));
+        crate::trace(|| {
+            format!(
+                "  tryResolve {} (ngen {})",
+                resolved.is_some(),
+                chk.ctx.mctx().ngen.idx
+            )
+        });
         if let Some((mctx, subgoals)) = resolved {
             self.consume(
                 chk,
