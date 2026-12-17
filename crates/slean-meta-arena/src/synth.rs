@@ -48,7 +48,7 @@ pub struct InstanceEntry {
     /// `priority`
     pub priority: u32,
     /// `synthOrder`
-    pub synth_order: Vec<u32>,
+    pub synth_order: std::rc::Rc<[u32]>,
 }
 
 /// A candidate instance's value.
@@ -68,7 +68,7 @@ pub struct Instance {
     /// when it is tried: upstream Lean's lazy `getInstances`, lean4#16132), or a local one.
     pub val: InstVal,
     /// `synthOrder`
-    pub synth_order: Vec<u32>,
+    pub synth_order: std::rc::Rc<[u32]>,
 }
 
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
@@ -87,6 +87,13 @@ pub trait SynthHost: ArenaCtx {
     /// Whether `getInstances` leaves the instance `name` out: erased (`getErasedInstances`), or
     /// not visible to an environment that is exporting.
     fn instance_hidden(chk: &mut Checker<'_, Self>, name: NameId) -> bool;
+
+    /// `getInstances`' global candidates (sorted, the hidden ones left out) by metavariable-free
+    /// type, kept while the index, the erased instances and the environment stay the same (`None`:
+    /// not kept, as while exporting).
+    fn instances_memo<'c>(
+        chk: &'c mut Checker<'_, Self>,
+    ) -> Option<&'c mut FxHashMap<ExprId, std::rc::Rc<[Instance]>>>;
 
     /// The question's local instances, in order: each class name and free variable.
     fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>;
@@ -701,26 +708,43 @@ fn instances_of<C: SynthHost>(
     locals: Vec<(NameId, ExprId)>,
 ) -> R<Vec<Instance>> {
     {
-        let mut entries = C::global_instances(chk, ty)?;
+        let closed = !chk.st.expr(ty).has_mvar();
+        let kept = if closed {
+            C::instances_memo(chk).and_then(|m| m.get(&ty).cloned())
+        } else {
+            None
+        };
         let t_loop = std::time::Instant::now();
-        // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
-        for i in 1..entries.len() {
-            let mut j = i;
-            while j > 0 && entries[j].priority < entries[j - 1].priority {
-                entries.swap(j, j - 1);
-                j -= 1;
+        let globals = match kept {
+            Some(g) => g,
+            None => {
+                let mut entries = C::global_instances(chk, ty)?;
+                // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
+                for i in 1..entries.len() {
+                    let mut j = i;
+                    while j > 0 && entries[j].priority < entries[j - 1].priority {
+                        entries.swap(j, j - 1);
+                        j -= 1;
+                    }
+                }
+                let mut g = Vec::with_capacity(entries.len());
+                for e in entries {
+                    if C::instance_hidden(chk, e.name) {
+                        continue;
+                    }
+                    g.push(Instance {
+                        val: InstVal::Global(e.name, e.num_levels),
+                        synth_order: e.synth_order,
+                    });
+                }
+                let g: std::rc::Rc<[Instance]> = g.into();
+                if closed && let Some(m) = C::instances_memo(chk) {
+                    m.insert(ty, g.clone());
+                }
+                g
             }
-        }
-        let mut out = Vec::new();
-        for e in entries {
-            if C::instance_hidden(chk, e.name) {
-                continue;
-            }
-            out.push(Instance {
-                val: InstVal::Global(e.name, e.num_levels),
-                synth_order: e.synth_order,
-            });
-        }
+        };
+        let mut out = globals.to_vec();
         PHASE_NS[6].fetch_add(
             t_loop.elapsed().as_nanos() as u64,
             std::sync::atomic::Ordering::Relaxed,
@@ -740,7 +764,8 @@ fn instances_of<C: SynthHost>(
                             .is_some_and(|d| d.bi == BinderInfo::InstImplicit)
                     })
                     .map(|(i, _)| i as u32)
-                    .collect())
+                    .collect::<Vec<u32>>()
+                    .into())
             })?;
             out.push(Instance {
                 val: InstVal::Local(fvar),

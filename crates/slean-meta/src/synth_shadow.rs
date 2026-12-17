@@ -75,6 +75,9 @@ pub(crate) struct SynthMemo {
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
+    /// `getInstances`' global candidates by metavariable-free type ([`SynthHost::instances_memo`]).
+    instances:
+        slean_meta_arena::FxHashMap<ExprId, std::rc::Rc<[slean_meta_arena::synth::Instance]>>,
     /// The nested resolutions' answers ([`SynthHost::nested_cache`]) in the environment `nested_env`
     /// (by address): kept across questions, as Meta's resolution cache keeps them.
     nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
@@ -159,7 +162,8 @@ fn decode_entry(
             .synth_order()
             .iter()
             .map(|n| n.to_u64().unwrap_or(u64::MAX) as u32)
-            .collect(),
+            .collect::<Vec<u32>>()
+            .into(),
     }
 }
 
@@ -173,6 +177,7 @@ impl InstTree {
             memo.nodes.clear();
             memo.roots.clear();
             memo.unify.clear();
+            memo.instances.clear();
             memo.root_all = None;
             memo.tree = Some(root);
         }
@@ -392,6 +397,21 @@ impl SynthHost for MetaCtx {
 
     fn max_result_size(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
         state(chk).max_size
+    }
+
+    fn instances_memo<'c>(
+        chk: &'c mut slean_kernel::Checker<'_, Self>,
+    ) -> Option<
+        &'c mut slean_meta_arena::FxHashMap<
+            ExprId,
+            std::rc::Rc<[slean_meta_arena::synth::Instance]>,
+        >,
+    > {
+        let s = state(chk);
+        if s.exporting {
+            return None;
+        }
+        s.tree.as_mut().map(|t| &mut t.memo.instances)
     }
 
     fn nested_cache<'c>(
@@ -746,11 +766,13 @@ pub(crate) fn shadow(
                 let erased = state(chk).erased.clone();
                 if memo.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
                     memo.hidden.clear();
+                    memo.instances.clear();
                     memo.erased = Some(erased);
                 }
                 let env_addr = chk.ctx.env.as_obj().addr();
                 if memo.nested_env != env_addr {
                     memo.nested.clear();
+                    memo.instances.clear();
                     memo.nested_env = env_addr;
                 }
                 let tree = InstTree::new(&globals, memo);
