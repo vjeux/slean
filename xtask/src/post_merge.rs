@@ -668,48 +668,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
 }
 
-/// spec 004 FR6 (layer 2): `version`'s lean-tests: its toolchain built from its stock Lean
-/// (`cargo xtask slean --lean-version V`, target/slean-toolchain-<minor>), then
-/// `oracle lean-tests --lean-version V --strict` against that version's reference. The failing
-/// tests, or why the run could not tell.
-fn version_lean_tests(root: &Path, version: &str) -> Result<Vec<String>, String> {
-    let run = |args: &[&str]| -> Result<bool, String> {
-        let args = with_jobs(args, JOBS.get().copied());
-        Command::new("cargo")
-            .arg("xtask")
-            .args(&args)
-            .current_dir(root)
-            .env_remove("LEAN_SYSROOT")
-            .status()
-            .map(|s| s.success())
-            .map_err(|e| format!("cargo xtask {}: {e}", args.join(" ")))
-    };
-    if !run(&["slean", "--lean-version", version])? {
-        return Err(format!(
-            "its toolchain does not build (`cargo xtask slean --lean-version {version}`)"
-        ));
-    }
-    let report = state_path().with_file_name(format!("post-merge-lean-tests-{version}.json"));
-    let report_s = report.to_string_lossy().to_string();
-    let _ = std::fs::remove_file(&report);
-    run(&[
-        "oracle",
-        "lean-tests",
-        "--lean-version",
-        version,
-        "--strict",
-        "--no-latest",
-        "--json",
-        &report_s,
-    ])?;
-    if !report.is_file() {
-        return Err("its run wrote no report".into());
-    }
-    Ok(failing_items(&report))
-}
-
 /// The layer-2 report line: a version's lean-tests, its failures and the new ones (none on its
 /// first run, which records the baseline).
+#[cfg(test)]
 pub fn version_tests_line(
     head: &str,
     version: &str,
