@@ -172,6 +172,15 @@ pub fn lean_lsp_inst_to_json_call_hierarchy_prepare_params() -> lean_types::lean
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_call_hierarchy_prepare_params_closure()))
 }
 lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonColor.fromJson`.
+    pap fn lean_lsp_inst_from_json_color_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonColor_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonColor`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_color() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::language_features::Color> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::language_features::Color> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::language_features::Color>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_color_closure()))
+}
+lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonColor.toJson`.
     pap fn lean_lsp_inst_to_json_color_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonColor_toJson___boxed" / 1;
 }
@@ -179,6 +188,15 @@ lean_obj::import! {
 pub fn lean_lsp_inst_to_json_color() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::language_features::Color> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::language_features::Color> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::data::lsp::language_features::Color>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_to_json_color_closure()))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonColorInformation.fromJson`.
+    pap fn lean_lsp_inst_from_json_color_information_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonColorInformation_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonColorInformation`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_color_information() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::language_features::ColorInformation> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::language_features::ColorInformation> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::language_features::ColorInformation>>::mk(
+        lean_obj::Value::into_obj(lean_lsp_inst_from_json_color_information_closure()))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonColorInformation.toJson`.
@@ -1636,155 +1654,6 @@ pub fn lean_lsp_inst_decidable_eq_completion_item_tag<A1: lean_obj::Value, A2: l
         _x_2: A2) -> bool {
     let x_3: u8 = 1u8;
     (x_3) != 0
-}
-/// `Lean.Lsp.instFromJsonColor`, from its IR.
-pub fn lean_lsp_inst_from_json_color() -> lean_obj::Obj {
-    K_L_LEAN_LSP_INSTFROMJSONCOLOR.get().clone()
-}
-/// `Lean.Lsp.instFromJsonColor.fromJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_inst_from_json_color_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__0.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_2.clone(),);
-        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone()); i1_4 };
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-        let jp_1 = |mut x_5: lean_obj::Obj,
-        x_6: u8| { let x_7: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__8.get().clone();
-        let x_8: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_4)).as_str()].concat())); let jp_2 = |x_9: lean_obj::Obj| {  x_9 };
-        match x_6 as usize { 0 => { x_5.make_mut().expect("a constructor").set(0, x_8.clone()); jp_2(
-        x_5.clone()) } 1 => { let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
-        x_10.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_11: u8 = u8::from(
-        !x_3.is_exclusive()); match x_11 as usize { 0 => {  jp_1(x_3.clone(), x_11) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_11) } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone(); let x_13: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__9.get().clone();
-        let x_14: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_13.clone(),);
-        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone()); i1_4 }; match x_14.unbox().unwrap_or_else(
-        || usize::from(x_14.tag().expect("an object"))) { 0 => { let x_15: lean_obj::Obj = x_14.ctor().expect(
-        "a constructor").field(0).clone(); let jp_3 = |mut x_16: lean_obj::Obj,
-        x_17: u8| { let x_18: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__13.get().clone();
-        let x_19: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_15)).as_str()].concat())); let jp_4 = |x_20: lean_obj::Obj| {  x_20 };
-        match x_17 as usize { 0 => { x_16.make_mut().expect("a constructor").set(0, x_19.clone()); jp_4(
-        x_16.clone()) } 1 => { let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish(); jp_4(
-        x_21.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_22: u8 = u8::from(
-        !x_14.is_exclusive()); match x_22 as usize { 0 => {  jp_3(x_14.clone(), x_22) } 1 => {  jp_3(lean_obj::Obj::boxed(
-        0), x_22) } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(
-        0).clone(); let x_24: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__14.get().clone();
-        let x_25: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_24.clone(),);
-        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone()); i1_4 }; match x_25.unbox().unwrap_or_else(
-        || usize::from(x_25.tag().expect("an object"))) { 0 => { let x_26: lean_obj::Obj = x_25.ctor().expect(
-        "a constructor").field(0).clone(); let jp_5 = |mut x_27: lean_obj::Obj,
-        x_28: u8| { let x_29: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__18.get().clone();
-        let x_30: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_29)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_26)).as_str()].concat())); let jp_6 = |x_31: lean_obj::Obj| {  x_31 };
-        match x_28 as usize { 0 => { x_27.make_mut().expect("a constructor").set(0, x_30.clone()); jp_6(
-        x_27.clone()) } 1 => { let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_30.clone()], 0).finish(); jp_6(
-        x_32.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_33: u8 = u8::from(
-        !x_25.is_exclusive()); match x_33 as usize { 0 => {  jp_5(x_25.clone(), x_33) } 1 => {  jp_5(lean_obj::Obj::boxed(
-        0), x_33) } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let x_34: lean_obj::Obj = x_25.ctor().expect("a constructor").field(
-        0).clone(); let x_35: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__19.get().clone();
-        let x_36: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_35.clone(),);
-        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_float_fromjson_x3f(i1_3.clone()); i1_4 }; match x_36.unbox().unwrap_or_else(
-        || usize::from(x_36.tag().expect("an object"))) { 0 => { let x_37: lean_obj::Obj = x_36.ctor().expect(
-        "a constructor").field(0).clone(); let jp_7 = |mut x_38: lean_obj::Obj,
-        x_39: u8| { let x_40: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLOR_FROMJSON___CLOSED__23.get().clone();
-        let x_41: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_40)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_37)).as_str()].concat())); let jp_8 = |x_42: lean_obj::Obj| {  x_42 };
-        match x_39 as usize { 0 => { x_38.make_mut().expect("a constructor").set(0, x_41.clone()); jp_8(
-        x_38.clone()) } 1 => { let x_43: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_41.clone()], 0).finish(); jp_8(
-        x_43.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_44: u8 = u8::from(
-        !x_36.is_exclusive()); match x_44 as usize { 0 => {  jp_7(x_36.clone(), x_44) } 1 => {  jp_7(lean_obj::Obj::boxed(
-        0), x_44) } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let x_45: lean_obj::Obj = x_36.ctor().expect("a constructor").field(
-        0).clone(); let jp_9 = |mut x_46: lean_obj::Obj,
-        x_47: u8| { let mut x_48: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [], 32).finish();
-        let x_49: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_12.clone())); x_48.make_mut().expect(
-        "a new constructor").set_f64(0, x_49); let x_50: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_23.clone())); x_48.make_mut().expect(
-        "a new constructor").set_f64(8, x_50); let x_51: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_34.clone())); x_48.make_mut().expect(
-        "a new constructor").set_f64(16, x_51);
-        let x_52: f64 = <lean_types::Boxed<f64> as lean_types::BoxedApi<f64>>::get(
-        <lean_types::Boxed<f64> as lean_obj::Value>::cast_ref(&x_45.clone())); x_48.make_mut().expect(
-        "a new constructor").set_f64(24, x_52); let jp_10 = |x_53: lean_obj::Obj| {  x_53 };
-        match x_47 as usize { 0 => { x_46.make_mut().expect("a constructor").set(0, x_48.clone()); jp_10(
-        x_46.clone()) } 1 => { let x_54: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_48.clone()], 0).finish(); jp_10(
-        x_54.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_55: u8 = u8::from(
-        !x_36.is_exclusive()); match x_55 as usize { 0 => {  jp_9(x_36.clone(), x_55) } 1 => {  jp_9(lean_obj::Obj::boxed(
-        0), x_55) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
-}
-/// `Lean.Lsp.instFromJsonColorInformation`, from its IR.
-pub fn lean_lsp_inst_from_json_color_information() -> lean_obj::Obj {
-    K_L_LEAN_LSP_INSTFROMJSONCOLORINFORMATION.get().clone()
-}
-/// `Lean.Lsp.instFromJsonColorInformation.fromJson`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_lsp_inst_from_json_color_information_from_json<A1: lean_obj::Value>(x_1: A1) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = K_L_LEAN_LSP_INSTTOJSONHOVER_TOJSON___CLOSED__1.get().clone();
-    let x_3: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_2.clone(),);
-        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_lsp_instfromjsonrange_fromjson(i1_3.clone()); i1_4 };
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(0).clone();
-        let jp_1 = |mut x_5: lean_obj::Obj,
-        x_6: u8| { let x_7: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLORINFORMATION_FROMJSON___CLOSED__5.get().clone();
-        let x_8: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_4)).as_str()].concat())); let jp_2 = |x_9: lean_obj::Obj| {  x_9 };
-        match x_6 as usize { 0 => { x_5.make_mut().expect("a constructor").set(0, x_8.clone()); jp_2(
-        x_5.clone()) } 1 => { let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_8.clone()], 0).finish(); jp_2(
-        x_10.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_11: u8 = u8::from(
-        !x_3.is_exclusive()); match x_11 as usize { 0 => {  jp_1(x_3.clone(), x_11) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_11) } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let x_12: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone();
-        let x_13: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLORINFORMATION_FROMJSON___CLOSED__6.get().clone();
-        let x_14: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_1.clone(), x_13.clone(),);
-        let i1_3: lean_obj::Obj = call_l_lean_json_getobjvald(i1_1.clone(), &i1_2);
-        let i1_4: lean_obj::Obj = call_l_lean_lsp_instfromjsoncolor_fromjson(i1_3.clone()); i1_4 };
-        match x_14.unbox().unwrap_or_else(|| usize::from(x_14.tag().expect(
-        "an object"))) { 0 => { let x_15: lean_obj::Obj = x_14.ctor().expect("a constructor").field(0).clone();
-        let jp_3 = |mut x_16: lean_obj::Obj,
-        x_17: u8| { let x_18: lean_obj::Obj = K_L_LEAN_LSP_INSTFROMJSONCOLORINFORMATION_FROMJSON___CLOSED__10.get().clone();
-        let x_19: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
-        &[<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18)).as_str(),
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_15)).as_str()].concat())); let jp_4 = |x_20: lean_obj::Obj| {  x_20 };
-        match x_17 as usize { 0 => { x_16.make_mut().expect("a constructor").set(0, x_19.clone()); jp_4(
-        x_16.clone()) } 1 => { let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish(); jp_4(
-        x_21.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_22: u8 = u8::from(
-        !x_14.is_exclusive()); match x_22 as usize { 0 => {  jp_3(x_14.clone(), x_22) } 1 => {  jp_3(lean_obj::Obj::boxed(
-        0), x_22) } _ => unreachable!(
-        "a constructor the case lists") } } 1 => { let x_23: lean_obj::Obj = x_14.ctor().expect("a constructor").field(
-        0).clone(); let jp_5 = |mut x_24: lean_obj::Obj, x_25: u8| { let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(0,
-        [x_12.clone(), x_23.clone()], 0).finish(); let jp_6 = |x_27: lean_obj::Obj| {  x_27 };
-        match x_25 as usize { 0 => { x_24.make_mut().expect("a constructor").set(0, x_26.clone()); jp_6(
-        x_24.clone()) } 1 => { let x_28: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_26.clone()], 0).finish(); jp_6(
-        x_28.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_29: u8 = u8::from(
-        !x_14.is_exclusive()); match x_29 as usize { 0 => {  jp_5(x_14.clone(), x_29) } 1 => {  jp_5(lean_obj::Obj::boxed(
-        0), x_29) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.instFromJsonDocumentSymbolAux`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_lsp_inst_from_json_document_symbol_aux<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {

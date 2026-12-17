@@ -1425,10 +1425,20 @@ impl TypeDb {
         {
             return true;
         }
+        // `Float` is a one-field structure too, its instances lean-types' `f64` ones; so are
+        // `Lean.Firefox.Milliseconds`'s and `Microseconds`'s JSON instances (Lean/Util/
+        // Profiler.lean: `toJson x.ms`, `Milliseconds.mk <$> fromJson? j`), their field's.
+        let float = matches!(ty, RustTy::Scalar(crate::types::Scalar::F64))
+            && (head.as_deref() == Some("Float")
+                || (matches!(
+                    head.as_deref(),
+                    Some("Lean.Firefox.Milliseconds" | "Lean.Firefox.Microseconds")
+                ) && matches!(class, "ToJson" | "FromJson")));
         if matches!(
             ty,
             RustTy::Bool | RustTy::Scalar(_) | RustTy::Char | RustTy::Enum { .. }
         ) && head.as_ref().is_none_or(|h| self.trivial.contains_key(h))
+            && !float
         {
             return false;
         }
@@ -1517,8 +1527,10 @@ impl TypeDb {
                             && (path == "lean::data::json::basic::Json"
                                 || path == "lean::data::json::basic::JsonNumber")))
             }
-            // `Float`'s `ToJson` (derive_hand.rs).
-            RustTy::Scalar(crate::types::Scalar::F64) => class == "ToJson",
+            // `Float`'s `ToJson` and `FromJson` (derive_hand.rs).
+            RustTy::Scalar(crate::types::Scalar::F64) => {
+                matches!(class, "ToJson" | "FromJson")
+            }
             RustTy::Array(t) | RustTy::List(t) | RustTy::Option(t) => {
                 self.derive_ty_ok(class, t, last, ok)
             }

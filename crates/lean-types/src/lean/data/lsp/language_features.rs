@@ -58,7 +58,7 @@ pub struct CallHierarchyPrepareParams {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.Color")]
-#[derive(LeanToJson)]
+#[derive(LeanToJson, LeanFromJson)]
 #[lean(borrowed(ToJson))]
 pub struct Color {
     red: f64,
@@ -68,7 +68,7 @@ pub struct Color {
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.ColorInformation")]
-#[derive(LeanToJson)]
+#[derive(LeanToJson, LeanFromJson)]
 pub struct ColorInformation {
     range: crate::lean::data::lsp::basic_aux::Range,
     color: Color,
