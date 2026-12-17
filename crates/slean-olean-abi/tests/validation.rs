@@ -309,6 +309,24 @@ fn lakes_check_of_a_modules_parts() {
     );
 }
 
+/// spec 003 FR17: freeing a region (`CompactedRegion.free`, which a linter also calls directly,
+/// not only `Environment.freeRegions`) advances the generation of unmapped regions before its
+/// bytes go, so that values kept past the call that made them (lean-containers' `Kept`) are
+/// forgotten, never released into freed memory.
+#[test]
+fn freeing_a_region_advances_the_generation_of_unmapped_regions() {
+    let _serial = serial();
+    init();
+    let main = lib_lean().join("Init/Prelude.olean");
+    // SAFETY: a region read and freed through the externs, nothing kept from it.
+    unsafe {
+        let region = region_of(read(&main, &[]).expect("Prelude reads"));
+        let before = lean_containers::regions::generation();
+        free(region);
+        assert!(lean_containers::regions::generation() > before);
+    }
+}
+
 /// spec 017 FR28, spec 011 FR27: the region files validated ahead of an import (`parts_validate`, on
 /// the prevalidation workers) are recorded with the digests of their bytes, as the import's own walk
 /// records a file: an import key finds each digest recorded instead of reading the file again.

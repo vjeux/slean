@@ -477,6 +477,11 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
         // spec 011 FR32: a region other reads still hold stays
         if crate::reader::shared_release(buffer) {
             slean_olean::archive::forget_region(buffer as usize);
+            // spec 003 FR17: recorded before the bytes go, so that values kept past the call that
+            // made them (lean-containers' `Kept`) are forgotten rather than released into them,
+            // whoever frees the region (`Environment.freeRegions`, or a direct
+            // `CompactedRegion.free`).
+            lean_containers::regions::note_freed();
             release(buffer, size, is_mmap);
         }
         lean_io_result_mk_ok(lean_box(0))

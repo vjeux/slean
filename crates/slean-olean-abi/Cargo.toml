@@ -17,6 +17,8 @@ slean-config = { path = "../slean-config" }
 lean-obj = { path = "../lean-obj" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+# The generation of unmapped regions, advanced as a region is freed (spec 003 FR17).
+lean-containers = { path = "../lean-containers" }
 slean-version = { path = "../slean-version" }
 libc = { workspace = true }
 rustc-hash = { workspace = true }
@@ -41,5 +43,3 @@ lean-types = { path = "../lean-types" }
 slean-term = { path = "../slean-term" }
 # The Expr data test checks slean-lean's computed-field overrides (tests/expr_data.rs).
 slean-lean = { path = "../slean-lean" }
-# The v4.37 constant-trie test reads modules and walks them with lean-containers.
-lean-containers = { path = "../lean-containers" }
