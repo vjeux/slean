@@ -299,8 +299,6 @@ struct MetaCtx {
     cache_sets: FxHashMap<u32, (slean_kernel::Caches, FxHashMap<NameId, bool>)>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
-    /// Lean's Meta caches as the question started (`fun_info_cached`, `infer_type_cached`).
-    pub(crate) lean_caches: Option<Box<synth_shadow::LeanCaches>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -421,18 +419,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
         let n = chk.ctx.name_obj(&chk.st, c);
         slean_env::class::is_class(chk.ctx.env.clone(), &n)
-    }
-
-    fn fun_info_cached(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        f: ExprId,
-        nargs: Option<u32>,
-    ) -> bool {
-        synth_shadow::fun_info_cached(chk, f, nargs)
-    }
-
-    fn infer_type_cached(chk: &mut slean_kernel::Checker<'_, Self>, e: ExprId) -> bool {
-        synth_shadow::infer_type_cached(chk, e)
     }
 
     fn synth_pending(
@@ -1978,7 +1964,6 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         matchers: RefCell::new(FxHashMap::default()),
         cache_sets: FxHashMap::default(),
         synth: None,
-        lean_caches: None,
     }
 }
 

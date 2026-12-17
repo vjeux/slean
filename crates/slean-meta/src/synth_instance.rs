@@ -937,20 +937,7 @@ impl Synth {
                 },
                 |m| {
                     self.generator_stack[top].curr_instance_idx = idx;
-                    let log = crate::whnf_shadow::synth_shadow::step_log_on();
-                    if log {
-                        let i = m.inner().with_state(|s| s.ngen().idx().to_u64().unwrap_or(0));
-                        crate::whnf_shadow::synth_shadow::step_log(format!("apply #{idx} (ngen {i})"));
-                    }
-                    let resolved = try_resolve(m, &mvar, &inst)?;
-                    if log {
-                        let i = m.inner().with_state(|s| s.ngen().idx().to_u64().unwrap_or(0));
-                        crate::whnf_shadow::synth_shadow::step_log(format!(
-                            "  tryResolve {} (ngen {i})",
-                            resolved.is_some()
-                        ));
-                    }
-                    if let Some((mctx, subgoals)) = resolved {
+                    if let Some((mctx, subgoals)) = try_resolve(m, &mvar, &inst)? {
                         self.consume(
                             m,
                             ConsumerNode {
@@ -1298,32 +1285,27 @@ fn synth_instance_search(
                 // LOCAL ONLY: the native engine beside this one, on the same question.
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
-                // Lean's caches before the search adds to them.
-                let caches = crate::whnf_shadow::synth_shadow::LeanCaches::capture(m);
-                let synth_cache = m.with_state(|s| {
-                    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
-                    s.cache().synth_instance().clone()
-                });
-                // The environment before the search (its resolution cache tier grows during it).
-                let env_before = m.env();
-                crate::whnf_shadow::synth_shadow::step_log_push();
+                if crate::whnf_shadow::synth_shadow::native() {
+                    // The native engine answers; Lean's search runs only where it declines.
+                    use crate::whnf_shadow::synth_shadow::{Native, Want, shadow};
+                    match shadow(m, &t, max_result_size, before, ngen, Want::Promote, 0) {
+                        Some(Native::Answer(res)) => return Ok(res),
+                        Some(Native::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
+                        None => {}
+                    }
+                    return main(m, t, max_result_size);
+                }
                 let t0 = std::time::Instant::now();
                 let r = main(m, t.clone(), max_result_size);
-                crate::whnf_shadow::synth_shadow::step_log_pop();
                 let obj_ns = t0.elapsed().as_nanos() as u64;
-                if let Ok(res) = &r {
-                    crate::whnf_shadow::synth_shadow::shadow(
-                        m,
-                        &t,
-                        max_result_size,
-                        before,
-                        ngen,
-                        res,
-                        obj_ns,
-                        caches,
-                        synth_cache,
-                        env_before,
-                    );
+                use crate::whnf_shadow::synth_shadow::{Want, is_lean_stuck, shadow};
+                let want = match &r {
+                    Ok(res) => Some(Want::Answer(res)),
+                    Err(e) if is_lean_stuck(e) => Some(Want::Stuck),
+                    Err(_) => None,
+                };
+                if let Some(want) = want {
+                    shadow(m, &t, max_result_size, before, ngen, want, obj_ns);
                 }
                 return r;
             }
@@ -2226,23 +2208,6 @@ pub mod cache {
         });
     }
 
-    /// LOCAL (synth shadow): whether `findCachedResult? key` would find an entry, in the transient
-    /// tier `transient` or in the environment's, without re-stamping it.
-    pub fn peek_cached_result(
-        opts: &Options,
-        env: &Environment,
-        transient: &Cache,
-        key: &SynthInstanceCacheKey,
-    ) -> bool {
-        let find = |c: &Cache| -> bool {
-            c.find(key).is_some_and(|es| {
-                es.iter()
-                    .any(|e| valid_option_accesses(opts, e.deps()) && valid_env_deps(env, e.deps()))
-            })
-        };
-        find(transient) || find(&crate::cache_keys::exports::environment_synth_cache(env))
-    }
-
     /// `findCachedResult? key`: the entry for `key` whose recorded dependencies hold now, from the
     /// transient tier or else the persistent one, re-stamped when the environment moved on.
     pub fn find_cached_result_q(
@@ -2599,9 +2564,4 @@ fn panic_cache_hit_differs(msg: &str) {
         LString::new(&text),
     );
 }
-}
-
-/// LOCAL (synth shadow): `trace.Meta.synthInstance` is on (a part of the resolution cache's key).
-pub(crate) fn synth_tracing(m: &MetaM<'_>) -> bool {
-    is_tracing_enabled_for(m.inner(), C_SYNTH.get())
 }

@@ -31,6 +31,8 @@ pub struct AbstractResult {
     pub param_names: Vec<NameId>,
     /// `mvars.size`
     pub num_mvars: usize,
+    /// `mvars`: the metavariables abstracted.
+    pub mvars: Vec<ExprId>,
     /// `expr`
     pub expr: ExprId,
 }
@@ -49,12 +51,22 @@ pub struct InstanceEntry {
     pub synth_order: Vec<u32>,
 }
 
+/// A candidate instance's value.
+#[derive(Clone, Copy, Debug)]
+pub enum InstVal {
+    /// A global instance: its name and number of universe parameters.
+    Global(NameId, u32),
+    /// A local instance's free variable.
+    Local(ExprId),
+}
+
 /// `Instance`: a candidate and the order in which its instance-implicit arguments are
 /// synthesized (their positions among its arguments).
 #[derive(Clone, Debug)]
 pub struct Instance {
-    /// The candidate: a constant at fresh universe metavariables, or a local instance.
-    pub val: ExprId,
+    /// The candidate: a global instance (its universe levels instantiated at fresh metavariables
+    /// when it is tried: upstream Lean's lazy `getInstances`, lean4#16132), or a local one.
+    pub val: InstVal,
     /// `synthOrder`
     pub synth_order: Vec<u32>,
 }
@@ -100,14 +112,11 @@ pub trait SynthHost: ArenaCtx {
     /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
     fn max_result_size(chk: &mut Checker<'_, Self>) -> usize;
 
-    /// Whether Meta's type class resolution cache holds a nested query (`findCachedResult?` with
-    /// the raw key: the current local instances, `cache_key_type`, the configuration's
-    /// `synthPendingDepth` and `maxResultSize`), the queries this question resolved counting as
-    /// cached afterwards. A hit takes none of the names a search takes.
-    /// With `no_mvars` (a `.noMVars` query), a raw miss looks the free-variable-normalized key up
-    /// ([`normalize_context`]).
-    fn synth_cache_hit(chk: &mut Checker<'_, Self>, cache_key_type: ExprId, no_mvars: bool)
-    -> bool;
+    /// The nested resolutions' cache (`Meta.Cache.synthInstance` for the queries `synthPending`
+    /// runs): their raw key ([`NestedKey`]) to the search's answer.
+    fn nested_cache<'c>(
+        chk: &'c mut Checker<'_, Self>,
+    ) -> &'c mut FxHashMap<NestedKey, Option<AbstractResult>>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -155,7 +164,6 @@ fn mk_local_decl<C: ArenaCtx>(
     ty: ExprId,
     bi: BinderInfo,
 ) -> ExprId {
-    mctx(chk).bump_fresh();
     chk.mk_local_decl(name, ty, bi)
 }
 
@@ -469,6 +477,7 @@ pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Ab
         x,
         param_names: Vec::new(),
         fvars: Vec::new(),
+        mvars: Vec::new(),
         lmap: FxHashMap::default(),
         emap: FxHashMap::default(),
     };
@@ -477,6 +486,7 @@ pub fn abstract_mvars<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Ab
     Ok(AbstractResult {
         param_names: s.param_names,
         num_mvars: s.fvars.len(),
+        mvars: s.mvars,
         expr,
     })
 }
@@ -486,6 +496,8 @@ struct Abst {
     x: NameId,
     param_names: Vec<NameId>,
     fvars: Vec<ExprId>,
+    /// The metavariables abstracted, in order (`mvars`).
+    mvars: Vec<ExprId>,
     lmap: FxHashMap<LevelId, LevelId>,
     emap: FxHashMap<ExprId, ExprId>,
 }
@@ -586,6 +598,7 @@ impl Abst {
                 let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
                 self.emap.insert(e, x);
                 self.fvars.push(x);
+                self.mvars.push(e);
                 x
             }
             _ => e,
@@ -635,13 +648,23 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
 
 /// `getInstances type`: the candidates, tried last first.
 pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
+    timed(0, || get_instances_impl(chk, ty))
+}
+
+fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
     // The local instances before the telescope adds its own (Lean reads them first).
+    let t_tele = std::time::Instant::now();
     let locals: Vec<(NameId, ExprId)> = C::local_instances(chk).clone();
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
             return decline("getInstances: type class instance expected");
         };
+        PHASE_NS[5].fetch_add(
+            t_tele.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         let mut entries = C::global_instances(chk, ty)?;
+        let t_loop = std::time::Instant::now();
         // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
         for i in 1..entries.len() {
             let mut j = i;
@@ -655,16 +678,16 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
             if C::instance_hidden(chk, e.name) {
                 continue;
             }
-            let ls: Vec<LevelId> = (0..e.num_levels)
-                .map(|_| mk_fresh_level_mvar(chk))
-                .collect();
-            let ls = chk.st.intern_levels(&ls);
-            let val = chk.st.mk_const(e.name, ls);
             out.push(Instance {
-                val,
+                val: InstVal::Global(e.name, e.num_levels),
                 synth_order: e.synth_order,
             });
         }
+        PHASE_NS[6].fetch_add(
+            t_loop.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+        let t_locals = std::time::Instant::now();
         for (cls, fvar) in locals {
             if cls != class_name {
                 continue;
@@ -682,10 +705,14 @@ pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Ve
                     .collect())
             })?;
             out.push(Instance {
-                val: fvar,
+                val: InstVal::Local(fvar),
                 synth_order,
             });
         }
+        PHASE_NS[7].fetch_add(
+            t_locals.elapsed().as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
         Ok(out)
     })
 }
@@ -809,6 +836,10 @@ impl TableKey {
 
 /// `mkTableKey e` (`e` has no assigned metavariables).
 pub fn mk_table_key<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    timed(2, || mk_table_key_impl(chk, e))
+}
+
+fn mk_table_key_impl<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let tc = chk.st.mk_name_str(NameId::ANONYMOUS, "_tc");
     let mut s = TableKey {
         tc,
@@ -833,7 +864,14 @@ fn get_subgoals<C: SynthHost>(
     xs: &[ExprId],
     inst: &Instance,
 ) -> R<(Vec<ExprId>, ExprId, ExprId)> {
-    let mut inst_val = inst.val;
+    let mut inst_val = match inst.val {
+        InstVal::Global(name, n) => {
+            let ls: Vec<LevelId> = (0..n).map(|_| mk_fresh_level_mvar(chk)).collect();
+            let ls = chk.st.intern_levels(&ls);
+            chk.st.mk_const(name, ls)
+        }
+        InstVal::Local(x) => x,
+    };
     let mut inst_type = crate::infer::infer_type(chk, inst_val)?;
     let mut mvars: Vec<ExprId> = Vec::new();
     let mut subst: Vec<ExprId> = Vec::new();
@@ -869,6 +907,14 @@ fn get_subgoals<C: SynthHost>(
 
 /// `tryResolve mvar inst`: the metavariable context and the subgoals when `inst` applies.
 fn try_resolve<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    mvar: ExprId,
+    instance: &Instance,
+) -> R<Option<(Snap, Vec<ExprId>)>> {
+    timed(1, || try_resolve_impl(chk, mvar, instance))
+}
+
+fn try_resolve_impl<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     mvar: ExprId,
     instance: &Instance,
@@ -1277,7 +1323,10 @@ impl Synth {
         crate::trace(|| {
             format!(
                 "apply {} to goal {} (ngen {})",
-                chk.pp(inst.val),
+                match inst.val {
+                    InstVal::Global(n, _) => chk.st.name_to_string(n),
+                    InstVal::Local(x) => chk.pp(x),
+                },
                 chk.pp(key),
                 chk.ctx.mctx().ngen.idx
             )
@@ -1583,15 +1632,23 @@ fn apply_abstract_result<C: SynthHost>(
 
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
+    timed(4, || synth_instance_impl(chk, ty))
+}
+
+fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     let ty = inst(chk, ty);
     let (ty, key, kind) = preprocess(chk, ty)?;
     let max = C::max_result_size(chk);
-    // A query Meta's cache answers runs no search: the native search still gives the answer, the
-    // names it takes given back and nothing it computes recorded as computed.
-    let hit = C::synth_cache_hit(chk, key, kind == PreprocessKind::NoMVars);
-    let (idx, fresh) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().fresh_names);
-    if hit {
-        mctx(chk).quiet += 1;
+    // `findCachedResult?` with the raw key: the local instances, the key type (output parameters
+    // erased), `synthPendingDepth` and `maxResultSize`.
+    let nkey = NestedKey {
+        local_insts: C::local_instances(chk).clone(),
+        ty: key,
+        synth_pending_depth: chk.ctx.config().synth_pending_depth,
+        max_result_size: max,
+    };
+    if let Some(r) = C::nested_cache(chk).get(&nkey).cloned() {
+        return apply_abstract_result(chk, ty, r);
     }
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
     let saved = snapshot(chk);
@@ -1607,13 +1664,8 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     })();
     restore(chk, &saved);
     mctx(chk).depth = depth;
-    if hit {
-        let m = mctx(chk);
-        m.quiet -= 1;
-        m.ngen.idx = idx;
-        m.fresh_names = fresh;
-    }
     let r = r?;
+    C::nested_cache(chk).insert(nkey, r.clone());
     apply_abstract_result(chk, ty, r)
 }
 
@@ -1661,128 +1713,31 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     Ok(true)
 }
 
-// ---------------------------------------------------------------------------------------------
-// `SynthNorm`: the free-variable-normalized cache key of a `.noMVars` query (the query's and its
-// local instances' free variables, with their types transitively, abstracted by canonical
-// position), which Lean looks up when the raw key misses.
-
-/// `collectFVars {} e`'s variables in its order (first occurrences, a function before its
-/// argument, a binder's type before its body).
-fn collect_fvars_ordered<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
-    fn go<C: ArenaCtx>(
-        chk: &mut Checker<'_, C>,
-        e: ExprId,
-        seen: &mut FxHashSet<ExprId>,
-        out: &mut Vec<ExprId>,
-    ) {
-        if !chk.st.expr(e).has_fvar() || !seen.insert(e) {
-            return;
-        }
-        match chk.st.expr_view(e) {
-            ExprView::FVar(_) => out.push(e),
-            ExprView::App(f, a) => {
-                go(chk, f, seen, out);
-                go(chk, a, seen, out);
-            }
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
-                go(chk, d, seen, out);
-                go(chk, b, seen, out);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                go(chk, t, seen, out);
-                go(chk, v, seen, out);
-                go(chk, b, seen, out);
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(chk, x, seen, out),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    go(chk, e, &mut FxHashSet::default(), &mut out);
-    out
+/// A nested resolution's raw cache key (`SynthInstanceCacheKey`): the local instances, the type
+/// with its output parameters erased, `synthPendingDepth` and `maxResultSize`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct NestedKey {
+    /// `localInsts`
+    pub local_insts: Vec<(NameId, ExprId)>,
+    /// `type` (the cache key's: output parameters erased)
+    pub ty: ExprId,
+    /// `synthPendingDepth`
+    pub synth_pending_depth: u32,
+    /// `maxResultSize`
+    pub max_result_size: usize,
 }
 
-/// `SynthNorm.State`
-#[derive(Default)]
-struct NormState {
-    set: FxHashSet<ExprId>,
-    idx2fvar: Vec<ExprId>,
-    types: Vec<ExprId>,
-    bail: bool,
-}
+/// Nanoseconds per engine phase (inclusive): `getInstances`, `tryResolve`, `mkTableKey`,
+/// unused, nested `synthInstance?`.
+pub static PHASE_NS: [std::sync::atomic::AtomicU64; 10] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 10];
 
-/// `SynthNorm.addFVars e`: the free variables of `e` added to the closure after those of their
-/// types; a let variable, or one whose type has an unassigned metavariable, bails.
-fn add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, st: &mut NormState) {
-    if !chk.st.expr(e).has_fvar() {
-        return;
-    }
-    for x in collect_fvars_ordered(chk, e) {
-        if st.bail {
-            return;
-        }
-        if st.set.contains(&x) {
-            continue;
-        }
-        let Some(d) = chk.local_decl(x) else {
-            st.bail = true;
-            return;
-        };
-        if d.value.is_some() {
-            st.bail = true;
-            return;
-        }
-        let mut ty = d.ty;
-        if chk.st.expr(ty).has_mvar() {
-            ty = inst(chk, ty);
-            if chk.st.expr(ty).has_mvar() {
-                st.bail = true;
-                return;
-            }
-        }
-        add_fvars(chk, ty, st);
-        if st.bail {
-            return;
-        }
-        st.set.insert(x);
-        let t = chk.abstract_fvars(ty, &st.idx2fvar);
-        st.types.push(t);
-        st.idx2fvar.push(x);
-    }
-}
-
-/// `SynthNorm.Context`: the normalized key's parts.
-pub struct NormContext {
-    pub norm_type: ExprId,
-    pub canon_local_insts: Vec<(NameId, ExprId)>,
-    pub fvar_types: Vec<ExprId>,
-}
-
-/// `normalizeContext? cacheKeyType localInsts` (`none` when it bails or there is no free
-/// variable).
-pub fn normalize_context<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    key_ty: ExprId,
-    local_insts: &[(NameId, ExprId)],
-) -> Option<NormContext> {
-    let mut st = NormState::default();
-    for &(_, x) in local_insts {
-        add_fvars(chk, x, &mut st);
-        if st.bail {
-            return None;
-        }
-    }
-    add_fvars(chk, key_ty, &mut st);
-    if st.bail || st.idx2fvar.is_empty() {
-        return None;
-    }
-    let canon_local_insts = local_insts
-        .iter()
-        .map(|&(c, x)| (c, chk.abstract_fvars(x, &st.idx2fvar)))
-        .collect();
-    Some(NormContext {
-        norm_type: chk.abstract_fvars(key_ty, &st.idx2fvar),
-        canon_local_insts,
-        fvar_types: st.types,
-    })
+fn timed<T>(i: usize, f: impl FnOnce() -> T) -> T {
+    let t0 = std::time::Instant::now();
+    let r = f();
+    PHASE_NS[i].fetch_add(
+        t0.elapsed().as_nanos() as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    r
 }
