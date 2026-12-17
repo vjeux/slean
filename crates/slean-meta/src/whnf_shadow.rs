@@ -2155,11 +2155,13 @@ pub fn is_def_eq(
     } else {
         Class::DefEq
     };
-    if native_def_eq_on() && !obj_only(m) && !small_question(&t, &s) {
-        // `isDefEqQuick`'s `t == s` on the same object: true, with no effect.
-        if t.as_obj().addr() == s.as_obj().addr() {
+    if native_def_eq_on() && !obj_only(m) {
+        // `isDefEqQuick`'s `t == s` (`isDefEqQuickOther`, `Expr.eqv`): true, with no effect.
+        if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
             return Ok(true);
         }
+    }
+    if native_def_eq_on() && !obj_only(m) && !small_question(&t, &s) {
         NATIVE_READS.with(|r| r.set(0));
         let p = shadow_at(
             m,
