@@ -93,15 +93,15 @@ pub fn count() -> usize {
     threads.min(by_memory).max(1)
 }
 
-/// The anonymous memory (MiB) past which a worker retires after an answer: 2 GiB, or half the
-/// machine's memory shared among the workers when that is less (at least 1 GiB);
+/// The anonymous memory (MiB) past which a worker retires after an answer: 1 GiB, or half the
+/// machine's memory shared among the workers when that is less (at least 512 MiB);
 /// `SLEAN_TUNE=lake-worker-rss-mib` overrides it. A larger budget keeps more imports and more
-/// memory, and builds no faster (cedar-lean and TauCeti, budgets of 2, 4 and 8 GiB: the same wall
-/// time or worse, 25–60% more memory).
+/// memory, and builds no faster (TauCeti and cedar-lean: budgets of 1, 2, 4 and 8 GiB build in
+/// the same time, the largest process holding 2.4, 3.4, 4.1–5.2 and 4.4–5.7 GB).
 pub fn rss_budget_mib(workers: usize) -> u64 {
     slean_config::tune::<u64>("lake-worker-rss-mib").unwrap_or_else(|| {
         let share = mem_total_mib().map_or(u64::MAX, |m| m / 2 / workers.max(1) as u64);
-        share.clamp(1024, 2048)
+        share.clamp(512, 1024)
     })
 }
 

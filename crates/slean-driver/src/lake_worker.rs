@@ -109,7 +109,7 @@ fn rss_budget_mib() -> u64 {
     std::env::args()
         .nth(2)
         .and_then(|a| a.parse().ok())
-        .unwrap_or(2048)
+        .unwrap_or(1024)
 }
 
 /// What a request's `lean` did.
