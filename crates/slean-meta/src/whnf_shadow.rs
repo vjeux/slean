@@ -1857,10 +1857,23 @@ fn shadow_at(
             let steps = |chk: &mut slean_kernel::Checker<'_, MetaCtx>| -> String {
                 chk.ctx.arena = fresh_ctx();
                 chk.clear_caches();
-                let (_, steps) = slean_meta_arena::with_trace(60, || {
+                let (_, steps) = slean_meta_arena::with_trace(4000, || {
                     slean_meta_arena::defeq::is_def_eq(chk, id, rid)
                 });
-                let lines: Vec<String> = steps.into_iter().map(clip).collect();
+                // The first steps and the last ones (where a decline happens).
+                let n = steps.len();
+                let lines: Vec<String> = steps
+                    .into_iter()
+                    .enumerate()
+                    .filter(|&(k, _)| k < 20 || k + 40 >= n)
+                    .map(|(k, x)| {
+                        if k == 20 && n > 60 {
+                            format!("… {} steps …\n      {}", n - 60, clip(x))
+                        } else {
+                            clip(x)
+                        }
+                    })
+                    .collect();
                 format!("\n    STEPS:\n      {}", lines.join("\n      "))
             };
             if class == Class::DefEqMVars
