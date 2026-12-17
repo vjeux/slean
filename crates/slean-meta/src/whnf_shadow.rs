@@ -3657,6 +3657,11 @@ fn name_string(n: &Name) -> String {
 /// metavariables, values, depths) is read per question ([`Dec::collect`]).
 struct Dec {
     lctx: lean_types::lean::local_context::LocalContext,
+    /// The terms decoded since [`Dec::begin`] (objects no earlier question decoded), and the most the
+    /// question may decode (`None`: no bound): past it, [`Dec::expr`] answers `None` and the question
+    /// is left to Meta (a big input built afresh can cost as much to decode as Meta's answer).
+    pub(crate) fresh: usize,
+    pub(crate) fresh_limit: Option<usize>,
     names: FxHashMap<usize, NameId>,
     levels: FxHashMap<usize, LevelId>,
     exprs: FxHashMap<usize, ExprId>,
@@ -3734,6 +3739,8 @@ impl Dec {
     fn new(lctx: lean_types::lean::local_context::LocalContext) -> Self {
         Dec {
             lctx,
+            fresh: 0,
+            fresh_limit: None,
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
@@ -3767,6 +3774,7 @@ impl Dec {
         lctx: lean_types::lean::local_context::LocalContext,
         mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ) {
+        self.fresh = 0;
         self.lctx = lctx;
         self.mctx = mctx;
         self.mvars.clear();
@@ -4188,6 +4196,7 @@ impl Dec {
                         Some(v) => TExprView::NatSmall(v),
                         None => {
                             let limbs = val.limbs().expect("a big numeral's limbs");
+                            self.fresh += 1;
                             let id = st.mk_nat_from_limbs(limbs);
                             self.exprs.insert(o.addr(), id);
                             done.push(id);
@@ -4234,6 +4243,10 @@ impl Dec {
                     TExprView::Proj(s, idx.to_u64().unwrap_or(u64::MAX) as u32, k[0])
                 }
             };
+            self.fresh += 1;
+            if self.fresh_limit.is_some_and(|l| self.fresh > l) {
+                return None;
+            }
             let id = st.intern_expr(v);
             self.exprs.insert(o.addr(), id);
             self.rev.entry(id).or_insert_with(|| o.clone());
