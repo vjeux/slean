@@ -50,8 +50,8 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         v.extend(strs(extra));
         v
     };
-    // spec 016 FR67: an attributed crate's port list is in its sources, as another's is its
-    // ports.txt; a `derived ::module` line's entries are in that module's file (spec 016 FR69).
+    // spec 016 FR67: a crate's port list is in its sources (its attributes and lean_ports! table);
+    // a `derived ::module` line's entries are in that module's file (spec 016 FR69).
     let mut attributed: Vec<String> = std::fs::read_dir(root.join("crates"))
         .into_iter()
         .flatten()
@@ -82,10 +82,9 @@ pub fn generators(root: &Path) -> Vec<Generator> {
         Generator {
             name: "safe views and glue".into(),
             args: strs(&["abi-gen", "--safe"]),
-            // Every crate's ports.txt and generated exports decide which crate a module's derived
+            // Every crate's port list and generated exports decide which crate a module's derived
             // instances go to (spec 002 FR17).
             inputs: with_ports(&[
-                "/ports.txt",
                 "/src/gen/exports.rs",
                 "crates/lean-abi-gen/types-used.txt",
                 "crates/lean-abi-gen/with-used.txt",
@@ -96,13 +95,12 @@ pub fn generators(root: &Path) -> Vec<Generator> {
                 "crates/lean-glue/src/",
                 // Every crate's: a derived instance goes to its module's crate.
                 "/src/gen/derived/",
-                "/ports.txt",
             ]),
         },
         Generator {
             name: "port exports".into(),
             args: strs(&["abi-gen", "--exports", "--force"]),
-            inputs: with_ports(&["/ports.txt"]),
+            inputs: with_ports(&[]),
             outputs: strs(&["/src/gen/exports.rs"]),
         },
     ];
@@ -367,12 +365,12 @@ pub fn selected_both<'a>(
 /// Whether both sides touch `g` in a way that can interact (spec 004 FR13): one side touches a
 /// shared source of it (a prefix pattern: `crates/lean-abi-gen/`, `lean-patches/`, its
 /// outputs' directory) and the other touches any of it, or both touch its per-crate sources (a
-/// suffix pattern: `/ports.txt`, `/src/gen/exports.rs`) in the same crate. Two crates' ports
-/// regenerate into their own exports.rs: no interaction.
+/// suffix pattern: `/src/gen/exports.rs`; an attributed crate's `crates/x/src/`) in the same
+/// crate. Two crates' ports regenerate into their own exports.rs: no interaction.
 fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     let pats = || g.inputs.iter().chain(&g.outputs);
-    // spec 016 FR67: an attributed crate's sources (`crates/x/src/`) are its port list, per crate
-    // as a ports.txt is: two crates' attributes regenerate into their own exports.
+    // spec 016 FR67: an attributed crate's sources (`crates/x/src/`) are its port list, per crate:
+    // two crates' attributes regenerate into their own exports.
     let crate_src =
         |q: &str| q.starts_with("crates/") && q.ends_with("/src/") && q.matches('/').count() == 3;
     let shared = |p: &str| {
@@ -380,7 +378,7 @@ fn overlap(g: &Generator, ours: &[&str], theirs: &[&str]) -> bool {
     };
     let any = |p: &str| touches(g, p);
     // The crate directory of a file a per-crate pattern matches (`crates/x` of
-    // `crates/x/ports.txt`).
+    // `crates/x/src/gen/exports.rs`).
     let crate_of = |p: &str| -> Option<String> {
         pats()
             .filter(|q| q.starts_with('/'))
@@ -430,7 +428,7 @@ pub const TABLES: &[&str] = &[
 ];
 
 /// The xtask arguments that rerun `g` for the paths the checked commits touch (spec 016 FR28):
-/// the port exports regenerate only the crates whose `ports.txt` or generated exports changed
+/// the port exports regenerate only the crates whose sources or generated exports changed
 /// (`--crate`), and every crate (`--force`) when the generator or the Lean patches changed, or
 /// when no crate is named (an empty `touched`: `--all`). `monads` are those whose handle-table
 /// rows the commits changed ([`table_monads`]): their crates regenerate too (`--monads`), not every
@@ -456,9 +454,9 @@ pub fn run_args(root: &Path, g: &Generator, touched: &[&str], monads: &[String])
             let attributed = crate::lean_export::is_attributed(&root.join("crates").join(c))
                 && file.starts_with("src/")
                 && file.ends_with(".rs");
-            (file == "ports.txt" || file == "src/gen/exports.rs" || attributed).then_some(c)
+            (file == "src/gen/exports.rs" || attributed).then_some(c)
         })
-        .filter(|c| crate::lean_export::has_ports(&root.join("crates").join(c)))
+        .filter(|c| crate::lean_export::is_attributed(&root.join("crates").join(c)))
         .collect();
     // `--all` (no paths) and generator changes regenerate every crate; otherwise the named crates,
     // or none: the fingerprints then confirm every crate's exports in a second.
@@ -649,8 +647,8 @@ mod tests {
     fn a_retry_regenerates_only_our_crates() {
         let root = repo_root();
         let all = generators(&root);
-        let ours = ["crates/slean-lean/ports.txt"];
-        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-lake/ports.txt"];
+        let ours = ["crates/slean-lean/src/lib.rs"];
+        let theirs = ["xtask/src/abi_gen.rs", "crates/slean-lake/src/lib.rs"];
         let (run, touched) = retry_plan(&all, &ours, &theirs);
         let g = run
             .iter()
@@ -665,7 +663,7 @@ mod tests {
         assert!(!args.iter().any(|a| a == "slean-lake"), "{args:?}");
     }
 
-    /// spec 016 FR28: gen-check reruns the port exports for the crates whose `ports.txt` or
+    /// spec 016 FR28: gen-check reruns the port exports for the crates whose port list or
     /// generated exports changed, and for every crate when the generator itself changed.
     #[test]
     fn exports_rerun_only_the_touched_crates() {
@@ -679,7 +677,7 @@ mod tests {
             &root,
             g,
             &[
-                "crates/slean-lake/ports.txt",
+                "crates/slean-lake/src/lib.rs",
                 "crates/slean-lean/src/gen/exports.rs",
                 "crates/slean-lean/src/meta/mod.rs",
             ],
@@ -696,7 +694,7 @@ mod tests {
             &root,
             g,
             &[
-                "crates/slean-lean/ports.txt",
+                "crates/slean-lean/src/lib.rs",
                 "crates/lean-abi-gen/src/calls/sig.rs",
             ],
             &[],
@@ -721,7 +719,7 @@ mod tests {
     }
 
     /// spec 004 FR1: a push reruns the generators whose inputs or outputs it touches: calls.txt
-    /// or a lean-calls file reruns lean-calls (Dec 8's 50-minute break), a ports.txt the exports,
+    /// or a lean-calls file reruns lean-calls (Dec 8's 50-minute break), a port list the exports,
     /// a grammar file its module; ordinary sources rerun nothing.
     #[test]
     fn generators_are_selected_by_the_paths_a_push_changes() {
@@ -751,9 +749,9 @@ mod tests {
         assert!(
             abi.contains(&"lean-calls".to_string()) && abi.contains(&"port exports".to_string())
         );
-        // A crate's ports.txt and exports also decide where derived instances go (spec 002 FR17).
+        // A crate's port list and exports also decide where derived instances go (spec 002 FR17).
         assert_eq!(
-            names(&["crates/slean-lean/ports.txt"]),
+            names(&["crates/slean-lean/src/lib.rs"]),
             vec!["safe views and glue", "port exports"]
         );
         // spec 016 FR59: the storage a crate's exports define decides its `lean_globals` readers.
@@ -800,9 +798,9 @@ mod tests {
         // FR13); the same crate's, or a shared source of the generator, do interact.
         assert!(
             both(
-                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/src/lib.rs"],
                 &[
-                    "crates/slean-lake/ports.txt",
+                    "crates/slean-lake/src/lib.rs",
                     "crates/slean-lake/src/gen/exports.rs"
                 ]
             )
@@ -810,14 +808,14 @@ mod tests {
         );
         assert_eq!(
             both(
-                &["crates/slean-lean/ports.txt"],
-                &["crates/slean-lean/ports.txt"]
+                &["crates/slean-lean/src/lib.rs"],
+                &["crates/slean-lean/src/lib.rs"]
             ),
             vec!["safe views and glue", "port exports"]
         );
         assert!(
             both(
-                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/src/lib.rs"],
                 &["crates/lean-abi-gen/src/lib.rs"]
             )
             .contains(&"port exports".to_string())
@@ -831,7 +829,7 @@ mod tests {
         );
         assert!(
             both(
-                &["crates/slean-lean/ports.txt"],
+                &["crates/slean-lean/src/lib.rs"],
                 &["crates/slean-kernel/src/x.rs"]
             )
             .is_empty()
@@ -859,7 +857,7 @@ mod tests {
             .is_empty()
         );
         // A merge-queue batch reruns the generators some two of its sides touch together: three
-        // crates' ports regenerate on their own; two pushes in one crate's ports.txt interact,
+        // crates' ports regenerate on their own; two pushes in one crate's port list interact,
         // whichever their positions.
         let pairs = |sides: &[&[&str]]| -> Vec<String> {
             let sides: Vec<Vec<&str>> = sides.iter().map(|s| s.to_vec()).collect();
@@ -871,17 +869,17 @@ mod tests {
         assert!(
             pairs(&[
                 &[],
-                &["crates/slean-lean/ports.txt"],
-                &["crates/slean-init/ports.txt"],
-                &["crates/slean-lake/ports.txt"]
+                &["crates/slean-lean/src/lib.rs"],
+                &["crates/slean-init/src/lib.rs"],
+                &["crates/slean-lake/src/lib.rs"]
             ])
             .is_empty()
         );
         assert_eq!(
             pairs(&[
-                &["crates/slean-lean/ports.txt"],
-                &["crates/slean-lean/ports.txt"],
-                &["crates/slean-lean/ports.txt"]
+                &["crates/slean-lean/src/lib.rs"],
+                &["crates/slean-lean/src/lib.rs"],
+                &["crates/slean-lean/src/lib.rs"]
             ]),
             vec!["safe views and glue", "port exports"]
         );

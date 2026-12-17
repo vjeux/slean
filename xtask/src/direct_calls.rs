@@ -3040,14 +3040,14 @@ mod tests {
     fn absolute_port_paths_name_their_crate() {
         let root = std::env::temp_dir().join(format!("slean-dc-abs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for c in ["slean-lake", "slean-lean"] {
-            std::fs::create_dir_all(root.join("crates").join(c)).unwrap();
-        }
-        std::fs::write(
-            root.join("crates/slean-lake/ports.txt"),
-            "Lean.ppDedent.formatter = ::slean_lean::pp::formatter::pp_dedent_formatter\nLake.x = a::x\n",
-        )
-        .unwrap();
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-lean"),
+            "pub mod pp {\n    pub mod formatter {\n        #[lean_obj::lean_export(\"Lean.ppDedent.formatter\")]\n        pub fn pp_dedent_formatter() -> Obj { todo!() }\n    }\n}\n",
+        );
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-lake"),
+            "lean_obj::lean_ports! {\n    export \"Lean.ppDedent.formatter\" = ::slean_lean::pp::formatter::pp_dedent_formatter;\n}\npub mod a {\n    #[lean_obj::lean_export(\"Lake.x\")]\n    pub fn x() -> Obj { todo!() }\n}\n",
+        );
         let all = all_port_paths(&root);
         assert_eq!(
             all.get("Lean.ppDedent.formatter"),
@@ -3076,12 +3076,10 @@ mod tests {
             "lean_obj::import! {\n    /// `Lean.Meta.Match.getEquationsForImpl`\n    pub fn get_equations_for_impl(n0: Name) -> Name = \"lean_get_match_equations_for\";\n    /// `panicCore`\n    pub fn panic_core(msg0: LString) -> Obj = \"lean_panic_fn\";\n}\n",
         )
         .unwrap();
-        std::fs::create_dir_all(root.join("crates/slean-init")).unwrap();
-        std::fs::write(
-            root.join("crates/slean-init/ports.txt"),
-            "panicCore = core_data::panic_core\n",
-        )
-        .unwrap();
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-init"),
+            "pub mod core_data {\n    #[lean_obj::lean_export(\"panicCore\")]\n    pub fn panic_core() -> Obj { todo!() }\n}\n",
+        );
         let all = all_port_paths(&root);
         assert_eq!(
             all.get("Lean.Meta.Match.getEquationsForImpl"),

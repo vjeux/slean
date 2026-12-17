@@ -1104,13 +1104,13 @@ macro_rules! m { ($g:ident) => { $crate::port::original_global(stringify!($g)) }
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, t).unwrap();
         };
-        w(
-            "crates/slean-x/ports.txt",
-            "# compiled (hot accessor): Lean.Expr.foo! = vocab::foo_bang\nLean.Expr.bar = vocab::bar\n",
+        crate::lean_export::attributed_crate_for_test(
+            &root.join("crates/slean-x"),
+            "pub mod vocab;\n",
         );
         w(
             "crates/slean-x/src/vocab.rs",
-            "pub fn foo_bang(e: &Expr) -> Expr { match e { _ => lean_calls::lean::expr::foo_bang(e) } }\npub fn bar(e: &Expr) -> Expr { lean_calls::lean::expr::foo_bang(e) }\n",
+            "#[lean_obj::lean_export(\"Lean.Expr.foo!\")]\npub fn foo_bang(e: &Expr) -> Expr { match e { _ => lean_calls::lean::expr::foo_bang(e) } }\n#[lean_obj::lean_export(\"Lean.Expr.bar\")]\npub fn bar(e: &Expr) -> Expr { lean_calls::lean::expr::foo_bang(e) }\n",
         );
         w(
             "crates/lean-calls/src/lean/expr.rs",

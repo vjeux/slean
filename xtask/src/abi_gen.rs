@@ -1612,9 +1612,6 @@ fn write_exports(
     // spec 016 FR70: `--verify` (`cargo xtask abi-verify`): check the attributed crates' every
     // #[lean_export] against the IR, writing nothing.
     let verify = args.iter().any(|a| a == "--verify");
-    // spec 016 FR67: `--keep-internal`: no FR62 pruning, so every entry has its port block (the
-    // migration to attributes reads them).
-    let keep_internal = args.iter().any(|a| a == "--keep-internal");
     // `--init-gaps`: for each generated module left without `init_steps` (its compiled
     // initializer runs), print the computed constants
     // that have no Rust behind it (spec 016 FR37's condition), the ports its init! steps wait for.
@@ -1631,7 +1628,7 @@ fn write_exports(
     for e in std::fs::read_dir("crates").map_err(|e| e.to_string())? {
         let dir = e.map_err(|e| e.to_string())?.path();
         // spec 016 FR67: a crate whose ports are #[lean_export] attributes has no ports.txt.
-        if crate::lean_export::has_ports(&dir) {
+        if crate::lean_export::is_attributed(&dir) {
             crates.push(dir);
         }
     }
@@ -2228,7 +2225,6 @@ fn write_exports(
                     let keep = should_keep_export(
                         &p.lean,
                         attributed
-                            || keep_internal
                             || p.pending
                             || is_extern
                             || has_explicit_export
@@ -7797,15 +7793,16 @@ mod tests {
             None
         );
     }
-    /// spec 016 FR28: exports that record their `ports.txt`'s fingerprint are up to date; any edit
-    /// of `ports.txt` (here, a pending line) makes them stale.
+    /// spec 016 FR28: exports that record their port list's fingerprint are up to date; any edit of
+    /// it (here, a pending port) makes them stale.
     #[test]
     fn exports_record_their_ports_fingerprint() {
-        let dir = std::env::temp_dir().join(format!("slean-exports-fp-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("src").join("gen")).unwrap();
-        let ports = "A.f = crate::f\n";
-        std::fs::write(dir.join("ports.txt"), ports).unwrap();
+        let root = std::env::temp_dir().join(format!("slean-exports-fp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("crates/c");
+        let f = "#[lean_obj::lean_export(\"A.f\")]\npub fn f() -> Obj { todo!() }\n";
+        crate::lean_export::attributed_crate_for_test(&dir, f);
+        let ports = crate::lean_export::ports_text(&dir).unwrap();
         let fp = super::fingerprint_line(super::ports_fingerprint(ports.as_bytes()));
         std::fs::write(
             dir.join("src").join("gen").join("exports.rs"),
@@ -7814,12 +7811,12 @@ mod tests {
         .unwrap();
         assert!(super::exports_up_to_date(&dir));
         std::fs::write(
-            dir.join("ports.txt"),
-            "A.f = crate::f\n# pending: B.g = crate::g\n",
+            dir.join("src").join("lib.rs"),
+            format!("{f}#[lean_obj::lean_export(\"B.g\", pending = \"why\")]\npub fn g() -> Obj {{ todo!() }}\n"),
         )
         .unwrap();
         assert!(!super::exports_up_to_date(&dir));
-        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

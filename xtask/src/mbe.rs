@@ -11,8 +11,6 @@ use syn::parse::{ParseStream, Parser};
 /// One `macro_rules!` definition: its rules, in order.
 pub(crate) struct Macro {
     rules: Vec<(Vec<Matcher>, TokenStream)>,
-    /// Each rule's matcher and transcriber as written (their spans: `forwarding_insertions`).
-    rules_src: Vec<(TokenStream, TokenStream)>,
 }
 
 /// A matcher's element.
@@ -39,7 +37,6 @@ enum Binding {
 pub(crate) fn parse_macro_rules(body: TokenStream) -> Result<Macro, String> {
     let toks: Vec<TokenTree> = body.into_iter().collect();
     let mut rules = Vec::new();
-    let mut rules_src = Vec::new();
     let mut i = 0;
     while i < toks.len() {
         let TokenTree::Group(m) = &toks[i] else {
@@ -54,7 +51,6 @@ pub(crate) fn parse_macro_rules(body: TokenStream) -> Result<Macro, String> {
             return Err("macro_rules!: a transcriber after `=>`".into());
         };
         rules.push((parse_matcher(m.stream())?, t.stream()));
-        rules_src.push((m.stream(), t.stream()));
         i += 4;
         if let Some(TokenTree::Punct(p)) = toks.get(i)
             && p.as_char() == ';'
@@ -62,7 +58,7 @@ pub(crate) fn parse_macro_rules(body: TokenStream) -> Result<Macro, String> {
             i += 1;
         }
     }
-    Ok(Macro { rules, rules_src })
+    Ok(Macro { rules })
 }
 
 /// The repetition operator and separator after `$( … )` at `toks[i]` (the group), and how many
@@ -368,156 +364,6 @@ pub(crate) fn expand(m: &Macro, input: &TokenStream) -> Option<TokenStream> {
     None
 }
 
-/// The text insertions that make a macro forward an invocation's attributes to the functions it
-/// writes: for each function-name metavariable (`fn $add`) in its transcribers that its matcher
-/// binds as `$add:ident` with no `$(#[$m:meta])*` right before it, `$(#[$add_lean:meta])* `
-/// before the binding and `$(#[$add_lean])* ` before the function's item (its `pub`, `fn`, …);
-/// positions are (line, column) of the macro's source.
-pub(crate) fn forwarding_insertions(m: &Macro) -> Vec<((usize, usize), String)> {
-    let mut out = Vec::new();
-    for (matcher, transcriber) in &m.rules_src {
-        // The transcriber's function names and where their items start.
-        let mut names: Vec<(String, (usize, usize))> = Vec::new();
-        fn fn_names(ts: &TokenStream, out: &mut Vec<(String, (usize, usize))>) {
-            let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
-            for i in 0..toks.len() {
-                if let TokenTree::Group(g) = &toks[i] {
-                    fn_names(&g.stream(), out);
-                }
-                let is_fn = matches!(&toks[i], TokenTree::Ident(f) if f == "fn");
-                let var = match (toks.get(i + 1), toks.get(i + 2)) {
-                    (Some(TokenTree::Punct(p)), Some(TokenTree::Ident(n)))
-                        if p.as_char() == '$' =>
-                    {
-                        Some(n.to_string())
-                    }
-                    _ => None,
-                };
-                if let (true, Some(var)) = (is_fn, var) {
-                    // Back over the item's qualifiers: `pub`, `pub(crate)`, `unsafe`, `const`,
-                    // `async`, `extern "C"`.
-                    let mut s = i;
-                    while s > 0 {
-                        let prev = &toks[s - 1];
-                        let qualifier = match prev {
-                            // A metavariable (`$vis`): its tokens precede the item's `fn` too.
-                            TokenTree::Ident(_) if matches!(toks.get(s.wrapping_sub(2)), Some(TokenTree::Punct(d)) if d.as_char() == '$') =>
-                            {
-                                s -= 1;
-                                true
-                            }
-                            TokenTree::Ident(q) => {
-                                matches!(
-                                    q.to_string().as_str(),
-                                    "pub" | "unsafe" | "const" | "async" | "extern"
-                                )
-                            }
-                            TokenTree::Group(g) => {
-                                g.delimiter() == Delimiter::Parenthesis
-                                    && matches!(toks.get(s.wrapping_sub(2)), Some(TokenTree::Ident(p)) if p == "pub")
-                            }
-                            TokenTree::Literal(l) => {
-                                l.to_string().starts_with('"')
-                                    && matches!(toks.get(s.wrapping_sub(2)), Some(TokenTree::Ident(e)) if e == "extern")
-                            }
-                            _ => false,
-                        };
-                        if !qualifier {
-                            break;
-                        }
-                        s -= 1;
-                    }
-                    let start = toks[s].span().start();
-                    out.push((var, (start.line, start.column)));
-                }
-            }
-        }
-        fn_names(transcriber, &mut names);
-        // The matcher's `$name:ident` bindings, and whether attributes come right before them.
-        let mut binds: HashMap<String, ((usize, usize), bool)> = HashMap::new();
-        fn bindings(ts: &TokenStream, out: &mut HashMap<String, ((usize, usize), bool)>) {
-            let toks: Vec<TokenTree> = ts.clone().into_iter().collect();
-            for i in 0..toks.len() {
-                if let TokenTree::Group(g) = &toks[i] {
-                    bindings(&g.stream(), out);
-                }
-                let TokenTree::Punct(p) = &toks[i] else {
-                    continue;
-                };
-                if p.as_char() != '$' {
-                    continue;
-                }
-                if let (
-                    Some(TokenTree::Ident(n)),
-                    Some(TokenTree::Punct(c)),
-                    Some(TokenTree::Ident(f)),
-                ) = (toks.get(i + 1), toks.get(i + 2), toks.get(i + 3))
-                    && c.as_char() == ':'
-                    && f == "ident"
-                {
-                    // `$(#[$m:meta])*` right before: a `$`, a parenthesized group holding
-                    // `#[…]`, and `*`.
-                    let attrs_before = |j: usize| {
-                        j >= 3
-                            && matches!(&toks[j - 1], TokenTree::Punct(s) if s.as_char() == '*')
-                            && matches!(&toks[j - 2], TokenTree::Group(g) if g.delimiter() == Delimiter::Parenthesis && g.stream().to_string().starts_with('#'))
-                            && matches!(&toks[j - 3], TokenTree::Punct(d) if d.as_char() == '$')
-                    };
-                    // The function's qualifiers right before its name in the matcher, written
-                    // (`pub fn $f:ident`, `pub(crate) unsafe fn`) or bound (`$vis:vis $name:ident`,
-                    // `$v:vis fn $f:ident`): attributes go before them (nothing but an identifier,
-                    // type or path may follow a `vis`).
-                    let mut j = i;
-                    loop {
-                        let is_vis_binding = j >= 4
-                            && matches!(&toks[j - 1], TokenTree::Ident(v) if v == "vis")
-                            && matches!(&toks[j - 2], TokenTree::Punct(c) if c.as_char() == ':')
-                            && matches!(&toks[j - 3], TokenTree::Ident(_))
-                            && matches!(&toks[j - 4], TokenTree::Punct(d) if d.as_char() == '$');
-                        if is_vis_binding {
-                            j -= 4;
-                            continue;
-                        }
-                        let qualifier = j >= 1
-                            && match &toks[j - 1] {
-                                TokenTree::Ident(q) => matches!(
-                                    q.to_string().as_str(),
-                                    "fn" | "pub" | "unsafe" | "const" | "async" | "extern"
-                                ),
-                                TokenTree::Group(g) => {
-                                    g.delimiter() == Delimiter::Parenthesis
-                                        && matches!(toks.get(j.wrapping_sub(2)), Some(TokenTree::Ident(p)) if p == "pub")
-                                }
-                                TokenTree::Literal(l) => {
-                                    l.to_string().starts_with('"')
-                                        && matches!(toks.get(j.wrapping_sub(2)), Some(TokenTree::Ident(e)) if e == "extern")
-                                }
-                                _ => false,
-                            };
-                        if !qualifier {
-                            break;
-                        }
-                        j -= 1;
-                    }
-                    let at = toks[j].span().start();
-                    let forwarded = attrs_before(j);
-                    out.insert(n.to_string(), ((at.line, at.column), forwarded));
-                }
-            }
-        }
-        bindings(matcher, &mut binds);
-        for (var, item) in names {
-            if let Some((at, false)) = binds.get(&var) {
-                out.push((*at, format!("$(#[${var}_lean:meta])* ")));
-                out.push((item, format!("$(#[${var}_lean])* ")));
-            }
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -595,91 +441,5 @@ mod tests {
         assert_eq!(file.items.len(), 2);
         let bad: TokenStream = syn::parse_str("Duration a = 1").unwrap();
         assert!(expand(&multi, &bad).is_none());
-    }
-
-    /// spec 016 FR67: a macro that does not forward an invocation's attributes to the functions
-    /// it writes is told where `$(#[$x_lean:meta])*` and `$(#[$x_lean])*` go; one that does is
-    /// left as it is.
-    #[test]
-    fn a_macro_learns_to_forward_attributes() {
-        let src = "macro_rules! ops {\n    ($($k:literal: $add:ident, $sub:ident;)*) => {\n        $(\n            /// doc\n            pub fn $add(x: &Obj) -> Obj { op($k, x) }\n            pub(crate) fn $sub(x: &Obj) -> Obj { op($k, x) }\n        )*\n    };\n}";
-        let m = macro_of(src);
-        let ins = forwarding_insertions(&m);
-        let mut text = src.to_string();
-        let starts: Vec<usize> = std::iter::once(0)
-            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
-            .collect();
-        let mut at: Vec<(usize, String)> = ins
-            .iter()
-            .map(|((l, c), s)| (starts[l - 1] + c, s.clone()))
-            .collect();
-        at.sort_by_key(|(p, _)| std::cmp::Reverse(*p));
-        for (p, s) in at {
-            text.insert_str(p, &s);
-        }
-        assert!(
-            text.contains("$($k:literal: $(#[$add_lean:meta])* $add:ident, $(#[$sub_lean:meta])* $sub:ident;)*"),
-            "{text}"
-        );
-        assert!(text.contains("$(#[$add_lean])* pub fn $add"), "{text}");
-        assert!(
-            text.contains("$(#[$sub_lean])* pub(crate) fn $sub"),
-            "{text}"
-        );
-        let forwarding = macro_of(&text);
-        assert!(forwarding_insertions(&forwarding).is_empty());
-        let input: TokenStream =
-            syn::parse_str("1: #[lean_obj::lean_export(\"A.add\")] add1, sub1;").unwrap();
-        let file: syn::File = syn::parse2(expand(&forwarding, &input).unwrap()).unwrap();
-        let attrs: Vec<usize> = file
-            .items
-            .iter()
-            .filter_map(|i| match i {
-                syn::Item::Fn(f) => Some(f.attrs.len()),
-                _ => None,
-            })
-            .collect();
-        // `add1`: its doc and the forwarded attribute; `sub1`: none.
-        assert_eq!(attrs, [2, 0]);
-    }
-
-    /// spec 016 FR67: a macro whose function's visibility is a binding (`$vis:vis $name:ident`,
-    /// as `lean_const!` was) learns to take the attributes before the visibility, in its matcher
-    /// and before `$vis fn` in its transcriber (nothing but an identifier, type or path may follow
-    /// a `vis`).
-    #[test]
-    fn a_visibility_binding_takes_the_attributes_before_it() {
-        let src = "macro_rules! k {\n    ($vis:vis $name:ident $lean:literal = $body:expr) => {\n        #[doc = $lean]\n        $vis fn $name() -> Obj { $body }\n    };\n}";
-        let ins = forwarding_insertions(&macro_of(src));
-        let mut text = src.to_string();
-        let starts: Vec<usize> = std::iter::once(0)
-            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
-            .collect();
-        let mut at: Vec<(usize, String)> = ins
-            .iter()
-            .map(|((l, c), s)| (starts[l - 1] + c, s.clone()))
-            .collect();
-        at.sort_by_key(|(p, _)| std::cmp::Reverse(*p));
-        for (p, s) in at {
-            text.insert_str(p, &s);
-        }
-        assert!(
-            text.contains("($(#[$name_lean:meta])* $vis:vis $name:ident $lean:literal"),
-            "{text}"
-        );
-        assert!(
-            text.contains("#[doc = $lean]\n        $(#[$name_lean])* $vis fn $name()"),
-            "{text}"
-        );
-        let taught = macro_of(&text);
-        assert!(forwarding_insertions(&taught).is_empty());
-        let input: TokenStream =
-            syn::parse_str("#[lean_obj::lean_export(\"A.c\")] pub c \"A.c\" = { 1 }").unwrap();
-        let file: syn::File = syn::parse2(expand(&taught, &input).unwrap()).unwrap();
-        let syn::Item::Fn(f) = &file.items[0] else {
-            panic!("a function");
-        };
-        assert_eq!(f.attrs.len(), 2);
-        assert!(matches!(f.vis, syn::Visibility::Public(_)));
     }
 }
