@@ -1736,6 +1736,8 @@ pub fn is_def_eq(
     };
     let before = mvars.then(|| m.mctx());
     let ngen = current_ngen(m);
+    // Meta's caches before the call: what it answers from them takes no names.
+    let caches = synth_shadow::LeanCaches::capture(m);
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
     let r = f(m, t, s);
@@ -1753,6 +1755,7 @@ pub fn is_def_eq(
                 obj_ns,
                 before.clone(),
                 Some((ngen.clone(), ngen_after)),
+                Some(caches),
             )
         });
     }
@@ -1773,7 +1776,7 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
 }
 
 fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
-    shadow_at(m, class, input, want, obj_ns, None, None)
+    shadow_at(m, class, input, want, obj_ns, None, None, None)
 }
 
 /// The Meta context of the question `m` is at (its configuration, options and environment).
@@ -1889,6 +1892,7 @@ fn shadow_at(
     obj_ns: u64,
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ngen: Option<((Name, u64), u64)>,
+    caches: Option<synth_shadow::LeanCaches>,
 ) {
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
@@ -1913,7 +1917,8 @@ fn shadow_at(
         base.ctor().expect("a visibility map").field(0).clone()
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
-    let ctx = new_meta_ctx(m);
+    let mut ctx = new_meta_ctx(m);
+    ctx.lean_caches = caches.map(Box::new);
     let lctx = m.lctx().clone();
     // The context after the call: what Meta assigned.
     let after = m.mctx();
