@@ -299,7 +299,12 @@ fn eta_expanded<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Expr
 
 /// `etaEq t s`
 fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
-    eta_expanded(chk, t) == Some(s)
+    eta_expanded(chk, t).is_some_and(|t| eqv(chk, t, s))
+}
+
+/// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`).
+fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+    t == s || slean_kernel::expr_eqv(&chk.st, t, s)
 }
 
 /// `isDefEqQuick t s`
@@ -313,7 +318,7 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
         ) => Ok(LB::of(t == s)),
         (ExprView::Sort(u), ExprView::Sort(v)) => Ok(LB::of(is_level_def_eq(chk, u, v)?)),
         (ExprView::Lam(..), ExprView::Lam(..)) | (ExprView::Pi(..), ExprView::Pi(..)) => {
-            if t == s {
+            if eqv(chk, t, s) {
                 Ok(LB::True)
             } else {
                 Ok(LB::of(is_def_eq_binding(chk, t, s)?))
@@ -343,7 +348,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if let Some(s) = pattern_annotation(chk, s) {
         return is_def_eq_quick(chk, t, s);
     }
-    if t == s {
+    if eqv(chk, t, s) {
         return Ok(LB::True);
     }
     if eta_eq(chk, t, s) || eta_eq(chk, s, t) {
