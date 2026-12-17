@@ -4,7 +4,7 @@
 
 use rustc_hash::FxHashMap;
 pub use slean_olean::archive::{
-    Archive, BuildStats, Entry, FILE_NAME, FileId, Policy, build, refresh,
+    Archive, BuildStats, Entry, FILE_NAME, FileId, Policy, build, refresh, written_since,
 };
 use std::sync::{Arc, OnceLock, RwLock};
 

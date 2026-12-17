@@ -19,9 +19,10 @@ pub const USAGE: &str = "  slean-native-check [--lean PATH]
       modules of a store as it exports their .olean files; that a process importing a module
       again after a collection removed its cache entry fills it again; that eight processes
       reading the same uncached modules at once each print the same; and that the `.slean`
-      directories hold no `.olean` file afterwards; and that `lake build --olean` leaves its library
-      directory's region archive current, after a build and after a rebuild. PATH defaults to
-      target/slean-toolchain/bin/lean.
+      directories hold no `.olean` file afterwards; and that a native `lake build` writes no
+      region archive while `lake build --olean` leaves the archives of the library directories
+      it wrote current, after a build and after a rebuild, and writes none for a dependency's
+      directory it did not write. PATH defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// Imports A twice in one process, running its code and freeing its regions each time, its region
@@ -375,8 +376,9 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         })
         .unwrap_or_default();
     // (one region placed elsewhere because its range was taken is a rare chance; the store's five
-    // parts read twice were five)
-    if reads.len() != 3 || reads[0] == 0 || reads[1] > 2 || reads[2] != 0 {
+    // parts read twice were five). The line's fourth count, the reads an earlier read's region
+    // served (spec 011 FR32), is not this check's.
+    if reads.len() < 3 || reads[0] == 0 || reads[1] > 2 || reads[2] != 0 {
         return Err(format!(
             "a store, the cache mapped: a warm import read its regions as {reads:?} (read, \
              relocated, walked): expected some, at most two relocated, none walked"
@@ -543,42 +545,55 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     check_lake_archives(lean, dir)
 }
 
-/// spec 038 FR7: `lake build --olean` (Lake's `.olean` files in a library directory) brings that
-/// directory's region archive up to date (here under `SLEAN_TUNE=region-archives=build`, which every
-/// file system honours; by default only where copies share blocks): after the build it holds every
-/// region file of the directory, and after a module changes and is rebuilt it does again. (The
-/// native `lake build` returned before its archive refresh: its library directories got none.)
+/// spec 038 FR7: a build brings the region archive of each library directory whose region files it
+/// writes up to date, and no other directory's (here under `SLEAN_TUNE=region-archives=build`, which
+/// every file system honours; by default only where copies share blocks). A native `lake build`
+/// writes `.slean` files and no region file: no archive. `lake build --olean` (Lake's `.olean`
+/// files) archives the project's and its path dependency's library directories, both of which it
+/// wrote; after a module of the project changes, it brings the project's archive up to date and
+/// leaves the dependency's directory, which it did not write, as it was (its archive removed
+/// before: none written again). Archiving every package's directory after every build wrote
+/// Mathlib's 6 GB archive on the first build of each fresh copy of a tree (perf-daemon, Dec 17).
 fn check_lake_archives(lean: &Path, dir: &Path) -> Result<(), String> {
     let lake = lean.with_file_name("lake");
     let proj = dir.join("lake-archive");
     mkdir(&proj.join("Proj"))?;
+    mkdir(&proj.join("dep").join("Dep"))?;
     let write = |p: &str, s: &str| {
         std::fs::write(proj.join(p), s).map_err(|e| format!("{}: {e}", proj.join(p).display()))
     };
     write(
         "lakefile.toml",
-        "name = \"proj\"\ndefaultTargets = [\"Proj\"]\n\n[[lean_lib]]\nname = \"Proj\"\n",
+        "name = \"proj\"\ndefaultTargets = [\"Proj\"]\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n\n[[lean_lib]]\nname = \"Proj\"\n",
     )?;
-    write("Proj/A.lean", "def a : Nat := 1\n")?;
+    write(
+        "dep/lakefile.toml",
+        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n",
+    )?;
+    write("dep/Dep.lean", "def d : Nat := 0\n")?;
+    write("Proj/A.lean", "import Dep\ndef a : Nat := d + 1\n")?;
     write("Proj.lean", "import Proj.A\ndef b : Nat := a + 1\n")?;
     let path = std::env::join_paths(lean.parent().map(Path::to_path_buf).into_iter().chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
     ))
     .map_err(|e| e.to_string())?;
-    let build = || -> Result<(), String> {
+    let build = |args: &[&str]| -> Result<(), String> {
         let o = Command::new(&lake)
-            .args(["build", "--olean"])
+            .args(args)
             .current_dir(&proj)
             .env("PATH", &path)
             .env("SLEAN_TUNE", "region-archives=build")
             .env("XDG_CACHE_HOME", dir.join("cache-default"))
             .env_remove("LEAN_PATH")
             .env_remove("SLEAN_OLEAN")
+            // This toolchain's own (a `LEAN_SYSROOT` naming Lean's makes every build an `.olean` one).
+            .env_remove("LEAN_SYSROOT")
             .output()
             .map_err(|e| format!("{}: {e}", lake.display()))?;
         if !o.status.success() {
             return Err(format!(
-                "lake build --olean: {}{}",
+                "lake {}: {}{}",
+                args.join(" "),
                 String::from_utf8_lossy(&o.stdout),
                 String::from_utf8_lossy(&o.stderr)
             ));
@@ -586,21 +601,47 @@ fn check_lake_archives(lean: &Path, dir: &Path) -> Result<(), String> {
         Ok(())
     };
     let lib = proj.join(".lake").join("build").join("lib").join("lean");
-    build()?;
+    let dep_lib = proj
+        .join("dep")
+        .join(".lake")
+        .join("build")
+        .join("lib")
+        .join("lean");
+    let archive = |d: &Path| d.join(slean_olean::archive::FILE_NAME);
+    build(&["build"])?;
+    for d in [&lib, &dep_lib] {
+        if archive(d).exists() {
+            return Err(format!(
+                "a native `lake build` (no region file written) left {}",
+                archive(d).display()
+            ));
+        }
+    }
+    build(&["build", "--olean"])?;
+    for d in [&lib, &dep_lib] {
+        if !slean_olean::archive::is_current(d) {
+            return Err(format!(
+                "after `lake build --olean`, {} is missing or does not hold the directory's region \
+                 files",
+                archive(d).display()
+            ));
+        }
+    }
+    std::fs::remove_file(archive(&dep_lib))
+        .map_err(|e| format!("{}: {e}", archive(&dep_lib).display()))?;
+    write("Proj/A.lean", "import Dep\ndef a : Nat := d + 2\n")?;
+    build(&["build", "--olean"])?;
     if !slean_olean::archive::is_current(&lib) {
         return Err(format!(
-            "after `lake build --olean`, {}/.slean-regions is missing or does not hold the \
+            "after a module changed and `lake build --olean` rebuilt it, {} does not hold the \
              directory's region files",
-            lib.display()
+            archive(&lib).display()
         ));
     }
-    write("Proj/A.lean", "def a : Nat := 2\n")?;
-    build()?;
-    if !slean_olean::archive::is_current(&lib) {
+    if archive(&dep_lib).exists() {
         return Err(format!(
-            "after a module changed and `lake build --olean` rebuilt it, {}/.slean-regions does \
-             not hold the directory's region files",
-            lib.display()
+            "`lake build --olean` wrote {}, though it wrote none of that directory's region files",
+            archive(&dep_lib).display()
         ));
     }
     Ok(())
@@ -663,7 +704,7 @@ fn check_lazy_proofs(lean: &Path, dir: &Path) -> Result<(), String> {
                     .collect()
             })
             .unwrap_or_default();
-        if reads.len() != 3 || reads[0] == 0 || reads[1] * 100 > reads[0] || reads[2] != 0 {
+        if reads.len() < 3 || reads[0] == 0 || reads[1] * 100 > reads[0] || reads[2] != 0 {
             return Err(format!(
                 "{file}: a warm import read its regions as {reads:?} (read, relocated, walked): \
                  expected some, at most one in a hundred relocated, none walked"
