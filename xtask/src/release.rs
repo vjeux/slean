@@ -762,8 +762,9 @@ fn build(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
     let toolchain = match args.value("toolchain") {
         Some(d) => PathBuf::from(d),
-        // The stock release `xtask slean` still builds over (spec 004 FR30, until its `--no-stock`):
-        // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`).
+        // The stock release another Lean version's `xtask slean` still builds over (spec 004 FR30):
+        // `--stock`, else elan's (found on Windows too: `USERPROFILE`, `lean.exe`); the default
+        // version's builds over none (`--no-stock`).
         None => {
             let base = args
                 .value("stock")
@@ -1081,13 +1082,14 @@ fn build_toolchain(
     if lean != LEAN_VERSION {
         cmd.args(["--lean-version", lean]);
     }
-    // spec 035 FR4, DEC-9: the default Lean version's releases carry the library slean builds from
-    // Lean's sources (on Windows too, where it is the release's once its toolchain links with
-    // slean's own DLLs, FR10), and so take nothing from a stock toolchain.
+    // spec 035 FR4, DEC-9, spec 004 FR31: the default Lean version's toolchain is built with nothing
+    // from a stock release (`--no-stock`: slean's own link, headers, sources and libraries) and
+    // carries the library slean builds from Lean's sources, so its release takes nothing from stock
+    // Lean on any platform (the release workflow installs no elan). Another Lean version still
+    // builds over its stock release (`stock`: `--stock`, else elan's).
     if lean == LEAN_VERSION {
-        cmd.arg("--library-from-source");
-    }
-    if let Some(s) = stock {
+        cmd.args(["--no-stock", "--library-from-source"]);
+    } else if let Some(s) = stock {
         cmd.arg("--toolchain-base").arg(s);
     }
     if let Some(j) = jobs {
