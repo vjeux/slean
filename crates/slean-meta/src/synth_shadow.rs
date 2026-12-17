@@ -76,13 +76,16 @@ pub(crate) struct SynthMemo {
     root_all: Option<Vec<(Key, Obj)>>,
     /// `getUnify`'s candidates for types without metavariables (they depend on the term and the
     /// tree alone).
-    unify: FxHashMap<ExprId, Vec<InstanceEntry>>,
+    unify: FxHashMap<ExprId, UnifyEntry>,
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
-    /// `getInstances`' global candidates by metavariable-free type ([`SynthHost::instances_memo`]).
-    instances:
-        slean_meta_arena::FxHashMap<ExprId, std::rc::Rc<[slean_meta_arena::synth::Instance]>>,
+    /// `getInstances`' global candidates by metavariable-free type, with the environment in which
+    /// they last held ([`SynthHost::instances_memo_get`]).
+    instances: slean_meta_arena::FxHashMap<
+        ExprId,
+        (std::rc::Rc<[slean_meta_arena::synth::Instance]>, Obj),
+    >,
     /// The nested resolutions' answers ([`SynthHost::nested_cache`]) in the environment `nested_env`
     /// (by address): kept across questions, as Meta's resolution cache keeps them.
     nested: slean_meta_arena::FxHashMap<slean_meta_arena::synth::NestedKey, Option<AbstractResult>>,
@@ -102,8 +105,6 @@ impl SynthMemo {
         }
         if !self.nested_env.as_ref().is_some_and(|e| e.ptr_eq(env)) {
             self.nested.clear();
-            self.unify.clear();
-            self.instances.clear();
             self.nested_env = Some(env.clone());
         }
     }
@@ -363,15 +364,30 @@ impl SynthHost for MetaCtx {
         let mut tree = state(chk).tree.take().expect("the instance tree");
         let t0 = std::time::Instant::now();
         let closed = !chk.st.expr(ty).has_mvar();
-        let r = match tree.memo.unify.get(&ty) {
-            Some(es) if closed => Ok(es.clone()),
-            _ => {
-                let r = slean_meta_arena::discr::get_unify(chk, &mut tree, ty);
-                if closed && let Ok(es) = &r {
-                    tree.memo.unify.insert(ty, es.clone());
-                }
-                r
+        let r = if closed && unify_holds(chk, &mut tree.memo, ty) {
+            Ok(tree.memo.unify[&ty].result.clone())
+        } else {
+            // The unfolding decisions it rests on recorded (`UNFOLD_LOG`).
+            let prev = UNFOLD_LOG.with(|l| l.replace(Some(Vec::new())));
+            let r = if closed {
+                slean_meta_arena::discr::with_fresh_caches(|| {
+                    slean_meta_arena::discr::get_unify(chk, &mut tree, ty)
+                })
+            } else {
+                slean_meta_arena::discr::get_unify(chk, &mut tree, ty)
+            };
+            let log = UNFOLD_LOG.with(|l| l.replace(prev)).unwrap_or_default();
+            if closed && let Ok(es) = &r {
+                tree.memo.unify.insert(
+                    ty,
+                    UnifyEntry {
+                        result: es.clone(),
+                        unfolds: log.into(),
+                        env: chk.ctx.env.as_obj().clone(),
+                    },
+                );
             }
+            r
         };
         let s = state(chk);
         s.getunify_ns += t0.elapsed().as_nanos() as u64;
@@ -448,19 +464,40 @@ impl SynthHost for MetaCtx {
         state(chk).max_size
     }
 
-    fn instances_memo<'c>(
-        chk: &'c mut slean_kernel::Checker<'_, Self>,
-    ) -> Option<
-        &'c mut slean_meta_arena::FxHashMap<
-            ExprId,
-            std::rc::Rc<[slean_meta_arena::synth::Instance]>,
-        >,
-    > {
-        let s = state(chk);
-        if s.exporting {
+    fn instances_memo_get(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        ty: ExprId,
+    ) -> Option<std::rc::Rc<[slean_meta_arena::synth::Instance]>> {
+        if state(chk).exporting {
             return None;
         }
-        s.tree.as_mut().map(|t| &mut t.memo.instances)
+        let mut tree = state(chk).tree.take()?;
+        let r = tree.memo.instances.get(&ty).cloned().filter(|(_, env)| {
+            env.ptr_eq(chk.ctx.env.as_obj()) || unify_holds(chk, &mut tree.memo, ty)
+        });
+        if r.is_some() {
+            let env = chk.ctx.env.as_obj().clone();
+            if let Some(e) = tree.memo.instances.get_mut(&ty) {
+                e.1 = env;
+            }
+        }
+        state(chk).tree = Some(tree);
+        r.map(|(v, _)| v)
+    }
+
+    fn instances_memo_put(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        ty: ExprId,
+        v: std::rc::Rc<[slean_meta_arena::synth::Instance]>,
+    ) {
+        let env = chk.ctx.env.as_obj().clone();
+        let s = state(chk);
+        if s.exporting {
+            return;
+        }
+        if let Some(t) = s.tree.as_mut() {
+            t.memo.instances.insert(ty, (v, env));
+        }
     }
 
     fn nested_cache<'c>(
@@ -1375,4 +1412,48 @@ pub(crate) fn synth_pending_outside(
     })();
     chk.ctx.synth_seed = Some(seed);
     r
+}
+
+/// `getUnify`'s candidates for a metavariable-free type, the unfolding decisions they rest on
+/// (transparency, at a matcher, constant, unfolds: [`log_unfold`]), and the environment in which
+/// they last held.
+pub(crate) struct UnifyEntry {
+    result: Vec<InstanceEntry>,
+    unfolds: std::rc::Rc<[(crate::basic::TransparencyMode, bool, NameId, bool)]>,
+    env: Obj,
+}
+
+thread_local! {
+    /// The unfolding decisions made while a `getUnify` is recorded.
+    static UNFOLD_LOG: std::cell::RefCell<Option<Vec<(crate::basic::TransparencyMode, bool, NameId, bool)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Records an unfolding decision while a `getUnify` is recorded (MetaCtx's `unfold_ok`).
+pub(crate) fn log_unfold(t: crate::basic::TransparencyMode, at_matcher: bool, n: NameId, b: bool) {
+    UNFOLD_LOG.with(|l| {
+        if let Some(v) = l.borrow_mut().as_mut() {
+            v.push((t, at_matcher, n, b));
+        }
+    });
+}
+
+/// Whether the kept `getUnify` candidates for `ty` hold in the question's environment: the one
+/// they were made in, or one where every unfolding decision they rest on is the same (reducibility
+/// can change from one environment to the next).
+fn unify_holds(chk: &slean_kernel::Checker<'_, MetaCtx>, memo: &mut SynthMemo, ty: ExprId) -> bool {
+    let Some(e) = memo.unify.get_mut(&ty) else {
+        return false;
+    };
+    if e.env.ptr_eq(chk.ctx.env.as_obj()) {
+        return true;
+    }
+    let holds = e.unfolds.iter().all(|&(t, m, n, b)| {
+        let name = chk.ctx.name_obj(&chk.st, n);
+        crate::get_unfoldable_const::can_unfold_name_env(&chk.ctx.env, t, m, &name) == b
+    });
+    if holds {
+        e.env = chk.ctx.env.as_obj().clone();
+    }
+    holds
 }

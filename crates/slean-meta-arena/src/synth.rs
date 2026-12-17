@@ -88,12 +88,15 @@ pub trait SynthHost: ArenaCtx {
     /// not visible to an environment that is exporting.
     fn instance_hidden(chk: &mut Checker<'_, Self>, name: NameId) -> bool;
 
-    /// `getInstances`' global candidates (sorted, the hidden ones left out) by metavariable-free
-    /// type, kept while the index, the erased instances and the environment stay the same (`None`:
-    /// not kept, as while exporting).
-    fn instances_memo<'c>(
-        chk: &'c mut Checker<'_, Self>,
-    ) -> Option<&'c mut FxHashMap<ExprId, std::rc::Rc<[Instance]>>>;
+    /// `getInstances`' global candidates (sorted, the hidden ones left out) for a
+    /// metavariable-free type, kept while they hold (`None`: none kept, as while exporting).
+    fn instances_memo_get(
+        chk: &mut Checker<'_, Self>,
+        ty: ExprId,
+    ) -> Option<std::rc::Rc<[Instance]>>;
+
+    /// Keeps `getInstances`' global candidates for the metavariable-free type `ty`.
+    fn instances_memo_put(chk: &mut Checker<'_, Self>, ty: ExprId, v: std::rc::Rc<[Instance]>);
 
     /// The question's local instances, in order: each class name and free variable.
     fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>;
@@ -707,7 +710,7 @@ fn instances_of<C: SynthHost>(
     {
         let closed = !chk.st.expr(ty).has_mvar();
         let kept = if closed {
-            C::instances_memo(chk).and_then(|m| m.get(&ty).cloned())
+            C::instances_memo_get(chk, ty)
         } else {
             None
         };
@@ -743,8 +746,8 @@ fn instances_of<C: SynthHost>(
                     });
                 }
                 let g: std::rc::Rc<[Instance]> = g.into();
-                if closed && let Some(m) = C::instances_memo(chk) {
-                    m.insert(ty, g.clone());
+                if closed {
+                    C::instances_memo_put(chk, ty, g.clone());
                 }
                 g
             }

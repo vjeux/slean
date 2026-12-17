@@ -1024,6 +1024,7 @@ impl ReduceCtx for MetaCtx {
         let n = c.name();
         let key = (self.transparency as u8, self.at_matcher, n);
         if let Some(&b) = self.unfold.borrow().get(&key) {
+            synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
             return b;
         }
         let name = self.name_obj(st, n);
@@ -1034,6 +1035,7 @@ impl ReduceCtx for MetaCtx {
             &name,
         );
         self.unfold.borrow_mut().insert(key, b);
+        synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
         b
     }
 
