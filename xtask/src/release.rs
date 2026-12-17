@@ -2251,6 +2251,78 @@ fn machine() -> String {
     format!("{model}, {threads} threads")
 }
 
+/// spec 038 DEC-2, FR4: the three runs of `import Lean` with a cache of their own (`cache_env`: a
+/// HOME, and on Windows a LOCALAPPDATA, of their own), on every platform: the first fills it, under
+/// the cold bar, and leaves its import image's marker; the second saves the image, under the save
+/// bar; the third loads it, under the warm bar. Each run's image event is expected
+/// (`SLEAN_LOG=image`), so that the warm bar holds a warm import (vjeux-mac, Dec 14: the second run,
+/// an image save, had been barred as the warm one; so had Windows' second of its two runs, with no
+/// user time or memory measured, until Dec 17). On Unix (`unix`) the first runs under a shell's
+/// open-file limit on macOS (256, launchd's default): a fill once kept a file open per module and
+/// failed with "Too many open files" (olean/db, Dec 14). `lean` is the toolchain's, `lean_path` its
+/// path for the shell.
+fn import_runs<'a>(
+    unix: bool,
+    lean: PathBuf,
+    lean_path: &'a str,
+    elab: &'a Path,
+    cache_env: &[(&'a str, &'a str)],
+    [cold_bar, save_bar, warm_bar]: [Option<Bar>; 3],
+) -> Vec<SmokeStep<'a>> {
+    let with_log = |log: &'static str| {
+        let mut env = cache_env.to_vec();
+        env.push(("SLEAN_LOG", log));
+        env
+    };
+    let (cold_label, cold_exe, cold_args): (&str, PathBuf, Vec<&str>) = if unix {
+        (
+            "lean ImportLean.lean (a cold cache, at most 256 open files)",
+            PathBuf::from("/bin/sh"),
+            vec![
+                "-c",
+                "ulimit -n 256 && exec \"$0\" \"$@\"",
+                lean_path,
+                "ImportLean.lean",
+            ],
+        )
+    } else {
+        (
+            "lean ImportLean.lean (a cold cache)",
+            lean.clone(),
+            vec!["ImportLean.lean"],
+        )
+    };
+    vec![
+        (
+            cold_label,
+            cold_exe,
+            cold_args,
+            elab,
+            vec!["marker ".into()],
+            with_log("image"),
+            cold_bar,
+        ),
+        (
+            "lean ImportLean.lean (a warm cache, saving its import image)",
+            lean.clone(),
+            vec!["ImportLean.lean"],
+            elab,
+            vec!["save ".into()],
+            with_log("image"),
+            save_bar,
+        ),
+        (
+            "lean ImportLean.lean (a warm cache, from its import image)",
+            lean,
+            vec!["ImportLean.lean"],
+            elab,
+            vec!["hit ".into()],
+            with_log("image,region-stats"),
+            warm_bar,
+        ),
+    ]
+}
+
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
 fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
@@ -2345,92 +2417,33 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         vec![],
         None,
     )];
+    let mut cache_env: Vec<(&str, &str)> = vec![("HOME", home256_s.as_str())];
+    if cfg!(windows) {
+        cache_env.push(("LOCALAPPDATA", home256_s.as_str()));
+    }
+    steps.extend(import_runs(
+        cfg!(unix),
+        bin_tool("lean"),
+        &lean_path,
+        elab.as_path(),
+        &cache_env,
+        [cold_bar, save_bar, warm_bar],
+    ));
     if cfg!(unix) {
-        // A shell's open-file limit on macOS (256, launchd's default) while `lean` fills a cold region
-        // cache with the Lean core: a fill once kept a file open per module and failed with "Too many
-        // open files" (olean/db, Dec 14). A HOME of its own, so that its cache is cold: this first
-        // run fills it, under the cold bar, and leaves its import image's marker; the second saves the
-        // image, under the save bar; the third loads it, under the warm bar. Each run's image event is
-        // expected (`SLEAN_LOG=image`), so that the warm bar holds a warm import (vjeux-mac, Dec 14:
-        // the second run, an image save, had been barred as the warm one).
-        steps.extend([
-            (
-                "lean ImportLean.lean (a cold cache, at most 256 open files)",
-                PathBuf::from("/bin/sh"),
-                vec![
-                    "-c",
-                    "ulimit -n 256 && exec \"$0\" \"$@\"",
-                    &lean_path,
-                    "ImportLean.lean",
-                ],
-                elab.as_path(),
-                vec!["marker ".into()],
-                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
-                cold_bar,
-            ),
-            (
-                "lean ImportLean.lean (a warm cache, saving its import image)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec!["save ".into()],
-                vec![("HOME", home256_s.as_str()), ("SLEAN_LOG", "image")],
-                save_bar,
-            ),
-            (
-                "lean ImportLean.lean (a warm cache, from its import image)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec!["hit ".into()],
-                vec![
-                    ("HOME", home256_s.as_str()),
-                    ("SLEAN_LOG", "image,region-stats"),
-                ],
-                warm_bar,
-            ),
-            (
-                "lean Smoke.lean (at most 256 open files)",
-                PathBuf::from("/bin/sh"),
-                vec![
-                    "-c",
-                    "ulimit -n 256 && exec \"$0\" \"$@\"",
-                    &lean_path,
-                    "Smoke.lean",
-                ],
-                elab.as_path(),
-                vec!["slean smoke: true".into(), "slean smoke 45".into()],
-                vec![("HOME", home256_s.as_str())],
-                None,
-            ),
-        ]);
-    } else {
-        steps.extend([
-            (
-                "lean ImportLean.lean (a cold cache)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec![],
-                vec![
-                    ("HOME", home256_s.as_str()),
-                    ("LOCALAPPDATA", home256_s.as_str()),
-                ],
-                cold_bar,
-            ),
-            (
-                "lean ImportLean.lean (a warm cache)",
-                bin_tool("lean"),
-                vec!["ImportLean.lean"],
-                elab.as_path(),
-                vec![],
-                vec![
-                    ("HOME", home256_s.as_str()),
-                    ("LOCALAPPDATA", home256_s.as_str()),
-                ],
-                warm_bar,
-            ),
-        ]);
+        steps.push((
+            "lean Smoke.lean (at most 256 open files)",
+            PathBuf::from("/bin/sh"),
+            vec![
+                "-c",
+                "ulimit -n 256 && exec \"$0\" \"$@\"",
+                &lean_path,
+                "Smoke.lean",
+            ],
+            elab.as_path(),
+            vec!["slean smoke: true".into(), "slean smoke 45".into()],
+            cache_env.clone(),
+            None,
+        ));
     }
     steps.extend([
         (
@@ -2600,8 +2613,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         });
         let mut stdout = String::new();
         let _ = so.read_to_string(&mut stdout);
-        // Reaped with its resource usage (and its waited-for children's).
-        #[cfg(unix)]
+        // Reaped with its resource usage (on Unix its waited-for children's included; on Windows the
+        // process's own, `lean` running none).
         let (reaped, user_s, rss_mb) = {
             use wait4::Wait4;
             match child.wait4() {
@@ -2613,8 +2626,6 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 Err(e) => (Err(e), 0.0, 0),
             }
         };
-        #[cfg(not(unix))]
-        let (reaped, user_s, rss_mb) = (child.wait(), 0.0, 0u64);
         let _ = done.send(());
         let timed_out = watchdog.join().unwrap_or(false);
         let stderr = reader.join().unwrap_or_default();
@@ -4004,6 +4015,58 @@ mod tests {
         );
         assert!(COLD_IMPORT_BAR.user_s > SAVE_IMPORT_BAR.user_s);
         assert!(SAVE_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
+    }
+
+    /// spec 038 DEC-2, FR4: `release verify` runs `import Lean` three times on every platform,
+    /// Windows included (whose release of Dec 17 ran two, barred its second, an image save, as the
+    /// warm import, and measured neither's user time or memory): a cold fill under the cold bar, an
+    /// image save under the save bar and an image load under the warm bar, each expecting its image
+    /// event, all with the same cache of their own.
+    #[test]
+    fn every_platform_bars_the_three_imports_by_their_image_events() {
+        let bars = [
+            Some(COLD_IMPORT_BAR),
+            Some(SAVE_IMPORT_BAR),
+            Some(WARM_IMPORT_BAR),
+        ];
+        let env = [("HOME", "h"), ("LOCALAPPDATA", "h")];
+        for unix in [true, false] {
+            let runs = import_runs(
+                unix,
+                PathBuf::from("lean"),
+                "lean",
+                Path::new("elab"),
+                &env,
+                bars,
+            );
+            let got: Vec<(Vec<String>, Option<f64>, Option<&str>)> = runs
+                .iter()
+                .map(|r| {
+                    let log = r.5.iter().find(|(k, _)| *k == "SLEAN_LOG").map(|e| e.1);
+                    (r.4.clone(), r.6.map(|b| b.user_s), log)
+                })
+                .collect();
+            assert_eq!(
+                got,
+                vec![
+                    (vec!["marker ".to_string()], Some(70.0), Some("image")),
+                    (vec!["save ".to_string()], Some(8.0), Some("image")),
+                    (
+                        vec!["hit ".to_string()],
+                        Some(1.0),
+                        Some("image,region-stats")
+                    ),
+                ],
+                "unix: {unix}"
+            );
+            assert!(
+                runs[2].0.ends_with("from its import image)"),
+                "region reads checked"
+            );
+            assert!(runs.iter().all(|r| env.iter().all(|e| r.5.contains(e))));
+            // Only Unix limits the cold fill's open files, through a shell.
+            assert_eq!(runs[0].1 == Path::new("/bin/sh"), unix);
+        }
     }
 
     /// spec 035 FR4: a stock toolchain whose lib/lean holds one of slean's Lean-core files (a store,
