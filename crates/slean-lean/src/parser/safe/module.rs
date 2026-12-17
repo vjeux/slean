@@ -315,29 +315,6 @@ fn opt_tk(stx: &Syntax) -> Option<Syntax> {
     b::node_args(stx).get(0).cloned()
 }
 
-// spec 036 FR2: v4.37's `parseHeader inputCtx (startPos : String.Pos.Raw := 0)` takes the
-// position to start at; its Lean source changed, so its port is held there and its compiled
-// original runs (the callers that follow v4.37 call it through this import).
-slean_version::if_ge_4_37! {
-    lean_obj::import! {
-        /// `Lean.Parser.parseHeader inputCtx startPos` (v4.37)
-        #[slot]
-        pub fn parse_header_at(
-            input_ctx: lean_types::lean::parser::types::InputContext,
-            start_pos: lean_types::init::prelude::PosRaw,
-        ) -> core::result::Result<
-            lean_types::Prod<
-                lean_types::init::prelude::TSyntax,
-                lean_types::Prod<
-                    lean_types::lean::parser::module::ModuleParserState,
-                    lean_types::lean::message::MessageLog,
-                >,
-            >,
-            lean_types::init::system::io_error::Error,
-        > = "l_Lean_Parser_parseHeader";
-    }
-}
-
 /// `parseHeader inputCtx : IO (TSyntax ``Module.header × ModuleParserState × MessageLog)`
 /// (src/Lean/Parser/Module.lean): the header parsed in an empty environment with the header's
 /// tokens, its errors, and the import modifiers that need `module`.
