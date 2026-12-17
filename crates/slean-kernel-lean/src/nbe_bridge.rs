@@ -1527,16 +1527,25 @@ static KNOWNS_THEOREMS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    with_known_in(&KNOWNS, false, f)
+    with_known_in(&KNOWNS, false, None, f)
 }
 
-/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`.
+/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`:
+/// the store numbered `prefer` when it is free (a Step 3 arena's overlay is on it,
+/// [`with_persistent_meta_checker`]), else the last given back.
 fn with_known_in<T>(
     pool: &Mutex<Vec<Box<Known>>>,
     theorems: bool,
+    prefer: Option<u64>,
     f: impl FnOnce(&mut Known) -> T,
 ) -> T {
-    let free = pool.lock().unwrap_or_else(|e| e.into_inner()).pop();
+    let free = {
+        let mut p = pool.lock().unwrap_or_else(|e| e.into_inner());
+        match prefer.and_then(|id| p.iter().position(|k| k.id == id)) {
+            Some(i) => Some(p.swap_remove(i)),
+            None => p.pop(),
+        }
+    };
     let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
     let r = f(&mut known);
     if known.too_big() {
@@ -1621,7 +1630,7 @@ pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, |known| {
+        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, None, |known| {
             check_with(known, env, d, kind)
         }),
         v => v,
@@ -2551,7 +2560,11 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
     ctx: C,
     f: impl FnOnce(&mut slean_kernel::Checker<'_, C>, bool) -> R,
 ) -> R {
-    with_known(|known| {
+    // The store the arena's overlay is on, when free: the overlay and the caller's records of it
+    // are kept (another store empties them, and checks on other threads take and give back
+    // stores between questions).
+    let prefer = arena.parts.is_some().then_some(arena.store.0);
+    with_known_in(&KNOWNS, false, prefer, |known| {
         reset_for(known, env);
         if known.store.is_none() {
             *known = Known::new(known.theorems);
