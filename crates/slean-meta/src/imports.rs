@@ -560,6 +560,11 @@ pub fn synth_instance_max_size_option() -> (Name, usize) {
     core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_SIZE.get())
 }
 
+/// `synthInstance.maxHeartbeats`'s name and default.
+pub fn synth_instance_max_heartbeats_option() -> (Name, usize) {
+    core_lean::nat_option(crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get())
+}
+
 /// `backward.synthInstance.canonInstances`'s name and default.
 pub fn canon_instances_option() -> (Name, bool) {
     core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get())

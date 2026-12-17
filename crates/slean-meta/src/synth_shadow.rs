@@ -1,36 +1,46 @@
-//! LOCAL ONLY, never on main (spec 006 DEC-8, the coordinator's Step 3 guardrail): native type
-//! class resolution (slean-meta-arena's `synth`) beside Lean's, on the same questions, with
-//! `PELAB_SYNTH_SHADOW=1`. At each outermost `SynthInstance.main` (the new metavariable context
-//! depth already entered), the question is decoded into a checker's overlay (the context before
-//! the search, its unassigned metavariables, the local instances, the name generator), the
-//! native engine runs, and its answer (`AbstractMVarsResult`) and the names it took are compared
-//! with Lean's. Nothing is written back.
+//! Native type class resolution (spec 020 FR10): each outermost `SynthInstance.main` (the new
+//! metavariable context depth already entered) is answered by slean-meta-arena's `synth` engine.
+//! The question is decoded into the thread's persistent overlay (the context before the search,
+//! its unassigned metavariables, the local instances, the name generator), the engine runs, and
+//! its answer (`AbstractMVarsResult`) is encoded back, the name generator advanced past the names
+//! it took. Where it declines, Lean's search answers. With `SLEAN_DEBUG=synth-shadow`, Lean's
+//! search answers every question and the native answer is compared with it (counts at exit);
+//! `SLEAN_DEBUG=synth-shadow-steps` adds the engine's steps to the differing samples.
 
 use super::*;
 use lean_types::compat::{CompatTrieView as ObjTrieView, discr_trie_force, discr_trie_view};
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyView, Trie};
 use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
 use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
-use std::collections::HashSet as StdHashSet;
-use std::sync::atomic::Ordering::Relaxed;
 
 slean_core::static_name! {
     C_SYNTH = "Meta.synthInstance";
+    N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
 }
 
-/// Whether the harness runs (`PELAB_SYNTH_SHADOW=1`), read once.
-pub(crate) fn native() -> bool {
+/// Whether Lean's search answers and the native engine's answer is compared with it
+/// (`SLEAN_DEBUG=synth-shadow`), read once.
+pub(crate) fn shadow_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PELAB_SYNTH_NATIVE").is_some())
+    *ON.get_or_init(|| slean_config::debug("synth-shadow"))
 }
 
-pub(crate) fn enabled() -> bool {
+/// Whether the differing samples carry the engine's steps (`SLEAN_DEBUG=synth-shadow-steps`).
+fn steps_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var_os("PELAB_SYNTH_SHADOW").is_some()
-            || std::env::var_os("PELAB_SYNTH_NATIVE").is_some()
-    })
+    *ON.get_or_init(|| slean_config::debug("synth-shadow-steps"))
 }
+
+/// Heartbeats charged per step of the native search (spec 001 FR5's heuristic): about half of
+/// what Lean's search allocates per step (Mathlib's Order/Field/Basic and Order/Lattice: about 230
+/// heartbeats per native step), so a runaway search still meets `synthInstance.maxHeartbeats`.
+const HEARTBEATS_PER_STEP: u64 = 100;
+
+/// The native search's step budget: past it, Lean's search answers (and meets its own limits).
+const MAX_STEPS: u64 = 1_000_000;
+
+/// Lean's default `maxHeartbeats` (src/Lean/CoreM.lean's `maxHeartbeats`, in thousands).
+const LEAN_MAX_HEARTBEATS: u64 = 200_000;
 
 /// The question's type class resolution state the engine reads through [`SynthHost`].
 pub(crate) struct SynthState {
@@ -43,8 +53,12 @@ pub(crate) struct SynthState {
     exporting: bool,
     tree: Option<InstTree>,
     steps: u64,
-    /// Nanoseconds spent in `getUnify` (decoding the instance tree's nodes and walking them).
-    getunify_ns: u64,
+    /// The heartbeat count when the search started, and `synthInstance.maxHeartbeats` (times
+    /// 1000; 0: no limit).
+    heartbeats_start: u64,
+    max_heartbeats: u64,
+    /// The elaboration's cancellation token (`Core.checkInterrupted`).
+    cancel: Option<lean_types::init::system::cancel_token::CancelToken>,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
     /// The nested resolutions' answers whose keys have metavariables (this question's only).
@@ -345,10 +359,26 @@ fn state<'c>(chk: &'c mut slean_kernel::Checker<'_, MetaCtx>) -> &'c mut SynthSt
 
 impl SynthHost for MetaCtx {
     fn check_system(chk: &mut slean_kernel::Checker<'_, Self>) -> slean_kernel::R<()> {
+        // `SynthInstance.checkSystem`: past a limit, Lean's search runs from the start and meets
+        // it with its own message.
         let s = state(chk);
         s.steps += 1;
-        if s.steps > 1_000_000 {
-            return slean_meta_arena::decline("synth shadow: step budget");
+        if s.steps > MAX_STEPS {
+            return slean_meta_arena::decline("synthInstance: the step budget");
+        }
+        lean_obj::charge(HEARTBEATS_PER_STEP);
+        if s.max_heartbeats != 0
+            && slean_leanobj::abi::heartbeats().saturating_sub(s.heartbeats_start)
+                > s.max_heartbeats
+        {
+            return slean_meta_arena::decline("synthInstance: maxHeartbeats");
+        }
+        if s.steps % 64 == 0
+            && s.cancel
+                .as_ref()
+                .is_some_and(lean_calls::init::system::cancel_token::is_set)
+        {
+            return slean_meta_arena::decline("synthInstance: interrupted");
         }
         Ok(())
     }
@@ -362,7 +392,6 @@ impl SynthHost for MetaCtx {
         ty: ExprId,
     ) -> slean_kernel::R<Vec<InstanceEntry>> {
         let mut tree = state(chk).tree.take().expect("the instance tree");
-        let t0 = std::time::Instant::now();
         let closed = !chk.st.expr(ty).has_mvar();
         let r = if closed && unify_holds(chk, &mut tree.memo, ty) {
             Ok(tree.memo.unify[&ty].result.clone())
@@ -389,18 +418,7 @@ impl SynthHost for MetaCtx {
             }
             r
         };
-        let s = state(chk);
-        s.getunify_ns += t0.elapsed().as_nanos() as u64;
-        s.tree = Some(tree);
-        if std::env::var_os("PELAB_SYNTH_DEBUG").is_some()
-            && let Ok(es) = &r
-        {
-            let names: Vec<String> = es
-                .iter()
-                .map(|e| format!("{}@{}", chk.st.name_to_string(e.name), e.priority))
-                .collect();
-            eprintln!("synth-debug getUnify {} -> {}", chk.pp(ty), names.join(" "));
-        }
+        state(chk).tree = Some(tree);
         r
     }
 
@@ -520,7 +538,13 @@ impl SynthHost for MetaCtx {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The comparison.
+// The comparison (`SLEAN_DEBUG=synth-shadow`) and the counts (`SLEAN_DEBUG=synth-native-stats`).
+
+/// Whether the questions are counted (printed at exit).
+fn stats_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| shadow_enabled() || slean_config::debug("synth-native-stats"))
+}
 
 #[derive(Default)]
 struct Counts {
@@ -536,22 +560,19 @@ struct Counts {
 }
 
 static COUNTS: std::sync::Mutex<Option<Counts>> = std::sync::Mutex::new(None);
-/// Nanoseconds, all questions: decoding and setup, the native engine, its `getUnify` part.
-static SETUP_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static NATIVE_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static UNKEPT_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static GETUNIFY_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static OBJ_ALL_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-/// Setup steps (ns): enter, reset, begin, roots, collect, hints, lctx + mvars, mctx, kept, dropped, exit.
-static STEP_NS: [std::sync::atomic::AtomicU64; 12] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 12];
 
 fn with_counts(f: impl FnOnce(&mut Counts)) {
+    if !stats_enabled() {
+        return;
+    }
     static HOOKED: std::sync::Once = std::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
             let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(c) = g.as_ref() {
+            let Some(c) = g.as_ref() else {
+                return;
+            };
+            if shadow_enabled() {
                 eprintln!(
                     "synth-shadow: agree {} (names too {}), differ {}, declined {}, skipped {}; obj {:.1} ms, native {:.1} ms (agreeing)",
                     c.agree,
@@ -562,60 +583,19 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
                     c.obj_ns as f64 / 1e6,
                     c.native_ns as f64 / 1e6
                 );
-                let mut rs: Vec<_> = c.decline_reasons.iter().collect();
-                rs.sort_by(|a, b| b.1.cmp(a.1));
-                for (r, n) in rs.iter().take(15) {
-                    eprintln!("synth-shadow declined {n}: {r}");
-                }
-                for s in &c.samples {
-                    eprintln!("synth-shadow sample: {s}");
-                }
-                use std::sync::atomic::Ordering::Relaxed;
+            } else {
                 eprintln!(
-                    "synth-shadow time (all questions): obj {:.1} ms, setup {:.1} ms, native {:.1} ms (getUnify {:.1} ms)",
-                    OBJ_ALL_NS.load(Relaxed) as f64 / 1e6,
-                    SETUP_NS.load(Relaxed) as f64 / 1e6,
-                    NATIVE_ALL_NS.load(Relaxed) as f64 / 1e6,
-                    GETUNIFY_NS.load(Relaxed) as f64 / 1e6
+                    "synth-native: answered {}, declined {}, skipped {}",
+                    c.agree, c.declined, c.skipped
                 );
-                let ms = |i: usize| STEP_NS[i].load(Relaxed) as f64 / 1e6;
-                let ph = |i: usize| slean_meta_arena::synth::PHASE_NS[i].load(Relaxed) as f64 / 1e6;
-                eprintln!(
-                    "synth-shadow engine phases (inclusive): getInstances {:.1}, tryResolve {:.1}, mkTableKey {:.1}, nested synthInstance {:.1} ms; getInstances: telescope+isClass {:.1}, instances {:.1}, locals {:.1} ms; tryResolve: getSubgoals {:.1}, isDefEq {:.1} ms; snapshot+restore {:.1} ms",
-                    ph(0), ph(1), ph(2), ph(4), ph(5), ph(6), ph(7), ph(3), ph(8), ph(9)
-                );
-                {
-                    let pn = |i: usize| slean_meta_arena::synth::PHASE_NODES[i].load(Relaxed);
-                    eprintln!(
-                        "synth-shadow new terms (inclusive): getInstances {}, tryResolve {}, getSubgoals {}, isDefEq {}, nested {}",
-                        pn(0), pn(1), pn(3), pn(8), pn(4)
-                    );
-                    eprintln!(
-                        "synth-shadow tries: {} (failed with no binders {}, failed under binders {})",
-                        pn(12), pn(10), pn(11)
-                    );
-                    eprintln!(
-                        "synth-shadow getUnify: {} calls, {} trie nodes visited, {} reduceDT",
-                        pn(7), pn(5), pn(6)
-                    );
-                }
-                eprintln!(
-                    "synth-shadow instances memo: {} hits, {} closed misses, {} goals with metavariables; reduceDT {:.1} ms",
-                    slean_meta_arena::synth::PHASE_NS[10].load(Relaxed),
-                    slean_meta_arena::synth::PHASE_NS[11].load(Relaxed),
-                    slean_meta_arena::synth::PHASE_NS[12].load(Relaxed),
-                    slean_meta_arena::synth::PHASE_NS[13].load(Relaxed) as f64 / 1e6
-                );
-                eprintln!(
-                    "synth-shadow setup steps: before {:.1}, enter {:.1}, reset {:.1}, begin {:.1}, roots {:.1}, collect {:.1}, hints {:.1}, lctx+mvars {:.1}, mctx {:.1}, exit {:.1} ms; kept {} dropped {}",
-                    ms(11), ms(0), ms(1), ms(2), ms(3), ms(4), ms(5), ms(6), ms(7), ms(10),
-                    STEP_NS[8].load(Relaxed), STEP_NS[9].load(Relaxed)
-                );
-                eprintln!(
-                    "synth-shadow native per question: kept {:.1} us, after a reset {:.1} us",
-                    (NATIVE_ALL_NS.load(Relaxed) - UNKEPT_NS.load(Relaxed)) as f64 / 1e3 / STEP_NS[8].load(Relaxed).max(1) as f64,
-                    UNKEPT_NS.load(Relaxed) as f64 / 1e3 / STEP_NS[9].load(Relaxed).max(1) as f64
-                );
+            }
+            let mut rs: Vec<_> = c.decline_reasons.iter().collect();
+            rs.sort_by(|a, b| b.1.cmp(a.1));
+            for (r, n) in rs.iter().take(15) {
+                eprintln!("synth-shadow declined {n}: {r}");
+            }
+            for s in &c.samples {
+                eprintln!("synth-shadow sample: {s}");
             }
         })
     });
@@ -623,10 +603,10 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
     f(g.get_or_insert_with(Counts::default))
 }
 
-/// Runs the native engine on the question Lean's `SynthInstance.main ty maxResultSize` just
-/// answered (`result`), from the metavariable context and name generator it started from.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn shadow(
+/// Answers the question `SynthInstance.main ty maxResultSize` with the native engine, from the
+/// metavariable context and name generator it starts from (`Want::Promote`: `None` where it
+/// declines), or compares its answer with Lean's (`Want::Answer`, `Want::Stuck`: the shadow).
+pub(crate) fn native_main(
     m: &mut MetaM<'_>,
     ty: &Expr,
     max_result_size: usize,
@@ -635,15 +615,35 @@ pub(crate) fn shadow(
     want: Want<'_>,
     obj_ns: u64,
 ) -> Option<Native> {
-    let pre_t0 = std::time::Instant::now();
     use lean_types::init::meta_types::NameGeneratorApi as _;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
-    // Traces and diagnostics are the Obj engine's own (the native one has none).
+    // Traces and diagnostics are the Obj engine's own (the native one has none), and so is a
+    // search under a heartbeat limit below Lean's default (its message where Lean's search stops:
+    // spec 020 FR7).
+    let opts = synth_options(&m.inner().options());
+    let (core_max, cancel) = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        let cold = m.inner().ctx().to_cold();
+        (
+            cold.max_heartbeats().to_u64().unwrap_or(u64::MAX),
+            cold.cancel_tk_q().get().cloned(),
+        )
+    };
     if slean_core::rt::trace::is_tracing_enabled_for(m.inner(), C_SYNTH.get())
         || m.inner().is_diagnostics_enabled()
+        || (core_max != 0 && core_max < LEAN_MAX_HEARTBEATS * 1000)
+        || opts.max_heartbeats.is_none()
+        // The engine reduces `Nat.pow` up to the default threshold only.
+        || slean_data::data::options::get_nat(
+            &m.inner().options(),
+            N_EXPONENTIATION_THRESHOLD.get(),
+            u64::MAX,
+        )
+        .to_u64()
+            != Some(u64::MAX)
     {
         with_counts(|c| c.skipped += 1);
         return None;
@@ -672,9 +672,6 @@ pub(crate) fn shadow(
             return None;
         }
     };
-    let (canon_name, canon_default) = crate::imports::canon_instances_option();
-    let canon =
-        slean_data::data::options::get_bool(&m.inner().options(), &canon_name, canon_default);
     let env = m.env();
     let exporting = env.is_exporting();
     let kenv = m.inner().with_state(|s| {
@@ -699,19 +696,16 @@ pub(crate) fn shadow(
         local_insts: Vec::new(),
         scope: Default::default(),
         user_names: FxHashMap::default(),
-        canon,
+        canon: opts.canon,
         env: env.clone(),
         erased,
         exporting,
         tree: None,
         steps: 0,
-        getunify_ns: 0,
-        max_size: {
-            let (name, default) = crate::imports::synth_instance_max_size_option();
-            slean_data::data::options::get_nat(&m.inner().options(), &name, default as u64)
-                .to_u64()
-                .map_or(usize::MAX, |v| v as usize)
-        },
+        heartbeats_start: slean_leanobj::abi::heartbeats(),
+        max_heartbeats: opts.max_heartbeats.unwrap_or(0),
+        cancel,
+        max_size: opts.max_size,
         nested_open: Default::default(),
     }));
     let menv = ctx.env.clone();
@@ -725,9 +719,6 @@ pub(crate) fn shadow(
         Declined(String),
         Skipped,
     }
-    OBJ_ALL_NS.fetch_add(obj_ns, std::sync::atomic::Ordering::Relaxed);
-    STEP_NS[11].fetch_add(pre_t0.elapsed().as_nanos() as u64, Relaxed);
-    let setup_t0 = std::time::Instant::now();
     // The arena and the decoder's records, shared with the isDefEq shadow on this thread.
     let mut persist = PERSIST
         .with(|p| p.borrow_mut().take())
@@ -749,7 +740,6 @@ pub(crate) fn shadow(
         u64,
     )> = None;
     let mut promoted_stuck = false;
-    let mut exit_t0: Option<std::time::Instant> = None;
     let mut too_big = false;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
@@ -757,9 +747,6 @@ pub(crate) fn shadow(
         arena,
         ctx,
         |chk, kept| {
-            STEP_NS[0].fetch_add(setup_t0.elapsed().as_nanos() as u64, Relaxed);
-            STEP_NS[if kept { 8 } else { 9 }].fetch_add(1, Relaxed);
-            let t = std::time::Instant::now();
             if !kept {
                 *pdec = Dec::new(lctx.clone());
                 // The isDefEq shadow's session was on the emptied overlay.
@@ -769,11 +756,7 @@ pub(crate) fn shadow(
             let mut moved = false;
             let mut ran = false;
             let out = (|| {
-                STEP_NS[1].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
-                let t = std::time::Instant::now();
                 dec.begin(lctx.clone(), Some(before.clone()));
-                STEP_NS[2].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
-                let t = std::time::Instant::now();
                 let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
                     return Out::Skipped;
                 };
@@ -787,17 +770,11 @@ pub(crate) fn shadow(
                 }
                 let mut roots = vec![tid];
                 roots.extend(li.iter().map(|&(_, f)| f));
-                STEP_NS[3].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
-                let t = std::time::Instant::now();
                 if dec.collect(&mut chk.st, &roots).is_none() {
                     return Out::Skipped;
                 }
                 // The unification hints' tree.
-                STEP_NS[4].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
-                let t = std::time::Instant::now();
                 chk.ctx.hints = Some(crate::unification_hint::recorded_hints_tree(&chk.ctx.env));
-                STEP_NS[5].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
-                let t = std::time::Instant::now();
                 // The question's local context, ordered as Lean's (the decoded free variables numbered
                 // as decoded, the others after them): new metavariables of the ambient context get it.
                 let scope = dec.lctx_list(&mut chk.st, &lctx);
@@ -827,8 +804,6 @@ pub(crate) fn shadow(
                     });
                     ids.push((i.term, i.id));
                 }
-                STEP_NS[6].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
-                let t = std::time::Instant::now();
                 let ldecls = std::mem::take(&mut dec.lmvars)
                     .into_iter()
                     .map(|i| slean_meta_arena::LMVarDecl {
@@ -865,7 +840,6 @@ pub(crate) fn shadow(
                     prefix,
                     idx: ngen_before.idx().to_u64().unwrap_or(0),
                 };
-                STEP_NS[7].fetch_add(t.elapsed().as_nanos() as u64, Relaxed);
                 // What earlier questions on this arena decoded of the instance tree.
                 let mut memo = SYNTH_MEMO
                     .with(|m| m.borrow_mut().take())
@@ -881,20 +855,14 @@ pub(crate) fn shadow(
                     s.user_names = user_names;
                     s.tree = Some(tree);
                 }
-                SETUP_NS.fetch_add(
-                    setup_t0.elapsed().as_nanos() as u64,
-                    std::sync::atomic::Ordering::Relaxed,
-                );
-                let t0 = std::time::Instant::now();
-                let debug = std::env::var_os("PELAB_SYNTH_DEBUG").is_some();
+                // Timed (and traced, with `synth-shadow-steps`) for the shadow only.
+                let shadowing = !matches!(want, Want::Promote);
+                let debug = shadowing && steps_enabled();
+                let t0 = shadowing.then(std::time::Instant::now);
                 let (r, steps) = if debug {
-                    slean_meta_arena::with_trace(
-                        std::env::var("PELAB_SYNTH_DEBUG_LINES")
-                            .ok()
-                            .and_then(|v| v.parse().ok())
-                            .unwrap_or(300),
-                        || slean_meta_arena::synth::main(chk, tid, max_result_size),
-                    )
+                    slean_meta_arena::with_trace(300, || {
+                        slean_meta_arena::synth::main(chk, tid, max_result_size)
+                    })
                 } else {
                     (
                         slean_meta_arena::synth::main(chk, tid, max_result_size),
@@ -902,12 +870,7 @@ pub(crate) fn shadow(
                     )
                 };
                 let steps = steps.join("\n    ");
-                let native_ns = t0.elapsed().as_nanos() as u64;
-                NATIVE_ALL_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
-                if !kept {
-                    UNKEPT_NS.fetch_add(native_ns, std::sync::atomic::Ordering::Relaxed);
-                }
-                GETUNIFY_NS.fetch_add(state(chk).getunify_ns, std::sync::atomic::Ordering::Relaxed);
+                let native_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
                 let r = match r {
                     Ok(r) => r,
                     Err(e) => {
@@ -921,7 +884,7 @@ pub(crate) fn shadow(
                                 Want::Answer(_) => {}
                             }
                         }
-                        if debug && std::env::var_os("PELAB_SYNTH_DEBUG_DECLINES").is_some() {
+                        if debug {
                             eprintln!(
                                 "synth-declined: {} for {}\n    {}",
                                 e.msg,
@@ -957,20 +920,6 @@ pub(crate) fn shadow(
                     moved = false;
                 }
                 let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
-                if !names_agree && std::env::var_os("PELAB_SYNTH_DEBUG").is_some() {
-                    let base = ngen_before.idx().to_u64().unwrap_or(0);
-                    eprintln!(
-                        "synth-names: lean +{} native +{} for {}\n    {}",
-                        ngen_after.to_u64().unwrap_or(0).wrapping_sub(base),
-                        chk.ctx.arena.ngen.idx.wrapping_sub(base),
-                        clip(chk.pp(tid)),
-                        if std::env::var_os("PELAB_SYNTH_DEBUG_STEPS").is_some() {
-                            steps.as_str()
-                        } else {
-                            ""
-                        }
-                    );
-                }
                 match (result, r) {
                     (None, None) => Out::Agree(names_agree, native_ns),
                     (Some(want), Some(got)) => {
@@ -1032,19 +981,12 @@ pub(crate) fn shadow(
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
-            exit_t0 = Some(std::time::Instant::now());
             out
         },
-    );
-    STEP_NS[10].fetch_add(
-        exit_t0.map_or(0, |t: std::time::Instant| t.elapsed().as_nanos() as u64),
-        Relaxed,
     );
     if !too_big {
         PERSIST.with(|p| *p.borrow_mut() = Some(persist));
     }
-    let _ = AbstractResult::clone;
-    let _: Option<StdHashSet<u32>> = None;
     with_counts(|c| match out {
         Out::Agree(names, native_ns) => {
             c.agree += 1;
@@ -1066,6 +1008,11 @@ pub(crate) fn shadow(
         }
         Out::Skipped => c.skipped += 1,
     });
+    // What Lean's search records of what it reads (its cache entry's dependencies), recorded for the
+    // native one, which reads them without recording.
+    if (promoted.is_some() || promoted_stuck) && record_search_deps(m.inner_mut()).is_err() {
+        return None;
+    }
     // The native answer stands for Lean's: its generator continues past the names the engine took.
     if let Some((_, idx)) = &promoted
         && *idx > ngen_after.to_u64().unwrap_or(0)
@@ -1291,22 +1238,31 @@ pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool 
 /// the options a resolution reads.
 pub(crate) struct SynthSeed {
     pub(crate) mctx: lean_types::lean::metavar_context::MetavarContext,
-    pub(crate) canon: bool,
-    pub(crate) max_size: usize,
+    pub(crate) opts: SynthOptions,
 }
 
-/// `instances.canon` and `synthInstance.maxSize` under `opts` (kept for the last options
-/// object: a question reads them each time).
-pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> (bool, usize) {
+/// The options a resolution reads: `instances.canon`, `synthInstance.maxSize`, and
+/// `synthInstance.maxHeartbeats` (times 1000; `None` when below Lean's default: Lean's search
+/// runs under it, spec 020 FR7).
+#[derive(Clone, Copy)]
+pub(crate) struct SynthOptions {
+    pub(crate) canon: bool,
+    pub(crate) max_size: usize,
+    pub(crate) max_heartbeats: Option<u64>,
+}
+
+/// The resolution options under `opts` (kept for the last options object: a question reads them
+/// each time).
+pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> SynthOptions {
     thread_local! {
-        static LAST: std::cell::RefCell<Option<(Obj, bool, usize)>> =
+        static LAST: std::cell::RefCell<Option<(Obj, SynthOptions)>> =
             const { std::cell::RefCell::new(None) };
     }
     if let Some(r) = LAST.with(|l| {
         l.borrow()
             .as_ref()
-            .filter(|(o, _, _)| o.addr() == opts.as_obj().addr())
-            .map(|&(_, c, s)| (c, s))
+            .filter(|(o, _)| o.ptr_eq(opts.as_obj()))
+            .map(|&(_, r)| r)
     }) {
         return r;
     }
@@ -1316,8 +1272,17 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     let max_size = slean_data::data::options::get_nat(opts, &name, default as u64)
         .to_u64()
         .map_or(usize::MAX, |v| v as usize);
-    LAST.with(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), canon, max_size)));
-    (canon, max_size)
+    let (hb_name, hb_default) = crate::imports::synth_instance_max_heartbeats_option();
+    let hb = slean_data::data::options::get_nat(opts, &hb_name, hb_default as u64)
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    let r = SynthOptions {
+        canon,
+        max_size,
+        max_heartbeats: (hb >= hb_default as u64).then(|| hb.saturating_mul(1000)),
+    };
+    LAST.with(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
+    r
 }
 
 /// Drops what the instance tree's memo holds (the arena it was on was emptied).
@@ -1328,7 +1293,7 @@ pub(crate) fn drop_memo() {
 /// `synthPendingImp m` in a question other than a resolution: a resolution state in `m`'s
 /// context (`mvarId.withContext`: its declaration's local context and local instances, for a
 /// metavariable the question decoded), the engine's `synthPending` in it.
-pub(crate) fn synth_pending_outside(
+pub(super) fn synth_pending_outside(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     m: ExprId,
 ) -> slean_kernel::R<bool> {
@@ -1338,6 +1303,11 @@ pub(crate) fn synth_pending_outside(
         return slean_meta_arena::default_synth_pending(chk, m);
     };
     let r = (|| {
+        if seed.opts.max_heartbeats.is_none() {
+            return slean_meta_arena::decline(
+                "synthPending: synthInstance.maxHeartbeats below Lean's default",
+            );
+        }
         let Some(id) = chk
             .ctx
             .mvar_ids
@@ -1392,14 +1362,16 @@ pub(crate) fn synth_pending_outside(
             local_insts,
             scope,
             user_names: FxHashMap::default(),
-            canon: seed.canon,
+            canon: seed.opts.canon,
             env,
             erased,
             exporting,
             tree: Some(InstTree::new(&globals, memo)),
             steps: 0,
-            getunify_ns: 0,
-            max_size: seed.max_size,
+            heartbeats_start: slean_leanobj::abi::heartbeats(),
+            max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
+            cancel: None,
+            max_size: seed.opts.max_size,
             nested_open: Default::default(),
         }));
         let r = slean_meta_arena::synth::synth_pending(chk, m);
@@ -1456,4 +1428,25 @@ fn unify_holds(chk: &slean_kernel::Checker<'_, MetaCtx>, memo: &mut SynthMemo, t
         e.env = chk.ctx.env.as_obj().clone();
     }
     holds
+}
+
+/// The dependencies Lean's search records as it reads them (src/Lean/Meta/Basic.lean's
+/// `SynthInstanceCacheEntry`), recorded for a native search: every option it could look up through
+/// `getRecordedOption` (`backward.synthInstance.canonInstances`, `synthInstance.maxSize`,
+/// `maxSynthPendingDepth`, `exponentiation.threshold`) and the unification hints' generation. A
+/// superset of what Lean's search would record: an entry depending on more is only reused less.
+/// (spec 020 FR6, FR10)
+fn record_search_deps(c: &mut slean_core::rt::core_m::CoreM<'_>) -> crate::prelude::MetaResult<()> {
+    let (canon, _) = crate::imports::canon_instances_option();
+    let (max_size, _) = crate::imports::synth_instance_max_size_option();
+    let (pending, _) = crate::imports::max_synth_pending_depth_option();
+    for name in [
+        canon,
+        max_size,
+        pending,
+        N_EXPONENTIATION_THRESHOLD.get().clone(),
+    ] {
+        crate::synth_instance::get_recorded_option_raw(c, &name)?;
+    }
+    crate::unification_hint::record_hints_access(c)
 }

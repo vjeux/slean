@@ -24,6 +24,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 - **FR7 — Limits.** `synthInstance.maxHeartbeats`, `synthInstance.maxSize`, `maxSynthPendingDepth` and the maximum recursion depth MUST stop a search where Lean's stops it, with Lean's messages.
 - **FR8 — Heartbeats.** A query's heartbeats MUST follow spec 001 FR5 (DEC-4): its allocations through Lean's allocator charge as in Lean, and every step of the search loop goes through `checkSystem`, so `synthInstance.maxHeartbeats` stops a runaway search.
 - **FR9 — Discrimination tree queries.** `DiscrTree.getMatch`, `getMatchWithExtra`, `getMatchLiberal`, `getUnify`, `getMatchKeyRootFor`, `mkPath` and `reduceDT` MUST return Lean's keys and candidates in Lean's order (a node's star edge before its other children, children found by `Key.lt`, the root map folded in its `PersistentHashMap` order) and throw `isDefEqStuck` exactly where Lean does.
+- **FR10 — Native resolution.** `SynthInstance.main` MUST be answered by the native engine (slean-meta-arena's `synth`, on the question decoded into the thread's persistent arena), Lean's search answering only where it declines: `trace.Meta.synthInstance` or diagnostics on, a custom `canUnfold`, `maxHeartbeats` or `synthInstance.maxHeartbeats` below Lean's default, `exponentiation.threshold` set, its step budget or `synthInstance.maxHeartbeats` exhausted, a cancelled elaboration, or a term it cannot decode or reduce. Its answers MUST be Lean's (FR1, FR2), and so MUST the cache entries they leave (FR6): the options read through `getRecordedOption` and the unification hints' generation are recorded as Lean's search records them (a superset). Its own memos MUST NOT change an answer: the instance tree's decoded nodes; a metavariable-free goal's `getUnify` candidates, kept across environments only while every unfolding decision they rest on is the same; the nested resolutions' answers, kept across questions only for metavariable-free keys and within one environment. It charges heartbeats per step (spec 001 FR5), and its fresh names may be numbered differently from Lean's (spec 001 DEC-9).
 
 ## Verification plan
 
@@ -38,6 +39,7 @@ slean resolves type class instances in Rust (`Lean.Meta.SynthInstance`, crates/s
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `oracle heartbeats`; `oracle lean-tests` (the `synthInstance.maxHeartbeats` tests) | integration |
 | FR9 | `oracle lean-tests`; `oracle slean-tests` (tests/lean/tc/discr_tree_generic.lean); `oracle lean-tests --rust-check Lean.Meta.DiscrTree.Main,Lean.Meta.DiscrTree.Basic,Lean.Meta.DiscrTree.Types` (the discrTree, simp, instance, class, synth, grind and unification tests); sabotage controls: a getMatch that skips star edges, a Key.lt with the constructor order reversed, or a BEq Key that compares arities wrongly each fails 6 to 7 of discrTreeKey, discrTreeIota, discrTreeSimp, simpArith1, simpcfg, simpDiag and 366; a Key.hash that changes the star key's hash changes no output (insertion and lookup agree) and check mode reports it on all three of discrTreeKey, simpArith1 and 366 | integration |
+| FR10 | `oracle lean-tests`; `oracle mathlib-modules --strict`; `oracle slean-tests` (tests/lean/tc/native_shadow_agree.lean: a file with chained, local, nested and coercion instances and a scoped `reducible` attribute elaborates in a child process under `SLEAN_DEBUG=synth-shadow` with no differing resolution on standard error; tests/lean/tc/native_cache_deps.lean: resolutions before, inside and after a scoped unification hint, a scoped instance and a scoped `reducible` attribute give Lean's answers; positive control: without the recorded dependencies the hint's resolution inside the scope answers `false`) | integration, corpus |
 
 ## Decision log
 
@@ -48,6 +50,10 @@ The generator and consumer stacks, the table of entries, waiters and answers nev
 ### DEC-2 — Faithful first, then the optimization pass
 
 The port is line for line, and performance-neutral as measured (Mathlib 40-module sample: instructions x0.9995; typeclass-grh: instructions equal). Algorithmic changes (cached candidate lists, a persistent cross-file cache) come in a separate pass, each held to FR1–FR7. 2026-12-08.
+
+### DEC-3 — The native engine answers
+
+vjeux, Dec 16 (relayed by the coordinator): "go 100% all-out on raw `SynthInstance` / `DiscrTree` wall-time speed to beat Lean decisively on Mathlib", with fresh name numbering free (spec 001 DEC-9). The native engine (slean-meta-arena's `synth` over `discr`, on the arena shared with the native `isDefEq`) answers every resolution it can, Lean's search the rest (FR10); `SLEAN_DEBUG=synth-shadow` runs both and compares, `synth-native-stats` counts its answers and declines. Measured before it became the default (instructions:u, native answering / Lean's search answering, Mathlib v4.36 modules, minimum of warm runs): Algebra/Order/Field/Basic 0.972, Algebra/Group/Basic 0.986, Order/Lattice 0.995, Algebra/Ring/Basic 0.953, Data/Finset/Basic 0.996, Topology/Basic 0.992; in the shadow, 9,393 of 9,393 resolutions agreed on those modules and 58,589 of 58,589 on a sample of Lean's tests. Considered: keeping it opt-in; rejected by spec 006 DEC-8 (no parked experiments) once FR10's gates passed. 2026-12-17.
 
 ## Open questions
 

@@ -139,12 +139,7 @@ fn mctx<'c, C: ArenaCtx>(chk: &'c mut Checker<'_, C>) -> &'c mut MCtx {
 
 /// `MetavarContext` snapshot of the question (`getMCtx`).
 fn snapshot<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Snap {
-    timed(9, || chk.ctx.mctx().snapshot())
-}
-
-/// `setMCtx`
-fn restore<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: &Snap) {
-    timed(9, || chk.ctx.mctx_mut().restore(s))
+    chk.ctx.mctx().snapshot()
 }
 
 /// `mkFreshExprMVar ty .natural .anonymous` in the local context `scope`.
@@ -655,12 +650,7 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
 
 /// `getInstances type`: the candidates, tried last first.
 pub fn get_instances<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
-    grown(chk, 0, |chk| timed(0, || get_instances_impl(chk, ty)))
-}
-
-fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Vec<Instance>> {
     // The local instances before the telescope adds its own (Lean reads them first).
-    let t_tele = std::time::Instant::now();
     let locals: Vec<(NameId, ExprId)> = C::local_instances(chk).clone();
     // A class (an inductive type) applied: the telescope opens nothing and `whnf` leaves it as
     // it is, so `isClass?` is its head.
@@ -681,20 +671,12 @@ fn get_instances_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<V
         }
     };
     if let Some(class_name) = quick {
-        PHASE_NS[5].fetch_add(
-            t_tele.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed,
-        );
         return instances_of(chk, ty, class_name, locals);
     }
     forall_telescope_reducing(chk, ty, false, move |chk, _, ty| {
         let Some(class_name) = is_class(chk, ty)? else {
             return decline("getInstances: type class instance expected");
         };
-        PHASE_NS[5].fetch_add(
-            t_tele.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed,
-        );
         instances_of(chk, ty, class_name, locals)
     })
 }
@@ -714,15 +696,6 @@ fn instances_of<C: SynthHost>(
         } else {
             None
         };
-        let t_loop = std::time::Instant::now();
-        PHASE_NS[if kept.is_some() {
-            10
-        } else if closed {
-            11
-        } else {
-            12
-        }]
-        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let globals = match kept {
             Some(g) => g,
             None => {
@@ -753,11 +726,6 @@ fn instances_of<C: SynthHost>(
             }
         };
         let mut out = globals.to_vec();
-        PHASE_NS[6].fetch_add(
-            t_loop.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed,
-        );
-        let t_locals = std::time::Instant::now();
         for (cls, fvar) in locals {
             if cls != class_name {
                 continue;
@@ -780,10 +748,6 @@ fn instances_of<C: SynthHost>(
                 synth_order,
             });
         }
-        PHASE_NS[7].fetch_add(
-            t_locals.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed,
-        );
         Ok(out)
     }
 }
@@ -907,10 +871,6 @@ impl TableKey {
 
 /// `mkTableKey e` (`e` has no assigned metavariables).
 pub fn mk_table_key<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    timed(2, || mk_table_key_impl(chk, e))
-}
-
-fn mk_table_key_impl<C: SynthHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let tc = chk.st.mk_name_str(NameId::ANONYMOUS, "_tc");
     let mut s = TableKey {
         tc,
@@ -982,31 +942,14 @@ fn try_resolve<C: SynthHost>(
     mvar: ExprId,
     instance: &Instance,
 ) -> R<Option<(Snap, Vec<ExprId>)>> {
-    grown(chk, 1, |chk| {
-        timed(1, || try_resolve_impl(chk, mvar, instance))
-    })
-}
-
-fn try_resolve_impl<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    mvar: ExprId,
-    instance: &Instance,
-) -> R<Option<(Snap, Vec<ExprId>)>> {
     let mvar_type = crate::infer::infer_type(chk, mvar)?;
     let scope = C::scope(chk);
     forall_telescope_reducing(chk, mvar_type, false, |chk, xs, mvar_type_body| {
-        PHASE_NODES[12].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let (subgoals, inst_val, inst_type_body) = grown(chk, 3, |chk| {
-            timed(3, || get_subgoals(chk, &scope, xs, instance))
-        })?;
+        let (subgoals, inst_val, inst_type_body) = get_subgoals(chk, &scope, xs, instance)?;
         for &g in &subgoals {
             mctx(chk).mark_instance_typed(g);
         }
-        if grown(chk, 8, |chk| {
-            timed(8, || {
-                crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)
-            })
-        })? {
+        if crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)? {
             let inst_val = mk_lambda_fvars(chk, xs, inst_val, true)?;
             let t = inst(chk, mvar_type_body);
             if !chk.st.expr(t).has_expr_mvar() {
@@ -1016,8 +959,6 @@ fn try_resolve_impl<C: SynthHost>(
             }
             return Ok(Some((snapshot(chk), subgoals)));
         }
-        PHASE_NODES[if xs.is_empty() { 10 } else { 11 }]
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(None)
     })
 }
@@ -1113,7 +1054,7 @@ fn with_mctx<C: ArenaCtx, T>(
     k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
     // The current state moved out and back: one copy (of `mctx`) instead of three.
-    let saved = timed(9, || chk.ctx.mctx_mut().exchange(mctx.clone()));
+    let saved = chk.ctx.mctx_mut().exchange(mctx.clone());
     let r = k(chk);
     chk.ctx.mctx_mut().exchange(saved);
     r
@@ -1714,10 +1655,6 @@ fn apply_abstract_result<C: SynthHost>(
 
 /// `synthInstance? type` for a nested resolution.
 pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
-    grown(chk, 4, |chk| timed(4, || synth_instance_impl(chk, ty)))
-}
-
-fn synth_instance_impl<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     let ty = inst(chk, ty);
     let (ty, key, kind) = preprocess(chk, ty)?;
     let max = C::max_result_size(chk);
@@ -1821,38 +1758,4 @@ pub struct NestedKey {
     pub synth_pending_depth: u32,
     /// `maxResultSize`
     pub max_result_size: usize,
-}
-
-/// Nanoseconds per engine phase (inclusive): `getInstances`, `tryResolve`, `mkTableKey`,
-/// unused, nested `synthInstance?`.
-pub static PHASE_NS: [std::sync::atomic::AtomicU64; 14] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 14];
-
-pub(crate) fn timed<T>(i: usize, f: impl FnOnce() -> T) -> T {
-    let t0 = std::time::Instant::now();
-    let r = f();
-    PHASE_NS[i].fetch_add(
-        t0.elapsed().as_nanos() as u64,
-        std::sync::atomic::Ordering::Relaxed,
-    );
-    r
-}
-
-/// LOCAL: the overlay's new terms per engine phase (inclusive), as [`PHASE_NS`].
-pub static PHASE_NODES: [std::sync::atomic::AtomicU64; 14] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 14];
-
-fn grown<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    i: usize,
-    f: impl FnOnce(&mut Checker<'_, C>) -> T,
-) -> T {
-    let n0 = chk.st.num_local_exprs();
-    let r = f(chk);
-    let n1 = chk.st.num_local_exprs();
-    PHASE_NODES[i].fetch_add(
-        n1.saturating_sub(n0) as u64,
-        std::sync::atomic::Ordering::Relaxed,
-    );
-    r
 }

@@ -209,12 +209,7 @@ fn eta_expanded_strict<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
 
 /// `reduce e` (not at the root) and `reduceUntilBadKey e` (at the root): weak head normal form
 /// with reducible unfolding and strict eta.
-fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, root: bool) -> R<ExprId> {
-    crate::synth::PHASE_NODES[6].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    crate::synth::timed(13, || reduce_dt_impl(chk, e, root))
-}
-
-fn reduce_dt_impl<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
+fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -> R<ExprId> {
     loop {
         loop {
             e = chk.whnf_core(e, false, false)?;
@@ -360,7 +355,6 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
     d: &mut S,
     e: ExprId,
 ) -> R<Vec<S::Value>> {
-    crate::synth::PHASE_NODES[7].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
@@ -400,7 +394,6 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     c: &S::Node,
     result: &mut Vec<S::Value>,
 ) -> R<()> {
-    crate::synth::PHASE_NODES[5].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let view = d.view(chk, c);
     if skip > 0 {
         return match &*view {

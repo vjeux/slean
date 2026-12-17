@@ -1105,7 +1105,7 @@ pub fn get_recorded_option_nat(
 }
 
 /// The raw lookup of `getRecordedOption` (Lean/CoreM.lean), with its `recordOptionAccess`.
-fn get_recorded_option_raw(
+pub(crate) fn get_recorded_option_raw(
     c: &mut CoreM<'_>,
     name: &Name,
 ) -> MetaResult<lean_types::Option<DataValue>> {
@@ -1281,35 +1281,31 @@ fn synth_instance_search(
             } else {
                 cache::preprocess_out_param(m, ty.clone())?
             };
-            if crate::whnf_shadow::synth_shadow::enabled() {
-                // LOCAL ONLY: the native engine beside this one, on the same question.
-                let before = m.mctx();
-                let ngen = m.inner().with_state(|s| s.ngen().clone());
-                if crate::whnf_shadow::synth_shadow::native() {
-                    // The native engine answers; Lean's search runs only where it declines.
-                    use crate::whnf_shadow::synth_shadow::{Native, Want, shadow};
-                    match shadow(m, &t, max_result_size, before, ngen, Want::Promote, 0) {
-                        Some(Native::Answer(res)) => return Ok(res),
-                        Some(Native::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
-                        None => {}
-                    }
-                    return main(m, t, max_result_size);
+            // Native type class resolution (spec 020 FR10): the native engine answers, Lean's
+            // search only where it declines; with `SLEAN_DEBUG=synth-shadow`, Lean's search answers
+            // and the native answer is compared with it.
+            use crate::whnf_shadow::synth_shadow::{Native, Want, is_lean_stuck, native_main};
+            let before = m.mctx();
+            let ngen = m.inner().with_state(|s| s.ngen().clone());
+            if !crate::whnf_shadow::synth_shadow::shadow_enabled() {
+                match native_main(m, &t, max_result_size, before, ngen, Want::Promote, 0) {
+                    Some(Native::Answer(res)) => return Ok(res),
+                    Some(Native::Stuck) => return crate::basic_misc::throw_is_def_eq_stuck(),
+                    None => return main(m, t, max_result_size),
                 }
-                let t0 = std::time::Instant::now();
-                let r = main(m, t.clone(), max_result_size);
-                let obj_ns = t0.elapsed().as_nanos() as u64;
-                use crate::whnf_shadow::synth_shadow::{Want, is_lean_stuck, shadow};
-                let want = match &r {
-                    Ok(res) => Some(Want::Answer(res)),
-                    Err(e) if is_lean_stuck(e) => Some(Want::Stuck),
-                    Err(_) => None,
-                };
-                if let Some(want) = want {
-                    shadow(m, &t, max_result_size, before, ngen, want, obj_ns);
-                }
-                return r;
             }
-            main(m, t, max_result_size)
+            let t0 = std::time::Instant::now();
+            let r = main(m, t.clone(), max_result_size);
+            let obj_ns = t0.elapsed().as_nanos() as u64;
+            let want = match &r {
+                Ok(res) => Some(Want::Answer(res)),
+                Err(e) if is_lean_stuck(e) => Some(Want::Stuck),
+                Err(_) => None,
+            };
+            if let Some(want) = want {
+                native_main(m, &t, max_result_size, before, ngen, want, obj_ns);
+            }
+            r
         })
     };
     let _ = parent_recording;

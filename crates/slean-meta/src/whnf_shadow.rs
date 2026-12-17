@@ -278,12 +278,6 @@ fn report(s: &Stats) {
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
             .collect();
         eprintln!(
-            "{}-shadow collect nodes: with mvars {}, fvars only {}",
-            s.class,
-            COLLECT_NODES[0].load(std::sync::atomic::Ordering::Relaxed),
-            COLLECT_NODES[1].load(std::sync::atomic::Ordering::Relaxed)
-        );
-        eprintln!(
             "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, hints {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
             s.class,
             t[0] as f64 / 1e6,
@@ -2715,11 +2709,9 @@ fn shadow_at(
     let after = m.mctx();
     let mctx = mctx.unwrap_or_else(|| after.clone());
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
-    let (canon, max_size) = synth_shadow::synth_options(&m.inner().options());
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
-        canon,
-        max_size,
+        opts: synth_shadow::synth_options(&m.inner().options()),
     }));
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
@@ -2922,7 +2914,7 @@ impl GlueSession {
 /// the same object there (a constant declared again, as after backtracking, is another): the
 /// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
 /// are asked again.
-pub(crate) fn continue_session(
+fn continue_session(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     session: &mut Option<GlueSession>,
 ) -> bool {
@@ -2949,10 +2941,6 @@ pub(crate) fn continue_session(
     prev.put(chk);
     true
 }
-
-/// LOCAL: nodes collect walked (with a metavariable; with free variables only).
-pub(crate) static COLLECT_NODES: [std::sync::atomic::AtomicU64; 2] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
 /// Nanoseconds of the questions' setup by step (all threads): begin, decoding the inputs, collect,
 /// hints, local contexts and declarations, lending and the rest, the starting context.
@@ -3185,9 +3173,7 @@ fn shadow_question_on(
             let lines: Vec<String> = steps
                 .into_iter()
                 .enumerate()
-                .filter(|&(k, _)| {
-                    std::env::var_os("PELAB_ALL_STEPS").is_some() || k < 20 || k + 40 >= n
-                })
+                .filter(|&(k, _)| k < 20 || k + 40 >= n)
                 .map(|(k, x)| {
                     if k == 20 && n > 60 {
                         format!("… {} steps …\n      {}", n - 60, clip(x))
@@ -3241,25 +3227,6 @@ fn shadow_question_on(
                         clip(chk.pp(id)),
                         clip(chk.pp(rid))
                     );
-                    // LOCAL debug: Meta's values of the metavariables `PELAB_MVAR` names.
-                    let mut head = head;
-                    if let Some(want) = std::env::var_os("PELAB_MVAR") {
-                        let want = want.to_string_lossy().to_string();
-                        for (t, mid) in chk.ctx.mvar_ids.clone() {
-                            if !chk.pp(t).contains(&want) {
-                                continue;
-                            }
-                            let v = crate::meta_basic::mctx_expr_assignment(after, &mid).cloned();
-                            give_back_fvars(chk, dec);
-                            let vid = v.and_then(|v| dec.expr(&mut chk.st, v.as_obj()));
-                            lend_fvars(chk, dec);
-                            head += &format!(
-                                " | META {} := {}",
-                                chk.pp(t),
-                                vid.map_or("unassigned".to_string(), |v| chk.pp(v))
-                            );
-                        }
-                    }
                     head + &steps(chk)
                 });
                 Outcome::Differ { decode_ns, sample }
@@ -3821,8 +3788,6 @@ impl Dec {
             if !(n.has_mvar() || n.has_fvar()) || !self.seen.insert(e) {
                 continue;
             }
-            COLLECT_NODES[if n.has_mvar() { 0 } else { 1 }]
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             match st.expr_view(e) {
                 TExprView::MVar(n) => self.register_mvar(st, e, n, &mut stack)?,
                 TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => {

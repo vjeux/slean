@@ -440,6 +440,28 @@ pub(crate) fn recorded_hints_tree(
     hints.discr_tree().clone()
 }
 
+/// `recordExtGenAccess unificationHintExtension.ext.toEnvExtension`: the hints' generation, as
+/// `getRecordedHints` records it (for a search that read the hints without it: the native
+/// resolution, spec 020 FR10).
+pub(crate) fn record_hints_access(m: &mut slean_core::rt::core_m::CoreM<'_>) -> MetaResult<()> {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::unification_hint::UnificationHintEntry,
+        lean_types::lean::meta::unification_hint::UnificationHints,
+    > = lean_obj::Value::from_obj(
+        crate::lean_globals::lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let env_ext = ext.ext().to_env_extension().clone();
+    crate::imports::record_ext_gen_access(
+        m,
+        lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(env_ext)),
+    )
+}
+
 fn get_recorded_hints(
     m: &mut slean_core::rt::core_m::CoreM<'_>,
 ) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {
