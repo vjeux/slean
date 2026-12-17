@@ -8,21 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default`.
-pub fn lean_elab_wf_guess_lex_inst_inhabited_basic_measure_default() -> lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure {
-    <lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure as Inhabited>::default_value()
-}
-/// `Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure`: its default (a one-field class is its field).
-pub fn lean_elab_wf_guess_lex_inst_inhabited_basic_measure() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>>::mk(
-        <lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure as Inhabited>::default_value())
-}
-/// `Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr`.
-pub fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_repr(
-        x: lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.WF.GuessLex.instReprGuessLexRel.repr`.
     pap fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_WF_GuessLex_instReprGuessLexRel_repr___boxed" / 2;
@@ -31,50 +16,6 @@ lean_obj::import! {
 pub fn lean_elab_wf_guess_lex_inst_repr_guess_lex_rel() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel>>>::mk(
         lean_obj::Value::into_obj(lean_elab_wf_guess_lex_inst_repr_guess_lex_rel_closure()))
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.WF.GuessLex.MutualMeasure.func.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_wf_guess_lex_mutual_measure_func_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-/// `Lean.Elab.WF.GuessLex.GuessLexRel.no_idea.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_wf_guess_lex_guess_lex_rel_no_idea_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.WF.GuessLex.MutualMeasure.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_wf_guess_lex_mutual_measure_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-/// `Lean.Elab.WF.GuessLex.GuessLexRel.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_wf_guess_lex_guess_lex_rel_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Elab.WF.GuessLex.GuessLexRel.eq.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_wf_guess_lex_guess_lex_rel_eq_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.WF.GuessLex.GuessLexRel.lt.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_wf_guess_lex_guess_lex_rel_lt_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Elab.WF.GuessLex.GuessLexRel.le.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_elab_wf_guess_lex_guess_lex_rel_le_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.WF.GuessLex.MutualMeasure.args.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_wf_guess_lex_mutual_measure_args_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
 }
 /// `Lean.Elab.WF.GuessLex.GuessLexRel.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_elab_wf_guess_lex_guess_lex_rel_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

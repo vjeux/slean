@@ -885,13 +885,17 @@ pub mod to_json {
         let kind = super::super::message::kind(&data);
         let end_pos = match msg.end_pos().get() {
             None => Json::null(),
-            Some(p) => crate::derived::lean_inst_to_json_position_to_json(p.clone()),
+            Some(p) => ::lean_types::lean::data::position::lean_inst_to_json_position_to_json::<
+                crate::data::derive_rt::Rt,
+            >(p.clone()),
         };
         let pairs = vec![
             pair("fileName", Json::str(msg.file_name().clone())),
             pair(
                 "pos",
-                crate::derived::lean_inst_to_json_position_to_json(msg.pos().clone()),
+                ::lean_types::lean::data::position::lean_inst_to_json_position_to_json::<
+                    crate::data::derive_rt::Rt,
+                >(msg.pos().clone()),
             ),
             pair("endPos", end_pos),
             pair("keepFullRange", Json::bool(msg.keep_full_range())),

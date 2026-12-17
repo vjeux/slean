@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedFileMap.default`.
-pub fn lean_inst_inhabited_file_map_default() -> lean_types::lean::data::position::FileMap {
-    <lean_types::lean::data::position::FileMap as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedFileMap`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_file_map() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::position::FileMap> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::position::FileMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::position::FileMap>>::mk(
-        <lean_types::lean::data::position::FileMap as Inhabited>::default_value())
-}
-/// `Lean.instDecidableEqPosition.decEq`.
-pub fn lean_inst_decidable_eq_position_dec_eq(a: &lean_types::lean::data::position::Position,
-        b: &lean_types::lean::data::position::Position) -> bool {
-    DecEq::dec_eq(a, b)
-}
-/// `Lean.instFromJsonPosition.fromJson`.
-pub fn lean_inst_from_json_position_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::position::Position> {
-    except(<lean_types::lean::data::position::Position as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instFromJsonPosition.fromJson`.
     pap fn lean_inst_from_json_position_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonPosition_fromJson" / 1;
@@ -37,20 +17,6 @@ pub fn lean_inst_from_json_position() -> lean_types::lean::data::json::from_to_j
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::position::Position> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::position::Position>>::mk(
         lean_obj::Value::into_obj(lean_inst_from_json_position_closure()))
 }
-/// `Lean.instInhabitedPosition.default`.
-pub fn lean_inst_inhabited_position_default() -> lean_types::lean::data::position::Position {
-    <lean_types::lean::data::position::Position as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedPosition`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_position() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::position::Position> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::position::Position> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::position::Position>>::mk(
-        <lean_types::lean::data::position::Position as Inhabited>::default_value())
-}
-/// `Lean.instReprPosition.repr`.
-pub fn lean_inst_repr_position_repr(x: lean_types::lean::data::position::Position,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprPosition.repr`.
     pap fn lean_inst_repr_position_closure() -> lean_obj::closure::Closure = "l_Lean_instReprPosition_repr___boxed" / 2;
@@ -59,11 +25,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_position() -> lean_types::init::data::repr::Repr<lean_types::lean::data::position::Position> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::position::Position> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::position::Position>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_position_closure()))
-}
-/// `Lean.instToJsonPosition.toJson`.
-pub fn lean_inst_to_json_position_to_json(
-        x: lean_types::lean::data::position::Position) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instToJsonPosition.toJson`.

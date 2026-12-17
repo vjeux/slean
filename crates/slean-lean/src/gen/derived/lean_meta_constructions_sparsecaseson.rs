@@ -8,21 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.instInhabitedSparseCasesOnInfo.default`.
-pub fn lean_meta_inst_inhabited_sparse_cases_on_info_default() -> lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo {
-    <lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedSparseCasesOnInfo`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_sparse_cases_on_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo>>::mk(
-        <lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo as Inhabited>::default_value())
-}
-/// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq`.
-pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_beq(
-        a: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey,
-        b: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instBEqSparseCasesOnKey.beq`.
     pap fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_instBEqSparseCasesOnKey_beq___boxed" / 2;
@@ -32,11 +17,6 @@ pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_spa
     <lean_types::init::prelude::BEq<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey>>::mk(
         lean_obj::Value::into_obj(
         _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_beq_sparse_cases_on_key_closure()))
-}
-/// `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash`.
-pub fn _private_lean_meta_constructions_sparse_cases_on_0_lean_meta_inst_hashable_sparse_cases_on_key_hash(
-        x: &lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnKey) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.instHashableSparseCasesOnKey.hash`.

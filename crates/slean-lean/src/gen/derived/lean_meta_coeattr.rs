@@ -8,20 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.instInhabitedCoeFnInfo.default`.
-pub fn lean_meta_inst_inhabited_coe_fn_info_default() -> lean_types::lean::meta::coe_attr::CoeFnInfo {
-    <lean_types::lean::meta::coe_attr::CoeFnInfo as Inhabited>::default_value()
-}
-/// `Lean.Meta.instInhabitedCoeFnInfo`: its default (a one-field class is its field).
-pub fn lean_meta_inst_inhabited_coe_fn_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::coe_attr::CoeFnInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::coe_attr::CoeFnInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::coe_attr::CoeFnInfo>>::mk(
-        <lean_types::lean::meta::coe_attr::CoeFnInfo as Inhabited>::default_value())
-}
-/// `Lean.Meta.instReprCoeFnInfo.repr`.
-pub fn lean_meta_inst_repr_coe_fn_info_repr(x: lean_types::lean::meta::coe_attr::CoeFnInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instReprCoeFnInfo.repr`.
     pap fn lean_meta_inst_repr_coe_fn_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCoeFnInfo_repr___boxed" / 2;
@@ -31,19 +17,6 @@ pub fn lean_meta_inst_repr_coe_fn_info() -> lean_types::init::data::repr::Repr<l
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::coe_attr::CoeFnInfo>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_info_closure()))
 }
-/// `Lean.Meta.instInhabitedCoeFnType.default`: a scalar constant.
-pub fn lean_meta_inst_inhabited_coe_fn_type_default() -> u8 {
-    <lean_types::lean::meta::coe_attr::CoeFnType as Inhabited>::default_value() as u8
-}
-/// `Lean.Meta.instInhabitedCoeFnType`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_meta_inst_inhabited_coe_fn_type() -> u8 {
-    lean_meta_inst_inhabited_coe_fn_type_default()
-}
-/// `Lean.Meta.instReprCoeFnType.repr`.
-pub fn lean_meta_inst_repr_coe_fn_type_repr(x: lean_types::lean::meta::coe_attr::CoeFnType,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.instReprCoeFnType.repr`.
     pap fn lean_meta_inst_repr_coe_fn_type_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCoeFnType_repr___boxed" / 2;
@@ -52,27 +25,6 @@ lean_obj::import! {
 pub fn lean_meta_inst_repr_coe_fn_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::coe_attr::CoeFnType>>>::mk(
         lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_type_closure()))
-}
-/// `Lean.Meta.CoeFnType.coe.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_coe_fn_type_coe_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.CoeFnType.coeFun.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_coe_fn_type_coe_fun_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.CoeFnType.coeSort.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_coe_fn_type_coe_sort_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.CoeFnType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_coe_fn_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 /// `Lean.Meta.CoeFnType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_coe_fn_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

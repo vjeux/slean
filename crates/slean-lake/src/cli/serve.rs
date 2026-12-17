@@ -247,8 +247,9 @@ pub fn setup_file_entry(
         )
         .u8(0, 0)
         .finish();
-        let json =
-            slean_lean::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
+        let json = ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
+            ::slean_lean::data::derive_rt::Rt,
+        >(Value::from_obj(setup));
         return setup_file_print(slean_lean::data::data::json::compress(json));
     }
     if let Some(err_log) =
@@ -285,8 +286,9 @@ pub fn setup_file_entry(
     );
     match crate::build::run::workspace_run_build(ws, build.into_obj(), build_config) {
         Ok(setup) => {
-            let json =
-                slean_lean::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(setup));
+            let json = ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
+                ::slean_lean::data::derive_rt::Rt,
+            >(Value::from_obj(setup));
             setup_file_print(slean_lean::data::data::json::compress(json))
         }
         Err(_) => {

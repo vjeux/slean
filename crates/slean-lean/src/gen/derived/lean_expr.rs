@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqBinderInfo.beq`.
-pub fn lean_inst_beq_binder_info_beq(a: lean_types::lean::expr::BinderInfo,
-        b: lean_types::lean::expr::BinderInfo) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqBinderInfo.beq`.
     pap fn lean_inst_beq_binder_info_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqBinderInfo_beq___boxed" / 2;
@@ -21,19 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_binder_info() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_binder_info_closure()))
-}
-/// `Lean.instInhabitedBinderInfo.default`: a scalar constant.
-pub fn lean_inst_inhabited_binder_info_default() -> u8 {
-    <lean_types::lean::expr::BinderInfo as Inhabited>::default_value() as u8
-}
-/// `Lean.instInhabitedBinderInfo`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_inst_inhabited_binder_info() -> u8 {
-    lean_inst_inhabited_binder_info_default()
-}
-/// `Lean.instReprBinderInfo.repr`.
-pub fn lean_inst_repr_binder_info_repr(x: lean_types::lean::expr::BinderInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprBinderInfo.repr`.
@@ -102,10 +84,6 @@ pub fn lean_inst_inhabited_fvar_id() -> lean_types::init::prelude::Inhabited<lea
     <lean_types::init::prelude::Inhabited<lean_types::lean::expr::FVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::expr::FVarId>>::mk(
         <lean_types::lean::expr::FVarId as Inhabited>::default_value())
 }
-/// `Lean.instBEqLiteral.beq`.
-pub fn lean_inst_beq_literal_beq(a: &lean_types::lean::expr::Literal, b: &lean_types::lean::expr::Literal) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqLiteral.beq`.
     pap fn lean_inst_beq_literal_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqLiteral_beq___boxed" / 2;
@@ -114,20 +92,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_literal() -> lean_types::init::prelude::BEq<lean_types::lean::expr::Literal> {
     <lean_types::init::prelude::BEq<lean_types::lean::expr::Literal> as lean_types::init::prelude::BEqApi<lean_types::lean::expr::Literal>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_literal_closure()))
-}
-/// `Lean.instInhabitedLiteral.default`.
-pub fn lean_inst_inhabited_literal_default() -> lean_types::lean::expr::Literal {
-    <lean_types::lean::expr::Literal as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedLiteral`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_literal() -> lean_types::init::prelude::Inhabited<lean_types::lean::expr::Literal> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::expr::Literal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::expr::Literal>>::mk(
-        <lean_types::lean::expr::Literal as Inhabited>::default_value())
-}
-/// `Lean.instReprLiteral.repr`.
-pub fn lean_inst_repr_literal_repr(x: lean_types::lean::expr::Literal,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprLiteral.repr`.
@@ -209,28 +173,11 @@ lean_types::lean_elim! {
         [o 0] [o 1] [o 2] [o 3] [s u8 0]), 9 => (0), 10 => (0, 1), 11 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
-    /// `Lean.Literal.natVal.elim`: an eliminator (its IR's `case`).
-    pub fn lean_literal_nat_val_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-/// `Lean.BinderInfo.default.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_binder_info_default_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-lean_types::lean_elim! {
     /// `Lean.Expr.letE.elim`: an eliminator (its IR's `case`).
     pub fn lean_expr_let_e_elim<A2, A4>(x_2: A2, x_4: A4);
     case x_2 owned, k x_4 owned;
     4 => (0, 1), 5 => (0, 1), 6 => ([o 0] [o 1] [o 2] [s u8 0]), 7 => ([o 0] [o 1] [o 2] [s u8 0]), 8 => (
         [o 0] [o 1] [o 2] [o 3] [s u8 0]), 9 => (0), 10 => (0, 1), 11 => (0, 1, 2), _ => (0)
-}
-/// `Lean.BinderInfo.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_binder_info_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 lean_types::lean_elim! {
     /// `Lean.Expr.lit.elim`: an eliminator (its IR's `case`).
@@ -238,11 +185,6 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     4 => (0, 1), 5 => (0, 1), 6 => ([o 0] [o 1] [o 2] [s u8 0]), 7 => ([o 0] [o 1] [o 2] [s u8 0]), 8 => (
         [o 0] [o 1] [o 2] [o 3] [s u8 0]), 9 => (0), 10 => (0, 1), 11 => (0, 1, 2), _ => (0)
-}
-/// `Lean.BinderInfo.implicit.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_binder_info_implicit_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 lean_types::lean_elim! {
     /// `Lean.Expr.lam.elim`: an eliminator (its IR's `case`).
@@ -252,23 +194,11 @@ lean_types::lean_elim! {
         [o 0] [o 1] [o 2] [o 3] [s u8 0]), 9 => (0), 10 => (0, 1), 11 => (0, 1, 2), _ => (0)
 }
 lean_types::lean_elim! {
-    /// `Lean.Literal.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_literal_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
     /// `Lean.Expr.ctorElim`: an eliminator (its IR's `case`).
     pub fn lean_expr_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
     case x_3 owned, k x_5 owned;
     4 => (0, 1), 5 => (0, 1), 6 => ([o 0] [o 1] [o 2] [s u8 0]), 7 => ([o 0] [o 1] [o 2] [s u8 0]), 8 => (
         [o 0] [o 1] [o 2] [o 3] [s u8 0]), 9 => (0), 10 => (0, 1), 11 => (0, 1, 2), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.Literal.strVal.elim`: an eliminator (its IR's `case`).
-    pub fn lean_literal_str_val_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
 }
 lean_types::lean_elim! {
     /// `Lean.Expr.forallE.elim`: an eliminator (its IR's `case`).
@@ -297,15 +227,5 @@ lean_types::lean_elim! {
     case x_2 owned, k x_4 owned;
     4 => (0, 1), 5 => (0, 1), 6 => ([o 0] [o 1] [o 2] [s u8 0]), 7 => ([o 0] [o 1] [o 2] [s u8 0]), 8 => (
         [o 0] [o 1] [o 2] [o 3] [s u8 0]), 9 => (0), 10 => (0, 1), 11 => (0, 1, 2), _ => (0)
-}
-/// `Lean.BinderInfo.strictImplicit.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_binder_info_strict_implicit_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.BinderInfo.instImplicit.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_binder_info_inst_implicit_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 }

@@ -562,10 +562,11 @@ pub fn diseq_satisfied(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
     };
-    Ok(lbool(!slean_init::derived::inst_decidable_eq_rat_dec_eq(
-        &v,
-        &rat_zero(),
-    )))
+    Ok(lbool(
+        !::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
+            crate::data::derive_rt::Rt,
+        >(&v, &rat_zero()),
+    ))
 }
 
 /// `EqCnstr.satisfied c`.
@@ -573,10 +574,11 @@ pub fn eq_satisfied(g: &mut GoalM<'_>, c: EqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
         return Ok(LBool::Undef);
     };
-    Ok(lbool(slean_init::derived::inst_decidable_eq_rat_dec_eq(
-        &v,
-        &rat_zero(),
-    )))
+    Ok(lbool(
+        ::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
+            crate::data::derive_rt::Rt,
+        >(&v, &rat_zero()),
+    ))
 }
 
 /// `Poly.findVarToSubst p`: a monomial `k*x` of `p` whose `x` was eliminated by `c`.

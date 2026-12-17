@@ -8,20 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Doc.Parser.instInhabitedBlockCtxt.default`.
-pub fn lean_doc_parser_inst_inhabited_block_ctxt_default() -> lean_types::lean::doc_string::parser::BlockCtxt {
-    <lean_types::lean::doc_string::parser::BlockCtxt as Inhabited>::default_value()
-}
-/// `Lean.Doc.Parser.instInhabitedBlockCtxt`: its default (a one-field class is its field).
-pub fn lean_doc_parser_inst_inhabited_block_ctxt() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::parser::BlockCtxt> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::parser::BlockCtxt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::parser::BlockCtxt>>::mk(
-        <lean_types::lean::doc_string::parser::BlockCtxt as Inhabited>::default_value())
-}
-/// `Lean.Doc.Parser.instReprBlockCtxt.repr`.
-pub fn lean_doc_parser_inst_repr_block_ctxt_repr(x: lean_types::lean::doc_string::parser::BlockCtxt,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Parser.instReprBlockCtxt.repr`.
     pap fn lean_doc_parser_inst_repr_block_ctxt_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprBlockCtxt_repr___boxed" / 2;
@@ -30,11 +16,6 @@ lean_obj::import! {
 pub fn lean_doc_parser_inst_repr_block_ctxt() -> lean_types::init::data::repr::Repr<lean_types::lean::doc_string::parser::BlockCtxt> {
     <lean_types::init::data::repr::Repr<lean_types::lean::doc_string::parser::BlockCtxt> as lean_types::init::data::repr::ReprApi<lean_types::lean::doc_string::parser::BlockCtxt>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_repr_block_ctxt_closure()))
-}
-/// `Lean.Doc.Parser.instBEqOrderedListType.beq`.
-pub fn lean_doc_parser_inst_beq_ordered_list_type_beq(a: lean_types::lean::doc_string::parser::OrderedListType,
-        b: lean_types::lean::doc_string::parser::OrderedListType) -> bool {
-    BEq::beq(&a, &b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Parser.instBEqOrderedListType.beq`.
@@ -45,11 +26,6 @@ pub fn lean_doc_parser_inst_beq_ordered_list_type() -> lean_types::init::prelude
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_beq_ordered_list_type_closure()))
 }
-/// `Lean.Doc.Parser.instReprOrderedListType.repr`.
-pub fn lean_doc_parser_inst_repr_ordered_list_type_repr(x: lean_types::lean::doc_string::parser::OrderedListType,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Parser.instReprOrderedListType.repr`.
     pap fn lean_doc_parser_inst_repr_ordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprOrderedListType_repr___boxed" / 2;
@@ -58,11 +34,6 @@ lean_obj::import! {
 pub fn lean_doc_parser_inst_repr_ordered_list_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::doc_string::parser::OrderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_repr_ordered_list_type_closure()))
-}
-/// `Lean.Doc.Parser.instBEqUnorderedListType.beq`.
-pub fn lean_doc_parser_inst_beq_unordered_list_type_beq(a: lean_types::lean::doc_string::parser::UnorderedListType,
-        b: lean_types::lean::doc_string::parser::UnorderedListType) -> bool {
-    BEq::beq(&a, &b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Parser.instBEqUnorderedListType.beq`.
@@ -73,11 +44,6 @@ pub fn lean_doc_parser_inst_beq_unordered_list_type() -> lean_types::init::prelu
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_beq_unordered_list_type_closure()))
 }
-/// `Lean.Doc.Parser.instReprUnorderedListType.repr`.
-pub fn lean_doc_parser_inst_repr_unordered_list_type_repr(x: lean_types::lean::doc_string::parser::UnorderedListType,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Parser.instReprUnorderedListType.repr`.
     pap fn lean_doc_parser_inst_repr_unordered_list_type_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Parser_instReprUnorderedListType_repr___boxed" / 2;
@@ -86,79 +52,6 @@ lean_obj::import! {
 pub fn lean_doc_parser_inst_repr_unordered_list_type() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::doc_string::parser::UnorderedListType>>>::mk(
         lean_obj::Value::into_obj(lean_doc_parser_inst_repr_unordered_list_type_closure()))
-}
-/// `Lean.Doc.Parser.UnorderedListType.asterisk.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_unordered_list_type_asterisk_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.Parser.UnorderedListType.dash.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_unordered_list_type_dash_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.Parser.ListStyle.unordered.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_list_style_unordered_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: &A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: u8 = { let c = i1_1.ctor().expect("a constructor"); c.u8(8 * (0 - c.num_objs()) + 0) };
-        let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_4.clone()]); i1_5 };
-    x_5
-}
-/// `Lean.Doc.Parser.ListStyle.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_list_style_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
-        x_3: &A3, x_5: A5) -> lean_obj::Obj {
-    let x_3: &lean_obj::Obj = lean_obj::Value::as_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
-        let i1_3: u8 = { let c = i1_1.ctor().expect("a constructor"); c.u8(8 * (0 - c.num_objs()) + 0) };
-        let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_4.clone()]); i1_5 };
-    x_6
-}
-/// `Lean.Doc.Parser.UnorderedListType.plus.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_unordered_list_type_plus_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.Parser.OrderedListType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_ordered_list_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Doc.Parser.OrderedListType.numDot.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_ordered_list_type_num_dot_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.Parser.OrderedListType.parenAfter.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_ordered_list_type_paren_after_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.Parser.UnorderedListType.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_unordered_list_type_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Doc.Parser.ListStyle.ordered.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_parser_list_style_ordered_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: &A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: u8 = { let c = i1_1.ctor().expect("a constructor"); c.u8(8 * (0 - c.num_objs()) + 0) };
-        let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
-        let i1_5: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_4.clone()]); i1_5 };
-    x_5
 }
 /// `Lean.Doc.Parser.OrderedListType.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_doc_parser_ordered_list_type_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

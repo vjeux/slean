@@ -8,26 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instDecidableEqDeclarationLocation.decEq`.
-pub fn lean_inst_decidable_eq_declaration_location_dec_eq(
-        a: &lean_types::lean::data::declaration_range::DeclarationLocation,
-        b: &lean_types::lean::data::declaration_range::DeclarationLocation) -> bool {
-    DecEq::dec_eq(a, b)
-}
-/// `Lean.instInhabitedDeclarationLocation.default`.
-pub fn lean_inst_inhabited_declaration_location_default() -> lean_types::lean::data::declaration_range::DeclarationLocation {
-    <lean_types::lean::data::declaration_range::DeclarationLocation as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDeclarationLocation`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_declaration_location() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationLocation> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationLocation> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::declaration_range::DeclarationLocation>>::mk(
-        <lean_types::lean::data::declaration_range::DeclarationLocation as Inhabited>::default_value())
-}
-/// `Lean.instReprDeclarationLocation.repr`.
-pub fn lean_inst_repr_declaration_location_repr(x: lean_types::lean::data::declaration_range::DeclarationLocation,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprDeclarationLocation.repr`.
     pap fn lean_inst_repr_declaration_location_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationLocation_repr___boxed" / 2;
@@ -37,25 +17,6 @@ pub fn lean_inst_repr_declaration_location() -> lean_types::init::data::repr::Re
     <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationLocation> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationLocation>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_declaration_location_closure()))
 }
-/// `Lean.instDecidableEqDeclarationRange.decEq`.
-pub fn lean_inst_decidable_eq_declaration_range_dec_eq(a: &lean_types::lean::data::declaration_range::DeclarationRange,
-        b: &lean_types::lean::data::declaration_range::DeclarationRange) -> bool {
-    DecEq::dec_eq(a, b)
-}
-/// `Lean.instInhabitedDeclarationRange.default`.
-pub fn lean_inst_inhabited_declaration_range_default() -> lean_types::lean::data::declaration_range::DeclarationRange {
-    <lean_types::lean::data::declaration_range::DeclarationRange as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDeclarationRange`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_declaration_range() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationRange> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationRange> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::declaration_range::DeclarationRange>>::mk(
-        <lean_types::lean::data::declaration_range::DeclarationRange as Inhabited>::default_value())
-}
-/// `Lean.instReprDeclarationRange.repr`.
-pub fn lean_inst_repr_declaration_range_repr(x: lean_types::lean::data::declaration_range::DeclarationRange,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprDeclarationRange.repr`.
     pap fn lean_inst_repr_declaration_range_closure() -> lean_obj::closure::Closure = "l_Lean_instReprDeclarationRange_repr___boxed" / 2;
@@ -64,20 +25,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_declaration_range() -> lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRange> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::declaration_range::DeclarationRange> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::declaration_range::DeclarationRange>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_declaration_range_closure()))
-}
-/// `Lean.instInhabitedDeclarationRanges.default`.
-pub fn lean_inst_inhabited_declaration_ranges_default() -> lean_types::lean::data::declaration_range::DeclarationRanges {
-    <lean_types::lean::data::declaration_range::DeclarationRanges as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDeclarationRanges`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_declaration_ranges() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationRanges> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationRanges> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::declaration_range::DeclarationRanges>>::mk(
-        <lean_types::lean::data::declaration_range::DeclarationRanges as Inhabited>::default_value())
-}
-/// `Lean.instReprDeclarationRanges.repr`.
-pub fn lean_inst_repr_declaration_ranges_repr(x: lean_types::lean::data::declaration_range::DeclarationRanges,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprDeclarationRanges.repr`.

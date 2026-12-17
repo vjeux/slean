@@ -8,24 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Sym.DSimp.instInhabitedConfig.default`.
-pub fn lean_meta_sym_dsimp_inst_inhabited_config_default() -> lean_types::lean::meta::sym::d_simp::d_simp_m::Config {
-    <lean_types::lean::meta::sym::d_simp::d_simp_m::Config as Inhabited>::default_value()
-}
-/// `Lean.Meta.Sym.DSimp.instInhabitedConfig`: its default (a one-field class is its field).
-pub fn lean_meta_sym_dsimp_inst_inhabited_config() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Config> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Config> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::d_simp::d_simp_m::Config>>::mk(
-        <lean_types::lean::meta::sym::d_simp::d_simp_m::Config as Inhabited>::default_value())
-}
-/// `Lean.Meta.Sym.DSimp.instInhabitedResult.default`.
-pub fn lean_meta_sym_dsimp_inst_inhabited_result_default() -> lean_types::lean::meta::sym::d_simp::d_simp_m::Result {
-    <lean_types::lean::meta::sym::d_simp::d_simp_m::Result as Inhabited>::default_value()
-}
-/// `Lean.Meta.Sym.DSimp.instInhabitedResult`: its default (a one-field class is its field).
-pub fn lean_meta_sym_dsimp_inst_inhabited_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::d_simp::d_simp_m::Result>>::mk(
-        <lean_types::lean::meta::sym::d_simp::d_simp_m::Result as Inhabited>::default_value())
-}
 /// `Lean.Meta.Sym.DSimp.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
 pub fn lean_meta_sym_dsimp_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj, _x_4: &lean_obj::Obj, _x_5: &lean_obj::Obj, _x_6: &lean_obj::Obj, _x_7: &lean_obj::Obj,
@@ -33,23 +15,5 @@ pub fn lean_meta_sym_dsimp_inst_inhabited_methods_default_lam_0(_x_1: &lean_obj:
     let x_12: lean_obj::Obj = K_L_LEAN_META_SYM_DSIMP_INSTINHABITEDRESULT_DEFAULT___CLOSED__0.get().clone();
     let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_12.clone()], 0).finish();
     x_13
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Sym.DSimp.Result.rfl.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_sym_dsimp_result_rfl_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Sym.DSimp.Result.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_sym_dsimp_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Sym.DSimp.Result.step.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_sym_dsimp_result_step_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => ([s u8 0]), 1 => ([o 0] [s u8 0]), _ => unreachable
 }
 }

@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Tactic.Do.instDecidableEqFuel.decEq`.
-pub fn lean_elab_tactic_do_inst_decidable_eq_fuel_dec_eq(a: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel,
-        b: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel) -> bool {
-    DecEq::dec_eq(a, b)
-}
 /// `_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Elab.Tactic.Do.VCGen.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
 pub fn _private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_expr_config_eval_expr(
@@ -24,24 +19,6 @@ pub fn _private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_
         &<lean_types::lean_std::tactic::r#do::syntax::Config as lean_types::derive_config::LeanConfigTy>::TY,
         &e,
     ).map(lean_obj::Value::from_obj)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.Do.Fuel.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_do_fuel_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => k, _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.Do.Fuel.unlimited.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_do_fuel_unlimited_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => k, _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.Do.Fuel.limited.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_do_fuel_limited_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => k, _ => unreachable
 }
 /// `Lean.Elab.Tactic.Do.instDecidableEqFuel`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_elab_tactic_do_inst_decidable_eq_fuel<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {

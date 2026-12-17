@@ -8,21 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Compiler.LCNF.instInhabitedTrivialStructureInfo.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_trivial_structure_info_default() -> lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo {
-    <lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedTrivialStructureInfo`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_trivial_structure_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo>>::mk(
-        <lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo as Inhabited>::default_value())
-}
-/// `Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr`.
-pub fn lean_compiler_lcnf_inst_repr_trivial_structure_info_repr(
-        x: lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr`.
     pap fn lean_compiler_lcnf_inst_repr_trivial_structure_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instReprTrivialStructureInfo_repr___boxed" / 2;

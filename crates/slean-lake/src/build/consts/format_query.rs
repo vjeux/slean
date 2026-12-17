@@ -155,8 +155,10 @@ pub(crate) fn header() -> Closure {
             LString::new("")
         } else {
             compress(
-                slean_lean::derived::lean_inst_to_json_module_header_to_json(Value::from_obj(a))
-                    .into_obj(),
+                ::lean_types::lean::setup::lean_inst_to_json_module_header_to_json::<
+                    ::slean_lean::data::derive_rt::Rt,
+                >(Value::from_obj(a))
+                .into_obj(),
             )
         }
     })
@@ -169,8 +171,10 @@ pub(crate) fn setup() -> Closure {
             LString::new("")
         } else {
             compress(
-                slean_lean::derived::lean_inst_to_json_module_setup_to_json(Value::from_obj(a))
-                    .into_obj(),
+                ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
+                    ::slean_lean::data::derive_rt::Rt,
+                >(Value::from_obj(a))
+                .into_obj(),
             )
         }
     })

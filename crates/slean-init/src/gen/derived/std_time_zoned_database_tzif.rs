@@ -8,23 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.TimeZone.TZif.instInhabitedHeader.default`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedHeader.default")]
-pub fn std_time_time_zone_tzif_inst_inhabited_header_default() -> lean_types::lean_std::time::zoned::database::tz_if::Header {
-    <lean_types::lean_std::time::zoned::database::tz_if::Header as Inhabited>::default_value()
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedHeader`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedHeader")]
-pub fn std_time_time_zone_tzif_inst_inhabited_header() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::Header> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::Header> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::zoned::database::tz_if::Header>>::mk(
-        <lean_types::lean_std::time::zoned::database::tz_if::Header as Inhabited>::default_value())
-}
-/// `Std.Time.TimeZone.TZif.instReprHeader.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instReprHeader.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
-pub fn std_time_time_zone_tzif_inst_repr_header_repr(x: &lean_types::lean_std::time::zoned::database::tz_if::Header,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.TZif.instReprHeader.repr`.
     pap fn std_time_time_zone_tzif_inst_repr_header_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_TZif_instReprHeader_repr___boxed" / 2;
@@ -34,24 +17,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_tzif_inst_repr_header() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::Header> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::Header> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::database::tz_if::Header>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_tzif_inst_repr_header_closure()))
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedLeapSecond.default`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedLeapSecond.default")]
-pub fn std_time_time_zone_tzif_inst_inhabited_leap_second_default() -> lean_types::lean_std::time::zoned::database::tz_if::LeapSecond {
-    <lean_types::lean_std::time::zoned::database::tz_if::LeapSecond as Inhabited>::default_value()
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedLeapSecond`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedLeapSecond")]
-pub fn std_time_time_zone_tzif_inst_inhabited_leap_second() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::LeapSecond> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::LeapSecond> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::zoned::database::tz_if::LeapSecond>>::mk(
-        <lean_types::lean_std::time::zoned::database::tz_if::LeapSecond as Inhabited>::default_value())
-}
-/// `Std.Time.TimeZone.TZif.instReprLeapSecond.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instReprLeapSecond.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_tzif_inst_repr_leap_second_repr(
-        x: lean_types::lean_std::time::zoned::database::tz_if::LeapSecond,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.TZif.instReprLeapSecond.repr`.
@@ -63,24 +28,6 @@ pub fn std_time_time_zone_tzif_inst_repr_leap_second() -> lean_types::init::data
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::LeapSecond> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::database::tz_if::LeapSecond>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_tzif_inst_repr_leap_second_closure()))
 }
-/// `Std.Time.TimeZone.TZif.instInhabitedLocalTimeType.default`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedLocalTimeType.default")]
-pub fn std_time_time_zone_tzif_inst_inhabited_local_time_type_default() -> lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType {
-    <lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType as Inhabited>::default_value()
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedLocalTimeType`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedLocalTimeType")]
-pub fn std_time_time_zone_tzif_inst_inhabited_local_time_type() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType>>::mk(
-        <lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType as Inhabited>::default_value())
-}
-/// `Std.Time.TimeZone.TZif.instReprLocalTimeType.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instReprLocalTimeType.repr", boxed, red_arg(x0 borrowed), red_arg_boxed)]
-pub fn std_time_time_zone_tzif_inst_repr_local_time_type_repr(
-        x: &lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.TZif.instReprLocalTimeType.repr`.
     pap fn std_time_time_zone_tzif_inst_repr_local_time_type_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_TZif_instReprLocalTimeType_repr___boxed" / 2;
@@ -90,23 +37,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_tzif_inst_repr_local_time_type() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::database::tz_if::LocalTimeType>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_tzif_inst_repr_local_time_type_closure()))
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedTZif.default`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedTZif.default")]
-pub fn std_time_time_zone_tzif_inst_inhabited_tzif_default() -> lean_types::lean_std::time::zoned::database::tz_if::TZif {
-    <lean_types::lean_std::time::zoned::database::tz_if::TZif as Inhabited>::default_value()
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedTZif`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedTZif")]
-pub fn std_time_time_zone_tzif_inst_inhabited_tzif() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::TZif> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::TZif> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::zoned::database::tz_if::TZif>>::mk(
-        <lean_types::lean_std::time::zoned::database::tz_if::TZif as Inhabited>::default_value())
-}
-/// `Std.Time.TimeZone.TZif.instReprTZif.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instReprTZif.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_tzif_inst_repr_tzif_repr(x: lean_types::lean_std::time::zoned::database::tz_if::TZif,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.TZif.instReprTZif.repr`.
@@ -118,23 +48,6 @@ pub fn std_time_time_zone_tzif_inst_repr_tzif() -> lean_types::init::data::repr:
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::TZif> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::database::tz_if::TZif>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_tzif_inst_repr_tzif_closure()))
 }
-/// `Std.Time.TimeZone.TZif.instInhabitedTZifV1.default`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedTZifV1.default")]
-pub fn std_time_time_zone_tzif_inst_inhabited_tzif_v1_default() -> lean_types::lean_std::time::zoned::database::tz_if::TZifV1 {
-    <lean_types::lean_std::time::zoned::database::tz_if::TZifV1 as Inhabited>::default_value()
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedTZifV1`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedTZifV1")]
-pub fn std_time_time_zone_tzif_inst_inhabited_tzif_v1() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::TZifV1> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::TZifV1> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::zoned::database::tz_if::TZifV1>>::mk(
-        <lean_types::lean_std::time::zoned::database::tz_if::TZifV1 as Inhabited>::default_value())
-}
-/// `Std.Time.TimeZone.TZif.instReprTZifV1.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instReprTZifV1.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_tzif_inst_repr_tzif_v1_repr(x: lean_types::lean_std::time::zoned::database::tz_if::TZifV1,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.TZif.instReprTZifV1.repr`.
     pap fn std_time_time_zone_tzif_inst_repr_tzif_v1_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_TZif_instReprTZifV1_repr___boxed" / 2;
@@ -144,23 +57,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_tzif_inst_repr_tzif_v1() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::TZifV1> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::database::tz_if::TZifV1> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::database::tz_if::TZifV1>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_tzif_inst_repr_tzif_v1_closure()))
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedTZifV2.default`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedTZifV2.default")]
-pub fn std_time_time_zone_tzif_inst_inhabited_tzif_v2_default() -> lean_types::lean_std::time::zoned::database::tz_if::TZifV2 {
-    <lean_types::lean_std::time::zoned::database::tz_if::TZifV2 as Inhabited>::default_value()
-}
-/// `Std.Time.TimeZone.TZif.instInhabitedTZifV2`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instInhabitedTZifV2")]
-pub fn std_time_time_zone_tzif_inst_inhabited_tzif_v2() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::TZifV2> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::time::zoned::database::tz_if::TZifV2> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::time::zoned::database::tz_if::TZifV2>>::mk(
-        <lean_types::lean_std::time::zoned::database::tz_if::TZifV2 as Inhabited>::default_value())
-}
-/// `Std.Time.TimeZone.TZif.instReprTZifV2.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.TZif.instReprTZifV2.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_tzif_inst_repr_tzif_v2_repr(x: lean_types::lean_std::time::zoned::database::tz_if::TZifV2,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.TZif.instReprTZifV2.repr`.

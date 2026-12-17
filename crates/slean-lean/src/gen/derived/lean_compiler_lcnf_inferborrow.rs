@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq`.
-pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq(
-        a: &lean_types::lean::compiler::lcnf::infer_borrow::Key,
-        b: &lean_types::lean::compiler::lcnf::infer_borrow::Key) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq`.
     pap fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instBEqKey_beq___boxed" / 2;
@@ -24,11 +18,6 @@ pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_i
         lean_obj::Value::into_obj(
         _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_closure()))
 }
-/// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey.hash`.
-pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_hash(
-        x: &lean_types::lean::compiler::lcnf::infer_borrow::Key) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey.hash`.
     pap fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash___boxed" / 1;
@@ -38,123 +27,5 @@ pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_i
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::infer_borrow::Key> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::infer_borrow::Key>>::mk(
         lean_obj::Value::into_obj(
         _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_closure()))
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.tailCallPreservation.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_tail_call_preservation_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpTailCallPreservation.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_jp_tail_call_preservation_elim<A2,
-        A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.fvarCall.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_fvar_call_elim<A2, A4>(x_2: A2,
-        x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.backwardProjectionProp.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_backward_projection_prop_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_ctor_elim<A2, A3, A5>(_x_2: &A2,
-        x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0, 1), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_ctor_elim<A2, A3, A5>(_x_2: &A2,
-        x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.forwardProjectionProp.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_forward_projection_prop_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.resetReuse.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_reset_reuse_elim<A2, A4>(x_2: A2,
-        x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallResult.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_function_call_result_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ownedAnnotation.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_owned_annotation_elim<A2, A4>(x_2: A2,
-        x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorResult.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_constructor_result_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.decl.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_decl_elim<A2, A4>(x_2: A2,
-        x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0, 1), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpArgPropagation.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_jp_arg_propagation_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorArg.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_constructor_arg_elim<A2, A4>(x_2: A2,
-        x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.partialApplication.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_partial_application_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.jp.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_jp_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0, 1), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallArg.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_function_call_arg_elim<A2, A4>(
-        x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    12 => k, _ => (0)
 }
 }

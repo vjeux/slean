@@ -56,17 +56,4 @@ pub fn std_sat_aig_inst_repr_fanin() -> lean_types::init::data::repr::Repr<lean_
     <lean_types::init::data::repr::Repr<lean_types::lean_std::sat::aig::basic::Fanin> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::sat::aig::basic::Fanin>>::mk(
         lean_obj::Value::into_obj(std_sat_aig_inst_repr_fanin_closure()))
 }
-/// `Std.Sat.AIG.instHashableDecl.hash`: lean-types' `derive_hand::aig_decl_hash_by_inst`.
-#[lean_obj::lean_export("Std.Sat.AIG.instHashableDecl.hash", erased = [0], boxed, red_arg(x1, x2), red_arg_boxed)]
-pub fn std_sat_aig_inst_hashable_decl_hash(inst: lean_types::init::prelude::Hashable<lean_obj::Obj>,
-        x: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>) -> u64 {
-    lean_types::derive_hand::aig_decl_hash_by_inst(&inst, &x)
-}
-/// `Std.Sat.AIG.instDecidableEqDecl.decEq`: lean-types' `derive_hand::aig_decl_dec_eq_by_inst`.
-#[lean_obj::lean_export("Std.Sat.AIG.instDecidableEqDecl.decEq", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
-pub fn std_sat_aig_inst_decidable_eq_decl_dec_eq(inst: lean_obj::Obj,
-        a: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>,
-        b: lean_types::lean_std::sat::aig::basic::Decl<lean_obj::Obj>) -> bool {
-    lean_types::derive_hand::aig_decl_dec_eq_by_inst(&inst, &a, &b)
-}
 }

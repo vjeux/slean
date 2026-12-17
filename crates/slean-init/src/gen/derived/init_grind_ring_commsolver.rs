@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Grind.CommRing.instBEqExpr.beq`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instBEqExpr.beq", boxed)]
-pub fn lean_grind_comm_ring_inst_beq_expr_beq(a: &lean_types::init::grind::ring::comm_solver::Expr,
-        b: &lean_types::init::grind::ring::comm_solver::Expr) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instBEqExpr.beq`.
     pap fn lean_grind_comm_ring_inst_beq_expr_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instBEqExpr_beq___boxed" / 2;
@@ -23,11 +17,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_beq_expr() -> lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Expr> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Expr> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ring::comm_solver::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_beq_expr_closure()))
-}
-/// `Lean.Grind.CommRing.instHashableExpr.hash`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instHashableExpr.hash", boxed)]
-pub fn lean_grind_comm_ring_inst_hashable_expr_hash(x: &lean_types::init::grind::ring::comm_solver::Expr) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instHashableExpr.hash`.
@@ -39,23 +28,6 @@ pub fn lean_grind_comm_ring_inst_hashable_expr() -> lean_types::init::prelude::H
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ring::comm_solver::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_hashable_expr_closure()))
 }
-/// `Lean.Grind.CommRing.instInhabitedExpr.default`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedExpr.default")]
-pub fn lean_grind_comm_ring_inst_inhabited_expr_default() -> lean_types::init::grind::ring::comm_solver::Expr {
-    <lean_types::init::grind::ring::comm_solver::Expr as Inhabited>::default_value()
-}
-/// `Lean.Grind.CommRing.instInhabitedExpr`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedExpr")]
-pub fn lean_grind_comm_ring_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Expr> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ring::comm_solver::Expr>>::mk(
-        <lean_types::init::grind::ring::comm_solver::Expr as Inhabited>::default_value())
-}
-/// `Lean.Grind.CommRing.instReprExpr.repr`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instReprExpr.repr", boxed)]
-pub fn lean_grind_comm_ring_inst_repr_expr_repr(x: lean_types::init::grind::ring::comm_solver::Expr,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instReprExpr.repr`.
     pap fn lean_grind_comm_ring_inst_repr_expr_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instReprExpr_repr___boxed" / 2;
@@ -65,12 +37,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_repr_expr() -> lean_types::init::data::repr::Repr<lean_types::init::grind::ring::comm_solver::Expr> {
     <lean_types::init::data::repr::Repr<lean_types::init::grind::ring::comm_solver::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ring::comm_solver::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_repr_expr_closure()))
-}
-/// `Lean.Grind.CommRing.instBEqMon.beq`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instBEqMon.beq", boxed)]
-pub fn lean_grind_comm_ring_inst_beq_mon_beq(a: &lean_types::init::grind::ring::comm_solver::Mon,
-        b: &lean_types::init::grind::ring::comm_solver::Mon) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instBEqMon.beq`.
@@ -82,11 +48,6 @@ pub fn lean_grind_comm_ring_inst_beq_mon() -> lean_types::init::prelude::BEq<lea
     <lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Mon> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ring::comm_solver::Mon>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_beq_mon_closure()))
 }
-/// `Lean.Grind.CommRing.instHashableMon.hash`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instHashableMon.hash", boxed)]
-pub fn lean_grind_comm_ring_inst_hashable_mon_hash(x: &lean_types::init::grind::ring::comm_solver::Mon) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instHashableMon.hash`.
     pap fn lean_grind_comm_ring_inst_hashable_mon_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instHashableMon_hash___boxed" / 1;
@@ -96,23 +57,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_hashable_mon() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Mon> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Mon> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ring::comm_solver::Mon>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_hashable_mon_closure()))
-}
-/// `Lean.Grind.CommRing.instInhabitedMon.default`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedMon.default")]
-pub fn lean_grind_comm_ring_inst_inhabited_mon_default() -> lean_types::init::grind::ring::comm_solver::Mon {
-    <lean_types::init::grind::ring::comm_solver::Mon as Inhabited>::default_value()
-}
-/// `Lean.Grind.CommRing.instInhabitedMon`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedMon")]
-pub fn lean_grind_comm_ring_inst_inhabited_mon() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Mon> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Mon> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ring::comm_solver::Mon>>::mk(
-        <lean_types::init::grind::ring::comm_solver::Mon as Inhabited>::default_value())
-}
-/// `Lean.Grind.CommRing.instReprMon.repr`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instReprMon.repr", boxed)]
-pub fn lean_grind_comm_ring_inst_repr_mon_repr(x: lean_types::init::grind::ring::comm_solver::Mon,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instReprMon.repr`.
@@ -124,12 +68,6 @@ pub fn lean_grind_comm_ring_inst_repr_mon() -> lean_types::init::data::repr::Rep
     <lean_types::init::data::repr::Repr<lean_types::init::grind::ring::comm_solver::Mon> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ring::comm_solver::Mon>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_repr_mon_closure()))
 }
-/// `Lean.Grind.CommRing.instBEqPoly.beq`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instBEqPoly.beq", boxed)]
-pub fn lean_grind_comm_ring_inst_beq_poly_beq(a: &lean_types::init::grind::ring::comm_solver::Poly,
-        b: &lean_types::init::grind::ring::comm_solver::Poly) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instBEqPoly.beq`.
     pap fn lean_grind_comm_ring_inst_beq_poly_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instBEqPoly_beq___boxed" / 2;
@@ -139,11 +77,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_beq_poly() -> lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Poly> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Poly> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ring::comm_solver::Poly>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_beq_poly_closure()))
-}
-/// `Lean.Grind.CommRing.instHashablePoly.hash`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instHashablePoly.hash", boxed)]
-pub fn lean_grind_comm_ring_inst_hashable_poly_hash(x: &lean_types::init::grind::ring::comm_solver::Poly) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instHashablePoly.hash`.
@@ -155,23 +88,6 @@ pub fn lean_grind_comm_ring_inst_hashable_poly() -> lean_types::init::prelude::H
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Poly> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ring::comm_solver::Poly>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_hashable_poly_closure()))
 }
-/// `Lean.Grind.CommRing.instInhabitedPoly.default`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedPoly.default")]
-pub fn lean_grind_comm_ring_inst_inhabited_poly_default() -> lean_types::init::grind::ring::comm_solver::Poly {
-    <lean_types::init::grind::ring::comm_solver::Poly as Inhabited>::default_value()
-}
-/// `Lean.Grind.CommRing.instInhabitedPoly`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedPoly")]
-pub fn lean_grind_comm_ring_inst_inhabited_poly() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Poly> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Poly> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ring::comm_solver::Poly>>::mk(
-        <lean_types::init::grind::ring::comm_solver::Poly as Inhabited>::default_value())
-}
-/// `Lean.Grind.CommRing.instReprPoly.repr`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instReprPoly.repr", boxed)]
-pub fn lean_grind_comm_ring_inst_repr_poly_repr(x: lean_types::init::grind::ring::comm_solver::Poly,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instReprPoly.repr`.
     pap fn lean_grind_comm_ring_inst_repr_poly_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instReprPoly_repr___boxed" / 2;
@@ -181,12 +97,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_repr_poly() -> lean_types::init::data::repr::Repr<lean_types::init::grind::ring::comm_solver::Poly> {
     <lean_types::init::data::repr::Repr<lean_types::init::grind::ring::comm_solver::Poly> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ring::comm_solver::Poly>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_repr_poly_closure()))
-}
-/// `Lean.Grind.CommRing.instBEqPower.beq`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instBEqPower.beq", boxed)]
-pub fn lean_grind_comm_ring_inst_beq_power_beq(a: &lean_types::init::grind::ring::comm_solver::Power,
-        b: &lean_types::init::grind::ring::comm_solver::Power) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instBEqPower.beq`.
@@ -198,11 +108,6 @@ pub fn lean_grind_comm_ring_inst_beq_power() -> lean_types::init::prelude::BEq<l
     <lean_types::init::prelude::BEq<lean_types::init::grind::ring::comm_solver::Power> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ring::comm_solver::Power>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_beq_power_closure()))
 }
-/// `Lean.Grind.CommRing.instHashablePower.hash`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instHashablePower.hash", boxed)]
-pub fn lean_grind_comm_ring_inst_hashable_power_hash(x: &lean_types::init::grind::ring::comm_solver::Power) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instHashablePower.hash`.
     pap fn lean_grind_comm_ring_inst_hashable_power_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instHashablePower_hash___boxed" / 1;
@@ -212,23 +117,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_hashable_power() -> lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Power> {
     <lean_types::init::prelude::Hashable<lean_types::init::grind::ring::comm_solver::Power> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ring::comm_solver::Power>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_hashable_power_closure()))
-}
-/// `Lean.Grind.CommRing.instInhabitedPower.default`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedPower.default")]
-pub fn lean_grind_comm_ring_inst_inhabited_power_default() -> lean_types::init::grind::ring::comm_solver::Power {
-    <lean_types::init::grind::ring::comm_solver::Power as Inhabited>::default_value()
-}
-/// `Lean.Grind.CommRing.instInhabitedPower`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedPower")]
-pub fn lean_grind_comm_ring_inst_inhabited_power() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Power> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::comm_solver::Power> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ring::comm_solver::Power>>::mk(
-        <lean_types::init::grind::ring::comm_solver::Power as Inhabited>::default_value())
-}
-/// `Lean.Grind.CommRing.instReprPower.repr`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instReprPower.repr", boxed, red_arg(x0))]
-pub fn lean_grind_comm_ring_inst_repr_power_repr(x: lean_types::init::grind::ring::comm_solver::Power,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instReprPower.repr`.

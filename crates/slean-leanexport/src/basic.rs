@@ -755,7 +755,9 @@ pub fn kv_map_to_json(kvs: lean_types::lean::data::kv_map::KVMap) -> Json {
         .iter()
         .map(|p| {
             let k = lean_calls::init::data::to_string::name::to_string(p.fst().clone(), true);
-            let f = slean_lean::derived::lean_inst_repr_data_value_repr(p.snd().clone(), &zero);
+            let f = ::lean_types::lean::data::kv_map::lean_inst_repr_data_value_repr::<
+                ::slean_lean::data::derive_rt::Rt,
+            >(p.snd().clone(), &zero);
             let v = lean_calls::init::data::format::basic::pretty(
                 f,
                 &width,

@@ -1490,7 +1490,9 @@ pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
         if is_tracing_enabled_for(m.meta_m().inner(), C_SIMP_HEADS.get()) {
             let h = crate::core::head_index::to_head_index(e.clone());
             let msg = crate::core::rt::message::of_format(
-                crate::derived::lean_inst_repr_head_index_repr(h, &Nat::small(0)),
+                ::lean_types::lean::head_index::lean_inst_repr_head_index_repr::<
+                    crate::data::derive_rt::Rt,
+                >(h, &Nat::small(0)),
             );
             add_trace(m.meta_m(), C_SIMP_HEADS.get(), msg)?;
         }

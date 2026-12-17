@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.Database.TZdb.instBEqTZSpec.beq`.
-#[lean_obj::lean_export("Std.Time.Database.TZdb.instBEqTZSpec.beq", boxed)]
-pub fn std_time_database_tzdb_inst_beq_tzspec_beq(a: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec,
-        b: &lean_types::lean_std::time::zoned::database::t_zdb::TZSpec) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.Database.TZdb.instBEqTZSpec.beq`.
     pap fn std_time_database_tzdb_inst_beq_tzspec_closure() -> lean_obj::closure::Closure = "l_Std_Time_Database_TZdb_instBEqTZSpec_beq___boxed" / 2;
@@ -23,12 +17,6 @@ lean_obj::import! {
 pub fn std_time_database_tzdb_inst_beq_tzspec() -> lean_types::init::prelude::BEq<lean_types::lean_std::time::zoned::database::t_zdb::TZSpec> {
     <lean_types::init::prelude::BEq<lean_types::lean_std::time::zoned::database::t_zdb::TZSpec> as lean_types::init::prelude::BEqApi<lean_types::lean_std::time::zoned::database::t_zdb::TZSpec>>::mk(
         lean_obj::Value::into_obj(std_time_database_tzdb_inst_beq_tzspec_closure()))
-}
-/// `Std.Time.Database.TZdb.instReprTZSpec.repr`.
-#[lean_obj::lean_export("Std.Time.Database.TZdb.instReprTZSpec.repr", boxed)]
-pub fn std_time_database_tzdb_inst_repr_tzspec_repr(x: lean_types::lean_std::time::zoned::database::t_zdb::TZSpec,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.Database.TZdb.instReprTZSpec.repr`.

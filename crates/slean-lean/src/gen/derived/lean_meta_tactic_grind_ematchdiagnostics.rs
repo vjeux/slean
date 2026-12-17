@@ -17,13 +17,4 @@ pub fn _private_lean_meta_tactic_grind_ematch_diagnostics_0_lean_meta_grind_inst
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match_diagnostics::InstGraph> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match_diagnostics::InstGraph>>::mk(
         <lean_types::lean::meta::tactic::grind::e_match_diagnostics::InstGraph as Inhabited>::default_value())
 }
-/// `Lean.Meta.Grind.instInhabitedNodeInfo.default`.
-pub fn lean_meta_grind_inst_inhabited_node_info_default() -> lean_types::lean::meta::tactic::grind::e_match_diagnostics::NodeInfo {
-    <lean_types::lean::meta::tactic::grind::e_match_diagnostics::NodeInfo as Inhabited>::default_value()
-}
-/// `_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.instInhabitedNodeInfo`: its default (a one-field class is its field).
-pub fn _private_lean_meta_tactic_grind_ematch_diagnostics_0_lean_meta_grind_inst_inhabited_node_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match_diagnostics::NodeInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::e_match_diagnostics::NodeInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::e_match_diagnostics::NodeInfo>>::mk(
-        <lean_types::lean::meta::tactic::grind::e_match_diagnostics::NodeInfo as Inhabited>::default_value())
-}
 }

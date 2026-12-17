@@ -536,7 +536,10 @@ pub fn mk_suggestions_message(
         let granularity_none = suggestion.diff_granularity() == DiffGranularity::None;
         let is_diff = (!granularity_none && tts.message_data_q().get().is_none())
             || suggestion.preview_span_q().get().is_some();
-        let range_json = crate::derived::lean_lsp_inst_to_json_range_to_json(edit.range().clone());
+        let range_json =
+            ::lean_types::lean::data::lsp::basic_aux::lean_lsp_inst_to_json_range_to_json::<
+                crate::data::derive_rt::Rt,
+            >(edit.range().clone());
         let suggestion_msg = if !is_diff {
             let accept = crate::data::data::json::mk_obj(&lean_types::List::from_vec(vec![
                 json_field("kind", Json::str(LString::new("text"))),

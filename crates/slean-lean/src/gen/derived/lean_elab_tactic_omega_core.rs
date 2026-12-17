@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Tactic.Omega.Problem.instInhabitedFourierMotzkinData.default`.
-pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data_default() -> lean_types::lean::elab::tactic::omega::core::FourierMotzkinData {
-    <lean_types::lean::elab::tactic::omega::core::FourierMotzkinData as Inhabited>::default_value()
-}
-/// `Lean.Elab.Tactic.Omega.Problem.instInhabitedFourierMotzkinData`: its default (a one-field class is its field).
-pub fn lean_elab_tactic_omega_problem_inst_inhabited_fourier_motzkin_data() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData>>::mk(
-        <lean_types::lean::elab::tactic::omega::core::FourierMotzkinData as Inhabited>::default_value())
-}
 lean_types::lean_elim! {
     /// `Lean.Elab.Tactic.Omega.Justification.tidy.elim`: an eliminator (its IR's `case`).
     pub fn lean_elab_tactic_omega_justification_tidy_elim<A2, A3, A4, A6>(_x_2: &A2, _x_3: &A3, x_4: A4, x_6: A6);

@@ -826,7 +826,9 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 #[allow(dead_code)]
 fn _beq(a: &Poly, b: &Poly) -> bool {
-    slean_init::derived::lean_grind_linarith_inst_beq_poly_beq(a, b)
+    ::lean_types::init::grind::ordered::linarith::lean_grind_linarith_inst_beq_poly_beq::<
+        crate::data::derive_rt::Rt,
+    >(a, b)
 }
 
 fn split_result<T: Value>(

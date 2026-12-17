@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry.default`.
-pub fn lean_keyed_decls_attribute_inst_inhabited_olean_entry_default() -> lean_types::lean::keyed_decls_attribute::OLeanEntry {
-    <lean_types::lean::keyed_decls_attribute::OLeanEntry as Inhabited>::default_value()
-}
-/// `Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry`: its default (a one-field class is its field).
-pub fn lean_keyed_decls_attribute_inst_inhabited_olean_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::keyed_decls_attribute::OLeanEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::keyed_decls_attribute::OLeanEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::keyed_decls_attribute::OLeanEntry>>::mk(
-        <lean_types::lean::keyed_decls_attribute::OLeanEntry as Inhabited>::default_value())
-}
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_keyed_decls_attribute_inst_inhabited_def() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0.get().clone();

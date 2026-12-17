@@ -8,15 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Tactic.Try.instInhabitedTrySuggestionEntry.default`.
-pub fn lean_elab_tactic_try_inst_inhabited_try_suggestion_entry_default() -> lean_types::lean::elab::tactic::r#try::TrySuggestionEntry {
-    <lean_types::lean::elab::tactic::r#try::TrySuggestionEntry as Inhabited>::default_value()
-}
-/// `Lean.Elab.Tactic.Try.instInhabitedTrySuggestionEntry`: its default (a one-field class is its field).
-pub fn lean_elab_tactic_try_inst_inhabited_try_suggestion_entry() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#try::TrySuggestionEntry>>::mk(
-        <lean_types::lean::elab::tactic::r#try::TrySuggestionEntry as Inhabited>::default_value())
-}
 /// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Try.Config` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
 pub fn _private_lean_elab_tactic_try_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(

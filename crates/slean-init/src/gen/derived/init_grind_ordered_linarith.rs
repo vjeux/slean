@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Grind.Linarith.instBEqExpr.beq`.
-#[lean_obj::lean_export("Lean.Grind.Linarith.instBEqExpr.beq", boxed)]
-pub fn lean_grind_linarith_inst_beq_expr_beq(a: &lean_types::init::grind::ordered::linarith::Expr,
-        b: &lean_types::init::grind::ordered::linarith::Expr) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.Linarith.instBEqExpr.beq`.
     pap fn lean_grind_linarith_inst_beq_expr_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_Linarith_instBEqExpr_beq___boxed" / 2;
@@ -23,23 +17,6 @@ lean_obj::import! {
 pub fn lean_grind_linarith_inst_beq_expr() -> lean_types::init::prelude::BEq<lean_types::init::grind::ordered::linarith::Expr> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ordered::linarith::Expr> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ordered::linarith::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_linarith_inst_beq_expr_closure()))
-}
-/// `Lean.Grind.Linarith.instInhabitedExpr.default`.
-#[lean_obj::lean_export("Lean.Grind.Linarith.instInhabitedExpr.default")]
-pub fn lean_grind_linarith_inst_inhabited_expr_default() -> lean_types::init::grind::ordered::linarith::Expr {
-    <lean_types::init::grind::ordered::linarith::Expr as Inhabited>::default_value()
-}
-/// `Lean.Grind.Linarith.instInhabitedExpr`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.Linarith.instInhabitedExpr")]
-pub fn lean_grind_linarith_inst_inhabited_expr() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ordered::linarith::Expr> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::ordered::linarith::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ordered::linarith::Expr>>::mk(
-        <lean_types::init::grind::ordered::linarith::Expr as Inhabited>::default_value())
-}
-/// `Lean.Grind.Linarith.instReprExpr.repr`.
-#[lean_obj::lean_export("Lean.Grind.Linarith.instReprExpr.repr", boxed)]
-pub fn lean_grind_linarith_inst_repr_expr_repr(x: lean_types::init::grind::ordered::linarith::Expr,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.Linarith.instReprExpr.repr`.
@@ -51,12 +28,6 @@ pub fn lean_grind_linarith_inst_repr_expr() -> lean_types::init::data::repr::Rep
     <lean_types::init::data::repr::Repr<lean_types::init::grind::ordered::linarith::Expr> as lean_types::init::data::repr::ReprApi<lean_types::init::grind::ordered::linarith::Expr>>::mk(
         lean_obj::Value::into_obj(lean_grind_linarith_inst_repr_expr_closure()))
 }
-/// `Lean.Grind.Linarith.instBEqPoly.beq`.
-#[lean_obj::lean_export("Lean.Grind.Linarith.instBEqPoly.beq", boxed)]
-pub fn lean_grind_linarith_inst_beq_poly_beq(a: &lean_types::init::grind::ordered::linarith::Poly,
-        b: &lean_types::init::grind::ordered::linarith::Poly) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.Linarith.instBEqPoly.beq`.
     pap fn lean_grind_linarith_inst_beq_poly_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_Linarith_instBEqPoly_beq___boxed" / 2;
@@ -66,12 +37,6 @@ lean_obj::import! {
 pub fn lean_grind_linarith_inst_beq_poly() -> lean_types::init::prelude::BEq<lean_types::init::grind::ordered::linarith::Poly> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ordered::linarith::Poly> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ordered::linarith::Poly>>::mk(
         lean_obj::Value::into_obj(lean_grind_linarith_inst_beq_poly_closure()))
-}
-/// `Lean.Grind.Linarith.instReprPoly.repr`.
-#[lean_obj::lean_export("Lean.Grind.Linarith.instReprPoly.repr", boxed)]
-pub fn lean_grind_linarith_inst_repr_poly_repr(x: lean_types::init::grind::ordered::linarith::Poly,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.Linarith.instReprPoly.repr`.

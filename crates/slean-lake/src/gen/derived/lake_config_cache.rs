@@ -17,53 +17,11 @@ pub fn lake_inst_inhabited_cache() -> lean_types::init::prelude::Inhabited<lean_
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::cache::Cache>>::mk(
         <lean_types::lake::config::cache::Cache as Inhabited>::default_value())
 }
-/// `Lake.instInhabitedCacheOutput.default`.
-pub fn lake_inst_inhabited_cache_output_default() -> lean_types::lake::config::cache::CacheOutput {
-    <lean_types::lake::config::cache::CacheOutput as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedCacheOutput`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_cache_output() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::CacheOutput> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::cache::CacheOutput> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::cache::CacheOutput>>::mk(
-        <lean_types::lake::config::cache::CacheOutput as Inhabited>::default_value())
-}
-/// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.str.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_config_cache_0_lake_cache_service_scope_impl_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-        x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.put.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_put_elim<A2, A4: lean_obj::Value>(_x_2: A2,
         x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
-}
-/// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_config_cache_0_lake_cache_service_scope_impl_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value,
-        A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_6
-}
-/// `_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.repo.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lake_config_cache_0_lake_cache_service_scope_impl_repo_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-        x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
 }
 /// `_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.get.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn _private_lake_config_cache_0_lake_cache_service_transfer_kind_get_elim<A2, A4: lean_obj::Value>(_x_2: A2,

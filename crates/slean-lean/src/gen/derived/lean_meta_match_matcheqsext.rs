@@ -8,20 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Match.instInhabitedMatchEqns.default`.
-pub fn lean_meta_match_inst_inhabited_match_eqns_default() -> lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns {
-    <lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns as Inhabited>::default_value()
-}
-/// `Lean.Meta.Match.instInhabitedMatchEqns`: its default (a one-field class is its field).
-pub fn lean_meta_match_inst_inhabited_match_eqns() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns>>::mk(
-        <lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns as Inhabited>::default_value())
-}
-/// `Lean.Meta.Match.instReprMatchEqns.repr`.
-pub fn lean_meta_match_inst_repr_match_eqns_repr(x: lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Match.instReprMatchEqns.repr`.
     pap fn lean_meta_match_inst_repr_match_eqns_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprMatchEqns_repr___boxed" / 2;
@@ -30,37 +16,5 @@ lean_obj::import! {
 pub fn lean_meta_match_inst_repr_match_eqns() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns>>::mk(
         lean_obj::Value::into_obj(lean_meta_match_inst_repr_match_eqns_closure()))
-}
-/// `Lean.Meta.Match.instInhabitedMatchEqnsExtState.default`.
-pub fn lean_meta_match_inst_inhabited_match_eqns_ext_state_default() -> lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState {
-    <lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState as Inhabited>::default_value()
-}
-/// `Lean.Meta.Match.instInhabitedMatchEqnsExtState`: its default (a one-field class is its field).
-pub fn lean_meta_match_inst_inhabited_match_eqns_ext_state() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState>>::mk(
-        <lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState as Inhabited>::default_value())
-}
-/// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatchEqns.repr.spec_0.spec_0.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
-pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_match_eqns_repr_spec_0_spec_0_spec_2_spec_3<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-        let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let x_10: lean_obj::Obj = call_l_lean_name_reprprec(x_4.clone(), &x_9);
-        let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_10.clone()], 0).finish();
-        let x_12: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_meta_match_instreprmatcheqns_repr_spec_0_spec_0_spec_2_spec_3(
-        x_1.clone(), x_11.clone(), x_5.clone()); x_12 }; match x_7 as usize { 0 => { x_6.make_mut().expect(
-        "a constructor").set_tag(5, 2, 0); x_6.make_mut().expect("a constructor").set(1, x_1.clone());
-        x_6.make_mut().expect("a constructor").set(0, x_2.clone()); jp_2(
-        x_6.clone()) } 1 => { let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()],
-        0).finish(); jp_2(x_13.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_14: u8 = u8::from(
-        !x_3.is_exclusive()); match x_14 as usize { 0 => {  jp_1(x_3.clone(), x_14) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_14) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
 }
 }

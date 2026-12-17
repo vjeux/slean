@@ -8,13 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.TimeZone.instReprDaylightSavingRule.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprDaylightSavingRule.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_inst_repr_daylight_saving_rule_repr(
-        x: lean_types::lean_std::time::zoned::recurring_rule::DaylightSavingRule,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprDaylightSavingRule.repr`.
     pap fn std_time_time_zone_inst_repr_daylight_saving_rule_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instReprDaylightSavingRule_repr___boxed" / 2;
@@ -24,13 +17,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_inst_repr_daylight_saving_rule() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::recurring_rule::DaylightSavingRule> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::recurring_rule::DaylightSavingRule> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::recurring_rule::DaylightSavingRule>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_daylight_saving_rule_closure()))
-}
-/// `Std.Time.TimeZone.instReprRecurringRule.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprRecurringRule.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_inst_repr_recurring_rule_repr(
-        x: lean_types::lean_std::time::zoned::recurring_rule::RecurringRule,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprRecurringRule.repr`.
@@ -42,13 +28,6 @@ pub fn std_time_time_zone_inst_repr_recurring_rule() -> lean_types::init::data::
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::recurring_rule::RecurringRule> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::recurring_rule::RecurringRule>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_recurring_rule_closure()))
 }
-/// `Std.Time.TimeZone.instReprTransitionRule.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprTransitionRule.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_inst_repr_transition_rule_repr(
-        x: lean_types::lean_std::time::zoned::recurring_rule::TransitionRule,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprTransitionRule.repr`.
     pap fn std_time_time_zone_inst_repr_transition_rule_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instReprTransitionRule_repr___boxed" / 2;
@@ -58,13 +37,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_inst_repr_transition_rule() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::recurring_rule::TransitionRule> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::recurring_rule::TransitionRule> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::recurring_rule::TransitionRule>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_transition_rule_closure()))
-}
-/// `Std.Time.TimeZone.instReprTransitionSpec.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprTransitionSpec.repr", boxed)]
-pub fn std_time_time_zone_inst_repr_transition_spec_repr(
-        x: lean_types::lean_std::time::zoned::recurring_rule::TransitionSpec,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprTransitionSpec.repr`.

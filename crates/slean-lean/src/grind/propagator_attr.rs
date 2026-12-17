@@ -250,7 +250,7 @@ pub mod exports {
 /// `builtin_initialize builtinPropagatorsRef : IO.Ref BuiltinPropagators ← IO.mkRef {}`.
 pub fn init_fn_builtin_propagators_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let empty = crate::derived::lean_meta_grind_inst_inhabited_builtin_propagators_default();
+    let empty = ::lean_types::lean::meta::tactic::grind::propagator_attr::lean_meta_grind_inst_inhabited_builtin_propagators_default::<crate::data::derive_rt::Rt>();
     Ok(
         lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty.into_obj())
             .as_obj()

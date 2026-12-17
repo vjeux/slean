@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqNamePart.beq`.
-pub fn lean_inst_beq_name_part_beq(a: &lean_types::lean::data::name_trie::NamePart,
-        b: &lean_types::lean::data::name_trie::NamePart) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqNamePart.beq`.
     pap fn lean_inst_beq_name_part_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqNamePart_beq___boxed" / 2;
@@ -21,32 +16,5 @@ lean_obj::import! {
 pub fn lean_inst_beq_name_part() -> lean_types::init::prelude::BEq<lean_types::lean::data::name_trie::NamePart> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::name_trie::NamePart> as lean_types::init::prelude::BEqApi<lean_types::lean::data::name_trie::NamePart>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_name_part_closure()))
-}
-/// `Lean.instInhabitedNamePart.default`.
-pub fn lean_inst_inhabited_name_part_default() -> lean_types::lean::data::name_trie::NamePart {
-    <lean_types::lean::data::name_trie::NamePart as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedNamePart`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_name_part() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::name_trie::NamePart> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::name_trie::NamePart> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::name_trie::NamePart>>::mk(
-        <lean_types::lean::data::name_trie::NamePart as Inhabited>::default_value())
-}
-lean_types::lean_elim! {
-    /// `Lean.NamePart.str.elim`: an eliminator (its IR's `case`).
-    pub fn lean_name_part_str_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.NamePart.num.elim`: an eliminator (its IR's `case`).
-    pub fn lean_name_part_num_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.NamePart.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_name_part_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0), _ => unreachable
 }
 }

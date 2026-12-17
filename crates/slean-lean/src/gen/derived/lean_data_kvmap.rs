@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instBEqDataValue.beq`.
-pub fn lean_inst_beq_data_value_beq(a: &lean_types::lean::data::kv_map::DataValue,
-        b: &lean_types::lean::data::kv_map::DataValue) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instBEqDataValue.beq`.
     pap fn lean_inst_beq_data_value_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqDataValue_beq___boxed" / 2;
@@ -21,20 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_beq_data_value() -> lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> {
     <lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> as lean_types::init::prelude::BEqApi<lean_types::lean::data::kv_map::DataValue>>::mk(
         lean_obj::Value::into_obj(lean_inst_beq_data_value_closure()))
-}
-/// `Lean.instInhabitedDataValue.default`.
-pub fn lean_inst_inhabited_data_value_default() -> lean_types::lean::data::kv_map::DataValue {
-    <lean_types::lean::data::kv_map::DataValue as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDataValue`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_data_value() -> lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::DataValue> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::data::kv_map::DataValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::kv_map::DataValue>>::mk(
-        <lean_types::lean::data::kv_map::DataValue as Inhabited>::default_value())
-}
-/// `Lean.instReprDataValue.repr`.
-pub fn lean_inst_repr_data_value_repr(x: lean_types::lean::data::kv_map::DataValue,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprDataValue.repr`.
@@ -67,48 +48,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_kvmap() -> lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::KVMap> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::kv_map::KVMap> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::kv_map::KVMap>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_kvmap_closure()))
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ofInt.elim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_of_int_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ofBool.elim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_of_bool_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ofNat.elim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_of_nat_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ofSyntax.elim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_of_syntax_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ofString.elim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_of_string_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
-}
-lean_types::lean_elim! {
-    /// `Lean.DataValue.ofName.elim`: an eliminator (its IR's `case`).
-    pub fn lean_data_value_of_name_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => ([s u8 0]), _ => (0)
 }
 /// `Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
 pub fn prod_repr_at_list_repr_at_lean_inst_repr_kvmap_repr_spec_0_spec_0_red_arg<A1: lean_obj::Value>(

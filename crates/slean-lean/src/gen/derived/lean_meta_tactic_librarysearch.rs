@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.LibrarySearch.instHashableDeclMod.hash`.
-pub fn lean_meta_library_search_inst_hashable_decl_mod_hash(
-        x: lean_types::lean::meta::tactic::library_search::DeclMod) -> u64 {
-    Hashable::hash(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.LibrarySearch.instHashableDeclMod.hash`.
     pap fn lean_meta_library_search_inst_hashable_decl_mod_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LibrarySearch_instHashableDeclMod_hash___boxed" / 1;
@@ -22,19 +17,6 @@ pub fn lean_meta_library_search_inst_hashable_decl_mod() -> lean_types::init::pr
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>>>::mk(
         lean_obj::Value::into_obj(lean_meta_library_search_inst_hashable_decl_mod_closure()))
 }
-/// `Lean.Meta.LibrarySearch.instInhabitedDeclMod.default`: a scalar constant.
-pub fn lean_meta_library_search_inst_inhabited_decl_mod_default() -> u8 {
-    <lean_types::lean::meta::tactic::library_search::DeclMod as Inhabited>::default_value() as u8
-}
-/// `Lean.Meta.LibrarySearch.instInhabitedDeclMod`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_meta_library_search_inst_inhabited_decl_mod() -> u8 {
-    lean_meta_library_search_inst_inhabited_decl_mod_default()
-}
-/// `Lean.Meta.LibrarySearch.instOrdDeclMod.ord`.
-pub fn lean_meta_library_search_inst_ord_decl_mod_ord(a: lean_types::lean::meta::tactic::library_search::DeclMod,
-        b: lean_types::lean::meta::tactic::library_search::DeclMod) -> lean_types::init::data::ord::basic::Ordering {
-    lean_types::derive::lean_ordering(LeanOrd::ord(&a, &b))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.LibrarySearch.instOrdDeclMod.ord`.
     pap fn lean_meta_library_search_inst_ord_decl_mod_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LibrarySearch_instOrdDeclMod_ord___boxed" / 2;
@@ -43,27 +25,6 @@ lean_obj::import! {
 pub fn lean_meta_library_search_inst_ord_decl_mod() -> lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> {
     <lean_types::init::data::ord::basic::Ord<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>> as lean_types::init::data::ord::basic::OrdApi<lean_types::Boxed<lean_types::lean::meta::tactic::library_search::DeclMod>>>::mk(
         lean_obj::Value::into_obj(lean_meta_library_search_inst_ord_decl_mod_closure()))
-}
-/// `Lean.Meta.LibrarySearch.DeclMod.mpr.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_library_search_decl_mod_mpr_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.LibrarySearch.DeclMod.none.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_library_search_decl_mod_none_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.LibrarySearch.DeclMod.mp.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_library_search_decl_mod_mp_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.LibrarySearch.DeclMod.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_library_search_decl_mod_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 /// `Lean.Meta.LibrarySearch.DeclMod.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_library_search_decl_mod_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

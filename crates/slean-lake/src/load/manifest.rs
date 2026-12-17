@@ -188,7 +188,7 @@ fn get_packages(ver: &Obj, obj: &Obj) -> Decoded<LArray<Obj>> {
     let mut entries = Vec::with_capacity(elems.len());
     for e in elems.iter() {
         let entry = if v6 {
-            let r = crate::derived::_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json(
+            let r = ::lean_types::lake::load::manifest::private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json::<::slean_lean::data::derive_rt::Rt>(
                 Json::from_obj(e.clone()),
             );
             match r.view() {

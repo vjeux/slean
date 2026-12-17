@@ -3919,7 +3919,9 @@ fn names_str(l: &List<Name>) -> String {
 }
 /// `repr k` of a constant kind, pretty-printed at the default width.
 fn kind_repr(k: ConstantKind) -> String {
-    let f = crate::derived::lean_inst_repr_constant_kind_repr(
+    let f = ::lean_types::lean::environment::lean_inst_repr_constant_kind_repr::<
+        crate::data::derive_rt::Rt,
+    >(
         lean_types::lean::environment::ConstantKind::from_repr(k as u8),
         &Nat::small(0),
     );

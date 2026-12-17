@@ -1,0 +1,59 @@
+//! Lean module `Lean.DocString.Parser`: its structures and inductive types as Rust items (spec 016 FR68):
+//! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
+//! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
+
+#[lean_obj::lean_struct("Lean.Doc.Parser.BlockCtxt")]
+#[derive(LeanRepr, LeanInhabited)]
+#[lean(default = <BlockCtxt as BlockCtxtApi>::mk(true, false, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), <crate::lean::data::position::Position as crate::lean::data::position::PositionApi>::mk(lean_obj::Nat::from_u64(1), lean_obj::Nat::from_u64(0)), lean_obj::Nat::from_u64(0)))]
+pub struct BlockCtxt {
+    top_level: bool,
+    record_trailing: bool,
+    max_directive: crate::Option<lean_obj::Nat>,
+    doc_start_position: crate::lean::data::position::Position,
+    base_column: lean_obj::Nat,
+}
+
+#[lean_obj::lean_struct("Lean.Doc.Parser.InlineCtxt")]
+pub struct InlineCtxt {
+    allow_newlines: bool,
+    bold_depth: crate::Option<lean_obj::Nat>,
+    emph_depth: crate::Option<lean_obj::Nat>,
+    in_link: bool,
+    tail: lean_obj::Obj,
+    base_column: lean_obj::Nat,
+}
+
+#[lean_obj::lean_enum("Lean.Doc.Parser.ListStyle")]
+#[lean(borrowed(Elim))]
+pub enum ListStyle {
+    Ordered {
+        #[lean(scalar = u8)]
+        r#type: OrderedListType,
+    },
+    Unordered {
+        #[lean(scalar = u8)]
+        r#type: UnorderedListType,
+    },
+}
+
+#[lean_obj::lean_enum("Lean.Doc.Parser.OrderedListType")]
+#[derive(LeanBEq, LeanRepr)]
+pub enum OrderedListType {
+    NumDot,
+    ParenAfter,
+}
+
+#[lean_obj::lean_enum("Lean.Doc.Parser.UnorderedListType")]
+#[derive(LeanBEq, LeanRepr)]
+pub enum UnorderedListType {
+    Asterisk,
+    Dash,
+    Plus,
+}
+
+/// The kind markers of this module's types (`lean_obj::Kind`).
+pub mod kinds {
+    pub struct BlockCtxt;
+    pub struct InlineCtxt;
+    pub struct ListStyle;
+}

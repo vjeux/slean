@@ -124,7 +124,10 @@ fn starts_with(mut s1: &Seq, mut s2: &Seq) -> StartsWith {
 pub fn subseq(s1: &Seq, s2: &Seq) -> SubseqResult {
     match s2.view() {
         SeqView::Var { .. } => {
-            if slean_init::derived::lean_grind_ac_inst_beq_seq_beq(s1, s2) {
+            if ::lean_types::init::grind::ac::lean_grind_ac_inst_beq_seq_beq::<
+                crate::data::derive_rt::Rt,
+            >(s1, s2)
+            {
                 SubseqResult::exact()
             } else {
                 SubseqResult::r#false()
@@ -143,7 +146,10 @@ fn subseq_go(s1: &Seq, mut s2: &Seq, mut acc: Seq) -> SubseqResult {
     loop {
         match s2.view() {
             SeqView::Var { .. } => {
-                return if slean_init::derived::lean_grind_ac_inst_beq_seq_beq(s1, s2) {
+                return if ::lean_types::init::grind::ac::lean_grind_ac_inst_beq_seq_beq::<
+                    crate::data::derive_rt::Rt,
+                >(s1, s2)
+                {
                     SubseqResult::suffix(reverse(&acc))
                 } else {
                     SubseqResult::r#false()

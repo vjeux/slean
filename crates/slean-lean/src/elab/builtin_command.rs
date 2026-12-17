@@ -3444,7 +3444,9 @@ fn describe_options(
         .map(|(_, d)| OptionDecl::cast_ref(d).clone());
         let (is_set, is_unknown) = match &decl {
             Some(d) => (
-                !crate::derived::lean_inst_beq_data_value_beq(d.def_value(), &val),
+                !::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<
+                    crate::data::derive_rt::Rt,
+                >(d.def_value(), &val),
                 false,
             ),
             None => (true, true),

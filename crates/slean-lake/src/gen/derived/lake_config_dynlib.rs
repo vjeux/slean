@@ -8,21 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instInhabitedDynlib.default`.
-pub fn lake_inst_inhabited_dynlib_default() -> lean_types::lake::config::dynlib::Dynlib {
-    <lean_types::lake::config::dynlib::Dynlib as Inhabited>::default_value()
-}
-/// `Lake.instInhabitedDynlib`: its default (a one-field class is its field).
-pub fn lake_inst_inhabited_dynlib() -> lean_types::init::prelude::Inhabited<lean_types::lake::config::dynlib::Dynlib> {
-    <lean_types::init::prelude::Inhabited<lean_types::lake::config::dynlib::Dynlib> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::dynlib::Dynlib>>::mk(
-        <lean_types::lake::config::dynlib::Dynlib as Inhabited>::default_value())
-}
-/// `Lake.instReprDynlib.repr`.
-pub fn lake_inst_repr_dynlib_repr(x: lean_obj::Obj,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(<lean_types::lake::config::dynlib::Dynlib as lean_obj::Value>::cast_ref(&x),
-        lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprDynlib.repr`.
     pap fn lake_inst_repr_dynlib_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDynlib_repr___boxed" / 2;

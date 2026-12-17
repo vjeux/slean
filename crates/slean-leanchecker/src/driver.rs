@@ -313,7 +313,10 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
                         name_str(&target)
                     )));
                 };
-                if !slean_lean::derived::lean_inst_beq_constant_info_beq(info, &info2) {
+                if !::lean_types::lean::declaration::lean_inst_beq_constant_info_beq::<
+                    ::slean_lean::data::derive_rt::Rt,
+                >(info, &info2)
+                {
                     return Err(user_error(format!(
                         "Quotient constant mismatch on: {}",
                         name_str(&target)

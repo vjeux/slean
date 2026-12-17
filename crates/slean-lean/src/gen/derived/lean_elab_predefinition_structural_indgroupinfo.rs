@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Structural.instBEqIndGroupInfo.beq`.
-pub fn lean_elab_structural_inst_beq_ind_group_info_beq(
-        a: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
-        b: &lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.Structural.instBEqIndGroupInfo.beq`.
     pap fn lean_elab_structural_inst_beq_ind_group_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instBEqIndGroupInfo_beq___boxed" / 2;
@@ -22,21 +16,6 @@ lean_obj::import! {
 pub fn lean_elab_structural_inst_beq_ind_group_info() -> lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> {
     <lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_beq_ind_group_info_closure()))
-}
-/// `Lean.Elab.Structural.instInhabitedIndGroupInfo.default`.
-pub fn lean_elab_structural_inst_inhabited_ind_group_info_default() -> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo {
-    <lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as Inhabited>::default_value()
-}
-/// `Lean.Elab.Structural.instInhabitedIndGroupInfo`: its default (a one-field class is its field).
-pub fn lean_elab_structural_inst_inhabited_ind_group_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo>>::mk(
-        <lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo as Inhabited>::default_value())
-}
-/// `Lean.Elab.Structural.instReprIndGroupInfo.repr`.
-pub fn lean_elab_structural_inst_repr_ind_group_info_repr(
-        x: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.Structural.instReprIndGroupInfo.repr`.
@@ -47,21 +26,6 @@ pub fn lean_elab_structural_inst_repr_ind_group_info() -> lean_types::init::data
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_repr_ind_group_info_closure()))
 }
-/// `Lean.Elab.Structural.instInhabitedIndGroupInst.default`.
-pub fn lean_elab_structural_inst_inhabited_ind_group_inst_default() -> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst {
-    <lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as Inhabited>::default_value()
-}
-/// `Lean.Elab.Structural.instInhabitedIndGroupInst`: its default (a one-field class is its field).
-pub fn lean_elab_structural_inst_inhabited_ind_group_inst() -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>>::mk(
-        <lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as Inhabited>::default_value())
-}
-/// `Lean.Elab.Structural.instReprIndGroupInst.repr`.
-pub fn lean_elab_structural_inst_repr_ind_group_inst_repr(
-        x: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.Structural.instReprIndGroupInst.repr`.
     pap fn lean_elab_structural_inst_repr_ind_group_inst_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed" / 2;
@@ -70,74 +34,5 @@ lean_obj::import! {
 pub fn lean_elab_structural_inst_repr_ind_group_inst() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>>::mk(
         lean_obj::Value::into_obj(lean_elab_structural_inst_repr_ind_group_inst_closure()))
-}
-/// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Elab.Structural.instReprIndGroupInst.repr.spec_0.spec_0.spec_1.spec_3`: a derived instance of a parametric type (its IR, straight-line).
-pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_elab_structural_inst_repr_ind_group_inst_repr_spec_0_spec_0_spec_1_spec_3<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-        let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let x_10: lean_obj::Obj = call_l_lean_instreprlevel_repr(x_4.clone(), &x_9);
-        let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_10.clone()], 0).finish();
-        let x_12: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00list_repr_at_00lean_elab_structural_instreprindgroupinst_repr_spec_0_spec_0_spec_1_spec_3(
-        x_1.clone(), x_11.clone(), x_5.clone()); x_12 }; match x_7 as usize { 0 => { x_6.make_mut().expect(
-        "a constructor").set_tag(5, 2, 0); x_6.make_mut().expect("a constructor").set(1, x_1.clone());
-        x_6.make_mut().expect("a constructor").set(0, x_2.clone()); jp_2(
-        x_6.clone()) } 1 => { let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()],
-        0).finish(); jp_2(x_13.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_14: u8 = u8::from(
-        !x_3.is_exclusive()); match x_14 as usize { 0 => {  jp_1(x_3.clone(), x_14) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_14) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
-}
-/// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprIndGroupInfo.repr.spec_0.spec_0.spec_2.spec_3`: a derived instance of a parametric type (its IR, straight-line).
-pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_ind_group_info_repr_spec_0_spec_0_spec_2_spec_3<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-        let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let x_10: lean_obj::Obj = call_l_lean_name_reprprec(x_4.clone(), &x_9);
-        let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_10.clone()], 0).finish();
-        let x_12: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_structural_instreprindgroupinfo_repr_spec_0_spec_0_spec_2_spec_3(
-        x_1.clone(), x_11.clone(), x_5.clone()); x_12 }; match x_7 as usize { 0 => { x_6.make_mut().expect(
-        "a constructor").set_tag(5, 2, 0); x_6.make_mut().expect("a constructor").set(1, x_1.clone());
-        x_6.make_mut().expect("a constructor").set(0, x_2.clone()); jp_2(
-        x_6.clone()) } 1 => { let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()],
-        0).finish(); jp_2(x_13.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_14: u8 = u8::from(
-        !x_3.is_exclusive()); match x_14 as usize { 0 => {  jp_1(x_3.clone(), x_14) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_14) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
-}
-/// `List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Elab.Structural.instReprIndGroupInst.repr.spec_1.spec_2.spec_4.spec_6`: a derived instance of a parametric type (its IR, straight-line).
-pub fn list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_elab_structural_inst_repr_ind_group_inst_repr_spec_1_spec_2_spec_4_spec_6<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: A1, x_2: A2, x_3: A3) -> lean_obj::Obj {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    match x_3.unbox().unwrap_or_else(|| usize::from(x_3.tag().expect(
-        "an object"))) { 0 => {  x_2 } 1 => { let x_4: lean_obj::Obj = x_3.ctor().expect("a constructor").field(
-        0).clone(); let x_5: lean_obj::Obj = x_3.ctor().expect("a constructor").field(1).clone();
-        let jp_1 = |mut x_6: lean_obj::Obj,
-        x_7: u8| { let jp_2 = |x_8: lean_obj::Obj| { let x_9: lean_obj::Obj = lean_obj::Obj::boxed(0);
-        let x_10: lean_obj::Obj = call_l_lean_instreprexpr_repr(x_4.clone(), &x_9);
-        let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_8.clone(), x_10.clone()], 0).finish();
-        let x_12: lean_obj::Obj = call_l_list_foldl_at_00list_foldl_at_00std_format_joinsep_at_00array_repr_at_00lean_elab_structural_instreprindgroupinst_repr_spec_1_spec_2_spec_4_spec_6(
-        x_1.clone(), x_11.clone(), x_5.clone()); x_12 }; match x_7 as usize { 0 => { x_6.make_mut().expect(
-        "a constructor").set_tag(5, 2, 0); x_6.make_mut().expect("a constructor").set(1, x_1.clone());
-        x_6.make_mut().expect("a constructor").set(0, x_2.clone()); jp_2(
-        x_6.clone()) } 1 => { let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()],
-        0).finish(); jp_2(x_13.clone()) } _ => unreachable!("a constructor the case lists") } }; let x_14: u8 = u8::from(
-        !x_3.is_exclusive()); match x_14 as usize { 0 => {  jp_1(x_3.clone(), x_14) } 1 => {  jp_1(lean_obj::Obj::boxed(
-        0), x_14) } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
 }
 }

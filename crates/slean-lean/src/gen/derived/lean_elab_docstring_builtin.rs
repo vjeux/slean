@@ -78,11 +78,6 @@ pub fn lean_doc_data_inst_repr_module_name() -> lean_types::init::data::repr::Re
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ModuleName>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_module_name_closure()))
 }
-/// `Lean.Doc.Data.instReprOption.repr`.
-pub fn lean_doc_data_inst_repr_option_repr(x: lean_types::lean::elab::doc_string::builtin::Option,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprOption.repr`.
     pap fn lean_doc_data_inst_repr_option_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprOption_repr___boxed" / 2;
@@ -91,11 +86,6 @@ lean_obj::import! {
 pub fn lean_doc_data_inst_repr_option() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Option>>::mk(
         lean_obj::Value::into_obj(lean_doc_data_inst_repr_option_closure()))
-}
-/// `Lean.Doc.Data.instReprSyntax.repr`.
-pub fn lean_doc_data_inst_repr_syntax_repr(x: lean_types::lean::elab::doc_string::builtin::Syntax,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.Data.instReprSyntax.repr`.
@@ -282,47 +272,5 @@ pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info()
         "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new(
         "DocString")), lean_obj::LString::new("Builtin")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("Doc")), lean_obj::LString::new("NoInfo"))
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.var.elim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_var_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.const.elim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_const_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.keyword.elim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_keyword_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.field.elim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_field_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.option.elim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_option_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Doc.DocHighlight.literal.elim`: an eliminator (its IR's `case`).
-    pub fn lean_doc_doc_highlight_literal_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 4 => k, _ => (0, 1)
 }
 }

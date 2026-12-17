@@ -8,17 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `String.Slice.instInhabitedByteIterator.default`.
-#[lean_obj::lean_export("String.Slice.instInhabitedByteIterator.default")]
-pub fn string_slice_inst_inhabited_byte_iterator_default() -> lean_types::init::data::string::iterate::ByteIterator {
-    <lean_types::init::data::string::iterate::ByteIterator as Inhabited>::default_value()
-}
-/// `String.Slice.instInhabitedByteIterator`: its default (a one-field class is its field).
-#[lean_obj::lean_export("String.Slice.instInhabitedByteIterator")]
-pub fn string_slice_inst_inhabited_byte_iterator() -> lean_types::init::prelude::Inhabited<lean_types::init::data::string::iterate::ByteIterator> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::data::string::iterate::ByteIterator> as lean_types::init::prelude::InhabitedApi<lean_types::init::data::string::iterate::ByteIterator>>::mk(
-        <lean_types::init::data::string::iterate::ByteIterator as Inhabited>::default_value())
-}
 /// `String.Slice.instInhabitedPosIterator.default`.
 #[lean_obj::lean_export(
     "String.Slice.instInhabitedPosIterator.default",

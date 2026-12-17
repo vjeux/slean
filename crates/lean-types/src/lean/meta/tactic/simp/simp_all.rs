@@ -1,0 +1,20 @@
+//! Lean module `Lean.Meta.Tactic.Simp.SimpAll`: its structures and inductive types as Rust items (spec 016 FR68):
+//! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
+//! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
+
+#[lean_obj::lean_struct("Lean.Meta.SimpAll.Entry")]
+#[derive(LeanInhabited)]
+#[lean(default = <Entry as EntryApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::meta::tactic::simp::simp_theorems::Origin as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil())))]
+pub struct Entry {
+    fvar_id: crate::lean::expr::FVarId,
+    user_name: crate::init::prelude::Name,
+    id: crate::lean::meta::tactic::simp::simp_theorems::Origin,
+    orig_type: crate::lean::expr::Expr,
+    r#type: crate::lean::expr::Expr,
+    proof: crate::lean::expr::Expr,
+}
+
+/// The kind markers of this module's types (`lean_obj::Kind`).
+pub mod kinds {
+    pub struct Entry;
+}

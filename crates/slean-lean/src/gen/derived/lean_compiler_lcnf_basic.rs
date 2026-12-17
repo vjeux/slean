@@ -12,19 +12,6 @@ lean_types::lean_items! {
 pub fn lean_compiler_lcnf_inst_inhabited_alt_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Alt {
     <lean_types::lean::compiler::lcnf::basic::Alt as Inhabited>::default_value()
 }
-/// `Lean.Compiler.LCNF.instBEqArg.beq`.
-pub fn lean_compiler_lcnf_inst_beq_arg_beq<P0>(_p0: P0, a: &lean_types::lean::compiler::lcnf::basic::Arg,
-        b: &lean_types::lean::compiler::lcnf::basic::Arg) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Compiler.LCNF.instHashableArg.hash`.
-pub fn lean_compiler_lcnf_inst_hashable_arg_hash<P0>(_p0: P0, x: &lean_types::lean::compiler::lcnf::basic::Arg) -> u64 {
-    Hashable::hash(x)
-}
-/// `Lean.Compiler.LCNF.instInhabitedArg.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_arg_default<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Arg {
-    <lean_types::lean::compiler::lcnf::basic::Arg as Inhabited>::default_value()
-}
 /// `Lean.Compiler.LCNF.instInhabitedCases.default_1`.
 pub fn lean_compiler_lcnf_inst_inhabited_cases_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::Cases {
@@ -33,16 +20,6 @@ pub fn lean_compiler_lcnf_inst_inhabited_cases_default_1<P0>(_p0: P0,
 /// `Lean.Compiler.LCNF.instInhabitedCode.default_1`.
 pub fn lean_compiler_lcnf_inst_inhabited_code_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Code {
     <lean_types::lean::compiler::lcnf::basic::Code as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedCodeDecl.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_code_decl_default<P0>(_p0: P0,
-        ) -> lean_types::lean::compiler::lcnf::basic::CodeDecl {
-    <lean_types::lean::compiler::lcnf::basic::CodeDecl as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instBEqCtorInfo.beq`.
-pub fn lean_compiler_lcnf_inst_beq_ctor_info_beq(a: &lean_types::lean::compiler::lcnf::basic::CtorInfo,
-        b: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instBEqCtorInfo.beq`.
@@ -53,10 +30,6 @@ pub fn lean_compiler_lcnf_inst_beq_ctor_info() -> lean_types::init::prelude::BEq
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_ctor_info_closure()))
 }
-/// `Lean.Compiler.LCNF.instHashableCtorInfo.hash`.
-pub fn lean_compiler_lcnf_inst_hashable_ctor_info_hash(x: &lean_types::lean::compiler::lcnf::basic::CtorInfo) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instHashableCtorInfo.hash`.
     pap fn lean_compiler_lcnf_inst_hashable_ctor_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashableCtorInfo_hash___boxed" / 1;
@@ -65,20 +38,6 @@ lean_obj::import! {
 pub fn lean_compiler_lcnf_inst_hashable_ctor_info() -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_ctor_info_closure()))
-}
-/// `Lean.Compiler.LCNF.instInhabitedCtorInfo.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_info_default() -> lean_types::lean::compiler::lcnf::basic::CtorInfo {
-    <lean_types::lean::compiler::lcnf::basic::CtorInfo as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedCtorInfo`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_ctor_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
-        <lean_types::lean::compiler::lcnf::basic::CtorInfo as Inhabited>::default_value())
-}
-/// `Lean.Compiler.LCNF.instReprCtorInfo.repr`.
-pub fn lean_compiler_lcnf_inst_repr_ctor_info_repr(x: lean_types::lean::compiler::lcnf::basic::CtorInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instReprCtorInfo.repr`.
@@ -89,49 +48,10 @@ pub fn lean_compiler_lcnf_inst_repr_ctor_info() -> lean_types::init::data::repr:
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_ctor_info_closure()))
 }
-/// `Lean.Compiler.LCNF.instInhabitedDecl.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_decl_default<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Decl {
-    <lean_types::lean::compiler::lcnf::basic::Decl as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedDeclValue.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_decl_value_default<P0>(_p0: P0,
-        ) -> lean_types::lean::compiler::lcnf::basic::DeclValue {
-    <lean_types::lean::compiler::lcnf::basic::DeclValue as Inhabited>::default_value()
-}
 /// `Lean.Compiler.LCNF.instInhabitedFunDecl.default_1`.
 pub fn lean_compiler_lcnf_inst_inhabited_fun_decl_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::FunDecl {
     <lean_types::lean::compiler::lcnf::basic::FunDecl as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instBEqLetDecl.beq`.
-pub fn lean_compiler_lcnf_inst_beq_let_decl_beq<P0>(_p0: P0, a: &lean_types::lean::compiler::lcnf::basic::LetDecl,
-        b: &lean_types::lean::compiler::lcnf::basic::LetDecl) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Compiler.LCNF.instInhabitedLetDecl.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_let_decl_default<P0>(_p0: P0,
-        ) -> lean_types::lean::compiler::lcnf::basic::LetDecl {
-    <lean_types::lean::compiler::lcnf::basic::LetDecl as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instBEqLetValue.beq`.
-pub fn lean_compiler_lcnf_inst_beq_let_value_beq<P0>(_p0: P0, a: &lean_types::lean::compiler::lcnf::basic::LetValue,
-        b: &lean_types::lean::compiler::lcnf::basic::LetValue) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Compiler.LCNF.instHashableLetValue.hash`.
-pub fn lean_compiler_lcnf_inst_hashable_let_value_hash<P0>(_p0: P0,
-        x: &lean_types::lean::compiler::lcnf::basic::LetValue) -> u64 {
-    Hashable::hash(x)
-}
-/// `Lean.Compiler.LCNF.instInhabitedLetValue.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_let_value_default<P0>(_p0: P0,
-        ) -> lean_types::lean::compiler::lcnf::basic::LetValue {
-    <lean_types::lean::compiler::lcnf::basic::LetValue as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instBEqLitValue.beq`.
-pub fn lean_compiler_lcnf_inst_beq_lit_value_beq(a: &lean_types::lean::compiler::lcnf::basic::LitValue,
-        b: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool {
-    BEq::beq(a, b)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instBEqLitValue.beq`.
@@ -142,10 +62,6 @@ pub fn lean_compiler_lcnf_inst_beq_lit_value() -> lean_types::init::prelude::BEq
     <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_beq_lit_value_closure()))
 }
-/// `Lean.Compiler.LCNF.instHashableLitValue.hash`.
-pub fn lean_compiler_lcnf_inst_hashable_lit_value_hash(x: &lean_types::lean::compiler::lcnf::basic::LitValue) -> u64 {
-    Hashable::hash(x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instHashableLitValue.hash`.
     pap fn lean_compiler_lcnf_inst_hashable_lit_value_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashableLitValue_hash___boxed" / 1;
@@ -155,28 +71,6 @@ pub fn lean_compiler_lcnf_inst_hashable_lit_value() -> lean_types::init::prelude
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_lit_value_closure()))
 }
-/// `Lean.Compiler.LCNF.instInhabitedLitValue.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_lit_value_default() -> lean_types::lean::compiler::lcnf::basic::LitValue {
-    <lean_types::lean::compiler::lcnf::basic::LitValue as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instInhabitedLitValue`: its default (a one-field class is its field).
-pub fn lean_compiler_lcnf_inst_inhabited_lit_value() -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LitValue> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::basic::LitValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::basic::LitValue>>::mk(
-        <lean_types::lean::compiler::lcnf::basic::LitValue as Inhabited>::default_value())
-}
-/// `Lean.Compiler.LCNF.instBEqParam.beq`.
-pub fn lean_compiler_lcnf_inst_beq_param_beq<P0>(_p0: P0, a: &lean_types::lean::compiler::lcnf::basic::Param,
-        b: &lean_types::lean::compiler::lcnf::basic::Param) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Compiler.LCNF.instInhabitedParam.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_param_default<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Param {
-    <lean_types::lean::compiler::lcnf::basic::Param as Inhabited>::default_value()
-}
-/// `Lean.Compiler.LCNF.instHashablePurity.hash`.
-pub fn lean_compiler_lcnf_inst_hashable_purity_hash(x: lean_types::lean::compiler::lcnf::basic::Purity) -> u64 {
-    Hashable::hash(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Compiler.LCNF.instHashablePurity.hash`.
     pap fn lean_compiler_lcnf_inst_hashable_purity_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instHashablePurity_hash___boxed" / 1;
@@ -185,24 +79,6 @@ lean_obj::import! {
 pub fn lean_compiler_lcnf_inst_hashable_purity() -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::compiler::lcnf::basic::Purity>>>::mk(
         lean_obj::Value::into_obj(lean_compiler_lcnf_inst_hashable_purity_closure()))
-}
-/// `Lean.Compiler.LCNF.instInhabitedPurity.default`: a scalar constant.
-pub fn lean_compiler_lcnf_inst_inhabited_purity_default() -> u8 {
-    <lean_types::lean::compiler::lcnf::basic::Purity as Inhabited>::default_value() as u8
-}
-/// `Lean.Compiler.LCNF.instInhabitedPurity`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_compiler_lcnf_inst_inhabited_purity() -> u8 {
-    lean_compiler_lcnf_inst_inhabited_purity_default()
-}
-/// `Lean.Compiler.LCNF.instBEqSignature.beq`.
-pub fn lean_compiler_lcnf_inst_beq_signature_beq<P0>(_p0: P0, a: &lean_types::lean::compiler::lcnf::basic::Signature,
-        b: &lean_types::lean::compiler::lcnf::basic::Signature) -> bool {
-    BEq::beq(a, b)
-}
-/// `Lean.Compiler.LCNF.instInhabitedSignature.default`.
-pub fn lean_compiler_lcnf_inst_inhabited_signature_default<P0>(_p0: P0,
-        ) -> lean_types::lean::compiler::lcnf::basic::Signature {
-    <lean_types::lean::compiler::lcnf::basic::Signature as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCases`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_inst_inhabited_cases<A1>(_x_1: A1) -> lean_obj::Obj {
@@ -264,32 +140,6 @@ pub fn lean_compiler_lcnf_inst_inhabited_fun_decl<A1>(_x_1: A1) -> lean_obj::Obj
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDFUNDECL_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
-/// `Lean.Compiler.LCNF.LitValue.uint16.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_uint16_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
-}
 /// `Lean.Compiler.LCNF.CodeDecl.inc.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_code_decl_inc_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
@@ -341,32 +191,6 @@ pub fn lean_compiler_lcnf_code_decl_inc_elim<A1, A3: lean_obj::Value, A5: lean_o
         let i1_40: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
         vec![i1_39.clone()]); i1_40 } } };
     x_6
-}
-/// `Lean.Compiler.LCNF.LitValue.nat.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_nat_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
 }
 /// `Lean.Compiler.LCNF.LetValue.fap.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_let_value_fap_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
@@ -806,32 +630,6 @@ pub fn lean_compiler_lcnf_code_decl_let_elim<A1, A3: lean_obj::Value, A5: lean_o
         vec![i1_39.clone()]); i1_40 } } };
     x_6
 }
-/// `Lean.Compiler.LCNF.LitValue.uint64.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_uint64_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
-}
 /// `Lean.Compiler.LCNF.LetValue.fvar.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_let_value_fvar_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
@@ -908,32 +706,6 @@ pub fn lean_compiler_lcnf_let_value_erased_elim<A1, A3: lean_obj::Value, A5: lea
     let x_6: lean_obj::Obj = call_l_lean_compiler_lcnf_letvalue_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
 }
-/// `Lean.Compiler.LCNF.LitValue.uint8.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_uint8_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
-}
 /// `Lean.Compiler.LCNF.LetValue.reset.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_let_value_reset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
@@ -941,12 +713,6 @@ pub fn lean_compiler_lcnf_let_value_reset_elim<A1, A3: lean_obj::Value, A5: lean
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_6: lean_obj::Obj = call_l_lean_compiler_lcnf_letvalue_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
-}
-/// `Lean.Compiler.LCNF.Purity.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_purity_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
 }
 /// `Lean.Compiler.LCNF.LetValue.reuse.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_let_value_reuse_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
@@ -985,64 +751,12 @@ pub fn lean_compiler_lcnf_alt_alt_elim<A1, A3: lean_obj::Value, A5: lean_obj::Va
         vec![i1_10.clone()]); i1_11 } _ => unreachable!("a constructor the case lists") } };
     x_6
 }
-/// `Lean.Compiler.LCNF.LitValue.str.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
-}
 /// `Lean.Compiler.LCNF.LetValue.unbox.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_let_value_unbox_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_6: lean_obj::Obj = call_l_lean_compiler_lcnf_letvalue_ctorelim_redarg(x_3.clone(), x_5.clone());
-    x_6
-}
-/// `Lean.Compiler.LCNF.LitValue.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2,
-        x_3: A3, x_5: A5) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
     x_6
 }
 /// `Lean.Compiler.LCNF.CodeDecl.oset.elim`: a derived instance of a parametric type (its IR, straight-line).
@@ -1277,32 +991,6 @@ pub fn lean_compiler_lcnf_code_del_elim<A1, A3: lean_obj::Value, A5: lean_obj::V
     let x_6: lean_obj::Obj = call_l_lean_compiler_lcnf_code_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
 }
-/// `Lean.Compiler.LCNF.LitValue.uint32.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_uint32_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
-}
 /// `Lean.Compiler.LCNF.Code.sset.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_code_sset_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
         x_5: A5) -> lean_obj::Obj {
@@ -1310,11 +998,6 @@ pub fn lean_compiler_lcnf_code_sset_elim<A1, A3: lean_obj::Value, A5: lean_obj::
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_6: lean_obj::Obj = call_l_lean_compiler_lcnf_code_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
-}
-/// `Lean.Compiler.LCNF.Purity.impure.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_purity_impure_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Compiler.LCNF.LetValue.oproj.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_let_value_oproj_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,
@@ -1339,32 +1022,6 @@ pub fn lean_compiler_lcnf_code_set_tag_elim<A1, A3: lean_obj::Value, A5: lean_ob
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
     let x_6: lean_obj::Obj = call_l_lean_compiler_lcnf_code_ctorelim_redarg(x_3.clone(), x_5.clone());
     x_6
-}
-/// `Lean.Compiler.LCNF.LitValue.usize.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_lit_value_usize_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2,
-        x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-         match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect(
-        "an object"))) { 0 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 } 1 => { let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_5.clone()]); i1_6 } 2 => { let i1_7: u8 = i1_1.ctor().expect("a constructor").u8(0);
-        let i1_8: lean_obj::Obj = lean_obj::Obj::boxed(i1_7 as usize);
-        let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_8.clone()]); i1_9 } 3 => { let i1_10: u16 = i1_1.ctor().expect("a constructor").u16(0);
-        let i1_11: lean_obj::Obj = lean_obj::Obj::boxed(i1_10 as usize);
-        let i1_12: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_11.clone()]); i1_12 } 4 => { let i1_13: u32 = i1_1.ctor().expect("a constructor").u32(0);
-        let i1_14: lean_obj::Obj = lean_obj::Obj::boxed(i1_13 as usize);
-        let i1_15: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_14.clone()]); i1_15 } _ => { let i1_16: u64 = i1_1.ctor().expect("a constructor").u64(0);
-        let i1_17: lean_obj::Obj = lean_obj::Value::into_obj(<lean_types::Boxed<u64> as lean_types::BoxedApi<u64>>::new(
-        i1_16)); let i1_18: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
-        &i1_2.clone()).apply(vec![i1_17.clone()]); i1_18 } } };
-    x_5
 }
 /// `Lean.Compiler.LCNF.DeclValue.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_decl_value_ctor_elim<A1, A3: lean_obj::Value, A4: lean_obj::Value, A6: lean_obj::Value>(
@@ -1452,11 +1109,6 @@ pub fn lean_compiler_lcnf_alt_default_elim<A1, A3: lean_obj::Value, A5: lean_obj
         let i1_11: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
         vec![i1_10.clone()]); i1_11 } _ => unreachable!("a constructor the case lists") } };
     x_6
-}
-/// `Lean.Compiler.LCNF.Purity.pure.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_compiler_lcnf_purity_pure_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Compiler.LCNF.Alt.ctorAlt.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_compiler_lcnf_alt_ctor_alt_elim<A1, A3: lean_obj::Value, A5: lean_obj::Value>(_x_1: A1, x_3: A3,

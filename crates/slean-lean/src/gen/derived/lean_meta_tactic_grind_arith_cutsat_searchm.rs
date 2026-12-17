@@ -8,30 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase.default`.
-pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_default() -> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case {
-    <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCase`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case>>::mk(
-        <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Case as Inhabited>::default_value())
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind.default`.
-pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_kind_default() -> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind {
-    <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.instInhabitedCaseKind`: its default (a one-field class is its field).
-pub fn lean_meta_grind_arith_cutsat_inst_inhabited_case_kind() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind>>::mk(
-        <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind as Inhabited>::default_value())
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind.beq`.
-pub fn lean_meta_grind_arith_cutsat_search_inst_beq_kind_beq(
-        a: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind,
-        b: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Cutsat.Search.instBEqKind.beq`.
     pap fn lean_meta_grind_arith_cutsat_search_inst_beq_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind_beq___boxed" / 2;
@@ -40,47 +16,5 @@ lean_obj::import! {
 pub fn lean_meta_grind_arith_cutsat_search_inst_beq_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind>>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_arith_cutsat_search_inst_beq_kind_closure()))
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind.default`: a scalar constant.
-pub fn lean_meta_grind_arith_cutsat_search_inst_inhabited_kind_default() -> u8 {
-    <lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind as Inhabited>::default_value() as u8
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.instInhabitedKind`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_meta_grind_arith_cutsat_search_inst_inhabited_kind() -> u8 {
-    lean_meta_grind_arith_cutsat_search_inst_inhabited_kind_default()
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.cooper.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_arith_cutsat_case_kind_cooper_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0, 1, 2), _ => unreachable
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_search_kind_rat_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_search_kind_int_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Grind.Arith.Cutsat.Search.Kind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_arith_cutsat_search_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2,
-        _x_3: A3, x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.diseq.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_arith_cutsat_case_kind_diseq_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0), 1 => (0, 1, 2), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.Arith.Cutsat.CaseKind.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_arith_cutsat_case_kind_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0), 1 => (0, 1, 2), _ => unreachable
 }
 }

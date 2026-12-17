@@ -179,7 +179,7 @@ pub mod entries {
             let name = Format::text(
                 slean_init::core_data::init::data::to_string::name::name_to_string(name, true),
             );
-            let repr = crate::derived::lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
+            let repr = ::lean_types::lean::compiler::lcnf::simp::fun_decl_info::lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr::<crate::data::derive_rt::Rt>(
                 info,
                 &lean_obj::Nat::from_u64(0),
             );

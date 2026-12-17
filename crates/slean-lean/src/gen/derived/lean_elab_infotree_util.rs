@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.instBEqHoverableInfoPrio.beq`.
-pub fn lean_elab_inst_beq_hoverable_info_prio_beq(a: &lean_types::lean::elab::info_tree::util::HoverableInfoPrio,
-        b: &lean_types::lean::elab::info_tree::util::HoverableInfoPrio) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.instBEqHoverableInfoPrio.beq`.
     pap fn lean_elab_inst_beq_hoverable_info_prio_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_instBEqHoverableInfoPrio_beq___boxed" / 2;

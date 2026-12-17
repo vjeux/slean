@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Grind.instBEqSplitStatus.beq`.
-pub fn lean_meta_grind_inst_beq_split_status_beq(a: &lean_types::lean::meta::tactic::grind::split::SplitStatus,
-        b: &lean_types::lean::meta::tactic::grind::split::SplitStatus) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instBEqSplitStatus.beq`.
     pap fn lean_meta_grind_inst_beq_split_status_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqSplitStatus_beq___boxed" / 2;
@@ -22,20 +17,6 @@ pub fn lean_meta_grind_inst_beq_split_status() -> lean_types::init::prelude::BEq
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_split_status_closure()))
 }
-/// `Lean.Meta.Grind.instInhabitedSplitStatus.default`.
-pub fn lean_meta_grind_inst_inhabited_split_status_default() -> lean_types::lean::meta::tactic::grind::split::SplitStatus {
-    <lean_types::lean::meta::tactic::grind::split::SplitStatus as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedSplitStatus`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_split_status() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(
-        <lean_types::lean::meta::tactic::grind::split::SplitStatus as Inhabited>::default_value())
-}
-/// `Lean.Meta.Grind.instReprSplitStatus.repr`.
-pub fn lean_meta_grind_inst_repr_split_status_repr(x: lean_types::lean::meta::tactic::grind::split::SplitStatus,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instReprSplitStatus.repr`.
     pap fn lean_meta_grind_inst_repr_split_status_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSplitStatus_repr___boxed" / 2;
@@ -44,48 +25,5 @@ lean_obj::import! {
 pub fn lean_meta_grind_inst_repr_split_status() -> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::split::SplitStatus> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::split::SplitStatus>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_split_status_closure()))
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.SplitCandidate.none.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_split_0_lean_meta_grind_split_candidate_none_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => k, 1 => ([o 0] [o 1] [s u8 0] [s u8 1]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.SplitStatus.ready.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_split_status_ready_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => ([o 0] [s u8 0] [s u8 1]), _ => k
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.SplitCandidate.some.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_split_0_lean_meta_grind_split_candidate_some_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => k, 1 => ([o 0] [o 1] [s u8 0] [s u8 1]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.SplitCandidate.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_meta_tactic_grind_split_0_lean_meta_grind_split_candidate_ctor_elim<A2, A3, A5>(_x_2: &A2,
-        x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => k, 1 => ([o 0] [o 1] [s u8 0] [s u8 1]), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.SplitStatus.resolved.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_split_status_resolved_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => ([o 0] [s u8 0] [s u8 1]), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.SplitStatus.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_split_status_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    2 => ([o 0] [s u8 0] [s u8 1]), _ => k
-}
-lean_types::lean_elim! {
-    /// `Lean.Meta.Grind.SplitStatus.notReady.elim`: an eliminator (its IR's `case`).
-    pub fn lean_meta_grind_split_status_not_ready_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    2 => ([o 0] [s u8 0] [s u8 1]), _ => k
 }
 }

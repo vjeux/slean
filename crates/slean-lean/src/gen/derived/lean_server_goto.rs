@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Server.instBEqGoToKind.beq`.
-pub fn lean_server_inst_beq_go_to_kind_beq(a: lean_types::lean::server::go_to::GoToKind,
-        b: lean_types::lean::server::go_to::GoToKind) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.instBEqGoToKind.beq`.
     pap fn lean_server_inst_beq_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instBEqGoToKind_beq___boxed" / 2;
@@ -21,12 +16,6 @@ lean_obj::import! {
 pub fn lean_server_inst_beq_go_to_kind() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_beq_go_to_kind_closure()))
-}
-/// `Lean.Server.instFromJsonGoToKind.fromJson`.
-pub fn lean_server_inst_from_json_go_to_kind_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
-    except(<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind> as FromJson>::from_json::<Rt>(&x))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.instFromJsonGoToKind.fromJson`.
@@ -37,11 +26,6 @@ pub fn lean_server_inst_from_json_go_to_kind() -> lean_types::lean::data::json::
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_from_json_go_to_kind_closure()))
 }
-/// `Lean.Server.instToJsonGoToKind.toJson`.
-pub fn lean_server_inst_to_json_go_to_kind_to_json(
-        x: lean_types::lean::server::go_to::GoToKind) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Server.instToJsonGoToKind.toJson`.
     pap fn lean_server_inst_to_json_go_to_kind_closure() -> lean_obj::closure::Closure = "l_Lean_Server_instToJsonGoToKind_toJson___boxed" / 1;
@@ -50,26 +34,5 @@ lean_obj::import! {
 pub fn lean_server_inst_to_json_go_to_kind() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::server::go_to::GoToKind>>>::mk(
         lean_obj::Value::into_obj(lean_server_inst_to_json_go_to_kind_closure()))
-}
-/// `Lean.Server.GoToKind.declaration.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_go_to_kind_declaration_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Server.GoToKind.definition.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_go_to_kind_definition_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Server.GoToKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_go_to_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Server.GoToKind.type.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_server_go_to_kind_type_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 }

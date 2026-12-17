@@ -356,7 +356,7 @@ pub fn find_rec_arg_candidates(
         trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let mut it = flat2.iter().map(|r| {
-                crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr(
+                ::lean_types::lean::elab::pre_definition::structural::rec_arg_info::lean_elab_structural_inst_repr_rec_arg_info_repr::<crate::data::derive_rt::Rt>(
                     r.clone(),
                     &Nat::small(0),
                 )

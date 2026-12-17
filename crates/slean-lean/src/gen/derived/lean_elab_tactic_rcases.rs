@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr`.
-pub fn lean_elab_tactic_rcases_inst_repr_rcases_patt_repr(x: lean_types::lean::elab::tactic::r_cases::RCasesPatt,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr`.
     pap fn lean_elab_tactic_rcases_inst_repr_rcases_patt_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr___boxed" / 2;
@@ -21,53 +16,5 @@ lean_obj::import! {
 pub fn lean_elab_tactic_rcases_inst_repr_rcases_patt() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::tactic::r_cases::RCasesPatt> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::tactic::r_cases::RCasesPatt> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::tactic::r_cases::RCasesPatt>>::mk(
         lean_obj::Value::into_obj(lean_elab_tactic_rcases_inst_repr_rcases_patt_closure()))
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.typed.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_typed_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.explicit.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_explicit_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.one.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_one_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.paren.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_paren_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.clear.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_clear_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.alts.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_alts_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `Lean.Elab.Tactic.RCases.RCasesPatt.tuple.elim`: an eliminator (its IR's `case`).
-    pub fn lean_elab_tactic_rcases_rcases_patt_tuple_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => (0, 1), 2 => (0), 3 => (0, 1), 4 => (0, 1, 2), _ => (0, 1)
 }
 }

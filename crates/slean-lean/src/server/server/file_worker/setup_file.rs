@@ -58,7 +58,9 @@ pub fn run_lake_setup_file(
         (stdin.clone(), lake_proc.clone())
     };
     drop(pr);
-    let j = crate::derived::lean_inst_to_json_module_header_to_json(header);
+    let j = ::lean_types::lean::setup::lean_inst_to_json_module_header_to_json::<
+        crate::data::derive_rt::Rt,
+    >(header);
     slean_init::system::init::system::io::handle_put_str_ln(
         &stdin,
         crate::data::data::json::compress(j),
@@ -153,8 +155,10 @@ pub fn setup_file(
             let parsed = crate::data::data::json_parse::parse(result.stdout().clone());
             let setup = match parsed.view() {
                 ExceptView::Ok { a0: j } => {
-                    match crate::derived::lean_inst_from_json_module_setup_from_json(j.clone())
-                        .view()
+                    match ::lean_types::lean::setup::lean_inst_from_json_module_setup_from_json::<
+                        crate::data::derive_rt::Rt,
+                    >(j.clone())
+                    .view()
                     {
                         ExceptView::Ok { a0 } => Some(a0.clone()),
                         _ => None,

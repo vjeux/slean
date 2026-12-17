@@ -901,7 +901,7 @@ impl Analysis {
             let mut new_args = known;
             for (param, arg) in decl.params().iter().zip(args.iter()) {
                 if let Some(known_val) = new_args.get(param.fvar_id()) {
-                    if !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(PURE, arg, known_val) {
+                    if !::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<crate::data::derive_rt::Rt, _>(PURE, arg, known_val) {
                         new_args = new_args.erase(param.fvar_id());
                     }
                 }
@@ -2052,7 +2052,7 @@ pub mod common_args_entries {
                     let mut new_args = known;
                     for (param, arg) in decl.params().iter().zip(args.iter()) {
                         if let Some(known_val) = new_args.get(param.fvar_id()) {
-                            if !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(
+                            if !::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_arg_beq::<crate::data::derive_rt::Rt, _>(
                                 PURE, arg, known_val,
                             ) {
                                 new_args = new_args.erase(param.fvar_id());

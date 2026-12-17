@@ -366,7 +366,7 @@ fn go_cases(m: &mut CompilerM<'_>, decls: &[CodeDecl], code: &Code, cs: &Cases) 
                 LString::new("floatLetIn"),
             ),
             || {
-                let repr = crate::derived::lean_compiler_lcnf_float_let_in_inst_repr_decision_repr(
+                let repr = ::lean_types::lean::compiler::lcnf::float_let_in::lean_compiler_lcnf_float_let_in_inst_repr_decision_repr::<crate::data::derive_rt::Rt>(
                     decision.to_lean(),
                     &Nat::from_u64(0),
                 );
@@ -539,7 +539,7 @@ pub mod monad_entries {
     }
 
     fn beq(a: &LeanDecision, b: &LeanDecision) -> bool {
-        crate::derived::lean_compiler_lcnf_float_let_in_inst_beq_decision_beq(a, b)
+        ::lean_types::lean::compiler::lcnf::float_let_in::lean_compiler_lcnf_float_let_in_inst_beq_decision_beq::<crate::data::derive_rt::Rt>(a, b)
     }
 
     fn arms_get(arms: &ArmsMap, d: &LeanDecision) -> List<CodeDecl> {
@@ -869,7 +869,7 @@ pub mod decision_entries {
                 lean_types::lean::compiler::lcnf::float_let_in::DecisionView::Unknown
             ) {
                 map.insert(var.clone(), planned.clone())
-            } else if !crate::derived::lean_compiler_lcnf_float_let_in_inst_beq_decision_beq(
+            } else if !::lean_types::lean::compiler::lcnf::float_let_in::lean_compiler_lcnf_float_let_in_inst_beq_decision_beq::<crate::data::derive_rt::Rt>(
                 &decision, planned,
             ) {
                 map.insert(var.clone(), LeanDecision::dont())

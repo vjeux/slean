@@ -120,7 +120,9 @@ pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
     let parsed = crate::data::data::json_parse::parse(contents);
     let r = match parsed.view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
-            crate::derived::lean_inst_from_json_module_setup_from_json(a0.clone())
+            ::lean_types::lean::setup::lean_inst_from_json_module_setup_from_json::<
+                crate::data::derive_rt::Rt,
+            >(a0.clone())
         }
         lean_types::init::prelude::ExceptView::Error { a0 } => Except::error(a0.clone()),
         _ => unreachable!(),

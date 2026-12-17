@@ -219,7 +219,7 @@ pub fn write_log_entry(
     let kind = crate::data::data::json_rpc::message_kind_of_message(&msg);
     let entry = LogEntry::mk(time, direction, kind, msg);
     let entry =
-        crate::derived::_private_lean_server_logging_0_lean_server_logging_inst_to_json_log_entry_to_json(
+        ::lean_types::lean::server::logging::private_lean_server_logging_0_lean_server_logging_inst_to_json_log_entry_to_json::<crate::data::derive_rt::Rt>(
             entry,
         );
     let entry = crate::data::data::json::compress(entry);

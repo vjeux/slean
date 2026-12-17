@@ -330,7 +330,11 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let Some(v2) = get_assignment_ext_q(g, &b)? else {
         return Ok(false);
     };
-    Ok(slean_init::derived::inst_decidable_eq_rat_dec_eq(&v1, &v2))
+    Ok(
+        ::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
+            crate::data::derive_rt::Rt,
+        >(&v1, &v2),
+    )
 }
 
 /// `natCastToInt?`'s C entry signature.

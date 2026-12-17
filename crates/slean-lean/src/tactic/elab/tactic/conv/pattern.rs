@@ -71,7 +71,9 @@ pub fn match_pattern(
 fn match_go(m: &mut MetaM<'_>, pattern: &Expr, e: &Expr) -> MetaResult<Option<(Expr, Vec<Expr>)>> {
     let hi_e = crate::core::head_index::to_head_index(e.clone());
     let hi_p = crate::core::head_index::to_head_index(pattern.clone());
-    if !crate::derived::lean_inst_beq_head_index_beq(&hi_e, &hi_p) {
+    if !::lean_types::lean::head_index::lean_inst_beq_head_index_beq::<crate::data::derive_rt::Rt>(
+        &hi_e, &hi_p,
+    ) {
         return Ok(None);
     }
     if calls::is_def_eq_guarded(m, pattern.clone(), e.clone())? {

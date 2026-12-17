@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq`.
-pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_beq(
-        a: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey,
-        b: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey.beq`.
     pap fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey_beq___boxed" / 2;
@@ -23,11 +17,6 @@ pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_type
     <lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey>>::mk(
         lean_obj::Value::into_obj(
         _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_beq_eqn_types_key_closure()))
-}
-/// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash`.
-pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_hash(
-        x: &lean_types::lean::elab::pre_definition::eqns::EqnTypesKey) -> u64 {
-    Hashable::hash(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey.hash`.

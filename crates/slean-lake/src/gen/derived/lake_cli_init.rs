@@ -8,10 +8,6 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 #[allow(unused_imports)]
 use slean_lean::data::derive_rt::{Rt, except};
 lean_types::lean_items! {
-/// `Lake.instReprInitTemplate.repr`.
-pub fn lake_inst_repr_init_template_repr(x: u8, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&<lean_types::lake::cli::init::InitTemplate>::from_repr(x), lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lake.instReprInitTemplate.repr`.
     pap fn lake_inst_repr_init_template_closure() -> lean_obj::closure::Closure = "l_Lake_instReprInitTemplate_repr___boxed" / 2;
@@ -20,37 +16,6 @@ lean_obj::import! {
 pub fn lake_inst_repr_init_template() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::cli::init::InitTemplate>>>::mk(
         lean_obj::Value::into_obj(lake_inst_repr_init_template_closure()))
-}
-/// `Lake.InitTemplate.math.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_math_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.InitTemplate.exe.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_exe_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.InitTemplate.lib.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_lib_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.InitTemplate.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lake.InitTemplate.mathLax.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_math_lax_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lake.InitTemplate.std.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lake_init_template_std_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lake.InitTemplate.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lake_init_template_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

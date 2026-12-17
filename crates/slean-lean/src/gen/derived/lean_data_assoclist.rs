@@ -18,22 +18,4 @@ pub fn lean_inst_inhabited_assoc_list_default() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_3
 }
-lean_types::lean_elim! {
-    /// `Lean.AssocList.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_assoc_list_ctor_elim<A4, A5, A7>(_x_4: &A4, x_5: A5, x_7: A7);
-    case x_5 owned, k x_7 owned;
-    0 => k, 1 => (0, 1, 2), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.AssocList.cons.elim`: an eliminator (its IR's `case`).
-    pub fn lean_assoc_list_cons_elim<A4, A6>(x_4: A4, x_6: A6);
-    case x_4 owned, k x_6 owned;
-    0 => k, 1 => (0, 1, 2), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.AssocList.nil.elim`: an eliminator (its IR's `case`).
-    pub fn lean_assoc_list_nil_elim<A4, A6>(x_4: A4, x_6: A6);
-    case x_4 owned, k x_6 owned;
-    0 => k, 1 => (0, 1, 2), _ => unreachable
-}
 }

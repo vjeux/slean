@@ -3961,7 +3961,7 @@ pub mod hashed {
                 .cloned()
                 .unwrap_or_else(|| parent_decl_name.clone());
             let data =
-                crate::derived::lean_server_watchdog_inst_to_json_call_hierarchy_item_data_to_json(
+                ::lean_types::lean::server::watchdog::lean_server_watchdog_inst_to_json_call_hierarchy_item_data_to_json::<crate::data::derive_rt::Rt>(
                     CallHierarchyItemData::mk(r.module().clone(), parent_decl_name),
                 );
             let from = CallHierarchyItem::mk(

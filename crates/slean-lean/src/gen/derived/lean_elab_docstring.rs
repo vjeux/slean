@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Doc.instBEqSuggestionMode.beq`.
-pub fn lean_doc_inst_beq_suggestion_mode_beq(a: lean_types::lean::elab::doc_string::SuggestionMode,
-        b: lean_types::lean::elab::doc_string::SuggestionMode) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.instBEqSuggestionMode.beq`.
     pap fn lean_doc_inst_beq_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqSuggestionMode_beq___boxed" / 2;
@@ -22,11 +17,6 @@ pub fn lean_doc_inst_beq_suggestion_mode() -> lean_types::init::prelude::BEq<lea
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>>>::mk(
         lean_obj::Value::into_obj(lean_doc_inst_beq_suggestion_mode_closure()))
 }
-/// `Lean.Doc.instReprSuggestionMode.repr`.
-pub fn lean_doc_inst_repr_suggestion_mode_repr(x: lean_types::lean::elab::doc_string::SuggestionMode,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Doc.instReprSuggestionMode.repr`.
     pap fn lean_doc_inst_repr_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprSuggestionMode_repr___boxed" / 2;
@@ -35,11 +25,6 @@ lean_obj::import! {
 pub fn lean_doc_inst_repr_suggestion_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>>>::mk(
         lean_obj::Value::into_obj(lean_doc_inst_repr_suggestion_mode_closure()))
-}
-/// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr(x: lean_types::lean::elab::doc_string::ArgSpec,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr`.
@@ -139,129 +124,5 @@ pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_link() -> le
         "_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new(
         "DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")),
         lean_obj::LString::new("ElabLink"))
-}
-/// `Lean.Doc.SuggestionMode.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_suggestion_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.positional.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_doc_string_0_lean_doc_arg_spec_positional_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 3 => ([o 0] [s u8 0]), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.many.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_doc_string_0_lean_doc_arg_spec_many_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 3 => ([o 0] [s u8 0]), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.view.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_doc_string_0_lean_doc_arg_spec_view_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 3 => ([o 0] [s u8 0]), 4 => (0, 1, 2), _ => (0, 1)
-}
-/// `Lean.Doc.DocArg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3,
-        x_5: A5) -> lean_obj::Obj {
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_6
-}
-/// `Lean.Doc.DocArg.num.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_num_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.Doc.SuggestionMode.interactive.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_suggestion_mode_interactive_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.DocArg.str.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-/// `Lean.Doc.SuggestionMode.batch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_suggestion_mode_batch_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Doc.DocArg.ident.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_ident_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(
-        vec![i1_3.clone()]); i1_4 };
-    x_5
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.ctorElim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_doc_string_0_lean_doc_arg_spec_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    1 => (0, 1, 2), 3 => ([o 0] [s u8 0]), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.flag.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_doc_string_0_lean_doc_arg_spec_flag_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 3 => ([o 0] [s u8 0]), 4 => (0, 1, 2), _ => (0, 1)
-}
-lean_types::lean_elim! {
-    /// `_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.named.elim`: an eliminator (its IR's `case`).
-    pub fn _private_lean_elab_doc_string_0_lean_doc_arg_spec_named_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    1 => (0, 1, 2), 3 => ([o 0] [s u8 0]), 4 => (0, 1, 2), _ => (0, 1)
-}
-/// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr.match_1.splitter`: a derived instance of a parametric type (its IR, straight-line).
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr_match_1_splitter<A2: lean_obj::Value,
-        A3: lean_obj::Value, A4: lean_obj::Value, A5: lean_obj::Value, A6: lean_obj::Value, A7: lean_obj::Value>(x_2: A2,
-        x_3: A3, x_4: A4, x_5: A5, x_6: A6, x_7: A7) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(x_6);
-    let x_7: lean_obj::Obj = lean_obj::Value::into_obj(x_7);
-    match x_2.unbox().unwrap_or_else(|| usize::from(x_2.tag().expect(
-        "an object"))) { 0 => { let x_8: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
-        let x_9: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-        let x_10: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_3.clone()).apply(
-        vec![x_8.clone(), x_9.clone()]); x_10 } 1 => { let x_11: lean_obj::Obj = x_2.ctor().expect("a constructor").field(
-        0).clone(); let x_12: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-        let x_13: lean_obj::Obj = x_2.ctor().expect("a constructor").field(2).clone();
-        let x_14: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4.clone()).apply(
-        vec![x_11.clone(), x_12.clone(), x_13.clone()]); x_14 } 2 => { let x_15: lean_obj::Obj = x_2.ctor().expect(
-        "a constructor").field(0).clone(); let x_16: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-        let x_17: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_5.clone()).apply(
-        vec![x_15.clone(), x_16.clone()]); x_17 } 3 => { let x_18: lean_obj::Obj = x_2.ctor().expect(
-        "a constructor").field(0).clone(); let x_19: u8 = x_2.ctor().expect("a constructor").u8(0);
-        let x_20: lean_obj::Obj = lean_obj::Obj::boxed(x_19 as usize);
-        let x_21: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6.clone()).apply(
-        vec![x_18.clone(), x_20.clone()]); x_21 } 4 => { let x_22: lean_obj::Obj = x_2.ctor().expect(
-        "a constructor").field(0).clone(); let x_23: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
-        let x_24: lean_obj::Obj = x_2.ctor().expect("a constructor").field(2).clone();
-        let x_25: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7.clone()).apply(
-        vec![x_22.clone(), x_23.clone(), x_24.clone()]); x_25 } _ => unreachable!("a constructor the case lists") }
 }
 }

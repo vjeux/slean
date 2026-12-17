@@ -110,7 +110,7 @@ pub fn insert_builtin(args: &LArray<Name>, proc_: Obj) -> Result<(), IoError> {
 /// `builtin_initialize builtinCmdCodeActions : IO.Ref CommandCodeActions ← IO.mkRef {}`: its
 /// `initFn` (`{}` is the derived default, the compiled code's shared closed term).
 pub fn init_fn_builtin_cmd_code_actions() -> Result<Obj, IoError> {
-    let empty = crate::derived::lean_code_action_inst_inhabited_command_code_actions_default();
+    let empty = ::lean_types::lean::server::code_actions::attr::lean_code_action_inst_inhabited_command_code_actions_default::<crate::data::derive_rt::Rt>();
     Ok(LeanRef::<Obj>::alloc(empty.into_obj()).as_obj().clone())
 }
 

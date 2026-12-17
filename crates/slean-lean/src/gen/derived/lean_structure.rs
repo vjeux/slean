@@ -8,29 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.instInhabitedStructureDescr.default`.
-pub fn lean_inst_inhabited_structure_descr_default() -> lean_types::lean::structure::StructureDescr {
-    <lean_types::lean::structure::StructureDescr as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureDescr`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_structure_descr() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureDescr> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureDescr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureDescr>>::mk(
-        <lean_types::lean::structure::StructureDescr as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedStructureFieldInfo.default`.
-pub fn lean_inst_inhabited_structure_field_info_default() -> lean_types::lean::structure::StructureFieldInfo {
-    <lean_types::lean::structure::StructureFieldInfo as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureFieldInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_structure_field_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureFieldInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureFieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureFieldInfo>>::mk(
-        <lean_types::lean::structure::StructureFieldInfo as Inhabited>::default_value())
-}
-/// `Lean.instReprStructureFieldInfo.repr`.
-pub fn lean_inst_repr_structure_field_info_repr(x: lean_types::lean::structure::StructureFieldInfo,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.instReprStructureFieldInfo.repr`.
     pap fn lean_inst_repr_structure_field_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprStructureFieldInfo_repr___boxed" / 2;
@@ -39,42 +16,6 @@ lean_obj::import! {
 pub fn lean_inst_repr_structure_field_info() -> lean_types::init::data::repr::Repr<lean_types::lean::structure::StructureFieldInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::structure::StructureFieldInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::structure::StructureFieldInfo>>::mk(
         lean_obj::Value::into_obj(lean_inst_repr_structure_field_info_closure()))
-}
-/// `Lean.instInhabitedStructureInfo.default`.
-pub fn lean_inst_inhabited_structure_info_default() -> lean_types::lean::structure::StructureInfo {
-    <lean_types::lean::structure::StructureInfo as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_structure_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureInfo>>::mk(
-        <lean_types::lean::structure::StructureInfo as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedStructureParentInfo.default`.
-pub fn lean_inst_inhabited_structure_parent_info_default() -> lean_types::lean::structure::StructureParentInfo {
-    <lean_types::lean::structure::StructureParentInfo as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureParentInfo`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_structure_parent_info() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureParentInfo> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureParentInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureParentInfo>>::mk(
-        <lean_types::lean::structure::StructureParentInfo as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedStructureResolutionOrderConflict.default`.
-pub fn lean_inst_inhabited_structure_resolution_order_conflict_default() -> lean_types::lean::structure::StructureResolutionOrderConflict {
-    <lean_types::lean::structure::StructureResolutionOrderConflict as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureResolutionOrderConflict`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_structure_resolution_order_conflict() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionOrderConflict> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionOrderConflict> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureResolutionOrderConflict>>::mk(
-        <lean_types::lean::structure::StructureResolutionOrderConflict as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedStructureResolutionOrderResult.default`.
-pub fn lean_inst_inhabited_structure_resolution_order_result_default() -> lean_types::lean::structure::StructureResolutionOrderResult {
-    <lean_types::lean::structure::StructureResolutionOrderResult as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedStructureResolutionOrderResult`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_structure_resolution_order_result() -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionOrderResult> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionOrderResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureResolutionOrderResult>>::mk(
-        <lean_types::lean::structure::StructureResolutionOrderResult as Inhabited>::default_value())
 }
 /// `Lean.instInhabitedStructureResolutionState.default`.
 pub fn lean_inst_inhabited_structure_resolution_state_default() -> lean_types::lean::structure::StructureResolutionState {

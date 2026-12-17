@@ -1111,7 +1111,9 @@ pub fn doc_elab_info_format(
     info: lean_types::lean::elab::info_tree::types::DocElabInfo,
 ) -> Format {
     use lean_types::lean::elab::info_tree::types::DocElabInfoApi as _;
-    let kind = crate::derived::lean_elab_inst_repr_doc_elab_kind_repr(
+    let kind = ::lean_types::lean::elab::info_tree::types::lean_elab_inst_repr_doc_elab_kind_repr::<
+        crate::data::derive_rt::Rt,
+    >(
         lean_types::lean::elab::info_tree::types::DocElabKind::from_repr(info.kind() as u8),
         &Nat::from_u64(0),
     );

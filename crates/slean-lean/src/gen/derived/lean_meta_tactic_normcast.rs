@@ -8,19 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.NormCast.instInhabitedLabel.default`: a scalar constant.
-pub fn lean_meta_norm_cast_inst_inhabited_label_default() -> u8 {
-    <lean_types::lean::meta::tactic::norm_cast::Label as Inhabited>::default_value() as u8
-}
-/// `Lean.Meta.NormCast.instInhabitedLabel`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_meta_norm_cast_inst_inhabited_label() -> u8 {
-    lean_meta_norm_cast_inst_inhabited_label_default()
-}
-/// `Lean.Meta.NormCast.instReprLabel.repr`.
-pub fn lean_meta_norm_cast_inst_repr_label_repr(x: lean_types::lean::meta::tactic::norm_cast::Label,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.NormCast.instReprLabel.repr`.
     pap fn lean_meta_norm_cast_inst_repr_label_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_NormCast_instReprLabel_repr___boxed" / 2;
@@ -29,27 +16,6 @@ lean_obj::import! {
 pub fn lean_meta_norm_cast_inst_repr_label() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::norm_cast::Label>>>::mk(
         lean_obj::Value::into_obj(lean_meta_norm_cast_inst_repr_label_closure()))
-}
-/// `Lean.Meta.NormCast.Label.elim.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_elim_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.NormCast.Label.squash.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_squash_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.NormCast.Label.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Meta.NormCast.Label.move.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_norm_cast_label_move_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Meta.NormCast.Label.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_norm_cast_label_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {

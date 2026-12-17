@@ -119,7 +119,9 @@ pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
     match d.view() {
         DeclarationView::DefnDecl { val } => val.clone(),
         _ => crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_definition_val_default(),
+            ::lean_types::lean::declaration::lean_inst_inhabited_definition_val_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.Declaration",
             "Lean.Declaration.definitionVal!",
             184,
@@ -437,7 +439,9 @@ pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
     match c.view() {
         ConstantInfoView::InductInfo { val } => val.clone(),
         _ => crate::data::panic::panic_with_pos(
-            crate::derived::lean_inst_inhabited_inductive_val_default(),
+            ::lean_types::lean::declaration::lean_inst_inhabited_inductive_val_default::<
+                crate::data::derive_rt::Rt,
+            >(),
             "Lean.Declaration",
             "Lean.ConstantInfo.inductiveVal!",
             515,

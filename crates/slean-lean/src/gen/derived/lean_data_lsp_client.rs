@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Lsp.instFromJsonRegistration.fromJson`.
-pub fn lean_lsp_inst_from_json_registration_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::lean::data::lsp::client::Registration> {
-    except(<lean_types::lean::data::lsp::client::Registration as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instFromJsonRegistration.fromJson`.
     pap fn lean_lsp_inst_from_json_registration_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonRegistration_fromJson" / 1;
@@ -22,11 +16,6 @@ lean_obj::import! {
 pub fn lean_lsp_inst_from_json_registration() -> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::client::Registration> {
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::client::Registration> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::lean::data::lsp::client::Registration>>::mk(
         lean_obj::Value::into_obj(lean_lsp_inst_from_json_registration_closure()))
-}
-/// `Lean.Lsp.instToJsonRegistration.toJson`.
-pub fn lean_lsp_inst_to_json_registration_to_json(
-        x: &lean_types::lean::data::lsp::client::Registration) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(x)
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Lsp.instToJsonRegistration.toJson`.

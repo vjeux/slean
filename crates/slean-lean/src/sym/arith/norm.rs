@@ -1617,7 +1617,10 @@ pub fn mk_poly_q_expr(
         invs.push((xn.clone(), q.den().clone()));
     }
     let one = Poly::num(Int::from_i64(1));
-    let re = if slean_init::derived::lean_grind_comm_ring_inst_beq_poly_beq(q.num(), &one) {
+    let re = if ::lean_types::init::grind::ring::comm_solver::lean_grind_comm_ring_inst_beq_poly_beq::<
+        crate::data::derive_rt::Rt,
+    >(q.num(), &one)
+    {
         RingExpr::var(xn)
     } else {
         RingExpr::mul(poly_to_expr(q.num()), RingExpr::var(xn))
@@ -1807,7 +1810,9 @@ type PolyQ = lean_types::init::grind::ring::field_solver::PolyQ;
 
 /// `RingExpr == RingExpr`.
 fn rexpr_eq(a: &RingExpr, b: &RingExpr) -> bool {
-    slean_init::derived::lean_grind_comm_ring_inst_beq_expr_beq(a, b)
+    ::lean_types::init::grind::ring::comm_solver::lean_grind_comm_ring_inst_beq_expr_beq::<
+        crate::data::derive_rt::Rt,
+    >(a, b)
 }
 
 /// `Option.get!` of an order field.

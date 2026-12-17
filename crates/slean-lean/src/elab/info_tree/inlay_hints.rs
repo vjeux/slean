@@ -18,8 +18,10 @@ use lean_types::prelude::*;
 /// The derived `BEq InlayHintTextEdit`: equal ranges (`Syntax.Range`'s derived `BEq`), then equal
 /// texts.
 pub fn inst_beq_inlay_hint_text_edit_beq(a: &InlayHintTextEdit, b: &InlayHintTextEdit) -> bool {
-    crate::derived::lean_syntax_inst_beq_range_beq(a.range(), b.range())
-        && a.new_text().as_str() == b.new_text().as_str()
+    ::lean_types::lean::syntax::lean_syntax_inst_beq_range_beq::<crate::data::derive_rt::Rt>(
+        a.range(),
+        b.range(),
+    ) && a.new_text().as_str() == b.new_text().as_str()
 }
 
 /// `InlayHint`'s `TypeName`: the type's name.

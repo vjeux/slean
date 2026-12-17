@@ -530,7 +530,7 @@ fn mk_lambda_go(
         let param = match idx.to_u64().and_then(|k| params.get(k as usize)) {
             Some(p) => p.clone(),
             None => {
-                let d = crate::derived::lean_compiler_lcnf_inst_inhabited_param_default(pu);
+                let d = ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_inhabited_param_default::<crate::data::derive_rt::Rt, _>(pu);
                 let none = lean_types::init::prelude::Inhabited::mk(d);
                 ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
                     ::lean_obj::retype_ref(&none),

@@ -8,23 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Parser.Tactic.instInhabitedMCasesPat.default`.
-#[lean_obj::lean_export("Lean.Parser.Tactic.instInhabitedMCasesPat.default")]
-pub fn lean_parser_tactic_inst_inhabited_mcases_pat_default() -> lean_types::lean_std::tactic::r#do::syntax::MCasesPat {
-    <lean_types::lean_std::tactic::r#do::syntax::MCasesPat as Inhabited>::default_value()
-}
-/// `Lean.Parser.Tactic.instInhabitedMCasesPat`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Parser.Tactic.instInhabitedMCasesPat")]
-pub fn lean_parser_tactic_inst_inhabited_mcases_pat() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::r#do::syntax::MCasesPat> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::r#do::syntax::MCasesPat> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::tactic::r#do::syntax::MCasesPat>>::mk(
-        <lean_types::lean_std::tactic::r#do::syntax::MCasesPat as Inhabited>::default_value())
-}
-/// `Lean.Parser.Tactic.instReprMCasesPat.repr`.
-#[lean_obj::lean_export("Lean.Parser.Tactic.instReprMCasesPat.repr", boxed)]
-pub fn lean_parser_tactic_inst_repr_mcases_pat_repr(x: lean_types::lean_std::tactic::r#do::syntax::MCasesPat,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Parser.Tactic.instReprMCasesPat.repr`.
     pap fn lean_parser_tactic_inst_repr_mcases_pat_closure() -> lean_obj::closure::Closure = "l_Lean_Parser_Tactic_instReprMCasesPat_repr___boxed" / 2;
@@ -34,23 +17,6 @@ lean_obj::import! {
 pub fn lean_parser_tactic_inst_repr_mcases_pat() -> lean_types::init::data::repr::Repr<lean_types::lean_std::tactic::r#do::syntax::MCasesPat> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::tactic::r#do::syntax::MCasesPat> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::tactic::r#do::syntax::MCasesPat>>::mk(
         lean_obj::Value::into_obj(lean_parser_tactic_inst_repr_mcases_pat_closure()))
-}
-/// `Lean.Parser.Tactic.instInhabitedMRefinePat.default`.
-#[lean_obj::lean_export("Lean.Parser.Tactic.instInhabitedMRefinePat.default")]
-pub fn lean_parser_tactic_inst_inhabited_mrefine_pat_default() -> lean_types::lean_std::tactic::r#do::syntax::MRefinePat {
-    <lean_types::lean_std::tactic::r#do::syntax::MRefinePat as Inhabited>::default_value()
-}
-/// `Lean.Parser.Tactic.instInhabitedMRefinePat`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Parser.Tactic.instInhabitedMRefinePat")]
-pub fn lean_parser_tactic_inst_inhabited_mrefine_pat() -> lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::r#do::syntax::MRefinePat> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean_std::tactic::r#do::syntax::MRefinePat> as lean_types::init::prelude::InhabitedApi<lean_types::lean_std::tactic::r#do::syntax::MRefinePat>>::mk(
-        <lean_types::lean_std::tactic::r#do::syntax::MRefinePat as Inhabited>::default_value())
-}
-/// `Lean.Parser.Tactic.instReprMRefinePat.repr`.
-#[lean_obj::lean_export("Lean.Parser.Tactic.instReprMRefinePat.repr", boxed)]
-pub fn lean_parser_tactic_inst_repr_mrefine_pat_repr(x: lean_types::lean_std::tactic::r#do::syntax::MRefinePat,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Parser.Tactic.instReprMRefinePat.repr`.

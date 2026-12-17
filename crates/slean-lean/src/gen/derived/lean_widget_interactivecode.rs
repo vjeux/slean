@@ -8,12 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Widget.instFromJsonDiffTag.fromJson`.
-pub fn lean_widget_inst_from_json_diff_tag_from_json(
-        x: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString,
-        lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> {
-    except(<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag> as FromJson>::from_json::<Rt>(&x))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instFromJsonDiffTag.fromJson`.
     pap fn lean_widget_inst_from_json_diff_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instFromJsonDiffTag_fromJson" / 1;
@@ -23,11 +17,6 @@ pub fn lean_widget_inst_from_json_diff_tag() -> lean_types::lean::data::json::fr
     <lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_from_json_diff_tag_closure()))
 }
-/// `Lean.Widget.instToJsonDiffTag.toJson`.
-pub fn lean_widget_inst_to_json_diff_tag_to_json(
-        x: lean_types::lean::widget::interactive_code::DiffTag) -> lean_types::lean::data::json::basic::Json {
-    ToJson::to_json::<Rt>(&x)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Widget.instToJsonDiffTag.toJson`.
     pap fn lean_widget_inst_to_json_diff_tag_closure() -> lean_obj::closure::Closure = "l_Lean_Widget_instToJsonDiffTag_toJson___boxed" / 1;
@@ -36,42 +25,6 @@ lean_obj::import! {
 pub fn lean_widget_inst_to_json_diff_tag() -> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::Boxed<lean_types::lean::widget::interactive_code::DiffTag>>>::mk(
         lean_obj::Value::into_obj(lean_widget_inst_to_json_diff_tag_closure()))
-}
-/// `Lean.Widget.DiffTag.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Widget.DiffTag.willInsert.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_will_insert_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Widget.DiffTag.willDelete.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_will_delete_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Widget.DiffTag.wasInserted.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_was_inserted_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Widget.DiffTag.willChange.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_will_change_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Widget.DiffTag.wasDeleted.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_was_deleted_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Widget.DiffTag.wasChanged.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_widget_diff_tag_was_changed_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 /// `Lean.Widget.instRpcEncodableSubexprInfo.enc._@.Lean.Widget.InteractiveCode.3233133395._hygCtx._hyg.1`: the derived `RpcEncodable Lean.Widget.SubexprInfo`'s `enc`.
 pub fn lean_widget_inst_rpc_encodable_subexpr_info_enc_lean_widget_interactive_code_3233133395_hyg_ctx_hyg_1(

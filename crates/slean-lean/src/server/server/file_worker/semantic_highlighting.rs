@@ -1146,7 +1146,7 @@ pub fn dbg_show_tokens(
                     Nat::small(0),
                 );
                 let json = crate::data::data::json::pretty(
-                    crate::derived::lean_lsp_inst_to_json_semantic_token_type_to_json(lean_types::lean::data::lsp::language_features::SemanticTokenType::from_repr(tok.r#type() as u8)),
+                    ::lean_types::lean::data::lsp::language_features::lean_lsp_inst_to_json_semantic_token_type_to_json::<crate::data::derive_rt::Rt>(lean_types::lean::data::lsp::language_features::SemanticTokenType::from_repr(tok.r#type() as u8)),
                     &Nat::small(80),
                 );
                 format!("({}, ({}, ({}, ({}, {}))))", c1, c2, stx.as_str(), json.as_str(), tok.priority())

@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Grind.instBEqHomoPredTheorem.beq`.
-pub fn lean_meta_grind_inst_beq_homo_pred_theorem_beq(a: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem,
-        b: &lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instBEqHomoPredTheorem.beq`.
     pap fn lean_meta_grind_inst_beq_homo_pred_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqHomoPredTheorem_beq___boxed" / 2;
@@ -21,14 +16,5 @@ lean_obj::import! {
 pub fn lean_meta_grind_inst_beq_homo_pred_theorem() -> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> {
     <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_homo_pred_theorem_closure()))
-}
-/// `Lean.Meta.Grind.instInhabitedHomoPredTheorem.default`.
-pub fn lean_meta_grind_inst_inhabited_homo_pred_theorem_default() -> lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem {
-    <lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem as Inhabited>::default_value()
-}
-/// `Lean.Meta.Grind.instInhabitedHomoPredTheorem`: its default (a one-field class is its field).
-pub fn lean_meta_grind_inst_inhabited_homo_pred_theorem() -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem>>::mk(
-        <lean_types::lean::meta::tactic::grind::homo::HomoPredTheorem as Inhabited>::default_value())
 }
 }

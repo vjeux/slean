@@ -2485,7 +2485,10 @@ pub fn merge_errors(s: ParserState, old_stack_size: usize, old_error: &Error) ->
     let Some(err) = s.error_msg().get().cloned() else {
         return s;
     };
-    let new_error = if crate::derived::lean_parser_inst_beq_error_beq(old_error, &err) {
+    let new_error = if ::lean_types::lean::parser::types::lean_parser_inst_beq_error_beq::<
+        crate::data::derive_rt::Rt,
+    >(old_error, &err)
+    {
         err
     } else {
         error_merge(old_error, &err)

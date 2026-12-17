@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.TimeZone.instReprLocalTimeType.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprLocalTimeType.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_inst_repr_local_time_type_repr(x: lean_types::lean_std::time::zoned::zone_rules::LocalTimeType,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprLocalTimeType.repr`.
     pap fn std_time_time_zone_inst_repr_local_time_type_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instReprLocalTimeType_repr___boxed" / 2;
@@ -23,22 +17,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_inst_repr_local_time_type() -> lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::zone_rules::LocalTimeType> {
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::zone_rules::LocalTimeType> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::zone_rules::LocalTimeType>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_local_time_type_closure()))
-}
-/// `Std.Time.TimeZone.instInhabitedStdWall.default`: a scalar constant.
-#[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedStdWall.default")]
-pub fn std_time_time_zone_inst_inhabited_std_wall_default() -> u8 {
-    <lean_types::lean_std::time::zoned::zone_rules::StdWall as Inhabited>::default_value() as u8
-}
-/// `Std.Time.TimeZone.instInhabitedStdWall`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedStdWall")]
-pub fn std_time_time_zone_inst_inhabited_std_wall() -> u8 {
-    std_time_time_zone_inst_inhabited_std_wall_default()
-}
-/// `Std.Time.TimeZone.instReprStdWall.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprStdWall.repr", boxed, repr(x0 = u8))]
-pub fn std_time_time_zone_inst_repr_std_wall_repr(x: lean_types::lean_std::time::zoned::zone_rules::StdWall,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprStdWall.repr`.
@@ -50,12 +28,6 @@ pub fn std_time_time_zone_inst_repr_std_wall() -> lean_types::init::data::repr::
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::zoned::zone_rules::StdWall>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::zoned::zone_rules::StdWall>>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_std_wall_closure()))
 }
-/// `Std.Time.TimeZone.instReprTransition.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprTransition.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_inst_repr_transition_repr(x: lean_types::lean_std::time::zoned::zone_rules::Transition,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprTransition.repr`.
     pap fn std_time_time_zone_inst_repr_transition_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instReprTransition_repr___boxed" / 2;
@@ -66,22 +38,6 @@ pub fn std_time_time_zone_inst_repr_transition() -> lean_types::init::data::repr
     <lean_types::init::data::repr::Repr<lean_types::lean_std::time::zoned::zone_rules::Transition> as lean_types::init::data::repr::ReprApi<lean_types::lean_std::time::zoned::zone_rules::Transition>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_transition_closure()))
 }
-/// `Std.Time.TimeZone.instInhabitedUTLocal.default`: a scalar constant.
-#[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedUTLocal.default")]
-pub fn std_time_time_zone_inst_inhabited_utlocal_default() -> u8 {
-    <lean_types::lean_std::time::zoned::zone_rules::UTLocal as Inhabited>::default_value() as u8
-}
-/// `Std.Time.TimeZone.instInhabitedUTLocal`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedUTLocal")]
-pub fn std_time_time_zone_inst_inhabited_utlocal() -> u8 {
-    std_time_time_zone_inst_inhabited_utlocal_default()
-}
-/// `Std.Time.TimeZone.instReprUTLocal.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprUTLocal.repr", boxed, repr(x0 = u8))]
-pub fn std_time_time_zone_inst_repr_utlocal_repr(x: lean_types::lean_std::time::zoned::zone_rules::UTLocal,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprUTLocal.repr`.
     pap fn std_time_time_zone_inst_repr_utlocal_closure() -> lean_obj::closure::Closure = "l_Std_Time_TimeZone_instReprUTLocal_repr___boxed" / 2;
@@ -91,12 +47,6 @@ lean_obj::import! {
 pub fn std_time_time_zone_inst_repr_utlocal() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::zoned::zone_rules::UTLocal>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean_std::time::zoned::zone_rules::UTLocal>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean_std::time::zoned::zone_rules::UTLocal>>>::mk(
         lean_obj::Value::into_obj(std_time_time_zone_inst_repr_utlocal_closure()))
-}
-/// `Std.Time.TimeZone.instReprZoneRules.repr`.
-#[lean_obj::lean_export("Std.Time.TimeZone.instReprZoneRules.repr", boxed, red_arg(x0))]
-pub fn std_time_time_zone_inst_repr_zone_rules_repr(x: lean_types::lean_std::time::zoned::zone_rules::ZoneRules,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.TimeZone.instReprZoneRules.repr`.

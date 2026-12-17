@@ -209,7 +209,9 @@ pub fn update_syntax(m: KVMap, k: Name, f: Obj) -> KVMap {
 }
 /// `DataValue`'s derived `==` (Lean's).
 fn data_value_eq(a: &DataValue, b: &DataValue) -> bool {
-    crate::derived::lean_inst_beq_data_value_beq(a, b)
+    ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<crate::data::derive_rt::Rt>(
+        a, b,
+    )
 }
 /// `KVMap.subsetAux m₁ m₂`.
 pub fn subset_aux(m1: &Entries, m2: &KVMap) -> bool {
@@ -250,7 +252,9 @@ pub fn data_value_beq_exp(
     a: lean_types::lean::data::kv_map::DataValue,
     b: lean_types::lean::data::kv_map::DataValue,
 ) -> bool {
-    crate::derived::lean_inst_beq_data_value_beq(&a, &b)
+    ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<crate::data::derive_rt::Rt>(
+        &a, &b,
+    )
 }
 
 /// `DataValue.str v` (src/Lean/Data/KVMap.lean): the value's `toString` (a string as itself).

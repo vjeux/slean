@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Grind.CommRing.instBEqPolyQ.beq`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instBEqPolyQ.beq", boxed)]
-pub fn lean_grind_comm_ring_inst_beq_poly_q_beq(a: &lean_types::init::grind::ring::field_solver::PolyQ,
-        b: &lean_types::init::grind::ring::field_solver::PolyQ) -> bool {
-    BEq::beq(a, b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instBEqPolyQ.beq`.
     pap fn lean_grind_comm_ring_inst_beq_poly_q_closure() -> lean_obj::closure::Closure = "l_Lean_Grind_CommRing_instBEqPolyQ_beq___boxed" / 2;
@@ -23,23 +17,6 @@ lean_obj::import! {
 pub fn lean_grind_comm_ring_inst_beq_poly_q() -> lean_types::init::prelude::BEq<lean_types::init::grind::ring::field_solver::PolyQ> {
     <lean_types::init::prelude::BEq<lean_types::init::grind::ring::field_solver::PolyQ> as lean_types::init::prelude::BEqApi<lean_types::init::grind::ring::field_solver::PolyQ>>::mk(
         lean_obj::Value::into_obj(lean_grind_comm_ring_inst_beq_poly_q_closure()))
-}
-/// `Lean.Grind.CommRing.instInhabitedPolyQ.default`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedPolyQ.default")]
-pub fn lean_grind_comm_ring_inst_inhabited_poly_q_default() -> lean_types::init::grind::ring::field_solver::PolyQ {
-    <lean_types::init::grind::ring::field_solver::PolyQ as Inhabited>::default_value()
-}
-/// `Lean.Grind.CommRing.instInhabitedPolyQ`: its default (a one-field class is its field).
-#[lean_obj::lean_export("Lean.Grind.CommRing.instInhabitedPolyQ")]
-pub fn lean_grind_comm_ring_inst_inhabited_poly_q() -> lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::field_solver::PolyQ> {
-    <lean_types::init::prelude::Inhabited<lean_types::init::grind::ring::field_solver::PolyQ> as lean_types::init::prelude::InhabitedApi<lean_types::init::grind::ring::field_solver::PolyQ>>::mk(
-        <lean_types::init::grind::ring::field_solver::PolyQ as Inhabited>::default_value())
-}
-/// `Lean.Grind.CommRing.instReprPolyQ.repr`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.instReprPolyQ.repr", boxed, red_arg(x0))]
-pub fn lean_grind_comm_ring_inst_repr_poly_q_repr(x: lean_types::init::grind::ring::field_solver::PolyQ,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Grind.CommRing.instReprPolyQ.repr`.

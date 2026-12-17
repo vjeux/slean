@@ -187,8 +187,10 @@ impl Abstracter<'_> {
             return n == pn && head_eq(h, ph);
         }
         let hi = crate::core::head_index::to_head_index(e.clone());
-        crate::derived::lean_inst_beq_head_index_beq(&hi, &self.p_head_idx)
-            && crate::core::head_index::head_num_args(e) == self.p_num_args
+        ::lean_types::lean::head_index::lean_inst_beq_head_index_beq::<crate::data::derive_rt::Rt>(
+            &hi,
+            &self.p_head_idx,
+        ) && crate::core::head_index::head_num_args(e) == self.p_num_args
     }
 
     fn visit_node(&mut self, m: &mut MetaM<'_>, e: &Expr, offset: u32) -> MetaResult<Expr> {

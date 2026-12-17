@@ -8,24 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-lean_types::lean_elim! {
-    /// `Lean.Compiler.LCNF.CacheAuxDeclResult.alreadyCached.elim`: an eliminator (its IR's `case`).
-    pub fn lean_compiler_lcnf_cache_aux_decl_result_already_cached_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => k, 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Compiler.LCNF.CacheAuxDeclResult.new.elim`: an eliminator (its IR's `case`).
-    pub fn lean_compiler_lcnf_cache_aux_decl_result_new_elim<A2, A4>(x_2: A2, x_4: A4);
-    case x_2 owned, k x_4 owned;
-    0 => k, 1 => (0), _ => unreachable
-}
-lean_types::lean_elim! {
-    /// `Lean.Compiler.LCNF.CacheAuxDeclResult.ctorElim`: an eliminator (its IR's `case`).
-    pub fn lean_compiler_lcnf_cache_aux_decl_result_ctor_elim<A2, A3, A5>(_x_2: &A2, x_3: A3, x_5: A5);
-    case x_3 owned, k x_5 owned;
-    0 => k, 1 => (0), _ => unreachable
-}
 /// `Lean.Compiler.LCNF.instBEqAuxDeclCacheKey`, from its IR.
 pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key() -> lean_obj::Obj {
     K_L_LEAN_COMPILER_LCNF_INSTBEQAUXDECLCACHEKEY.get().clone()

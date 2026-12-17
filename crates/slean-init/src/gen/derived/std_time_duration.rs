@@ -8,12 +8,6 @@ use crate::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Std.Time.instReprDuration.repr`.
-#[lean_obj::lean_export("Std.Time.instReprDuration.repr", boxed, red_arg(x0))]
-pub fn std_time_inst_repr_duration_repr(x: lean_types::lean_std::time::duration::Duration,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Std.Time.instReprDuration.repr`.
     pap fn std_time_inst_repr_duration_closure() -> lean_obj::closure::Closure = "l_Std_Time_instReprDuration_repr___boxed" / 2;

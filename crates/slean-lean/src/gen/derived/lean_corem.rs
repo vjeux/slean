@@ -8,24 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Core.instInhabitedCache.default`.
-pub fn lean_core_inst_inhabited_cache_default() -> lean_types::lean::core_m::Cache {
-    <lean_types::lean::core_m::Cache as Inhabited>::default_value()
-}
-/// `Lean.Core.instInhabitedCache`: its default (a one-field class is its field).
-pub fn lean_core_inst_inhabited_cache() -> lean_types::init::prelude::Inhabited<lean_types::lean::core_m::Cache> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::core_m::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lean::core_m::Cache>>::mk(
-        <lean_types::lean::core_m::Cache as Inhabited>::default_value())
-}
-/// `Lean.instInhabitedDeclNameGenerator.default`.
-pub fn lean_inst_inhabited_decl_name_generator_default() -> lean_types::lean::core_m::DeclNameGenerator {
-    <lean_types::lean::core_m::DeclNameGenerator as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedDeclNameGenerator`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_decl_name_generator() -> lean_types::init::prelude::Inhabited<lean_types::lean::core_m::DeclNameGenerator> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::core_m::DeclNameGenerator> as lean_types::init::prelude::InhabitedApi<lean_types::lean::core_m::DeclNameGenerator>>::mk(
-        <lean_types::lean::core_m::DeclNameGenerator as Inhabited>::default_value())
-}
 /// `Lean.instInhabitedOptionFlags.default`: a scalar constant.
 pub fn lean_inst_inhabited_option_flags_default() -> u16 {
     0u16
@@ -59,14 +41,5 @@ lean_obj::import! {
 pub fn lean_inst_hashable_option_flags() -> lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(
         lean_obj::Value::into_obj(lean_inst_hashable_option_flags_closure()))
-}
-/// `Lean.instInhabitedRecordedDeps.default`.
-pub fn lean_inst_inhabited_recorded_deps_default() -> lean_types::lean::core_m::RecordedDeps {
-    <lean_types::lean::core_m::RecordedDeps as Inhabited>::default_value()
-}
-/// `Lean.instInhabitedRecordedDeps`: its default (a one-field class is its field).
-pub fn lean_inst_inhabited_recorded_deps() -> lean_types::init::prelude::Inhabited<lean_types::lean::core_m::RecordedDeps> {
-    <lean_types::init::prelude::Inhabited<lean_types::lean::core_m::RecordedDeps> as lean_types::init::prelude::InhabitedApi<lean_types::lean::core_m::RecordedDeps>>::mk(
-        <lean_types::lean::core_m::RecordedDeps as Inhabited>::default_value())
 }
 }

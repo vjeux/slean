@@ -8,11 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 #[allow(unused_imports)]
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 lean_types::lean_items! {
-/// `Lean.Meta.Grind.instBEqCheckResult.beq`.
-pub fn lean_meta_grind_inst_beq_check_result_beq(a: lean_types::lean::meta::tactic::grind::check_result::CheckResult,
-        b: lean_types::lean::meta::tactic::grind::check_result::CheckResult) -> bool {
-    BEq::beq(&a, &b)
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instBEqCheckResult.beq`.
     pap fn lean_meta_grind_inst_beq_check_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCheckResult_beq___boxed" / 2;
@@ -22,19 +17,6 @@ pub fn lean_meta_grind_inst_beq_check_result() -> lean_types::init::prelude::BEq
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_beq_check_result_closure()))
 }
-/// `Lean.Meta.Grind.instInhabitedCheckResult.default`: a scalar constant.
-pub fn lean_meta_grind_inst_inhabited_check_result_default() -> u8 {
-    <lean_types::lean::meta::tactic::grind::check_result::CheckResult as Inhabited>::default_value() as u8
-}
-/// `Lean.Meta.Grind.instInhabitedCheckResult`: its default (a one-field class is its field), a scalar constant.
-pub fn lean_meta_grind_inst_inhabited_check_result() -> u8 {
-    lean_meta_grind_inst_inhabited_check_result_default()
-}
-/// `Lean.Meta.Grind.instReprCheckResult.repr`.
-pub fn lean_meta_grind_inst_repr_check_result_repr(x: lean_types::lean::meta::tactic::grind::check_result::CheckResult,
-        prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
 lean_obj::import! {
     /// The closure compiled code builds over `Lean.Meta.Grind.instReprCheckResult.repr`.
     pap fn lean_meta_grind_inst_repr_check_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprCheckResult_repr___boxed" / 2;
@@ -43,31 +25,5 @@ lean_obj::import! {
 pub fn lean_meta_grind_inst_repr_check_result() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::check_result::CheckResult>>>::mk(
         lean_obj::Value::into_obj(lean_meta_grind_inst_repr_check_result_closure()))
-}
-/// `Lean.Meta.Grind.CheckResult.propagated.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_check_result_propagated_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Grind.CheckResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_check_result_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3,
-        x_5: &A5) -> lean_obj::Obj {
-    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
-    x_5.clone()
-}
-/// `Lean.Meta.Grind.CheckResult.none.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_check_result_none_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Grind.CheckResult.closed.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_check_result_closed_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
-}
-/// `Lean.Meta.Grind.CheckResult.progress.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_meta_grind_check_result_progress_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
-    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
-    x_4.clone()
 }
 }

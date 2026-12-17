@@ -500,7 +500,11 @@ pub fn find_rat_diseq_q(v: &Rat, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
     LOption::from_option(
         dvals
             .iter()
-            .find(|p| slean_init::derived::inst_decidable_eq_rat_dec_eq(v, p.fst()))
+            .find(|p| {
+                ::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
+                    crate::data::derive_rt::Rt,
+                >(v, p.fst())
+            })
             .map(|p| p.snd().clone()),
     )
 }
