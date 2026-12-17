@@ -53,6 +53,7 @@ mod lsp_replay;
 mod mbe;
 mod merge_lines;
 mod module_ab;
+mod module_init;
 mod nightly;
 mod oracle;
 mod owners;

@@ -22,7 +22,20 @@ pub struct ExportEntry {
     pub slot: &'static (dyn std::any::Any + Send + Sync),
     /// A constant's C global (spec 016 FR22): `None` for a function.
     pub global: Option<&'static GlobalPort>,
+    /// The C entries the binary keeps for it (its symbol forms, a module's initializers): the
+    /// entry is kept, so these are (spec 016 FR67: nothing else need reference them).
+    pub keep: &'static [KeepPtr],
 }
+
+/// A C entry's address, as static data: an [`ExportEntry`]'s `keep`.
+#[derive(Clone, Copy, Debug)]
+#[repr(transparent)]
+pub struct KeepPtr(pub *const ());
+
+// SAFETY: the address of a `'static` function, never called or dereferenced through this.
+unsafe impl Sync for KeepPtr {}
+// SAFETY: as `Sync`.
+unsafe impl Send for KeepPtr {}
 
 /// spec 016 FR22, FR67: a constant's C global, which its `#[lean_export]` function defines next
 /// to it (`#[unsafe(no_mangle)] static mut <symbol>`) and stores its value into, once and
@@ -91,6 +104,7 @@ lean_export_entry!(
         symbol: "",
         slot: &(),
         global: None,
+        keep: &[],
     }
 );
 

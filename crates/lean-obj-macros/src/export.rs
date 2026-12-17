@@ -1332,6 +1332,7 @@ fn cell_of(k: &Kind) -> Cell {
 /// as `Result<value, Obj>`. `None` for a hook, or an `EIO` scalar result (whose type the entry
 /// does not name).
 fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
+    // (the slot function's definition, the entry's `symbol` and `slot` fields)
     if port.hook.is_some() {
         return None;
     }
@@ -1419,14 +1420,11 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
     };
     // Every port is on and nothing is compared (PLAN Phase 1 #4): the slot is always an entry
     // (static data: its module's table, or `#[lean_export]`'s link section; spec 016 FR26).
-    let reg = quote! {
-        ::lean_obj::lean_export::ExportEntry {
-            symbol: #sym,
-            slot: &(#f as fn(#(#tys),*) -> #ret),
-            global: None,
-        }
+    let fields = quote! {
+        symbol: #sym,
+        slot: &(#f as fn(#(#tys),*) -> #ret),
     };
-    Some((def, reg))
+    Some((def, fields))
 }
 
 /// A pending port's entry (spec 016 FR27): the body an exported entry runs (its arguments bound,
@@ -1491,9 +1489,9 @@ pub(crate) fn expand_port(
 ) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    let reg = slot(port).map(|(def, reg)| {
+    let fields = slot(port).map(|(def, fields)| {
         out.extend(def);
-        reg
+        fields
     });
     // The full form.
     let mut cps = Vec::new();
@@ -1616,7 +1614,20 @@ pub(crate) fn expand_port(
             symbols.push(b.clone());
         }
     }
-    Ok((out, symbols, reg))
+    // The entry: the slot (none for a hook), and every C entry it keeps in the binary (spec 016
+    // FR67: nothing else need reference them).
+    let fields = fields.unwrap_or_else(|| quote!(symbol: "", slot: &(),));
+    let keep = symbols
+        .iter()
+        .map(|s| quote!(::lean_obj::lean_export::KeepPtr(#s as *const ())));
+    let reg = quote! {
+        ::lean_obj::lean_export::ExportEntry {
+            #fields
+            global: None,
+            keep: &[#(#keep),*],
+        }
+    };
+    Ok((out, symbols, Some(reg)))
 }
 
 /// The `import!` item calling the compiled original of `port` (`slean_orig_<symbol>`, see
@@ -2247,6 +2258,27 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             /// data, which the crate's `entry_points()` links into the binary's list.
             pub(crate) static __SLOT_TABLE: [::lean_obj::lean_export::ExportEntry; #n_slots] =
                 [#(#slot_regs),*];
+
+            // Every entry point of the module, kept in the binary by this entry of its link
+            // section (spec 016 FR67).
+            ::lean_obj::lean_export_entry!(
+                __MODULE_KEEP = ::lean_obj::lean_export::ExportEntry {
+                    symbol: "",
+                    slot: &(),
+                    global: None,
+                    keep: &[
+                        #(::lean_obj::lean_export::KeepPtr(&raw const #aliases as *const ()),)*
+                        #(::lean_obj::lean_export::KeepPtr(&raw const #globals as *const ()),)*
+                        #(::lean_obj::lean_export::KeepPtr(&raw const #gp_syms as *const ()),)*
+                        #(::lean_obj::lean_export::KeepPtr(&raw const #sgp_syms as *const ()),)*
+                        #(::lean_obj::lean_export::KeepPtr(&raw const #scalar_names as *const ()),)*
+                        ::lean_obj::lean_export::KeepPtr(#rt as *const ()),
+                        ::lean_obj::lean_export::KeepPtr(#mt as *const ()),
+                        ::lean_obj::lean_export::KeepPtr(#legacy as *const ()),
+                        #(::lean_obj::lean_export::KeepPtr(#port_symbols as *const ()),)*
+                    ],
+                }
+            );
 
             /// Every entry point of the module, referenced from the binary so the linker keeps them.
             pub fn entry_points() -> Vec<*const ()> {

@@ -200,40 +200,6 @@ pub fn statics_of(text: &str) -> Vec<(String, String, String)> {
     out
 }
 
-/// The global symbols a crate's generated glue (`src/gen/exports.rs`) defines storage for: its
-/// `global <sym> = ..;` lines, its init steps' `constant <sym> "..."`, and its `globals`,
-/// `scalar_globals` and `aliases` lists.
-pub fn glue_globals(text: &str) -> BTreeSet<String> {
-    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let mut out = BTreeSet::new();
-    for line in text.lines() {
-        let t = line.trim_start();
-        if let Some(rest) = t.strip_prefix("global ") {
-            let sym: String = rest.chars().take_while(|&c| ident(c)).collect();
-            out.insert(sym);
-        } else if t.starts_with("init_steps ") {
-            for (i, _) in t.match_indices("constant ") {
-                let sym: String = t[i + "constant ".len()..]
-                    .chars()
-                    .take_while(|&c| ident(c))
-                    .collect();
-                out.insert(sym);
-            }
-        } else if let Some(rest) = ["globals [", "scalar_globals [", "aliases ["]
-            .iter()
-            .find_map(|p| t.strip_prefix(p))
-        {
-            for tok in rest.split(|c: char| !ident(c)) {
-                if tok.starts_with("l_") {
-                    out.insert(tok.to_string());
-                }
-            }
-        }
-    }
-    out.remove("");
-    out
-}
-
 /// The workspace's crates: directory → the workspace crates it depends on.
 fn dependency_graph(root: &Path) -> BTreeMap<String, BTreeSet<String>> {
     let mut deps = BTreeMap::new();
@@ -309,16 +275,13 @@ pub fn classify(root: &Path, only: Option<&str>) -> Vec<Classed> {
     let fns = lean_calls_decls(root);
     let statics = lean_calls_statics(root);
     let ports = all_targets(root);
-    let mut defined: BTreeMap<String, String> = BTreeMap::new();
     let deps = dependency_graph(root);
-    for krate in deps.keys() {
-        let path = root.join("crates").join(krate).join("src/gen/exports.rs");
-        if let Ok(text) = std::fs::read_to_string(path) {
-            for sym in glue_globals(&text) {
-                defined.entry(sym).or_insert_with(|| krate.clone());
-            }
-        }
-    }
+    // The global symbols each crate defines storage for: its constants' #[lean_export]s (spec 016
+    // FR22), its module tables' globals (generated exports, or its module-initializer table).
+    let defined: BTreeMap<String, String> = crate::globals_gen::storage(root, None)
+        .into_iter()
+        .map(|(sym, (krate, _))| (sym, krate))
+        .collect();
     let reach = closures(&deps);
     let mut out = vec![];
     for krate in deps.keys() {
@@ -750,29 +713,6 @@ mod tests {
         );
     }
 
-    /// spec 016 FR58: the globals a crate's glue defines storage for.
-    #[test]
-    fn glue_globals_are_read() {
-        let text = "lean_obj::export! {\n\
-                    \x20   module m = \"M\";\n\
-                    \x20   aliases [l_M_a];\n\
-                    \x20   globals [l_M_g, l_M_h];\n\
-                    \x20   scalar_globals [l_M_s: u8];\n\
-                    \x20   init_steps runtime [init l_M_f -> l_M_i, constant l_M_c \"M.c\" u8, constant l_M_o \"M.o\"] meta [];\n\
-                    \x20   global l_M_p = crate::m::p;\n\
-                    \x20   port \"M.q\" = crate::m::q {\n\
-                    \x20       fn l_M_q(x0: lean_obj::Obj) -> lean_obj::Obj;\n\
-                    \x20   }\n\
-                    }\n";
-        let g = glue_globals(text);
-        let want: BTreeSet<String> = [
-            "l_M_a", "l_M_g", "l_M_h", "l_M_s", "l_M_c", "l_M_o", "l_M_p",
-        ]
-        .into_iter()
-        .map(String::from)
-        .collect();
-        assert_eq!(g, want);
-    }
 }
 
 /// `--classify --list`: every counted reference, one per line: its class, the crate making it, the

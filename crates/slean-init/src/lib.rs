@@ -69,14 +69,13 @@ pub mod sat;
 pub mod system;
 pub mod tactics;
 
-#[path = "gen/exports.rs"]
-pub mod exports;
 #[path = "gen/lean_globals.rs"]
 pub mod lean_globals;
+pub mod module_init;
 
 /// The C entries of the ports: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {
-    exports::entry_points()
+    module_init::entry_points()
 }
 
 // spec 016 FR67: the lines of this crate's port list that name no function of its own.
