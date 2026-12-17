@@ -1375,13 +1375,15 @@ thread_local! {
 /// as many as checks have run at once, not one per thread that ever checked (up to 8 elaboration
 /// and 8 speculation threads, each with its own copy of what the file's checks load). The Lean
 /// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
-static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+/// Boxed: a store is taken and given back at every check (each Step 3 question too), and moving
+/// a box moves a pointer, not the store.
+static KNOWNS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
 
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
     let free = KNOWNS.lock().unwrap_or_else(|e| e.into_inner()).pop();
-    let mut known = free.unwrap_or_else(|| Known::new(false));
+    let mut known = free.unwrap_or_else(|| Box::new(Known::new(false)));
     let r = f(&mut known);
     if known.too_big() {
         if let Some(t) = log_all() {
