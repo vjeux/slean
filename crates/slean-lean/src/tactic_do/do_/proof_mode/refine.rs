@@ -219,7 +219,7 @@ fn get_app_fn_prime(e: &Expr) -> Expr {
     }
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 /// `Lean.Parser.Tactic.«mrefinePat⟨_⟩»`, `«mrefinePat⌜_⌝»` and the other kinds `elabMExists`'s
 /// quotations build.
 fn kind(last: &str) -> lean_types::init::prelude::Name {

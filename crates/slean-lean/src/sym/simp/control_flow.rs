@@ -3,7 +3,7 @@
 //! (conditions and discriminants simplified, branches taken when decided).
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;

@@ -1,5 +1,5 @@
 //! The port entries of `Lean.PrettyPrinter.Formatter` (ports.txt), with the signatures
-//! `cargo xtask abi-gen --exports` derives from compiled Lean (`FormatterM` handle; borrowed
+//! abi-verify checks against compiled Lean's IR (`FormatterM` handle; borrowed
 //! parameters by reference; the erased proof of `withForbiddens.formatter` not passed).
 
 #![forbid(unsafe_code)]

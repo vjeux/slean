@@ -5,7 +5,7 @@
 //! The model parser (`ModelParser`) is Rust Parsec over the witness bytes, and
 //! `runInterruptible` polls the solver's process (its output read by two tasks). Safe code over
 //! lean-types handles; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! (by its `#[lean_export]` attributes).
 
 use lean_obj::{LArray, LString, Nat};
 

@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): the definitional simplifier's main loop (`dsimpImpl`, the
 //! `lean_sym_dsimp` export behind `dsimp`) and its structural step (`dsimpStep`).
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::sym::alpha_share_builder::update_mdata_s;

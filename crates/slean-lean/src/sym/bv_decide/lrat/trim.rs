@@ -4,7 +4,7 @@
 //!
 //! The file's monad `M` is private to it and never escapes `trim`: its context and state are
 //! plain Rust here (PORT-DESIGN: data that never escapes). Safe code over lean-types handles;
-//! its C entry is generated (`ports.txt`, `gen/exports.rs`).
+//! its C entry is generated (by its `#[lean_export]` attributes).
 
 use lean_obj::{Int, LArray, LString, Nat};
 use lean_types::init::prelude::{Except, ExceptApi};

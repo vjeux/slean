@@ -4,7 +4,7 @@
 //!
 //! The values, their operations and their `ToExpr` forms are `DSimp/EvalGround.lean`'s port
 //! (`d_simp::eval_ground`); `EvalM`'s `EvalStepConfig` is a plain argument. Safe code over
-//! lean-types handles; its C entry (`evalGround`) is generated (`ports.txt`, `gen/exports.rs`).
+//! lean-types handles; its C entry (`evalGround`) is generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::d_simp::eval_ground::{

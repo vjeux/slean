@@ -5,7 +5,7 @@
 //!
 //! Safe code over
 //! lean-types handles; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! (by its `#[lean_export]` attributes).
 
 use crate::core::rt::message::{MessageData, indent_expr, of_str, of_text};
 use crate::core::rt::trace::{MetaStack, default_trace_result, with_trace_node};

@@ -4,7 +4,7 @@
 //!
 //! Safe code over
 //! lean-types handles; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! (by its `#[lean_export]` attributes).
 
 use crate::sym::simp::theorems::{get_simp_theorem_names_parts, mk_theorem_from_decl};
 use lean_obj::{Obj, Value};

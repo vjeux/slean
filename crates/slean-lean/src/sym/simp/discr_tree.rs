@@ -4,7 +4,7 @@
 //! metavariables.
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::eta::eta_reduce;
 use crate::sym::offset::{is_offset2, is_quasi_offset};

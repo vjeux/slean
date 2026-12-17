@@ -3,8 +3,8 @@
 //! (`Grind.Ring.OfSemiring.toQ`, `Grind.IntModule.OfNatModule.toQ`, `NatCast.natCast`,
 //! `IntCast.intCast`).
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::name;
 use lean_types::init::prelude::Name;

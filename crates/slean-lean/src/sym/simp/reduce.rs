@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): `Sym.Reduce`'s steps as simprocs, each proved by `Eq.refl` of
 //! its result.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::sym::infer_type::mk_eq_refl;
 use crate::sym::reduce::{

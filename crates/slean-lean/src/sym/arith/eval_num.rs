@@ -4,7 +4,7 @@
 //! structural instance tests (`Sym.Canon` has already run).
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::arith::types::get_exp_threshold;

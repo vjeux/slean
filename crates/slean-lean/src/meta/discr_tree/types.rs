@@ -40,7 +40,7 @@ fn lean_hash<K: HashEq>(x: &Lean<K>) -> u64 {
 }
 
 /// The ported declarations with the signatures of their compiled code, for the generated exports
-/// (`ports.txt`, `gen/exports.rs`).
+/// (by its `#[lean_export]` attributes).
 pub mod exports {
 
     lean_obj::import! {

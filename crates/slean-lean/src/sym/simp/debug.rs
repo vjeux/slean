@@ -3,7 +3,7 @@
 //! simproc or method set from declaration names.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::simp::theorems::{mk_theorem_from_decl, theorems_insert};
 use lean_obj::{LArray, Obj, Value};

@@ -476,7 +476,7 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 }
 
 /// The ported declarations with the signatures of their compiled code (type parameters erased
-/// to `Obj`), for the generated exports (`ports.txt`, `gen/exports.rs`).
+/// to `Obj`), for the generated exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
     /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).

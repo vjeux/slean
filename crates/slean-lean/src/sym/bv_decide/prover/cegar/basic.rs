@@ -3,7 +3,7 @@
 //! counterexample maps, and certificates.
 //!
 //! The theory state's `{}` defaults are built here too. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_containers::HashMapExt;
 use lean_obj::{LArray, LString, Nat};

@@ -3,9 +3,8 @@
 //! `Lean.Compiler.IR` (the IR, its checker and lowering), the impure-phase LCNF passes and C
 //! emission (`Lean.Compiler.LCNF.{ToImpure, ExplicitBoxing, ExplicitRC, ResetReuse, ...,
 //! EmitC}`), and the compiler's attributes and name mangling (`Lean.Compiler.*`). One Rust file
-//! per Lean file, under the Lean file's path. Ported declarations are listed in `ports.txt`;
-//! `cargo xtask abi-gen --exports` generates their C entries in `gen/exports.rs` as
-//! `lean_obj::export!` invocations.
+//! per Lean file, under the Lean file's path. Each ported declaration's C entry is its function's
+//! `#[lean_export]` attribute (spec 016 FR67).
 
 #![forbid(unsafe_code)]
 

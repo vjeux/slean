@@ -673,7 +673,7 @@ pub fn lattice_ops() -> lean_types::lean_std::data::hash_map::basic::HashMap<Nam
     LATTICE_OPS_V.get().clone()
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

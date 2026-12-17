@@ -3,7 +3,7 @@
 //! `shareCommonAlphaInc`), with `AlphaKey`'s hash and equality on the children's pointers.
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::expr_ptr::{hash_ptr_expr, is_same_expr};
 use lean_containers::{HashMapExt, Key, PersistentHashSetExt};

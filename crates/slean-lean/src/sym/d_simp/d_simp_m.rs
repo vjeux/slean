@@ -4,8 +4,8 @@
 //! need (`withIncRecDepth`, a new local context).
 //!
 //! `DSimpM.run`, `DSimpM.run'` and `Sym.dsimp` run a Rust `DSimpM` computation from `SymM`.
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;

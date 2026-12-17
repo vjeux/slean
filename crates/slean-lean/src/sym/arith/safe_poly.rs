@@ -5,7 +5,7 @@
 //!
 //! `PolyM` (`ReaderT PolyConfig (OptionT SymM)`) is a `PolyConfig` argument and an `Option`
 //! result here. Safe code over lean-types handles;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::arith::eval_num::check_exp;
 use crate::sym::arith::poly::{poly_degree, poly_num_terms};

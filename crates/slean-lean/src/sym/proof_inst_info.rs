@@ -4,8 +4,8 @@
 //! preprocessing of types for pattern matching (`preprocessType`).
 //!
 //! Safe code over lean-types handles and lean-containers, calling slean-meta's
-//! telescopes; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! telescopes; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;

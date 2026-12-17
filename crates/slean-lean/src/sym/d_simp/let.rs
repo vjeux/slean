@@ -2,7 +2,7 @@
 //! its affiliates, Apache 2.0): `dsimp` on a `let`/`have` telescope, types and values included.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::d_simp::d_simp_m::{Res, dsimp, meta, sym, with_let_decl_s};
 use crate::sym::instantiate_s::instantiate_rev_beta_s;

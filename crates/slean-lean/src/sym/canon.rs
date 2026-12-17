@@ -6,7 +6,7 @@
 //! `CanonM`'s context is one `Bool` (`insideType`), passed here as a plain argument: every
 //! `CanonM` function is ported and none escapes (PORT-DESIGN: data that never escapes). Safe
 //! code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::arith::eval_num::{eval_nat_q, is_offset_q};

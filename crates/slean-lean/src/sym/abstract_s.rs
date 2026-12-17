@@ -5,7 +5,7 @@
 //! (`Sym.State.maxFVar`) precedes the abstracted ones.
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::alpha_share_builder::{
     ShareCommon, lift_builder, mk_bvar_s, mk_forall_s, mk_lambda_s,

@@ -2,8 +2,8 @@
 //! its affiliates, Apache 2.0): lowering and lifting loose bound variables of maximally shared
 //! terms, keeping them maximally shared.
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`,
-//! `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its
+//! `#[lean_export]` attributes).
 
 use crate::sym::alpha_share_builder::{Builder, ShareCommon, lift_builder, mk_bvar_s};
 use crate::sym::replace_s::replace_s_prime;

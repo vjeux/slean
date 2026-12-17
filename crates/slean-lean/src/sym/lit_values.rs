@@ -217,7 +217,7 @@ fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
     LOption::from_option(v.map(Boxed::new)).into_obj()
 }
 
-// ----- C entries' signatures (gen/exports.rs, from ports.txt): owned arguments by value, and the
+// ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value, and the
 // results whose Lean type the generator leaves as `Obj`.
 
 #[lean_obj::lean_export("Lean.Meta.Sym.getNatValue?")]

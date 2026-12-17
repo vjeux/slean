@@ -488,7 +488,7 @@ pub fn simp_goal_telescope(
     crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &result, goal)
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

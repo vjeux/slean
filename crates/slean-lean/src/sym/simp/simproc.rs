@@ -3,7 +3,7 @@
 //! `tryCatch`, over simprocs given as `SimpM` closures.
 //!
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::simp::result::mk_eq_trans_result;
 use crate::sym::simp::simp_m::{

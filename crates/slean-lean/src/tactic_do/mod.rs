@@ -3,9 +3,9 @@
 //! `Std.Do` support, ported to Rust over lean-types and lean-obj (SAFETY.md tier
 //! 3; owner: tactic-do). One Rust file per Lean file, one function per definition, same names and
 //! order. Module paths mirror Lean's below `Lean.Elab.Tactic`: the port of
-//! `Lean.Elab.Tactic.Do.ProofMode.MGoal` is [`do_::proof_mode::m_goal`]. Ported declarations are
-//! listed in `ports.txt` (`# pending` until their batch's landing gate); `cargo xtask abi-gen
-//! --exports` generates their C entries in `gen/exports.rs` as `lean_obj::export!` invocations.
+//! `Lean.Elab.Tactic.Do.ProofMode.MGoal` is [`do_::proof_mode::m_goal`]. Each ported
+//! declaration's C entry is its function's `#[lean_export]` attribute (spec 016 FR67; `pending`
+//! until its batch's landing gate).
 
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]

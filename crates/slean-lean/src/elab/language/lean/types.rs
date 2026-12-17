@@ -6,7 +6,7 @@
 //! `SnapshotTreeTransform`) is its compiled `_lam_0`'s (or `go`'s) Rust port; the instances are
 //! the closures compiled Lean builds, from `import!` paps of those exported functions, with the
 //! instances of the fields' types as the fixed arguments. Safe code over lean-types handles; its
-//! C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::elab::language::basic::{
     finished, inst_to_snapshot_tree_dynamic_snapshot, inst_to_snapshot_tree_snapshot_leaf,

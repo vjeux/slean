@@ -5,7 +5,7 @@
 //! `runFrontend`, the `lean` executable's driver.
 //!
 //! Safe code over lean-types handles; its C
-//! entries are generated (`ports.txt`, `gen/exports.rs`).
+//! entries are generated (by its `#[lean_export]` attributes).
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};

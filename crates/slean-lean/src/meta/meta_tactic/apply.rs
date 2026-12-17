@@ -624,7 +624,7 @@ pub fn default_config() -> ApplyConfig {
     ApplyConfig::mk(ApplyNewGoals::NonDependentFirst, true, false, true)
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs): Lean's types in, Lean's
+/// The generated entries' signatures (their `#[lean_export]` attributes): Lean's types in, Lean's
 /// The configuration `approxDefEq` runs under: the current one with `foApprox`, `ctxApprox` and
 /// `quasiPatternApprox` on.
 fn approx_config(m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {

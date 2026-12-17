@@ -378,7 +378,7 @@ pub fn elab_mspec_no_bind(
     })
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
 

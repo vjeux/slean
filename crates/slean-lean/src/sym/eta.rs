@@ -3,7 +3,7 @@
 //! every subterm, with its address-keyed cache).
 //!
 //! Safe code over lean-types handles and lean-containers;
-//! its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};

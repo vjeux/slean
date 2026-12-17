@@ -5,7 +5,7 @@
 //!
 //! `builtinInsts` is built here (a global, read through its `lean_globals` reader). Safe code over lean-types
 //! handles and lean-containers, calling slean-meta's
-//! `SynthInstance`; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! `SynthInstance`; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;

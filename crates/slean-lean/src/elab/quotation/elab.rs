@@ -5,7 +5,7 @@
 //! The quotations of the Lean implementation itself (`` `(alt_idx $rhs) `` and the like) are
 //! built as Lean's compiled code builds them: the reference's source information, the
 //! quotation context as module and the current macro scope ([`crate::elab::quot::Quot`]). Safe code
-//! over lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 #![forbid(unsafe_code)]
 

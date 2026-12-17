@@ -1,5 +1,5 @@
 //! Port entries of `Lean.DocString.Parser` (`# pending` in ports.txt until their batch's landing gate),
-//! with the signatures `cargo xtask abi-gen --exports` derives from compiled Lean. Part 1.
+//! with the signatures abi-verify checks against compiled Lean's IR. Part 1.
 
 #![forbid(unsafe_code)]
 

@@ -3,7 +3,7 @@
 //! `Mon`, `Poly` and `Expr`. The instances themselves stay Lean's globals.
 //!
 //! Safe code over lean-types handles; its C entries are
-//! generated (`ports.txt`, `gen/exports.rs`).
+//! generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use lean_obj::{Int, Nat};

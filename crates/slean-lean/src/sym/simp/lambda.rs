@@ -4,7 +4,7 @@
 //!
 //! `simpLambda'` takes a Rust closure; its compiled entry wraps the compiled one it is given.
 //! Safe code over lean-types handles; its C entries
-//! are generated (`ports.txt`, `gen/exports.rs`).
+//! are generated (by its `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
 use crate::name;

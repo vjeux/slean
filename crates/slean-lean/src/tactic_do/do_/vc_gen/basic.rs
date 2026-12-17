@@ -659,7 +659,7 @@ pub fn elab_config(
     .map(lean_obj::Value::from_obj)
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs).
+/// The generated entries' signatures (their `#[lean_export]` attributes).
 /// `liftSimpM x`: `x` run at `Simp.mkDefaultMethodsCore ctx.simprocs` and the context's simp
 /// context, from the state's simp state, which it then replaces (an exception propagates before
 /// the state is set, as `StateRefT.run` and `set` order it).

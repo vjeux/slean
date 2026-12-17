@@ -2,7 +2,7 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): renaming and collecting the variables of the
 //! cutsat solver's linear polynomials and expressions (`Int.Internal.Linear.Poly`, `.Expr`).
 //!
-//! Safe code over lean-types handles; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::grind::var_rename::{FoundVars, collect_var, rename};
 use lean_types::init::data::int::linear::{Expr, ExprView, Poly, PolyView};

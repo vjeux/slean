@@ -386,7 +386,7 @@ pub fn get_name_of_ident_prime(id: &Syntax) -> Name {
     }
 }
 
-/// The generated entries' signatures (ports.txt, src/gen/exports.rs). A `TacticM α` argument is
+/// The generated entries' signatures (their `#[lean_export]` attributes). A `TacticM α` argument is
 /// the Lean closure, run on the handle; each entry builds the ports' closed terms first.
 /// `Tactic.saveState`.
 pub fn save_state(

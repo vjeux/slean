@@ -3,7 +3,7 @@
 //! satisfiability-check results. The derived `BEq`, `Inhabited` and `Repr` instances and the
 //! constructor eliminators stay Lean's.
 //!
-//! Safe code over lean-types; its C entries are generated (`ports.txt`, `gen/exports.rs`).
+//! Safe code over lean-types; its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
 

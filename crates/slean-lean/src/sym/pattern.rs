@@ -7,7 +7,7 @@
 //! port: their contexts and states are plain Rust here (PORT-DESIGN: data that never
 //! escapes), patterns built from declarations and proofs (`mkPatternFrom*`). Safe code over
 //! lean-types handles; its C entries are generated
-//! (`ports.txt`, `gen/exports.rs`).
+//! (by its `#[lean_export]` attributes).
 
 // v4.37 routes the unifier's entry points to their compiled originals (spec 036 FR4), which leaves
 // the Rust unifier unused in v4.37 builds.
