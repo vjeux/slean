@@ -1609,7 +1609,12 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
                 return decline("preprocessOutParam: insufficient number of arguments");
             };
             if out.contains(&(i as u32)) {
-                args[i] = mk_fresh_expr_mvar(chk, d, scope.clone());
+                // Lean makes the metavariable inside the telescope, and `mkForallFVars xs` then
+                // replaces it with `?n xs` (`elimMVarDeps`), `?n : ∀ xs, d` made outside it: an
+                // out-param a goal's binders bind can be assigned a term mentioning them.
+                let nty = mk_forall_fvars(chk, &xs, d)?;
+                let n = mk_fresh_expr_mvar(chk, nty, scope.clone());
+                args[i] = chk.st.mk_apps(n, &xs);
             }
             t = chk.instantiate_rev(b, &[args[i]]);
         }

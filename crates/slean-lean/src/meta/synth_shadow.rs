@@ -962,10 +962,19 @@ pub(crate) fn native_main(
                         } else {
                             let diff = want_expr.map_or(String::new(), |w| {
                                 let (x, y) = first_diff(chk, w, got.expr);
+                                // Binders that differ only in their binder information print alike.
+                                let bi = |e: ExprId| match chk.st.expr_view(e) {
+                                    TExprView::Lam(_, _, _, b) | TExprView::Pi(_, _, _, b) => {
+                                        format!(" [{b:?}]")
+                                    }
+                                    _ => String::new(),
+                                };
                                 format!(
-                                    " | FIRST DIFF lean {} vs native {}",
+                                    " | FIRST DIFF lean {}{} vs native {}{}",
                                     clip(chk.pp(x)),
-                                    clip(chk.pp(y))
+                                    bi(x),
+                                    clip(chk.pp(y)),
+                                    bi(y)
                                 )
                             });
                             Out::Differ(format!(
