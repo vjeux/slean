@@ -113,6 +113,34 @@ pub struct Config {
 }
 
 impl Config {
+    /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
+    /// is at Lean's default (`src/Lean/Meta/Basic.lean`, `structure Config`); the context's
+    /// fields stay.
+    pub fn with_meta_defaults(self) -> Config {
+        Config {
+            transparency: Transparency::Default,
+            beta: true,
+            iota: true,
+            zeta: true,
+            zeta_have: true,
+            zeta_delta: true,
+            zeta_unused: true,
+            proj: ProjMode::YesWithDelta,
+            eta_struct: 0,
+            proof_irrelevance: true,
+            assign_synthetic_opaque: false,
+            fo_approx: false,
+            ctx_approx: false,
+            const_approx: false,
+            quasi_pattern_approx: false,
+            is_def_eq_stuck_ex: false,
+            unification_hints: true,
+            offset_cnstrs: true,
+            univ_approx: true,
+            ..self
+        }
+    }
+
     /// The fields the checker's reduction depends on (and so its caches), packed: transparency,
     /// beta, iota, the zetas, proj, etaStruct, proofIrrelevance and inTypeClassResolution.
     pub fn reduction_key(&self) -> u32 {
