@@ -22,13 +22,15 @@ use crate::names::Names;
 
 /// What a checker's session loaded that a later session on the same overlay and environment may
 /// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
-/// loader decoded into the overlay. Its caches are not kept: a fact about a term with a free
-/// variable may have read a metavariable's value through a `let` variable's.
+/// loader decoded into the overlay, and the constants' values at universe levels (closed terms,
+/// whatever the rules). Its caches of reduction facts are not kept: a fact about a term with a
+/// free variable may have read a metavariable's value through a `let` variable's.
 #[derive(Default)]
 pub struct Session {
     loaded: FxHashMap<NameId, ExprId>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     related_done: FxHashSet<NameId>,
+    unfold: FxHashMap<u32, ExprId>,
 }
 
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
@@ -37,7 +39,6 @@ pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
     whnf_core: FxHashMap<u32, ExprId>,
     whnf: FxHashMap<u32, ExprId>,
-    unfold: FxHashMap<u32, ExprId>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
     unit_like: FxHashMap<ExprId, bool>,
@@ -682,6 +683,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             loaded: std::mem::take(&mut self.loaded),
             loaded_consts: std::mem::take(&mut self.loaded_consts),
             related_done: std::mem::take(&mut self.related_done),
+            unfold: std::mem::take(&mut self.unfold_cache),
         }
     }
 
@@ -690,16 +692,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.loaded = s.loaded;
         self.loaded_consts = s.loaded_consts;
         self.related_done = s.related_done;
+        self.unfold_cache = s.unfold;
     }
 
     /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules
     /// change (Meta's transparency, its configuration) keeps a set per rule set instead of
-    /// clearing them.
+    /// clearing them. The constants' values at universe levels do not depend on the rules: they
+    /// stay.
     pub fn swap_caches(&mut self, c: &mut Caches) {
         std::mem::swap(&mut self.infer_cache, &mut c.infer);
         std::mem::swap(&mut self.whnf_core_cache, &mut c.whnf_core);
         std::mem::swap(&mut self.whnf_cache, &mut c.whnf);
-        std::mem::swap(&mut self.unfold_cache, &mut c.unfold);
         std::mem::swap(&mut self.success, &mut c.success);
         std::mem::swap(&mut self.failure, &mut c.failure);
         std::mem::swap(&mut self.unit_like, &mut c.unit_like);
