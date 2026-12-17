@@ -255,7 +255,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // allocation, its trampolines' body (one macro) and its entry's conjuring of the closure.
     // +1 (Dec 16, frontend, spec 003 FR8): `Obj::make_mut` makes a multi-threaded object it holds
     // the only reference to single-threaded (its count set to 1) before updating it in place.
-    ("lean-obj", 154),
+    // +1 (runtime, Dec 17, spec 011 FR34): dynsym::slot_word, the word an exported 8-byte slot
+    // holds, for the initializers' state on macOS and Windows (Linux reads it from the ELF table).
+    ("lean-obj", 155),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
@@ -328,7 +330,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // key's files checked and its references into the import's regions; an extended import without
     // the walk: the manifest written from the walk's regions (their roots and buffer offsets), and
     // the regions mapped as it says, rebuilt as the walk made them, with the base image loaded.
-    ("slean-image", 21),
+    // +1 (runtime, Dec 17, spec 011 FR34): init_state::own_slots reads the words of the exported
+    // data symbols' slots on macOS and Windows (lean-obj's slot_word).
+    ("slean-image", 22),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
     // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
     // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt

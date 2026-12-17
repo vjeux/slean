@@ -807,8 +807,8 @@ fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, S
         #[cfg(windows)]
         {
             let t: std::collections::HashMap<u64, String> = lean_obj::dynsym::own_symbols()
-                .into_iter()
-                .map(|(a, n)| (a as u64, n))
+                .iter()
+                .map(|(a, n, _)| (*a as u64, n.clone()))
                 .collect();
             if t.is_empty() {
                 return Err("no in-process symbol table (slean_win_symtab_all)".to_string());
@@ -849,13 +849,16 @@ fn exported_code(f: usize) -> bool {
 /// library loaded after the first read, or whose file cannot be read (dyld's shared cache), goes to
 /// `dladdr`.
 #[cfg(target_os = "macos")]
-struct MachoTable {
+pub(crate) struct MachoTable {
     functions: std::collections::HashMap<u64, String>,
     ranges: Vec<(u64, u64)>,
+    /// spec 011 FR34: the exported data symbols named `l_…` of the images read, by run-time
+    /// address ([`verify::MachoExports::data`]).
+    pub(crate) data: Vec<(u64, String)>,
 }
 
 #[cfg(target_os = "macos")]
-fn macho_table() -> &'static MachoTable {
+pub(crate) fn macho_table() -> &'static MachoTable {
     static T: std::sync::OnceLock<MachoTable> = std::sync::OnceLock::new();
     T.get_or_init(|| {
         let cputype = if cfg!(target_arch = "aarch64") {
@@ -866,6 +869,7 @@ fn macho_table() -> &'static MachoTable {
         let mut t = MachoTable {
             functions: Default::default(),
             ranges: Vec::new(),
+            data: Vec::new(),
         };
         for lib in loaded_libs() {
             let Ok(e) = verify::macho_exported_functions(Path::new(&lib.id), cputype) else {
@@ -875,6 +879,8 @@ fn macho_table() -> &'static MachoTable {
             t.ranges.push((base, base + e.text_size));
             t.functions
                 .extend(e.functions.into_iter().map(|(off, n)| (base + off, n)));
+            t.data
+                .extend(e.data.into_iter().map(|(off, n)| (base + off, n)));
         }
         t
     })
