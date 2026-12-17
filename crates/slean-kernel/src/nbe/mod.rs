@@ -661,6 +661,9 @@ pub(crate) struct Vk<
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
+    /// Under Lean's `diagnostics`, the definitions unfolded, by constant (spec 014 FR15):
+    /// `Some` while counting ([`Worker::count_unfolds`]).
+    diag_unfolds: Option<FxHashMap<NameId, u64>>,
     /// Unfoldings by constant (`SLEAN_DEBUG=unfold`), printed after each declaration.
     debug_unfold_counts: FxHashMap<NameId, u64>,
     /// Derived rules fired, by constant (`SLEAN_DEBUG=unfold`).
@@ -1023,6 +1026,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             scoped: 0,
             eager: false,
             debug_unfolds: 0,
+            diag_unfolds: None,
             debug_unfold_counts: FxHashMap::default(),
             debug_fires: 0,
             debug_fire_counts: FxHashMap::default(),

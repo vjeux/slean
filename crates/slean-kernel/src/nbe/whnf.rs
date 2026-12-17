@@ -304,12 +304,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(None);
         }
         if !m.is_none() {
+            if self.diag_unfolds.is_some() {
+                self.count_unfold(v);
+            }
             return Ok(Some(m));
         }
         let r = self.unfold_miss(v)?;
         stat!(self.unfolds);
         self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
         Ok(r)
+    }
+
+    /// Under `diagnostics`, one more unfolding of `v`'s head constant.
+    #[cold]
+    fn count_unfold(&mut self, v: V) {
+        if let Some((c, _, _)) = self.const_head(v)
+            && let Some(counts) = &mut self.diag_unfolds
+        {
+            *counts.entry(c).or_insert(0) += 1;
+        }
     }
 
     fn unfold_miss(&mut self, v: V) -> R<Option<V>> {
@@ -320,6 +333,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some((d, _)) = self.delta_info(v) else {
             return Ok(None);
         };
+        if self.diag_unfolds.is_some() {
+            self.count_unfold(v);
+        }
         if self.debug {
             self.debug_unfolds += 1;
             *self.debug_unfold_counts.entry(c).or_insert(0) += 1;

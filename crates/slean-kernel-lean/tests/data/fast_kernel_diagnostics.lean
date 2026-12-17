@@ -1,6 +1,6 @@
--- spec 014 FR15: under `diagnostics`, a declaration is checked by slean-kernel's reference port,
--- which counts its unfoldings as Lean's kernel counts them (Lean's tests/elab/ack.lean and
--- structuralNamedF.lean), and a rejection is reported as Lean's.
+-- spec 014 FR15: under `diagnostics`, the evaluation-based kernel checks a declaration and counts
+-- the definitions it unfolds (Lean's tests/elab/ack.lean and structuralNamedF.lean), and a
+-- rejection is reported by the check that decides.
 import Lean
 
 def ack : Nat → Nat → Nat

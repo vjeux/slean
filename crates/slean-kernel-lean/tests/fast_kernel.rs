@@ -857,12 +857,13 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     }
 }
 
-/// spec 014 FR15: under `diagnostics`, a declaration is checked by slean-kernel's reference port,
-/// which counts its unfoldings as Lean's kernel counts them (the counts of Lean's tests/elab/ack
-/// and structuralNamedF), and a rejection is reported as Lean's: the reference's output, and none
-/// of these declarations left to it.
+/// spec 014 FR15: under `diagnostics`, the evaluation-based kernel checks a declaration and counts
+/// the definitions it unfolds, which `[kernel]` counters report (its own counts, spec 001 DEC-6:
+/// Lean's tests/elab/ack and structuralNamedF), and a rejection is reported by the check that
+/// decides (FR31); the elaborator's counters are the reference's, and no declaration is left
+/// undecided.
 #[test]
-fn diagnostics_count_unfoldings_as_lean_does() {
+fn diagnostics_count_the_kernel_s_unfoldings() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
         return;
@@ -877,20 +878,17 @@ fn diagnostics_count_unfoldings_as_lean_does() {
         DIAGNOSTICS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    // The kernel's counters and messages, as Lean prints them (its elaborator's `[reduction]`
-    // counters are slean-meta's).
-    let kernel = |s: &str| -> Vec<String> {
+    let simp = |s: &str| -> Vec<String> {
         s.lines()
-            .filter(|l| !l.contains("[reduction]"))
+            .filter(|l| l.contains("[simp]"))
             .map(str::to_string)
             .collect()
     };
-    assert_eq!(kernel(&nbe), kernel(&expected(DIAGNOSTICS)), "{nbe}");
+    assert_eq!(simp(&nbe), simp(&expected(DIAGNOSTICS)), "{nbe}");
     for line in [
-        "[kernel] OfNat.ofNat ↦ 86",
-        "[kernel] Nat.rec ↦ 80",
-        "[kernel] fib._f ↦ 39",
-        "'fib_bad' has type",
+        "[kernel] OfNat.ofNat ↦ ",
+        "[kernel] fib._f ↦ ",
+        "(kernel) declaration type mismatch, 'fib_bad'",
     ] {
         assert!(nbe.contains(line), "{nbe}");
     }
