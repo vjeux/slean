@@ -312,7 +312,7 @@ pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
                     pap fn #closure() -> ::lean_obj::closure::Closure = #sym / #n;
                 }
                 #[doc = #doc]
-                #[::lean_obj::lean_export(#lean)]
+                #[::lean_obj::lean_export(#lean $(, module = $module)?)]
                 pub fn #irust() -> ::lean_obj::Obj {
                     ::lean_obj::Value::into_obj(#closure())
                 }
@@ -387,9 +387,15 @@ pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
             .map_err(|_| syn::Error::new_spanned(ident, "the export's arguments"))?;
         let unders = (0..*extra).map(|_| quote!(_));
         let doc = &e.doc;
+        // A constant's module (its initializer stores it), from the table's `in "M"`.
+        let module = if params.is_empty() {
+            quote!($(, module = $module)?)
+        } else {
+            TokenStream::new()
+        };
         fns.extend(quote! {
             #[doc = #doc]
-            #[::lean_obj::lean_export(#attr)]
+            #[::lean_obj::lean_export(#attr #module)]
             pub fn #rust(#(#params),*) #ret {
                 $crate $(:: $m)+ :: #rust ::<$rt, #(#unders),*>(#(#args),*)
             }
@@ -403,7 +409,7 @@ pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
         #[doc(hidden)]
         #[macro_export]
         macro_rules! #name {
-            ($rt:path, $($m:ident)::+) => { #fns };
+            ($rt:path, $($m:ident)::+ $(, $module:literal)?) => { #fns };
         }
     }))
 }
@@ -1901,7 +1907,7 @@ mod tests {
             .replace(' ', "");
         assert!(
             m.contains(
-                "macro_rules!__lean_derived_l_Lean_MessageSeverity{($rt:path,$($m:ident)::+)=>"
+                "macro_rules!__lean_derived_l_Lean_MessageSeverity{($rt:path,$($m:ident)::+$(,$module:literal)?)=>"
             ),
             "{m}"
         );
@@ -1919,7 +1925,7 @@ mod tests {
             "{m}"
         );
         assert!(
-            m.contains("#[::lean_obj::lean_export(\"Lean.instBEqMessageSeverity\")]pubfnlean_inst_beq_message_severity()->::lean_obj::Obj{::lean_obj::Value::into_obj(lean_inst_beq_message_severity_closure())}"),
+            m.contains("#[::lean_obj::lean_export(\"Lean.instBEqMessageSeverity\"$(,module=$module)?)]pubfnlean_inst_beq_message_severity()->::lean_obj::Obj{::lean_obj::Value::into_obj(lean_inst_beq_message_severity_closure())}"),
             "{m}"
         );
         // A raw parameter (Lake's), and an extra one of a given type.

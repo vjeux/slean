@@ -49,7 +49,7 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
 pub(crate) struct PortsTable {
     /// `derived ::lean_types::<m>::{"Lean.T", ..}`: the items whose derived functions this crate
     /// instantiates (spec 016 FR69): the crate (`lean_types`), the module path, the Lean names.
-    pub(crate) derived: Vec<(Ident, Vec<Ident>, Vec<String>)>,
+    pub(crate) derived: Vec<(Ident, Vec<Ident>, Vec<String>, Option<LitStr>)>,
 }
 
 impl PortsTable {
@@ -60,10 +60,12 @@ impl PortsTable {
         let krate = std::env::var("CARGO_PKG_NAME").unwrap_or_default();
         let rt: syn::Path = syn::parse_str(lean_export_abi::derived::runtime_of(&krate))?;
         let mut out = Tokens::new();
-        for (root, module, items) in &self.derived {
+        for (root, module, items, lean_module) in &self.derived {
+            // `in "M"`: the Lean module of their declarations, which their constants name.
+            let m = lean_module.as_ref().map(|l| quote!(, #l));
             for lean in items {
                 let name = format_ident!("{}", lean_export_abi::derived::instantiation_name(lean));
-                out.extend(quote!(::#root::#name!(#rt, #(#module)::*);));
+                out.extend(quote!(::#root::#name!(#rt, #(#module)::* #m);));
             }
         }
         Ok(out)
@@ -100,8 +102,15 @@ impl Parse for PortsTable {
                         }
                         module.push(input.call(syn::ext::IdentExt::parse_any)?);
                     }
+                    // `in "M"`: the Lean module of the items' declarations.
+                    let lean_module = if input.peek(Token![in]) {
+                        input.parse::<Token![in]>()?;
+                        Some(input.parse::<LitStr>()?)
+                    } else {
+                        None
+                    };
                     if let Some(items) = items {
-                        table.derived.push((root, module, items));
+                        table.derived.push((root, module, items, lean_module));
                     }
                 }
                 // An `@[extern]` declaration whose C entry is a runtime symbol (`fabs`): abi-gen's
@@ -157,14 +166,14 @@ mod tests {
     fn a_derived_item_list_instantiates_each_item() {
         let t: PortsTable = syn::parse_quote! {
             module "Lean.Message";
-            derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageSeverity"};
+            derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageSeverity"} in "Lean.Message";
             derived ::lean_types::lean::r#match;
         };
         let out = t.expand().unwrap().to_string().replace(' ', "");
         assert_eq!(
             out,
-            "::lean_types::__lean_derived_l_Lean_BaseMessage!(::slean_lean::data::derive_rt::Rt,lean::message);\
-             ::lean_types::__lean_derived_l_Lean_MessageSeverity!(::slean_lean::data::derive_rt::Rt,lean::message);"
+            "::lean_types::__lean_derived_l_Lean_BaseMessage!(::slean_lean::data::derive_rt::Rt,lean::message,\"Lean.Message\");\
+             ::lean_types::__lean_derived_l_Lean_MessageSeverity!(::slean_lean::data::derive_rt::Rt,lean::message,\"Lean.Message\");"
         );
     }
 }

@@ -4514,9 +4514,10 @@ fn derived_exports(
     // The IR translation pass treats them as another generator's (it must not re-add them): the
     // functions and the instance objects, which the items' macros build too.
     other_gen.extend(covered.keys().cloned());
+    // Per crate, per (lean-types module path, Lean module of the declarations): the items.
     let mut derived_lines: std::collections::BTreeMap<
         &str,
-        std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+        std::collections::BTreeMap<(String, String), std::collections::BTreeSet<String>>,
     > = Default::default();
     // Each covered declaration's item is listed in the section of the crate that swaps its
     // declaration's module, whichever pass would have written it.
@@ -4537,9 +4538,38 @@ fn derived_exports(
         derived_lines
             .entry(c)
             .or_default()
-            .entry(format!("derived ::lean_types::{rel}"))
+            .entry((format!("derived ::lean_types::{rel}"), module.clone()))
             .or_default()
             .insert(ty.clone());
+    }
+    // An item instantiates all its declarations at once: they must share one module (its
+    // constants name it, spec 016 FR67).
+    {
+        let mut modules: std::collections::BTreeMap<&str, std::collections::BTreeSet<&str>> =
+            Default::default();
+        for lines in derived_lines.values() {
+            for ((_, m), items) in lines {
+                for t in items {
+                    modules.entry(t.as_str()).or_default().insert(m.as_str());
+                }
+            }
+        }
+        let split: Vec<String> = modules
+            .iter()
+            .filter(|(_, ms)| ms.len() > 1)
+            .map(|(t, ms)| {
+                format!(
+                    "{t} ({})",
+                    ms.iter().copied().collect::<Vec<_>>().join(", ")
+                )
+            })
+            .collect();
+        if !split.is_empty() {
+            return Err(format!(
+                "abi-gen --safe: these items' derived declarations are in several modules (spec 016 FR67): {}",
+                split.join("; ")
+            ));
+        }
     }
     for (i, decl, owner) in &plan {
         let (name, path, class, borrow) = &rows[*i];
@@ -6406,9 +6436,9 @@ fn derived_exports(
         let mut section = format!("{head}{BEGIN}\n");
         // A migrated module's line is always on: the derive always exports (a pending line would
         // define its symbols twice; the port-list reader rejects one, spec 016 FR69).
-        for (line, items) in derived_lines.get(c).into_iter().flatten() {
+        for ((line, module), items) in derived_lines.get(c).into_iter().flatten() {
             let items: Vec<String> = items.iter().map(|t| format!("{t:?}")).collect();
-            section.push_str(&format!("{line}::{{{}}}\n", items.join(", ")));
+            section.push_str(&format!("{line}::{{{}}} in {module:?}\n", items.join(", ")));
         }
         for e in &entries[c] {
             if active.contains(e.as_str()) {
