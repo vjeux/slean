@@ -172,20 +172,26 @@ pub fn measurements(text: &str) -> String {
     out
 }
 
-/// spec 001 FR1, DEC-9: each side's `?m.<N>` and `_uniq.<N>` renumbered by first appearance (each
-/// kind on its own, from 1): outputs that differ only in the generated counters' values read the
-/// same, while two IDs merged into one, or one split into two, still differ. A `?m.` or `_uniq.`
-/// right after a letter, digit or `_` is part of another name and stays.
+/// spec 001 FR1, DEC-9: each side's `?m.<N>`, `?u.<N>`, `_uniq.<N>` and `_fvar.<N>` (the IDs
+/// Lean's name generator mints) renumbered by first appearance, each kind on its own from 1:
+/// outputs that differ only in the generated counters' values read the same, while two IDs merged
+/// into one, or one split into two, still differ. A `_uniq.` or `_fvar.` right after a letter,
+/// digit or `_` is part of another name and stays.
 pub fn alpha_ids(text: &str) -> String {
     let b = text.as_bytes();
-    let mut maps: [std::collections::HashMap<&str, usize>; 2] = Default::default();
+    let mut maps: [std::collections::HashMap<&str, usize>; 4] = Default::default();
     let mut out = String::with_capacity(text.len());
     let (mut i, mut last) = (0, 0);
     while i < b.len() {
+        let boundary = i == 0 || !is_word(b[i - 1]);
         let prefix = if b[i..].starts_with(b"?m.") {
             Some((0, 3))
-        } else if b[i..].starts_with(b"_uniq.") && (i == 0 || !is_word(b[i - 1])) {
-            Some((1, 6))
+        } else if b[i..].starts_with(b"?u.") {
+            Some((1, 3))
+        } else if boundary && b[i..].starts_with(b"_uniq.") {
+            Some((2, 6))
+        } else if boundary && b[i..].starts_with(b"_fvar.") {
+            Some((3, 6))
         } else {
             None
         };
@@ -567,11 +573,26 @@ mod tests {
         assert!(!same_output("?m.1 =?= ?m.2", "?m.5 =?= ?m.5"), "merged");
         assert!(!same_output("?m.1 =?= ?m.1", "?m.5 =?= ?m.6"), "split");
         assert!(!same_output("?m.1 ?m.2 ?m.1", "?m.3 ?m.4 ?m.4"));
-        assert!(same_messages("?m.10 ?u.3", "?m.11 ?u.3"));
+        // The universe metavariables and free variables the same generator mints (meta7: `_fvar.8020`
+        // against `_fvar.7400`), each kind numbered on its own.
+        assert!(same_messages(
+            "?m.10 ?u.3 _fvar.8020",
+            "?m.11 ?u.9 _fvar.7400"
+        ));
         assert!(
-            !same_messages("?u.3", "?u.4"),
-            "only ?m and _uniq are renumbered"
+            !same_messages("_fvar.1 _fvar.2", "_fvar.7 _fvar.7"),
+            "merged free variables"
         );
+        assert!(
+            !same_messages("?u.1 ?u.1", "?u.4 ?u.5"),
+            "split universe metavariables"
+        );
+        assert!(!same_messages("x.3", "x.4"), "other numbered names stay");
+        assert_eq!(
+            alpha_ids("?m.5 ?u.5 _fvar.5 _uniq.5"),
+            "?m.1 ?u.1 _fvar.1 _uniq.1"
+        );
+        assert_eq!(alpha_ids("a_fvar.5"), "a_fvar.5");
         assert_eq!(alpha_ids("x_uniq.5 a?m.7 ?m.x"), "x_uniq.5 a?m.1 ?m.x");
         assert_eq!(
             alpha_ids("?m.9 ?m.10 ?m.9 _uniq.3"),
