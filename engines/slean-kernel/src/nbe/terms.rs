@@ -332,7 +332,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// type of a `let` (`infer_let`'s `mk_pi(fvars, r, true)`, src/kernel/type_checker.cpp): the
     /// innermost first, each `let` kept only when what it binds names its variable, its type and
     /// value read back (and the `let` variables they name bound in turn).
-    fn with_lets(&mut self, mut t: ExprId, rb: &mut ReadBack) -> R<ExprId> {
+    pub(super) fn with_lets(&mut self, mut t: ExprId, rb: &mut ReadBack) -> R<ExprId> {
         while let Some(i) = rb.lets.pop_last() {
             let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
             if !crate::expr::find(&self.st, t, &mut |e, _| e == fv) {

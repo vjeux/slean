@@ -315,7 +315,12 @@ fn decide(
             None => env.add_unchecked(d),
         },
         // spec 014 FR31: the fast kernel's rejection is the verdict, reported from its check.
-        Verdict::Reject(m) => Err(rejection(env, d, &m)),
+        Verdict::Reject(m) => Err(rejection(
+            env,
+            d,
+            &m,
+            REJECTION.with(|r| r.borrow_mut().take()),
+        )),
         Verdict::Refused(m) => Err(crate::exception::other(env, &m)),
         // Lean's kernel's limits, where the evaluation-based kernel reaches its own (spec 001
         // DEC-6); otherwise out of its reach, which no declaration of Lean's tests or library
@@ -418,18 +423,24 @@ fn with_unfolds(env: &Environment, counts: &[(Name, u64)]) -> crate::environment
 }
 
 /// spec 014 FR31: the fast kernel's rejection of `d`, with message `m`, as Lean's kernel exception:
-/// `other` with the message, but for a declaration that involves an earlier error's stand-in (a
-/// synthetic sorry, [`synthetic_sorry`]): Lean's exception then prints it (its value's type, when a
-/// constant it names was added with a `sorry` type after its own rejection), and the elaborator
-/// leaves out an error that holds one (`Lean/Log.lean`); the report holds it too.
-fn rejection(env: &Environment, d: &LDecl, m: &str) -> Box<crate::exception::KernelError> {
+/// `lean`, the exception the check gave with its kind and terms, else `other` with the message; but
+/// for a declaration that involves an earlier error's stand-in (a synthetic sorry,
+/// [`synthetic_sorry`]), Lean's exception then prints it (its value's type, when a constant it names
+/// was added with a `sorry` type after its own rejection), and the elaborator leaves out an error
+/// that holds one (`Lean/Log.lean`); the report holds it too.
+fn rejection(
+    env: &Environment,
+    d: &LDecl,
+    m: &str,
+    lean: Option<Box<crate::exception::KernelError>>,
+) -> Box<crate::exception::KernelError> {
     use crate::exception::KernelError as K;
     match synthetic_sorry(env, d) {
         Some(s) if matches!(decl_kind(d), DeclKind::Definition | DeclKind::Theorem) => {
             K::definition_type_mismatch(env, d.obj(), s.obj())
         }
         Some(s) => K::expr_type_mismatch(env, &crate::local_ctx::LocalCtx::new(), s.obj(), s.obj()),
-        None => crate::exception::other(env, m),
+        None => lean.unwrap_or_else(|| crate::exception::other(env, m)),
     }
 }
 
@@ -1519,6 +1530,9 @@ thread_local! {
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
     /// ([`Dec::unsupported`]).
     static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+    /// The current check's rejection as Lean's exception, its terms encoded while the check's own
+    /// terms are there (spec 014 FR31): `Some` when the kernel gave its kind.
+    static REJECTION: std::cell::RefCell<Option<Box<crate::exception::KernelError>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// spec 014 FR15: the stores of the constants decoded so far, shared by the threads that check: a
@@ -1667,6 +1681,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
     // The deepest of the declaration's own terms, as the checker decodes them.
     let depth = std::cell::Cell::new(0usize);
     UNSUPPORTED.with(|c| c.set(None));
+    REJECTION.with(|r| *r.borrow_mut() = None);
     // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
     // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
     // needs more stack than is left declines.
@@ -1733,6 +1748,18 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                             named.extend(named_counts(st, &counts));
                         }
                         UNFOLDS.with(|u| *u.borrow_mut() = Some(named));
+                    }
+                    // spec 014 FR31: a declaration's own exception (its type mismatch, a theorem's type
+                    // that is not a proposition, a metavariable or free variable in it) is Lean's, its
+                    // terms encoded now: a program can match on its kind (Lean v4.37's
+                    // tests/elab/12520_1).
+                    if let Err(e) = &r
+                        && e.failure == slean_kernel::Failure::Reject
+                        && let Some(rej) = e.detail.as_deref()
+                    {
+                        let parts = (FxHashMap::default(), Vec::new(), &known.kvt);
+                        let lean = encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None);
+                        REJECTION.with(|r| *r.borrow_mut() = lean);
                     }
                     (r, Some(w.into_buffers()), None)
     };

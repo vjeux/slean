@@ -10,7 +10,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::tc::{Failure, KernelError, R, reject};
+use crate::tc::{Detail, Failure, KernelError, R, reject, reject_as};
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Options of [`check_export_nbe`] (the same as the reference checker's).
@@ -100,16 +100,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_closed(&self, n: NameId, e: ExprId) -> R<()> {
         let node = self.ex(e);
         if node.has_mvar() {
-            return reject(format!(
-                "declaration has metavariables '{}'",
-                self.name_str(n)
-            ));
+            return reject_as(
+                format!("declaration has metavariables '{}'", self.name_str(n)),
+                Detail::DeclHasMVars(n, e),
+                false,
+            );
         }
         if node.has_fvar() {
-            return reject(format!(
-                "declaration has free variables '{}'",
-                self.name_str(n)
-            ));
+            return reject_as(
+                format!("declaration has free variables '{}'", self.name_str(n)),
+                Detail::DeclHasFVars(n, e),
+                false,
+            );
         }
         if node.loose_bvar_range() > 0 {
             return reject(format!(
@@ -123,27 +125,54 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        let ok = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
-            super::dbg_scope!(
+        let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
+            let ok = super::dbg_scope!(
                 self,
                 "check-value",
                 self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
-            )?
+            )?;
+            (ok, None)
         } else {
             let vt = super::dbg_scope!(
                 self,
                 "infer-value",
                 self.infer(value, EnvId::EMPTY, Sub::ID, false)
             )?;
-            super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?
+            (
+                super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
+                Some(vt),
+            )
         };
         if !ok {
-            return reject(format!(
-                "declaration type mismatch, '{}'",
-                self.name_str(cv.name)
-            ));
+            return self.decl_type_mismatch(cv.name, value, vt);
         }
         Ok(())
+    }
+
+    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type read back: the type its
+    /// check inferred, or, when it checked a function against its type, the one inferred now for
+    /// the report (the verdict stands; a failure there leaves the message alone).
+    #[cold]
+    #[inline(never)]
+    fn decl_type_mismatch(&mut self, n: NameId, value: ExprId, vt: Option<V>) -> R<()> {
+        let msg = format!("declaration type mismatch, '{}'", self.name_str(n));
+        let given = (|| {
+            let vt = match vt {
+                Some(vt) => vt,
+                None => self.infer(value, EnvId::EMPTY, Sub::ID, false)?,
+            };
+            let mut rb = super::terms::ReadBack::new(Default::default());
+            let g = self.term_of(vt, &mut rb)?;
+            self.with_lets(g, &mut rb)
+        })();
+        match given {
+            Ok(g) => reject_as(
+                msg,
+                Detail::DeclTypeMismatch(g),
+                !self.block_defs.is_empty(),
+            ),
+            Err(_) => reject(msg),
+        }
     }
 
     /// Checks an axiom, safe definition, theorem or safe opaque constant.
@@ -231,10 +260,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.safety = DefinitionSafety::Safe;
                 let l = self.check_header(&t.cval)?;
                 if !crate::level::LevelOps::normalizes_to_zero(&self.st, l) {
-                    return reject(format!(
-                        "type of theorem '{}' is not a proposition",
-                        self.name_str(t.cval.name)
-                    ));
+                    return reject_as(
+                        format!(
+                            "type of theorem '{}' is not a proposition",
+                            self.name_str(t.cval.name)
+                        ),
+                        Detail::ThmTypeIsNotProp(t.cval.name, t.cval.ty),
+                        false,
+                    );
                 }
                 let v = self.theorem_value(t.cval.name, t.value)?;
                 self.check_value(&t.cval, v)
@@ -1542,5 +1575,97 @@ mod tests {
             panic!("a term");
         };
         assert!(crate::expr::expr_eqv(w.terms(), t, want));
+    }
+
+    /// spec 014 FR31: a theorem whose value has another type is rejected with Lean's
+    /// `declTypeMismatch` and the value's type read back. A program can match on that exception:
+    /// Lean v4.37's tests/elab/12520_1 does. `bad : False := True.intro` gives `True`, inferred by
+    /// the check; `bad2 : True → False := fun h => h` gives `True → True`, inferred for the report
+    /// (the check compared the function's body with `False`).
+    #[test]
+    fn a_value_of_another_type_is_a_decl_type_mismatch_with_the_value_s_type() {
+        let store = slean_term::Store::new();
+        let (decls, cases) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let (t_true, t_false, nh, bad, bad2) = (
+                n(&mut b, "True"),
+                n(&mut b, "False"),
+                n(&mut b, "h"),
+                n(&mut b, "bad"),
+                n(&mut b, "bad2"),
+            );
+            let intro = b.mk_name_str(t_true, "intro");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let (e_true, e_false, e_intro) = (
+                b.mk_const(t_true, LevelsId::EMPTY),
+                b.mk_const(t_false, LevelsId::EMPTY),
+                b.mk_const(intro, LevelsId::EMPTY),
+            );
+            let d = BinderInfo::Default;
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let ind = |name, ctors: Vec<NameId>| InductiveVal {
+                cval: cval(name, prop),
+                num_params: 0,
+                num_indices: 0,
+                all: vec![name],
+                ctors,
+                num_nested: 0,
+                is_rec: false,
+                is_unsafe: false,
+                is_reflexive: false,
+            };
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![ind(t_true, vec![intro])],
+                    ctors: vec![ConstructorVal {
+                        cval: cval(intro, e_true),
+                        induct: t_true,
+                        cidx: 0,
+                        num_params: 0,
+                        num_fields: 0,
+                        is_unsafe: false,
+                    }],
+                    recs: vec![],
+                },
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(t_false, prop),
+                    is_unsafe: false,
+                })),
+            ];
+            let thm = |name, ty, value| {
+                ConstantInfo::Thm(TheoremVal {
+                    cval: cval(name, ty),
+                    value,
+                    all: vec![name],
+                })
+            };
+            let v0 = b.mk_bvar(0);
+            let true_to_false = b.mk_pi(nh, e_true, e_false, d);
+            let id_true = b.mk_lam(nh, e_true, v0, d);
+            let true_to_true = b.mk_pi(nh, e_true, e_true, d);
+            let cases = vec![
+                (thm(bad, e_false, e_intro), e_true),
+                (thm(bad2, true_to_false, id_true), true_to_true),
+            ];
+            (decls, cases)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        for (decl, want) in cases {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            let e = w.check_constant(&decl).expect_err("a type mismatch");
+            let Some(rej) = e.detail.as_deref() else {
+                panic!("no exception of Lean's: {}", e.msg);
+            };
+            let Detail::DeclTypeMismatch(given) = rej.detail else {
+                panic!("{}: {:?}", e.msg, rej.detail);
+            };
+            assert!(crate::expr::expr_eqv(&w.st, given, want), "{}", e.msg);
+        }
     }
 }

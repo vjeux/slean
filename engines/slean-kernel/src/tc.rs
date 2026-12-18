@@ -110,13 +110,19 @@ pub fn reject<T>(msg: impl Into<String>) -> R<T> {
 /// A rejection Lean's kernel reports as `Kernel.Exception.other msg`, with this message (spec 014
 /// FR31).
 pub fn reject_other<T>(msg: impl Into<String>) -> R<T> {
+    reject_as(msg, Detail::Other, false)
+}
+
+/// A rejection Lean's kernel reports as `detail`, whose terms are closed (spec 014 FR31): raised
+/// `in_value` when the declaration was visible to its own check.
+pub fn reject_as<T>(msg: impl Into<String>, detail: Detail, in_value: bool) -> R<T> {
     Err(Box::new(KernelError {
         failure: Failure::Reject,
         msg: msg.into(),
         detail: Some(Box::new(Rejection {
-            detail: Detail::Other,
+            detail,
             lctx: Vec::new(),
-            in_value: false,
+            in_value,
             declared: Vec::new(),
         })),
     }))
