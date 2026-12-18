@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/SimpM.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/SimpM.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the structural simplifier's monad (lean-types' `SimpM`
 //! handle), its results, methods, configuration and caches, and the inner layers' context changes its ports
 //! need (`withIncRecDepth`, a new local context).
@@ -128,87 +128,6 @@ pub fn simp(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 pub fn panic_default<T>(d: &mut SimpM<'_>, msg: &str) -> Res<T> {
     crate::sym::sym_m::lean_panic(msg);
     throw_error(d, crate::m!("<default>"))
-}
-
-/// `withNewFVar fvar type k` (private in `Lean/Meta/Basic.lean`) on the extended context `d`:
-/// `k` with `fvar` as a new local instance when its type is a class.
-fn with_new_fvar<R>(
-    d: &mut SimpM<'_>,
-    fvar_id: lean_types::lean::expr::FVarId,
-    ty: Expr,
-    k: impl FnOnce(&mut SimpM<'_>, Expr) -> Res<R>,
-) -> Res<R> {
-    use crate::meta::basic::{LocalDeclExt, MetaOps};
-    let fvar = Expr::fvar(fvar_id.clone());
-    // `withLocalDeclS`' continuation: the variable registered in the share set.
-    let run = |d: &mut SimpM<'_>| -> Res<R> {
-        let x = crate::sym::alpha_share_builder::mk_fvar_s(sym(d), fvar_id)?;
-        k(d, x)
-    };
-    match meta(d).is_class(ty)? {
-        None => run(d),
-        Some(class_name) => {
-            let decl = meta(d).get_fvar_local_decl(&fvar)?;
-            if decl.is_implementation_detail() {
-                return run(d);
-            }
-            let m = meta(d);
-            let insts = m.local_instances().clone().push(
-                lean_types::lean::metavar_context::LocalInstance::mk(class_name, fvar.clone()),
-            );
-            let ctx = m.ctx().clone().with_local_instances(insts);
-            with_meta_ctx(d, &ctx, run)
-        }
-    }
-}
-
-/// `withLocalDeclS n bi type k` (`Sym.withLocalDeclS`, `withLocalDecl`'s variable added to
-/// the share set) in `SimpM`.
-pub fn with_local_decl_s<R>(
-    d: &mut SimpM<'_>,
-    n: lean_types::init::prelude::Name,
-    bi: lean_types::lean::expr::BinderInfo,
-    ty: Expr,
-    k: impl FnOnce(&mut SimpM<'_>, Expr) -> Res<R>,
-) -> Res<R> {
-    use crate::meta::basic::MetaOps;
-    let m = meta(d);
-    let fvar_id = m.mk_fresh_fvar_id();
-    let lctx = crate::data::vocab::local_context::mk_local_decl(
-        m.lctx().clone(),
-        fvar_id.clone(),
-        n,
-        ty.clone(),
-        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
-        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
-    );
-    let ctx = m.ctx().clone().with_lctx(lctx);
-    with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
-}
-
-/// `withLetDeclS n type val k nondep` (`Sym.withLetDeclS`) in `SimpM`.
-pub fn with_let_decl_s<R>(
-    d: &mut SimpM<'_>,
-    n: lean_types::init::prelude::Name,
-    ty: Expr,
-    val: Expr,
-    nondep: bool,
-    k: impl FnOnce(&mut SimpM<'_>, Expr) -> Res<R>,
-) -> Res<R> {
-    use crate::meta::basic::MetaOps;
-    let m = meta(d);
-    let fvar_id = m.mk_fresh_fvar_id();
-    let lctx = crate::data::vocab::local_context::mk_let_decl(
-        m.lctx().clone(),
-        fvar_id.clone(),
-        n,
-        ty.clone(),
-        val,
-        nondep,
-        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
-    );
-    let ctx = m.ctx().clone().with_lctx(lctx);
-    with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
 }
 
 /// `Simp.Cache`: results by the address of the simplified term.

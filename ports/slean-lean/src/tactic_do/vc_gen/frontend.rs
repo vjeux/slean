@@ -547,8 +547,9 @@ pub fn elab_sym_simp_parts(
     });
     let pre = simproc_and_then(simp_control, arrow);
     let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
-    let eval_ground: SimprocFn =
-        std::rc::Rc::new(move |d, e| crate::sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
+    let eval_ground: SimprocFn = std::rc::Rc::new(move |d, e| {
+        crate::sym::simp::eval_ground::eval_ground(d, cfg.max_exponent(), e)
+    });
     let mut post = simproc_and_then(eval_ground, theorems_rewrite_simproc(sym_thms));
     if !extra_thms.is_empty() {
         let empty_tree = || -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::sym::simp::theorems::Theorem> {

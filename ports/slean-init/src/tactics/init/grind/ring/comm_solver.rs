@@ -757,6 +757,10 @@ pub fn poly_cancel_var(c: &Int, x: &Nat, p: Poly) -> Poly {
     cancel_var_prime(c, x, p, Poly::num(int(0)))
 }
 
+// spec 036: v4.35.0 declares `Poly.gcdCoeffs`, `Poly.divConst` and `Poly.maxDegreeOf` in
+// `Lean.Meta.Sym.Arith.Poly`, whose port (slean-lean) exports them; these helpers serve the
+// field normalizer below.
+
 /// `Poly.gcdCoeffs.go p acc`: the gcd of `acc` and the coefficients of `p`, stopping at `1`.
 fn gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
     let mut acc = acc;
@@ -776,14 +780,7 @@ fn gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
     }
 }
 
-/// `Poly.gcdCoeffs.go`'s C entry signature.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.gcdCoeffs.go", boxed)]
-pub fn poly_gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
-    gcd_coeffs_go(p, acc)
-}
-
 /// `Poly.gcdCoeffs p`: the gcd of the coefficients, the constant included.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.gcdCoeffs", boxed)]
 pub fn gcd_coeffs(p: &Poly) -> Nat {
     match p.view() {
         PolyView::Num { k } => k.nat_abs(),
@@ -792,7 +789,6 @@ pub fn gcd_coeffs(p: &Poly) -> Nat {
 }
 
 /// `Poly.divConst p a`: each coefficient divided by `a` (`Int.ediv`).
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.divConst", boxed)]
 pub fn div_const(p: Poly, a: &Int) -> Poly {
     let (ts, c) = terms(&p);
     prepend(
@@ -801,23 +797,12 @@ pub fn div_const(p: Poly, a: &Int) -> Poly {
     )
 }
 
-/// `Poly.maxDegreeOf.go x p max`.
-fn max_degree_of_go(x: &Nat, p: &Poly, max: Nat) -> Nat {
-    let (ts, _) = terms(p);
-    ts.iter()
-        .fold(max, |acc, (_, m)| std::cmp::max(acc, degree_of(m, x)))
-}
-
-/// `Poly.maxDegreeOf.go`'s C entry signature.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.maxDegreeOf.go", boxed)]
-pub fn poly_max_degree_of_go(x: &Nat, p: &Poly, max: Nat) -> Nat {
-    max_degree_of_go(x, p, max)
-}
-
 /// `Poly.maxDegreeOf p x`: the largest exponent of `x`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.maxDegreeOf", boxed)]
 pub fn max_degree_of(p: &Poly, x: &Nat) -> Nat {
-    max_degree_of_go(x, p, Nat::small(0))
+    let (ts, _) = terms(p);
+    ts.iter().fold(Nat::small(0), |acc, (_, m)| {
+        std::cmp::max(acc, degree_of(m, x))
+    })
 }
 
 /// `Poly.normEq0 p c`: the terms whose coefficient is divisible by `c` dropped.

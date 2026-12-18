@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/SymM.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/SymM.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the `SymM` monad's pre-shared terms, hash-consing (`shareCommon`,
 //! `shareCommonInc`) with the unfolded-reducible and folded-projection invariants, the issue
 //! tracker, and the address-keyed `isDefEqI` cache.
@@ -798,7 +798,6 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
     let canon = CanonState::mk(HashMap::empty(), HashMap::empty());
     let st = SymState::mk(
         share,
-        empty(),
         empty(),
         empty(),
         empty(),

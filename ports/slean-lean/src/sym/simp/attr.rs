@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Attr.lean` (Copyright (c) 2026 Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Attr.lean` (Copyright (c) 2026 Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): adding declarations to a `Sym.simp` theorem set, and
 //! reading the default set.
 //!
@@ -6,7 +6,7 @@
 //! lean-types handles; its C entries are generated
 //! (by its `#[lean_export]` attributes).
 
-use crate::sym::simp::theorems::{get_simp_theorem_names_parts, mk_theorem_from_decl};
+use crate::sym::simp::theorems::{get_simp_theorem_names, mk_theorem_from_decl};
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -37,8 +37,7 @@ pub fn add_sym_simp_theorem(
 }
 
 /// `addSymSimpDecl ext declName attrKind validate`: the theorems `declName` contributes
-/// (`getSimpTheoremNames`) added to `ext`, each checked by `validate` first, the unfolding theorem
-/// as a fallback.
+/// (`getSimpTheoremNames`) added to `ext`, each checked by `validate` first.
 pub fn add_sym_simp_decl(
     m: &mut MetaM<'_>,
     ext: &Obj,
@@ -46,23 +45,11 @@ pub fn add_sym_simp_decl(
     attr_kind: u8,
     validate: &lean_obj::closure::Closure,
 ) -> Res<()> {
-    let (names, unfold_q) = get_simp_theorem_names_parts(m, decl_name)?;
-    for name in &names {
+    for name in get_simp_theorem_names(m, decl_name)?.iter() {
         validate
             .call(m, vec![name.clone().into_obj()])
             .map_err(Exception::from_obj)?;
         add_sym_simp_theorem(m, ext, name, attr_kind)?;
-    }
-    if let Some(unfold) = unfold_q {
-        validate
-            .call(m, vec![unfold.clone().into_obj()])
-            .map_err(Exception::from_obj)?;
-        let thm = mk_theorem_from_decl(m, &unfold)?;
-        let thm = {
-            use lean_types::lean::meta::sym::simp::theorems::TheoremApi;
-            thm.with_fallback(true)
-        };
-        add_theorem(m, ext, thm, attr_kind)?;
     }
     Ok(())
 }

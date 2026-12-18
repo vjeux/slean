@@ -1,10 +1,10 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Functions.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/Functions.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the canonical operator functions of a ring or
 //! semiring (`getAddFn`, `getMulFn`, …), cached in its record.
 //!
 //! Generic, as Lean's are, over the monad's `MonadCanon`/`MonadRing`/`MonadSemiring` instances
-//! ([`crate::sym::arith::monad::ArithM`]): the normalizer calls them at `NormM`, grind's ring solver at
-//! its own monads. Safe code over lean-types handles.
+//! ([`crate::sym::arith::monad::ArithM`]): grind's ring solver calls them at its own monads.
+//! Safe code over lean-types handles.
 
 use crate::meta::basic::MetaOps;
 use crate::name;
@@ -19,13 +19,9 @@ use lean_types::prelude::*;
 type Res<T> = Result<T, Exception>;
 
 name! {
-    INST_HSMUL = "instHSMul",
-    HSMUL = "HSMul",
-    HSMUL_HSMUL = "HSMul.hSMul",
     HPOW = "HPow",
     HPOW_HPOW = "HPow.hPow",
     NAT = "Nat",
-    INT = "Int",
     NPOW = "Lean.Grind.Semiring.npow",
     NAT_CAST = "NatCast",
     NAT_CAST_NAT_CAST = "NatCast.natCast",
@@ -34,8 +30,6 @@ name! {
     INT_CAST_INT_CAST = "IntCast.intCast",
     INT_CAST_DECL = "Int.cast",
     RING_INT_CAST = "Lean.Grind.Ring.intCast",
-    NSMUL = "Lean.Grind.Semiring.nsmul",
-    ZSMUL = "Lean.Grind.Ring.zsmul",
     INST_HADD = "instHAdd",
     TO_ADD = "Lean.Grind.Semiring.toAdd",
     HADD = "HAdd",
@@ -54,13 +48,6 @@ name! {
     TO_INV = "Lean.Grind.Field.toInv",
     INV = "Inv",
     INV_INV = "Inv.inv",
-    INST_HDIV = "instHDiv",
-    TO_DIV = "Lean.Grind.Field.toDiv",
-    HDIV = "HDiv",
-    HDIV_HDIV = "HDiv.hDiv",
-    TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
 }
 
 pub(crate) fn cl(n: &Name, us: &[&Level]) -> Expr {
@@ -180,28 +167,6 @@ fn mk_nat_cast_fn<'a, A: ArithM<'a>>(
     d.canon_expr(app(cl(NAT_CAST_NAT_CAST.get(), &[u]), &[ty, &inst]))
 }
 
-fn mk_smul_fn<'a, A: ArithM<'a>>(
-    d: &mut A,
-    u: &Level,
-    ty: &Expr,
-    scalar: &Expr,
-    expected_smul: &Expr,
-) -> Res<Expr> {
-    let z = Level::zero();
-    let inst2 = app(cl(INST_HSMUL.get(), &[&z, u]), &[scalar, ty, expected_smul]);
-    let inst = match d.synth_instance_q(app(cl(HSMUL.get(), &[&z, u, u]), &[scalar, ty, ty]))? {
-        None => inst2,
-        Some(i) => {
-            check_inst(d, HSMUL_HSMUL.get(), &i, &inst2)?;
-            i
-        }
-    };
-    d.canon_expr(app(
-        cl(HSMUL_HSMUL.get(), &[&z, u, u]),
-        &[scalar, ty, ty, &inst],
-    ))
-}
-
 /// A cached ring function: the cached value, or `mk`'s, stored with `set`.
 macro_rules! ring_fn {
     (fn $name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
@@ -219,39 +184,6 @@ macro_rules! ring_fn {
     };
 }
 
-/// `getNatSMulFn` over the monad's `MonadRing`.
-pub fn get_nat_smul_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
-    let r = d.get_ring()?;
-
-    if let Some(f) = r.nat_s_mul_fn_q().get() {
-        return Ok(f.clone());
-    }
-
-    let e = app(cl(NSMUL.get(), &[r.u()]), &[r.r#type(), r.semiring_inst()]);
-    let f = mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?;
-
-    let f2 = f.clone();
-    d.modify_ring(move |s| s.with_nat_s_mul_fn_q(LOption::some(f2)))?;
-
-    Ok(f)
-}
-
-/// `getIntSMulFn` over the monad's `MonadRing`.
-pub fn get_int_smul_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
-    let r = d.get_ring()?;
-
-    if let Some(f) = r.int_s_mul_fn_q().get() {
-        return Ok(f.clone());
-    }
-
-    let e = app(cl(ZSMUL.get(), &[r.u()]), &[r.r#type(), r.ring_inst()]);
-    let f = mk_smul_fn(d, r.u(), r.r#type(), &cl(INT.get(), &[]), &e)?;
-
-    let f2 = f.clone();
-    d.modify_ring(move |s| s.with_int_s_mul_fn_q(LOption::some(f2)))?;
-
-    Ok(f)
-}
 ring_fn!(fn get_add_fn, add_fn_q, with_add_fn_q, |d, r| {
     let ex = app(
         cl(INST_HADD.get(), &[r.u()]),
@@ -353,31 +285,6 @@ pub fn get_inv_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
     Ok(f)
 }
 
-/// `getDivFn` over the monad's classes.
-pub fn get_div_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
-    let ring = d.get_comm_ring()?;
-    let fi = field_inst(d, &ring)?;
-
-    if let Some(f) = ring.div_fn_q().get() {
-        return Ok(f.clone());
-    }
-
-    let r = ring.to_ring();
-    let ex = app(
-        cl(INST_HDIV.get(), &[r.u()]),
-        &[
-            r.r#type(),
-            &app(cl(TO_DIV.get(), &[r.u()]), &[r.r#type(), &fi]),
-        ],
-    );
-    let f = mk_bin_homo_fn(d, r.r#type(), r.u(), HDIV.get(), HDIV_HDIV.get(), &ex)?;
-
-    let f2 = f.clone();
-    d.modify_comm_ring(move |s| s.with_div_fn_q(LOption::some(f2)))?;
-
-    Ok(f)
-}
-
 /// A cached semiring function (the primed getters).
 macro_rules! semiring_fn {
     (fn $name:ident, $field:ident, $with:ident, |$d:ident, $r:ident| $mk:expr) => {
@@ -395,22 +302,6 @@ macro_rules! semiring_fn {
     };
 }
 
-/// `getNatSMulFn'` over the monad's `MonadSemiring`.
-pub fn get_nat_smul_fn_p<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
-    let r = d.get_semiring()?;
-
-    if let Some(f) = r.nat_s_mul_fn_q().get() {
-        return Ok(f.clone());
-    }
-
-    let e = app(cl(NSMUL.get(), &[r.u()]), &[r.r#type(), r.semiring_inst()]);
-    let f = mk_smul_fn(d, r.u(), r.r#type(), &nat_ty(), &e)?;
-
-    let f2 = f.clone();
-    d.modify_semiring(move |s| s.with_nat_s_mul_fn_q(LOption::some(f2)))?;
-
-    Ok(f)
-}
 semiring_fn!(fn get_add_fn_p, add_fn_q, with_add_fn_q, |d, r| {
     let ex = app(
         cl(INST_HADD.get(), &[r.u()]),
@@ -443,41 +334,6 @@ semiring_fn!(
     with_nat_cast_fn_q,
     |d, r| mk_nat_cast_fn(d, r.u(), r.r#type(), r.semiring_inst())?
 );
-
-/// `getToQFn` over the monad's classes.
-pub fn get_to_q_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
-    let s = d.get_comm_semiring()?;
-    if let Some(f) = s.to_q_fn_q().get() {
-        return Ok(f.clone());
-    }
-    let sr = s.to_semiring();
-    let f = d.canon_expr(app(
-        cl(TO_Q.get(), &[sr.u()]),
-        &[sr.r#type(), sr.semiring_inst()],
-    ))?;
-    let f2 = f.clone();
-    d.modify_comm_semiring(move |s| s.with_to_q_fn_q(LOption::some(f2)))?;
-    Ok(f)
-}
-
-/// `getAddRightCancelInst?` over the monad's classes.
-pub fn get_add_right_cancel_inst_q<'a, A: ArithM<'a>>(d: &mut A) -> Res<Option<Expr>> {
-    let s = d.get_comm_semiring()?;
-    if let Some(r) = s.add_right_cancel_inst_q().get() {
-        return Ok(r.get().cloned());
-    }
-    let sr = s.to_semiring();
-    let r = match d.synth_instance_q(app(cl(ADD.get(), &[sr.u()]), &[sr.r#type()]))? {
-        None => None,
-        Some(add_inst) => d.synth_instance_q(app(
-            cl(ADD_RIGHT_CANCEL.get(), &[sr.u()]),
-            &[sr.r#type(), &add_inst],
-        ))?,
-    };
-    let v = LOption::from_option(r.clone());
-    d.modify_comm_semiring(move |s| s.with_add_right_cancel_inst_q(LOption::some(v)))?;
-    Ok(r)
-}
 
 /// The getters as monad-generic entries (spec 002 DEC-4): compiled callers pass the instance
 /// dictionaries (`MonadLiftT MetaM m`, `MonadError m` for the getters that can fail, `Monad m`,
@@ -752,7 +608,7 @@ pub mod dict {
 
     /// `let inst ← match (← synthInstance? ty) with | none => pure fallback | some inst =>
     /// checkInst decl inst fallback; pure inst; canonExpr (mkAppN head (args ++ [inst]))`
-    /// (`mkNatCastFn`, `mkSMulFn`, `getIntCastFn`).
+    /// (`mkNatCastFn`, `getIntCastFn`).
     fn opt_inst_canon(
         d: &D,
         ty: Expr,
@@ -803,8 +659,6 @@ pub mod dict {
     /// The cached functions a getter reads, builds and stores, by number.
     #[derive(Clone, Copy)]
     pub(crate) enum F {
-        NatSMul,
-        IntSMul,
         Add,
         Mul,
         Sub,
@@ -813,14 +667,11 @@ pub mod dict {
         IntCast,
         NatCast,
         Inv,
-        Div,
     }
 
     impl F {
         fn of(n: usize) -> F {
             [
-                F::NatSMul,
-                F::IntSMul,
                 F::Add,
                 F::Mul,
                 F::Sub,
@@ -829,7 +680,6 @@ pub mod dict {
                 F::IntCast,
                 F::NatCast,
                 F::Inv,
-                F::Div,
             ][n]
         }
         fn code(self) -> usize {
@@ -879,8 +729,6 @@ pub mod dict {
             Kind::Ring => {
                 let r = Ring::cast_ref(s);
                 match f {
-                    F::NatSMul => r.nat_s_mul_fn_q().clone(),
-                    F::IntSMul => r.int_s_mul_fn_q().clone(),
                     F::Add => r.add_fn_q().clone(),
                     F::Mul => r.mul_fn_q().clone(),
                     F::Sub => r.sub_fn_q().clone(),
@@ -888,21 +736,19 @@ pub mod dict {
                     F::Pow => r.pow_fn_q().clone(),
                     F::IntCast => r.int_cast_fn_q().clone(),
                     F::NatCast => r.nat_cast_fn_q().clone(),
-                    F::Inv | F::Div => unreachable!("a field function of a ring"),
+                    F::Inv => unreachable!("a field function of a ring"),
                 }
             }
             Kind::CommRing => {
                 let r = CommRing::cast_ref(s);
                 match f {
                     F::Inv => r.inv_fn_q().clone(),
-                    F::Div => r.div_fn_q().clone(),
                     _ => unreachable!("a ring function of a commutative ring"),
                 }
             }
             Kind::Semiring => {
                 let r = Semiring::cast_ref(s);
                 match f {
-                    F::NatSMul => r.nat_s_mul_fn_q().clone(),
                     F::Add => r.add_fn_q().clone(),
                     F::Mul => r.mul_fn_q().clone(),
                     F::Pow => r.pow_fn_q().clone(),
@@ -928,8 +774,6 @@ pub mod dict {
                     Kind::Ring => {
                         let r = Ring::from_obj(s);
                         match f {
-                            F::NatSMul => r.with_nat_s_mul_fn_q(e),
-                            F::IntSMul => r.with_int_s_mul_fn_q(e),
                             F::Add => r.with_add_fn_q(e),
                             F::Mul => r.with_mul_fn_q(e),
                             F::Sub => r.with_sub_fn_q(e),
@@ -937,7 +781,7 @@ pub mod dict {
                             F::Pow => r.with_pow_fn_q(e),
                             F::IntCast => r.with_int_cast_fn_q(e),
                             F::NatCast => r.with_nat_cast_fn_q(e),
-                            F::Inv | F::Div => unreachable!("a field function of a ring"),
+                            F::Inv => unreachable!("a field function of a ring"),
                         }
                         .into_obj()
                     }
@@ -945,7 +789,6 @@ pub mod dict {
                         let r = CommRing::from_obj(s);
                         match f {
                             F::Inv => r.with_inv_fn_q(e),
-                            F::Div => r.with_div_fn_q(e),
                             _ => unreachable!("a ring function of a commutative ring"),
                         }
                         .into_obj()
@@ -953,7 +796,6 @@ pub mod dict {
                     Kind::Semiring => {
                         let r = Semiring::from_obj(s);
                         match f {
-                            F::NatSMul => r.with_nat_s_mul_fn_q(e),
                             F::Add => r.with_add_fn_q(e),
                             F::Mul => r.with_mul_fn_q(e),
                             F::Pow => r.with_pow_fn_q(e),
@@ -992,26 +834,8 @@ pub mod dict {
                 vec![ty.clone()],
             )
         };
-        let smul = |scalar: Expr, expected_smul: Expr| {
-            opt_inst_canon(
-                d,
-                app(cl(HSMUL.get(), &[&z, &u, &u]), &[&scalar, &ty, &ty]),
-                HSMUL_HSMUL.get(),
-                app(
-                    cl(INST_HSMUL.get(), &[&z, &u]),
-                    &[&scalar, &ty, &expected_smul],
-                ),
-                cl(HSMUL_HSMUL.get(), &[&z, &u, &u]),
-                vec![scalar.clone(), ty.clone(), ty.clone()],
-            )
-        };
         let ri = || ring_inst.clone().expect("a ring");
         match f {
-            F::NatSMul => smul(nat_ty(), app(cl(NSMUL.get(), &[&u]), &[&ty, &sr])),
-            F::IntSMul => smul(
-                cl(INT.get(), &[]),
-                app(cl(ZSMUL.get(), &[&u]), &[&ty, &ri()]),
-            ),
             F::Add => bin(
                 HADD.get(),
                 HADD_HADD.get(),
@@ -1065,28 +889,17 @@ pub mod dict {
                 cl(NAT_CAST_NAT_CAST.get(), &[&u]),
                 vec![ty.clone()],
             ),
-            F::Inv | F::Div => {
+            F::Inv => {
                 let fi = CommRing::cast_ref(s)
                     .field_inst_q()
                     .get()
                     .cloned()
                     .expect("checked before building");
-                if matches!(f, F::Inv) {
-                    unary(
-                        INV.get(),
-                        INV_INV.get(),
-                        app(cl(TO_INV.get(), &[&u]), &[&ty, &fi]),
-                    )
-                } else {
-                    bin(
-                        HDIV.get(),
-                        HDIV_HDIV.get(),
-                        app(
-                            cl(INST_HDIV.get(), &[&u]),
-                            &[&ty, &app(cl(TO_DIV.get(), &[&u]), &[&ty, &fi])],
-                        ),
-                    )
-                }
+                unary(
+                    INV.get(),
+                    INV_INV.get(),
+                    app(cl(TO_INV.get(), &[&u]), &[&ty, &fi]),
+                )
             }
         }
     }
@@ -1101,9 +914,7 @@ pub mod dict {
             vec![Obj::boxed(kind.code()), Obj::boxed(f.code())],
             |d, c, s| {
                 let (kind, f) = (Kind::of(small(&c[0])), F::of(small(&c[1])));
-                if matches!(f, F::Inv | F::Div)
-                    && CommRing::cast_ref(&s).field_inst_q().get().is_none()
-                {
+                if matches!(f, F::Inv) && CommRing::cast_ref(&s).field_inst_q().get().is_none() {
                     let msg = crate::m!(
                         "internal error: type is not a field",
                         crate::core::rt::message::indent_expr(
@@ -1173,8 +984,6 @@ pub mod dict {
     }
 
     entries! {
-        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn", erased = [0])] fn get_nat_smul_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn._redArg")] get_nat_smul_fn_red() => Ring, NatSMul, MonadRing<Obj>;
-        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntSMulFn", erased = [0])] fn get_int_smul_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntSMulFn._redArg")] get_int_smul_fn_red() => Ring, IntSMul, MonadRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn", erased = [0])] fn get_add_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn._redArg")] get_add_fn_red(err) => Ring, Add, MonadRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn", erased = [0])] fn get_mul_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn._redArg")] get_mul_fn_red(err) => Ring, Mul, MonadRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getSubFn", erased = [0])] fn get_sub_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getSubFn._redArg")] get_sub_fn_red(err) => Ring, Sub, MonadRing<Obj>;
@@ -1183,8 +992,6 @@ pub mod dict {
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntCastFn", erased = [0])] fn get_int_cast_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIntCastFn._redArg")] get_int_cast_fn_red() => Ring, IntCast, MonadRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn", erased = [0])] fn get_nat_cast_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn._redArg")] get_nat_cast_fn_red() => Ring, NatCast, MonadRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getInvFn", erased = [0])] fn get_inv_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getInvFn._redArg")] get_inv_fn_red(err) => CommRing, Inv, MonadCommRing<Obj>;
-        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getDivFn", erased = [0])] fn get_div_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getDivFn._redArg")] get_div_fn_red(err) => CommRing, Div, MonadCommRing<Obj>;
-        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn'", erased = [0])] fn get_nat_smul_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn'._redArg")] get_nat_smul_fn_p_red() => Semiring, NatSMul, MonadSemiring<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn'", erased = [0])] fn get_add_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn'._redArg")] get_add_fn_p_red(err) => Semiring, Add, MonadSemiring<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn'", erased = [0])] fn get_mul_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn'._redArg")] get_mul_fn_p_red(err) => Semiring, Mul, MonadSemiring<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowFn'", erased = [0])] fn get_pow_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getPowFn'._redArg")] get_pow_fn_p_red(err) => Semiring, Pow, MonadSemiring<Obj>;

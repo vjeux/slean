@@ -1,16 +1,16 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/EvalGround.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/EvalGround.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): `Sym.simp`'s evaluation of ground terms of the builtin
 //! types, with `Eq.refl` proofs and the `Lean.Sym.*_eq_true/false` lemmas for predicates.
 //!
 //! The values, their operations and their `ToExpr` forms are `DSimp/EvalGround.lean`'s port
-//! (`d_simp::eval_ground`); `EvalM`'s `EvalStepConfig` is a plain argument. Safe code over
+//! (`d_simp::eval_ground`); `EvalStepConfig`'s `maxExponent` is a plain argument. Safe code over
 //! lean-types handles; its C entry (`evalGround`) is generated (by its `#[lean_export]` attributes).
 
 use crate::name;
 use crate::sym::d_simp::eval_ground::{
     BinOp, Ty, Val, beq, bin_op, complement, get_val, neg, pow_nat, to_expr, ty_of, type_expr,
 };
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::spine;
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::lit_values::{
     get_bitvec_value, get_bool_value, get_char_value, get_fin_value, get_int_value, get_nat_value,
@@ -18,9 +18,9 @@ use crate::sym::lit_values::{
 };
 use crate::sym::simp::simp_m::{Res, meta, mk_rfl_result_cd, sym};
 use crate::sym::sym_m::{get_false_expr, get_true_expr, share};
-use lean_obj::{Int, LString, Nat};
+use lean_obj::{Int, Nat};
 use lean_types::init::prelude::{BitVec, Name};
-use lean_types::lean::expr::{Expr, ExprView, LiteralView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::simp::eval_ground::EvalStepConfig;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
@@ -35,20 +35,13 @@ name! {
     EQ_FALSE = "eq_false",
     STRING = "String",
     CHAR = "Char",
-    NAT = "Nat",
     INT = "Int",
     BITVEC = "BitVec",
-    FIN = "Fin",
-    OF_NAT = "OfNat.ofNat",
-    BITVEC_INST_OF_NAT = "BitVec.instOfNat",
-    CHAR_OF_NAT = "Char.ofNat",
     NOT_TRUE_EQ = "Lean.Sym.not_true_eq",
     NOT_FALSE_EQ = "Lean.Sym.not_false_eq",
     TRUE = "True",
     FALSE = "False",
 }
-
-type Cfg = EvalStepConfig;
 
 fn c0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
@@ -96,24 +89,14 @@ pub fn skip_if_unchanged(e: &Expr, result: SResult) -> SResult {
     }
 }
 
-/// `mkBitVecLit a`: `BitVec.ofNat n a`, or `OfNat.ofNat (BitVec n) a` when
-/// `bitVecOfNat` is off.
-fn mk_bitvec_lit(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<Expr> {
-    let bv_of_nat = cfg.bit_vec_of_nat();
-    if bv_of_nat {
-        return share(sym(d), to_expr(&Val::BitVec(n.clone(), a.clone())));
-    }
-    let n_e = crate::data::vocab::expr::mk_nat_lit(n.clone());
-    let v = crate::data::vocab::expr::mk_raw_nat_lit(a.clone());
-    let ty = Expr::app(c0(BITVEC.get()), n_e.clone());
-    let inst = Expr::app(Expr::app(c0(BITVEC_INST_OF_NAT.get()), n_e), v.clone());
-    let z = Expr::r#const(OF_NAT.get().clone(), lvls(&[Level::zero()]));
-    share(sym(d), Expr::app(Expr::app(Expr::app(z, ty), v), inst))
+/// The `BitVec` literal `toExpr (a : BitVec n)` (`BitVec.ofNat n a`), shared.
+fn mk_bitvec_lit(d: &mut SimpM<'_>, n: &Nat, a: &Nat) -> Res<Expr> {
+    share(sym(d), to_expr(&Val::BitVec(n.clone(), a.clone())))
 }
 
 /// A `BitVec` step: the literal and `Eq.refl (BitVec n)` (`mkRflBitVec`).
-fn step_bv(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<SResult> {
-    let e = mk_bitvec_lit(d, cfg, n, a)?;
+fn step_bv(d: &mut SimpM<'_>, n: &Nat, a: &Nat) -> Res<SResult> {
+    let e = mk_bitvec_lit(d, n, a)?;
     let ty = Expr::app(
         c0(BITVEC.get()),
         crate::data::vocab::expr::mk_nat_lit(n.clone()),
@@ -122,8 +105,8 @@ fn step_bv(d: &mut SimpM<'_>, cfg: &Cfg, n: &Nat, a: &Nat) -> Res<SResult> {
 }
 
 /// A `BitVec` step proved by `Eq.refl αExpr`.
-fn step_bv_alpha(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, n: &Nat, a: &Nat) -> Res<SResult> {
-    let e = mk_bitvec_lit(d, cfg, n, a)?;
+fn step_bv_alpha(d: &mut SimpM<'_>, alpha: &Expr, n: &Nat, a: &Nat) -> Res<SResult> {
+    let e = mk_bitvec_lit(d, n, a)?;
     Ok(done(e.clone(), refl(alpha.clone(), &e)))
 }
 
@@ -144,7 +127,6 @@ const BITW: &[Ty] = &[Nat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
 /// `evalBinInt16`, `evalBinInt32`, `evalBinInt64` and `evalBinFin'` (through [`finish`]).
 fn eval_bin(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     tys: &[Ty],
     alpha: &Expr,
     op: BinOp,
@@ -160,14 +142,14 @@ fn eval_bin(
     let Some(r) = bin_op(op, &va, &vb) else {
         return Ok(rfl());
     };
-    finish(d, cfg, alpha, r)
+    finish(d, alpha, r)
 }
 
 /// The step to `r`: `BitVec` values through `mkBitVecLit` and `Fin`/`BitVec` proved with
 /// `αExpr`, the others with their `toTypeExpr`.
-fn finish(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, r: Val) -> Res<SResult> {
+fn finish(d: &mut SimpM<'_>, alpha: &Expr, r: Val) -> Res<SResult> {
     match &r {
-        Val::BitVec(n, a) => step_bv_alpha(d, cfg, alpha, n, a),
+        Val::BitVec(n, a) => step_bv_alpha(d, alpha, n, a),
         Val::Fin(..) => {
             let e = share(sym(d), to_expr(&r))?;
             Ok(done(e.clone(), refl(alpha.clone(), &e)))
@@ -182,7 +164,6 @@ fn finish(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, r: Val) -> Res<SResult> {
 /// `evalUnaryFin'` (through [`finish`]); `evalUnaryBool` is [`eval_unary_bool`].
 fn eval_unary(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     tys: &[Ty],
     alpha: &Expr,
     a: &Expr,
@@ -195,65 +176,58 @@ fn eval_unary(
         return Ok(rfl());
     };
     match op(&va) {
-        Some(r) => finish(d, cfg, alpha, r),
+        Some(r) => finish(d, alpha, r),
         None => Ok(rfl()),
     }
 }
 
 /// `evalAdd α a b`.
-fn eval_add(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, ARITH, alpha, BinOp::Add, a, b)
+fn eval_add(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, ARITH, alpha, BinOp::Add, a, b)
 }
 
 /// `evalSub α a b`.
-fn eval_sub(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, ARITH, alpha, BinOp::Sub, a, b)
+fn eval_sub(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, ARITH, alpha, BinOp::Sub, a, b)
 }
 
 /// `evalMul α a b`.
-fn eval_mul(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, ARITH, alpha, BinOp::Mul, a, b)
+fn eval_mul(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, ARITH, alpha, BinOp::Mul, a, b)
 }
 
 /// `evalDiv e α a b`: a `Rat` quotient kept only when it changes `e` (`skipIfUnchanged`).
-fn eval_div(
-    d: &mut SimpM<'_>,
-    cfg: &Cfg,
-    e: &Expr,
-    alpha: &Expr,
-    a: &Expr,
-    b: &Expr,
-) -> Res<SResult> {
+fn eval_div(d: &mut SimpM<'_>, e: &Expr, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
     if ty_of(alpha) == Some(Rat) {
-        let res = eval_bin(d, cfg, &[Rat], alpha, BinOp::Div, a, b)?;
+        let res = eval_bin(d, &[Rat], alpha, BinOp::Div, a, b)?;
         return Ok(skip_if_unchanged(e, res));
     }
-    eval_bin(d, cfg, ARITH, alpha, BinOp::Div, a, b)
+    eval_bin(d, ARITH, alpha, BinOp::Div, a, b)
 }
 
 /// `evalMod α a b`.
-fn eval_mod(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, MODT, alpha, BinOp::Mod, a, b)
+fn eval_mod(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, MODT, alpha, BinOp::Mod, a, b)
 }
 
 /// `evalAnd α a b` (`declare_eval_bin_bitwise`).
-fn eval_and(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, BITW, alpha, BinOp::And, a, b)
+fn eval_and(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, BITW, alpha, BinOp::And, a, b)
 }
 
 /// `evalOr α a b` (`declare_eval_bin_bitwise`).
-fn eval_or(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, BITW, alpha, BinOp::Or, a, b)
+fn eval_or(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, BITW, alpha, BinOp::Or, a, b)
 }
 
 /// `evalXOr α a b` (`declare_eval_bin_bitwise`).
-fn eval_xor(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
-    eval_bin(d, cfg, BITW, alpha, BinOp::Xor, a, b)
+fn eval_xor(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult> {
+    eval_bin(d, BITW, alpha, BinOp::Xor, a, b)
 }
 
 /// `evalInv α a`: `Rat` only.
-fn eval_inv(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
-    eval_unary(d, cfg, &[Rat], alpha, a, |v| match v {
+fn eval_inv(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
+    eval_unary(d, &[Rat], alpha, a, |v| match v {
         Val::Rat(q) => Some(Val::Rat(slean_init::arith::init::data::rat::basic::inv(
             q.clone(),
         ))),
@@ -262,23 +236,23 @@ fn eval_inv(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult
 }
 
 /// `evalNeg α a`.
-fn eval_neg(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
+fn eval_neg(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
     let tys = [Int, Rat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
-    eval_unary(d, cfg, &tys, alpha, a, neg)
+    eval_unary(d, &tys, alpha, a, neg)
 }
 
 /// `evalComplement α a`.
-fn eval_complement(d: &mut SimpM<'_>, cfg: &Cfg, alpha: &Expr, a: &Expr) -> Res<SResult> {
+fn eval_complement(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
     let tys = [Int, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
-    eval_unary(d, cfg, &tys, alpha, a, complement)
+    eval_unary(d, &tys, alpha, a, complement)
 }
 
-/// `evalLog2 a`: only below `2 ^ maxExponent`.
-fn eval_log2(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
+/// `evalLog2 a maxExponent`: only below `2 ^ maxExponent`.
+fn eval_log2(d: &mut SimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<SResult> {
     let Some(n) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    if n > slean_rt::nat::pow(&Nat::small(2), cfg.max_exponent()) {
+    if n > slean_rt::nat::pow(&Nat::small(2), max_exponent) {
         return Ok(rfl());
     }
     step_val(
@@ -321,17 +295,17 @@ fn eval_int_bmod(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
     )
 }
 
-/// `evalPow α β a b`: `evalPowNat` for a `Nat` exponent (any literal base), `evalPowInt` for an
-/// `Int` one (a `Rat` base), both only up to `maxExponent`.
+/// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),
+/// `evalPowInt` for an `Int` one (a `Rat` base), both only up to `maxExponent`.
 fn eval_pow(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
+    max_exponent: &Nat,
     alpha: &Expr,
     beta: &Expr,
     a: &Expr,
     b: &Expr,
 ) -> Res<SResult> {
-    let mx = cfg.max_exponent().clone();
+    let mx = max_exponent.clone();
     match ty_of(beta) {
         Some(Nat) => {
             let tys = [Nat, Int, Rat, U8, U16, U32, U64, I8, I16, I32, I64];
@@ -374,7 +348,6 @@ fn eval_pow(
 /// `evalShift left α β a b`, its operation `shift left` (`<<<` or `>>>`).
 fn eval_shift(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     left: bool,
     alpha: &Expr,
     beta: &Expr,
@@ -387,7 +360,7 @@ fn eval_shift(
         BinOp::ShiftRight
     };
     if is_same_expr(alpha, beta) {
-        return eval_bin(d, cfg, BITW, alpha, op, a, b);
+        return eval_bin(d, BITW, alpha, op, a, b);
     }
     let sh = |n: &Nat, x: &BitVec, s: &Nat| {
         if left {
@@ -416,7 +389,7 @@ fn eval_shift(
                 };
                 let n = va.n().clone();
                 let r = bvn(sh(&n, va.val(), &vb));
-                step_bv_alpha(d, cfg, alpha, &n, &r)
+                step_bv_alpha(d, alpha, &n, &r)
             }
             _ => Ok(rfl()),
         },
@@ -429,7 +402,7 @@ fn eval_shift(
             };
             let n = va.n().clone();
             let r = bvn(sh(&n, va.val(), vb.val().to_fin().val()));
-            step_bv_alpha(d, cfg, alpha, &n, &r)
+            step_bv_alpha(d, alpha, &n, &r)
         }
         _ => Ok(rfl()),
     }
@@ -702,25 +675,17 @@ fn eval_dvd(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<SResult>
 /// `evalBinBoolPred` and its instances: `evalBinBoolPredBool`, `evalBinBoolPredNat`,
 /// `evalBinBoolPredInt`, `evalBinBoolPredRat`, `evalBinBoolPredUInt8`, `evalBinBoolPredUInt16`,
 /// `evalBinBoolPredUInt32`, `evalBinBoolPredUInt64`, `evalBinBoolPredInt8`,
-/// `evalBinBoolPredInt16`, `evalBinBoolPredInt32`, `evalBinBoolPredInt64`, `evalBinBoolPredChar`
-/// and `evalBinBoolPredFin` (same sizes only).
+/// `evalBinBoolPredInt16`, `evalBinBoolPredInt32`, `evalBinBoolPredInt64` and
+/// `evalBinBoolPredFin` (same sizes only).
 fn eval_beq(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr, ne: bool) -> Res<SResult> {
-    let r = if ty_of(alpha).is_none() && str_char_kind(alpha) == Some(false) {
-        let (Some(x), Some(y)) = (get_char_value(a), get_char_value(b)) else {
-            return Ok(rfl());
-        };
-        x == y
-    } else {
-        let Some(ty) = ty_of(alpha) else {
-            return Ok(rfl());
-        };
-        let (Some(va), Some(vb)) = (get_val(ty, a), get_val(ty, b)) else {
-            return Ok(rfl());
-        };
-        let Some(r) = beq(&va, &vb) else {
-            return Ok(rfl());
-        };
-        r
+    let Some(ty) = ty_of(alpha) else {
+        return Ok(rfl());
+    };
+    let (Some(va), Some(vb)) = (get_val(ty, a), get_val(ty, b)) else {
+        return Ok(rfl());
+    };
+    let Some(r) = beq(&va, &vb) else {
+        return Ok(rfl());
     };
     bool_step(d, r != ne)
 }
@@ -756,7 +721,7 @@ fn eval_nat(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<Nat>> {
 }
 
 /// `evalFixedToBitVec`: `UIntN.toBitVec`/`IntN.toBitVec` of a literal.
-fn eval_to_bitvec(d: &mut SimpM<'_>, cfg: &Cfg, ty: Ty, a: &Expr) -> Res<SResult> {
+fn eval_to_bitvec(d: &mut SimpM<'_>, ty: Ty, a: &Expr) -> Res<SResult> {
     let Some(v) = get_val(ty, a) else {
         return Ok(rfl());
     };
@@ -771,13 +736,12 @@ fn eval_to_bitvec(d: &mut SimpM<'_>, cfg: &Cfg, ty: Ty, a: &Expr) -> Res<SResult
         Val::I64(a) => (64, a as u64),
         _ => return Ok(rfl()),
     };
-    step_bv(d, cfg, &Nat::from_u64(bits), &Nat::from_u64(x))
+    step_bv(d, &Nat::from_u64(bits), &Nat::from_u64(x))
 }
 
 /// `evalBinBitVec' op αExpr a b`.
 fn bv_bin(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     alpha: &Expr,
     a: &Expr,
     b: &Expr,
@@ -790,13 +754,12 @@ fn bv_bin(
         return Ok(rfl());
     }
     let r = bvn(op(&n, &x, &y));
-    step_bv_alpha(d, cfg, alpha, &n, &r)
+    step_bv_alpha(d, alpha, &n, &r)
 }
 
 /// `evalBitVecNatBitVec αExpr op a i`.
 fn bv_nat_bv(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     alpha: &Expr,
     a: &Expr,
     i: &Expr,
@@ -809,7 +772,7 @@ fn bv_nat_bv(
         return Ok(rfl());
     };
     let r = bvn(op(&n, &x, &i));
-    step_bv_alpha(d, cfg, alpha, &n, &r)
+    step_bv_alpha(d, alpha, &n, &r)
 }
 
 /// `evalBitVecNatBool op a i` / `evalBinBoolPredBitVec op a b`.
@@ -846,7 +809,6 @@ fn bv_pred(
 /// `evalUnaryBitVec' op αExpr a`.
 fn bv_unary(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     alpha: &Expr,
     a: &Expr,
     op: fn(&Nat, &BitVec) -> BitVec,
@@ -855,13 +817,12 @@ fn bv_unary(
         return Ok(rfl());
     };
     let r = bvn(op(&n, &x));
-    step_bv_alpha(d, cfg, alpha, &n, &r)
+    step_bv_alpha(d, alpha, &n, &r)
 }
 
 /// `evalBitVecExtend op v a` (`v` evaluated).
 fn bv_extend(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     v: &Expr,
     a: &Expr,
     op: fn(&Nat, &Nat, &BitVec) -> BitVec,
@@ -873,62 +834,7 @@ fn bv_extend(
         return Ok(rfl());
     };
     let r = bvn(op(&n, &v, &x));
-    step_bv(d, cfg, &v, &r)
-}
-
-/// A `Fin` result proved by `Eq.refl (Fin m)` (`mkFinResult`).
-fn fin_result(d: &mut SimpM<'_>, m: Nat, v: Nat) -> Res<SResult> {
-    step_val(d, &Val::Fin(m, v))
-}
-
-/// `toExpr` of a character.
-fn char_expr(c: u32) -> Expr {
-    Expr::app(
-        c0(CHAR_OF_NAT.get()),
-        crate::data::vocab::expr::mk_raw_nat_lit(Nat::from_u64(c as u64)),
-    )
-}
-
-/// A step to a character or string literal (`evalCharUnary`).
-fn step_expr(d: &mut SimpM<'_>, e: Expr, ty: Expr) -> Res<SResult> {
-    let e = share(sym(d), e)?;
-    Ok(done(e.clone(), refl(ty, &e)))
-}
-
-/// `Char.toLower`/`toUpper` and the classifiers.
-fn char_lower(c: u32) -> u32 {
-    if (65..=90).contains(&c) { c + 32 } else { c }
-}
-fn char_upper(c: u32) -> u32 {
-    if (97..=122).contains(&c) { c - 32 } else { c }
-}
-
-/// `Char.ofNat n`: the character, `'\0'` for an invalid code point.
-fn char_of_nat(n: &Nat) -> u32 {
-    match n.to_u64() {
-        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
-        _ => 0,
-    }
-}
-
-/// The string of a character (`String.singleton`).
-fn char_string(c: u32) -> String {
-    char::from_u32(c).map(|c| c.to_string()).unwrap_or_default()
-}
-
-/// `Char.isUpper`.
-fn char_is_upper(c: u32) -> bool {
-    (65..=90).contains(&c)
-}
-
-/// `Char.isLower`.
-fn char_is_lower(c: u32) -> bool {
-    (97..=122).contains(&c)
-}
-
-/// `Char.isDigit`.
-fn char_is_digit(c: u32) -> bool {
-    (48..=57).contains(&c)
+    step_bv(d, &v, &r)
 }
 
 /// `evalBinBool op a b`: `op` on two `Bool` literals.
@@ -952,120 +858,13 @@ fn eval_unary_bool(d: &mut SimpM<'_>, op: fn(bool) -> bool, a: &Expr) -> Res<SRe
     step_val(d, &Val::Bool(op(a)))
 }
 
-/// `evalFinUnary op a` (`Fin.succ`, `Fin.castSucc`, `Fin.rev`): `op` on a `Fin n` literal's size
-/// and value, through `mkFinResult`.
-fn eval_fin_unary(
-    d: &mut SimpM<'_>,
-    op: impl FnOnce(&Nat, &Nat) -> (Nat, Nat),
-    a: &Expr,
-) -> Res<SResult> {
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    let (m, w) = op(a.n(), a.val().val());
-    fin_result(d, m, w)
-}
-
-/// `evalFinOfNat n v` (`Fin.mk`, `Fin.ofNat`): `Fin.ofNat n v` for numerals `n ≠ 0` and `v`.
-fn eval_fin_of_nat(d: &mut SimpM<'_>, n: &Expr, v: &Expr) -> Res<SResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    let Some(v) = get_nat_value(v) else {
-        return Ok(rfl());
-    };
-    if n.is_zero() {
-        return Ok(rfl());
-    }
-    let w = v.modulo(&n);
-    fin_result(d, n, w)
-}
-
-/// `evalCharOfNat n`: `Char.ofNat n` as a character literal when `n` is a numeral.
-fn eval_char_of_nat(d: &mut SimpM<'_>, n: &Expr) -> Res<SResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    step_expr(d, char_expr(char_of_nat(&n)), c0(CHAR.get()))
-}
-
-/// `evalCharPred op a`: `op` on a character literal, proved by `eagerReflBool…`.
-fn eval_char_pred(d: &mut SimpM<'_>, op: fn(u32) -> bool, a: &Expr) -> Res<SResult> {
-    let Some(c) = get_char_value(a) else {
-        return Ok(rfl());
-    };
-    bool_step(d, op(c))
-}
-
-/// `evalToString α a`: `toString` of a character literal (`evalCharUnary`); other types stay.
-fn eval_to_string(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
-    if str_char_kind(alpha) != Some(false) {
-        return Ok(rfl());
-    }
-    let Some(c) = get_char_value(a) else {
-        return Ok(rfl());
-    };
-    let s = crate::data::vocab::expr::mk_str_lit(LString::new(&char_string(c)));
-    step_expr(d, s, c0(STRING.get()))
-}
-
-/// `evalStringPush s c`: `String.push` on a string literal and a character literal.
-fn eval_string_push(d: &mut SimpM<'_>, s: &Expr, c: &Expr) -> Res<SResult> {
-    let Some(s) = get_string_value(s) else {
-        return Ok(rfl());
-    };
-    let Some(c) = get_char_value(c) else {
-        return Ok(rfl());
-    };
-    let s = LString::new(&format!("{}{}", s.as_str(), char_string(c)));
-    step_expr(d, crate::data::vocab::expr::mk_str_lit(s), c0(STRING.get()))
-}
-
 /// `mkBitVecType w`: the type `BitVec w` of a width expression.
 fn mk_bit_vec_type(w: &Expr) -> Expr {
     Expr::app(c0(BITVEC.get()), w.clone())
 }
 
-/// `evalFinLit e α v`.
-fn eval_fin_lit(d: &mut SimpM<'_>, e: &Expr, alpha: &Expr, v: &Expr) -> Res<SResult> {
-    let (f, args) = spine(alpha);
-    let Some([n_expr]) = app_of(&f, &args, FIN.get(), 1) else {
-        return Ok(rfl());
-    };
-    let n_expr = n_expr.clone();
-    let is_raw =
-        matches!(v.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. }));
-    let is_canonical = is_raw && get_nat_value(&n_expr).is_some();
-    let vv = match v.view() {
-        ExprView::Lit { a0 } => match a0.view() {
-            LiteralView::NatVal { val } => Some(val.clone()),
-            _ => None,
-        },
-        _ => get_nat_value(v),
-    };
-    let Some(vv) = vv else {
-        return Ok(rfl());
-    };
-    let Some(n) = eval_nat(d, &n_expr)? else {
-        return Ok(rfl());
-    };
-    if is_canonical && vv < n {
-        return Ok(rfl());
-    }
-    if n.is_zero() {
-        return Ok(rfl());
-    }
-    let val = Val::Fin(n.clone(), vv.modulo(&n));
-    let e2 = share(sym(d), to_expr(&val))?;
-    if is_same_expr(e, &e2) {
-        return Ok(rfl());
-    }
-    Ok(done(e2.clone(), refl(type_expr(&val), &e2)))
-}
-
-/// `evalGroundCore e`: one operation of a builtin type on literals, evaluated.
 /// `evalBitVecCast m a` (`BitVec.cast`): `a` at width `m`.
-fn eval_bit_vec_cast(d: &mut SimpM<'_>, cfg: &Cfg, m: &Expr, a: &Expr) -> Res<SResult> {
+fn eval_bit_vec_cast(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
     let Some((_, a)) = bvlit(a) else {
         return Ok(rfl());
     };
@@ -1076,16 +875,11 @@ fn eval_bit_vec_cast(d: &mut SimpM<'_>, cfg: &Cfg, m: &Expr, a: &Expr) -> Res<SR
         &m,
         a.to_fin().val(),
     ));
-    step_bv(d, cfg, &m, &v)
+    step_bv(d, &m, &v)
 }
 
 /// `evalBitVecShiftLeftZeroExtend a m`.
-fn eval_bit_vec_shift_left_zero_extend(
-    d: &mut SimpM<'_>,
-    cfg: &Cfg,
-    a: &Expr,
-    m: &Expr,
-) -> Res<SResult> {
+fn eval_bit_vec_shift_left_zero_extend(d: &mut SimpM<'_>, a: &Expr, m: &Expr) -> Res<SResult> {
     let Some((n, a)) = bvlit(a) else {
         return Ok(rfl());
     };
@@ -1093,13 +887,12 @@ fn eval_bit_vec_shift_left_zero_extend(
         return Ok(rfl());
     };
     let v = bvn(bv::shift_left_zero_extend(&n, &a, &m));
-    step_bv(d, cfg, &n.add(&m), &v)
+    step_bv(d, &n.add(&m), &v)
 }
 
 /// `evalBitVecExtractLsb' start len a`.
 fn eval_bit_vec_extract_lsb_prime(
     d: &mut SimpM<'_>,
-    cfg: &Cfg,
     start: &Expr,
     len: &Expr,
     a: &Expr,
@@ -1114,11 +907,11 @@ fn eval_bit_vec_extract_lsb_prime(
         return Ok(rfl());
     };
     let v = bvn(bv::extract_lsb_prime(&n, &start, &len, &a));
-    step_bv(d, cfg, &len, &v)
+    step_bv(d, &len, &v)
 }
 
 /// `evalBitVecReplicate i a`.
-fn eval_bit_vec_replicate(d: &mut SimpM<'_>, cfg: &Cfg, i: &Expr, a: &Expr) -> Res<SResult> {
+fn eval_bit_vec_replicate(d: &mut SimpM<'_>, i: &Expr, a: &Expr) -> Res<SResult> {
     let Some((n, a)) = bvlit(a) else {
         return Ok(rfl());
     };
@@ -1126,16 +919,16 @@ fn eval_bit_vec_replicate(d: &mut SimpM<'_>, cfg: &Cfg, i: &Expr, a: &Expr) -> R
         return Ok(rfl());
     };
     let v = bvn(bv::replicate(&n, &i, &a));
-    step_bv(d, cfg, &n.mul(&i), &v)
+    step_bv(d, &n.mul(&i), &v)
 }
 
 /// `evalBitVecAllOnes n`.
-fn eval_bit_vec_all_ones(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr) -> Res<SResult> {
+fn eval_bit_vec_all_ones(d: &mut SimpM<'_>, n: &Expr) -> Res<SResult> {
     let Some(n) = eval_nat(d, n)? else {
         return Ok(rfl());
     };
     let v = bvn(bv::all_ones(&n));
-    step_bv(d, cfg, &n, &v)
+    step_bv(d, &n, &v)
 }
 
 /// `evalBitVecToNat a`.
@@ -1147,12 +940,12 @@ fn eval_bit_vec_to_nat(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
 }
 
 /// `evalBitVecOfNatClamp n a`.
-fn eval_bit_vec_of_nat_clamp(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResult> {
+fn eval_bit_vec_of_nat_clamp(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
     let (Some(n), Some(a)) = (get_nat_value(n), get_nat_value(a)) else {
         return Ok(rfl());
     };
     let v = bvn(crate::sym::d_simp::eval_ground::of_nat_clamp_compat(&n, &a));
-    step_bv(d, cfg, &n, &v)
+    step_bv(d, &n, &v)
 }
 
 /// `evalBitVecToInt a`.
@@ -1165,7 +958,7 @@ fn eval_bit_vec_to_int(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
 }
 
 /// `evalBitVecOfInt n i`.
-fn eval_bit_vec_of_int(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, i: &Expr) -> Res<SResult> {
+fn eval_bit_vec_of_int(d: &mut SimpM<'_>, n: &Expr, i: &Expr) -> Res<SResult> {
     let Some(n) = eval_nat(d, n)? else {
         return Ok(rfl());
     };
@@ -1173,20 +966,20 @@ fn eval_bit_vec_of_int(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, i: &Expr) -> Res<
         return Ok(rfl());
     };
     let v = bvn(bv::of_int(&n, &i));
-    step_bv(d, cfg, &n, &v)
+    step_bv(d, &n, &v)
 }
 
-/// `evalBitVecToFin a`.
+/// `evalBitVecToFin a`: the `Fin (2 ^ n)` literal, proved by `Eq.refl (Fin (2 ^ n))`.
 fn eval_bit_vec_to_fin(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
     let Some((n, a)) = bvlit(a) else {
         return Ok(rfl());
     };
     let size = slean_rt::nat::pow(&Nat::small(2), &n);
-    fin_result(d, size, bvn(a))
+    step_val(d, &Val::Fin(size, bvn(a)))
 }
 
 /// `evalBitVecOfFin n a`.
-fn eval_bit_vec_of_fin(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResult> {
+fn eval_bit_vec_of_fin(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
     let Some(n) = eval_nat(d, n)? else {
         return Ok(rfl());
     };
@@ -1197,151 +990,47 @@ fn eval_bit_vec_of_fin(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<
         &n,
         a.val().val(),
     ));
-    step_bv(d, cfg, &n, &v)
+    step_bv(d, &n, &v)
 }
 
 /// `evalInt8ToBitVec a`.
-fn eval_int8_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, I8, a)
+fn eval_int8_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, I8, a)
 }
 
 /// `evalInt16ToBitVec a`.
-fn eval_int16_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, I16, a)
+fn eval_int16_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, I16, a)
 }
 
 /// `evalInt32ToBitVec a`.
-fn eval_int32_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, I32, a)
+fn eval_int32_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, I32, a)
 }
 
 /// `evalInt64ToBitVec a`.
-fn eval_int64_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, I64, a)
+fn eval_int64_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, I64, a)
 }
 
 /// `evalUInt8ToBitVec a`.
-fn eval_uint8_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, U8, a)
+fn eval_uint8_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, U8, a)
 }
 
 /// `evalUInt16ToBitVec a`.
-fn eval_uint16_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, U16, a)
+fn eval_uint16_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, U16, a)
 }
 
 /// `evalUInt32ToBitVec a`.
-fn eval_uint32_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, U32, a)
+fn eval_uint32_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, U32, a)
 }
 
 /// `evalUInt64ToBitVec a`.
-fn eval_uint64_to_bit_vec(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr) -> Res<SResult> {
-    eval_to_bitvec(d, cfg, U64, a)
-}
-
-/// `evalFinLast n`.
-fn eval_fin_last(d: &mut SimpM<'_>, n: &Expr) -> Res<SResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    fin_result(d, n.add(&Nat::small(1)), n)
-}
-
-/// `evalFinVal a`.
-fn eval_fin_val(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    step_val(d, &Val::Nat(a.val().val().clone()))
-}
-
-/// `evalFinPredecessor a` (`Fin.pred`): only for a nonzero value.
-fn eval_fin_predecessor(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    let (n, v) = (a.n().clone(), a.val().val().clone());
-    if n.is_zero() || v.is_zero() {
-        return Ok(rfl());
-    }
-    let one = Nat::small(1);
-    fin_result(d, n.sub(&one), v.sub(&one))
-}
-
-/// `evalFinCastAdd m a`.
-fn eval_fin_cast_add(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
-    let Some(m) = get_nat_value(m) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    fin_result(d, a.n().add(&m), a.val().val().clone())
-}
-
-/// `evalFinAddNat a m`.
-fn eval_fin_add_nat(d: &mut SimpM<'_>, a: &Expr, m: &Expr) -> Res<SResult> {
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    let Some(m) = get_nat_value(m) else {
-        return Ok(rfl());
-    };
-    fin_result(d, a.n().add(&m), a.val().val().add(&m))
-}
-
-/// `evalFinNatAdd n a`.
-fn eval_fin_nat_add(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    fin_result(d, n.add(a.n()), n.add(a.val().val()))
-}
-
-/// `evalFinCastLT n a`: only when the value is below `n`.
-fn eval_fin_cast_lt(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    if a.val().val() < &n {
-        return fin_result(d, n, a.val().val().clone());
-    }
-    Ok(rfl())
-}
-
-/// `evalFinCastLE m a`: only when the bound is at most `m`.
-fn eval_fin_cast_le(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
-    let Some(m) = get_nat_value(m) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    if a.n() <= &m {
-        return fin_result(d, m, a.val().val().clone());
-    }
-    Ok(rfl())
-}
-
-/// `evalFinSubNat m a`: only when `m` is at most the value.
-fn eval_fin_sub_nat(d: &mut SimpM<'_>, m: &Expr, a: &Expr) -> Res<SResult> {
-    let Some(m) = get_nat_value(m) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    if &m <= a.val().val() {
-        return fin_result(d, a.n().sub(&m), a.val().val().sub(&m));
-    }
-    Ok(rfl())
+fn eval_uint64_to_bit_vec(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    eval_to_bitvec(d, U64, a)
 }
 
 /// `evalNot a`: `¬True` and `¬False`.
@@ -1361,7 +1050,8 @@ fn eval_not(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
     Ok(rfl())
 }
 
-pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
+/// `evalGround config e`'s match: one operation on literal arguments evaluated.
+pub fn eval_ground(d: &mut SimpM<'_>, max_exponent: &Nat, e: Expr) -> Res<SResult> {
     let (f, args) = spine(&e);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(rfl());
@@ -1372,30 +1062,29 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
     let k = args.len();
     let x = &args;
     let bvt = mk_bit_vec_type;
-    let nat_ty = c0(NAT.get());
     macro_rules! r {
         ($e:expr) => {
             return $e
         };
     }
     match (head.as_str(), k) {
-        ("HAdd.hAdd", 6) => r!(eval_add(d, cfg, &x[0], &x[4], &x[5])),
-        ("HSub.hSub", 6) => r!(eval_sub(d, cfg, &x[0], &x[4], &x[5])),
-        ("HMul.hMul", 6) => r!(eval_mul(d, cfg, &x[0], &x[4], &x[5])),
-        ("HDiv.hDiv", 6) => r!(eval_div(d, cfg, &e, &x[0], &x[4], &x[5])),
-        ("HMod.hMod", 6) => r!(eval_mod(d, cfg, &x[0], &x[4], &x[5])),
-        ("HPow.hPow", 6) => r!(eval_pow(d, cfg, &x[0], &x[1], &x[4], &x[5])),
-        ("HAnd.hAnd", 6) => r!(eval_and(d, cfg, &x[0], &x[4], &x[5])),
-        ("HXor.hXor", 6) => r!(eval_xor(d, cfg, &x[0], &x[4], &x[5])),
-        ("HOr.hOr", 6) => r!(eval_or(d, cfg, &x[0], &x[4], &x[5])),
-        ("HShiftLeft.hShiftLeft", 6) => r!(eval_shift(d, cfg, true, &x[0], &x[1], &x[4], &x[5])),
-        ("HShiftRight.hShiftRight", 6) => r!(eval_shift(d, cfg, false, &x[0], &x[1], &x[4], &x[5])),
-        ("Inv.inv", 3) => r!(eval_inv(d, cfg, &x[0], &x[2])),
+        ("HAdd.hAdd", 6) => r!(eval_add(d, &x[0], &x[4], &x[5])),
+        ("HSub.hSub", 6) => r!(eval_sub(d, &x[0], &x[4], &x[5])),
+        ("HMul.hMul", 6) => r!(eval_mul(d, &x[0], &x[4], &x[5])),
+        ("HDiv.hDiv", 6) => r!(eval_div(d, &e, &x[0], &x[4], &x[5])),
+        ("HMod.hMod", 6) => r!(eval_mod(d, &x[0], &x[4], &x[5])),
+        ("HPow.hPow", 6) => r!(eval_pow(d, max_exponent, &x[0], &x[1], &x[4], &x[5])),
+        ("HAnd.hAnd", 6) => r!(eval_and(d, &x[0], &x[4], &x[5])),
+        ("HXor.hXor", 6) => r!(eval_xor(d, &x[0], &x[4], &x[5])),
+        ("HOr.hOr", 6) => r!(eval_or(d, &x[0], &x[4], &x[5])),
+        ("HShiftLeft.hShiftLeft", 6) => r!(eval_shift(d, true, &x[0], &x[1], &x[4], &x[5])),
+        ("HShiftRight.hShiftRight", 6) => r!(eval_shift(d, false, &x[0], &x[1], &x[4], &x[5])),
+        ("Inv.inv", 3) => r!(eval_inv(d, &x[0], &x[2])),
         ("Neg.neg", 3) => {
-            let res = eval_neg(d, cfg, &x[0], &x[2])?;
+            let res = eval_neg(d, &x[0], &x[2])?;
             r!(Ok(skip_if_unchanged(&e, res)))
         }
-        ("Complement.complement", 3) => r!(eval_complement(d, cfg, &x[0], &x[2])),
+        ("Complement.complement", 3) => r!(eval_complement(d, &x[0], &x[2])),
         ("Nat.gcd", 2) => {
             let (Some(a), Some(b)) = (get_nat_value(&x[0]), get_nat_value(&x[1])) else {
                 r!(Ok(rfl()))
@@ -1408,7 +1097,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Nat(a.add(&Nat::small(1)))))
         }
-        ("Nat.log2", 1) => r!(eval_log2(d, cfg, &x[0])),
+        ("Nat.log2", 1) => r!(eval_log2(d, &x[0], max_exponent)),
         ("Int.gcd", 2) => r!(eval_int_gcd(d, &x[0], &x[1])),
         ("Int.tdiv" | "Int.fdiv" | "Int.tmod" | "Int.fmod", 2) => {
             let (Some(a), Some(b)) = (get_int_value(&x[0]), get_int_value(&x[1])) else {
@@ -1436,18 +1125,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         ("Bool.not", 1) => r!(eval_unary_bool(d, |a| !a, &x[0])),
         ("HAppend.hAppend", 6) => {
             if ty_of(&x[0]) == Some(BitVec) {
-                r!(eval_bv_append(d, cfg, &x[4], &x[5]));
-            }
-            if str_char_kind(&x[0]) == Some(true) {
-                let (Some(a), Some(b)) = (get_string_value(&x[4]), get_string_value(&x[5])) else {
-                    r!(Ok(rfl()))
-                };
-                let s = LString::new(&format!("{}{}", a.as_str(), b.as_str()));
-                r!(step_expr(
-                    d,
-                    crate::data::vocab::expr::mk_str_lit(s),
-                    c0(STRING.get())
-                ));
+                r!(eval_bv_append(d, &x[4], &x[5]));
             }
             r!(Ok(rfl()))
         }
@@ -1457,54 +1135,32 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             }
             r!(Ok(rfl()))
         }
-        ("BitVec.append", 4) => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
-        ("BitVec.shiftLeft", 3) => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
-        ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(
-            d,
-            cfg,
-            &bvt(&x[0]),
-            &x[1],
-            &x[2],
-            bv::ushift_right
-        )),
-        ("BitVec.sshiftRight", 3) => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], |n, a, i| {
+        ("BitVec.append", 4) => r!(eval_bv_append(d, &x[2], &x[3])),
+        ("BitVec.shiftLeft", 3) => r!(bv_nat_bv(d, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
+        ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(d, &bvt(&x[0]), &x[1], &x[2], bv::ushift_right)),
+        ("BitVec.sshiftRight", 3) => r!(bv_nat_bv(d, &bvt(&x[0]), &x[1], &x[2], |n, a, i| {
             bv::sshift_right(n, a.clone(), i)
         })),
-        ("BitVec.sshiftRight'", 4) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[2], &x[3], |n, a, b| {
+        ("BitVec.sshiftRight'", 4) => r!(bv_bin(d, &bvt(&x[0]), &x[2], &x[3], |n, a, b| {
             bv::sshift_right_prime(n, n, a.clone(), b)
         })),
-        ("BitVec.rotateLeft", 3) => r!(bv_nat_bv(
-            d,
-            cfg,
-            &bvt(&x[0]),
-            &x[1],
-            &x[2],
-            bv::rotate_left
-        )),
-        ("BitVec.rotateRight", 3) => r!(bv_nat_bv(
-            d,
-            cfg,
-            &bvt(&x[0]),
-            &x[1],
-            &x[2],
-            bv::rotate_right
-        )),
-        ("BitVec.udiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::udiv)),
-        ("BitVec.umod", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::umod)),
-        ("BitVec.sdiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::sdiv)),
-        ("BitVec.smod", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smod)),
-        ("BitVec.srem", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::srem)),
-        ("BitVec.smtUDiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_u_div)),
-        ("BitVec.smtSDiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_s_div)),
-        ("BitVec.abs", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], bv::abs)),
+        ("BitVec.rotateLeft", 3) => r!(bv_nat_bv(d, &bvt(&x[0]), &x[1], &x[2], bv::rotate_left)),
+        ("BitVec.rotateRight", 3) => r!(bv_nat_bv(d, &bvt(&x[0]), &x[1], &x[2], bv::rotate_right)),
+        ("BitVec.udiv", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::udiv)),
+        ("BitVec.umod", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::umod)),
+        ("BitVec.sdiv", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::sdiv)),
+        ("BitVec.smod", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::smod)),
+        ("BitVec.srem", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::srem)),
+        ("BitVec.smtUDiv", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::smt_u_div)),
+        ("BitVec.smtSDiv", 3) => r!(bv_bin(d, &bvt(&x[0]), &x[1], &x[2], bv::smt_s_div)),
+        ("BitVec.abs", 2) => r!(bv_unary(d, &bvt(&x[0]), &x[1], bv::abs)),
         ("BitVec.clz", 2) => r!(bv_unary(
             d,
-            cfg,
             &bvt(&x[0]),
             &x[1],
             crate::sym::d_simp::eval_ground::bv_clz
         )),
-        ("BitVec.cpop", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], |n, a| bv::cpop(
+        ("BitVec.cpop", 2) => r!(bv_unary(d, &bvt(&x[0]), &x[1], |n, a| bv::cpop(
             n.clone(),
             a
         ))),
@@ -1522,213 +1178,74 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         ))),
         ("BitVec.getLsbD", 3) => r!(bv_bool(d, &x[1], &x[2], bv::get_lsb_d)),
         ("BitVec.getMsbD", 3) => r!(bv_bool(d, &x[1], &x[2], bv::get_msb_d)),
-        ("BitVec.setWidth", 3) => r!(bv_extend(d, cfg, &x[1], &x[2], bv::set_width)),
-        ("BitVec.zeroExtend", 3) => r!(bv_extend(d, cfg, &x[1], &x[2], bv::zero_extend)),
-        ("BitVec.signExtend", 3) => r!(bv_extend(d, cfg, &x[1], &x[2], |w, v, a| bv::sign_extend(
+        ("BitVec.setWidth", 3) => r!(bv_extend(d, &x[1], &x[2], bv::set_width)),
+        ("BitVec.zeroExtend", 3) => r!(bv_extend(d, &x[1], &x[2], bv::zero_extend)),
+        ("BitVec.signExtend", 3) => r!(bv_extend(d, &x[1], &x[2], |w, v, a| bv::sign_extend(
             w,
             v,
             a.clone()
         ))),
-        ("BitVec.setWidth'", 4) => r!(bv_extend(d, cfg, &x[1], &x[3], bv::set_width)),
-        ("BitVec.cast", 4) => r!(eval_bit_vec_cast(d, cfg, &x[1], &x[3])),
+        ("BitVec.setWidth'", 4) => r!(bv_extend(d, &x[1], &x[3], bv::set_width)),
+        ("BitVec.cast", 4) => r!(eval_bit_vec_cast(d, &x[1], &x[3])),
         ("BitVec.shiftLeftZeroExtend", 3) => {
-            r!(eval_bit_vec_shift_left_zero_extend(d, cfg, &x[1], &x[2]))
+            r!(eval_bit_vec_shift_left_zero_extend(d, &x[1], &x[2]))
         }
         ("BitVec.extractLsb'", 4) => {
-            r!(eval_bit_vec_extract_lsb_prime(d, cfg, &x[1], &x[2], &x[3]))
+            r!(eval_bit_vec_extract_lsb_prime(d, &x[1], &x[2], &x[3]))
         }
-        ("BitVec.replicate", 3) => r!(eval_bit_vec_replicate(d, cfg, &x[1], &x[2])),
-        ("BitVec.allOnes", 1) => r!(eval_bit_vec_all_ones(d, cfg, &x[0])),
+        ("BitVec.replicate", 3) => r!(eval_bit_vec_replicate(d, &x[1], &x[2])),
+        ("BitVec.allOnes", 1) => r!(eval_bit_vec_all_ones(d, &x[0])),
         ("BitVec.toNat", 2) => r!(eval_bit_vec_to_nat(d, &x[1])),
-        ("BitVec.ofNat", 2) => r!(eval_bv_of_nat(d, cfg, &x[0], &x[1])),
-        ("BitVec.ofNatClamp", 2) => r!(eval_bit_vec_of_nat_clamp(d, cfg, &x[0], &x[1])),
+        ("BitVec.ofNat", 2) => r!(eval_bv_of_nat(d, &x[0], &x[1])),
+        ("BitVec.ofNatClamp", 2) => r!(eval_bit_vec_of_nat_clamp(d, &x[0], &x[1])),
         ("BitVec.toInt", 2) => r!(eval_bit_vec_to_int(d, &x[1])),
-        ("BitVec.ofInt", 2) => r!(eval_bit_vec_of_int(d, cfg, &x[0], &x[1])),
+        ("BitVec.ofInt", 2) => r!(eval_bit_vec_of_int(d, &x[0], &x[1])),
         ("BitVec.toFin", 2) => r!(eval_bit_vec_to_fin(d, &x[1])),
-        ("BitVec.ofFin", 2) => r!(eval_bit_vec_of_fin(d, cfg, &x[0], &x[1])),
-        ("Int8.toBitVec", 1) => r!(eval_int8_to_bit_vec(d, cfg, &x[0])),
-        ("Int16.toBitVec", 1) => r!(eval_int16_to_bit_vec(d, cfg, &x[0])),
-        ("Int32.toBitVec", 1) => r!(eval_int32_to_bit_vec(d, cfg, &x[0])),
-        ("Int64.toBitVec", 1) => r!(eval_int64_to_bit_vec(d, cfg, &x[0])),
-        ("UInt8.toBitVec", 1) => r!(eval_uint8_to_bit_vec(d, cfg, &x[0])),
-        ("UInt16.toBitVec", 1) => r!(eval_uint16_to_bit_vec(d, cfg, &x[0])),
-        ("UInt32.toBitVec", 1) => r!(eval_uint32_to_bit_vec(d, cfg, &x[0])),
-        ("UInt64.toBitVec", 1) => r!(eval_uint64_to_bit_vec(d, cfg, &x[0])),
-        ("Fin.succ", 2) => r!(eval_fin_unary(
-            d,
-            |n, v| (n.add(&Nat::small(1)), v.add(&Nat::small(1))),
-            &x[1]
-        )),
-        ("Fin.castSucc", 2) => r!(eval_fin_unary(
-            d,
-            |n, v| (n.add(&Nat::small(1)), v.clone()),
-            &x[1]
-        )),
-        ("Fin.rev", 2) => r!(eval_fin_unary(
-            d,
-            |n, v| (n.clone(), n.sub(&v.add(&Nat::small(1)))),
-            &x[1]
-        )),
-        ("Fin.last", 1) => r!(eval_fin_last(d, &x[0])),
-        ("Fin.val", 2) => r!(eval_fin_val(d, &x[1])),
-        ("Fin.pred", 3) => r!(eval_fin_predecessor(d, &x[1])),
-        ("Fin.castAdd", 3) => r!(eval_fin_cast_add(d, &x[1], &x[2])),
-        ("Fin.addNat", 3) => r!(eval_fin_add_nat(d, &x[1], &x[2])),
-        ("Fin.natAdd", 3) => r!(eval_fin_nat_add(d, &x[1], &x[2])),
-        ("Fin.castLT", 4) => r!(eval_fin_cast_lt(d, &x[0], &x[2])),
-        ("Fin.castLE", 4) => r!(eval_fin_cast_le(d, &x[1], &x[3])),
-        ("Fin.subNat", 4) => r!(eval_fin_sub_nat(d, &x[1], &x[2])),
-        ("Fin.mk", 3) => r!(eval_fin_of_nat(d, &x[0], &x[1])),
-        ("Fin.ofNat", 3) => r!(eval_fin_of_nat(d, &x[0], &x[2])),
-        ("OfNat.ofNat", 3) => r!(eval_fin_lit(d, &e, &x[0], &x[1])),
-        ("Char.ofNat", 1) => r!(eval_char_of_nat(d, &x[0])),
-        ("Char.toNat" | "Char.val" | "Char.toLower" | "Char.toUpper", 1) => {
-            let Some(c) = get_char_value(&x[0]) else {
-                r!(Ok(rfl()))
-            };
-            r!(match head.as_str() {
-                "Char.toNat" => step_val(d, &Val::Nat(Nat::from_u64(c as u64))),
-                "Char.val" => step_val(d, &Val::U32(c)),
-                "Char.toLower" => step_expr(d, char_expr(char_lower(c)), c0(CHAR.get())),
-                _ => step_expr(d, char_expr(char_upper(c)), c0(CHAR.get())),
-            })
-        }
-        ("Char.isWhitespace", 1) => r!(eval_char_pred(
-            d,
-            |c| c == 32 || c == 9 || c == 13 || c == 10,
-            &x[0]
-        )),
-        ("Char.isUpper", 1) => r!(eval_char_pred(d, char_is_upper, &x[0])),
-        ("Char.isLower", 1) => r!(eval_char_pred(d, char_is_lower, &x[0])),
-        ("Char.isAlpha", 1) => r!(eval_char_pred(
-            d,
-            |c| char_is_upper(c) || char_is_lower(c),
-            &x[0]
-        )),
-        ("Char.isDigit", 1) => r!(eval_char_pred(d, char_is_digit, &x[0])),
-        ("Char.isAlphanum", 1) => r!(eval_char_pred(
-            d,
-            |c| char_is_upper(c) || char_is_lower(c) || char_is_digit(c),
-            &x[0]
-        )),
-        ("ToString.toString", 3) => r!(eval_to_string(d, &x[0], &x[2])),
-        ("String.push", 2) => r!(eval_string_push(d, &x[0], &x[1])),
-        ("String.singleton", 1) => {
-            let Some(c) = get_char_value(&x[0]) else {
-                r!(Ok(rfl()))
-            };
-            let s = crate::data::vocab::expr::mk_str_lit(LString::new(&char_string(c)));
-            r!(step_expr(d, s, c0(STRING.get())))
-        }
-        ("Int.toNat" | "Int.natAbs", 1) => {
-            let Some(i) = get_int_value(&x[0]) else {
-                r!(Ok(rfl()))
-            };
-            let v = if head == "Int.toNat" {
-                i.to_nat()
-            } else {
-                i.nat_abs()
-            };
-            r!(step_val(d, &Val::Nat(v)))
-        }
-        ("UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat", 1) => {
-            let ty = match head.as_str() {
-                "UInt8.toNat" => U8,
-                "UInt16.toNat" => U16,
-                "UInt32.toNat" => U32,
-                _ => U64,
-            };
-            let Some(v) = get_val(ty, &x[0]) else {
-                r!(Ok(rfl()))
-            };
-            let n = match v {
-                Val::U8(a) => a as u64,
-                Val::U16(a) => a as u64,
-                Val::U32(a) => a as u64,
-                Val::U64(a) => a,
-                _ => 0,
-            };
-            r!(step_val(d, &Val::Nat(Nat::from_u64(n))))
-        }
+        ("BitVec.ofFin", 2) => r!(eval_bit_vec_of_fin(d, &x[0], &x[1])),
+        ("Int8.toBitVec", 1) => r!(eval_int8_to_bit_vec(d, &x[0])),
+        ("Int16.toBitVec", 1) => r!(eval_int16_to_bit_vec(d, &x[0])),
+        ("Int32.toBitVec", 1) => r!(eval_int32_to_bit_vec(d, &x[0])),
+        ("Int64.toBitVec", 1) => r!(eval_int64_to_bit_vec(d, &x[0])),
+        ("UInt8.toBitVec", 1) => r!(eval_uint8_to_bit_vec(d, &x[0])),
+        ("UInt16.toBitVec", 1) => r!(eval_uint16_to_bit_vec(d, &x[0])),
+        ("UInt32.toBitVec", 1) => r!(eval_uint32_to_bit_vec(d, &x[0])),
+        ("UInt64.toBitVec", 1) => r!(eval_uint64_to_bit_vec(d, &x[0])),
         _ => {}
     }
-    let _ = (nat_ty,);
     Ok(rfl())
 }
 
 /// `evalBitVecAppend a b`.
-fn eval_bv_append(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr, b: &Expr) -> Res<SResult> {
+fn eval_bv_append(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
     let (Some((n, x)), Some((m, y))) = (bvlit(a), bvlit(b)) else {
         return Ok(rfl());
     };
     let v = bvn(bv::append(&n, &m, &x, &y));
-    step_bv(d, cfg, &n.add(&m), &v)
+    step_bv(d, &n.add(&m), &v)
 }
 
-/// `evalBitVecOfNat n a`.
-fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResult> {
+/// `evalBitVecOfNat n a`: a `BitVec.ofNat` with a literal width is already in normal form; one
+/// with a ground width evaluated (`evalNat`).
+fn eval_bv_of_nat(d: &mut SimpM<'_>, n: &Expr, a: &Expr) -> Res<SResult> {
     let Some(av) = get_nat_value(a) else {
         return Ok(rfl());
     };
-    let bv_of_nat = cfg.bit_vec_of_nat();
-    if get_nat_value(n).is_some() && bv_of_nat {
+    if get_nat_value(n).is_some() {
         return Ok(rfl());
     }
-    if let Some(nv) = eval_nat(d, n)? {
-        let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
-            &nv, &av,
-        ));
-        return step_bv(d, cfg, &nv, &v);
-    }
-    if bv_of_nat {
+    let Some(nv) = eval_nat(d, n)? else {
         return Ok(rfl());
-    }
-    let v = crate::data::vocab::expr::mk_raw_nat_lit(av);
-    let ty = mk_bit_vec_type(n);
-    let inst = Expr::app(
-        Expr::app(c0(BITVEC_INST_OF_NAT.get()), n.clone()),
-        v.clone(),
-    );
-    let z = Expr::r#const(OF_NAT.get().clone(), lvls(&[Level::zero()]));
-    let r = share(
-        sym(d),
-        Expr::app(Expr::app(Expr::app(z, ty.clone()), v), inst),
-    )?;
-    Ok(done(r.clone(), refl(ty, &r)))
+    };
+    let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
+        &nv, &av,
+    ));
+    step_bv(d, &nv, &v)
 }
 
 /// `evalGround config e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) -> Res<SResult> {
-    eval_ground_core(d, config, e)
-}
-
-// spec 036 FR4: held on v4.37 with `evalGround` (ports-compat.txt).
-
-/// `evalGroundCore._redArg e config` (private; the simproc `evalGround config` that compiled or
-/// interpreted code builds inline calls it, as in `post := Sym.Simp.evalGround >> rewrite`). The
-/// compiled form keeps only Sym's, Meta's and Core's slots: `evalGroundCore` reads no Simp
-/// methods, context or state, so [`eval_ground_core`] runs over Simp layers built empty.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg",
-    via = "Lean.Meta.Sym.SymM",
-    boxed
-)]
-pub fn entry_eval_ground_core_red(
-    s: &mut lean_types::monad::SymM<'_>,
-    e: lean_obj::Obj,
-    config: &lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
-    let config = <EvalStepConfig as lean_obj::Value>::cast_ref(config);
-    let methods = Methods::from_obj(
-        crate::sym::simp::simp_m::lean_consts::c_l_lean_meta_sym_simp_instinhabitedmethods(),
-    );
-    let simp_config = Config::mk(Nat::from_u64(100_000), Nat::from_u64(2));
-    crate::sym::simp::simp_m::simp_m_run_prime(s, &methods, simp_config, |d| {
-        eval_ground_core(d, config, Expr::from_obj(e))
-    })
-    .map(lean_obj::Value::into_obj)
+    eval_ground(d, config.max_exponent(), e)
 }
 
 /// The dotted string of a name of string components (`None` with a numeric one).

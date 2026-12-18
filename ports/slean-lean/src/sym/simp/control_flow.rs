@@ -13,7 +13,6 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::infer_type::mk_eq_refl;
 use crate::sym::simp::app::{propagate_over_applied, simp_app_arg_range};
-use crate::sym::simp::result::result_mark_as_not_done;
 use crate::sym::simp::simp_m::{Res, meta, mk_app_n, mk_const, mk_rfl_result, simp, sym};
 use crate::sym::sym_m::{
     get_bool_false_expr, get_bool_true_expr, is_false_expr, is_true_expr, share, share_common,
@@ -445,13 +444,6 @@ pub fn simp_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     } else {
         simp_match(d, &decl_name, e)
     }
-}
-
-/// `reduceControl e` (v4.36.0's, absent from v4.35.0): kept only while grind's port still
-/// imports it.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.reduceControl", boxed)]
-pub fn reduce_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    Ok(result_mark_as_not_done(simp_control(d, e)?))
 }
 
 /// `simpMatch declName e` (the compiled signature's argument forms).

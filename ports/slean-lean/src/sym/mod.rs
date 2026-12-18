@@ -25,8 +25,6 @@ pub mod arith;
 
 pub mod bv_decide;
 
-pub mod cadical;
-
 pub mod canon;
 // v4.35's compatibility entries (BVDecide on SymM, DSimp.zetaDelta): <= v4.34 holds those ports.
 
@@ -51,7 +49,6 @@ pub mod offset;
 pub mod options_startup;
 pub mod pattern;
 pub mod proof_inst_info;
-pub mod reduce;
 pub mod replace_s;
 pub mod selftest;
 pub mod simp;

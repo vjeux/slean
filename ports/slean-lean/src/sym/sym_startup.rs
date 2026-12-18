@@ -42,7 +42,7 @@ fn init_fn_name(module: &[&str], ns: &[&str], ctx: u64) -> Name {
     crate::core::rt::names::hygienic_private_name(module, ns, ctx, 2)
 }
 
-/// `({} : Sym.Arith.State)`: `exp := 2^20`, every table empty.
+/// `({} : Sym.Arith.State)`: `exp := 8`, every table empty.
 fn empty_arith_state() -> Obj {
     use lean_types::lean::meta::sym::arith::types::{State, StateApi as _};
     use slean_rt::containers::PersistentHashMapExt as _;
@@ -52,12 +52,10 @@ fn empty_arith_state() -> Obj {
     };
 
     State::mk(
-        lean_obj::Nat::from_u64(1 << 20),
+        lean_obj::Nat::from_u64(8),
         lean_obj::LArray::new(),
         lean_obj::LArray::new(),
         lean_obj::LArray::new(),
-        lean_obj::LArray::new(),
-        phm(),
         lean_obj::LArray::new(),
         phm(),
     )

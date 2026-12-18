@@ -1468,10 +1468,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Sym.Internal.mkAppRevRangeS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Meta.Sym.Internal.mkAppRevS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "_private.Lean.Meta.Tactic.BVDecide.LRAT.Trim.0.Lean.Meta.Tactic.BVDecide.LRAT.trim.computeToDelete" = "oracle refscan 7c9c1644: no reference in Lean's compiled C (Trim.lean defines it and never calls it) or slean; Mathlib's compiled C not built on this machine";
-    unreferenced "Lean.Meta.Sym.Arith.denoteRingExpr" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.denoteNatNum" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.denoteSemiringExpr'" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.getToQFn" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.isAddInst" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.isMulInst" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.isSubInst" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
@@ -1553,15 +1549,10 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Tactic.BVDecide.External.TimedOut.ctorElim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.External.TimedOut.success.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.getAddRightCancelInst?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.getAddRightCancelInst?._redArg" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.normalize?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.Arith.normalize?._redArg" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.reifyRing?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.reifyRing?._redArg" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.reifySemiring?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.reifySemiring?._redArg" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.Op.ofApp2?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.Op.ofExpr?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.checkNotAlreadyDeclared" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
@@ -2637,8 +2628,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::r#match::solve_overlap::{"_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult"} in "Lean.Meta.Match.SolveOverlap";
     derived ::lean_types::lean::meta::recursor_info::{"Lean.Meta.RecursorUnivLevelPos"} in "Lean.Meta.RecursorInfo";
     derived ::lean_types::lean::meta::sym::apply::{"Lean.Meta.Sym.ApplyResult"} in "Lean.Meta.Sym.Apply";
-    derived ::lean_types::lean::meta::sym::arith::norm::{"Lean.Meta.Sym.Arith.Kind", "Lean.Meta.Sym.Arith.RelKind", "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult", "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Node"} in "Lean.Meta.Sym.Arith.Norm";
-    derived ::lean_types::lean::meta::sym::arith::types::{"Lean.Meta.Sym.Arith.ClassifyResult", "Lean.Meta.Sym.Arith.CommRing", "Lean.Meta.Sym.Arith.CommSemiring", "Lean.Meta.Sym.Arith.Order", "Lean.Meta.Sym.Arith.Ring", "Lean.Meta.Sym.Arith.Semiring", "Lean.Meta.Sym.Arith.State"} in "Lean.Meta.Sym.Arith.Types";
+    derived ::lean_types::lean::meta::sym::arith::types::{"Lean.Meta.Sym.Arith.ClassifyResult", "Lean.Meta.Sym.Arith.CommRing", "Lean.Meta.Sym.Arith.CommSemiring", "Lean.Meta.Sym.Arith.Ring", "Lean.Meta.Sym.Arith.Semiring", "Lean.Meta.Sym.Arith.State"} in "Lean.Meta.Sym.Arith.Types";
     derived ::lean_types::lean::meta::sym::canon::{"_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult"} in "Lean.Meta.Sym.Canon";
     derived ::lean_types::lean::meta::sym::d_simp::d_simp_m::{"Lean.Meta.Sym.DSimp.Config", "Lean.Meta.Sym.DSimp.Result"} in "Lean.Meta.Sym.DSimp.DSimpM";
     derived ::lean_types::lean::meta::sym::d_simp::variant::{"Lean.Meta.Sym.DSimp.SymDSimpVariant", "Lean.Meta.Sym.DSimp.SymDSimpVariantEntry"} in "Lean.Meta.Sym.DSimp.Variant";
@@ -2660,8 +2650,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::bv_decide::external::{"Lean.Meta.Tactic.BVDecide.External.SolverResult", "Lean.Meta.Tactic.BVDecide.External.TimedOut"} in "Lean.Meta.Tactic.BVDecide.External";
     derived ::lean_types::lean::meta::tactic::bv_decide::normalize::ac::{"Lean.Meta.Tactic.BVDecide.Normalize.Op"} in "Lean.Meta.Tactic.BVDecide.Normalize.AC";
     derived ::lean_types::lean::meta::tactic::bv_decide::normalize::basic::{"Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId", "Lean.Meta.Tactic.BVDecide.Normalize.Hyp", "Lean.Meta.Tactic.BVDecide.Normalize.HypSource", "Lean.Meta.Tactic.BVDecide.Normalize.MatchKind", "Lean.Meta.Tactic.BVDecide.Normalize.Mode", "Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId", "Lean.Meta.Tactic.BVDecide.Normalize.Target"} in "Lean.Meta.Tactic.BVDecide.Normalize.Basic";
-    derived ::lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::{"_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel", "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry"} in "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function";
-    derived ::lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::{"Lean.Meta.Tactic.BVDecide.ProcessHypResult"} in "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Lemmas";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{"Lean.Meta.Tactic.Cbv.CbvEvalEntry", "Lean.Meta.Tactic.Cbv.CbvEvalState"} in "Lean.Meta.Tactic.Cbv.CbvEvalExt";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_simproc::{"Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs", "Lean.Meta.Tactic.Cbv.CbvSimprocDecl", "Lean.Meta.Tactic.Cbv.CbvSimprocDeclExtState", "Lean.Meta.Tactic.Cbv.CbvSimprocOLeanEntry", "Lean.Meta.Tactic.Cbv.CbvSimprocPhase", "Lean.Meta.Tactic.Cbv.CbvSimprocs"} in "Lean.Meta.Tactic.Cbv.CbvSimproc";
     derived ::lean_types::lean::meta::tactic::cbv::theorems_lookup::{"Lean.Meta.Tactic.Cbv.CbvTheoremsLookupState"} in "Lean.Meta.Tactic.Cbv.TheoremsLookup";

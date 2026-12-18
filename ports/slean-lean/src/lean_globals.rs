@@ -2177,8 +2177,6 @@ pub mod lean {
             pub mod arith {
                 pub mod types {
                     lean_obj::global! {
-                        /// `Lean.Meta.Sym.Arith.instInhabitedOrder.default`
-                        pub static INST_INHABITED_ORDER_DEFAULT: lean_types::lean::meta::sym::arith::types::Order = "l_Lean_Meta_Sym_Arith_instInhabitedOrder_default";
                         /// `Lean.Meta.Sym.Arith.instInhabitedCommRing.default`
                         pub static INST_INHABITED_COMM_RING_DEFAULT: lean_types::lean::meta::sym::arith::types::CommRing = "l_Lean_Meta_Sym_Arith_instInhabitedCommRing_default";
                         /// `Lean.Meta.Sym.Arith.instInhabitedSemiring.default`

@@ -1,15 +1,14 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/DenoteExpr.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/DenoteExpr.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the terms of numerals, monomials, polynomials and
-//! ring and semiring expressions over the structure's canonical functions.
+//! ring expressions over the ring's canonical functions.
 //!
-//! Generic, as Lean's are, over the monad's classes ([`crate::sym::arith::monad::ArithM`]): the
-//! normalizer calls them at `NormM`, grind's ring solver at its own monads. Safe code over
-//! lean-types handles.
+//! Generic, as Lean's are, over the monad's classes ([`crate::sym::arith::monad::ArithM`]):
+//! grind's ring solver calls them at its own monads. Safe code over lean-types handles.
 
 use crate::name;
 use crate::sym::arith::functions::{
-    app, cl, get_add_fn, get_add_fn_p, get_int_cast_fn, get_mul_fn, get_mul_fn_p, get_nat_cast_fn,
-    get_nat_cast_fn_p, get_neg_fn, get_pow_fn, get_pow_fn_p, get_sub_fn,
+    app, cl, get_add_fn, get_int_cast_fn, get_mul_fn, get_nat_cast_fn, get_neg_fn, get_pow_fn,
+    get_sub_fn,
 };
 use crate::sym::arith::monad::ArithM;
 use lean_obj::{Int, Nat};
@@ -144,7 +143,7 @@ pub fn denote_poly<'a, A: ArithM<'a>>(d: &mut A, p: &Poly) -> Res<Expr> {
 /// `denoteRingExprCore getVarExpr e` (private), the variables given by `var`.
 fn denote_ring_expr_core<'a, A: ArithM<'a>>(
     d: &mut A,
-    var: &mut dyn FnMut(&mut A, &Nat) -> Res<Expr>,
+    var: &dyn Fn(&Nat) -> Expr,
     e: &RingExpr,
 ) -> Res<Expr> {
     Ok(match e.view() {
@@ -157,7 +156,7 @@ fn denote_ring_expr_core<'a, A: ArithM<'a>>(
             get_int_cast_fn(d)?,
             crate::data::vocab::expr3::mk_int_lit(k),
         ),
-        ExprView::Var { i } => var(d, i)?,
+        ExprView::Var { i } => var(i),
         ExprView::Add { a, b } => {
             let f = get_add_fn(d)?;
             let (x, y) = (
@@ -196,59 +195,12 @@ fn denote_ring_expr_core<'a, A: ArithM<'a>>(
     })
 }
 
-/// `denoteRingExpr e`, the variables of the run.
-pub fn denote_ring_expr<'a, A: ArithM<'a>>(d: &mut A, e: &RingExpr) -> Res<Expr> {
-    denote_ring_expr_core(d, &mut |d, x| d.get_var(x), e)
-}
-
-/// `denoteRingExpr' vars e`.
-pub fn denote_ring_expr_prime<'a, A: ArithM<'a>>(
-    d: &mut A,
-    vars: &[Expr],
-    e: &RingExpr,
-) -> Res<Expr> {
+/// `denoteRingExpr vars e`: the variables index `vars`.
+pub fn denote_ring_expr<'a, A: ArithM<'a>>(d: &mut A, vars: &[Expr], e: &RingExpr) -> Res<Expr> {
     denote_ring_expr_core(
         d,
-        &mut |_, x| {
+        &|x| {
             let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
-            Ok(match vars.get(i) {
-                Some(v) => v.clone(),
-                None => {
-                    crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
-                }
-            })
-        },
-        e,
-    )
-}
-
-/// `denoteNatNum k` (a semiring numeral).
-pub fn denote_nat_num<'a, A: ArithM<'a>>(d: &mut A, k: &Nat) -> Res<Expr> {
-    let sr = d.get_semiring()?;
-    of_nat_lit(d, sr.u(), sr.r#type(), sr.semiring_inst(), k)
-}
-
-/// `denoteSemiringExpr' vars e`.
-pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
-    d: &mut A,
-    vars: &[Expr],
-    e: &RingExpr,
-) -> Res<Expr> {
-    Ok(match e.view() {
-        ExprView::Num { k } => {
-            if k < &Int::from_i64(0) {
-                let msg = crate::m!("internal error: negative numeral in semiring expression");
-                return crate::meta::imports::throw_error_meta(d.meta(), msg);
-            }
-            denote_nat_num(d, &k.nat_abs())?
-        }
-        ExprView::NatCast { k } => Expr::app(
-            get_nat_cast_fn_p(d)?,
-            crate::data::vocab::expr::mk_nat_lit(k.clone()),
-        ),
-        ExprView::Var { i } => {
-            let i = i.to_u64().map_or(usize::MAX, |v| v as usize);
             match vars.get(i) {
                 Some(v) => v.clone(),
                 None => {
@@ -256,34 +208,9 @@ pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
                     Expr::bvar(Nat::small(0))
                 }
             }
-        }
-        ExprView::Add { a, b } => {
-            let f = get_add_fn_p(d)?;
-            let (x, y) = (
-                denote_semiring_expr_prime(d, vars, a)?,
-                denote_semiring_expr_prime(d, vars, b)?,
-            );
-            app(f, &[&x, &y])
-        }
-        ExprView::Mul { a, b } => {
-            let f = get_mul_fn_p(d)?;
-            let (x, y) = (
-                denote_semiring_expr_prime(d, vars, a)?,
-                denote_semiring_expr_prime(d, vars, b)?,
-            );
-            app(f, &[&x, &y])
-        }
-        ExprView::Pow { a, k } => {
-            let f = get_pow_fn_p(d)?;
-            let x = denote_semiring_expr_prime(d, vars, a)?;
-            app(f, &[&x, &crate::data::vocab::expr::mk_nat_lit(k.clone())])
-        }
-        ExprView::Sub { .. } | ExprView::Neg { .. } | ExprView::IntCast { .. } => {
-            let msg = crate::m!("internal error: ring operation in semiring expression");
-            return crate::meta::imports::throw_error_meta(d.meta(), msg);
-        }
-        ExprView::_Phantom(..) => unreachable!(),
-    })
+        },
+        e,
+    )
 }
 
 /// The denotations as monad-generic entries (spec 002 DEC-4), over the dictionaries compiled
@@ -526,8 +453,8 @@ pub mod dict {
         )
     }
 
-    /// `denoteRingExprCore getVarExpr e`'s `go` (`vars` an array: `getVarExpr := fun x => pure
-    /// vars[x]!`; otherwise the `getVarExpr` closure itself).
+    /// `denoteRingExprCore getVarExpr e`'s `go` (`vars` an array: `getVarExpr := fun x =>
+    /// vars[x]!`; otherwise the pure `getVarExpr : Nat → Expr` closure itself).
     fn ring_go(d: &D, e: &RingExpr, vars: &Obj) -> Obj {
         match e.view() {
             ExprView::Num { k } => num(d, k.clone()),
@@ -551,12 +478,12 @@ pub mod dict {
                     d.pure(e.into_obj())
                 })
             }
-            // `vars` is `denoteRingExpr'`'s array (`fun x => pure vars[x]!`), or the
-            // `getVarExpr : Nat → m Expr` that `denoteRingExprCore` receives.
+            // `vars` is `denoteRingExpr`'s array (`fun x => vars[x]!`), or the
+            // `getVarExpr : Nat → Expr` that `denoteRingExprCore` receives.
             ExprView::Var { i } if vars.is_array() => {
                 d.pure(var_of(LArray::<Expr>::cast_ref(vars), i).into_obj())
             }
-            ExprView::Var { i } => Closure::cast_ref(vars).apply1(i.clone().into_obj()),
+            ExprView::Var { i } => d.pure(Closure::cast_ref(vars).apply1(i.clone().into_obj())),
             ExprView::Add { a, b } => binop(d, F::Add, a, b, vars),
             ExprView::Sub { a, b } => binop(d, F::Sub, a, b, vars),
             ExprView::Mul { a, b } => binop(d, F::Mul, a, b, vars),
@@ -766,9 +693,9 @@ pub mod dict {
             &get_var_expr,
         )
     }
-    /// The `denoteRingExpr'` entry.
-    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteRingExpr'", erased = [0])]
-    pub fn denote_ring_expr_prime(
+    /// The `denoteRingExpr` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteRingExpr", erased = [0])]
+    pub fn denote_ring_expr(
         monad: MonadD,
         err: ErrD,
         lift: LiftD,
@@ -787,9 +714,9 @@ pub mod dict {
         );
         ring_go(&d, &e, &vars.into_obj())
     }
-    /// The `denoteRingExpr'._redArg` entry.
-    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteRingExpr'._redArg")]
-    pub fn denote_ring_expr_prime_red(
+    /// The `denoteRingExpr._redArg` entry.
+    #[lean_obj::lean_export("Lean.Meta.Sym.Arith.denoteRingExpr._redArg")]
+    pub fn denote_ring_expr_red(
         monad: Obj,
         err: Obj,
         lift: Obj,

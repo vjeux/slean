@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/App.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/App.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): simplifying the arguments of an application and building its
 //! congruence proof, by the function's `CongrInfo` (a fixed prefix, interlaced rewritable
 //! arguments, or a congruence theorem), without inferring the type of any proof.
@@ -189,33 +189,6 @@ pub fn mk_congr(
             Ok(SResult::step(e2, h, false, cd1 || cd2))
         }
         _ => unreachable!(),
-    }
-}
-
-/// `mkCongrArg e f a ar` (`e = f a`): `mkCongr` for an unchanged `f`.
-pub fn mk_congr_arg(s: &mut SymM<'_>, e: &Expr, f: &Expr, a: &Expr, ar: &SResult) -> Res<SResult> {
-    match ar.view() {
-        ResultView::Rfl {
-            context_dependent, ..
-        } => Ok(mk_rfl_result_cd(context_dependent)),
-        ResultView::Step {
-            e_prime: a2,
-            proof: ha,
-            context_dependent,
-            ..
-        } => {
-            let alpha = infer_type(s, a.clone())?;
-            let u = get_level(s, alpha.clone())?;
-            let beta = infer_type(s, e.clone())?;
-            let v = get_level(s, beta.clone())?;
-            let e2 = mk_app_s(s, f.clone(), a2.clone())?;
-            let h = mk_app_n(
-                mk_const(CONGR_ARG.get(), vec![u, v]),
-                vec![alpha, beta, a.clone(), a2.clone(), f.clone(), ha.clone()],
-            );
-            Ok(SResult::step(e2, h, false, context_dependent))
-        }
-        ResultView::_Phantom(..) => unreachable!(),
     }
 }
 
@@ -991,18 +964,6 @@ pub fn entry_mk_congr(
     ar: SResult,
 ) -> Res<SResult> {
     mk_congr(s, &e, &f, &a, &fr, &ar)
-}
-
-/// `mkCongrArg e f a ar h`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkCongrArg", erased = [4], boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_congr_arg(
-    s: &mut SymM<'_>,
-    e: Expr,
-    f: Expr,
-    a: Expr,
-    ar: SResult,
-) -> Res<SResult> {
-    mk_congr_arg(s, &e, &f, &a, &ar)
 }
 
 /// `mkCongrFun e f a f' hf h done contextDependent`.

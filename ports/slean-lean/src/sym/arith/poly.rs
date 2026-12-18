@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Poly.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/Poly.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): monomial and polynomial operations of the commutative ring solver
 //! (`Lean.Grind.CommRing`, whose types and core operations are in `Init.Grind.Ring.CommSolver`).
 //!
@@ -260,6 +260,49 @@ pub fn poly_check_no_unit_mon(p: &Poly) -> bool {
         .all(|(_, m)| !matches!(m.view(), MonView::Unit))
 }
 
+/// `Poly.gcdCoeffs p`: the gcd of the coefficients, the constant included.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.gcdCoeffs", boxed)]
+pub fn poly_gcd_coeffs(p: &Poly) -> Nat {
+    match p.view() {
+        PolyView::Num { k } => k.nat_abs(),
+        PolyView::Add { k, p, .. } => poly_gcd_coeffs_go(p, k.nat_abs()),
+    }
+}
+
+/// `Poly.gcdCoeffs.go p acc` (private): the gcd of `acc` and the coefficients of `p`, stopping
+/// at `1`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.gcdCoeffs.go",
+    boxed
+)]
+pub fn poly_gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
+    let mut acc = acc;
+    let mut cur = p;
+    loop {
+        if acc == nat(1) {
+            return acc;
+        }
+        match cur.view() {
+            PolyView::Num { k } => return acc.gcd(&k.nat_abs()),
+            PolyView::Add { k, p, .. } => {
+                acc = acc.gcd(&k.nat_abs());
+                cur = p;
+            }
+        }
+    }
+}
+
+/// `Poly.divConst p a`: each coefficient divided by `a` (`Int` division, `Int.ediv`).
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.divConst", boxed)]
+pub fn poly_div_const(p: Poly, a: &Int) -> Poly {
+    let (ts, c) = terms(&p);
+    ts.into_iter()
+        .rev()
+        .fold(Poly::num(c.ediv(a)), |acc, (k, m)| {
+            Poly::add(k.ediv(a), m.clone(), acc)
+        })
+}
+
 /// `Mon.size m`: the number of powers.
 fn mon_len(mut m: &Mon) -> usize {
     let mut n = 0;
@@ -290,6 +333,26 @@ pub fn poly_size(p: &Poly) -> Nat {
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.length", boxed)]
 pub fn poly_length(p: &Poly) -> Nat {
     nat(terms(p).0.len())
+}
+
+/// `Poly.maxDegreeOf p x`: the largest exponent of `x` in `p`'s monomials.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.maxDegreeOf", boxed)]
+pub fn poly_max_degree_of(p: &Poly, x: &Nat) -> Nat {
+    poly_max_degree_of_go(x, p, nat(0))
+}
+
+/// `Poly.maxDegreeOf.go x p max` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.maxDegreeOf.go",
+    boxed
+)]
+pub fn poly_max_degree_of_go(x: &Nat, p: &Poly, max: Nat) -> Nat {
+    terms(p).0.iter().fold(max, |acc, (_, m)| {
+        std::cmp::max(
+            acc,
+            slean_init::tactics::init::grind::ring::comm_solver::degree_of(m, x),
+        )
+    })
 }
 
 /// `Power.toExpr pw`: `x` or `x ^ k`.

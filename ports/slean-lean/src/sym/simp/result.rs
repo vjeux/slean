@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Result.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Result.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): operations on `simp` results, and chaining two steps by
 //! `Eq.trans`.
 //!
@@ -7,7 +7,7 @@
 
 use crate::name;
 use crate::sym::infer_type::{get_level, infer_type};
-use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const, mk_rfl_result_cd};
+use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SymM;
@@ -80,23 +80,6 @@ pub fn result_mark_as_done(r: SResult) -> SResult {
             context_dependent,
             ..
         } => SResult::step(e_prime.clone(), proof.clone(), true, context_dependent),
-        ResultView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `r.markAsNotDone`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.markAsNotDone")]
-pub fn result_mark_as_not_done(r: SResult) -> SResult {
-    match r.view() {
-        ResultView::Rfl {
-            context_dependent, ..
-        } => mk_rfl_result_cd(context_dependent),
-        ResultView::Step {
-            e_prime,
-            proof,
-            context_dependent,
-            ..
-        } => SResult::step(e_prime.clone(), proof.clone(), false, context_dependent),
         ResultView::_Phantom(..) => unreachable!(),
     }
 }

@@ -1,9 +1,6 @@
 //! `Lean.Meta.Sym.Simp.*`.
 
 pub mod app;
-
-pub mod arith;
-
 pub mod attr;
 pub mod congr_info;
 pub mod control_flow;
@@ -16,7 +13,6 @@ pub mod goal;
 pub mod have;
 pub mod lambda;
 pub mod main;
-pub mod reduce;
 pub mod result;
 pub mod rewrite;
 pub mod simp_m;
