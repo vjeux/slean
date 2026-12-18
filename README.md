@@ -1,6 +1,6 @@
 # slean
 
-A Rust implementation of the [Lean 4](https://github.com/leanprover/lean4) compiler and toolchain (`lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, `leanir`, `repl`), built as a drop-in replacement for Lean `v4.36.0`.
+A Rust implementation of the [Lean 4](https://github.com/leanprover/lean4) compiler and toolchain (`lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, `leanir`, `repl`), built as a drop-in replacement for Lean `v4.37.0` on this branch (`lean-4.37.0`; `main` targets `v4.36.0`). This branch has no release yet: the installers below install the latest release, which is built from `main` for Lean `v4.36.0`, so build this branch from source (below) for `v4.37.0`.
 
 Every compiler subsystem — parser, environment, elaborator, type-class search, `simp`, `grind`, `bv_decide`, LCNF/IR compiler, bytecode interpreter, Cranelift JIT/AOT, Lake, language server, REPL, and kernel — is implemented in Rust inside a single multi-call binary.
 
@@ -33,7 +33,7 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 Windows and Linux ARM64 toolchains are not shipped yet.
 
-## Use on an existing Lean `v4.36.0` project
+## Use on an existing Lean `v4.36.0` project (the latest release)
 
 `slean` ships drop-in `lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, and `leanir` binaries.
 
@@ -75,7 +75,7 @@ Requirements: Rust (stable; `rust-toolchain.toml` selects it), clang, git and el
 
 ```bash
 git clone https://github.com/vjeux/slean && cd slean
-elan toolchain install leanprover/lean4:v4.36.0   # the Lean release slean builds from (no Lean build)
+elan toolchain install leanprover/lean4:v4.37.0   # the Lean release slean builds from (no Lean build)
 cargo xtask slean --lto  # the multi-call binary and a toolchain in target/slean-toolchain
 elan toolchain link slean target/slean-toolchain
 ```
