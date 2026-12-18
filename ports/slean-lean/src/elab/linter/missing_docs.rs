@@ -22,20 +22,12 @@ fn cmd_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Command", k])
 }
 
-/// `getDocStringText stx` at `CommandElabM` (src/Lean/DocString/Extension.lean): the text of a
-/// Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else `throwErrorAt stx
-/// "unexpected doc string{indentD stx}"`.
+/// `getDocStringText stx` at `CommandElabM` (src/Lean/DocString/Extension.lean): the text of the
+/// doc comment's body, else `throwErrorAt stx "unexpected doc string{indentD stx}"`.
 fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> {
-    let body = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
-
-    if let SyntaxView::Node { kind, args, .. } = body.view()
-        && *kind == cmd_kind("commentBody")
-        && args.len() == 2
-        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
-    {
-        return Ok(val.clone());
+    if let Some(text) = crate::parser::safe::doc_extension::extract_doc_string_text(&stx) {
+        return Ok(text);
     }
-
     let msg = MessageData::compose(
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "unexpected doc string",
@@ -1038,13 +1030,12 @@ lean_obj::global! {
 
 lean_obj::import! {
     /// `PersistentEnvExtension.getState` (its type arguments erased).
-    fn persistent_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj, gen_recorded: u8) -> Obj =
+    fn persistent_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l_Lean_PersistentEnvExtension_getState___redArg";
 }
 
 /// `getHandlers env` (src/Lean/Linter/MissingDocs.lean): `(missingDocsExt.getState env).2`, the
-/// getter's defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`,
-/// `genRecorded := false`).
+/// getter's defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`).
 #[lean_obj::lean_export("Lean.Linter.MissingDocs.getHandlers")]
 pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> Obj {
     // `Inhabited (List (Name × Name) × NameMap Handler)`: `([], {})`, for the getter's panic path
@@ -1052,9 +1043,9 @@ pub fn get_handlers(env: lean_types::lean::environment::LeanEnvironment) -> Obj 
 }
 
 /// `(ext.getState env).2` for a persistent extension whose state is a pair, with the getter's
-/// source defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`,
-/// `genRecorded := false`); `snd_default` is the pair's second half in its `Inhabited` default
-/// (the first is `[]`), for the getter's panic path.
+/// source defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl := .anonymous`);
+/// `snd_default` is the pair's second half in its `Inhabited` default (the first is `[]`), for
+/// the getter's panic path.
 pub(crate) fn persistent_state_snd(
     ext: &Obj,
     env: lean_types::lean::environment::LeanEnvironment,

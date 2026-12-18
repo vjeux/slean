@@ -345,7 +345,7 @@ lean_obj::import! {
         "l_Lean_Elab_Command_runTermElabM___redArg"(k, m..2);
     /// The metadata's elaboration and evaluation (this module's compiled lambda).
     pap fn eval_metadata_pap(ty: lean_obj::Obj, t: lean_obj::Obj, b: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation___lam__1___boxed" / 11;
+        "l_Lean_Elab_ErrorExplanation_elabRegisterErrorExplanation___lam__0___boxed" / 11;
     /// `SimplePersistentEnvExtension.getState ext env`.
     fn simple_ext_state(inst: lean_obj::Obj, ext: &lean_obj::Obj, env: lean_obj::Obj, async_mode: &lean_obj::Obj, async_decl: lean_obj::Obj) -> lean_obj::Obj =
         "l_Lean_SimplePersistentEnvExtension_getState___redArg";
@@ -499,15 +499,15 @@ pub fn elab_register_error_explanation(
     })
 }
 
-/// `elabRegisterErrorExplanation._lam_1 ty t b`: the metadata: `t` elaborated against `ty`
+/// `elabRegisterErrorExplanation._lam_0 ty t b`: the metadata: `t` elaborated against `ty`
 /// (`ErrorExplanation.Metadata`), refused when it has synthetic sorries, then evaluated
 /// (`evalExpr`, safe, `checkMeta := b`).
 #[lean_obj::lean_export(
-    "Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation._lam_1",
+    "Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation._lam_0",
     via = "Lean.Elab.Term.TermElabM",
     boxed
 )]
-pub fn elab_register_error_explanation_lam_1(
+pub fn elab_register_error_explanation_lam_0(
     m: &mut lean_types::monad::TermM<'_>,
     ty: lean_obj::Obj,
     t: lean_obj::Obj,

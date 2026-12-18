@@ -285,7 +285,7 @@ lean_obj::import! {
     /// `saveState` (MetaM).
     fn meta_save_state(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_saveState"(m..4);
     /// `SavedState.restore s` (MetaM).
-    fn meta_restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_SavedState_restore"(s, m..4);
+    fn meta_restore(m: &mut lean_types::monad::MetaM<'_>, s: &lean_obj::Obj) -> Result<lean_obj::Obj, Exception> = "l_Lean_Meta_SavedState_restore"(s, m..4);
 }
 
 /// Whether `ex` must propagate through `<|>` (an interrupt or a runtime exception).
@@ -326,7 +326,7 @@ pub fn mk_message_data(
         Ok(r) => return Ok(r),
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(_) => {
-            meta_restore(m, s1)?;
+            meta_restore(m, &s1)?;
         }
     }
     let s2 = meta_save_state(m)?;
@@ -340,7 +340,7 @@ pub fn mk_message_data(
         }
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(_) => {
-            meta_restore(m, s2)?;
+            meta_restore(m, &s2)?;
         }
     }
     let ty = crate::meta::infer_type::exports::infer_type_imp(m, e)?;
@@ -441,7 +441,7 @@ pub fn mk_format(
         Ok(r) => return Ok(r),
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(_) => {
-            meta_restore(m, s1)?;
+            meta_restore(m, &s1)?;
         }
     }
     let s2 = meta_save_state(m)?;
@@ -449,7 +449,7 @@ pub fn mk_format(
         Ok(r) => return Ok(r),
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(_) => {
-            meta_restore(m, s2)?;
+            meta_restore(m, &s2)?;
         }
     }
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());

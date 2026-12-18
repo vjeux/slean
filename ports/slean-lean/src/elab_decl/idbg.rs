@@ -1122,14 +1122,14 @@ fn string_to_nat_q(s: &str) -> Option<Nat> {
     Some(n)
 }
 
-/// `sendMsg client msg`: the message's byte length and a newline, then its bytes.
+/// `sendMsg client msg`: the message's byte length and a newline, then its bytes (`String.toUTF8`).
 #[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg", io, boxed)]
 pub fn send_msg(
     client: &lean_types::lean_std::r#async::tcp::Client,
-    msg: LString,
+    msg: &LString,
 ) -> core::result::Result<(), IoErr> {
     let client = client.as_obj();
-    let bytes = lean_types::externs::init::prelude::string_to_byte_array(msg);
+    let bytes = lean_types::externs::init::prelude::string_to_byte_array(msg.clone());
     let size = bytes_of(&bytes).len();
     let header = lean_types::externs::init::prelude::string_to_byte_array(LString::new(&format!(
         "{size}\n"
@@ -1232,7 +1232,7 @@ pub fn idbg_server_port(
     let client = lean_types::lean_std::r#async::tcp::Client::from_obj(await_promise(
         uv_tcp_accept(&server),
     )?);
-    send_msg(&client, crate::data::data::json::compress(expr_json))?;
+    send_msg(&client, &crate::data::data::json::compress(expr_json))?;
     let result = recv_msg(&client)?;
     await_promise(uv_tcp_shutdown(client.as_obj()))?;
     Ok(LOption::some(result))
@@ -1448,7 +1448,7 @@ fn idbg_client_exchange(
     let value = of_except(expr_from_json_q(get("value")?))?;
     let fn_val = idbg_compile_and_eval(base_env.clone(), ty, value)?;
     let result = LString::from_obj(Closure::cast_ref(apply).apply1(fn_val));
-    send_msg(&client, result)?;
+    send_msg(&client, &result)?;
     await_promise(uv_tcp_shutdown(client.as_obj()))?;
     Ok(())
 }

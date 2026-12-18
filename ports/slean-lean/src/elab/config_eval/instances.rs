@@ -21,7 +21,7 @@ pub(crate) mod imports {
         pub fn save_state(m: &mut lean_types::monad::MetaM<'_>) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Meta_saveState"(m..4);
         /// `SavedState.restore s` (MetaM).
-        pub fn restore(m: &mut lean_types::monad::MetaM<'_>, s: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
+        pub fn restore(m: &mut lean_types::monad::MetaM<'_>, s: &lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Meta_SavedState_restore"(s, m..4);
     }
 }
@@ -346,7 +346,7 @@ fn or_else<T>(
 ) -> R<T> {
     let s = imports::save_state(m.inner_mut())?;
     lean_obj::except::try_catch(m, x, |m, _| {
-        imports::restore(m.inner_mut(), s)?;
+        imports::restore(m.inner_mut(), &s)?;
         y(m)
     })
 }
@@ -548,7 +548,7 @@ fn or_else_meta<T>(
 ) -> R<T> {
     let s = imports::save_state(m)?;
     lean_obj::except::try_catch(m, x, |m, _| {
-        imports::restore(m, s)?;
+        imports::restore(m, &s)?;
         y(m)
     })
 }

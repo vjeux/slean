@@ -17,7 +17,7 @@ type R<T> = Result<T, Exception>;
 
 lean_obj::import! {
     /// `PersistentEnvExtension.getState` (its type arguments erased).
-    fn get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, level: Obj, b: u8) -> Obj =
+    fn get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, level: Obj) -> Obj =
         "l_Lean_PersistentEnvExtension_getState___redArg";
     /// `MessageData.andList xs`.
     fn and_list(xs: lean_types::List<MessageData>) -> MessageData = "l_Lean_MessageData_andList";
@@ -91,7 +91,6 @@ pub fn get_names_from(
         env,
         &Obj::boxed(1),
         Obj::boxed(0),
-        0,
     );
     slean_rt::containers::tree_map::raw::foldl(&drs, Vec::new(), |mut nms, k, v| {
         let nm = Name::from_obj(k.clone());

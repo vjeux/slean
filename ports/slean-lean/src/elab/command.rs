@@ -2888,7 +2888,7 @@ pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> Com
 
 /// `logException` specialized at `runLinters` (`CommandElabM`): [`log_exception`].
 #[lean_obj::lean_export(
-    "Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4",
+    "Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_3",
     via = "Lean.Elab.Command.CommandElabM",
     boxed
 )]

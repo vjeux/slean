@@ -890,7 +890,7 @@ mod check_kind_paps {
         pub pap fn fail(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__0" / 3;
         pub pap fn check_private(k: lean_obj::Obj, fail: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__1" / 4;
         pub pap fn private_name(k: lean_obj::Obj, fail: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__2___boxed" / 6;
-        pub pap fn try_private(fail: lean_obj::Obj, k: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3___boxed" / 6;
+        pub pap fn try_private(fail: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj, k: lean_obj::Obj, valid: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3___boxed" / 7;
         pub pap fn check(k: lean_obj::Obj, fail: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__4" / 7;
         pub pap fn at_prefix(inst_monad: lean_obj::Obj, inst_env: lean_obj::Obj, inst_error: lean_obj::Obj, k: lean_obj::Obj, pre: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg___lam__0___boxed" / 6;
     }
@@ -956,19 +956,26 @@ pub fn check_syntax_node_kind_private_name(
     ])
 }
 
-/// `checkSyntaxNodeKind`'s `if !(← getEnv).isExporting && !isPrivateName k` (its `_lam_3`).
+/// `checkSyntaxNodeKind`'s `if !(← getEnv).isExporting && !isPrivateName k` (its `_lam_3`), as
+/// v4.35.0 compiles it: `valid` is the first `isValidSyntaxNodeKind` check's result (`false`
+/// wherever `_lam_4` builds it), merged into the condition's join points.
+#[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_3", boxed)]
 pub fn check_syntax_node_kind_try_private(
     fail: lean_obj::Obj,
-    k: &lean_obj::Obj,
     to_bind: lean_obj::Obj,
     get_env: lean_obj::Obj,
     f: lean_obj::Obj,
+    k: &lean_obj::Obj,
+    valid: bool,
     env: &lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
-    if !LeanEnvironment::cast_ref(env).is_exporting()
-        && !crate::core::private_name::is_private_name(Name::cast_ref(k))
+    // The join points of v4.35.0's IR: the private-name test is reached when not exporting (or
+    // `valid`), and it binds `getEnv` to `f` when `k` is not private (or `valid`).
+    let reaches_private_test = !LeanEnvironment::cast_ref(env).is_exporting() || valid;
+    if reaches_private_test
+        && (!crate::core::private_name::is_private_name(Name::cast_ref(k)) || valid)
     {
         return lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
             lean_obj::Obj::boxed(0),
@@ -992,14 +999,22 @@ pub fn check_syntax_node_kind_check(
     to_pure: lean_obj::Obj,
     env: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    if crate::parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
+    let valid = crate::parser::safe::extension::wrap_entries::is_valid_syntax_node_kind(
         lean_obj::Value::from_obj(env),
         Name::from_obj(k.clone()),
-    ) {
+    );
+    if valid {
         return lean_obj::closure::Closure::cast_ref(&to_pure)
             .apply(vec![lean_obj::Obj::boxed(0), k]);
     }
-    let g = check_kind_paps::try_private(fail, k, to_bind.clone(), get_env.clone(), f);
+    let g = check_kind_paps::try_private(
+        fail,
+        to_bind.clone(),
+        get_env.clone(),
+        f,
+        k,
+        lean_obj::Obj::boxed(valid as usize),
+    );
     lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),

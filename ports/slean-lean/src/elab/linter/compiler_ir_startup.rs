@@ -296,14 +296,14 @@ pub fn missing_docs_handler_attr_erase(
     crate::meta::startup::attr_cannot_be_erased(m, &attr)
 }
 
-/// The missing-docs-handler attributes' `add` (`initFn._lam_2`): global only; a non-builtin
+/// The missing-docs-handler attributes' `add` (`initFn._lam_1`): global only; a non-builtin
 /// handler must be `meta` and declared in the current module; the declaration a `Handler` or
 /// `SimpleHandler` (else the original's error); then for the builtin attribute `declareBuiltin
 /// declName (addBuiltinHandler key h)`, else `missingDocsExt.addEntry env (declName, key, ←
 /// mkHandler declName)`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
+    "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_1._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -438,6 +438,6 @@ pub fn missing_docs_handler_attr_add(
 }
 
 lean_obj::import! {
-    pap fn mdh_add(lean: Obj, linter: Obj, missing_docs: Obj, builtin: Obj, anonymous: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 12;
+    pap fn mdh_add(lean: Obj, linter: Obj, missing_docs: Obj, builtin: Obj, anonymous: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__1_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 12;
     pap fn mdh_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 5;
 }
