@@ -636,9 +636,11 @@ fn blame_draft(
             cmd.arg(format!("-L{a},{b}:{f}"));
         }
         cmd.output().ok().and_then(|o| {
-            String::from_utf8_lossy(&o.stdout)
+            // The latest commit, preferring one that is not a tool's sweep (`xtask …`: e.g. the
+            // panic positions every port's messages were checked against).
+            let commits: Vec<(String, String, String)> = String::from_utf8_lossy(&o.stdout)
                 .lines()
-                .find(|l| !l.trim().is_empty())
+                .filter(|l| l.matches('\t').count() >= 2)
                 .map(|l| {
                     let mut parts = l.splitn(3, '\t');
                     let hash = parts.next().unwrap_or("").to_string();
@@ -646,6 +648,12 @@ fn blame_draft(
                     let subject: String = parts.next().unwrap_or("").chars().take(72).collect();
                     (hash, date, subject)
                 })
+                .collect();
+            let pick = commits
+                .iter()
+                .find(|(_, _, s)| !s.starts_with("xtask "))
+                .or(commits.first());
+            pick.cloned()
         })
     };
     match latest_commit(&format!("{rev}..HEAD")) {
