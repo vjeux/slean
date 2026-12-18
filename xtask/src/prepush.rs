@@ -332,6 +332,8 @@ struct Phases {
     cur: Option<(&'static str, std::time::Instant)>,
     done: Vec<(&'static str, f64)>,
     ok: bool,
+    /// Where the phase and timings files go (`target/`).
+    dir: std::path::PathBuf,
 }
 
 /// spec 004 FR19: the running phase's time budget in seconds, bounding each command it runs.
@@ -359,6 +361,22 @@ pub fn phase_budget(name: &str) -> u64 {
 }
 
 impl Phases {
+    /// A run's phases, from its setup on, its files in `dir`.
+    fn new(dir: std::path::PathBuf) -> Self {
+        Phases {
+            cur: Some(("setup", std::time::Instant::now())),
+            done: vec![],
+            ok: false,
+            dir,
+        }
+    }
+
+    /// The run ended well: its timings name no failed phase (spec 004 FR13; Dec 18, a retry
+    /// that needed no build landed with `setup=2 failed=setup` in push's summary).
+    fn finish(&mut self) {
+        self.ok = true;
+    }
+
     fn start(&mut self, name: &'static str) {
         if let Some((n, t)) = self.cur.take() {
             self.done.push((n, t.elapsed().as_secs_f64()));
@@ -371,7 +389,7 @@ impl Phases {
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
         let _ = std::fs::write(
-            repo_root().join("target/prepush-phase.txt"),
+            self.dir.join("prepush-phase.txt"),
             format!("{name} {now} {budget}\n"),
         );
     }
@@ -389,20 +407,13 @@ impl Drop for Phases {
         if let Some(f) = failed {
             line.push(format!("failed={f}"));
         }
-        let _ = std::fs::write(
-            repo_root().join("target/prepush-timings.txt"),
-            line.join(" "),
-        );
+        let _ = std::fs::write(self.dir.join("prepush-timings.txt"), line.join(" "));
     }
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["retry-incoming", "batch-sides", "base"])?;
-    let mut phases = Phases {
-        cur: Some(("setup", std::time::Instant::now())),
-        done: vec![],
-        ok: false,
-    };
+    let mut phases = Phases::new(repo_root().join("target"));
     // The main the checks compare with (`--base REF`, default origin/main: the merge queue's
     // merger names its remote's).
     let base_ref = args.value("base").unwrap_or("origin/main").to_string();
@@ -501,6 +512,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!(
                     "pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}"
                 );
+                phases.finish();
                 return Ok(());
             }
             Some(why) => eprintln!("pre-push: the retry builds: {why}"),
@@ -530,6 +542,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 println!(
                     "pre-push: OK, the batch ({head}) is ready to land onto origin/main {main}"
                 );
+                phases.finish();
                 return Ok(());
             }
             Some(why) => eprintln!("pre-push: the batch builds: {why}"),
@@ -552,7 +565,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             eprintln!("pre-push: documentation only (no spec changed): nothing to check");
         }
-        phases.ok = true;
+        phases.finish();
         return Ok(());
     }
     phases.start("fmt");
@@ -618,7 +631,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             cargo(&a.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
         }
     }
-    phases.ok = true;
+    phases.finish();
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
     Ok(())
 }
@@ -741,9 +754,31 @@ fn resurrected_files<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        check_args, check_unique_swaps, clean_index, resurrected_files, retry_build_reason,
+        Phases, check_args, check_unique_swaps, clean_index, resurrected_files, retry_build_reason,
         untracked_sources,
     };
+
+    /// spec 004 FR13: a run's timings name the phase it failed in, and a run that ended well (a
+    /// retry or batch that needed no build included) names none (Dec 18: a landed retry read
+    /// `setup=2 failed=setup`). Positive control: a run dropped in its fmt phase names it.
+    #[test]
+    fn a_run_that_ends_well_names_no_failed_phase() {
+        let dir = std::env::temp_dir().join(format!("slean-phases-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let timings = || std::fs::read_to_string(dir.join("prepush-timings.txt")).unwrap();
+        {
+            let mut p = Phases::new(dir.clone());
+            p.start("fmt");
+        }
+        assert!(timings().contains("failed=fmt"), "{}", timings());
+        {
+            let mut p = Phases::new(dir.clone());
+            p.finish();
+        }
+        assert!(timings().starts_with("setup="), "{}", timings());
+        assert!(!timings().contains("failed"), "{}", timings());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 004 FR1: the toolchain's runtime archive is type-checked as `xtask slean` builds it:
     /// the same package and features, without code generation (positive control: a command line
