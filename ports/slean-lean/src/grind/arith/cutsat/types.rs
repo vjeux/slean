@@ -108,3 +108,41 @@ pub fn inst_inhabited_cooper_split() -> Inhabited<CooperSplit> {
         CooperSplitProof::dec(FVarId::from_obj(lean_obj::Obj::boxed(0))),
     ))
 }
+
+/// `instInhabitedOrHullKind.default`: `.le`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullKind.default",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
+pub fn inst_inhabited_or_hull_kind_default() -> u8 {
+    0u8
+}
+
+/// `instInhabitedOrHullKind`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullKind",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
+pub fn inst_inhabited_or_hull_kind() -> u8 {
+    inst_inhabited_or_hull_kind_default()
+}
+
+/// `instInhabitedOrHullAlt.default`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullAlt.default",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
+pub fn inst_inhabited_or_hull_alt_default()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAlt {
+    <lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAlt as lean_types::derive::Inhabited>::default_value()
+}
+
+/// `instInhabitedOrHullAlt`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.instInhabitedOrHullAlt",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"
+)]
+pub fn inst_inhabited_or_hull_alt()
+-> lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAlt {
+    inst_inhabited_or_hull_alt_default()
+}

@@ -1429,6 +1429,9 @@ lean_obj::lean_module_init! {
     "Lean.Data.AssocList" {
         imports ["Init.Data.List.Impl"];
     }
+    "Lean.Data.BudgetedCache" {
+        imports ["Init.System.IO", "Lean.Data.LBool", "Lean.Data.PersistentHashMap"];
+    }
     "Lean.Data.DeclarationRange" {
         imports ["Lean.Data.Position"];
         steps [
@@ -8327,6 +8330,9 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Sym.MaxFVar" {
         imports ["Lean.Meta.Sym.SymM"];
     }
+    "Lean.Meta.Sym.OccursCheck" {
+        imports ["Lean.Meta.Sym.SymM"];
+    }
     "Lean.Meta.Sym.Offset" {
         imports ["Lean.Meta.Sym.LitValues"];
     }
@@ -9770,6 +9776,25 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm",
         ];
     }
+    "Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof" {
+        imports [
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types",
+            "Lean.Meta.Tactic.Grind.Diseq",
+            "Lean.Meta.Tactic.Grind.ProofUtil",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.CommRing",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.VarRename",
+            "Lean.Meta.Sym.Arith.VarRename",
+            "Lean.Meta.Sym.Arith.ToExpr",
+        ];
+        steps [
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls_default,
+            exported l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls,
+            exported l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_ctxType,
+        ];
+        extern_boxed [
+            l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_EqCnstr_toExprProof___boxed = lean_cutsat_eq_cnstr_to_proof(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
+        ];
+    }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.ReorderVars" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types",
@@ -9800,6 +9825,27 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCase,
             exported l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind_default,
             exported l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind,
+        ];
+    }
+    "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types" {
+        imports [
+            "Init.Data.Int.Linear",
+            "Lean.Meta.Tactic.Grind.Arith.Util",
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.Types",
+        ];
+        globals [l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt];
+        steps [
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedOrHullKind_default,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedOrHullKind,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedOrHullAlt_default,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedOrHullAlt,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplit,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState,
+            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt,
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.Util" {
@@ -10129,6 +10175,38 @@ lean_obj::lean_module_init! {
         steps [
             exported l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________,
             exported l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent,
+        ];
+    }
+    "Lean.Meta.Tactic.Grind.Attr" {
+        imports [
+            "Lean.Meta.Tactic.Grind.Injective",
+            "Lean.Meta.Tactic.Grind.Cases",
+            "Lean.Meta.Tactic.Grind.ExtAttr",
+            "Lean.Meta.Tactic.Grind.Homo",
+            "Lean.Meta.Sym.DSimp.Rewrite",
+        ];
+        globals [
+            l_Lean_Meta_Grind_normExt,
+            l_Lean_Meta_Grind_normSymExt,
+            l_Lean_Meta_Grind_extensionMapRef,
+            l_Lean_Meta_Grind_grindExt,
+            l_Lean_Meta_Grind_liaExt,
+        ];
+        steps [
+            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2724751884____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_normExt,
+            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_448808965____hygCtx___hyg_2_,
+            exported l_Lean_Meta_Grind_instInhabitedNormSymTheorems_default,
+            exported l_Lean_Meta_Grind_instInhabitedNormSymTheorems,
+            exported l_Lean_Meta_Grind_instInhabitedNormSymEntry_default,
+            exported l_Lean_Meta_Grind_instInhabitedNormSymEntry,
+            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2087691235____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_normSymExt,
+            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_420965636____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_extensionMapRef,
+            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_793357512____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_grindExt,
+            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_4077740362____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_liaExt,
+        ];
+        meta_steps [
+            exported l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___auto__1,
+            exported l_Lean_Meta_Grind_registerAttr___auto__1,
         ];
     }
     "Lean.Meta.Tactic.Grind.BVDecide" {

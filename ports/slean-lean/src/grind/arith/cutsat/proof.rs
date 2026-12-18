@@ -2352,7 +2352,11 @@ fn cnst0(n: &Name) -> Expr {
 }
 
 /// `ctxType` (private): `RArray Int`.
-fn ctx_type() -> Expr {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ctxType",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof"
+)]
+pub fn ctx_type() -> Expr {
     Expr::app(
         Expr::r#const(
             C_RARRAY.get().clone(),
@@ -2790,3 +2794,13 @@ pub fn entry_get_ring_context(m: &mut PM<'_>) -> Res<Expr> {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "proof/derived.rs"]
 pub mod derived;
+
+/// `instInhabitedEpochDecls` (private; its `.default` is the derived instantiation's): no
+/// declaration at any epoch.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.instInhabitedEpochDecls",
+    module = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof"
+)]
+pub fn inst_inhabited_epoch_decls() -> EpochDecls {
+    <EpochDecls as lean_types::derive::Inhabited>::default_value()
+}

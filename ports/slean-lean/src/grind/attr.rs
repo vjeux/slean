@@ -1551,3 +1551,18 @@ pub fn register_attr(
     r.modify(|map| map.insert(attr_name, ext.clone()));
     Ok(ext)
 }
+
+/// This module's closed constants (spec 016): the `Inhabited` instances of `NormSymEntry` and
+/// `NormSymTheorems` (lean-types skips their exported functions), each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_types::lean::meta::tactic::grind::attr::{NormSymEntry, NormSymTheorems};
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedNormSymEntry.default", module = "Lean.Meta.Tactic.Grind.Attr")] pub c_l_lean_meta_grind_instinhabitednormsymentry_default "Lean.Meta.Grind.instInhabitedNormSymEntry.default" = {
+        lean_obj::Value::into_obj(<NormSymEntry as lean_types::derive::Inhabited>::default_value())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedNormSymEntry", module = "Lean.Meta.Tactic.Grind.Attr")] pub c_l_lean_meta_grind_instinhabitednormsymentry "Lean.Meta.Grind.instInhabitedNormSymEntry" = { c_l_lean_meta_grind_instinhabitednormsymentry_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedNormSymTheorems.default", module = "Lean.Meta.Tactic.Grind.Attr")] pub c_l_lean_meta_grind_instinhabitednormsymtheorems_default "Lean.Meta.Grind.instInhabitedNormSymTheorems.default" = {
+        lean_obj::Value::into_obj(<NormSymTheorems as lean_types::derive::Inhabited>::default_value())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedNormSymTheorems", module = "Lean.Meta.Tactic.Grind.Attr")] pub c_l_lean_meta_grind_instinhabitednormsymtheorems "Lean.Meta.Grind.instInhabitedNormSymTheorems" = { c_l_lean_meta_grind_instinhabitednormsymtheorems_default() } }
+}
