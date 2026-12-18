@@ -12,6 +12,7 @@
 pub mod env;
 pub mod hash;
 pub mod lru;
+pub mod mem;
 pub mod panic;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;

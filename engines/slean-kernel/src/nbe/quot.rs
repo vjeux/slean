@@ -1,17 +1,20 @@
-//! Checking the declarations Lean's kernel generates constants for: the quotient package and
-//! inductive blocks, as `addDecl` gives them and as an export states them.
+//! The quotient package (spec 014 FR9): its constants, as `addDecl` gives them (`add_quot`) and as
+//! an export states them (`check_quot`), on the block checker ([`super::block::BlockTc`]).
 //!
-//! Ported from Lean 4's `src/kernel/environment.cpp` and `quot.cpp` (v4.36.0).
+//! Ported from Lean 4's `src/kernel/quot.cpp` (v4.36.0).
 
 use slean_term::decl::*;
 use slean_term::*;
 
+use super::block::BlockTc;
+use super::inductive::check_name;
+use crate::error::{R, reject};
 use crate::expr::expr_eqv;
-use crate::inductive::{IndCtor, IndDecl, IndTc, IndType, check_name};
-use crate::tc::{R, reject};
 
 /// `check_eq_type` of `quot.cpp`.
-fn check_eq_type(tc: &mut dyn IndTc<'_>) -> R<()> {
+fn check_eq_type<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+) -> R<()> {
     let n = tc.names().clone();
     let info = tc.get_const(n.eq)?;
     let ConstantInfo::Induct(eqv) = &*info else {
@@ -68,7 +71,11 @@ fn check_eq_type(tc: &mut dyn IndTc<'_>) -> R<()> {
 
 /// The type `add_quot` gives the quotient constant of kind `k`, over the universe parameters `ps`
 /// (one for `Quot`, `Quot.mk`, `Quot.ind`; two for `Quot.lift`).
-fn quot_type(tc: &mut dyn IndTc<'_>, k: QuotKind, ps: &[NameId]) -> R<ExprId> {
+fn quot_type<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    k: QuotKind,
+    ps: &[NameId],
+) -> R<ExprId> {
     let n = tc.names().clone();
     let st = tc.st();
     let u = st.mk_param(ps[0]);
@@ -171,7 +178,9 @@ fn quot_type(tc: &mut dyn IndTc<'_>, k: QuotKind, ps: &[NameId]) -> R<ExprId> {
 /// `environment::add_quot` (kernel/quot.cpp): the four constants of the quotient package, as Lean's
 /// kernel declares them (universe parameters `u`, and `v` for `Quot.lift`), once `Eq` is checked
 /// to be the expected type (spec 014 FR15).
-pub(crate) fn add_quot(tc: &mut dyn IndTc<'_>) -> R<Vec<ConstantInfo>> {
+pub(crate) fn add_quot<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+) -> R<Vec<ConstantInfo>> {
     tc.set_safety(DefinitionSafety::Safe);
     check_eq_type(tc)?;
     let n = tc.names().clone();
@@ -199,7 +208,10 @@ pub(crate) fn add_quot(tc: &mut dyn IndTc<'_>) -> R<Vec<ConstantInfo>> {
 }
 
 /// A quotient constant of an export must be exactly what `add_quot` declares.
-pub(crate) fn check_quot(tc: &mut dyn IndTc<'_>, q: &QuotVal) -> R<()> {
+pub(crate) fn check_quot<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    q: &QuotVal,
+) -> R<()> {
     tc.set_safety(DefinitionSafety::Safe);
     check_eq_type(tc)?;
     let n = tc.names().clone();
@@ -216,7 +228,7 @@ pub(crate) fn check_quot(tc: &mut dyn IndTc<'_>, q: &QuotVal) -> R<()> {
         return reject("unexpected universe parameters of a quotient declaration");
     }
     check_name(tc, q.cval.name)?;
-    crate::inductive::check_duplicated_univ_params(tc, &q.cval.level_params)?;
+    super::inductive::check_duplicated_univ_params(tc, &q.cval.level_params)?;
     // The package's constants come after its `Quot` (their types name it), `Quot.ind` after
     // `Quot.mk` too (its type names it); `Quot.lift` may come before `Quot.mk`, as a
     // references-first order of the records puts it (slean-olean's, for leanchecker), since Lean
@@ -243,132 +255,4 @@ pub(crate) fn check_quot(tc: &mut dyn IndTc<'_>, q: &QuotVal) -> R<()> {
         ));
     }
     Ok(())
-}
-
-/// Checks an inductive block as an export states it: the block's types and constructors are
-/// checked as Lean's kernel does, and every constant the kernel generates must equal (up to binder
-/// names and binder infos) the one the export states, with no extra constants.
-pub(crate) fn check_inductive_block(
-    tc: &mut dyn IndTc<'_>,
-    types: &[InductiveVal],
-    ctors: &[ConstructorVal],
-    recs: &[RecursorVal],
-) -> R<()> {
-    let Some(first) = types.first() else {
-        return reject("invalid empty (mutual) inductive datatype declaration");
-    };
-    let mut used = vec![false; ctors.len()];
-    let mut itypes = Vec::new();
-    for t in types {
-        let mut ics = Vec::new();
-        for &cn in &t.ctors {
-            let Some(k) = ctors.iter().position(|c| c.cval.name == cn) else {
-                return reject(format!(
-                    "missing constructor '{}'",
-                    tc.st().name_to_string(cn)
-                ));
-            };
-            if used[k] {
-                return reject("constructor listed twice");
-            }
-            used[k] = true;
-            ics.push(IndCtor {
-                name: cn,
-                ty: ctors[k].cval.ty,
-            });
-        }
-        itypes.push(IndType {
-            name: t.cval.name,
-            ty: t.cval.ty,
-            ctors: ics,
-        });
-    }
-    if used.iter().any(|u| !u) {
-        return reject("a constructor does not belong to any inductive type of its block");
-    }
-    let decl = IndDecl {
-        lparams: first.cval.level_params.clone(),
-        nparams: first.num_params,
-        types: itypes,
-        is_unsafe: first.is_unsafe,
-    };
-    let generated = crate::inductive::add_inductive(tc, &decl)?;
-    let mut exported: Vec<ConstantInfo> = Vec::new();
-    exported.extend(types.iter().cloned().map(ConstantInfo::Induct));
-    exported.extend(ctors.iter().cloned().map(ConstantInfo::Ctor));
-    exported.extend(recs.iter().cloned().map(ConstantInfo::Rec));
-    if generated.len() != exported.len() {
-        return reject("the inductive block does not have the constants the kernel generates");
-    }
-    let st = tc.st();
-    for g in &generated {
-        let Some(e) = exported.iter().find(|e| e.name() == g.name()) else {
-            return reject(format!(
-                "the export lacks the generated constant '{}'",
-                st.name_to_string(g.name())
-            ));
-        };
-        if !same_constant(&*st, g, e) {
-            return reject(format!(
-                "the exported '{}' differs from the one the kernel generates",
-                st.name_to_string(g.name())
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn same_cval<T: Terms>(st: &T, a: &ConstantVal, b: &ConstantVal) -> bool {
-    a.name == b.name && a.level_params == b.level_params && expr_eqv(st, a.ty, b.ty)
-}
-
-fn same_constant<T: Terms>(st: &T, g: &ConstantInfo, e: &ConstantInfo) -> bool {
-    match (g, e) {
-        (ConstantInfo::Induct(a), ConstantInfo::Induct(b)) => {
-            same_cval(st, &a.cval, &b.cval)
-                && a.num_params == b.num_params
-                && a.num_indices == b.num_indices
-                && a.all == b.all
-                && a.ctors == b.ctors
-                && a.num_nested == b.num_nested
-                && a.is_rec == b.is_rec
-                && a.is_unsafe == b.is_unsafe
-                && a.is_reflexive == b.is_reflexive
-        }
-        (ConstantInfo::Ctor(a), ConstantInfo::Ctor(b)) => {
-            same_cval(st, &a.cval, &b.cval)
-                && a.induct == b.induct
-                && a.cidx == b.cidx
-                && a.num_params == b.num_params
-                && a.num_fields == b.num_fields
-                && a.is_unsafe == b.is_unsafe
-        }
-        (ConstantInfo::Rec(a), ConstantInfo::Rec(b)) => {
-            same_cval(st, &a.cval, &b.cval)
-                && a.all == b.all
-                && a.num_params == b.num_params
-                && a.num_indices == b.num_indices
-                && a.num_motives == b.num_motives
-                && a.num_minors == b.num_minors
-                && a.k == b.k
-                && a.is_unsafe == b.is_unsafe
-                && a.rules.len() == b.rules.len()
-                && a.rules.iter().zip(&b.rules).all(|(x, y)| {
-                    x.ctor == y.ctor && x.nfields == y.nfields && expr_eqv(st, x.rhs, y.rhs)
-                })
-        }
-        _ => false,
-    }
-}
-
-/// Checks the declaration `d` whose constants Lean's kernel generates: an inductive block, or a
-/// constant of the quotient package.
-pub(crate) fn check_generated(tc: &mut dyn IndTc<'_>, d: &ExportDecl) -> R<()> {
-    match d {
-        ExportDecl::Inductive { types, ctors, recs } => {
-            check_inductive_block(tc, types, ctors, recs)
-        }
-        ExportDecl::Constant(ConstantInfo::Quot(q)) => check_quot(tc, q),
-        ExportDecl::Constant(_) => reject("a constant whose kernel check generates no constants"),
-    }
 }

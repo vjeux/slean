@@ -11,9 +11,9 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::tc::R;
+use crate::error::R;
 
-use crate::tc::{nat_bytes, nat_max_size};
+use crate::limits::{nat_bytes, nat_max_size};
 
 /// The steps a projection's structure may take to `whnf` under `cheap_proj` before it is left in
 /// `whnf_core` (spec 014 FR37).
@@ -678,7 +678,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
         if !self.builtins().nat {
-            return crate::tc::decline(
+            return crate::error::decline(
                 "a literal stands for `Nat.zero` or `Nat.succ` only for the built-in `Nat`",
             );
         }
@@ -700,7 +700,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
         if !self.builtins().string_expand {
-            return crate::tc::decline(crate::builtins::STRING_EXPANSION);
+            return crate::error::decline(crate::builtins::STRING_EXPANSION);
         }
         let s = StrId(self.node(v).a);
         let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
@@ -737,7 +737,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `check_nat_size`: a numeral of `bytes` bytes past `LEAN_NAT_MAX_SIZE` is refused.
     pub(super) fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
-            return crate::tc::reject_other(crate::tc::NAT_TOO_BIG);
+            return crate::error::reject_other(crate::limits::NAT_TOO_BIG);
         }
         Ok(())
     }
@@ -745,7 +745,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
         match v.to_u32() {
             Some(k) => Ok(k),
-            None => crate::tc::reject_other(format!(
+            None => crate::error::reject_other(format!(
                 "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
             )),
         }
@@ -816,7 +816,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(x) = self.nat_small(a)
                 && x < u64::MAX
             {
-                self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
+                self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 return Ok(Some(self.mk_nat_small(x + 1)));
             }
             let x = self.nat_lit_ext_value(a) + 1u32;
@@ -894,7 +894,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(r) = r {
                 // `add`, `sub` and `mul` check their result's size, a small one included.
                 if which <= 2 {
-                    self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
+                    self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 }
                 return Ok(Some(self.mk_nat_small(r)));
             }
@@ -925,7 +925,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             3 => {
                 let k = self.count_arg(v2, "Nat.pow")?;
                 if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {
-                    return crate::tc::reject_other(crate::tc::POW_TOO_BIG);
+                    return crate::error::reject_other(crate::limits::POW_TOO_BIG);
                 }
                 v1.pow(k)
             }

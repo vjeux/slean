@@ -5534,10 +5534,10 @@ pub fn run(args: &Args) -> Result<(), String> {
         es_wrong.is_empty(),
         es_wrong.join("\n"),
     );
-    // 84. Under `SLEAN_TUNE=fork-server=on`, Lake's module runs are forked from the per-user fork
-    // server of the build's environment (spec 031 FR66, spec 042 FR4), which outlives the build:
-    // the package builds as without it, byte for byte, through the server's socket, and builds
-    // again after its leaf changed. The server's runtime directory is the check's own, short (a
+    // 84. Lake's module runs are forked from the per-user fork server of the build's environment
+    // (spec 031 FR66, spec 042 FR4), which outlives the build: the package builds as with workers
+    // (`SLEAN_INTERNAL_NO_FORK_SERVER`, a platform without `fork`'s path), byte for byte, through
+    // the server's socket, and builds again after its leaf changed. The server's runtime directory is the check's own, short (a
     // socket's path holds at most 107 bytes).
     let fs = scratch.join("fork-server");
     let _ = std::fs::remove_dir_all(&fs);
@@ -5557,12 +5557,15 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     let runtime_s = runtime.to_string_lossy().into_owned();
     let on = [
-        ("SLEAN_TUNE", "fork-server=on"),
         ("XDG_RUNTIME_DIR", runtime_s.as_str()),
         olean_env[0],
         olean_env[1],
     ];
-    let off = [olean_env[0], olean_env[1]];
+    let off = [
+        ("SLEAN_INTERNAL_NO_FORK_SERVER", "1"),
+        olean_env[0],
+        olean_env[1],
+    ];
     let b_olean =
         |side: &str| std::fs::read(fs.join(side).join(".lake/build/lib/lean/B.olean")).ok();
     let rs = run_in(&fs.join("server"), &lake, &["build"], &on)?;
