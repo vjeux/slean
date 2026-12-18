@@ -3040,6 +3040,15 @@ pub fn nat_pow_threshold_entry() -> Nat {
     Nat::small(256)
 }
 
+/// `natShiftLeftThreshold` (v4.37): `foldNatShiftLeft` evaluates `a <<< b` only for `b` below it.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.natShiftLeftThreshold",
+    module = "Lean.Compiler.LCNF.Simp.ConstantFold"
+)]
+pub fn nat_shift_left_threshold_entry() -> Nat {
+    Nat::small(65536)
+}
+
 /// `getFolder declName` (`CoreM`): the folder `declName` defines (`getFolderCore`, its
 /// `evalConstCheck`), or its error thrown (`ofExcept`).
 #[lean_obj::lean_export(

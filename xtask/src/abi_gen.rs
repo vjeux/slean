@@ -1245,16 +1245,6 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                     // A scalar global's port reads `global <sym>: u8 = …`.
                     .map(|s| s.trim_end_matches(':'))
                     .collect();
-                // spec 016: the scalar constants ported in Rust, with their C types (no longer
-                // among the scalar globals copied from the original).
-                let ported_scalars: std::collections::BTreeMap<&str, &str> = items
-                    .lines()
-                    .filter_map(|l| l.trim().strip_prefix("global "))
-                    .filter_map(|r| {
-                        let (sym, rest) = r.split_once(": ")?;
-                        Some((sym, rest.split(' ').next()?))
-                    })
-                    .collect();
                 {
                     use crate::abi::calls::Step;
                     use slean_ir::interp::Env as _;
@@ -1412,29 +1402,15 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                                     Step::Constant { name, .. } => {
                                         let sym = c(name);
                                         let decl = ir.decls.iter().find(|d| d.name() == name);
-                                        let scalar =
-                                            decl.is_some_and(|d| d.result_type().is_scalar());
                                         if let Some((t, n)) = decl.and_then(boxed_literal) {
                                             format!("constant {sym} \"{name}\" box {t} {n}")
-                                        } else if scalar {
-                                            let Some(t) = parts
-                                                .scalars
-                                                .iter()
-                                                .find(|(g, _)| *g == sym)
-                                                .map(|(_, t)| t.to_string())
-                                                .or_else(|| {
-                                                    ported_scalars
-                                                        .get(sym.as_str())
-                                                        .map(|t| t.to_string())
-                                                })
-                                            else {
-                                                return Err(format!(
-                                                    "{module}: init!: the scalar constant {name} is not among the scalar globals"
-                                                ));
-                                            };
-                                            format!("constant {sym} \"{name}\" {t}")
                                         } else {
-                                            format!("constant {sym} \"{name}\"")
+                                            // spec 002 FR5: a scalar or object constant with no
+                                            // Rust port would be evaluated from the IR at run
+                                            // time, which a compiled program has none of.
+                                            return Err(format!(
+                                                "{module}: init!: the computed constant {name} has no Rust port, so its value would come from the IR at run time (a compiled program has none): port it as a #[lean_export] constant (spec 002 FR5)"
+                                            ));
                                         }
                                     }
                                 });

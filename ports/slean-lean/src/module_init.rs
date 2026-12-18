@@ -970,10 +970,7 @@ lean_obj::lean_module_init! {
     }
     "Lean.Compiler.LCNF.Simp.ConstantFold" {
         imports ["Init.Data.UInt.Log2", "Lean.Compiler.LCNF.InferType"];
-        globals [
-            l_Lean_Compiler_LCNF_Simp_ConstantFold_natShiftLeftThreshold,
-            l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt,
-        ];
+        globals [l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt];
         steps [
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16,
@@ -981,7 +978,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_natPowThreshold,
-            constant l_Lean_Compiler_LCNF_Simp_ConstantFold_natShiftLeftThreshold "Lean.Compiler.LCNF.Simp.ConstantFold.natShiftLeftThreshold",
+            exported l_Lean_Compiler_LCNF_Simp_ConstantFold_natShiftLeftThreshold,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__97___boxed__const__1,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__153___boxed__const__1,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__157___boxed__const__1,
