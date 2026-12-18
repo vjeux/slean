@@ -1796,6 +1796,41 @@ lean_obj::lean_module_init! {
             exported l_Lean_Lsp_FileSystemWatcher_delete,
         ];
     }
+    "Lean.Data.Markdown.Inline" {
+        imports [
+            "Init.Data.Hashable",
+            "Std.Data.HashMap.Basic",
+            "Init.Data.Ord.Basic",
+            "Init.Data.Ord.Array",
+            "Init.WFExtrinsicFix",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Init.Data.Vector.Basic",
+            "Init.Internal.Order.Basic",
+            "Std.Data.Iterators.Consumers.Monadic.Set",
+            "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.TreeMap.Raw.Basic",
+            "Std.Data.TreeSet.Raw.Basic",
+            "Lean.Data.Markdown.Unicode.CaseFolding",
+            "Lean.Data.Markdown.Text",
+            "Lean.Data.Markdown.Lines",
+        ];
+        steps [
+            exported l_Lean_Markdown_instInhabitedExtensions_default,
+            exported l_Lean_Markdown_instInhabitedExtensions,
+        ];
+    }
+    "Lean.Data.Markdown.InlineCursor" {
+        imports [
+            "Init.Data.Array.Basic",
+            "Init.NotationExtra",
+            "Init.Omega",
+            "Init.Data.String.OrderInstances",
+            "Lean.Data.Markdown.Inline",
+            "Lean.Data.Markdown.InlineSource",
+        ];
+    }
     "Lean.Data.Markdown.InlineSource" {
         imports [
             "Init.Data.Array.Basic",
@@ -1816,6 +1851,133 @@ lean_obj::lean_module_init! {
     }
     "Lean.Data.Markdown.Lines" {
         imports ["Init.Data.String.Subslice", "Init.Data.String.FindPos"];
+    }
+    "Lean.Data.Markdown.Parser.Cursor" {
+        imports ["Init.Core", "Init.NotationExtra", "Lean.Data.Markdown.Block"];
+    }
+    "Lean.Data.Markdown.Parser.Emphasis" {
+        imports [
+            "Init.Core",
+            "Init.NotationExtra",
+            "Init.Data.Vector.Basic",
+            "Lean.Data.Markdown.Inline",
+            "Lean.Data.Markdown.InlineCursor",
+        ];
+    }
+    "Lean.Data.Markdown.Parser.Html" {
+        imports [
+            "Init.Core",
+            "Init.NotationExtra",
+            "Init.Data.String.Iterate",
+            "Lean.Data.Markdown.InlineCursor",
+        ];
+        globals [
+            l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__1___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__3___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__4___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_parseAttributeValue_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_parseAttributeValue_x3f___closed__1___boxed__const__1,
+            l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__2___boxed__const__1,
+            l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__3___boxed__const__1,
+            l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__4___boxed__const__1,
+            l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__6___boxed__const__1,
+            l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__7___boxed__const__1,
+            l___private_Init_While_0__repeatM_erased___at___00Lean_Markdown_parseOpenTag_x3f_spec__2___redArg___closed__1___boxed__const__1,
+            l___private_Init_While_0__repeatM_erased___at___00Lean_Markdown_parseOpenTag_x3f_spec__2___redArg___closed__2___boxed__const__1,
+        ];
+        steps [
+            constant l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.HtmlCloser.chars._closed_0._boxed_const_1" box u32 62,
+            constant l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__1___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.HtmlCloser.chars._closed_1._boxed_const_1" box u32 45,
+            constant l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__3___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.HtmlCloser.chars._closed_3._boxed_const_1" box u32 63,
+            constant l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_HtmlCloser_chars___closed__4___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.HtmlCloser.chars._closed_4._boxed_const_1" box u32 93,
+            constant l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_parseAttributeValue_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.parseAttributeValue?._closed_0._boxed_const_1" box u32 39,
+            constant l___private_Lean_Data_Markdown_Parser_Html_0__Lean_Markdown_parseAttributeValue_x3f___closed__1___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.parseAttributeValue?._closed_1._boxed_const_1" box u32 34,
+            constant l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__2___boxed__const__1 "Lean.Markdown.parseMarkupDeclaration?._closed_2._boxed_const_1" box u32 91,
+            constant l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__3___boxed__const__1 "Lean.Markdown.parseMarkupDeclaration?._closed_3._boxed_const_1" box u32 65,
+            constant l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__4___boxed__const__1 "Lean.Markdown.parseMarkupDeclaration?._closed_4._boxed_const_1" box u32 84,
+            constant l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__6___boxed__const__1 "Lean.Markdown.parseMarkupDeclaration?._closed_6._boxed_const_1" box u32 68,
+            constant l_Lean_Markdown_parseMarkupDeclaration_x3f___closed__7___boxed__const__1 "Lean.Markdown.parseMarkupDeclaration?._closed_7._boxed_const_1" box u32 67,
+            exported l_Lean_Markdown_instInhabitedHtmlBlockKind_default,
+            exported l_Lean_Markdown_instInhabitedHtmlBlockKind,
+            constant l___private_Init_While_0__repeatM_erased___at___00Lean_Markdown_parseOpenTag_x3f_spec__2___redArg___closed__1___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_.Lean.Markdown.parseOpenTag?.spec_2._redArg._closed_1._boxed_const_1" box u32 47,
+            constant l___private_Init_While_0__repeatM_erased___at___00Lean_Markdown_parseOpenTag_x3f_spec__2___redArg___closed__2___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_.Lean.Markdown.parseOpenTag?.spec_2._redArg._closed_2._boxed_const_1" box u32 61,
+        ];
+    }
+    "Lean.Data.Markdown.Parser.Inline" {
+        imports [
+            "Init.Data.Array.Basic",
+            "Init.NotationExtra",
+            "Std.Data.HashMap.Basic",
+            "Init.Data.Ord.Basic",
+            "Init.Data.Ord.Array",
+            "Init.WFExtrinsicFix",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Init.Data.Vector.Basic",
+            "Init.Internal.Order.Basic",
+            "Std.Data.Iterators.Consumers.Monadic.Set",
+            "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.TreeMap.Raw.Basic",
+            "Std.Data.TreeSet.Raw.Basic",
+            "Lean.Data.Markdown.Inline",
+            "Lean.Data.Markdown.InlineCursor",
+            "Lean.Data.Markdown.Parser.Block",
+            "Lean.Data.Markdown.Unicode.CharacterClasses",
+            "Lean.Data.Markdown.Parser.Emphasis",
+        ];
+        globals [
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseAutolinkUri_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseAutolinkEmail_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseAutolink_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseInlineLinkTarget_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseLinkSuffix_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseLinkSuffix_x3f___closed__1___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseLinkSuffix_x3f_referenceForm___closed__0___boxed__const__1,
+            l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseCode_x3f_spec__2___redArg___closed__0___boxed__const__1,
+            l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_tokenizeInlines_spec__0___redArg___closed__0___boxed__const__1,
+        ];
+        steps [
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseAutolinkUri_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolinkUri?._closed_0._boxed_const_1" box u32 58,
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseAutolinkEmail_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolinkEmail?._closed_0._boxed_const_1" box u32 64,
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseAutolink_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolink?._closed_0._boxed_const_1" box u32 60,
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseInlineLinkTarget_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseInlineLinkTarget?._closed_0._boxed_const_1" box u32 41,
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseLinkSuffix_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?._closed_0._boxed_const_1" box u32 40,
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseLinkSuffix_x3f___closed__1___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?._closed_1._boxed_const_1" box u32 91,
+            constant l___private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseLinkSuffix_x3f_referenceForm___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.referenceForm._closed_0._boxed_const_1" box u32 93,
+            constant l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_parseCode_x3f_spec__2___redArg___closed__0___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_._private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseCode?.spec_2._redArg._closed_0._boxed_const_1" box u32 96,
+            constant l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_Inline_0__Lean_Markdown_tokenizeInlines_spec__0___redArg___closed__0___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_._private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.tokenizeInlines.spec_0._redArg._closed_0._boxed_const_1" box u32 32,
+        ];
+    }
+    "Lean.Data.Markdown.Parser.LinkSyntax" {
+        imports [
+            "Init.Core",
+            "Init.NotationExtra",
+            "Lean.Data.Markdown.Inline",
+            "Lean.Data.Markdown.InlineCursor",
+        ];
+        globals [l_Lean_Markdown_parseLinkDestination_x3f___closed__0___boxed__const__1];
+        steps [
+            constant l_Lean_Markdown_parseLinkDestination_x3f___closed__0___boxed__const__1 "Lean.Markdown.parseLinkDestination?._closed_0._boxed_const_1" box u32 60,
+        ];
+    }
+    "Lean.Data.Markdown.Parser.RefDef" {
+        imports [
+            "Init.Core",
+            "Init.NotationExtra",
+            "Lean.Data.Markdown.Block",
+            "Lean.Data.Markdown.InlineCursor",
+            "Lean.Data.Markdown.Parser.LinkSyntax",
+        ];
+        globals [
+            l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_RefDef_0__Lean_Markdown_consumeRefDefLineEnd_spec__1___redArg___closed__0___boxed__const__1,
+            l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_RefDef_0__Lean_Markdown_consumeRefDefLineEnd_spec__1___redArg___closed__1___boxed__const__1,
+        ];
+        steps [
+            constant l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_RefDef_0__Lean_Markdown_consumeRefDefLineEnd_spec__1___redArg___closed__0___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_._private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.consumeRefDefLineEnd.spec_1._redArg._closed_0._boxed_const_1" box u32 32,
+            constant l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_RefDef_0__Lean_Markdown_consumeRefDefLineEnd_spec__1___redArg___closed__1___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_._private.Lean.Data.Markdown.Parser.RefDef.0.Lean.Markdown.consumeRefDefLineEnd.spec_1._redArg._closed_1._boxed_const_1" box u32 9,
+        ];
     }
     "Lean.Data.Markdown.Text" {
         imports [

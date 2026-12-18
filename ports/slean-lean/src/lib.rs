@@ -2544,6 +2544,9 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::data::lsp::text_sync::{"Lean.Lsp.DidChangeTextDocumentParams", "Lean.Lsp.DidCloseTextDocumentParams", "Lean.Lsp.DidOpenTextDocumentParams", "Lean.Lsp.DidSaveTextDocumentParams", "Lean.Lsp.TextDocumentChangeRegistrationOptions", "Lean.Lsp.TextDocumentContentChangeEvent", "Lean.Lsp.TextDocumentSyncKind", "Lean.Lsp.TextDocumentSyncOptions"} in "Lean.Data.Lsp.TextSync";
     derived ::lean_types::lean::data::lsp::window::{"Lean.Lsp.MessageActionItem", "Lean.Lsp.MessageType", "Lean.Lsp.ShowMessageParams", "Lean.Lsp.ShowMessageRequestParams"} in "Lean.Data.Lsp.Window";
     derived ::lean_types::lean::data::lsp::workspace::{"Lean.Lsp.DidChangeWatchedFilesParams", "Lean.Lsp.DidChangeWatchedFilesRegistrationOptions", "Lean.Lsp.FileChangeType", "Lean.Lsp.FileEvent", "Lean.Lsp.FileSystemWatcher", "Lean.Lsp.WorkspaceFolder"} in "Lean.Data.Lsp.Workspace";
+    derived ::lean_types::lean::data::markdown::inline::{"Lean.Markdown.ExternalRef", "Lean.Markdown.Inline", "Lean.Markdown.LinkLabel", "Lean.Markdown.LinkTarget", "Lean.Markdown.RefTarget", "Lean.Markdown.ReferenceLinkForm"} in "Lean.Data.Markdown.Inline";
+    derived ::lean_types::lean::data::markdown::parser::emphasis::{"Lean.Markdown.DelimSequence", "Lean.Markdown.InlineTok"} in "Lean.Data.Markdown.Parser.Emphasis";
+    derived ::lean_types::lean::data::markdown::parser::html::{"Lean.Markdown.HtmlBlockKind", "Lean.Markdown.HtmlCloser"} in "Lean.Data.Markdown.Parser.Html";
     derived ::lean_types::lean::data::name_trie::{"Lean.NamePart"} in "Lean.Data.NameTrie";
     derived ::lean_types::lean::data::open_decl::{"Lean.OpenDecl"} in "Lean.Data.OpenDecl";
     derived ::lean_types::lean::data::options::{"Lean.OptionDecl", "Lean.OptionDeprecation"} in "Lean.Data.Options";
