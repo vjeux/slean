@@ -1,4 +1,4 @@
-//! `Lean.Meta.Tactic.Cbv.TheoremsLookup` (`Lean/Meta/Tactic/Cbv/TheoremsLookup.lean`): a per-function
+//! `Lean.Meta.Sym.Simp.TheoremsLookup` (`Lean/Meta/Sym/Simp/TheoremsLookup.lean`): a per-function
 //! cache of the `Sym.Simp.Theorem`s of equation theorems, unfold equations and match equations,
 //! in an environment extension (it avoids repeated `mkTheoremFromDecl` calls).
 
@@ -10,8 +10,8 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::EnvExtension;
 use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
-use lean_types::lean::meta::tactic::cbv::theorems_lookup::{
-    CbvTheoremsLookupState, CbvTheoremsLookupStateApi,
+use lean_types::lean::meta::sym::simp::theorems_lookup::{
+    TheoremsLookupState, TheoremsLookupStateApi,
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -31,15 +31,15 @@ fn empty_theorems() -> Theorems {
         .clone()
 }
 
-fn ext() -> EnvExtension<CbvTheoremsLookupState> {
-    crate::lean_globals::lean::meta::tactic::cbv::theorems_lookup::CBV_THEOREMS_LOOKUP
+fn ext() -> EnvExtension<TheoremsLookupState> {
+    crate::lean_globals::lean::meta::sym::simp::theorems_lookup::THEOREMS_LOOKUP
         .get()
         .clone()
 }
 
-fn get_cache(m: &mut MetaM<'_>) -> CbvTheoremsLookupState {
+fn get_cache(m: &mut MetaM<'_>) -> TheoremsLookupState {
     crate::tactic_meta::ext::env_ext_get_state(
-        crate::lean_globals::lean::meta::tactic::cbv::theorems_lookup::INST_INHABITED_CBV_THEOREMS_LOOKUP_STATE.get(),
+        crate::lean_globals::lean::meta::sym::simp::theorems_lookup::INST_INHABITED_THEOREMS_LOOKUP_STATE.get(),
         &ext(),
         m.env(),
     )
@@ -49,7 +49,7 @@ fn get_cache(m: &mut MetaM<'_>) -> CbvTheoremsLookupState {
 fn modify_cache(
     m: &mut MetaM<'_>,
     captures: Vec<lean_obj::Obj>,
-    f: fn(&[lean_obj::Obj], CbvTheoremsLookupState) -> CbvTheoremsLookupState,
+    f: fn(&[lean_obj::Obj], TheoremsLookupState) -> TheoremsLookupState,
 ) {
     // MetaM's `modifyEnv`: the Meta cache is reset too.
     crate::meta::imports::meta_modify_env(m, |env| {
@@ -144,7 +144,7 @@ pub mod exports {
     use super::*;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Sym.Simp.Theorems.insertMany",
+        "_private.Lean.Meta.Sym.Simp.TheoremsLookup.0.Lean.Meta.Sym.Simp.Theorems.insertMany",
         boxed
     )]
     pub fn theorems_insert_many(thms: Theorems, to_insert: &LArray<Theorem>) -> Theorems {
@@ -152,13 +152,13 @@ pub mod exports {
         super::theorems_insert_many(thms, &ts)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getEqnTheorems", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Sym.Simp.getEqnTheorems", boxed)]
     pub fn get_eqn_theorems(m: &mut MetaM<'_>, fn_name: Name) -> MetaResult<Theorems> {
         crate::tactic_meta::init_ports();
         super::get_eqn_theorems(m, &fn_name)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getUnfoldTheorem", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Sym.Simp.getUnfoldTheorem", boxed)]
     pub fn get_unfold_theorem(
         m: &mut MetaM<'_>,
         fn_name: Name,
@@ -167,14 +167,49 @@ pub mod exports {
         super::get_unfold_theorem(m, &fn_name).map(lean_types::Option::from_option)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.getMatchTheorems", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Sym.Simp.getMatchTheorems", boxed)]
     pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: Name) -> MetaResult<Theorems> {
         crate::tactic_meta::init_ports();
         super::get_match_theorems(m, &matcher_name)
     }
+}
 
-    #[allow(dead_code)]
-    fn _unused(o: Obj) -> Obj {
-        o
-    }
+/// `instInhabitedTheoremsLookupState.default`: the three empty caches.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.instInhabitedTheoremsLookupState.default",
+    module = "Lean.Meta.Sym.Simp.TheoremsLookup"
+)]
+pub fn inst_inhabited_theorems_lookup_state_default() -> TheoremsLookupState {
+    use crate::meta::startup::empty_phash_map;
+    TheoremsLookupState::mk(empty_phash_map(), empty_phash_map(), empty_phash_map())
+}
+
+/// `instInhabitedTheoremsLookupState`: `⟨default⟩`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.instInhabitedTheoremsLookupState",
+    module = "Lean.Meta.Sym.Simp.TheoremsLookup"
+)]
+pub fn inst_inhabited_theorems_lookup_state() -> TheoremsLookupState {
+    inst_inhabited_theorems_lookup_state_default()
+}
+
+/// `builtin_initialize theoremsLookup : EnvExtension TheoremsLookupState ←
+/// registerEnvExtension (pure {}) (asyncMode := .local)` (a private declaration): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.TheoremsLookup.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.TheoremsLookup.3054931989._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_theorems_lookup() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use crate::meta::startup::{private_name, register_pure_env_extension};
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    register_pure_env_extension(
+        inst_inhabited_theorems_lookup_state_default().into_obj(),
+        private_name(
+            &["Lean", "Meta", "Sym", "Simp", "TheoremsLookup"],
+            &["Lean", "Meta", "Sym", "Simp", "theoremsLookup"],
+        ),
+        AsyncMode::local(),
+        false,
+    )
 }

@@ -150,7 +150,7 @@ pub fn doc_comment_range(view: &VersoDocstringView) -> Except<MessageData, Range
 
 /// `docStringRange docComment`: the canonical positions of a comment's opening delimiter, content
 /// and closing delimiter.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.docStringRange", boxed)]
+#[lean_obj::lean_export("Lean.docStringRange", boxed)]
 pub fn doc_string_range(doc_comment: &TSyntax) -> Except<MessageData, Range3> {
     let parts = match doc_comment.raw().view() {
         SyntaxView::Node { args, .. } if args.len() == 2 => match args.get(1).map(|a| a.view()) {

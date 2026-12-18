@@ -23,7 +23,8 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
-    Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheoremApi, SimpTheorems,
+    Origin, OriginView, SimpEntry, SimpEntryView, SimpLemmaNames, SimpTheorem, SimpTheoremApi,
+    SimpTheorems,
 };
 
 type R<T> = MetaResult<T>;
@@ -985,6 +986,89 @@ pub fn mk_simp_theorem_from_const(
     })
 }
 
+/// `isSimpTheoremGuardedBy p type` (private): whether `simp` rewrites with the simp theorem `type`
+/// only on terms that contain a constant satisfying `p`.
+fn is_simp_theorem_guarded_by(m: &mut MetaM<'_>, p: &dyn Fn(&Name) -> bool, ty: Expr) -> R<bool> {
+    m.with_new_mctx_depth(false, |m| {
+        let r = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
+            m,
+            ty,
+            lean_types::Option::none(),
+            lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+        )?;
+        let ty = r.snd().snd().clone();
+        let whnf = m.whnf_r(ty.clone())?;
+        let Some((_, lhs, _)) = eq_q(&whnf) else {
+            return throw_error(m, m!("Unexpected kind of simp theorem", indent_expr(&ty)));
+        };
+        let keys = crate::meta::discr_tree::main::mk_path(m, lhs.clone(), false)?;
+        if keys.iter().any(|k| match k.view() {
+            KeyView::Const { a0: n, .. } | KeyView::Proj { a0: n, .. } => p(n),
+            _ => false,
+        }) {
+            return Ok(true);
+        }
+        // Keys omit instances and implicit arguments, which `simp` matches up to definitional
+        // equality. Proofs never constrain matching, and reducible definitions may be unfolded away.
+        let mut found = false;
+        crate::meta::for_each_expr::for_each_expr_prime(m, &lhs, &mut |m, e| {
+            if found || crate::meta::infer_type::is_proof(m, e)? {
+                return Ok(false);
+            }
+            if let ExprView::Const { decl_name, .. } = e.view()
+                && p(decl_name)
+                && crate::env::reducibility_attrs::get_reducibility_status_core(&m.env(), decl_name)
+                    != lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible
+            {
+                found = true;
+            }
+            Ok(true)
+        })?;
+        Ok(found)
+    })
+}
+
+/// `isSimpTheoremFromConstGuardedBy p declName inv`: whether `simp` rewrites with the simp
+/// theorems that `mkSimpTheoremFromConst declName (inv := inv)` creates only on terms that contain
+/// a constant satisfying `p`.
+pub fn is_simp_theorem_from_const_guarded_by(
+    m: &mut MetaM<'_>,
+    p: &dyn Fn(&Name) -> bool,
+    decl_name: &Name,
+    inv: bool,
+) -> R<bool> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let cinfo = crate::meta::imports::get_const_val(m, decl_name.clone())?;
+    let lps: Vec<Name> = cinfo.level_params().iter().cloned().collect();
+    let us = lps.iter().rev().fold(lean_types::List::nil(), |l, n| {
+        lean_types::List::cons(lean_types::lean::level::Level::param(n.clone()), l)
+    });
+    let val = Expr::r#const(decl_name.clone(), us);
+    with_simp_global_config(m, |m| {
+        without_exporting(m, |m| {
+            let ty = m.infer_type(val.clone())?;
+            check_type_is_prop(m, &ty)?;
+            // `if inv || (← shouldPreprocess type)`: the nested action runs first, whatever `inv`.
+            let preprocess_needed = should_preprocess(m, ty.clone())?;
+            let types: Vec<Expr> = if inv || preprocess_needed {
+                preprocess(m, val, ty, inv, false)?
+                    .into_iter()
+                    .map(|(_, ty)| ty)
+                    .collect()
+            } else {
+                vec![ty]
+            };
+            for ty in types {
+                let ty = m.instantiate_mvars(ty);
+                if !is_simp_theorem_guarded_by(m, p, ty)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        })
+    })
+}
+
 /// `SimpTheorem.getValue simpThm`.
 pub fn get_value(m: &mut MetaM<'_>, thm: &SimpTheorem) -> R<Expr> {
     use lean_types::lean::declaration::ConstantValApi as _;
@@ -1166,16 +1250,96 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
 // ---------------------------------------------------------------------------------------------
 // SimpTheorems
 
-fn lemma_names(d: &SimpTheorems) -> &PersistentHashSet<Origin> {
-    PersistentHashSet::cast_ref(d.lemma_names())
+// ## `SimpLemmaNames`: the origins of a simp set's theorems, the imported ones an
+// `ImportedDeclKeyedMap`.
+
+/// `Origin.quickLt a b`: declarations first, by name and then forward before backward; the
+/// others by key.
+pub fn origin_quick_lt(a: &Origin, b: &Origin) -> bool {
+    use crate::data::data::name::quick_lt;
+    match (a.view(), b.view()) {
+        (
+            OriginView::Decl {
+                decl_name: n1,
+                inv: inv1,
+                ..
+            },
+            OriginView::Decl {
+                decl_name: n2,
+                inv: inv2,
+                ..
+            },
+        ) => quick_lt(n1, n2) || (n1 == n2 && !inv1 && inv2),
+        (OriginView::Decl { .. }, _) => true,
+        (_, OriginView::Decl { .. }) => false,
+        _ => quick_lt(&origin_key(a), &origin_key(b)),
+    }
 }
 
-// v4.37 keeps the theorem names in a `SimpLemmaNames` (a `DeclKeyedMap Origin Unit`): its compiled
-// operations, which `eraseCore` and `isLemma` (unchanged in source) call there.
+/// `instance : ImportedDeclKeyedMap.Key Origin`: `declName := Origin.key`, `lt := Origin.quickLt`.
+impl crate::env::decl_keyed_map::DeclKey for Origin {
+    fn decl_name(&self) -> Name {
+        origin_key(self)
+    }
+    fn lt(&self, other: &Origin) -> bool {
+        origin_quick_lt(self, other)
+    }
+}
+
+type LemmaMap = lean_types::lean::decl_keyed_map::DeclKeyedMap<Origin, lean_obj::Obj>;
+
+/// `s.toDeclKeyedMap`: the same object (`SimpLemmaNames` has one field).
+fn lemma_map(s: &SimpLemmaNames) -> &LemmaMap {
+    LemmaMap::cast_ref(s.as_obj())
+}
+
+/// `SimpLemmaNames.contains s o`.
+pub fn simp_lemma_names_contains(s: &SimpLemmaNames, o: &Origin) -> bool {
+    crate::env::decl_keyed_map::contains(lemma_map(s), o)
+}
+
+/// `SimpLemmaNames.insert s o`: `⟨s.toDeclKeyedMap.insert o ()⟩`.
+pub fn simp_lemma_names_insert(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
+    let m: LemmaMap = lean_obj::retype(s);
+    lean_obj::retype(crate::env::decl_keyed_map::insert(
+        m,
+        o,
+        lean_obj::Obj::boxed(0),
+    ))
+}
+
+/// `SimpLemmaNames.erase s o`.
+pub fn simp_lemma_names_erase(s: SimpLemmaNames, o: &Origin) -> SimpLemmaNames {
+    let m: LemmaMap = lean_obj::retype(s);
+    lean_obj::retype(crate::env::decl_keyed_map::erase(m, o))
+}
+
+/// `SimpLemmaNames.isEmpty s`.
+pub fn simp_lemma_names_is_empty(s: &SimpLemmaNames) -> bool {
+    crate::env::decl_keyed_map::is_empty(lemma_map(s))
+}
+
+/// `SimpLemmaNames.fold f init s`.
+pub fn simp_lemma_names_fold<A>(
+    s: &SimpLemmaNames,
+    init: A,
+    mut f: impl FnMut(A, &Origin) -> A,
+) -> A {
+    crate::env::decl_keyed_map::fold(lemma_map(s), &lean_obj::Obj::boxed(0), init, |b, o, _| {
+        f(b, o)
+    })
+}
+
+/// `SimpLemmaNames.toList s`: the origins consed in `fold`'s order.
+pub fn simp_lemma_names_to_list(s: &SimpLemmaNames) -> lean_types::List<Origin> {
+    simp_lemma_names_fold(s, lean_types::List::nil(), |l, o| {
+        lean_types::List::cons(o.clone(), l)
+    })
+}
 
 /// `d.lemmaNames.contains o`.
 fn lemma_names_contains(d: &SimpTheorems, o: &Origin) -> bool {
-    lemma_names(d).contains(o)
+    simp_lemma_names_contains(d.lemma_names(), o)
 }
 fn to_unfold(d: &SimpTheorems) -> &PersistentHashSet<Name> {
     PersistentHashSet::cast_ref(d.to_unfold())
@@ -1196,8 +1360,8 @@ fn placeholder() -> &'static SimpTheorems {
 // field, and the persistent structure is updated in place, as the compiled `{ d with f := … }`
 // is (a clone left in `d` makes every update copy its path; +2 G importing Mathlib's simp sets).
 
-fn take_lemma_names(d: SimpTheorems) -> (SimpTheorems, PersistentHashSet<Origin>) {
-    let v = lemma_names(&d).clone();
+fn take_lemma_names(d: SimpTheorems) -> (SimpTheorems, SimpLemmaNames) {
+    let v = d.lemma_names().clone();
     (d.with_lemma_names(placeholder().lemma_names().clone()), v)
 }
 
@@ -1232,9 +1396,8 @@ pub fn erase_core(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
     let erased2 = erased2.insert(thm_id.clone());
     let d = {
         let (d, names2) = take_lemma_names(d);
-        let names2 = names2.erase(thm_id);
-        d.with_erased(erased2.into_obj())
-            .with_lemma_names(names2.into_obj())
+        let names2 = simp_lemma_names_erase(names2, thm_id);
+        d.with_erased(erased2.into_obj()).with_lemma_names(names2)
     };
     if let OriginView::Decl { decl_name, .. } = thm_id.view() {
         let (d, tu) = take_to_unfold(d);
@@ -1292,19 +1455,18 @@ fn insert_key_value(
 
 /// `SimpTheorems.addSimpTheorem d e`.
 pub fn add_simp_theorem(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let d = erase_fwd_if_bwd(d, e);
         let (d, names) = take_lemma_names(d);
-        let names = names.insert(e.origin().clone());
+        let names = simp_lemma_names_insert(names, e.origin().clone());
         if e.post() {
             let (d, post) = take_post(d);
             let post = insert_key_value(post, e.keys(), e.clone());
-            d.with_post(post).with_lemma_names(names.into_obj())
+            d.with_post(post).with_lemma_names(names)
         } else {
             let (d, pre) = take_pre(d);
             let pre = insert_key_value(pre, e.keys(), e.clone());
-            d.with_pre(pre).with_lemma_names(names.into_obj())
+            d.with_pre(pre).with_lemma_names(names)
         }
     }
 }
@@ -2040,6 +2202,72 @@ pub mod exports {
         Ok(LArray::from_vec(super::mk_simp_theorem_from_const(
             m, &n, post, inv, prio, check_lhs,
         )?))
+    }
+    #[lean_obj::lean_export("Lean.Meta.Origin.quickLt", boxed)]
+    pub fn origin_quick_lt(a: &Origin, b: &Origin) -> bool {
+        super::origin_quick_lt(a, b)
+    }
+    /// `instKeyOrigin`: `declName := Origin.key`, `lt := Origin.quickLt`.
+    #[lean_obj::lean_export(
+        "Lean.Meta.instKeyOrigin",
+        module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+    )]
+    pub fn inst_key_origin() -> lean_obj::Obj {
+        let decl_name = crate::server::support::closure_fn(1, |a| {
+            super::origin_key(Origin::cast_ref(&a[0])).into_obj()
+        });
+        let lt = crate::server::support::closure_fn(2, |a| {
+            lean_obj::Obj::boxed(super::origin_quick_lt(
+                Origin::cast_ref(&a[0]),
+                Origin::cast_ref(&a[1]),
+            ) as usize)
+        });
+        lean_obj::Obj::new_ctor(0, [decl_name.into_obj(), lt.into_obj()], 0).finish()
+    }
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.contains", boxed)]
+    pub fn simp_lemma_names_contains(s: &SimpLemmaNames, o: &Origin) -> bool {
+        super::simp_lemma_names_contains(s, o)
+    }
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.insert")]
+    pub fn simp_lemma_names_insert(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
+        super::simp_lemma_names_insert(s, o)
+    }
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.erase")]
+    pub fn simp_lemma_names_erase(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
+        super::simp_lemma_names_erase(s, &o)
+    }
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.isEmpty", boxed)]
+    pub fn simp_lemma_names_is_empty(s: SimpLemmaNames) -> bool {
+        super::simp_lemma_names_is_empty(&s)
+    }
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.toList")]
+    pub fn simp_lemma_names_to_list(s: SimpLemmaNames) -> lean_types::List<Origin> {
+        super::simp_lemma_names_to_list(&s)
+    }
+    /// `SimpLemmaNames.fold f init s`.
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.fold", erased = [0])]
+    pub fn simp_lemma_names_fold(
+        f: lean_obj::Obj,
+        init: lean_obj::Obj,
+        s: SimpLemmaNames,
+    ) -> lean_obj::Obj {
+        let f = lean_obj::closure::Closure::from_obj(f);
+        super::simp_lemma_names_fold(&s, init, |b, o| f.apply2(b, o.clone().into_obj()))
+    }
+    #[lean_obj::lean_export("Lean.Meta.isSimpTheoremFromConstGuardedBy", boxed)]
+    pub fn is_simp_theorem_from_const_guarded_by(
+        m: &mut MetaM<'_>,
+        p: lean_obj::Obj,
+        decl_name: Name,
+        inv: bool,
+    ) -> R<bool> {
+        let p = lean_obj::closure::Closure::from_obj(p);
+        super::is_simp_theorem_from_const_guarded_by(
+            m,
+            &|n: &Name| lean_obj::Obj::unbox(&p.apply1(n.clone().into_obj())) == Some(1),
+            &decl_name,
+            inv,
+        )
     }
     #[lean_obj::lean_export("Lean.Meta.SimpTheorem.getValue", boxed)]
     pub fn get_value(m: &mut MetaM<'_>, t: SimpTheorem) -> R<Expr> {

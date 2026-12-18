@@ -1444,9 +1444,47 @@ pub fn simp_decidable_rec(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     )
 }
 
+/// `dischargeOverlap e`: `e` simplified as a telescope of arrows (`mkDischargerFromSimproc
+/// simpArrowTelescope`), one discharge level deeper, unless the depth is past
+/// `maxDischargeDepth`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.dischargeOverlap",
+    boxed
+)]
+pub fn discharge_overlap(
+    d: &mut SimpM<'_>,
+    e: Expr,
+) -> Res<lean_types::lean::meta::sym::simp::discharger::DischargeResult> {
+    use lean_types::lean::meta::sym::simp::discharger::{DischargeResult, DischargeResultApi as _};
+    use lean_types::lean::meta::sym::simp::simp_m::{ConfigApi as _, ContextApi as _};
+    let depth = d.inner().ctx().discharge_depth().clone();
+    let max = crate::sym::simp::simp_m::get_config(d)?
+        .max_discharge_depth()
+        .clone();
+    if depth > max {
+        return Ok(DischargeResult::failed(false));
+    }
+    let ctx = d
+        .inner()
+        .ctx()
+        .clone()
+        .with_discharge_depth(depth.add(&lean_obj::Nat::small(1)));
+    let mut d = d.map_inner(|l| l.rebind(&ctx));
+    let r = crate::sym::simp::forall::simp_arrow_telescope(
+        &mut d,
+        &mut |d, e| crate::sym::simp::simp_m::simp(d, e),
+        &e,
+    )?;
+    Ok(crate::sym::simp::discharger::result_to_discharge_result(
+        &e, &r,
+    ))
+}
+
 lean_obj::import! {
     /// `dischargeNone`, as the closure compiled code passes it (`Discharger`, no fixed argument).
     pub pap fn discharge_none_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
+    /// `dischargeOverlap`, as the closure compiled code passes it (`Discharger`, no fixed argument).
+    pap fn discharge_overlap_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_ControlFlow_0__Lean_Meta_Tactic_Cbv_dischargeOverlap___boxed" / 11;
 }
 
 /// `thms.rewrite (d := dischargeNone) e`.
@@ -1463,14 +1501,20 @@ pub fn theorems_rewrite_discharge_none(
     )
 }
 
-/// `tryMatchEquations appFn e`: the match equations of `appFn` rewriting `e`.
+/// `tryMatchEquations appFn e`: the match equations of `appFn` rewriting `e`, their side
+/// conditions discharged by `dischargeOverlap`.
 pub fn try_match_equations(
     d: &mut SimpM<'_>,
     app_fn: &lean_types::init::prelude::Name,
     e: &Expr,
 ) -> Res<SResult> {
-    let thms = super::theorems_lookup::get_match_theorems(meta(d), app_fn)?;
-    theorems_rewrite_discharge_none(d, &thms, e)
+    let thms = crate::sym::simp::theorems_lookup::get_match_theorems(meta(d), app_fn)?;
+    crate::sym::simp::rewrite::entry_theorems_rewrite(
+        d,
+        &thms,
+        discharge_overlap_pap().into_obj(),
+        e.clone(),
+    )
 }
 
 /// `tryMatcher e`: the control flow of a matcher application: its discriminants simplified, then

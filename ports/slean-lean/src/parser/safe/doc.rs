@@ -3136,12 +3136,12 @@ fn pos_ge(s: &str, p: usize) -> usize {
     p
 }
 
-/// `minContentIndent text startPos endPos init`: the least column of a non-empty line after the
-/// first in the range.
-pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize) -> usize {
+/// `minContentIndent? text startPos endPos`: the least column of the first non-whitespace character
+/// of a non-empty line after the first in the range, `None` without one.
+pub fn min_content_indent(text: &FileMap, start: usize, end: usize) -> Option<usize> {
     let src = text.source().clone();
     let src = src.as_str();
-    let mut result = init;
+    let mut result: Option<usize> = None;
     let mut this_line_col = 0usize;
     if end <= src.len() {
         let end = pos_ge(src, end);
@@ -3158,7 +3158,7 @@ pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize)
                     after_newline = true;
                     this_line_col = 0;
                 } else if after_newline && ch != ' ' {
-                    result = result.min(this_line_col);
+                    result = Some(result.map_or(this_line_col, |col| col.min(this_line_col)));
                     after_newline = false;
                 } else {
                     this_line_col += 1;
@@ -3173,6 +3173,18 @@ fn to_position(text: &FileMap, p: usize) -> Position {
     crate::data::data::position::to_position(text.clone(), &pos(p))
 }
 
+/// `docStringBaseColumn text openPos startPos endPos`: the least column among the opening
+/// delimiter's, the closing delimiter's and the least-indented non-empty content line's.
+pub fn doc_string_base_column(text: &FileMap, open_pos: usize, start: usize, end: usize) -> usize {
+    let open_col = nat_us(to_position(text, open_pos).column());
+    let close_col = nat_us(to_position(text, end).column());
+    let delim_col = open_col.min(close_col);
+    match min_content_indent(text, start, end) {
+        Some(content_col) => delim_col.min(content_col),
+        None => delim_col,
+    }
+}
+
 /// `BlockCtxt.forDocString text openPos startPos endPos`.
 pub fn block_ctxt_for_doc_string(
     text: &FileMap,
@@ -3180,9 +3192,7 @@ pub fn block_ctxt_for_doc_string(
     start: usize,
     end: usize,
 ) -> BlockCtxt {
-    let open_col = nat_us(to_position(text, open_pos).column());
-    let close_col = nat_us(to_position(text, end).column());
-    let base = min_content_indent(text, start, end, open_col.min(close_col));
+    let base = doc_string_base_column(text, open_pos, start, end);
     let position = to_position(text, start);
     let mk = |doc_start: Position| {
         BlockCtxt::mk(

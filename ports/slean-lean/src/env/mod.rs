@@ -17,6 +17,7 @@ pub mod const_trie;
 pub mod core_m;
 pub mod core_m_ops;
 pub mod core_m_startup;
+pub mod decl_keyed_map;
 pub mod declaration_range;
 pub mod deprecated_module;
 pub mod env_extension;

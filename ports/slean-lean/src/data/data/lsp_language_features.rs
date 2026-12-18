@@ -322,10 +322,13 @@ pub fn to_json_document_symbol_result(inst: Obj, dsr: Obj) -> Obj {
         .into_obj()
 }
 
-/// `Lean.Lsp.instToJsonFoldingRangeKind._lam_0`: `"comment"`, `"imports"`, `"region"`.
+/// `Lean.Lsp.instToJsonFoldingRangeKind._lam_0`: `"comment"`, `"imports"`, `"region"`, `"proof"`.
 #[lean_obj::lean_export("Lean.Lsp.instToJsonFoldingRangeKind._lam_0", boxed)]
 pub fn to_json_folding_range_kind(a: u8) -> Obj {
-    Json::str(LString::new(["comment", "imports", "region"][a as usize])).into_obj()
+    Json::str(LString::new(
+        ["comment", "imports", "region", "proof"][a as usize],
+    ))
+    .into_obj()
 }
 
 /// `Lean.Lsp.instFromJsonInlayHintTooltip._lam_0`: a string as plain text, an object as markdown.
@@ -847,6 +850,14 @@ pub fn semantic_token_type_names() -> LArray<LString> {
             "operator",
             "decorator",
             "leanSorryLike",
+            "markupText",
+            "markupHeading",
+            "markupQuote",
+            "markupList",
+            "markupInlineCode",
+            "markupCodeBlock",
+            "markupUrl",
+            "markupCrossReference",
         ]
         .iter()
         .map(|s| LString::new(s))
@@ -872,9 +883,286 @@ pub fn semantic_token_modifier_names() -> LArray<LString> {
             "modification",
             "documentation",
             "defaultLibrary",
+            "markupBold",
+            "markupItalic",
+            "markupSyntax",
         ]
         .iter()
         .map(|s| LString::new(s))
         .collect(),
     )
+}
+
+// ## `SemanticTokenModifiers`: a set of semantic token modifiers as LSP encodes it, the bit
+// `m.toNat` set for each modifier `m` in the set.
+
+use lf::SemanticTokenModifiers;
+
+fn modifiers(bits: Nat) -> SemanticTokenModifiers {
+    SemanticTokenModifiers::mk(bits)
+}
+
+/// `m ∈ s`: `s.toBits.testBit m.toNat`.
+pub fn modifiers_contain(s: &SemanticTokenModifiers, m: SemanticTokenModifier) -> bool {
+    !s.to_bits()
+        .shiftr(&Nat::small(m as usize))
+        .land(&Nat::small(1))
+        .is_zero()
+}
+
+/// `{m₁, …, mₙ}`.
+pub fn modifiers_of(ms: &[SemanticTokenModifier]) -> SemanticTokenModifiers {
+    ms.iter().fold(semantic_token_modifiers_empty(), |s, m| {
+        semantic_token_modifiers_union(&s, &semantic_token_modifiers_singleton(*m))
+    })
+}
+
+/// `Lean.Lsp.SemanticTokenModifier.all`: every modifier, in the order of `names`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifier.all",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifier_all() -> LArray<Obj> {
+    LArray::from_vec(
+        (0..semantic_token_modifier_names().len())
+            .map(Obj::boxed)
+            .collect(),
+    )
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.empty`: the empty set.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.empty",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_empty() -> SemanticTokenModifiers {
+    modifiers(Nat::small(0))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.singleton m`: `⟨1 <<< m.toNat⟩`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.singleton", boxed, repr(x0 = u8))]
+pub fn semantic_token_modifiers_singleton(m: SemanticTokenModifier) -> SemanticTokenModifiers {
+    modifiers(Nat::small(1).shiftl(&Nat::small(m as usize)))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.union s t`: `⟨s.toBits ||| t.toBits⟩`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.union", boxed)]
+pub fn semantic_token_modifiers_union(
+    s: &SemanticTokenModifiers,
+    t: &SemanticTokenModifiers,
+) -> SemanticTokenModifiers {
+    modifiers(s.to_bits().lor(t.to_bits()))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.inter s t`: `⟨s.toBits &&& t.toBits⟩`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.inter", boxed)]
+pub fn semantic_token_modifiers_inter(
+    s: &SemanticTokenModifiers,
+    t: &SemanticTokenModifiers,
+) -> SemanticTokenModifiers {
+    modifiers(s.to_bits().land(t.to_bits()))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.sdiff s t`: `⟨s.toBits ^^^ (s.toBits &&& t.toBits)⟩`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.sdiff", boxed)]
+pub fn semantic_token_modifiers_sdiff(
+    s: &SemanticTokenModifiers,
+    t: &SemanticTokenModifiers,
+) -> SemanticTokenModifiers {
+    modifiers(s.to_bits().lxor(&s.to_bits().land(t.to_bits())))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.ofBits bits`: the set LSP encodes as `bits`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.ofBits", boxed)]
+pub fn semantic_token_modifiers_of_bits(bits: &Nat) -> SemanticTokenModifiers {
+    modifiers(bits.clone())
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.toArray s`: the modifiers in `s`, in the order of `all`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.toArray", boxed)]
+pub fn semantic_token_modifiers_to_array(s: &SemanticTokenModifiers) -> LArray<Obj> {
+    LArray::from_vec(
+        (0..semantic_token_modifier_names().len())
+            .filter(|&i| modifiers_contain(s, SemanticTokenModifier::from_repr(i as u8)))
+            .map(Obj::boxed)
+            .collect(),
+    )
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.instDecidableMemSemanticTokenModifier m s`: `m ∈ s`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instDecidableMemSemanticTokenModifier",
+    boxed,
+    repr(x0 = u8)
+)]
+pub fn semantic_token_modifiers_dec_mem(
+    m: SemanticTokenModifier,
+    s: &SemanticTokenModifiers,
+) -> bool {
+    modifiers_contain(s, m)
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.instInsertSemanticTokenModifier._lam_0 m s`:
+/// `s ∪ singleton m`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instInsertSemanticTokenModifier._lam_0",
+    boxed,
+    repr(x0 = u8)
+)]
+pub fn semantic_token_modifiers_insert(
+    m: SemanticTokenModifier,
+    s: &SemanticTokenModifiers,
+) -> SemanticTokenModifiers {
+    semantic_token_modifiers_union(s, &semantic_token_modifiers_singleton(m))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.instToJson._lam_0 s`: `toJson s.toBits`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.instToJson._lam_0")]
+pub fn semantic_token_modifiers_to_json(s: SemanticTokenModifiers) -> Json {
+    Json::num(crate::data::data::json::from_nat(s.to_bits().clone()))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.instFromJson._lam_0 j`: `ofBits <$> fromJson? j`.
+#[lean_obj::lean_export("Lean.Lsp.SemanticTokenModifiers.instFromJson._lam_0")]
+pub fn semantic_token_modifiers_from_json(j: Json) -> Except<LString, SemanticTokenModifiers> {
+    use lean_types::init::prelude::{ExceptApi as _, ExceptView};
+    match crate::data::data::json::get_nat_q(j).view() {
+        ExceptView::Ok { a0 } => Except::ok(modifiers(a0.clone())),
+        ExceptView::Error { a0 } => Except::error(a0.clone()),
+        _ => unreachable!(),
+    }
+}
+
+lean_obj::import! {
+    pap fn semantic_token_modifiers_union_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_union___boxed" / 2;
+    pap fn semantic_token_modifiers_inter_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_inter___boxed" / 2;
+    pap fn semantic_token_modifiers_sdiff_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_sdiff___boxed" / 2;
+    pap fn semantic_token_modifiers_singleton_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_singleton___boxed" / 1;
+    pap fn semantic_token_modifiers_insert_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_instInsertSemanticTokenModifier___lam__0___boxed" / 2;
+    pap fn semantic_token_modifiers_to_json_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_instToJson___lam__0" / 1;
+    pap fn semantic_token_modifiers_from_json_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Lsp_SemanticTokenModifiers_instFromJson___lam__0" / 1;
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.instEmptyCollection`: `⟨empty⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instEmptyCollection",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_empty_collection() -> SemanticTokenModifiers {
+    semantic_token_modifiers_empty()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instMembershipSemanticTokenModifier`: its membership is a
+/// proposition, so the instance holds nothing.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instMembershipSemanticTokenModifier",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_membership() -> Obj {
+    Obj::boxed(0)
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instUnion`: `⟨union⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instUnion",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_union() -> Obj {
+    semantic_token_modifiers_union_pap().into_obj()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instInter`: `⟨inter⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instInter",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_inter() -> Obj {
+    semantic_token_modifiers_inter_pap().into_obj()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instSDiff`: `⟨sdiff⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instSDiff",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_sdiff() -> Obj {
+    semantic_token_modifiers_sdiff_pap().into_obj()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instSingletonSemanticTokenModifier`: `⟨singleton⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instSingletonSemanticTokenModifier",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_singleton() -> Obj {
+    semantic_token_modifiers_singleton_pap().into_obj()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instInsertSemanticTokenModifier`: `⟨fun m s => s ∪ singleton m⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instInsertSemanticTokenModifier",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_insert() -> Obj {
+    semantic_token_modifiers_insert_pap().into_obj()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instToJson`: `⟨fun s => toJson s.toBits⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instToJson",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_to_json() -> Obj {
+    semantic_token_modifiers_to_json_pap().into_obj()
+}
+/// `Lean.Lsp.SemanticTokenModifiers.instFromJson`: `⟨fun j => ofBits <$> fromJson? j⟩`.
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instFromJson",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_from_json() -> Obj {
+    semantic_token_modifiers_from_json_pap().into_obj()
+}
+
+/// `reprPrec s _` of `SemanticTokenModifiers`: the set in set notation, each modifier as its
+/// derived `Repr` writes it (`{}`, `{Lean.Lsp.SemanticTokenModifier.markupBold, …}`).
+pub fn semantic_token_modifiers_repr(
+    s: &SemanticTokenModifiers,
+) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use slean_init::core_data::init::data::format::basic::{bracket, nest_d};
+    let names = semantic_token_modifier_names();
+    // `.joinSep (s.toArray.toList.map repr) ("," ++ .line)`: `as.foldl (· ++ sep ++ format ·) a`.
+    let sep = || Format::append(Format::text(LString::new(",")), Format::line());
+    let mut body: Option<Format> = None;
+    for i in 0..names.len() {
+        if !modifiers_contain(s, SemanticTokenModifier::from_repr(i as u8)) {
+            continue;
+        }
+        let item = Format::text(LString::new(&format!(
+            "Lean.Lsp.SemanticTokenModifier.{}",
+            names.get(i).unwrap().as_str()
+        )));
+        body = Some(match body {
+            None => item,
+            Some(acc) => Format::append(Format::append(acc, sep()), item),
+        });
+    }
+    nest_d(bracket(
+        LString::new("{"),
+        body.unwrap_or_else(Format::nil),
+        LString::new("}"),
+    ))
+}
+
+/// `Lean.Lsp.SemanticTokenModifiers.instRepr`: [`semantic_token_modifiers_repr`].
+#[lean_obj::lean_export(
+    "Lean.Lsp.SemanticTokenModifiers.instRepr",
+    module = "Lean.Data.Lsp.LanguageFeatures"
+)]
+pub fn semantic_token_modifiers_inst_repr() -> Obj {
+    crate::server::support::closure_fn(2, |a| {
+        semantic_token_modifiers_repr(&SemanticTokenModifiers::from_obj(a[0].clone())).into_obj()
+    })
+    .into_obj()
 }

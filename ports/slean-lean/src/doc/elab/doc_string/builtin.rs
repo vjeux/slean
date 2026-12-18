@@ -389,7 +389,6 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
     use lean_types::lean::data::position::FileMapApi;
     use lean_types::lean::doc_string::view::{ArgViewView, InlineViewView, RoleViewApi};
     use lean_types::lean::elab::doc_string::builtin::{ModuleName, ModuleNameApi};
-    use lean_types::lean::environment::EnvironmentHeaderApi;
     use lean_types::lean::meta::hint::SuggestionApi as _;
     names! {
         CHECKED = "checked";
@@ -2311,15 +2310,26 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
 
 /// The type of a `leanTermContents` syntax (`stx[1][1]`) elaborated without error recovery, or
 /// none without a type.
-fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean::expr::Expr>> {
+fn lean_term_type(t: &mut TermM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean::expr::Expr>> {
     let ty_stx = at(&at(stx, 1), 1);
+    without_err_to_sorry(t, |t| {
+        if slean_init::core_data::init::prelude::syntax_is_missing(&ty_stx) {
+            Ok(LOption::none())
+        } else {
+            crate::elab::term::term_elab_m::elab_type(t, ty_stx).map(LOption::some)
+        }
+    })
+}
+
+/// The identifier check of `suggestLean` and `suggestLeanTermBlock`: `stx`'s type and term
+/// elaborated without errors to `sorry` and without deprecation reports (only the suggested role
+/// reports uses of deprecated constants, when it is applied: `Term.withoutCheckDeprecated`).
+fn elab_suggested_ident(m: &mut DocM<'_>, stx: &Syntax) -> R<()> {
+    let tm = at(stx, 0);
     ds::lift(m, |t| {
-        without_err_to_sorry(t, |t| {
-            if slean_init::core_data::init::prelude::syntax_is_missing(&ty_stx) {
-                Ok(LOption::none())
-            } else {
-                crate::elab::term::term_elab_m::elab_type(t, ty_stx).map(LOption::some)
-            }
+        crate::elab::term::term_elab_m::without_check_deprecated(t, |t| {
+            let ty_q = lean_term_type(t, stx)?;
+            without_err_to_sorry(t, |t| elab_extra_term(t, tm, ty_q)).map(|_| ())
         })
     })
 }
@@ -2342,11 +2352,7 @@ pub fn suggest_lean(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
         |m| {
             let stx = parse_verso_code(m, term_contents_parser(), code)?;
             if only_ident_r(&stx) {
-                let ty_q = lean_term_type(m, &stx)?;
-                let tm = at(&stx, 0);
-                ds::lift(m, |t| {
-                    without_err_to_sorry(t, |t| elab_extra_term(t, tm, ty_q))
-                })?;
+                elab_suggested_ident(m, &stx)?;
             }
             Ok(true)
         },
@@ -2387,11 +2393,7 @@ pub fn suggest_lean_term_block(
         |m| {
             let stx = parsing::parse_verso_code_block(m, &term_contents_parser(), &code)?;
             if only_ident_r(&stx) {
-                let ty_q = lean_term_type(m, &stx)?;
-                let tm = at(&stx, 0);
-                ds::lift(m, |t| {
-                    without_err_to_sorry(t, |t| elab_extra_term(t, tm, ty_q))
-                })?;
+                elab_suggested_ident(m, &stx)?;
             }
             Ok(true)
         },
@@ -2632,9 +2634,9 @@ pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
     let text = crate::parser::safe::doc_syntax::entries::get_verso_code_block(code);
     let stx = parsing::parse_verso_code_block(m, &term_contents_parser(), &code)?;
     let (_, trees) = with_highlighting_info_trees(m, |m| {
-        let ty_q = lean_term_type(m, &stx)?;
         let tm = at(&stx, 0);
         ds::lift(m, |t| {
+            let ty_q = lean_term_type(t, &stx)?;
             without_err_to_sorry(t, |t| elab_extra_term(t, tm, ty_q))
         })?;
         Ok(())

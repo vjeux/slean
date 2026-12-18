@@ -42,36 +42,6 @@ pub fn init_fn_aux_lemmas_ext() -> Result<lean_obj::Obj, lean_types::init::syste
     )
 }
 
-// spec 036 FR4: Cbv is held on <= v4.34 and >= v4.37 (ports-compat.txt).
-if_cbv_ver! {
-/// `builtin_initialize cbvTheoremsLookup : EnvExtension CbvTheoremsLookupState ←
-/// registerEnvExtension (pure {}) (asyncMode := .local)` (Lean.Meta.Tactic.Cbv.TheoremsLookup, a
-/// private declaration): its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.TheoremsLookup.3695032707._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_cbv_theorems_lookup()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    use lean_types::lean::meta::tactic::cbv::theorems_lookup::{
-        CbvTheoremsLookupState, CbvTheoremsLookupStateApi as _,
-    };
-    let initial =
-        CbvTheoremsLookupState::mk(empty_phash_map(), empty_phash_map(), empty_phash_map());
-    register_pure_env_extension(
-        lean_obj::Value::into_obj(initial),
-        private_name(
-            &["Lean", "Meta", "Tactic", "Cbv", "TheoremsLookup"],
-            &["Lean", "Meta", "Tactic", "Cbv", "cbvTheoremsLookup"],
-        ),
-        AsyncMode::local(),
-        false,
-    )
-}
-}
-
 /// `builtin_initialize extExtension : SimpleScopedEnvExtension ExtTheorem ExtTheorems ←
 /// registerSimpleScopedEnvExtension { addEntry := fun { tree, erased } thm => { tree :=
 /// tree.insertKeyValue thm.keys thm, erased := erased.erase thm.declName }, initial := {} }`

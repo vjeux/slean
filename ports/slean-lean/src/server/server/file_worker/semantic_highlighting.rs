@@ -1,8 +1,8 @@
 //! Port of `Lean.Server.FileWorker.SemanticHighlighting`
 //! (`src/Lean/Server/FileWorker/SemanticHighlighting.lean`): semantic tokens with LSP positions,
 //! made non-overlapping and delta-encoded, and the semantic token requests. The token collectors,
-//! the Verso docstring tokens (meta-match's share) and `dbgShowTokens` are here too; the derived
-//! instances are lean-derive's.
+//! the Markdown and Verso markup tokens and `dbgShowTokens` are here too; the derived instances
+//! are lean-derive's.
 
 use crate::server::server::async_list::{get_finished_prefix_with_timeout, wait_until};
 use crate::server::server::request_cancellation::request_cancellation_token_cancellation_tasks;
@@ -60,32 +60,20 @@ pub fn compute_absolute_lsp_semantic_tokens(
 ) -> LArray<Tok> {
     let mut out = Vec::new();
     for tok in tokens.iter() {
-        let stx = tok.stx();
-        let (Some(pos), Some(tail_pos)) = (
-            slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
-                .get()
-                .cloned(),
-            slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false)
-                .get()
-                .cloned(),
-        ) else {
-            continue;
-        };
-        if !(byte(begin_pos) <= byte(&pos) && end_pos_q.get().is_none_or(|e| byte(&pos) < byte(e)))
-        {
+        let (pos, tail_pos) = (tok.range().start(), tok.range().stop());
+        if !(byte(begin_pos) <= byte(pos) && end_pos_q.get().is_none_or(|e| byte(pos) < byte(e))) {
             continue;
         }
-        if !(byte(&pos) < byte(&tail_pos)) {
+        // Every token should be non-empty.
+        if !(byte(pos) < byte(tail_pos)) {
             continue;
         }
-        let lsp_pos = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
-        let lsp_tail_pos =
-            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
         out.push(Tok::mk(
-            lsp_pos,
-            lsp_tail_pos,
+            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), pos),
+            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), tail_pos),
             tok.r#type(),
             tok.priority().clone(),
+            tok.modifiers().clone(),
         ));
     }
     LArray::from_vec(out)
@@ -302,7 +290,7 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
 }
 
 /// `Lean.Server.FileWorker.computeDeltaLspSemanticTokens tokens`: the LSP encoding (relative
-/// line and start, length, type, no modifiers).
+/// line and start, length, type, modifier bits).
 #[lean_obj::lean_export("Lean.Server.FileWorker.computeDeltaLspSemanticTokens")]
 pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
     let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
@@ -324,7 +312,13 @@ pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens 
         let delta_start = pos.character().sub(&base);
         let length = t.tail_pos().character().sub(pos.character());
         let token_type = Nat::small(t.r#type() as usize);
-        data.extend([delta_line, delta_start, length, token_type, Nat::small(0)]);
+        data.extend([
+            delta_line,
+            delta_start,
+            length,
+            token_type,
+            t.modifiers().to_bits().clone(),
+        ]);
         last_line = pos.line().clone();
         last_char = pos.character().clone();
     }
@@ -464,103 +458,246 @@ pub fn handle_semantic_tokens_range(
 // ---------------------------------------------------------------------------------------------
 // Collecting tokens.
 
-use lean_types::init::prelude::{Syntax, SyntaxView};
+use crate::data::data::lsp_language_features::{
+    modifiers_of, semantic_token_modifiers_empty as no_modifiers, semantic_token_modifiers_union,
+};
+use lean_types::init::data::string::defs::{Slice, StringPos};
+use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::prelude::{Syntax, SyntaxView, TSyntax};
+use lean_types::lean::data::lsp::language_features::{
+    SemanticTokenModifier as Stm, SemanticTokenModifiers,
+};
+use lean_types::lean::data::markdown::block::{Block, BlockView};
+use lean_types::lean::data::markdown::inline::{
+    Inline, InlineView, LinkDestination, LinkTarget, LinkTargetView, LinkTitle, RefDef,
+    ReferenceLinkForm, ReferenceLinkFormView,
+};
+use lean_types::lean::data::markdown::lines::Lines;
+use lean_types::lean::syntax::Range;
 use slean_rt::containers::tree_map::TreeMapExt;
 
-fn semantic_token(stx: Syntax, ty: SemanticTokenType) -> LeanSemanticToken {
-    LeanSemanticToken::mk(stx, ty, Nat::small(5))
+/// `LeanSemanticToken.ofSyntax? stx tokenType priority modifiers`: the token for the source range
+/// of `stx`, if it has one.
+pub fn token_of_syntax(
+    stx: &Syntax,
+    token_type: SemanticTokenType,
+    priority: Nat,
+    modifiers: SemanticTokenModifiers,
+) -> Option<LeanSemanticToken> {
+    let range = crate::data::vocab::syntax::get_range_q(stx, false)
+        .get()
+        .cloned()?;
+    Some(LeanSemanticToken::mk(
+        range, token_type, priority, modifiers,
+    ))
 }
 
-/// `Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens text stx`: field projections as
-/// properties, keywords by the keyword map; nothing in `noHighlightKinds`; Verso docs only.
+/// `Lean.Server.FileWorker.LeanSemanticToken.ofSyntax? stx tokenType priority modifiers`.
+#[lean_obj::lean_export(
+    "Lean.Server.FileWorker.LeanSemanticToken.ofSyntax?",
+    boxed,
+    repr(x1 = u8)
+)]
+pub fn lean_semantic_token_of_syntax_q(
+    stx: &Syntax,
+    token_type: SemanticTokenType,
+    priority: Nat,
+    modifiers: SemanticTokenModifiers,
+) -> LOption<LeanSemanticToken> {
+    LOption::from_option(token_of_syntax(stx, token_type, priority, modifiers))
+}
+
+/// `emitSyntaxToken toks stx tokenType priority modifiers`: pushes the token for the source range
+/// of `stx`, if it has one.
+fn emit_syntax_token(
+    toks: &mut Vec<LeanSemanticToken>,
+    stx: &Syntax,
+    token_type: SemanticTokenType,
+    priority: usize,
+    modifiers: SemanticTokenModifiers,
+) {
+    toks.extend(token_of_syntax(
+        stx,
+        token_type,
+        Nat::small(priority),
+        modifiers,
+    ));
+}
+
+/// `emitSyntaxToken toks stx tokenType priority modifiers`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.emitSyntaxToken",
+    boxed,
+    repr(x2 = u8)
+)]
+pub fn emit_syntax_token_entry(
+    toks: LArray<LeanSemanticToken>,
+    stx: &Syntax,
+    token_type: SemanticTokenType,
+    priority: Nat,
+    modifiers: SemanticTokenModifiers,
+) -> LArray<LeanSemanticToken> {
+    match token_of_syntax(stx, token_type, priority, modifiers) {
+        Some(tok) => toks.push(tok),
+        None => toks,
+    }
+}
+
+/// `Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens text stx`: the tokens that can be
+/// deduced from `Syntax` alone.
 #[lean_obj::lean_export("Lean.Server.FileWorker.collectSyntaxBasedSemanticTokens")]
 pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
-    // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
+    let mut toks = Vec::new();
+    collect_syntax_based(&text, &stx, &mut toks);
+    LArray::from_vec(toks)
+}
 
+/// `collectSyntaxBasedSemanticTokens text stx`, pushed to `toks`: field projections as properties
+/// and keywords by `keywordSemanticTokenMap`; a docstring's Markdown or Verso markup, and Verso
+/// markup elsewhere; nothing in `noHighlightKinds`.
+fn collect_syntax_based(text: &FileMap, stx: &Syntax, toks: &mut Vec<LeanSemanticToken>) {
+    use slean_init::core_data::init::prelude::{syntax_get_kind, syntax_is_of_kind};
     let arg = |s: &Syntax, i: usize| {
         slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
     };
     let term = |k: &str| support::name(&["Lean", "Parser", "Term", k]);
+    let command = |k: &str| support::name(&["Lean", "Parser", "Command", k]);
     let ident_kind = support::name(&["ident"]);
     // `($e.$id:ident)
-    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term("proj"))
-        && slean_init::core_data::init::prelude::syntax_is_of_kind(arg(&stx, 2), &ident_kind)
+    if syntax_is_of_kind(stx.clone(), &term("proj")) && syntax_is_of_kind(arg(stx, 2), &ident_kind)
     {
-        let tokens = collect_syntax_based_semantic_tokens(text, arg(&stx, 0));
-        return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
+        collect_syntax_based(text, &arg(stx, 0), toks);
+        emit_syntax_token(
+            toks,
+            &arg(stx, 2),
+            SemanticTokenType::Property,
+            5,
+            no_modifiers(),
+        );
+        return;
     }
     // `($e |>.$field:ident)
-    if slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &term("pipeProj"))
-        && slean_init::core_data::init::prelude::syntax_is_of_kind(arg(&stx, 2), &ident_kind)
-        && slean_init::core_data::init::prelude::syntax_matches_null(arg(&stx, 3), &Nat::small(0))
-        && slean_init::core_data::init::prelude::syntax_matches_null(arg(&stx, 4), &Nat::small(0))
+    if syntax_is_of_kind(stx.clone(), &term("pipeProj"))
+        && syntax_is_of_kind(arg(stx, 2), &ident_kind)
+        && slean_init::core_data::init::prelude::syntax_matches_null(arg(stx, 3), &Nat::small(0))
+        && slean_init::core_data::init::prelude::syntax_matches_null(arg(stx, 4), &Nat::small(0))
     {
-        let tokens = collect_syntax_based_semantic_tokens(text, arg(&stx, 0));
-        return tokens.push(semantic_token(arg(&stx, 2), SemanticTokenType::Property));
+        collect_syntax_based(text, &arg(stx, 0), toks);
+        emit_syntax_token(
+            toks,
+            &arg(stx, 2),
+            SemanticTokenType::Property,
+            5,
+            no_modifiers(),
+        );
+        return;
     }
-    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    let kind = syntax_get_kind(stx.clone());
     if crate::lean_globals::lean::server::file_worker::semantic_highlighting::NO_HIGHLIGHT_KINDS
         .get()
         .iter()
         .any(|k| *k == kind)
     {
-        return LArray::new();
+        return;
     }
+    let get_tokens = |s: &Syntax| {
+        let mut v = Vec::new();
+        collect_syntax_based(text, s, &mut v);
+        v
+    };
     if crate::lean_globals::lean::server::file_worker::semantic_highlighting::DOC_KINDS
         .get()
         .iter()
         .any(|k| *k == kind)
     {
-        // Docs are only highlighted in Verso format.
-        let body = arg(&stx, 1);
-        if slean_init::core_data::init::prelude::syntax_is_of_kind(
-            body.clone(),
-            &support::name(&["Lean", "Parser", "Command", "versoCommentBody"]),
-        ) {
-            let text_for_v35 = text.clone();
-            let text = Shared::new(text);
-            let get_tokens = crate::server::support::closure_fn(1, move |a| {
-                collect_syntax_based_semantic_tokens(
-                    text.get().clone(),
-                    Syntax::from_obj(support::arg1(a)),
-                )
-                .into_obj()
-            });
-            let _ = &text_for_v35;
-            return
-                crate::server::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry(
-                    body,
-                    get_tokens.into_obj(),
-                )
-            ;
+        let body = arg(stx, 1);
+        if syntax_is_of_kind(body.clone(), &command("versoCommentBody")) {
+            let base_column = match crate::doc::doc_string::add::doc_string_range(
+                &TSyntax::from_obj(stx.clone().into_obj()),
+            )
+            .view()
+            {
+                lean_types::init::prelude::ExceptView::Ok { a0: r } => {
+                    let (open_pos, rest) = r.view();
+                    let (start_pos, end_pos) = rest.view();
+                    crate::parser::safe::doc::doc_string_base_column(
+                        text,
+                        pos_usize(open_pos),
+                        pos_usize(start_pos),
+                        pos_usize(end_pos),
+                    )
+                }
+                _ => 0,
+            };
+            let mut verso = VersoTokens {
+                toks,
+                get_tokens: &get_tokens,
+                base_modifiers: modifiers_of(&[Stm::Documentation]),
+                base_column,
+            };
+            verso.go(MarkupAttrs::default(), &body);
+        } else if syntax_is_of_kind(body.clone(), &command("commentBody")) {
+            // The text atom's range excludes the closing delimiter and the whitespace before it.
+            let Some(range) = crate::data::vocab::syntax::get_range_q(&arg(&body, 0), false)
+                .get()
+                .cloned()
+            else {
+                return;
+            };
+            // The indentation is the least indentation of the non-blank lines after the first,
+            // which `String.removeLeadingSpaces` strips while saving the docstring.
+            let indent = crate::parser::safe::doc::min_content_indent(
+                text,
+                pos_usize(range.start()),
+                pos_usize(range.stop()),
+            )
+            .unwrap_or(0);
+            toks.extend(markdown_tokens(
+                text,
+                range.start().clone(),
+                range.stop().clone(),
+                &Nat::small(indent),
+            ));
         }
-        return LArray::new();
+        return;
     }
-    let tokens = if slean_init::core_data::init::prelude::syntax_is_of_kind(
-        stx.clone(),
-        &support::name(&["choice"]),
-    ) {
-        collect_syntax_based_semantic_tokens(text, arg(&stx, 0))
-    } else {
-        let mut v = Vec::new();
-        for a in slean_init::core_data::init::prelude::syntax_get_args(&stx).iter() {
-            v.extend(
-                collect_syntax_based_semantic_tokens(text.clone(), a.clone())
-                    .iter()
-                    .cloned(),
-            );
+    // Verso syntax outside a documentation comment, such as the body of a Verso document command,
+    // gets the markup tokens too, without the `documentation` modifier. The kinds of Verso syntax
+    // are in the `Lean.Doc.Parser` namespace; checking it first saves the view attempts.
+    if crate::data::data::name::is_prefix_of(&support::name(&["Lean", "Doc", "Parser"]), &kind) {
+        let ts = TSyntax::from_obj(stx.clone().into_obj());
+        if crate::parser::safe::view::entries::block_view_of(ts.clone())
+            .get()
+            .is_some()
+            || crate::parser::safe::view::entries::inline_view_of(ts)
+                .get()
+                .is_some()
+        {
+            let mut verso = VersoTokens {
+                toks,
+                get_tokens: &get_tokens,
+                base_modifiers: no_modifiers(),
+                base_column: 0,
+            };
+            verso.go(MarkupAttrs::default(), stx);
+            return;
         }
-        LArray::from_vec(v)
-    };
+    }
+    if syntax_is_of_kind(stx.clone(), &support::name(&["choice"])) {
+        collect_syntax_based(text, &arg(stx, 0), toks);
+    } else {
+        for a in slean_init::core_data::init::prelude::syntax_get_args(stx).iter() {
+            collect_syntax_based(text, a, toks);
+        }
+    }
     let SyntaxView::Atom { val, .. } = stx.view() else {
-        return tokens;
+        return;
     };
-    let id_first = |c: Option<char>| {
-        c.is_some_and(|c| slean_init::core_data::init::meta::defs::is_id_first(c))
-    };
+    let id_first =
+        |c: Option<char>| c.is_some_and(slean_init::core_data::init::meta::defs::is_id_first);
     let is_regular_keyword = id_first(val.as_str().chars().next());
     let is_hash_keyword = id_first(
         val.as_str()
@@ -568,7 +705,7 @@ pub fn collect_syntax_based_semantic_tokens(
             .and_then(|r| r.chars().next()),
     );
     if !is_regular_keyword && !is_hash_keyword {
-        return tokens;
+        return;
     }
     let ty = crate::lean_globals::lean::server::file_worker::semantic_highlighting::KEYWORD_SEMANTIC_TOKEN_MAP
         .get()
@@ -578,7 +715,12 @@ pub fn collect_syntax_based_semantic_tokens(
         )
         .map(|t| t.get())
         .unwrap_or(SemanticTokenType::Keyword);
-    tokens.push(semantic_token(stx, ty))
+    emit_syntax_token(toks, stx, ty, 5, no_modifiers());
+}
+
+/// A raw position's byte index.
+fn pos_usize(p: &PosRaw) -> usize {
+    p.byte_idx().to_u64().unwrap_or(u64::MAX) as usize
 }
 
 /// `Lean.Server.FileWorker.collectInfoBasedSemanticTokens i`: local variables (and the binders of
@@ -591,7 +733,7 @@ pub fn collect_info_based_semantic_tokens(
         let mut a = args.into_iter();
         let _ctx = a.next();
         let info = lean_types::lean::elab::info_tree::types::Info::from_obj(a.next().unwrap());
-        collect_info_based_semantic_tokens_lam_0(&info).into_obj()
+        LOption::from_option(info_based_semantic_token(&info)).into_obj()
     });
     let nodes: lean_types::List<LeanSemanticToken> =
         lean_obj::retype(crate::elab::info_tree::util::deepest_nodes(p.into_obj(), i));
@@ -599,20 +741,21 @@ pub fn collect_info_based_semantic_tokens(
 }
 
 /// The node function of `collectInfoBasedSemanticTokens`.
-fn collect_info_based_semantic_tokens_lam_0(
+fn info_based_semantic_token(
     info: &lean_types::lean::elab::info_tree::types::Info,
-) -> lean_types::Option<LeanSemanticToken> {
+) -> Option<LeanSemanticToken> {
     use lean_types::lean::elab::info_tree::types::InfoView;
     let InfoView::OfTermInfo { i: ti } = info.view() else {
-        return lean_types::Option::none();
+        return None;
     };
     let stx = ti.to_elab_info().stx().clone();
     if !matches!(
         slean_init::core_data::init::prelude::syntax_get_head_info(&stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
     ) {
-        return lean_types::Option::none();
+        return None;
     }
+    let token = |ty| token_of_syntax(&stx, ty, Nat::small(5), no_modifiers());
     if slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         &support::name(&["ident"]),
@@ -623,18 +766,18 @@ fn collect_info_based_semantic_tokens_lam_0(
         // `isAuxDecl`: an auxiliary declaration for elaborating a recursive definition.
         if crate::data::vocab::local_context::is_aux_decl(local_decl) {
             if ti.is_binder() {
-                return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Function));
+                return token(SemanticTokenType::Function);
             }
         } else if !crate::data::vocab::local_context::is_implementation_detail(local_decl) {
-            return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Variable));
+            return token(SemanticTokenType::Variable);
         }
     }
     if slean_init::core_data::init::prelude::syntax_get_kind(stx.clone())
         == *crate::lean_globals::lean::parser::term::IDENT_PROJ_KIND.get()
     {
-        return lean_types::Option::some(semantic_token(stx, SemanticTokenType::Property));
+        return token(SemanticTokenType::Property);
     }
-    lean_types::Option::none()
+    None
 }
 
 // The module's constants and instances, built here (spec 002 FR16).
@@ -680,7 +823,6 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
     lean_obj::LString,
     lean_types::Boxed<SemanticTokenType>,
 > {
-    use slean_rt::containers::tree_map::TreeMapExt as _;
     let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_str().cmp(b.as_str());
     ["sorry", "admit", "stop", "#exit"].iter().fold(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
@@ -695,71 +837,531 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
 }
 
 // ---------------------------------------------------------------------------------------------
-// `collectVersoTokens` (meta-match's share of SemanticHighlighting.lean).
+// Markup tokens, shared by Markdown and Verso (`MarkupTokens`).
 
-pub mod verso {
-    //! The semantic tokens of Verso docstrings.
-    use crate::server::server::file_worker::request_handling::handlers::*;
+/// `MarkupBlockCtxt`: the kind of the innermost heading, blockquote or list item that contains a
+/// piece of text.
+#[derive(Clone, Copy, Default)]
+enum MarkupBlockCtxt {
+    #[default]
+    None,
+    Heading,
+    Quote,
+    List,
+}
 
-    // ---------------------------------------------------------------------------------------------
-    // `collectVersoTokens` (meta-match's share of SemanticHighlighting.lean).
+/// `MarkupAttrs`: the formatting that applies to a piece of text, whether it is inside a bold or
+/// italic region and the innermost heading, blockquote or list item around it. The block context
+/// gives the text's token type and the emphasis its modifiers.
+#[derive(Clone, Copy, Default)]
+struct MarkupAttrs {
+    bold: bool,
+    italic: bool,
+    block: MarkupBlockCtxt,
+}
 
-    pub(crate) use lean_types::lean::data::lsp::language_features::SemanticTokenType as Stt;
+impl MarkupAttrs {
+    fn with_bold(self) -> MarkupAttrs {
+        MarkupAttrs { bold: true, ..self }
+    }
 
-    pub(crate) use lean_types::lean::doc_string::view as dv;
+    fn with_italic(self) -> MarkupAttrs {
+        MarkupAttrs {
+            italic: true,
+            ..self
+        }
+    }
 
-    pub(crate) use lean_types::lean::server::file_worker::semantic_highlighting::{
-        LeanSemanticToken, LeanSemanticTokenApi,
+    fn with_block(self, block: MarkupBlockCtxt) -> MarkupAttrs {
+        MarkupAttrs { block, ..self }
+    }
+
+    /// `MarkupAttrs.tokenType a`.
+    fn token_type(self) -> SemanticTokenType {
+        match self.block {
+            MarkupBlockCtxt::None => SemanticTokenType::MarkupText,
+            MarkupBlockCtxt::Heading => SemanticTokenType::MarkupHeading,
+            MarkupBlockCtxt::Quote => SemanticTokenType::MarkupQuote,
+            MarkupBlockCtxt::List => SemanticTokenType::MarkupList,
+        }
+    }
+
+    /// `MarkupAttrs.modifiers a`: `markupBold` and `markupItalic` by the emphasis.
+    fn modifiers(self) -> SemanticTokenModifiers {
+        let mut ms = Vec::new();
+        if self.bold {
+            ms.push(Stm::MarkupBold);
+        }
+        if self.italic {
+            ms.push(Stm::MarkupItalic);
+        }
+        modifiers_of(&ms)
+    }
+}
+
+/// `markupPriority k`: code tokens are the default highlighting of code element contents, so
+/// anything more specific that elaboration finds in the code, such as a variable name, takes
+/// precedence over them; every other markup token has the default priority.
+fn markup_priority(k: SemanticTokenType) -> usize {
+    match k {
+        SemanticTokenType::MarkupInlineCode | SemanticTokenType::MarkupCodeBlock => 3,
+        _ => 5,
+    }
+}
+
+/// The Markdown token emitters (`MarkupTokens.emit*`) over the parse of the slice of the source
+/// that starts at byte `start`: the parse's subslices are relative to it.
+struct MarkdownTokens {
+    start: Nat,
+    out: Vec<LeanSemanticToken>,
+}
+
+impl MarkdownTokens {
+    /// `toSyntaxRange sub`: the raw source range of `sub` in the underlying string.
+    fn range(&self, sub: &Subslice) -> Range {
+        let at = |p: &lean_types::init::data::string::defs::SlicePos| {
+            PosRaw::mk(self.start.add(p.offset().byte_idx()))
+        };
+        Range::mk(at(sub.start_inclusive()), at(sub.end_exclusive()))
+    }
+
+    /// `emitTok out sub tokenType modifiers`: a token for `sub`, which is on one source line,
+    /// unless it is empty. The token has the `documentation` modifier too, because Markdown is
+    /// parsed only in docstrings.
+    fn tok(&mut self, sub: &Subslice, ty: SemanticTokenType, modifiers: SemanticTokenModifiers) {
+        let range = self.range(sub);
+        if range.start().byte_idx() == range.stop().byte_idx() {
+            return;
+        }
+        self.out.push(LeanSemanticToken::mk(
+            range,
+            ty,
+            Nat::small(markup_priority(ty)),
+            semantic_token_modifiers_union(&modifiers, &modifiers_of(&[Stm::Documentation])),
+        ));
+    }
+
+    /// `emitLines out lines tokenType`: one token per line.
+    fn lines(&mut self, lines: &Lines, ty: SemanticTokenType) {
+        for line in lines.to_array().iter() {
+            self.tok(line, ty, no_modifiers());
+        }
+    }
+
+    /// `emitMarkupSyntax out syn`: a `keyword` token with the `markupSyntax` modifier.
+    fn syntax(&mut self, syn: &Subslice) {
+        self.tok(
+            syn,
+            SemanticTokenType::Keyword,
+            modifiers_of(&[Stm::MarkupSyntax]),
+        );
+    }
+
+    /// `emitText out text a`: text with the type and modifiers of `a`.
+    fn text(&mut self, text: &Subslice, a: MarkupAttrs) {
+        self.tok(text, a.token_type(), a.modifiers());
+    }
+
+    /// `emitTitle out t`: a link title, its delimiters as markup syntax and each line of its text
+    /// as a `string`.
+    fn title(&mut self, t: &LinkTitle) {
+        self.syntax(t.opener());
+        self.lines(t.content(), SemanticTokenType::String);
+        self.syntax(t.closer());
+    }
+
+    /// `emitDestination out d`: a destination, its angle brackets (if any) as markup syntax and
+    /// its URL as `markupUrl`.
+    fn destination(&mut self, d: &LinkDestination) {
+        if let Some(angles) = d.angles_q().get() {
+            let (o, c) = angles.view();
+            self.syntax(o);
+            self.syntax(c);
+        }
+        self.tok(d.url(), SemanticTokenType::MarkupUrl, no_modifiers());
+    }
+
+    /// `emitInlines a inlines out`.
+    fn inlines(&mut self, a: MarkupAttrs, inlines: &LArray<Inline>) {
+        for i in inlines.iter() {
+            self.inline(a, i);
+        }
+    }
+
+    /// `emitInlines.emitInline a i out`.
+    fn inline(&mut self, a: MarkupAttrs, i: &Inline) {
+        match i.view() {
+            InlineView::Text { range } => self.text(range, a),
+            InlineView::SoftBreak { .. } => {}
+            InlineView::Escape { backslash, char } => {
+                self.syntax(backslash);
+                self.text(char, a);
+            }
+            InlineView::Entity { range, .. } => self.text(range, a),
+            InlineView::Code {
+                open_ticks,
+                content,
+                close_ticks,
+            } => {
+                self.syntax(open_ticks);
+                self.syntax(close_ticks);
+                self.lines(content.lines(), SemanticTokenType::MarkupInlineCode);
+            }
+            InlineView::Italic {
+                open_delim,
+                content,
+                close_delim,
+            } => {
+                self.syntax(open_delim);
+                self.syntax(close_delim);
+                self.inlines(a.with_italic(), content);
+            }
+            InlineView::Bold {
+                open_delim,
+                content,
+                close_delim,
+            } => {
+                self.syntax(open_delim);
+                self.syntax(close_delim);
+                self.inlines(a.with_bold(), content);
+            }
+            InlineView::Link {
+                open_bracket,
+                text,
+                close_bracket,
+                target,
+            } => self.bracketed(a, None, open_bracket, text, close_bracket, target),
+            InlineView::Image {
+                bang,
+                open_bracket,
+                alt,
+                close_bracket,
+                target,
+            } => self.bracketed(a, Some(bang), open_bracket, alt, close_bracket, target),
+            InlineView::HardBreak { marker, .. } => self.syntax(marker),
+            InlineView::Autolink {
+                open_angle,
+                url,
+                close_angle,
+                ..
+            } => {
+                self.syntax(open_angle);
+                self.syntax(close_angle);
+                self.tok(url, SemanticTokenType::MarkupUrl, no_modifiers());
+            }
+            // The server enables no extensions.
+            InlineView::Math { .. } => {}
+            InlineView::Html { lines } => self.lines(lines, SemanticTokenType::MarkupInlineCode),
+            _ => unreachable!(),
+        }
+    }
+
+    /// `emitInlines.emitReferenceForm a out inner label form`: a reference-style link's label,
+    /// one `markupCrossReference` token per line, and its second brackets, if any, as markup
+    /// syntax. In full form the link's text is ordinary inlines and the label is the interior of
+    /// the second brackets; in collapsed and shortcut form the link's text *is* the label.
+    fn reference_form(
+        &mut self,
+        a: MarkupAttrs,
+        inner: &LArray<Inline>,
+        label: &Lines,
+        form: &ReferenceLinkForm,
+    ) {
+        match form.view() {
+            ReferenceLinkFormView::Full {
+                open_bracket,
+                close_bracket,
+            } => {
+                self.inlines(a, inner);
+                self.syntax(open_bracket);
+                self.syntax(close_bracket);
+            }
+            ReferenceLinkFormView::Collapsed {
+                open_bracket,
+                close_bracket,
+            } => {
+                self.syntax(open_bracket);
+                self.syntax(close_bracket);
+            }
+            ReferenceLinkFormView::Shortcut => {}
+            _ => unreachable!(),
+        }
+        self.lines(label, SemanticTokenType::MarkupCrossReference);
+    }
+
+    /// `emitInlines.emitBracketed bang? openBracket inner closeBracket target out`: the tokens that
+    /// `[…]…` links and `![…]…` images share.
+    fn bracketed(
+        &mut self,
+        a: MarkupAttrs,
+        bang: Option<&Subslice>,
+        open_bracket: &Subslice,
+        inner: &LArray<Inline>,
+        close_bracket: &Subslice,
+        target: &LinkTarget,
+    ) {
+        if let Some(bang) = bang {
+            self.syntax(bang);
+        }
+        self.syntax(open_bracket);
+        self.syntax(close_bracket);
+        match target.view() {
+            LinkTargetView::Inline {
+                open_paren,
+                destination,
+                close_paren,
+                title_q,
+            } => {
+                self.inlines(a, inner);
+                self.syntax(open_paren);
+                self.destination(destination);
+                if let Some(t) = title_q.get() {
+                    self.title(t);
+                }
+                self.syntax(close_paren);
+            }
+            LinkTargetView::Reference { label, form, .. } => {
+                self.reference_form(a, inner, label, form)
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    /// `emitRefDef out r`: a link reference definition, its brackets, colon and title delimiters as
+    /// markup syntax, its label as `markupCrossReference`, its destination as `markupUrl` and its
+    /// title's text as `string`, the label and the title one token per source line.
+    fn ref_def(&mut self, r: &RefDef) {
+        self.syntax(r.open_bracket());
+        self.lines(r.label(), SemanticTokenType::MarkupCrossReference);
+        self.syntax(r.close_bracket());
+        self.syntax(r.colon());
+        self.destination(r.destination());
+        if let Some(t) = r.title_q().get() {
+            self.title(t);
+        }
+    }
+
+    /// `emitBlocks a blocks out`.
+    fn blocks(&mut self, a: MarkupAttrs, blocks: &LArray<Block>) {
+        for b in blocks.iter() {
+            self.block(a, b);
+        }
+    }
+
+    /// `emitBlocks.emitBlock a b out`.
+    fn block(&mut self, a: MarkupAttrs, b: &Block) {
+        match b.view() {
+            BlockView::Paragraph { content } => self.inlines(a, content),
+            BlockView::AtxHeading {
+                hashes,
+                content,
+                close_hashes_q,
+                ..
+            } => {
+                self.syntax(hashes);
+                if let Some(c) = close_hashes_q.get() {
+                    self.syntax(c);
+                }
+                self.inlines(a.with_block(MarkupBlockCtxt::Heading), content);
+            }
+            BlockView::SetextHeading {
+                content, underline, ..
+            } => {
+                self.inlines(a.with_block(MarkupBlockCtxt::Heading), content);
+                self.syntax(underline);
+            }
+            BlockView::FencedCode {
+                info,
+                open_fence,
+                close_fence_q,
+                lines,
+            } => {
+                self.syntax(open_fence);
+                if let Some(c) = close_fence_q.get() {
+                    self.syntax(c);
+                }
+                if let Some(tag) = info.info_string_q().get() {
+                    self.tok(tag, SemanticTokenType::Function, no_modifiers());
+                }
+                for line in lines.iter() {
+                    self.tok(
+                        line.source(),
+                        SemanticTokenType::MarkupCodeBlock,
+                        no_modifiers(),
+                    );
+                }
+            }
+            BlockView::IndentedCode { lines } | BlockView::Html { lines } => {
+                for line in lines.iter() {
+                    self.tok(
+                        line.source(),
+                        SemanticTokenType::MarkupCodeBlock,
+                        no_modifiers(),
+                    );
+                }
+            }
+            BlockView::Blockquote { markers, children } => {
+                for m in markers.iter() {
+                    self.syntax(m);
+                }
+                self.blocks(a.with_block(MarkupBlockCtxt::Quote), children);
+            }
+            BlockView::List { items, .. } => {
+                self.blocks(a.with_block(MarkupBlockCtxt::List), items)
+            }
+            BlockView::ListItem { marker, children } => {
+                self.syntax(marker);
+                self.blocks(a.with_block(MarkupBlockCtxt::List), children);
+            }
+            BlockView::LinkRefDef { m } => self.ref_def(m),
+            BlockView::ThematicBreak { line } => self.syntax(line),
+            _ => unreachable!(),
+        }
+    }
+}
+
+lean_obj::import! {
+    fn markdown_parse_document(s: Slice, indent: &Nat, extensions: bool, external_refs: &Obj) -> LArray<Block> =
+        "l_Lean_Markdown_parseDocument";
+}
+
+/// `Lean.Server.FileWorker.collectMarkdownTokens text startPos endPos indent`: the tokens of the
+/// Markdown docstring between `startPos` and `endPos`. Markup syntax (emphasis delimiters, `#`,
+/// `>`, list markers, fences) is `keyword` with the `markupSyntax` modifier, URLs `markupUrl`,
+/// code block contents `markupCodeBlock`, and text `markupText`, `markupHeading`, `markupQuote`
+/// or `markupList` by its block context, with `markupBold` and `markupItalic` for emphasis. Every
+/// token has the `documentation` modifier.
+#[lean_obj::lean_export("Lean.Server.FileWorker.collectMarkdownTokens", boxed)]
+pub fn collect_markdown_tokens(
+    text: &FileMap,
+    start_pos: PosRaw,
+    end_pos: PosRaw,
+    indent: &Nat,
+) -> LArray<LeanSemanticToken> {
+    LArray::from_vec(markdown_tokens(text, start_pos, end_pos, indent))
+}
+
+fn markdown_tokens(
+    text: &FileMap,
+    start_pos: PosRaw,
+    end_pos: PosRaw,
+    indent: &Nat,
+) -> Vec<LeanSemanticToken> {
+    let source = text.source();
+    // `whole.pos? p`: a position of the whole source, on a character boundary.
+    let valid = |p: &PosRaw| {
+        p.byte_idx()
+            .to_u64()
+            .is_some_and(|i| source.as_str().is_char_boundary(i as usize))
     };
+    if !valid(&start_pos) || !valid(&end_pos) || start_pos.byte_idx() > end_pos.byte_idx() {
+        return Vec::new();
+    }
+    let slice = Slice::mk(
+        source.clone(),
+        StringPos::mk(start_pos.clone()),
+        StringPos::mk(end_pos),
+    );
+    use slean_rt::containers::hash_map::HashMapExt as _;
+    let external_refs = lean_types::lean_std::data::hash_map::basic::HashMap::<
+        lean_types::init::prelude::Name,
+        Obj,
+    >::empty();
+    let blocks = markdown_parse_document(slice, indent, false, external_refs.as_obj());
+    let mut tokens = MarkdownTokens {
+        start: start_pos.byte_idx().clone(),
+        out: Vec::new(),
+    };
+    tokens.blocks(MarkupAttrs::default(), &blocks);
+    tokens.out
+}
 
-    /// The state of `collectVersoTokens.go`: the tokens collected so far.
-    pub(crate) struct VersoTokens<'a> {
-        toks: Vec<LeanSemanticToken>,
-        get_tokens: &'a dyn Fn(&Syntax) -> LArray<LeanSemanticToken>,
+// ---------------------------------------------------------------------------------------------
+// `collectVersoTokens`.
+
+use lean_types::lean::data::lsp::language_features::SemanticTokenType as Stt;
+use lean_types::lean::doc_string::view as dv;
+
+/// The state of `collectVersoTokens stx getTokens baseModifiers baseColumn`: the tokens so far.
+/// `getTokens` collects the tokens of the Lean syntax in Verso metadata elements, which are
+/// emitted as they are; every markup token has the modifiers in `base_modifiers` besides its own
+/// (`{documentation}` in a documentation comment, none elsewhere); `base_column` is the base column
+/// of the documentation comment, whose indentation stays out of the lines of a token split at its
+/// newlines.
+struct VersoTokens<'a> {
+    toks: &'a mut Vec<LeanSemanticToken>,
+    get_tokens: &'a dyn Fn(&Syntax) -> Vec<LeanSemanticToken>,
+    base_modifiers: SemanticTokenModifiers,
+    base_column: usize,
+}
+
+/// The syntax of a `TSyntaxArray`.
+fn ts_array(a: &Obj) -> LArray<Syntax> {
+    Value::from_obj(a.clone())
+}
+
+impl VersoTokens<'_> {
+    /// `collectVersoTokens.tok tk k modifiers`: a markup token of type `k` for `tk`, with the
+    /// modifiers in `modifiers` and the base ones.
+    fn tok(&mut self, tk: &Syntax, k: Stt, modifiers: SemanticTokenModifiers) {
+        let modifiers = semantic_token_modifiers_union(&modifiers, &self.base_modifiers);
+        emit_syntax_token(self.toks, tk, k, markup_priority(k), modifiers);
     }
 
-    /// `collectVersoTokens stx getTokens`: the semantic tokens of a Verso docstring's syntax.
-    pub fn collect_verso_tokens(
-        stx: &Syntax,
-        get_tokens: &dyn Fn(&Syntax) -> LArray<LeanSemanticToken>,
-    ) -> LArray<LeanSemanticToken> {
-        let mut st = VersoTokens {
-            toks: Vec::new(),
-            get_tokens,
+    /// `collectVersoTokens.tokLines lit k modifiers`: a token for each real source line of the
+    /// literal `lit`, which may contain an escaped newline; the indentation of each line after the
+    /// first, up to `baseColumn`, stays out of its token.
+    fn tok_lines(&mut self, lit: &Syntax, k: Stt, modifiers: SemanticTokenModifiers) {
+        let val = match lit.view() {
+            SyntaxView::Node { args, .. } if args.len() == 1 => match args.get(0).unwrap().view() {
+                SyntaxView::Atom { val, .. } => Some(val.clone()),
+                _ => None,
+            },
+            _ => None,
         };
-        verso_go(&mut st, stx);
-        LArray::from_vec(st.toks)
-    }
-
-    /// `collectVersoTokens.tok tk k`: strings get priority 3, so that anything more specific in a
-    /// code element overrides them; everything else 5.
-    pub(crate) fn verso_tok(st: &mut VersoTokens, tk: &Syntax, k: Stt) {
-        let priority = if matches!(k, Stt::String) { 3 } else { 5 };
-        st.toks
-            .push(LeanSemanticToken::mk(tk.clone(), k, Nat::small(priority)));
-    }
-
-    /// `collectVersoTokens.codeLine line value`: the line's range, without its final newline.
-    pub(crate) fn verso_code_line(line: &Syntax, value: &LString) -> Option<Syntax> {
-        use lean_types::lean::syntax::{Range, RangeApi};
-        let r = crate::data::vocab::syntax::get_range_q(line, false)
+        let Some(val) = val else {
+            return self.tok(lit, k, modifiers);
+        };
+        let Some(pos) = slean_init::core_data::init::prelude::syntax_get_pos_q(lit, false)
             .get()
-            .cloned()?;
-        let pos = r.start().clone();
-        let tail = r.stop().clone();
-        let tail = if value.as_str().ends_with('\n') {
-            lean_types::init::prelude::PosRaw::mk(tail.byte_idx().sub(&Nat::small(1)))
-        } else {
-            tail
+            .cloned()
+        else {
+            return;
         };
-        Some(crate::data::vocab::syntax::of_range(
-            Range::mk(pos, tail),
-            true,
-        ))
+        let val = val.as_str();
+        if !val.contains('\n') {
+            return self.tok(lit, k, modifiers);
+        }
+        let base = pos_usize(&pos);
+        let mut line_start = 0;
+        for (i, line) in val.split('\n').enumerate() {
+            let mut from = line_start;
+            line_start += line.len() + 1;
+            if i > 0 {
+                for _ in 0..self.base_column {
+                    if val.as_bytes().get(from) == Some(&b' ') && from < line_start - 1 {
+                        from += 1;
+                    }
+                }
+            }
+            let to = line_start - 1;
+            if from < to {
+                let at = |b: usize| PosRaw::mk(Nat::small(base + b));
+                let region =
+                    crate::data::vocab::syntax::of_range(Range::mk(at(from), at(to)), true);
+                self.tok(&region, k, modifiers.clone());
+            }
+        }
+    }
+
+    /// `collectVersoTokens.delim tk`: markup syntax, a `keyword` token with the `markupSyntax`
+    /// modifier.
+    fn delim(&mut self, tk: &Syntax) {
+        self.tok(tk, Stt::Keyword, modifiers_of(&[Stm::MarkupSyntax]));
     }
 
     /// `collectVersoTokens.goArg arg`.
-    pub(crate) fn verso_go_arg(st: &mut VersoTokens, arg: &Syntax) {
+    fn go_arg(&mut self, arg: &Syntax) {
         use dv::ArgViewView;
         let Some(v) = crate::parser::safe::view::entries::arg_view_of(TSyntax::from_obj(
             arg.clone().into_obj(),
@@ -777,26 +1379,26 @@ pub mod verso {
                 ..
             } => {
                 if let Some(p) = parens.get() {
-                    verso_tok(st, p.fst(), Stt::Keyword);
+                    self.delim(p.fst());
                 }
-                verso_tok(st, name.raw(), Stt::Property);
-                verso_tok(st, assign, Stt::Keyword);
-                verso_tok(st, val.raw(), Stt::Parameter);
+                self.tok(name.raw(), Stt::Property, no_modifiers());
+                self.delim(assign);
+                self.tok(val.raw(), Stt::Parameter, no_modifiers());
                 if let Some(p) = parens.get() {
-                    verso_tok(st, p.snd(), Stt::Keyword);
+                    self.delim(p.snd());
                 }
             }
             ArgViewView::Flag { sign, name, .. } => {
-                verso_tok(st, sign, Stt::Keyword);
-                verso_tok(st, name.raw(), Stt::Property);
+                self.delim(sign);
+                self.tok(name.raw(), Stt::Property, no_modifiers());
             }
-            ArgViewView::Anon { val, .. } => verso_tok(st, val.raw(), Stt::Parameter),
+            ArgViewView::Anon { val, .. } => self.tok(val.raw(), Stt::Parameter, no_modifiers()),
             _ => unreachable!(),
         }
     }
 
     /// `collectVersoTokens.goTarget tgt`.
-    pub(crate) fn verso_go_target(st: &mut VersoTokens, tgt: &dv::LinkTargetView) {
+    fn go_target(&mut self, tgt: &dv::LinkTargetView) {
         use dv::LinkTargetViewView;
         match tgt.view() {
             LinkTargetViewView::Ref {
@@ -805,9 +1407,9 @@ pub mod verso {
                 closer,
                 ..
             } => {
-                verso_tok(st, opener, Stt::Keyword);
-                verso_tok(st, name.raw(), Stt::Property);
-                verso_tok(st, closer, Stt::Keyword);
+                self.delim(opener);
+                self.tok(name.raw(), Stt::MarkupCrossReference, no_modifiers());
+                self.delim(closer);
             }
             LinkTargetViewView::Url {
                 opener,
@@ -815,71 +1417,61 @@ pub mod verso {
                 closer,
                 ..
             } => {
-                verso_tok(st, opener, Stt::Keyword);
-                verso_tok(st, url.raw(), Stt::String);
-                verso_tok(st, closer, Stt::Keyword);
+                self.delim(opener);
+                self.tok_lines(url.raw(), Stt::MarkupUrl, no_modifiers());
+                self.delim(closer);
             }
             _ => unreachable!(),
         }
     }
 
     /// `collectVersoTokens.goCode code`.
-    pub(crate) fn verso_go_code(st: &mut VersoTokens, code: &dv::CodeView) {
+    fn go_code(&mut self, code: &dv::CodeView) {
         use dv::CodeViewApi;
-        verso_tok(st, code.opener().raw(), Stt::Keyword);
+        self.delim(code.opener().raw());
         let lines: LArray<TSyntax> = Value::from_obj(
             crate::parser::safe::doc_syntax::entries::get_verso_code_lines(code.content()),
         );
         for line in lines.iter() {
             let value = crate::parser::safe::doc_syntax::entries::get_verso_code_line(line);
-            if let Some(region) = verso_code_line(line.raw(), &value) {
-                verso_tok(st, &region, Stt::String);
+            if let Some(region) = code_line_region(line.raw(), &value) {
+                self.tok(&region, Stt::MarkupInlineCode, no_modifiers());
             }
         }
-        verso_tok(st, code.closer().raw(), Stt::Keyword);
+        self.delim(code.closer().raw());
     }
 
-    /// The syntax of a `TSyntaxArray`.
-    pub(crate) fn ts_array(a: &Obj) -> LArray<Syntax> {
-        Value::from_obj(a.clone())
-    }
-
-    /// `collectVersoTokens.goItem marker contents`.
-    pub(crate) fn verso_go_item(st: &mut VersoTokens, marker: &Syntax, contents: &Obj) {
-        verso_tok(st, marker, Stt::Keyword);
+    /// `collectVersoTokens.goItem a marker contents`.
+    fn go_item(&mut self, a: MarkupAttrs, marker: &Syntax, contents: &Obj) {
+        self.delim(marker);
         for b in ts_array(contents).iter() {
-            verso_go(st, b);
+            self.go(a, b);
         }
     }
 
-    /// `collectVersoTokens.goDelimited opener closer content`.
-    pub(crate) fn verso_go_delimited(
-        st: &mut VersoTokens,
-        opener: &Syntax,
-        closer: &Syntax,
-        content: &Obj,
-    ) {
-        verso_tok(st, opener, Stt::Keyword);
+    /// `collectVersoTokens.goDelimited a opener closer content`.
+    fn go_delimited(&mut self, a: MarkupAttrs, opener: &Syntax, closer: &Syntax, content: &Obj) {
+        self.delim(opener);
         for i in ts_array(content).iter() {
-            verso_go(st, i);
+            self.go(a, i);
         }
-        verso_tok(st, closer, Stt::Keyword);
+        self.delim(closer);
     }
 
-    /// `collectVersoTokens.goDesc item`.
-    pub(crate) fn verso_go_desc(st: &mut VersoTokens, item: &dv::DescItemView) {
+    /// `collectVersoTokens.goDesc a item`.
+    fn go_desc(&mut self, a: MarkupAttrs, item: &dv::DescItemView) {
         use dv::DescItemViewApi;
-        verso_tok(st, item.marker(), Stt::Keyword);
+        self.delim(item.marker());
         for i in ts_array(item.term()).iter() {
-            verso_go(st, i);
+            self.go(a.with_block(MarkupBlockCtxt::List), i);
         }
         for b in ts_array(item.desc()).iter() {
-            verso_go(st, b);
+            self.go(a, b);
         }
     }
 
-    /// `collectVersoTokens.go stx`: an inline, a block, or (for anything else) its children.
-    pub(crate) fn verso_go(st: &mut VersoTokens, stx: &Syntax) {
+    /// `collectVersoTokens.go a stx`: an inline, a block, or (for anything else) its children.
+    fn go(&mut self, a: MarkupAttrs, stx: &Syntax) {
         use dv::*;
         let ts = TSyntax::from_obj(stx.clone().into_obj());
         if let Some(v) = crate::parser::safe::view::entries::inline_view_of(ts.clone())
@@ -887,49 +1479,58 @@ pub mod verso {
             .cloned()
         {
             match v.view() {
-                InlineViewView::Text { .. } | InlineViewView::Linebreak { .. } => {}
-                InlineViewView::Bold { view_: v } => {
-                    verso_go_delimited(st, v.opener().raw(), v.closer().raw(), v.content())
+                InlineViewView::Text { view_: v } => {
+                    self.tok_lines(v.content().raw(), a.token_type(), a.modifiers())
                 }
-                InlineViewView::Emph { view_: v } => {
-                    verso_go_delimited(st, v.opener().raw(), v.closer().raw(), v.content())
-                }
+                InlineViewView::Linebreak { .. } => {}
+                InlineViewView::Bold { view_: v } => self.go_delimited(
+                    a.with_bold(),
+                    v.opener().raw(),
+                    v.closer().raw(),
+                    v.content(),
+                ),
+                InlineViewView::Emph { view_: v } => self.go_delimited(
+                    a.with_italic(),
+                    v.opener().raw(),
+                    v.closer().raw(),
+                    v.content(),
+                ),
                 InlineViewView::Link { view_: v } => {
-                    verso_go_delimited(st, v.opener(), v.closer(), v.content());
-                    verso_go_target(st, v.target());
+                    self.go_delimited(a, v.opener(), v.closer(), v.content());
+                    self.go_target(v.target());
                 }
                 InlineViewView::Image { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.alt().raw(), Stt::String);
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                    verso_go_target(st, v.target());
+                    self.delim(v.opener());
+                    self.tok_lines(v.alt().raw(), Stt::String, no_modifiers());
+                    self.delim(v.closer());
+                    self.go_target(v.target());
                 }
                 InlineViewView::Footnote { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Property);
-                    verso_tok(st, v.closer(), Stt::Keyword);
+                    self.delim(v.opener());
+                    self.tok(v.name().raw(), Stt::MarkupCrossReference, no_modifiers());
+                    self.delim(v.closer());
                 }
-                InlineViewView::Code { view_: v } => verso_go_code(st, v),
+                InlineViewView::Code { view_: v } => self.go_code(v),
                 InlineViewView::Role { view_: v } => {
-                    verso_tok(st, v.brace_open(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Function);
-                    for a in ts_array(v.args()).iter() {
-                        verso_go_arg(st, a);
+                    self.delim(v.brace_open());
+                    self.tok(v.name().raw(), Stt::Function, no_modifiers());
+                    for arg in ts_array(v.args()).iter() {
+                        self.go_arg(arg);
                     }
-                    verso_tok(st, v.brace_close(), Stt::Keyword);
+                    self.delim(v.brace_close());
                     if let Some(b) = v.brackets().get() {
-                        verso_tok(st, b.fst(), Stt::Keyword);
+                        self.delim(b.fst());
                     }
                     for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
+                        self.go(a, i);
                     }
                     if let Some(b) = v.brackets().get() {
-                        verso_tok(st, b.snd(), Stt::Keyword);
+                        self.delim(b.snd());
                     }
                 }
                 InlineViewView::Math { view_: v } => {
-                    verso_tok(st, v.marker().raw(), Stt::Keyword);
-                    verso_go_code(st, v.code());
+                    self.delim(v.marker().raw());
+                    self.go_code(v.code());
                 }
                 _ => unreachable!(),
             }
@@ -940,15 +1541,15 @@ pub mod verso {
             match v.view() {
                 BlockViewView::Para { view_: v } => {
                     for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
+                        self.go(a, i);
                     }
                 }
                 BlockViewView::Codeblock { view_: v } => {
-                    verso_tok(st, v.open_fence().raw(), Stt::Keyword);
+                    self.delim(v.open_fence().raw());
                     if let Some(x) = v.name_q().get() {
-                        verso_tok(st, x.raw(), Stt::Function);
-                        for a in ts_array(v.args()).iter() {
-                            verso_go_arg(st, a);
+                        self.tok(x.raw(), Stt::Function, no_modifiers());
+                        for arg in ts_array(v.args()).iter() {
+                            self.go_arg(arg);
                         }
                     }
                     let lines: LArray<TSyntax> = Value::from_obj(
@@ -959,251 +1560,143 @@ pub mod verso {
                     for line in lines.iter() {
                         let value =
                             crate::parser::safe::doc_syntax::entries::get_verso_code_line(line);
-                        if let Some(region) = verso_code_line(line.raw(), &value) {
-                            verso_tok(st, &region, Stt::String);
+                        if let Some(region) = code_line_region(line.raw(), &value) {
+                            self.tok(&region, Stt::MarkupCodeBlock, no_modifiers());
                         }
                     }
-                    verso_tok(st, v.close_fence().raw(), Stt::Keyword);
+                    self.delim(v.close_fence().raw());
                 }
                 BlockViewView::Directive { view_: v } => {
-                    verso_tok(st, v.opener().raw(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Function);
-                    for a in ts_array(v.args()).iter() {
-                        verso_go_arg(st, a);
+                    self.delim(v.opener().raw());
+                    self.tok(v.name().raw(), Stt::Function, no_modifiers());
+                    for arg in ts_array(v.args()).iter() {
+                        self.go_arg(arg);
                     }
                     for b in ts_array(v.content()).iter() {
-                        verso_go(st, b);
+                        self.go(a, b);
                     }
-                    verso_tok(st, v.closer().raw(), Stt::Keyword);
+                    self.delim(v.closer().raw());
                 }
                 BlockViewView::Command { view_: v } => {
-                    verso_tok(st, v.brace_open(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Function);
-                    for a in ts_array(v.args()).iter() {
-                        verso_go_arg(st, a);
+                    self.delim(v.brace_open());
+                    self.tok(v.name().raw(), Stt::Function, no_modifiers());
+                    for arg in ts_array(v.args()).iter() {
+                        self.go_arg(arg);
                     }
-                    verso_tok(st, v.brace_close(), Stt::Keyword);
+                    self.delim(v.brace_close());
                 }
                 BlockViewView::Metadata { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    let more = (st.get_tokens)(v.contents().raw());
-                    st.toks.extend(more.iter().cloned());
-                    verso_tok(st, v.closer(), Stt::Keyword);
+                    self.delim(v.opener());
+                    let more = (self.get_tokens)(v.contents().raw());
+                    self.toks.extend(more);
+                    self.delim(v.closer());
                 }
                 BlockViewView::LinkRef { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Property);
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                    verso_tok(st, v.url().raw(), Stt::String);
+                    self.delim(v.opener());
+                    self.tok(v.name().raw(), Stt::MarkupCrossReference, no_modifiers());
+                    self.delim(v.closer());
+                    self.tok(v.url().raw(), Stt::MarkupUrl, no_modifiers());
                 }
                 BlockViewView::FootnoteRef { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Property);
-                    verso_tok(st, v.closer(), Stt::Keyword);
+                    self.delim(v.opener());
+                    self.tok(v.name().raw(), Stt::MarkupCrossReference, no_modifiers());
+                    self.delim(v.closer());
                     for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
+                        self.go(a, i);
                     }
                 }
                 BlockViewView::Header { view_: v } => {
-                    verso_tok(st, v.marker().raw(), Stt::Keyword);
+                    self.delim(v.marker().raw());
                     for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
+                        self.go(a.with_block(MarkupBlockCtxt::Heading), i);
                     }
                 }
                 BlockViewView::Ul { view_: v } => {
                     for item in v.items().iter() {
-                        verso_go_item(st, item.marker().raw(), item.contents());
+                        self.go_item(
+                            a.with_block(MarkupBlockCtxt::List),
+                            item.marker().raw(),
+                            item.contents(),
+                        );
                     }
                 }
                 BlockViewView::Ol { view_: v } => {
                     for item in v.items().iter() {
-                        verso_go_item(st, item.marker().raw(), item.contents());
+                        self.go_item(
+                            a.with_block(MarkupBlockCtxt::List),
+                            item.marker().raw(),
+                            item.contents(),
+                        );
                     }
                 }
                 BlockViewView::Dl { view_: v } => {
                     for item in v.items().iter() {
-                        verso_go_desc(st, item);
+                        self.go_desc(a, item);
                     }
                 }
                 BlockViewView::Blockquote { view_: v } => {
-                    verso_tok(st, v.marker(), Stt::Keyword);
+                    self.delim(v.marker());
                     for b in ts_array(v.content()).iter() {
-                        verso_go(st, b);
+                        self.go(a.with_block(MarkupBlockCtxt::Quote), b);
                     }
                 }
                 _ => unreachable!(),
             }
         } else {
-            for a in slean_init::core_data::init::prelude::syntax_get_args(stx).iter() {
-                verso_go(st, a);
+            for arg in slean_init::core_data::init::prelude::syntax_get_args(stx).iter() {
+                self.go(a, arg);
             }
         }
-    }
-
-    // The compiled entries of `collectVersoTokens` and its helpers (`StateM (Array LeanSemanticToken)`).
-
-    /// Runs a helper from the state `s` and returns `((), s')`.
-    pub(crate) fn verso_entry(
-        get_tokens: Option<&Closure>,
-        s: LArray<LeanSemanticToken>,
-        f: impl FnOnce(&mut VersoTokens),
-    ) -> Obj {
-        let gt = |stx: &Syntax| -> LArray<LeanSemanticToken> {
-            match get_tokens {
-                Some(c) => Value::from_obj(c.apply1(stx.clone().into_obj())),
-                None => LArray::new(),
-            }
-        };
-        let mut st = VersoTokens {
-            toks: s.iter().cloned().collect(),
-            get_tokens: &gt,
-        };
-        f(&mut st);
-        Prod::<Obj, LArray<LeanSemanticToken>>::new(Obj::boxed(0), LArray::from_vec(st.toks))
-            .into_obj()
-    }
-
-    /// The compiled entry of `collectVersoTokens stx getTokens`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens"
-    )]
-    pub fn collect_verso_tokens_entry(stx: Syntax, get_tokens: Obj) -> LArray<LeanSemanticToken> {
-        let get_tokens = Closure::from_obj(get_tokens);
-        let gt = |s: &Syntax| -> LArray<LeanSemanticToken> {
-            Value::from_obj(get_tokens.apply1(s.clone().into_obj()))
-        };
-        collect_verso_tokens(&stx, &gt)
-    }
-
-    /// `collectVersoTokens.go stx`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go"
-    )]
-    pub fn collect_verso_tokens_go(
-        get_tokens: Obj,
-        stx: Syntax,
-        s: LArray<LeanSemanticToken>,
-    ) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| verso_go(st, &stx))
-    }
-
-    /// `collectVersoTokens.tok tk k`.
-    #[lean_obj::lean_export("_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok", boxed, repr(x1 = u8))]
-    pub fn tok(tk: Syntax, k: Stt, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_tok(st, &tk, k))
-    }
-
-    /// `collectVersoTokens.codeLine line value`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine",
-        boxed
-    )]
-    pub fn code_line(line: &Syntax, value: &LString) -> LOption<Syntax> {
-        match verso_code_line(line, value) {
-            Some(s) => LOption::some(s),
-            None => LOption::none(),
-        }
-    }
-
-    /// `collectVersoTokens.goArg arg`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goArg"
-    )]
-    pub fn go_arg(arg: TSyntax, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_go_arg(st, arg.raw()))
-    }
-
-    /// `collectVersoTokens.goTarget tgt`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goTarget"
-    )]
-    pub fn go_target(tgt: dv::LinkTargetView, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_go_target(st, &tgt))
-    }
-
-    /// `collectVersoTokens.goCode code`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goCode"
-    )]
-    pub fn go_code(code: dv::CodeView, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_go_code(st, &code))
-    }
-
-    /// `collectVersoTokens.goItem marker contents`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goItem",
-        boxed
-    )]
-    pub fn go_item(
-        get_tokens: Obj,
-        marker: Syntax,
-        contents: &Obj,
-        s: LArray<LeanSemanticToken>,
-    ) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| {
-            verso_go_item(st, &marker, contents)
-        })
-    }
-
-    /// `collectVersoTokens.goDelimited opener closer content`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDelimited",
-        boxed
-    )]
-    pub fn go_delimited(
-        get_tokens: Obj,
-        opener: Syntax,
-        closer: Syntax,
-        content: &Obj,
-        s: LArray<LeanSemanticToken>,
-    ) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| {
-            verso_go_delimited(st, &opener, &closer, content)
-        })
-    }
-
-    /// `collectVersoTokens.goDesc item`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc"
-    )]
-    pub fn go_desc(get_tokens: Obj, item: dv::DescItemView, s: LArray<LeanSemanticToken>) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| verso_go_desc(st, &item))
     }
 }
 
+/// `collectVersoTokens.codeLine line value`: the region of a code block line to highlight, without
+/// its final newline, because some LSP clients (VS Code included) ignore a token that spans a line
+/// break.
+fn code_line_region(line: &Syntax, value: &lean_obj::LString) -> Option<Syntax> {
+    let r = crate::data::vocab::syntax::get_range_q(line, false)
+        .get()
+        .cloned()?;
+    let pos = r.start().clone();
+    let tail = r.stop().clone();
+    let tail = if value.as_str().ends_with('\n') {
+        PosRaw::mk(tail.byte_idx().sub(&Nat::small(1)))
+    } else {
+        tail
+    };
+    Some(crate::data::vocab::syntax::of_range(
+        Range::mk(pos, tail),
+        true,
+    ))
+}
+
+/// `collectVersoTokens.codeLine line value`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine",
+    boxed
+)]
+pub fn code_line(line: &Syntax, value: &lean_obj::LString) -> LOption<Syntax> {
+    LOption::from_option(code_line_region(line, value))
+}
+
 /// `Lean.Server.FileWorker.dbgShowTokens text toks`: the tokens by line (lines ascending, a line's
-/// tokens by start column, stably), one line `l:\t[(c1, (c2, (stx, (type, prio)))), ...]` each,
-/// as `toString` prints the tuples.
+/// tokens by start column, stably), one line `l:\t[(c1, (c2, (type, (priority, modifiers)))), ...]`
+/// each, as `toString` prints the tuples, the type and the modifiers as JSON.
 #[lean_obj::lean_export("Lean.Server.FileWorker.dbgShowTokens", boxed)]
-pub fn dbg_show_tokens(
-    text: FileMap,
-    toks: &LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>,
-) -> lean_obj::LString {
-    use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, RangeApi as _};
-    use lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticTokenApi as _;
-    type Entry = (
-        Nat,
-        Nat,
-        lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken,
-    );
+pub fn dbg_show_tokens(text: FileMap, toks: &LArray<LeanSemanticToken>) -> lean_obj::LString {
+    type Entry = (Nat, Nat, LeanSemanticToken);
+    let json = |j| crate::data::data::json::pretty(j, &Nat::small(80));
     // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).
     let mut by_line: Vec<(Nat, Vec<Entry>)> = Vec::new();
     for tok in toks.iter() {
-        let Some(r) =
-            crate::data::data::lsp_utf16::lsp_range_of_stx_q(text.clone(), tok.stx(), false)
-                .get()
-                .cloned()
-        else {
-            continue;
-        };
+        let start =
+            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), tok.range().start());
+        let stop =
+            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), tok.range().stop());
         let (l, c1, c2) = (
-            r.start().line().clone(),
-            r.start().character().clone(),
-            r.end().character().clone(),
+            start.line().clone(),
+            start.character().clone(),
+            stop.character().clone(),
         );
         let e = (c1, c2, tok.clone());
         match by_line.iter_mut().find(|(k, _)| *k == l) {
@@ -1218,17 +1711,23 @@ pub fn dbg_show_tokens(
         let items: Vec<String> = vals
             .iter()
             .map(|(c1, c2, tok)| {
-                let stx = slean_init::core_data::init::data::format::basic::pretty(
-                    slean_init::core_data::init::data::format::syntax::syntax_format_stx(tok.stx().clone(), LOption::none(), false),
-                    slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
-                    Nat::small(0),
-                    Nat::small(0),
-                );
-                let json = crate::data::data::json::pretty(
-                    ::lean_types::lean::data::lsp::language_features::lean_lsp_inst_to_json_semantic_token_type_to_json::<crate::data::derive_rt::Rt>(lean_types::lean::data::lsp::language_features::SemanticTokenType::from_repr(tok.r#type() as u8)),
-                    &Nat::small(80),
-                );
-                format!("({}, ({}, ({}, ({}, {}))))", c1, c2, stx.as_str(), json.as_str(), tok.priority())
+                let ty = json(lean_types::lean::data::lsp::language_features::lean_lsp_inst_to_json_semantic_token_type_to_json::<crate::data::derive_rt::Rt>(tok.r#type()));
+                let modifiers: Vec<String> = crate::data::data::lsp_language_features::semantic_token_modifiers_to_array(tok.modifiers())
+                    .iter()
+                    .map(|m| {
+                        json(lean_types::lean::data::lsp::language_features::lean_lsp_inst_to_json_semantic_token_modifier_to_json::<crate::data::derive_rt::Rt>(Stm::from_repr(m.unbox().unwrap() as u8)))
+                            .as_str()
+                            .to_string()
+                    })
+                    .collect();
+                format!(
+                    "({}, ({}, ({}, ({}, #[{}]))))",
+                    c1,
+                    c2,
+                    ty.as_str(),
+                    tok.priority(),
+                    modifiers.join(", ")
+                )
             })
             .collect();
         out.push_str(&format!("{}:\t[{}]\n", l, items.join(", ")));

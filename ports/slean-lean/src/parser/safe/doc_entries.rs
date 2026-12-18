@@ -814,14 +814,21 @@ pub fn block_trailing_ws(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
 pub fn block_sep_fallback(base: &Nat, c: ParserContext, s: ParserState) -> ParserState {
     d::block_sep_fallback(usize_of(base), &c, s)
 }
-/// `minContentIndent`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.minContentIndent")]
-pub fn min_content_indent(text: FileMap, start: PosRaw, end: PosRaw, init: Nat) -> Nat {
-    Nat::small(d::min_content_indent(
+/// `minContentIndent?`.
+#[lean_obj::lean_export("Lean.Doc.Parser.minContentIndent?")]
+pub fn min_content_indent_q(text: FileMap, start: PosRaw, end: PosRaw) -> lean_types::Option<Nat> {
+    lean_types::Option::from_option(
+        d::min_content_indent(&text, pos_usize(&start), pos_usize(&end)).map(Nat::small),
+    )
+}
+/// `docStringBaseColumn`.
+#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn")]
+pub fn doc_string_base_column(text: FileMap, open_pos: PosRaw, start: PosRaw, end: PosRaw) -> Nat {
+    Nat::small(d::doc_string_base_column(
         &text,
+        pos_usize(&open_pos),
         pos_usize(&start),
         pos_usize(&end),
-        usize_of(&init),
     ))
 }
 /// `atDocStart`.

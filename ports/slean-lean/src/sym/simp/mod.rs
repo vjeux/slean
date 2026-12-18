@@ -23,4 +23,5 @@ pub mod simp_m;
 pub mod simproc;
 pub mod telescope;
 pub mod theorems;
+pub mod theorems_lookup;
 pub mod variant;

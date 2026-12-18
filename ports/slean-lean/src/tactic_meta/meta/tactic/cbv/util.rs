@@ -17,9 +17,9 @@ crate::name! {
     LIST_CONS = "List.cons",
 }
 
-/// `isNatValue e`.
+/// `isNatValue e`: `Sym.isNatValue e`.
 pub fn is_nat_value(e: &Expr) -> bool {
-    lv::get_nat_value(e).is_some()
+    crate::sym::lit_values::is_nat_value(e)
 }
 
 /// `isStringValue e`.

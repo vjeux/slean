@@ -25,8 +25,6 @@ use lean_types::lean::data::lsp::internal::{
     RefIdentApi, RefIdentView,
 };
 
-use lean_types::lean::data::lsp::internal::{RefIdentJsonRepr, RefIdentJsonReprView};
-
 use lean_types::lean::server::rpc::basic::RpcWireFormat;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi};
@@ -100,30 +98,6 @@ pub fn diagnostic_full_range(d: &DiagnosticWith<lean_obj::Obj>) -> Range {
 }
 
 // ----- Internal -----
-
-/// `RefIdent.toJsonRepr id` (up to v4.36: v4.37 encodes a `RefIdent` as an array itself).
-#[lean_obj::lean_export("Lean.Lsp.RefIdent.toJsonRepr")]
-pub fn ref_ident_to_json_repr(id: RefIdent) -> RefIdentJsonRepr {
-    match id.view() {
-        RefIdentView::Const {
-            module_name,
-            ident_name,
-        } => RefIdentJsonRepr::c(module_name.clone(), ident_name.clone()),
-        RefIdentView::Fvar { module_name, id } => {
-            RefIdentJsonRepr::f(module_name.clone(), id.clone())
-        }
-        _ => unreachable!("RefIdent has two constructors"),
-    }
-}
-/// `RefIdent.fromJsonRepr repr` (up to v4.36).
-#[lean_obj::lean_export("Lean.Lsp.RefIdent.fromJsonRepr")]
-pub fn ref_ident_from_json_repr(r: RefIdentJsonRepr) -> RefIdent {
-    match r.view() {
-        RefIdentJsonReprView::C { m, n } => RefIdent::r#const(m.clone(), n.clone()),
-        RefIdentJsonReprView::F { m, i } => RefIdent::fvar(m.clone(), i.clone()),
-        _ => unreachable!("RefIdentJsonRepr has two constructors"),
-    }
-}
 
 fn line0(p: &lean_types::lean::data::position::Position) -> Nat {
     use lean_types::lean::data::position::PositionApi as _;
@@ -681,8 +655,8 @@ pub fn from_json_decl_info(_inhabited: &lean_obj::Obj, j: lean_obj::Obj) -> lean
     ok(DeclInfo::mk(n(), n(), n(), n(), n(), n(), n(), n()).into_obj())
 }
 
-/// `Lean.Lsp.RefIdent.toJson id`: up to v4.36 `toJson (toJsonRepr id)`; v4.37's compact
-/// `[kind, moduleName, name]` (`.arr #[(0 : Nat), m, n]` for a constant, `1` for a free variable).
+/// `Lean.Lsp.RefIdent.toJson id`: the compact `[kind, moduleName, name]` (`.arr #[(0 : Nat), m, n]`
+/// for a constant, `1` for a free variable).
 #[lean_obj::lean_export(
     "Lean.Lsp.RefIdent.toJson",
     types(x0 = "lean_types::lean::data::lsp::internal::RefIdent")
@@ -710,9 +684,9 @@ pub fn ref_ident_to_json(
     }
 }
 
-/// `Lean.Lsp.RefIdent.fromJson? s`: up to v4.36 `fromJsonRepr <$> fromJson? s`; v4.37 decodes
-/// `[kind, moduleName, name]`: the two strings first, then the kind (0 or 1), each failure with
-/// Lean's message (`Json` printed by `toString`, i.e. `Json.pretty` at width 80).
+/// `Lean.Lsp.RefIdent.fromJson? s`: `[kind, moduleName, name]` decoded, the two strings first,
+/// then the kind (0 or 1), each failure with Lean's message (`Json` printed by `toString`, i.e.
+/// `Json.pretty` at width 80).
 #[lean_obj::lean_export("Lean.Lsp.RefIdent.fromJson?")]
 pub fn ref_ident_from_json_q(
     s: lean_types::lean::data::json::basic::Json,
@@ -1177,31 +1151,31 @@ pub(crate) mod ilean_json {
             .then_with(|| na.as_str().cmp(nb.as_str()))
     }
 
-    /// `ToJson ModuleRefs`: keyed by each identifier's compressed JSON.
+    /// `ToJson ModuleRefs`: the array `[ident₀, info₀, ident₁, info₁, …]` of the map in order.
     pub(crate) fn module_refs_to_json(m: &Obj) -> Json {
-        entries(
-            to_list(m)
-                .into_iter()
-                .map(|(ident, info)| {
-                    let k = crate::data::data::json::compress(super::ref_ident_to_json(
-                        RefIdent::from_obj(ident),
-                    ));
-                    (k, ref_info_to_json(&RefInfo::from_obj(info)))
-                })
-                .collect(),
-        )
+        use lean_types::lean::data::json::basic::JsonApi as _;
+        let mut a = Vec::new();
+        for (ident, info) in to_list(m) {
+            a.push(super::ref_ident_to_json(RefIdent::from_obj(ident)));
+            a.push(ref_info_to_json(&RefInfo::from_obj(info)));
+        }
+        Json::arr(LArray::from_vec(a))
     }
-    /// `FromJson ModuleRefs`: each key parsed back to its identifier.
+    /// `FromJson ModuleRefs`: an array of even length, each identifier followed by its info,
+    /// inserted in order.
     pub(crate) fn module_refs_from_json(j: Json) -> R<Obj> {
-        fold_obj(
-            j,
-            &ref_ident_cmp,
-            |k| {
-                let parsed = res(crate::data::data::json_parse::parse(k.clone()))?;
-                res(super::ref_ident_from_json_q(parsed)).map(Value::into_obj)
-            },
-            |v| ref_info_from_json(v).map(Value::into_obj),
-        )
+        let a = res(crate::data::data::json::get_arr_q(j))?;
+        if a.len() % 2 != 0 {
+            return Err(LString::new("expected even-length array"));
+        }
+        let mut m = slean_rt::containers::tree_map::raw::empty();
+        for i in 0..a.len() / 2 {
+            let ident = a.get(2 * i).cloned().unwrap();
+            let k = res(super::ref_ident_from_json_q(ident))?.into_obj();
+            let v = ref_info_from_json(a.get(2 * i + 1).unwrap())?.into_obj();
+            m = slean_rt::containers::tree_map::raw::insert(&ref_ident_cmp, m, k, v);
+        }
+        Ok(m)
     }
 
     pub(super) fn closure(f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {

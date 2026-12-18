@@ -10,7 +10,6 @@ use lean_types::init::grind::ring::comm_solver::{
 };
 use std::cmp::Ordering;
 
-
 fn int(n: i64) -> Int {
     Int::from_i64(n)
 }

@@ -622,8 +622,6 @@ pub mod lean {
                 lean_obj::global! {
                     /// `Lean.Lsp.instOrdRefIdent`
                     pub static INST_ORD_REF_IDENT: lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instOrdRefIdent";
-                    /// `Lean.Lsp.RefIdent.instToJsonRefIdentJsonRepr`
-                    pub static INST_TO_JSON_REF_IDENT_JSON_REPR: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::RefIdentJsonRepr> = "l_Lean_Lsp_RefIdent_instToJsonRefIdentJsonRepr";
                     /// `Lean.Lsp.instInhabitedLeanQueryModuleResponse`
                     pub static INST_INHABITED_LEAN_QUERY_MODULE_RESPONSE: lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::internal::LeanQueryModuleResponse> = "l_Lean_Lsp_instInhabitedLeanQueryModuleResponse";
                     /// `Lean.Lsp.instFromJsonLeanIleanInfoParams`
@@ -648,8 +646,6 @@ pub mod lean {
                     pub static INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanQueryModuleResponse> = "l_Lean_Lsp_instToJsonLeanQueryModuleResponse";
                     /// `Lean.Lsp.instHashableRefIdent`
                     pub static INST_HASHABLE_REF_IDENT: lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instHashableRefIdent";
-                    /// `Lean.Lsp.RefIdent.instFromJsonRefIdentJsonRepr`
-                    pub static INST_FROM_JSON_REF_IDENT_JSON_REPR: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::RefIdentJsonRepr> = "l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr";
                     /// `Lean.Lsp.instBEqRefIdent`
                     pub static INST_B_EQ_REF_IDENT: lean_types::init::prelude::BEq<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instBEqRefIdent";
                     /// `Lean.Lsp.instFromJsonLeanImportClosureParams`
@@ -2237,6 +2233,14 @@ pub mod lean {
                         pub static SYM_SIMP_EXTENSION_MAP_REF: lean_obj::Obj = "l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef";
                     }
                 }
+                pub mod theorems_lookup {
+                    lean_obj::global! {
+                        /// `Lean.Meta.Sym.Simp.instInhabitedTheoremsLookupState`
+                        pub static INST_INHABITED_THEOREMS_LOOKUP_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::simp::theorems_lookup::TheoremsLookupState> = "l_Lean_Meta_Sym_Simp_instInhabitedTheoremsLookupState";
+                        /// `_private.Lean.Meta.Sym.Simp.TheoremsLookup.0.Lean.Meta.Sym.Simp.theoremsLookup`
+                        pub static THEOREMS_LOOKUP: lean_types::lean::environment::EnvExtension<lean_types::lean::meta::sym::simp::theorems_lookup::TheoremsLookupState> = "l___private_Lean_Meta_Sym_Simp_TheoremsLookup_0__Lean_Meta_Sym_Simp_theoremsLookup";
+                    }
+                }
                 pub mod variant {
                     lean_obj::global! {
                         /// `Lean.Meta.Sym.Simp.symSimpVariantExtension`
@@ -2365,14 +2369,6 @@ pub mod lean {
                     lean_obj::global! {
                         /// `Lean.Meta.Tactic.Cbv.cbvOpaqueExt`
                         pub static CBV_OPAQUE_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_Cbv_cbvOpaqueExt";
-                    }
-                }
-                pub mod theorems_lookup {
-                    lean_obj::global! {
-                        /// `Lean.Meta.Tactic.Cbv.instInhabitedCbvTheoremsLookupState`
-                        pub static INST_INHABITED_CBV_THEOREMS_LOOKUP_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState> = "l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState";
-                        /// `_private.Lean.Meta.Tactic.Cbv.TheoremsLookup.0.Lean.Meta.Tactic.Cbv.cbvTheoremsLookup`
-                        pub static CBV_THEOREMS_LOOKUP: lean_types::lean::environment::EnvExtension<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState> = "l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_cbvTheoremsLookup";
                     }
                 }
             }

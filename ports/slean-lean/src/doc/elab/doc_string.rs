@@ -865,14 +865,14 @@ pub fn doc_m_exec_build_context(
                     break;
                 }
                 lctx = crate::data::vocab::local_context::pop(lctx);
+                // `localInstances.erase decl.fvarId`: the first instance of the variable
+                // (`LocalInstances.erase`, `eraseP`).
                 let fve = Expr::fvar(fv);
-                local_instances = LArray::from_vec(
-                    local_instances
-                        .iter()
-                        .filter(|li| *li.fvar() != fve)
-                        .cloned()
-                        .collect(),
-                );
+                let mut v: Vec<LocalInstance> = local_instances.iter().cloned().collect();
+                if let Some(i) = v.iter().position(|li| *li.fvar() == fve) {
+                    v.remove(i);
+                }
+                local_instances = LArray::from_vec(v);
             }
             None => break,
         }
@@ -4187,14 +4187,17 @@ fn expanders_for(
     }
 }
 
-/// v4.37's `Linter.checkDeprecatedAt name x` once `name` resolves to the constant `x`: in the
-/// `*ExpandersForUnsafe` lookups (a deprecated role, code block, directive or command) and in the
-/// `name` role (Builtin.lean); nothing up to v4.36.
-fn check_deprecated_expander(t: &mut TermM<'_>, name: &TSyntax, x: &Name) -> R<()> {
-    {
-        let _ = (t, name, x);
-        Ok(())
-    }
+/// `Linter.checkDeprecatedAt name x` once `name` resolves to the constant `x`, with the identifier
+/// hint (`.ident`, the default): in the `*ExpandersForUnsafe` lookups (a deprecated role, code
+/// block, directive or command) and in the `name` role (Builtin.lean).
+pub(crate) fn check_deprecated_expander(t: &mut TermM<'_>, name: &TSyntax, x: &Name) -> R<()> {
+    use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+    crate::elab::linter::deprecated::check_deprecated_at(
+        t.inner_mut(),
+        name.raw(),
+        x,
+        DeprecationHint::ident(),
+    )
 }
 
 /// `roleExpandersForUnsafe roleName`.

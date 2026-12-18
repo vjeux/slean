@@ -38,8 +38,8 @@ use super::control_flow::{
     with_cbv_opaque_guard,
 };
 use super::opaque::is_cbv_opaque;
-use super::theorems_lookup::{get_eqn_theorems, get_unfold_theorem};
 use super::util::{guard_simproc, is_builtin_value, is_proof_term, mark_as_done_if_failed};
+use crate::sym::simp::theorems_lookup::{get_eqn_theorems, get_unfold_theorem};
 
 crate::name! {
     TRACE_CBV = "Meta.Tactic.cbv",
@@ -682,9 +682,10 @@ pub fn cbv_pre(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: &Expr) -> Res<SResu
     })
 }
 
-/// `evalGround` with the default `EvalStepConfig` (`maxExponent := 255`, `bitVecOfNat := true`).
+/// `evalGround` with the default `EvalStepConfig` (`maxExponent := 255`, `maxShiftLeft := 65536`,
+/// `bitVecOfNat := true`).
 fn eval_ground(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
-    let cfg = EvalStepConfig::mk(Nat::small(255), true);
+    let cfg = EvalStepConfig::mk(Nat::small(255), Nat::small(65536), true);
     crate::sym::simp::eval_ground::entry_eval_ground(d, &cfg, e.clone())
 }
 

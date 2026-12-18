@@ -691,17 +691,11 @@ pub fn register_norm_theorems(
     pre_decl_names: &lean_obj::LArray<Name>,
     post_decl_names: &lean_obj::LArray<Name>,
 ) -> Res<()> {
-    use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
     let norm_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT.get();
     let thms =
         crate::simp::simp_theorems::exports::simp_extension_get_theorems(m.inner_mut(), norm_ext)?;
-    // `thms.lemmaNames.isEmpty`: the set's map's root node has no entries.
-    let root =
-        lean_types::lean::data::persistent_hash_map::Node::<lean_obj::Obj, lean_obj::Obj>::cast_ref(
-            thms.lemma_names(),
-        );
-    if !crate::data::data::persistent_hash_map::node_is_empty(root) {
+    if !crate::simp::simp_theorems::simp_lemma_names_is_empty(thms.lemma_names()) {
         return crate::meta::synth_instance::throw_error(
             m,
             crate::m!("`grind` normalization theorems have already been initialized"),
