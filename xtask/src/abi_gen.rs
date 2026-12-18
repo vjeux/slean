@@ -127,6 +127,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
     }
+    if let Some(i) = args.iter().position(|a| a == "--layout-diff") {
+        let a = args
+            .get(i + 1)
+            .ok_or("--layout-diff requires two versions or sysroot paths (e.g. 4.36.0 4.35.0)")?;
+        let b = args
+            .get(i + 2)
+            .ok_or("--layout-diff requires two versions or sysroot paths (e.g. 4.36.0 4.35.0)")?;
+        return layout_diff(a, b);
+    }
     let sysroot = match library_dir_flag {
         Some(dir) => {
             // Accept either `<root>` (containing `lib/lean`) or `<root>/lib/lean` directly.
@@ -476,6 +485,73 @@ pub fn grep_layouts(tdb: &TypeDb, pat: &str) {
             l.cidx, l.num_objs, l.num_usize, l.scalar_size, l.fields
         );
     }
+}
+
+fn resolve_toolchain_arg(arg: &str) -> Result<PathBuf, String> {
+    let p = PathBuf::from(arg);
+    if p.join("lib/lean").is_dir() {
+        return Ok(p.join("lib/lean"));
+    }
+    if p.is_dir() {
+        return Ok(p);
+    }
+    let v = arg.trim_start_matches('v');
+    let home = std::env::var_os("HOME").ok_or("HOME is unset")?;
+    let tc = PathBuf::from(home)
+        .join(".elan/toolchains")
+        .join(format!("leanprover--lean4---v{v}"))
+        .join("lib/lean");
+    if tc.is_dir() {
+        return Ok(tc);
+    }
+    Err(format!(
+        "cannot resolve Lean toolchain or lib/lean dir '{arg}'"
+    ))
+}
+
+fn format_layout(l: &crate::abi::types::CtorLayout) -> String {
+    format!(
+        "tag {}, {} objs, {} usize, {} scalar bytes, fields {:?}",
+        l.cidx, l.num_objs, l.num_usize, l.scalar_size, l.fields
+    )
+}
+
+/// Diff every constructor layout in `TypeDb` between two Lean toolchains (spec 036 FR5).
+/// Prints TSV rows `ctor\t<A layout>\t<B layout>` to stdout; summary on stderr.
+fn layout_diff(a: &str, b: &str) -> Result<(), String> {
+    let lib_a = resolve_toolchain_arg(a)?;
+    let lib_b = resolve_toolchain_arg(b)?;
+    let tdb_a = TypeDb::load(&lib_a)?;
+    let tdb_b = TypeDb::load(&lib_b)?;
+    let mut keys: Vec<&String> = tdb_a
+        .layouts
+        .keys()
+        .filter(|k| tdb_b.layouts.contains_key(*k))
+        .collect();
+    keys.sort();
+    let mut diff_count = 0usize;
+    let mut types = std::collections::BTreeSet::new();
+    println!(
+        "# Constructor layouts that differ between {a} and {b} (xtask abi-gen --layout-diff): columns ctor<TAB>{a}<TAB>{b}"
+    );
+    for k in keys {
+        let la = &tdb_a.layouts[k];
+        let lb = &tdb_b.layouts[k];
+        if la != lb {
+            diff_count += 1;
+            if let Some((ty, _)) = k.rsplit_once('.') {
+                types.insert(ty.to_string());
+            }
+            println!("{k}\t{}\t{}", format_layout(la), format_layout(lb));
+        }
+    }
+    eprintln!(
+        "abi-gen --layout-diff {a} -> {b}: {diff_count} constructors of {} types differ (out of {} / {} total)",
+        types.len(),
+        tdb_a.layouts.len(),
+        tdb_b.layouts.len()
+    );
+    Ok(())
 }
 
 /// Whether `lib` holds root module `r` as a loose `.ir`/`.olean`/`.slean` file or inside
