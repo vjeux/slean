@@ -816,7 +816,7 @@ fn replay_events(m: &mut MetaM<'_>, events: &[Event]) -> bool {
 /// booleans (`diag`, `suppressElabErrors`). Not `ref` (only a normal return is recorded, and it logs nothing). The local
 /// context and `currRecDepth` are checked apart (`Entry::decls`, `Entry::depth`).
 fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
-    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let mc = m.context();
     let o = mc.as_obj();
     let mut held = Vec::with_capacity(6);

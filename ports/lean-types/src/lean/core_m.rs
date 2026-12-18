@@ -18,29 +18,66 @@ pub struct Cache {
 
 #[lean_obj::lean_struct("Lean.Core.Context")]
 pub struct Context {
-    to_cold: Cold,
-    curr_rec_depth: lean_obj::Nat,
-    r#ref: crate::init::prelude::Syntax,
-    diag: bool,
-    suppress_elab_errors: bool,
-}
-
-#[lean_obj::lean_struct("Lean.Core.Context.Cold")]
-pub struct Cold {
     file_name: lean_obj::LString,
     file_map: crate::lean::data::position::FileMap,
     options: crate::lean::data::options::Options,
+    curr_rec_depth: lean_obj::Nat,
     max_rec_depth: lean_obj::Nat,
+    r#ref: crate::init::prelude::Syntax,
     curr_namespace: crate::init::prelude::Name,
     open_decls: crate::List<crate::lean::data::open_decl::OpenDecl>,
     init_heartbeats: lean_obj::Nat,
     max_heartbeats: lean_obj::Nat,
     quot_context: crate::init::prelude::Name,
     curr_macro_scope: lean_obj::Nat,
+    diag: bool,
     #[lean("cancelTk?")]
     cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
+    suppress_elab_errors: bool,
     inherited_trace_options:
         crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
+}
+
+/// v4.34.1's `Core.Context` is one flat structure: `Context.Cold` (its rarely updated fields) was
+/// split out in v4.35. The cold fields are the context's own here, so a `Cold` is a `Context`:
+/// `to_cold` views the context itself and `with_to_cold` takes another context's cold fields,
+/// keeping this one's `currRecDepth`, `ref`, `diag` and `suppressElabErrors` (spec 036 FR4).
+pub type Cold = Context;
+
+/// `Context.toCold` and its update on v4.34.1's flat `Core.Context` (see [`Cold`]).
+pub trait ColdApi: Sized {
+    /// The context's cold fields: the context itself.
+    fn to_cold(&self) -> &Self;
+    /// `{ self with <cold's cold fields> }`.
+    fn with_to_cold(self, cold: Self) -> Self;
+}
+
+impl ColdApi for Context {
+    #[inline]
+    fn to_cold(&self) -> &Self {
+        self
+    }
+
+    fn with_to_cold(self, cold: Self) -> Self {
+        Context::mk(
+            cold.file_name().clone(),
+            cold.file_map().clone(),
+            cold.options().clone(),
+            self.curr_rec_depth().clone(),
+            cold.max_rec_depth().clone(),
+            self.r#ref().clone(),
+            cold.curr_namespace().clone(),
+            cold.open_decls().clone(),
+            cold.init_heartbeats().clone(),
+            cold.max_heartbeats().clone(),
+            cold.quot_context().clone(),
+            cold.curr_macro_scope().clone(),
+            self.diag(),
+            cold.cancel_tk_q().clone(),
+            self.suppress_elab_errors(),
+            cold.inherited_trace_options().clone(),
+        )
+    }
 }
 
 #[lean_obj::lean_struct("Lean.Core.SavedState")]
@@ -86,7 +123,6 @@ pub type OptionFlags = u16;
 pub mod kinds {
     pub struct Cache;
     pub struct Context;
-    pub struct Cold;
     pub struct SavedState;
     pub struct State;
     pub struct DeclNameGenerator;

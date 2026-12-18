@@ -1675,13 +1675,15 @@ pub fn context_info_run_core_m(
             &Nat::from_u64(8),
         ),
     );
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         lean_obj::LString::new("<InfoTree>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         empty_opts.clone(),
+        Nat::from_u64(0),
         Nat::from_u64(1000),
+        lean_types::init::prelude::Syntax::missing(),
         cci.curr_namespace().clone(),
         cci.open_decls().clone(),
         Nat::from_u64(0),
@@ -1690,15 +1692,10 @@ pub fn context_info_run_core_m(
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
-        lean_types::Option::none(),
-        inherited,
-    );
-    let ctx = lean_types::lean::core_m::Context::mk(
-        cold,
-        Nat::from_u64(0),
-        lean_types::init::prelude::Syntax::missing(),
         crate::env::core_m::get_diag(&empty_opts),
+        lean_types::Option::none(),
         false,
+        inherited,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();

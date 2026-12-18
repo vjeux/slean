@@ -476,7 +476,7 @@ pub fn pp_context_run_core_m(
     x: lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
-    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
+    use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::data::pp_context::PPContextApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
@@ -490,13 +490,15 @@ pub fn pp_context_run_core_m(
         >(lean_types::init::system::st::Ref::cast_ref(
             crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
         )));
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         lean_obj::LString::new("<PrettyPrinter>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         opts.clone(),
+        lean_obj::Nat::small(0),
         lean_obj::Nat::small(max_rec_depth),
+        lean_types::init::prelude::Syntax::missing(),
         pp.curr_namespace().clone(),
         pp.open_decls().clone(),
         lean_obj::Nat::small(0),
@@ -505,15 +507,10 @@ pub fn pp_context_run_core_m(
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
-        lean_types::Option::none(),
-        inherited,
-    );
-    let ctx = lean_types::lean::core_m::Context::mk(
-        cold,
-        lean_obj::Nat::small(0),
-        lean_types::init::prelude::Syntax::missing(),
         crate::env::core_m::get_diag(&opts),
+        lean_types::Option::none(),
         false,
+        inherited,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();

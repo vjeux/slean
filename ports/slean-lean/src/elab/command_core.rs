@@ -84,26 +84,23 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     .get();
     let diag = crate::env::core_m::get_diag(&opts);
     // `CoreM.run`'s `withOptions id`: the options and `diag` as they are, `maxRecDepth` from them.
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let core_ctx = lean_types::lean::core_m::Context::mk(
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),
+        ctx.curr_rec_depth().clone(),
         max_rec_depth_of(&opts),
+        ctx.r#ref().clone(),
         scope.curr_namespace().clone(),
         scope.open_decls().clone(),
         heartbeats,
         crate::env::core_m::get_max_heartbeats(&opts),
         quot,
         ctx.curr_macro_scope().clone(),
-        ctx.cancel_tk_q().clone(),
-        Value::from_obj(inherited),
-    );
-    let core_ctx = lean_types::lean::core_m::Context::mk(
-        cold,
-        ctx.curr_rec_depth().clone(),
-        ctx.r#ref().clone(),
         diag,
+        ctx.cancel_tk_q().clone(),
         ctx.suppress_elab_errors(),
+        Value::from_obj(inherited),
     );
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(

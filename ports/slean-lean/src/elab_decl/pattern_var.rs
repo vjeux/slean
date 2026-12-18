@@ -540,8 +540,8 @@ fn quote_ident(
     preresolved: lean_types::List<lean_types::init::prelude::Preresolved>,
 ) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
-    let cold = CoreContextApi::to_cold(m.inner().inner().inner().ctx());
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
+    let cold = lean_types::lean::core_m::ColdApi::to_cold(m.inner().inner().inner().ctx());
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         name.clone(),
@@ -590,7 +590,8 @@ pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     core.state().update(|s| s.with_next_macro_scope(next));
     let ctx = core.ctx().clone();
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold()).with_curr_macro_scope(fresh);
-    let ctx = CoreContextApi::with_to_cold(CoreContextApi::with_ref(ctx, r), cold);
+    let ctx =
+        lean_types::lean::core_m::ColdApi::with_to_cold(CoreContextApi::with_ref(ctx, r), cold);
     with_core_ctx(m, &ctx, |m| collect_core(m, stx))
 }
 

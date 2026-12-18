@@ -213,11 +213,13 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             &Nat::from_u64(8),
         ),
     );
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cmd_ctx.file_name().clone(),
         cmd_ctx.file_map().clone(),
         empty_opts.clone(),
+        Nat::from_u64(0),
         Nat::from_u64(1000),
+        Syntax::missing(),
         naming_ctx.curr_namespace().clone(),
         naming_ctx.open_decls().clone(),
         Nat::from_u64(0),
@@ -226,15 +228,10 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
-        cmd_ctx.cancel_tk_q().clone(),
-        inherited,
-    );
-    let ctx = lean_types::lean::core_m::Context::mk(
-        cold,
-        Nat::from_u64(0),
-        Syntax::missing(),
         crate::env::core_m::get_diag(&empty_opts),
+        cmd_ctx.cancel_tk_q().clone(),
         false,
+        inherited,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();

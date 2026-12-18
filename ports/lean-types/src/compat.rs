@@ -49,8 +49,8 @@ pub fn core_ctx_is_diag(ctx: &CoreContext) -> bool {
 }
 
 /// Update `Core.Context`'s cold subobject and diagnostics flag/option-flags in one call
-/// Construct `Lean.Core.Cold` (>= v4.35) or a flat `Lean.Core.Context` carrying the cold fields
-/// (<= v4.34, before `Core.Cold` was split out; spec 036 FR4).
+/// A flat `Lean.Core.Context` carrying the cold fields, every other field its default (v4.34.1:
+/// `Core.Context.Cold` was split out in v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub fn core_cold_mk(
@@ -67,23 +67,25 @@ pub fn core_cold_mk(
     cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
     inherited_trace_options: crate::lean_std::data::hash_set::basic::HashSet<Name>,
 ) -> CoreCold {
-    {
-        use crate::lean::core_m::ColdApi as _;
-        CoreCold::mk(
-            file_name,
-            file_map,
-            options,
-            max_rec_depth,
-            curr_namespace,
-            open_decls,
-            init_heartbeats,
-            max_heartbeats,
-            quot_context,
-            curr_macro_scope,
-            cancel_tk_q,
-            inherited_trace_options,
-        )
-    }
+    // v4.34.1: a flat `Core.Context` whose other fields are their defaults.
+    CoreContext::mk(
+        file_name,
+        file_map,
+        options,
+        lean_obj::Nat::from_u64(0),
+        max_rec_depth,
+        <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(),
+        curr_namespace,
+        open_decls,
+        init_heartbeats,
+        max_heartbeats,
+        quot_context,
+        curr_macro_scope,
+        false,
+        cancel_tk_q,
+        false,
+        inherited_trace_options,
+    )
 }
 
 /// Update `Core.Context`'s cold part and diagnostics/options flags (v4.33–v4.37; spec 036 FR4).
@@ -94,8 +96,8 @@ pub fn core_ctx_with_cold_and_diag(
     diag: bool,
     option_flags: u16,
 ) -> CoreContext {
-    let _ = (diag, option_flags);
-
+    use crate::lean::core_m::ColdApi as _;
+    let _ = option_flags;
     ctx.with_to_cold(cold).with_diag(diag)
 }
 
@@ -400,13 +402,24 @@ pub fn core_ctx_mk(
     is_recording_deps: bool,
 ) -> CoreContext {
     let _ = is_recording_deps;
-
+    // v4.34.1: the cold fields are the context's own (`to_cold` is a flat context).
     CoreContext::mk(
-        to_cold,
+        to_cold.file_name().clone(),
+        to_cold.file_map().clone(),
+        to_cold.options().clone(),
         curr_rec_depth,
+        to_cold.max_rec_depth().clone(),
         r#ref,
+        to_cold.curr_namespace().clone(),
+        to_cold.open_decls().clone(),
+        to_cold.init_heartbeats().clone(),
+        to_cold.max_heartbeats().clone(),
+        to_cold.quot_context().clone(),
+        to_cold.curr_macro_scope().clone(),
         option_flags & OPTION_FLAG_DIAG != 0,
+        to_cold.cancel_tk_q().clone(),
         suppress_elab_errors,
+        to_cold.inherited_trace_options().clone(),
     )
 }
 

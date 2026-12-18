@@ -237,7 +237,6 @@ Lean.Constructor
 Lean.ConstructorVal
 Lean.Core.Cache
 Lean.Core.Context
-Lean.Core.Context.Cold
 Lean.Core.SavedState
 Lean.Core.State
 Lean.Data.AC.ContextInformation

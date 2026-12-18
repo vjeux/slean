@@ -18,7 +18,6 @@ use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::core_m::ColdApi as _;
 use lean_types::lean::core_m::ContextApi as _;
 use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::data::kv_map::{DataValue, DataValueView};
@@ -1350,11 +1349,13 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
 /// `opts`, and the other fields' defaults.
 fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::core_m::Context {
     use slean_rt::containers::HashSetExt;
-    let cold = lean_types::lean::core_m::Cold::mk(
+    lean_types::lean::core_m::Context::mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         opts.clone(),
+        Nat::small(0),
         Nat::small(1000),
+        Syntax::missing(),
         Name::anonymous(),
         List::nil(),
         Nat::small(0),
@@ -1363,15 +1364,10 @@ fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::cor
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
-        LOption::none(),
-        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
-    );
-    lean_types::lean::core_m::Context::mk(
-        cold,
-        Nat::small(0),
-        Syntax::missing(),
         crate::env::core_m::get_diag(opts),
+        LOption::none(),
         false,
+        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
     )
 }
 

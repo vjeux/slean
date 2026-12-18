@@ -3826,7 +3826,7 @@ fn with_fresh_macro_scope_t<T>(
     core.state().update(|s| s.with_next_macro_scope(next));
     let ctx = core.ctx().clone();
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold()).with_curr_macro_scope(fresh);
-    let ctx = CoreContextApi::with_to_cold(ctx, cold);
+    let ctx = lean_types::lean::core_m::ColdApi::with_to_cold(ctx, cold);
     m.with_inner(|meta| meta.map_inner(|c| c.rebind(&ctx)), |m| x(m))
 }
 
@@ -3837,11 +3837,11 @@ fn quote_synthetic_hole_x(
 ) -> (lean_types::init::prelude::SourceInfo, Syntax, Syntax) {
     use crate::core::rt::CoreOps;
     use lean_types::init::prelude::SyntaxApi;
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let core = m.inner().inner();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&core.ref_(), false);
     let q = Syntax::atom(info.clone(), LString::new("?"));
-    let ctx = CoreContextApi::to_cold(core.ctx());
+    let ctx = lean_types::lean::core_m::ColdApi::to_cold(core.ctx());
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         ctx.quot_context().clone(),
         X_NAME.get().clone(),
@@ -4086,7 +4086,7 @@ fn elab_no_match_loop(
 pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use crate::core::rt::CoreOps;
     use lean_types::init::prelude::SyntaxApi;
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     if !is_of_kind(&stx, TERM_NOFUN.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
@@ -4107,7 +4107,7 @@ pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
             let core = m.inner().inner();
             let info =
                 slean_init::core_data::init::prelude::source_info_from_ref(&core.ref_(), false);
-            let cold = CoreContextApi::to_cold(core.ctx());
+            let cold = lean_types::lean::core_m::ColdApi::to_cold(core.ctx());
             let val = slean_init::core_data::init::prelude::add_macro_scope(
                 cold.quot_context().clone(),
                 A_NAME.get().clone(),

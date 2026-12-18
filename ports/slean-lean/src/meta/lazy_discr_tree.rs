@@ -1476,11 +1476,13 @@ pub fn create_imported_discr_tree(
 pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
     let cold = ctx.to_cold();
     let options = cold.options().clone();
-    let cold = lean_types::lean::core_m::Cold::mk(
+    lean_types::lean::core_m::Context::mk(
         cold.file_name().clone(),
         cold.file_map().clone(),
         options.clone(),
+        Nat::small(0),
         cold.max_rec_depth().clone(),
+        ctx.r#ref().clone(),
         Name::anonymous(),
         List::nil(),
         Nat::small(0),
@@ -1489,15 +1491,10 @@ pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
-        lean_types::Option::none(),
-        crate::data::data::name_map::basic::name_hash_set_empty(),
-    );
-    lean_types::lean::core_m::Context::mk(
-        cold,
-        Nat::small(0),
-        ctx.r#ref().clone(),
         crate::env::core_m::get_diag(&options),
+        lean_types::Option::none(),
         false,
+        crate::data::data::name_map::basic::name_hash_set_empty(),
     )
 }
 

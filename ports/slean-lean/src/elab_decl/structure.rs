@@ -4600,10 +4600,10 @@ static_names! {
 /// (its `hygieneInfo` identifier carries the file's open namespaces).
 fn quote_type_ascription(m: &TermM<'_>, val_stx: Syntax, field_type: Syntax) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let rf = m.inner().inner().ctx().r#ref().clone();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
-    let cold = CoreContextApi::to_cold(m.inner().inner().ctx());
+    let cold = lean_types::lean::core_m::ColdApi::to_cold(m.inner().inner().ctx());
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         Name::anonymous(),

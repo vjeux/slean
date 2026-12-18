@@ -30,7 +30,6 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
 
 /// Whether the context's cancellation token is set (`IO.CancelToken.isSet`).
 fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
-    use lean_types::lean::core_m::ColdApi as _;
     cold.cancel_tk_q()
         .get()
         .is_some_and(slean_init::system::init::system::cancel_token::is_set)
@@ -74,7 +73,6 @@ fn throw_max_heartbeat_at(
 /// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
 /// context's cancellation token is set.
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
-    use lean_types::lean::core_m::ContextApi as _;
     if cancel_token_set(m.ctx().to_cold()) {
         return Err(interrupt_exception());
     }

@@ -642,17 +642,18 @@ fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Opt
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
-    use lean_types::lean::core_m::ColdApi;
     let options = opts_api::empty();
     let max_heartbeats = crate::env::core_m::get_max_heartbeats(&options);
     let diag = crate::env::core_m::get_diag(&options);
-    let cold = lean_types::lean::core_m::Cold::mk(
+    lean_types::lean::core_m::Context::mk(
         file_name,
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         options,
+        Nat::small(0),
         Nat::small(1000),
+        lean_types::init::prelude::Syntax::missing(),
         Name::anonymous(),
         lean_types::List::nil(),
         Nat::small(0),
@@ -661,15 +662,10 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
-        none(),
-        Value::from_obj(slean_rt::containers::hash_map::raw::empty(8)),
-    );
-    lean_types::lean::core_m::Context::mk(
-        cold,
-        Nat::small(0),
-        lean_types::init::prelude::Syntax::missing(),
         diag,
+        none(),
         false,
+        Value::from_obj(slean_rt::containers::hash_map::raw::empty(8)),
     )
 }
 

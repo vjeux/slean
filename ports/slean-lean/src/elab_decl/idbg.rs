@@ -600,8 +600,7 @@ pub fn elab_idbg_core(
     use lean_types::lean::local_context::LocalContextApi;
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let file_name = {
-        use lean_types::lean::core_m::ColdApi;
-        CoreContextApi::to_cold(m.inner().inner().ctx())
+        lean_types::lean::core_m::ColdApi::to_cold(m.inner().inner().ctx())
             .file_name()
             .clone()
     };
@@ -900,10 +899,10 @@ fn quote_client_loop(
     body: TSyntax,
 ) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi};
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let rf = m.inner().inner().ctx().r#ref().clone();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
-    let cold = CoreContextApi::to_cold(m.inner().inner().ctx());
+    let cold = lean_types::lean::core_m::ColdApi::to_cold(m.inner().inner().ctx());
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
         IDBG_CLIENT_LOOP.get().clone(),
@@ -1333,13 +1332,15 @@ fn idbg_run_core(
         rec_decl.name(),
         rec_decl.def_value().to_u64().unwrap_or(512),
     );
-    let cold = lean_types::lean::core_m::Cold::mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         LString::new("<idbg>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone(),
         empty.clone(),
+        Nat::small(0),
         max_rec,
+        Syntax::missing(),
         Name::anonymous(),
         List::nil(),
         init_heartbeats,
@@ -1348,11 +1349,11 @@ fn idbg_run_core(
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
+        diag,
         LOption::none(),
+        false,
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let ctx =
-        lean_types::lean::core_m::Context::mk(cold, Nat::small(0), Syntax::missing(), diag, false);
     let r = Closure::cast_ref(x).apply3(ctx.into_obj(), st.as_obj().clone(), Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
         Ok(a) => Ok((a, State::from_obj(st.get()).env().clone())),

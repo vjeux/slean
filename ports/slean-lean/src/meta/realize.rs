@@ -183,11 +183,13 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         .get()
         .default()
         .clone();
-    let cold = lean_types::lean::core_m::Cold::mk(
+    lean_types::lean::core_m::Context::mk(
         file_name,
         file_map,
         opts.clone(),
+        Nat::small(0),
         Nat::small(1000),
+        lean_types::init::prelude::Syntax::missing(),
         lean_types::init::prelude::Name::anonymous(),
         lean_types::List::nil(),
         init_heartbeats,
@@ -196,18 +198,13 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
             .clone(),
+        crate::env::core_m::get_diag(&opts),
         lean_types::Option::none(),
+        false,
         {
             use slean_rt::containers::HashSetExt as _;
             lean_types::lean_std::data::hash_set::basic::HashSet::empty()
         },
-    );
-    lean_types::lean::core_m::Context::mk(
-        cold,
-        Nat::small(0),
-        lean_types::init::prelude::Syntax::missing(),
-        crate::env::core_m::get_diag(&opts),
-        false,
     )
 }
 

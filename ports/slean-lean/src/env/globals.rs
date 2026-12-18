@@ -585,7 +585,6 @@ fn core_ctx(ctx: &Obj) -> &CoreCtx {
     CoreCtx::cast_ref(ctx)
 }
 fn core_cold(ctx: &Obj) -> &lean_types::lean::core_m::Cold {
-    use lean_types::lean::core_m::ContextApi;
     core_ctx(ctx).to_cold()
 }
 fn core_state(st: &Obj) -> lean_obj::monad::LeanRef<CoreState> {
@@ -684,31 +683,26 @@ pub fn core_rec_depth_get_l(ctx: &Obj, _st: &Obj) -> Obj {
 /// `getMaxRecDepth := return (← read).maxRecDepth`.
 #[lean_obj::lean_export("Lean.Core.instMonadRecDepthCoreM._lam_2", world, boxed)]
 pub fn core_rec_depth_get_max_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).max_rec_depth().clone().into_obj())
 }
 /// `getCurrNamespace := return (← read).currNamespace`.
 #[lean_obj::lean_export("Lean.Core.instMonadResolveNameCoreM._lam_0", world, boxed)]
 pub fn core_resolve_get_curr_namespace_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).curr_namespace().clone().into_obj())
 }
 /// `getOpenDecls := return (← read).openDecls`.
 #[lean_obj::lean_export("Lean.Core.instMonadResolveNameCoreM._lam_1", world, boxed)]
 pub fn core_resolve_get_open_decls_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).open_decls().clone().into_obj())
 }
 /// `getCurrMacroScope := return (← read).currMacroScope`.
 #[lean_obj::lean_export("Lean.Core.instMonadQuotationCoreM._lam_0", world, boxed)]
 pub fn core_quot_get_curr_macro_scope_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).curr_macro_scope().clone().into_obj())
 }
 /// `getContext := return (← read).quotContext`.
 #[lean_obj::lean_export("Lean.Core.instMonadQuotationCoreM._lam_1", world, boxed)]
 pub fn core_quot_get_context_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).quot_context().clone().into_obj())
 }
 /// `getInfoState := return (← get).infoState`.
@@ -748,13 +742,11 @@ pub fn core_trace_get_l(_ctx: &Obj, st: &Obj) -> Obj {
 /// `getInheritedTraceOptions := return (← read).inheritedTraceOptions`.
 #[lean_obj::lean_export("Lean.Core.instMonadTraceCoreM._lam_2", world, boxed)]
 pub fn core_trace_get_inherited_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).inherited_trace_options().clone().into_obj())
 }
 /// `getFileMap := return (← read).fileMap`.
 #[lean_obj::lean_export("Lean.Core.instMonadLogCoreM._lam_0", world, boxed)]
 pub fn core_log_get_file_map_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).file_map().clone().into_obj())
 }
 /// `hasErrors := return (← get).messages.hasErrors`.
@@ -767,7 +759,6 @@ pub fn core_log_has_errors_l(_ctx: &Obj, st: &Obj) -> Obj {
 /// `getFileName := return (← read).fileName`.
 #[lean_obj::lean_export("Lean.Core.instMonadLogCoreM._lam_2", world, boxed)]
 pub fn core_log_get_file_name_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
     core_ok(core_cold(ctx).file_name().clone().into_obj())
 }
 /// `MonadExceptOf Exception CoreM`'s `throw` (`_lam_0`): the exception, thrown.
