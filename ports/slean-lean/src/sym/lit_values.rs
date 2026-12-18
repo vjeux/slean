@@ -50,6 +50,15 @@ pub fn get_nat_value(e: &Expr) -> Option<Nat> {
     lit_nat(n)
 }
 
+/// `isNatValue e`: `e` is `OfNat.ofNat _ n _` with a raw literal `n`.
+pub fn is_nat_value(e: &Expr) -> bool {
+    let (head, args) = spine(e);
+    match app_of(&head, &args, OF_NAT.get(), 3) {
+        Some([_, n, _]) => lit_nat(n).is_some(),
+        _ => false,
+    }
+}
+
 /// `getIntValue? e`: a natural literal, or the negation of one.
 pub fn get_int_value(e: &Expr) -> Option<Int> {
     let (head, args) = spine(e);
@@ -220,6 +229,12 @@ fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
 #[lean_obj::lean_export("Lean.Meta.Sym.getNatValue?")]
 pub fn entry_get_nat_value(e: Expr) -> Obj {
     LOption::from_option(get_nat_value(&e)).into_obj()
+}
+
+/// `isNatValue e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isNatValue", boxed)]
+pub fn entry_is_nat_value(e: &Expr) -> bool {
+    is_nat_value(e)
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.getIntValue?")]

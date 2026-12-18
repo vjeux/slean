@@ -18,9 +18,10 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi,
-    TypeAnalysis, TypeAnalysisApi,
+    Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi, TypeAnalysis,
+    TypeAnalysisApi,
 };
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::{
     BVDecideConfig, BVDecideConfigApi, SolverMode,
@@ -1129,7 +1130,7 @@ fn bv_trace_run(
     let r = eval_bv_trace(g, Target::mvar_id_target(goal.clone()), ctx)?;
     let (haves, final_tac, ref_) = {
         use lean_types::lean::elab::tactic::bv_decide::TraceResultApi;
-        use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
+        use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi as _;
         use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi;
         let lemmas = r.lemmas().clone();
         let haves = grind_with_mvar_context(g, &goal, |g| {

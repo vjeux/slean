@@ -16,7 +16,10 @@ use lean_types::lean::meta::sym::simp::simp_m::{
     Config, ConfigApi, Methods, MethodsApi, Result as R, ResultApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceApi, PreProcessContextApi, PreProcessStateApi, TypeAnalysisApi,
+    PreProcessContextApi, PreProcessStateApi, TypeAnalysisApi,
+};
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
+    Hyp, HypApi, HypSource, HypSourceApi,
 };
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{PreProcessM, SimpFamily, SymM};

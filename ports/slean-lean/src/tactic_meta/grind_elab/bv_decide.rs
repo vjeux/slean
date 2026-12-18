@@ -560,7 +560,7 @@ fn bv_trace_have(
 ) -> Res<Syntax> {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi as _;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi as _;
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi as _;
     use slean_rt::containers::TreeMapExt as _;
     let lemma_stx = crate::pp::delab_basic::entries7::delab_at_meta(

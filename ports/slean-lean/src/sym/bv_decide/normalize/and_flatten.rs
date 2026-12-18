@@ -6,8 +6,9 @@ use crate::sym::bv_decide::normalize::basic::{flat_map_hyps, target_mvar_id, wit
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceApi, PreProcessStateApi,
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateApi;
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
+    Hyp, HypApi, HypSource, HypSourceApi,
 };
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;

@@ -1,7 +1,7 @@
-//! Port of the first-order parts of Lean v4.36.0's
+//! Port of the first-order parts of Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the normalizer's targets, modes, contexts, cache selectors, hypothesis rewriting
-//! (`Hyp.applySimpResult`/`applyDSimpResult`, `PreProcessM.simpHyp`/`dsimpHyp`,
+//! (`Hyp.applySimpResult`/`applyDSimpResult`, `PreProcessM.simpExpr`/`simpHyp`/`dsimpHyp`,
 //! `mapSimpHyps`/`mapDSimpHyps`) and the pass loop (`Pass.fixpointPipeline`).
 //!
 //! The `@[inline]` accessors and the generic `mapIdxHyps`/`flatMapHyps` are inlined into their
@@ -17,9 +17,10 @@ use lean_types::lean::expr::Expr;
 
 use crate::core::rt::message::{MessageData, of_expr, of_str};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    DSimpCacheId, Hyp, HypApi, HypSource, HypSourceView, MatchKind, MatchKindView, Mode, ModeView,
-    PreProcessContext, PreProcessContextApi, PreProcessStateApi, SimpCacheId, Target, TargetView,
+    DSimpCacheId, MatchKind, MatchKindView, Mode, ModeView, PreProcessContext,
+    PreProcessContextApi, PreProcessStateApi, SimpCacheId, Target, TargetView,
 };
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
 use lean_types::monad::{PreProcessM, SymM};
@@ -32,28 +33,18 @@ crate::name! {
     META_TACTIC_BV = "Meta.Tactic.bv",
 }
 
-// ----- Target, MatchKind, HypSource, Mode, PreProcessContext
+// ----- Target, MatchKind, Mode, PreProcessContext
 
 /// `Target.mvarId target`.
 pub fn target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
     match t.view() {
-        TargetView::MvarIdTarget { mvar } => mvar.clone(),
+        TargetView::HypTarget { mvar, .. } | TargetView::MvarIdTarget { mvar } => mvar.clone(),
         TargetView::GrindTarget { goal } => {
             use lean_types::lean::meta::tactic::grind::types::GoalApi;
             goal.mvar_id().clone()
         }
         TargetView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `Target.isGrind target`.
-pub fn target_is_grind(t: &Target) -> bool {
-    matches!(t.view(), TargetView::GrindTarget { .. })
-}
-
-/// `Target.isMVar target`.
-pub fn target_is_mvar(t: &Target) -> bool {
-    matches!(t.view(), TargetView::MvarIdTarget { .. })
 }
 
 /// `MatchKind.getEnumInfo kind`.
@@ -63,44 +54,6 @@ pub fn match_kind_get_enum_info(k: &MatchKind) -> lean_types::lean::declaration:
             info.clone()
         }
         MatchKindView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `instToMessageDataHypSource.stripFlatten s`.
-pub fn hyp_source_strip_flatten(s: &HypSource) -> HypSource {
-    let mut s = s.clone();
-    loop {
-        let next = match s.view() {
-            HypSourceView::AndFlattened { s: inner } => inner.clone(),
-            _ => return s,
-        };
-        s = next;
-    }
-}
-
-/// `instToMessageDataHypSource.go s`.
-pub fn hyp_source_msg(s: &HypSource) -> MessageData {
-    let c = MessageData::compose;
-    match s.view() {
-        HypSourceView::Lctx { fvar } => {
-            c(of_str("assumption "), of_expr(&Expr::fvar(fvar.clone())))
-        }
-        HypSourceView::EnumDomain { n } => c(
-            of_str("enum domain size lemma for "),
-            crate::data::vocab::message::message_of_name(n.clone()),
-        ),
-        HypSourceView::StructureProjection { e } => {
-            c(of_str("structure lemma projection: "), of_expr(e))
-        }
-        HypSourceView::AndFlattened { s } => c(
-            of_str("and flattening from "),
-            hyp_source_msg(&hyp_source_strip_flatten(s)),
-        ),
-        HypSourceView::Grind => of_str("grind state"),
-        _ => match s.view() {
-            HypSourceView::Cegar => of_str("cegar refinement loop"),
-            _ => unreachable!(),
-        },
     }
 }
 
@@ -127,6 +80,7 @@ pub fn mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideConfig {
             .with_structures(false)
             .with_embedded_constraint_subst(false)
             .with_and_flattening(false)
+            .with_epr(false)
     } else {
         config
     }
@@ -328,15 +282,15 @@ fn run_dsimp(
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
-/// `PreProcessM.simpHyp cacheId methods config hyp`: `hyp` simplified with the cache `cacheId`
+/// `PreProcessM.simpExpr cacheId methods config e`: `e` simplified with the cache `cacheId`
 /// selects, the cache kept for the next call.
-pub fn simp_hyp(
+pub fn simp_expr(
     m: &mut PreProcessM<'_>,
     cache_id: SimpCacheId,
     methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
     config: &lean_types::lean::meta::sym::simp::simp_m::Config,
-    hyp: &Hyp,
-) -> Res<Hyp> {
+    e: Expr,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
     use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
     let caches = get_caches(m);
     let state = State::mk(
@@ -346,12 +300,25 @@ pub fn simp_hyp(
         empty_phash(),
     );
     set_caches(m, simp_cache_set(cache_id, empty_phash(), caches));
-    let (res, s) = run_simp(m, methods, config, state, hyp.r#type().clone())?;
+    let (res, s) = run_simp(m, methods, config, state, e)?;
     let caches = get_caches(m);
     set_caches(
         m,
         simp_cache_set(cache_id, s.persistent_cache().clone(), caches),
     );
+    Ok(res)
+}
+
+/// `PreProcessM.simpHyp cacheId methods config hyp`: `hyp`'s type through
+/// [`simp_expr`].
+pub fn simp_hyp(
+    m: &mut PreProcessM<'_>,
+    cache_id: SimpCacheId,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: &lean_types::lean::meta::sym::simp::simp_m::Config,
+    hyp: &Hyp,
+) -> Res<Hyp> {
+    let res = simp_expr(m, cache_id, methods, config, hyp.r#type().clone())?;
     hyp_apply_simp_result(sym(m), hyp, &res)
 }
 
@@ -520,39 +487,12 @@ pub fn entry_target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
     target_mvar_id(t)
 }
 
-/// `Target.isGrind target`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Target.isGrind", boxed)]
-pub fn entry_target_is_grind(t: &Target) -> bool {
-    target_is_grind(t)
-}
-
-/// `Target.isMVar target`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Target.isMVar", boxed)]
-pub fn entry_target_is_mvar(t: &Target) -> bool {
-    target_is_mvar(t)
-}
-
 /// `MatchKind.getEnumInfo kind`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.MatchKind.getEnumInfo", boxed)]
 pub fn entry_match_kind_get_enum_info(
     k: &MatchKind,
 ) -> lean_types::lean::declaration::InductiveVal {
     match_kind_get_enum_info(k)
-}
-
-/// `instToMessageDataHypSource.go s`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.go")]
-pub fn entry_hyp_source_msg(s: HypSource) -> MessageData {
-    hyp_source_msg(&s)
-}
-
-/// `instToMessageDataHypSource.stripFlatten s`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten",
-    boxed
-)]
-pub fn entry_hyp_source_strip_flatten(s: &HypSource) -> HypSource {
-    hyp_source_strip_flatten(s)
 }
 
 /// `Mode.isPush mode`.
@@ -633,6 +573,18 @@ pub fn entry_hyp_apply_dsimp_result(
     result: &lean_types::lean::meta::sym::d_simp::d_simp_m::Result,
 ) -> Res<Hyp> {
     Ok(hyp_apply_dsimp_result(&hyp, result))
+}
+
+/// `PreProcessM.simpExpr cacheId methods config e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpExpr", boxed, repr(x0 = u8))]
+pub fn entry_simp_expr(
+    m: &mut PreProcessM<'_>,
+    cache_id: SimpCacheId,
+    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: lean_types::lean::meta::sym::simp::simp_m::Config,
+    e: Expr,
+) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
+    simp_expr(m, cache_id, &methods, &config, e)
 }
 
 /// `PreProcessM.simpHyp cacheId methods config hyp`.
@@ -791,7 +743,7 @@ pub(crate) fn with_grind_goal<R>(
 pub fn close_target(m: &mut PreProcessM<'_>, false_proof: Expr) -> Res<()> {
     let target = m.with_state(|s| s.target().clone());
     match target.view() {
-        TargetView::MvarIdTarget { mvar } => {
+        TargetView::MvarIdTarget { mvar } | TargetView::HypTarget { mvar, .. } => {
             crate::grind::types_misc::mvar_id_assign_false_proof(
                 sym(m).inner_mut(),
                 mvar.clone(),
@@ -977,81 +929,13 @@ pub fn initial_state(
         ),
         HashSet::<Name>::empty(),
     );
-    PreProcessState::mk(caches, type_analysis, target, LArray::new(), false)
+    // `eprBvProblem := {}`
+    let epr = <lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem as lean_types::derive::Inhabited>::default_value();
+    PreProcessState::mk(caches, type_analysis, target, LArray::new(), false, epr)
 }
 
 // ---------------------------------------------------------------------------------------------
-// The instances of `HypSource` and `Hyp`, and `withDoneResult`
-
-lean_obj::import! {
-    /// `instToMessageDataHypSource.go`, as the instance holds it.
-    pap fn hyp_source_go_pap() -> Closure =
-        "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_go" / 1;
-    /// `instBEqHyp._lam_0`.
-    pap fn beq_hyp_pap() -> Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0___boxed" / 2;
-    /// `instHashableHyp._lam_0`.
-    pap fn hashable_hyp_pap() -> Closure =
-        "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0___boxed" / 1;
-    /// `instToMessageDataHyp._lam_0`.
-    pap fn to_message_data_hyp_pap() -> Closure =
-        "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp___lam__0" / 1;
-}
-
-/// `instance : ToMessageData HypSource`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource",
-    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
-)]
-pub fn inst_to_message_data_hyp_source() -> Obj {
-    hyp_source_go_pap().into_obj()
-}
-
-/// `instBEqHyp._lam_0`: hypotheses are equal when their types are.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0", boxed)]
-pub fn beq_hyp(lhs: &Obj, rhs: &Obj) -> u8 {
-    let (lhs, rhs) = (Hyp::cast_ref(lhs), Hyp::cast_ref(rhs));
-    slean_leanobj::expr_eq::expr_eqv(lhs.r#type(), rhs.r#type()) as u8
-}
-
-/// `instance : BEq Hyp`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp",
-    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
-)]
-pub fn inst_beq_hyp() -> Obj {
-    beq_hyp_pap().into_obj()
-}
-
-/// `instHashableHyp._lam_0`: the type's hash.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0", boxed)]
-pub fn hash_hyp(hyp: &Obj) -> u64 {
-    let hyp = Hyp::cast_ref(hyp);
-    crate::data::vocab::expr::hash(hyp.r#type())
-}
-
-/// `instance : Hashable Hyp`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp",
-    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
-)]
-pub fn inst_hashable_hyp() -> Obj {
-    hashable_hyp_pap().into_obj()
-}
-
-/// `instToMessageDataHyp._lam_0`: the type.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp._lam_0")]
-pub fn to_message_data_hyp(hyp: Obj) -> MessageData {
-    of_expr(Hyp::from_obj(hyp).r#type())
-}
-
-/// `instance : ToMessageData Hyp`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp",
-    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
-)]
-pub fn inst_to_message_data_hyp() -> Obj {
-    to_message_data_hyp_pap().into_obj()
-}
+// `withDoneResult`
 
 /// `withDoneResult x`: `x`'s result marked done (the monadic part, running `x`, is the caller's).
 pub fn with_done_result(

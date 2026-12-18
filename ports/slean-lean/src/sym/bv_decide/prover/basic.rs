@@ -5,7 +5,7 @@
 use lean_obj::{LArray, Value};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
 use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
     ReflectionResult, ReflectionResultApi,
 };

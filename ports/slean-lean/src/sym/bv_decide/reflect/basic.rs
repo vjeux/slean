@@ -510,12 +510,12 @@ fn empty_state() -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::S
 /// configuration, from the empty state.
 pub fn reify_m_run<R>(
     g: &mut lean_types::monad::GrindM<'_>,
-    hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp>,
     cfg: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
     x: impl FnOnce(&mut ReifyM<'_>) -> Res<R>,
 ) -> Res<R> {
     use lean_obj::monad::{Layer, MonadHandle};
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi;
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Context, ContextApi};
     let mut hyps = Vec::with_capacity(hypotheses.len());
     for hyp in hypotheses.iter() {
@@ -603,7 +603,7 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
 pub fn entry_reify_m_run(
     g: &mut lean_types::monad::GrindM<'_>,
     x: lean_obj::Obj,
-    hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp>,
     cfg: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
 ) -> Res<lean_obj::Obj> {
     reify_m_run(g, &hypotheses, cfg, |m| {
@@ -1010,7 +1010,7 @@ pub fn modify_theory_state(
 /// `ReifyM.getHyps`: the hypotheses being reflected.
 pub fn get_hyps(
     m: &mut ReifyM<'_>,
-) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
+) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
     m.ctx().hypotheses().clone()
 }

@@ -1181,10 +1181,11 @@ fn default_methods() -> lean_types::lean::meta::sym::simp::simp_m::Methods {
 /// `PreProcessM.pushHyp hyp`.
 fn push_hyp(
     m: &mut PreM<'_>,
-    hyp: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
+    hyp: lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp,
 ) -> Res<()> {
     use crate::core::rt::message::{MessageData, of_expr, of_str};
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{HypApi, PreProcessStateApi};
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi;
     let t = hyp.r#type().clone();
     crate::core::rt::trace::trace(m, TRACE_BV.get(), || {
         MessageData::compose(of_str("Learned hypothesis: "), of_expr(&t))
@@ -1205,7 +1206,10 @@ pub fn postprocess(m: &mut PreM<'_>, goal: &lean_types::lean::expr::MVarId) -> R
     use lean_obj::Value as _;
     use lean_types::lean::declaration::InductiveValApi;
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-        Hyp, HypApi, HypSource, HypSourceApi, PreProcessStateApi, TypeAnalysisApi,
+        PreProcessStateApi, TypeAnalysisApi,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
+        Hyp, HypApi, HypSource, HypSourceApi,
     };
     use lean_types::lean_std::data::hash_set::basic::HashSet;
     use slean_rt::containers::HashSetExt;

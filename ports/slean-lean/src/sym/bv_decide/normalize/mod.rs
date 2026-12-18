@@ -1,4 +1,4 @@
-//! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.36.0's
+//! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/`.
 
 pub mod ac;
@@ -7,6 +7,7 @@ pub mod basic;
 pub mod collect_hyps;
 pub mod embedded_constraint;
 pub mod enums;
+pub mod hyp;
 pub mod int_to_bit_vec;
 pub mod procs;
 pub mod reduction;
@@ -21,8 +22,9 @@ pub mod type_analysis;
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, Pass, PreProcessContextApi, PreProcessStateApi,
+    Pass, PreProcessContextApi, PreProcessStateApi,
 };
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;

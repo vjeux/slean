@@ -84,8 +84,9 @@ pub fn embedded_constraint_body(m: &mut lean_types::monad::PreProcessM<'_>) -> R
         Config, ConfigApi, Methods, MethodsApi, State, StateApi,
     };
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-        Hyp, HypApi, PreProcessContextApi, PreProcessStateApi,
+        PreProcessContextApi, PreProcessStateApi,
     };
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
     use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
     use lean_types::monad::SimpFamily;
     let hyps: Vec<Hyp> = m.with_state(|s| s.hypotheses().iter().cloned().collect());

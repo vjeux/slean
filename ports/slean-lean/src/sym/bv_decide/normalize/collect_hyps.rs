@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/CollectHyps.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/CollectHyps.lean` (Copyright
 //! (c) 2026 Lean FRO, LLC, Apache 2.0): the hypotheses `bv_decide` operates on, collected from the
 //! target. For an `MVarId` target the whole local context (after `intros; by_contra`); for a
 //! `grind` goal the members of the `True` and `False` classes, equalities to a representative of
@@ -14,8 +14,10 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::sym::intro::{IntrosResult, IntrosResultView};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceApi, PreProcessContextApi, PreProcessStateApi, Target,
-    TargetView,
+    PreProcessContextApi, PreProcessStateApi, Target, TargetView,
+};
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
+    Hyp, HypApi, HypSource, HypSourceApi,
 };
 use lean_types::lean::meta::tactic::grind::types::{ENodeApi, Goal, GoalApi, GoalStateApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
@@ -178,7 +180,7 @@ fn analyze_class(g: &mut GoalM<'_>, c: &Collect<'_>, root: &Expr) -> Res<Option<
             &crate::data::vocab::expr2::cleanup_annotations(f.clone()),
             BIT_VEC.get(),
         ) {
-            if get_nat_value(w).is_none() {
+            if !crate::sym::lit_values::is_nat_value(w) {
                 return Ok(None);
             }
             return Ok(handle_eqc_with_const_type(g, root, |e| {
@@ -292,7 +294,7 @@ fn collect_num_bits(g: &mut GoalM<'_>, c: &mut Collect<'_>) -> Res<()> {
     }
     if let Some(constant) = eqc
         .into_iter()
-        .find(|e| crate::sym::lit_values::get_nat_value(e).is_some())
+        .find(|e| crate::sym::lit_values::is_nat_value(e))
     {
         let eq =
             crate::meta::app_builder::exports::mk_eq(meta(g), num_bits.clone(), constant.clone())?;
@@ -398,26 +400,34 @@ pub fn setup_grind_target(g: &mut GrindM<'_>, goal: Goal) -> Res<(Vec<FVarId>, G
     Ok((fvar_ids, goal.with_mvar_id(mvar_id)))
 }
 
+/// `collectMVarHyps g`: the goal `g` prepared (`intros; by_contra`), with its propositional
+/// hypotheses.
+pub fn collect_mvar_hyps(s: &mut SymM<'_>, g: MVarId) -> Res<(Vec<Hyp>, MVarId)> {
+    let g = crate::sym::util::preprocess_mvar(s, g)?;
+    let (_, g) = sym_by_contradiction(s, g)?;
+    let hyps = with_mvar_context(s, &g, |s| {
+        let fvars = crate::meta::tactic_util::exports::get_prop_hyps(s.inner_mut())?;
+        let mut hyps = Vec::with_capacity(fvars.len());
+        for fvar_id in fvars.iter() {
+            hyps.push(record_local_hyp(s, fvar_id)?);
+        }
+        Ok(hyps)
+    })?;
+    Ok((hyps, g))
+}
+
 /// `setupTarget`: the target prepared, and its hypotheses; `none` when a grind goal is already
 /// inconsistent.
 fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
     let target = m.with_state(|s| s.target().clone());
     match target.view() {
+        TargetView::HypTarget { hyps, .. } => Ok(Some(hyps.iter().cloned().collect())),
         TargetView::MvarIdTarget { mvar } => {
             let s = m.inner_mut().inner_mut().inner_mut();
-            let g = crate::sym::util::preprocess_mvar(s, mvar.clone())?;
-            let (_, g) = sym_by_contradiction(s, g)?;
-            let t = Target::mvar_id_target(g.clone());
+            let (hyps, g) = collect_mvar_hyps(s, mvar.clone())?;
+            let t = Target::mvar_id_target(g);
             m.state().update(|st| st.with_target(t));
-            let s = m.inner_mut().inner_mut().inner_mut();
-            with_mvar_context(s, &g, |s| {
-                let fvars = crate::meta::tactic_util::exports::get_prop_hyps(s.inner_mut())?;
-                let mut hyps = Vec::with_capacity(fvars.len());
-                for fvar_id in fvars.iter() {
-                    hyps.push(record_local_hyp(s, fvar_id)?);
-                }
-                Ok(Some(hyps))
-            })
+            Ok(Some(hyps))
         }
         TargetView::GrindTarget { goal } => {
             let is_push = super::basic::mode_is_push(m.ctx().mode());
@@ -500,6 +510,16 @@ pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
 )]
 pub fn entry_collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
     collect_target_hyps(m)
+}
+
+/// `collectMVarHyps g`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.collectMVarHyps", boxed)]
+pub fn entry_collect_mvar_hyps(
+    s: &mut SymM<'_>,
+    g: MVarId,
+) -> Res<lean_types::Prod<LArray<Hyp>, MVarId>> {
+    let (hyps, g) = collect_mvar_hyps(s, g)?;
+    Ok(lean_types::Prod::new(LArray::from_vec(hyps), g))
 }
 
 /// `collectGoalHyps cfg`.

@@ -17,7 +17,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr};
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
     Hyp, HypApi, HypSource, HypSourceApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{

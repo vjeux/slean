@@ -11,9 +11,8 @@ use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::bv_decide::counterexample::{
     CounterExample, CounterExampleApi,
 };
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, PreProcessStateApi, Target,
-};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{PreProcessStateApi, Target};
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
 use lean_types::monad::GrindM;
 

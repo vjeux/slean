@@ -73,7 +73,7 @@ fn find_num_bits_eq(
     m: &mut PreProcessM<'_>,
     goal: &lean_types::lean::expr::MVarId,
 ) -> Res<Option<(Nat, Expr)>> {
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi;
     with_mvar_context(m, goal, |m| {
         let hyps = m.with_state(|s| s.hypotheses().clone());
         for hyp in hyps.iter() {

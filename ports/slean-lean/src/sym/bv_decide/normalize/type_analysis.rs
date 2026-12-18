@@ -410,9 +410,8 @@ fn analyze_type(m: &mut AnalysisM<'_>, e: &Expr) -> Res<()> {
 fn check_context(m: &mut AnalysisM<'_>, goal: &lean_types::lean::expr::MVarId) -> Res<()> {
     use crate::meta::basic::MetaOps as _;
     use lean_obj::monad::MonadHandle as _;
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-        HypApi as _, PreProcessStateApi as _,
-    };
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateApi as _;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi as _;
     let restricted = m.val();
     super::basic::with_mvar_context(m.inner_mut(), goal, |pm| {
         let lctx = MetaStack::meta_m_mut(pm).lctx().clone();
@@ -433,7 +432,7 @@ fn check_context(m: &mut AnalysisM<'_>, goal: &lean_types::lean::expr::MVarId) -
             )?;
             analyze_type(&mut am, &ty)?;
         }
-        let hyps: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> =
+        let hyps: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp> =
             am.inner().with_state(|s| s.hypotheses().clone());
         for hyp in hyps.iter() {
             analyze_type(&mut am, hyp.r#type())?;

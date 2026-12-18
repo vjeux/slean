@@ -7,8 +7,9 @@ use lean_types::lean::exception::Exception;
 
 use crate::core::rt::message::{MessageData, of_str};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, PreProcessContextApi, PreProcessStateApi, Target, TargetApi,
+    PreProcessContextApi, PreProcessStateApi, Target, TargetApi,
 };
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
     CegarHypApi, ContextApi, StateApi,
 };
