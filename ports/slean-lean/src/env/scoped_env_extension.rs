@@ -632,6 +632,37 @@ pub fn force_lazy_states(s: Obj) -> Obj {
     stack.with_state_stack(List::from_vec(forced)).into_obj()
 }
 
+/// `addImportedGlobals mkInitial ofOLeanEntry addImportedEntry as`: the global entries of the
+/// imported modules, given in module order, added one by one (each through `ofOLeanEntry` in
+/// `ImportM`) to `mkInitial`'s state; `Descr.importGlobals`' default. A closure over this entry
+/// is what descriptors hold (`lean_types::compat`), which a compacted region can save.
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.addImportedGlobals", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, x5, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+pub fn add_imported_globals(
+    mk_initial: Obj,
+    of_olean_entry: Obj,
+    add_imported_entry: Obj,
+    as_: &LArray<LArray<Entry<Obj>>>,
+    ctx: &lean_types::lean::environment::Context,
+) -> Result<Obj, ScopedIoError> {
+    use lean_obj::closure::decode_est_out;
+    let io = |r: Obj| decode_est_out(r).map_err(ScopedIoError::from_obj);
+    let mut s = io(closure(&mk_initial).apply1(Obj::boxed(0)))?;
+    for a in as_.iter() {
+        for e in a.iter() {
+            if let EntryView::Global { a0 } = e.view() {
+                let b = io(closure(&of_olean_entry).apply4(
+                    s.clone(),
+                    a0.clone(),
+                    ctx.clone().into_obj(),
+                    Obj::boxed(0),
+                ))?;
+                s = closure(&add_imported_entry).apply2(s, b);
+            }
+        }
+    }
+    Ok(s)
+}
+
 /// `addImportedFn descr as`: the initial state with the imported global entries added (each
 /// through `ofOLeanEntry` in `ImportM`), the scoped ones collected by namespace, then
 /// `finalizeImport`; one state on the stack.

@@ -217,8 +217,11 @@ pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
 
     {
         let add_imported_entry = add_entry.clone();
-        let import_globals = simple_add_imported_globals(
-            lean_obj::Value::into_obj(initial.clone()),
+        let import_globals = add_imported_globals(
+            lean_obj::Value::into_obj(simple_mk_initial_pap(lean_obj::Value::into_obj(
+                initial.clone(),
+            ))),
+            lean_obj::Value::into_obj(simple_of_olean_entry_pap()),
             add_imported_entry.clone(),
         );
         SimpleScopedEnvExtensionDescr::mk(
@@ -236,29 +239,14 @@ pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
     }
 }
 
-/// v4.37's default `SimpleScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals (pure
-/// initial) (fun _ a => pure a) addImportedEntry` (src/Lean/ScopedEnvExtension.lean): the
-/// `ImportM σ` closure `fun as ctx w => …` that starts from `initial` and adds each imported
-/// module's global entries in module order with `addImportedEntry`.
-#[allow(dead_code)]
-fn simple_add_imported_globals(initial: Obj, add_imported_entry: Obj) -> Obj {
-    use lean_obj::Value as _;
-    use lean_obj::closure::{Closure, est_out};
-    Closure::from_fn_with(vec![initial, add_imported_entry], 3, |c, a| {
-        let add = Closure::cast_ref(&c[1]);
-        let mut s = c[0].clone();
-        for m in LArray::<Obj>::cast_ref(&a[0]).iter() {
-            for e in LArray::<Obj>::cast_ref(m).iter() {
-                let ec = e.ctor().expect("a ScopedEnvExtension.Entry");
-                // `Entry.global a` is constructor 0, `Entry.scoped ns a` 1.
-                if ec.tag() == 0 {
-                    s = add.apply2(s, ec.field(0).clone());
-                }
-            }
-        }
-        est_out(Ok(s))
-    })
-    .into_obj()
+lean_obj::import! {
+    /// `pure initial : IO σ`, the `mkInitial` of `registerSimpleScopedEnvExtension` (its `_lam_2`).
+    pap fn simple_mk_initial_pap(initial: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__2___boxed" / 2;
+    /// `fun _ a => pure a : σ → α → ImportM α`, the `ofOLeanEntry` of
+    /// `registerSimpleScopedEnvExtension` (its `_lam_1`).
+    pap fn simple_of_olean_entry_pap() -> lean_obj::closure::Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__1___boxed" / 4;
 }
 
 /// v4.37's default `ScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals mkInitial
@@ -266,8 +254,9 @@ fn simple_add_imported_globals(initial: Obj, add_imported_entry: Obj) -> Obj {
 /// it: the compiled `addImportedGlobals` applied to its three erased types and those three fields.
 /// A closure over compiled code is what a compacted region (an `--incr-save` snapshot, an import
 /// image) can hold, where a Rust closure's boxed state is an external object it refuses: the
-/// descriptor lives in the environment's extensions, which every snapshot reaches.
-#[allow(dead_code)]
+/// descriptor lives in the environment's extensions, which every snapshot reaches. The simple
+/// descriptor's default, `addImportedGlobals (pure initial) (fun _ a => pure a) addImportedEntry`,
+/// is built the same way, over `registerSimpleScopedEnvExtension`'s `mkInitial` and `ofOLeanEntry`.
 fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entry: Obj) -> Obj {
     lean_obj::Value::into_obj(add_imported_globals_pap(
         Obj::boxed(0),
