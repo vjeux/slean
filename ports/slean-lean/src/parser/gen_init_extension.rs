@@ -14,45 +14,13 @@ use lean_types::lean::parser::extension::{
 
 use slean_lean::core::rt::names::{Part as P, name_parts as name};
 
-/// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2`
+/// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.2250767024._hygCtx._hyg.2`
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2",
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.2250767024._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("term_parser")]),
-        name(&[P::S("term")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(3431364690),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
-    )?;
-    Ok(())
-}
-
-/// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2`
-#[lean_obj::lean_export(
-    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3496418232._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::Error> {
+pub fn init_fn_2250767024_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
         slean_init::lean_globals::init::prelude::CHOICE_KIND
             .get()
@@ -88,20 +56,37 @@ pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::
             .get()
             .clone(),
     )?;
-    crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
-        slean_init::lean_globals::init::prelude::FIELD_IDX_KIND
-            .get()
-            .clone(),
-    )?;
-    crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
-        slean_init::lean_globals::init::prelude::HEXNUM_KIND
-            .get()
-            .clone(),
-    )?;
-    crate::parser::safe::extension::alias_entries::register_builtin_node_kind(
-        slean_init::lean_globals::init::prelude::INTERPOLATED_STR_KIND
-            .get()
-            .clone(),
+    Ok(())
+}
+
+/// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2`
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::Error> {
+    crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
+        name(&[P::S("term_parser")]),
+        name(&[P::S("term")]),
+        name(&[
+            P::S("_private"),
+            P::S("Lean"),
+            P::S("Parser"),
+            P::S("Extension"),
+            P::N(0),
+            P::S("Lean"),
+            P::S("Parser"),
+            P::S("initFn"),
+            P::S("_@"),
+            P::S("Lean"),
+            P::S("Parser"),
+            P::S("Extension"),
+            P::N(3431364690),
+            P::S("_hygCtx"),
+            P::S("_hyg"),
+            P::N(2),
+        ]),
     )?;
     Ok(())
 }

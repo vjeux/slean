@@ -283,8 +283,8 @@ pub fn not_symbol(s: LString) -> Parser {
 )]
 #[lean_obj::lean_export("Lean.Parser.hygieneInfo", module = "Lean.Parser.Extra")]
 pub fn hygiene_info() -> Parser {
-    crate::parser::safe::entries::with_antiquot_accept_lhs(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "hygieneInfo"), slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false),
+    crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("hygieneInfo"),
+        slean_init::lean_globals::init::prelude::HYGIENE_INFO_KIND.get().clone(), false, false),
         crate::lean_globals::lean::parser::basic::HYGIENE_INFO_NO_ANTIQUOT.get().clone())
 }
 

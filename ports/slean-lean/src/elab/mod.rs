@@ -139,7 +139,6 @@ pub mod binder_predicates;
 pub mod deprecated_arg;
 pub mod gen_injective;
 pub mod rec_app_syntax;
-pub mod recall;
 pub mod recommended_spelling;
 pub mod struct_inst;
 pub mod syntax;

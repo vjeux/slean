@@ -3080,47 +3080,38 @@ pub fn mk_antiquot(nm: &LString, kind: &Name, anonymous: bool, is_pseudo_kind: b
     leading_node(&k, &Nat::small(MAX_PREC), &atomic(body))
 }
 
-/// `withAntiquotFn antiquotP p antiquotBehavior c s`.
+/// `withAntiquotFn antiquotP p isCatAntiquot c s`.
 pub fn with_antiquot_fn(
     antiquot_p: &Closure,
     p: &Closure,
-    behavior: OrElseOnAntiquotBehavior,
+    is_cat_antiquot: bool,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     // fast check that is false in most cases
     if cx(c).get(state_pos(&s)) == b'$' as u32 {
-        // `antiquotBehavior` should not be `.merge`: antiquotation choice nodes are not useful here as
-        // `antiquotP` is the strictly more general antiquotation than any in `p`.
+        // Do not allow antiquotation choice nodes here as `antiquotP` is the strictly more general
+        // antiquotation than any in `p`.
+        // If it is a category antiquotation, do not backtrack into the category at all as that
+        // would run *all* parsers of the category, and trailing parsers will later be applied
+        // anyway.
+        let behavior = if is_cat_antiquot {
+            OrElseOnAntiquotBehavior::AcceptLhs
+        } else {
+            OrElseOnAntiquotBehavior::TakeLongest
+        };
         orelse_fn_core(antiquot_p, p, behavior, c, s)
     } else {
         run(p, c, s)
     }
 }
 
-fn with_antiquot_behavior(
-    antiquot_p: &Parser,
-    p: &Parser,
-    behavior: OrElseOnAntiquotBehavior,
-) -> Parser {
-    mk_parser(
-        orelse_info(antiquot_p.info(), p.info()),
-        imp::with_antiquot_fn_pap(
-            antiquot_p.r#fn().clone(),
-            p.r#fn().clone(),
-            Obj::boxed(behavior as usize),
-        ),
-    )
-}
-
 /// `withAntiquot antiquotP p`.
 pub fn with_antiquot(antiquot_p: &Parser, p: &Parser) -> Parser {
-    with_antiquot_behavior(antiquot_p, p, OrElseOnAntiquotBehavior::TakeLongest)
-}
-
-/// `withAntiquotAcceptLhs antiquotP p`.
-pub fn with_antiquot_accept_lhs(antiquot_p: &Parser, p: &Parser) -> Parser {
-    with_antiquot_behavior(antiquot_p, p, OrElseOnAntiquotBehavior::AcceptLhs)
+    mk_parser(
+        orelse_info(antiquot_p.info(), p.info()),
+        imp::with_antiquot_fn_pap(antiquot_p.r#fn().clone(), p.r#fn().clone(), Obj::boxed(0)),
+    )
 }
 
 /// `withoutInfo p`.
@@ -3269,8 +3260,8 @@ pub fn leading_parser(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    // Do not backtrack into the category after a category antiquotation, as that would run *all*
-    // parsers of the category, and trailing parsers will later be applied anyway.
+    // `withAntiquotFn (isCatAntiquot := true)`: no backtracking into the category after a category
+    // antiquotation.
     if cx(c).get(state_pos(&s)) == b'$' as u32 {
         let aux = imp::leading_parser_aux_pap(
             kind.clone().into_obj(),

@@ -141,11 +141,11 @@ pub fn term_from_term() -> Parser {
 ///
 /// If omitted, a termination measure will be inferred. If written as `termination_by?`,
 /// the inferred termination measure will be suggested.
+///
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.terminationBy?",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc,
-    doc_end = "\n\n"
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy?", module = "Lean.Parser.Term")]
 pub fn termination_termination_by_() -> Parser {
@@ -992,7 +992,6 @@ pub fn darrow() -> Parser {
 }
 
 /// The universe of propositions. `Prop ≡ Sort 0`.
-///
 /// Every proposition is propositionally equal to either `True` or `False`.
 #[lean_obj::builtin_parser(
     "term",
@@ -1262,7 +1261,8 @@ pub fn term_let_pat_decl(require_parens: bool) -> Parser {
 pub fn term_subst() -> Parser {
     crate::parser::safe::entries::trailing_node(name(&["Lean", "Parser", "Term", "subst"]), Nat::small(75), Nat::small(0),
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" ▸ ")),
-        crate::parser::safe::entries::term_parser(Nat::small(75))))
+        crate::parser::safe::entries::sep_by1(crate::parser::safe::entries::term_parser(Nat::small(75)), LString::new(
+        " ▸ "), crate::parser::safe::entries::symbol(LString::new(" ▸ ")), false)))
 }
 
 /// `+nondep` elaborates as a nondependent `let`, a `have` expression.
@@ -2427,11 +2427,11 @@ pub fn term_match_alts_where_decls() -> Parser {
 ///
 /// If omitted, a termination measure will be inferred. If written as `termination_by?`,
 /// the inferred termination measure will be suggested.
+///
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.terminationBy",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc,
-    doc_end = "\n\n"
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy", module = "Lean.Parser.Term")]
 pub fn termination_termination_by() -> Parser {

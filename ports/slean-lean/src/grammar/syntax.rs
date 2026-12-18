@@ -74,8 +74,8 @@ pub fn command_macro_rhs() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "macroRhs"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("macroRhs"),
         name(&["Lean", "Parser", "Command", "macroRhs"]), true, false), crate::parser::safe::entries::leading_node(name(
-        &["Lean", "Parser", "Command", "macroRhs"]), Nat::small(1024), crate::parser::safe::entries::term_parser(
-        Nat::small(0)))))
+        &["Lean", "Parser", "Command", "macroRhs"]), Nat::small(1024), crate::parser::safe::entries::with_position(
+        crate::parser::safe::entries::term_parser(Nat::small(0))))))
 }
 
 /// `Lean.Parser.Command.mixfix`
@@ -128,8 +128,8 @@ pub fn command_elab_tail() -> Parser {
         crate::lean_globals::lean::parser::extra::IDENT.get().clone(), crate::grammar::extra::optional(
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" <= ")),
         crate::lean_globals::lean::parser::extra::IDENT.get().clone()))))), crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::term::DARROW.get().clone(), crate::parser::safe::entries::term_parser(
-        Nat::small(0)))))))
+        crate::lean_globals::lean::parser::term::DARROW.get().clone(), crate::parser::safe::entries::with_position(
+        crate::parser::safe::entries::term_parser(Nat::small(0))))))))
 }
 
 /// `Lean.Parser.Syntax.sepBy`

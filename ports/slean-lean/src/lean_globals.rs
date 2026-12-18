@@ -2676,8 +2676,6 @@ pub mod lean {
                 pub static STRUCT_INST_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structInstBinder";
                 /// `Lean.Parser.Command.optDeclSig`
                 pub static OPT_DECL_SIG: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_optDeclSig";
-                /// `Lean.Parser.Command.monotonicityBy`
-                pub static MONOTONICITY_BY: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_monotonicityBy";
                 /// `Lean.Parser.Term.quot`
                 pub static TERM_QUOT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_quot";
                 /// `Lean.Parser.Command.declSig`
@@ -2768,8 +2766,6 @@ pub mod lean {
                 pub static OPT_DERIVING: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_optDeriving";
                 /// `Lean.Parser.Command.structureTk`
                 pub static STRUCTURE_TK: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structureTk";
-                /// `Lean.Parser.Command.givenClause`
-                pub static GIVEN_CLAUSE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_givenClause";
                 /// `Lean.Parser.Command.derivingClass`
                 pub static DERIVING_CLASS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_derivingClass";
                 /// `Lean.Parser.Command.visibility`
@@ -2898,16 +2894,12 @@ pub mod lean {
                 pub static DO_MATCH_EXPR_ALTS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doMatchExprAlts";
                 /// `Lean.Parser.Term.doForDecl`
                 pub static DO_FOR_DECL: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doForDecl";
-                /// `Lean.Parser.Term.doLoopDecreasing`
-                pub static DO_LOOP_DECREASING: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doLoopDecreasing";
                 /// `Lean.Parser.Term.doIfProp`
                 pub static DO_IF_PROP: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doIfProp";
                 /// `Lean.Parser.Term.doSeqBracketed`
                 pub static DO_SEQ_BRACKETED: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doSeqBracketed";
                 /// `Lean.Parser.Term.doIdDecl`
                 pub static DO_ID_DECL: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doIdDecl";
-                /// `Lean.Parser.Term.doLoopInvariant`
-                pub static DO_LOOP_INVARIANT: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doLoopInvariant";
                 /// `Lean.Parser.Term.doIfLetPure`
                 pub static DO_IF_LET_PURE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Term_doIfLetPure";
                 /// `Lean.Parser.Term.doIfLetBind`

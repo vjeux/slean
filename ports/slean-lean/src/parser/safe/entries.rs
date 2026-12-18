@@ -1824,48 +1824,16 @@ pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot(&x0, &x1)
 }
 
-/// Like `withAntiquot`, but uses `OrElseOnAntiquotBehavior.acceptLhs` instead of `.takeLongest`.
-/// This means that when the antiquotation parser `antiquotP` succeeds, `p` is not tried.
-/// This is useful when `p` has side effects on the parser stack that would not be undone by
-/// backtracking.
-#[lean_obj::builtin_doc(
-    decl = "Lean.Parser.withAntiquotAcceptLhs",
-    lean_src = "Lean/Parser/Basic.lean:1895",
-    doc,
-    doc_end = "\n"
-)]
-#[lean_obj::lean_export("Lean.Parser.withAntiquotAcceptLhs")]
-pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
-    b::with_antiquot_accept_lhs(&x0, &x1)
-}
-
 /// `Lean.Parser.withAntiquotFn`.
-#[lean_obj::lean_export("Lean.Parser.withAntiquotFn", boxed, repr(x2 = u8))]
+#[lean_obj::lean_export("Lean.Parser.withAntiquotFn", boxed)]
 pub fn with_antiquot_fn(
     x0: Obj,
     x1: Obj,
-    x2: OrElseOnAntiquotBehavior,
+    x2: bool,
     x3: ParserContext,
     x4: ParserState,
 ) -> ParserState {
-    b::with_antiquot_fn(&cl(x0), &cl(x1), oeb(x2), &x3, x4)
-}
-
-/// `<= v4.34` trampoline for `Lean.Parser.withAntiquotFn` (`isCatAntiquot : Bool`; spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn with_antiquot_fn_v434(
-    x0: Obj,
-    x1: Obj,
-    is_cat_antiquot: bool,
-    x3: ParserContext,
-    x4: ParserState,
-) -> ParserState {
-    let behavior = if is_cat_antiquot {
-        OrElseOnAntiquotBehavior::AcceptLhs
-    } else {
-        OrElseOnAntiquotBehavior::TakeLongest
-    };
-    with_antiquot_fn(x0, x1, behavior, x3, x4)
+    b::with_antiquot_fn(&cl(x0), &cl(x1), x2, &x3, x4)
 }
 
 /// `Lean.Parser.withAntiquotSpliceAndSuffix`.
