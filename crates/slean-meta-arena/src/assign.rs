@@ -596,11 +596,7 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
     }
     // `elimMVarDeps xs v`: the assigned metavariables instantiated; one whose local context has
     // one of `xs` would be replaced by a new one abstracting them (declined).
-    let v = if chk.st.expr(v).has_mvar() {
-        inst(chk, v)
-    } else {
-        v
-    };
+    let v = crate::elim_inst(chk, v);
     let foreign = lctx_codes(chk, xs);
     if !foreign.is_empty() {
         for m in mvars_of(chk, v) {
@@ -619,11 +615,7 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
         let d = &decls[i];
         let ty = head_beta(chk, d.ty);
         // `abstractRange xs i type` runs `elimMVarDeps` on the binder type too.
-        let ty = if chk.st.expr(ty).has_mvar() {
-            inst(chk, ty)
-        } else {
-            ty
-        };
+        let ty = crate::elim_inst(chk, ty);
         let ty = chk.abstract_fvars(ty, &xs[..i]);
         // `mkLambda'`: `fun x => f x` with `x` not in `f` is `f`.
         if let ExprView::App(f, a) = chk.st.expr_view(e)

@@ -485,13 +485,9 @@ fn with_local_decl<C: SynthHost, T>(
 
 /// `elimMVarDeps xs e` for the metavariables type class resolution makes (none of them has one
 /// of `xs` in its local context: they are made outside the telescopes): the assigned ones
-/// instantiated.
+/// instantiated ([`crate::elim_inst`]).
 fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if chk.st.expr(e).has_mvar() {
-        inst(chk, e)
-    } else {
-        e
-    }
+    crate::elim_inst(chk, e)
 }
 
 /// `mkBinding isLambda lctx xs e (usedOnly := false) (usedLetOnly := true) etaReduce

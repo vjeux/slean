@@ -1555,6 +1555,121 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
     }
 }
 
+/// `elimMVarDeps xs e`'s instantiation (Lean v4.36.0 `src/Lean/MetavarContext.lean`,
+/// `MkBinding.elim` and `elimApp`): an assigned expression metavariable is replaced by its value,
+/// an assigned head whose value is a `fun` applied with `betaRev` (no zeta); universes stay as
+/// they are, assigned or not, so a binder type keeps its universe metavariables as Meta's does.
+/// The callers decline the metavariables `elimMVar` would abstract.
+pub fn elim_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    if chk.ctx.mctx().nothing_assigned() {
+        return e;
+    }
+    elim_rec(chk, e, &mut LazyMemo::new())
+}
+
+/// `MkBinding.visit`/`elim`: `e` itself when nothing under it changed.
+fn elim_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMemo) -> ExprId {
+    if !chk.st.expr(e).has_mvar() {
+        return e;
+    }
+    if let Some(r) = memo.get(e) {
+        return r;
+    }
+    let r = match chk.st.expr_view(e) {
+        ExprView::App(..) | ExprView::MVar(_) => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            elim_app(chk, e, f, args, memo)
+        }
+        ExprView::Lam(n, t, b, bi) => {
+            let (t2, b2) = (elim_rec(chk, t, memo), elim_rec(chk, b, memo));
+            if (t2, b2) == (t, b) {
+                e
+            } else {
+                chk.st.mk_lam(n, t2, b2, bi)
+            }
+        }
+        ExprView::Pi(n, t, b, bi) => {
+            let (t2, b2) = (elim_rec(chk, t, memo), elim_rec(chk, b, memo));
+            if (t2, b2) == (t, b) {
+                e
+            } else {
+                chk.st.mk_pi(n, t2, b2, bi)
+            }
+        }
+        ExprView::Let(n, t, v, b, nd) => {
+            let (t2, v2, b2) = (
+                elim_rec(chk, t, memo),
+                elim_rec(chk, v, memo),
+                elim_rec(chk, b, memo),
+            );
+            if (t2, v2, b2) == (t, v, b) {
+                e
+            } else {
+                chk.st.mk_let(n, t2, v2, b2, nd)
+            }
+        }
+        ExprView::MData(m, x) => {
+            let x2 = elim_rec(chk, x, memo);
+            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
+        }
+        ExprView::Proj(sn, i, x) => {
+            let x2 = elim_rec(chk, x, memo);
+            if x2 == x {
+                e
+            } else {
+                chk.st.mk_proj(sn, i, x2)
+            }
+        }
+        // Sorts and constants keep their universes.
+        _ => e,
+    };
+    memo.insert(e, r);
+    r
+}
+
+/// `elimApp xs f args`: an assigned head is followed, its value applied with `betaRev` when it is
+/// a `fun` (the arguments eliminated first, the result again), else in place of the head.
+fn elim_app<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    f: ExprId,
+    mut args: Vec<ExprId>,
+    memo: &mut LazyMemo,
+) -> ExprId {
+    let mut head = f;
+    while matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
+        let Some(new_f) = chk.ctx.mctx().value(head) else {
+            break;
+        };
+        if matches!(chk.st.expr_view(new_f), ExprView::Lam(..)) {
+            for a in args.iter_mut() {
+                *a = elim_rec(chk, *a, memo);
+            }
+            let b = beta_rev(chk, new_f, &args, false);
+            return elim_rec(chk, b, memo);
+        }
+        head = new_f;
+    }
+    // `mkAppN (← visit xs f) (← args.mapM (visit xs))`, an unassigned head as it is.
+    let head2 = if matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
+        head
+    } else {
+        elim_rec(chk, head, memo)
+    };
+    let mut changed = head2 != f;
+    for a in args.iter_mut() {
+        let a2 = elim_rec(chk, *a, memo);
+        changed |= a2 != *a;
+        *a = a2;
+    }
+    if changed {
+        chk.st.mk_apps(head2, &args)
+    } else {
+        e
+    }
+}
+
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
 /// its arguments (C++ `apply_beta` with zeta, metadata not preserved), as Meta's is, and
 /// universes are instantiated by [`inst_level`].
