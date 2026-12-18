@@ -134,6 +134,8 @@ macro_rules! module_init {
                 if let Some(err) = body(builtin) {
                     return err;
                 }
+                // spec 035 FR10: the constants of this module an executable's shim defines.
+                $crate::port::run_shim_constants($module, false);
                 lean_io_result_mk_ok(lean_box(0))
             }
         }
@@ -159,6 +161,8 @@ macro_rules! module_init {
                 if let Some(err) = body(builtin) {
                     return err;
                 }
+                // spec 035 FR10: this module's `meta` constants an executable's shim defines.
+                $crate::port::run_shim_constants($module, true);
                 lean_io_result_mk_ok(lean_box(0))
             }
         }
@@ -201,6 +205,116 @@ macro_rules! module_init {
             }
         }
     };
+}
+
+/// An entry of an executable's shim's table of the constants it defines of this library's
+/// modules (spec 035 FR10; slean-ir's AOT writes it, `module_constants_table`): the module's
+/// name, NUL-terminated (null ends the table), its phase (1: `meta`) and the function computing
+/// them, each through its once-cell.
+#[repr(C)]
+struct ShimConstants {
+    module: *const std::ffi::c_char,
+    meta: u64,
+    compute: Option<unsafe extern "C" fn()>,
+}
+
+/// The executable's shim's table (slean-ir's `shim::EXE_SHIM_CONSTANTS`), if the process has an
+/// executable's shim: looked up once, as the shim is loaded with the executable.
+fn shim_constants_table() -> *const ShimConstants {
+    static TABLE: OnceLock<usize> = OnceLock::new();
+    *TABLE.get_or_init(|| find_symbol(b"slean_exe_shim_module_constants") as usize)
+        as *const ShimConstants
+}
+
+/// spec 035 FR10: computes the constants of `module` (of its `meta` phase if `meta`) that the
+/// executable's shim defines, once the module's imports are initialized, as Lean's compiled
+/// initializer of the module computes its constants then. The shim's own initializer runs only
+/// from `lean_initialize`, which a program on `Init` and `Std` never calls, and the program's
+/// code reads these constants (`Std.Http.Response.ok`) after initializing its imports.
+pub fn run_shim_constants(module: &str, meta: bool) {
+    let table = shim_constants_table();
+    if table.is_null() {
+        return;
+    }
+    // SAFETY: the shim's table, as its AOT wrote it: entries of `ShimConstants`' layout up to a
+    // null name, each name NUL-terminated, each function taking and returning nothing.
+    unsafe { run_table(table, module, meta) }
+}
+
+/// Runs the functions of the table `e` for `module`'s `meta` phase (or its runtime one).
+///
+/// # Safety
+/// `e` points to entries of [`ShimConstants`] ended by one with a null name, each other name a
+/// NUL-terminated string and each function one taking and returning nothing.
+unsafe fn run_table(mut e: *const ShimConstants, module: &str, meta: bool) {
+    // SAFETY: the caller's contract: every entry read precedes the end marker.
+    unsafe {
+        while !(*e).module.is_null() {
+            let entry = &*e;
+            if (entry.meta != 0) == meta
+                && std::ffi::CStr::from_ptr(entry.module).to_bytes() == module.as_bytes()
+                && let Some(f) = entry.compute
+            {
+                f();
+            }
+            e = e.add(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod shim_constants_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static RUNTIME_RUNS: AtomicUsize = AtomicUsize::new(0);
+    static META_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn runtime_constants() {
+        RUNTIME_RUNS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    unsafe extern "C" fn meta_constants() {
+        META_RUNS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// spec 035 FR10: a module's initializer computes the constants an executable's shim defines
+    /// of it, those of its phase only, and no other module's.
+    #[test]
+    fn shim_constants_run_for_their_module_and_phase() {
+        let table = [
+            ShimConstants {
+                module: c"Std.Http.Data.Response".as_ptr(),
+                meta: 0,
+                compute: Some(runtime_constants),
+            },
+            ShimConstants {
+                module: c"Std.Http.Data.Response".as_ptr(),
+                meta: 1,
+                compute: Some(meta_constants),
+            },
+            ShimConstants {
+                module: std::ptr::null(),
+                meta: 0,
+                compute: None,
+            },
+        ];
+        // SAFETY: a table of that layout, ended by a null name.
+        unsafe {
+            run_table(table.as_ptr(), "Std.Http.Data.Response", false);
+            run_table(table.as_ptr(), "Std.Http.Data", false);
+            run_table(table.as_ptr(), "Std.Http.Data.Response.Extra", false);
+        }
+        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+        assert_eq!(META_RUNS.load(Ordering::SeqCst), 0);
+        // SAFETY: as above.
+        unsafe { run_table(table.as_ptr(), "Std.Http.Data.Response", true) };
+        assert_eq!(META_RUNS.load(Ordering::SeqCst), 1);
+        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+        // A process without an executable's shim has no table: nothing runs.
+        run_shim_constants("Std.Http.Data.Response", false);
+        assert_eq!(RUNTIME_RUNS.load(Ordering::SeqCst), 1);
+    }
 }
 
 #[cfg(test)]

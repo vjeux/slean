@@ -77,7 +77,7 @@ struct LocalConst {
 
 /// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
 /// its module and computed on first use.
-fn is_closed_term(f: &Name) -> bool {
+pub(crate) fn is_closed_term(f: &Name) -> bool {
     f.last_str().is_some_and(|s| s.starts_with("_closed"))
 }
 
@@ -751,6 +751,9 @@ fn compile_module_with(
         legacy_init_fn(&mut jit, &info)?;
     } else {
         init_fn(&mut jit, &env, &info, IrPhases::All)?;
+    }
+    if !info.constants_of.is_empty() {
+        module_constants_table(&mut jit, &info)?;
     }
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
@@ -1431,6 +1434,88 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     jit.ctx = ctx;
     jit.fctx = fctx;
     Ok(())
+}
+
+/// spec 035 FR10: an executable's shim's table of the constants it defines of the library's
+/// modules (`info.constants_of`), exported as [`super::shim::EXE_SHIM_CONSTANTS`]: per module and
+/// phase, three words, its name (NUL-terminated), the phase (1 for `meta`) and a function that
+/// computes them through their once-cells; a null name ends it. That module's initializer in
+/// slean's library calls the function once its imports' initializers have run, as Lean's own
+/// initializer computes its constants then: a program on `Init` and `Std` never runs the shim's
+/// own initializer (only `lean_initialize` does), and its code reads the constants directly.
+fn module_constants_table(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
+    let mut entries: Vec<(DataId, bool, FuncId)> = Vec::new();
+    for (i, (module, meta, decls)) in info.constants_of.iter().enumerate() {
+        let sym = format!("_slean_module_constants_{i}");
+        let sig = jit.m().make_signature();
+        let func = jit
+            .m()
+            .declare_function(&sym, Linkage::Local, &sig)
+            .map_err(|e| format!("{sym}: {e}"))?;
+        let target = jit.m_ref().target_config();
+        let mut fctx = std::mem::take(&mut jit.fctx);
+        let fresh = jit.m_ref().make_context();
+        let mut ctx = std::mem::replace(&mut jit.ctx, fresh);
+        ctx.func.signature = sig;
+        ctx.func.name = ir::UserFuncName::user(0, func.as_u32());
+        {
+            let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+            let entry = b.create_block();
+            b.switch_to_block(entry);
+            let mut t = Translator {
+                jit: &mut *jit,
+                b,
+                vars: HashMap::new(),
+                self_id: intern(&info.name),
+                params: Vec::new(),
+                header: None,
+                callees: HashMap::new(),
+            };
+            for d in decls {
+                let Some(c) = t.jit.unit().consts.get(&intern(d)).cloned() else {
+                    return Err(format!("{}: {d} is not a constant it defines", info.name));
+                };
+                if let (Some((cell, init)), false) = (c.once, c.closed) {
+                    let value = t.data_addr(c.value);
+                    t.once(value, cell, init, &c.ty);
+                }
+            }
+            t.b.ins().return_(&[]);
+            let Translator { mut b, .. } = t;
+            b.seal_all_blocks();
+            b.finalize(target);
+        }
+        jit.m()
+            .define_function(func, &mut ctx)
+            .map_err(|e| format!("{sym}: {e:?}"))?;
+        jit.record_unwind(func, &ctx)?;
+        jit.m().clear_context(&mut ctx);
+        jit.ctx = ctx;
+        jit.fctx = fctx;
+        entries.push((jit.cstring(&module.to_string())?, *meta, func));
+    }
+    let sym = super::shim::EXE_SHIM_CONSTANTS;
+    let u = jit.unit();
+    let id = u
+        .module
+        .declare_data(sym, Linkage::Export, false, false)
+        .map_err(|e| format!("{sym}: {e}"))?;
+    let mut bytes = vec![0u8; 24 * (entries.len() + 1)];
+    for (i, (_, meta, _)) in entries.iter().enumerate() {
+        bytes[24 * i + 8..24 * i + 16].copy_from_slice(&u64::from(*meta).to_le_bytes());
+    }
+    let mut d = DataDescription::new();
+    d.define(bytes.into_boxed_slice());
+    d.set_align(8);
+    for (i, (name, _, func)) in entries.iter().enumerate() {
+        let gv = u.module.declare_data_in_data(*name, &mut d);
+        d.write_data_addr((24 * i) as u32, gv, 0);
+        let fr = u.module.declare_func_in_data(*func, &mut d);
+        d.write_function_addr((24 * i + 16) as u32, fr);
+    }
+    u.module
+        .define_data(id, &d)
+        .map_err(|e| format!("{sym}: {e}"))
 }
 
 /// Compiles the modules `mods` of `env` into object files under `dir` (`<Module>.o`), on

@@ -226,6 +226,13 @@ pub fn build(
 /// runs once Lean is initialized (spec 035 FR10).
 pub const EXE_SHIM_INIT: &str = "slean_exe_shim_initialize";
 
+/// The table of an executable's shim of the constants it defines of the library's modules
+/// (spec 035 FR10), which each of the library's module initializers reads once its imports'
+/// have run (slean-leanobj's `port::run_shim_constants`, which names it too): a program on
+/// `Init` and `Std` never calls `lean_initialize`, so the shim's own initializer never runs and
+/// the program's code would read those constants unset.
+pub const EXE_SHIM_CONSTANTS: &str = "slean_exe_shim_module_constants";
+
 /// The linker arguments of an executable's shim library `file` whose module initializer is
 /// `init`: its SONAME (ELF) or install name (Mach-O, `@rpath/<file>`) the file's name, which the
 /// executable needs beside it, and the initializer also exported as [`EXE_SHIM_INIT`] (spec 035
@@ -337,8 +344,16 @@ fn build_for(
         None => vec![],
     };
     // Linked into place, sealed under `key` (spec 003 FR14).
-    let built = compile_objects(undefined, what, search_path, has, &name, &dir)
-        .and_then(|objs| crate::jit::aot::link_shared_sealed_with(&objs, &lib, key, &extra));
+    let built = compile_objects(
+        undefined,
+        what,
+        search_path,
+        has,
+        &name,
+        &dir,
+        exe.is_some(),
+    )
+    .and_then(|objs| crate::jit::aot::link_shared_sealed_with(&objs, &lib, key, &extra));
     let _ = std::fs::remove_dir_all(&dir);
     built?;
     Ok(Some((lib, name)))
@@ -378,7 +393,8 @@ fn lacked(
 /// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
 /// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
 /// whole (spec 015 FR18; spec 035 FR10 links them into slean's `libleanshared` for the toolchain's
-/// bundled programs).
+/// bundled programs). An executable's (`exe`) also exports the table of the constants it defines
+/// of the process's modules, by module ([`EXE_SHIM_CONSTANTS`]).
 pub fn compile_objects(
     undefined: &[String],
     what: &str,
@@ -386,6 +402,7 @@ pub fn compile_objects(
     has: &dyn Fn(&str) -> bool,
     name: &Name,
     dir: &Path,
+    exe: bool,
 ) -> Result<Vec<PathBuf>, String> {
     let (wanted, inits) = lacked(undefined, has);
     let roots = imported_modules(undefined, search_path);
@@ -406,6 +423,11 @@ pub fn compile_objects(
         .flat_map(|m| m.decls.iter().cloned())
         .collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
+    let constants_of = if exe {
+        constants_by_module(&env, &decls)?
+    } else {
+        Vec::new()
+    };
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
         name: name.clone(),
@@ -416,10 +438,42 @@ pub fn compile_objects(
         inits: vec![],
         meta: HashSet::new(),
         uses_lean: false,
+        constants_of,
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
     crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
+}
+
+/// The constants among a shim's declarations `decls` (those without parameters, closed terms
+/// aside: computed on first use), by the module declaring each and whether they are `meta` there,
+/// sorted (spec 035 FR10). The module's initializer in the process computes them: Lean's computes
+/// a module's constants once its imports are initialized, and the program reads them after.
+fn constants_by_module(
+    env: &FileEnv,
+    decls: &[Name],
+) -> Result<Vec<(Name, bool, Vec<Name>)>, String> {
+    let mut groups: std::collections::BTreeMap<(String, bool), (Name, Vec<Name>)> =
+        Default::default();
+    for d in decls {
+        let is_constant = JitEnv::decl(env, d)
+            .is_some_and(|decl| matches!(&*decl, Decl::Fdecl { .. }) && decl.params().is_empty());
+        if !is_constant || crate::jit::aot::is_closed_term(d) {
+            continue;
+        }
+        let Some((module, meta)) = env.declaring_module(d)? else {
+            continue;
+        };
+        groups
+            .entry((module.to_string(), meta))
+            .or_insert_with(|| (module, Vec::new()))
+            .1
+            .push(d.clone());
+    }
+    Ok(groups
+        .into_iter()
+        .map(|((_, meta), (module, ds))| (module, meta, ds))
+        .collect())
 }
 
 /// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
@@ -801,6 +855,46 @@ mod tests {
             assert!(m.inits.is_empty(), "{}", m.name);
             assert!(m.decls.is_empty(), "{}: {:?}", m.name, m.decls);
         }
+    }
+
+    /// spec 035 FR10: an executable's shim lists the constants it defines by the module declaring
+    /// each, for that module's initializer to compute: `Std.Http.Response.ok` with
+    /// `Std.Http.Data.Response`'s, `Std.Net.instInhabitedIPv4Addr` with `Std.Net.Addr`'s, neither
+    /// a function nor a closed term (computed on first use).
+    #[test]
+    fn an_exe_shims_constants_are_listed_by_module() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let search = vec![sysroot.join("lib").join("lean")];
+        let response = Name::from_dotted("Std.Http.Data.Response");
+        let addr = Name::from_dotted("Std.Net.Addr");
+        let env = FileEnv::open_modules(&[response.clone(), addr.clone()], &search)
+            .expect("the toolchain's modules");
+        let decls: Vec<Name> = [
+            "Std.Http.Response.ok",
+            "Std.Http.Response.ok._closed_0",
+            "Std.Http.Response.Builder.status",
+            "Std.Http.Response.Builder.new",
+            "Std.Net.instInhabitedIPv4Addr",
+        ]
+        .iter()
+        .map(|s| Name::from_dotted(s))
+        .collect();
+        let groups = constants_by_module(&env, &decls).unwrap();
+        let names =
+            |ss: &[&str]| -> Vec<Name> { ss.iter().map(|s| Name::from_dotted(s)).collect() };
+        assert_eq!(
+            groups,
+            vec![
+                (
+                    response,
+                    false,
+                    names(&["Std.Http.Response.ok", "Std.Http.Response.Builder.new"])
+                ),
+                (addr, false, names(&["Std.Net.instInhabitedIPv4Addr"])),
+            ]
+        );
     }
 }
 

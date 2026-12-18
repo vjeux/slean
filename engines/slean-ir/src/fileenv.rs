@@ -164,6 +164,10 @@ pub struct ModuleInfo {
     pub meta: HashSet<Name>,
     /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
     pub uses_lean: bool,
+    /// An executable's shim's own module (spec 035 FR10): the constants it defines of other
+    /// modules, by module and `meta` phase, which that module's initializer in slean's library
+    /// has computed (`crate::jit::shim::EXE_SHIM_CONSTANTS`); empty for any other module.
+    pub constants_of: Vec<(Name, bool, Vec<Name>)>,
 }
 
 /// A module's declaration names, sorted by name, each once.
@@ -687,6 +691,7 @@ impl FileEnv {
                 .collect(),
             meta: attrs.meta.clone(),
             uses_lean: uses_lean[i],
+            constants_of: Vec::new(),
         })
     }
 
@@ -697,6 +702,15 @@ impl FileEnv {
         let _ = env.reg.set(i);
         let _ = env.me.set(Arc::downgrade(&env));
         env
+    }
+
+    /// The module declaring `f`, and whether `f` is `meta` there (`Lean.metaExt`), if `f` is
+    /// known: only that module's attributes are read.
+    pub fn declaring_module(&self, f: &Name) -> Result<Option<(Name, bool)>, String> {
+        let Some(m) = self.module_of(f) else {
+            return Ok(None);
+        };
+        Ok(Some((m.name.clone(), m.attrs()?.meta.contains(f))))
     }
 
     /// The package of the module defining `f`, if `f` is known.
