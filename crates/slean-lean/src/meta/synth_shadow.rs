@@ -1766,12 +1766,26 @@ fn lean_cache_find(
     let max = <MetaCtx as SynthHost>::max_result_size(chk);
     let insts = <MetaCtx as SynthHost>::local_instances(chk).clone();
     let mut memo = FxHashMap::default();
-    // The raw key: Meta's key where the query and its local instances are the question's.
+    // The raw key: Meta's key where the query and its local instances are the question's terms,
+    // with the query's own local instances (a pending metavariable's are its declaration's, not
+    // the question's: `synthPending` resolves under `withLCtx mvarDecl.lctx
+    // mvarDecl.localInstances`).
     let raw_ty = if insts
         .iter()
         .all(|&(_, f)| matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i)) if i & slean_kernel::ctx::FOREIGN_FVAR != 0))
     {
-        encode_expr(chk, key, &mut memo)
+        let ty = encode_expr(chk, key, &mut memo);
+        let local_insts: Option<Vec<lean_types::lean::metavar_context::LocalInstance>> = insts
+            .iter()
+            .map(|&(c, f)| {
+                use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                Some(lean_types::lean::metavar_context::LocalInstance::mk(
+                    chk.ctx.name_obj(&chk.st, c),
+                    encode_expr(chk, f, &mut memo)?,
+                ))
+            })
+            .collect();
+        ty.zip(local_insts)
     } else {
         None
     };
@@ -1820,7 +1834,14 @@ fn lean_cache_find(
         k.with_synth_pending_depth(lean_obj::Nat::from_u64(depth as u64))
             .with_max_result_size(lean_obj::Nat::small(max))
     };
-    let raw_key = raw_ty.map(|t| with_depth(l.base_key.clone().with_type(t)));
+    let raw_key = raw_ty.map(|(t, local_insts)| {
+        with_depth(
+            l.base_key
+                .clone()
+                .with_local_insts(lean_obj::LArray::from_vec(local_insts))
+                .with_type(t),
+        )
+    });
     let cache_key = norm_key.map(|(ty, types, canon)| {
         with_depth(
             l.base_key
