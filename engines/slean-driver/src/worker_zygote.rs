@@ -548,22 +548,9 @@ mod tests {
 /// In a worker: the arguments of an import it made itself, saved to a file (a compacted region,
 /// as a module's data is) that the zygote reads, and the zygote asked to make it too.
 fn send_preload(zygote: &Path, args: lean_obj::Obj) {
-    use lean_types::init::prelude::NameApi as _;
-    use lean_types::init::system::file_path::FilePathApi as _;
     let dir = zygote.parent().unwrap_or(Path::new("/tmp"));
     let file = dir.join(format!("slean-worker-import-{}.olean", std::process::id()));
-    let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
-        &file.to_string_lossy(),
-    ));
-    // The region writer takes any object graph without closures: `ModuleData` names its type only.
-    let data = lean_types::lean::environment::ModuleData::from_obj(args);
-    if slean_lean::env::module_data::save_module_data(
-        &fname,
-        &lean_types::init::prelude::Name::anonymous(),
-        &data,
-    )
-    .is_err()
-    {
+    if !save_import(&file, args) {
         return;
     }
     if let Ok(mut c) = UnixStream::connect(zygote) {
@@ -572,10 +559,28 @@ fn send_preload(zygote: &Path, args: lean_obj::Obj) {
     }
 }
 
+/// The arguments of an import (`preload_import`'s) saved to `file`, a compacted region as a
+/// module's data is: whether it was written.
+pub(crate) fn save_import(file: &Path, args: lean_obj::Obj) -> bool {
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::init::system::file_path::FilePathApi as _;
+    let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
+        &file.to_string_lossy(),
+    ));
+    // The region writer takes any object graph without closures: `ModuleData` names its type only.
+    let data = lean_types::lean::environment::ModuleData::from_obj(args);
+    slean_lean::env::module_data::save_module_data(
+        &fname,
+        &lean_types::init::prelude::Name::anonymous(),
+        &data,
+    )
+    .is_ok()
+}
+
 /// In the zygote: the import a worker's file describes (see [`send_preload`]), made, frozen and
 /// kept (slean-elab's `preload_import`). The file's region stays mapped, as the environment holds
 /// its objects; the file itself is removed.
-fn preload(file: &Path) {
+pub(crate) fn preload(file: &Path) {
     use lean_types::init::system::file_path::FilePathApi as _;
     let fname = lean_types::init::system::file_path::FilePath::mk(lean_obj::LString::new(
         &file.to_string_lossy(),

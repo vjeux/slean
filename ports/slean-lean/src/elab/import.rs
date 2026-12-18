@@ -200,7 +200,21 @@ fn import_modules_with_image_core(
     level: u8,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
-    if !leak_env || !crate::data::util::importing_flag::is_initializer_execution_enabled() {
+    let kept = leak_env && crate::data::util::importing_flag::is_initializer_execution_enabled();
+    if let Some(probe) = IMPORT_PROBE.get() {
+        probe(kept.then(|| {
+            pack_import_args(
+                &imports,
+                &opts,
+                trust_level,
+                &plugins,
+                leak_env,
+                level,
+                &arts,
+            )
+        }));
+    }
+    if !kept {
         return crate::env::module_data::import_modules(
             imports,
             opts,
@@ -1508,6 +1522,20 @@ static PRELOAD_HOOK: std::sync::OnceLock<PreloadHook> = std::sync::OnceLock::new
 /// object for [`preload_import`] (a forked worker sends them to its zygote).
 pub fn set_preload_hook(hook: PreloadHook) {
     let _ = PRELOAD_HOOK.set(hook);
+}
+
+/// What a `lean --lake-worker` run's probe does with its first import (spec 031 FR66): gets its
+/// arguments (`None` for an import [`preload_import`] cannot make: one not kept, without `leakEnv`
+/// or initializers' execution) before the import is made, and ends the process.
+type ImportProbe = Box<dyn Fn(Option<Obj>) + Send + Sync>;
+
+static IMPORT_PROBE: std::sync::OnceLock<ImportProbe> = std::sync::OnceLock::new();
+
+/// spec 031 FR66: `probe` gets the arguments of the first import this process makes, before it is
+/// made, and ends the process: the lake worker learns a run's import from a probe of it, makes the
+/// import itself, then forks the run, which takes it frozen.
+pub fn set_import_probe(probe: ImportProbe) {
+    let _ = IMPORT_PROBE.set(probe);
 }
 
 /// `importModulesWithImage`'s arguments as one object, [`preload_import`]'s.
