@@ -36,7 +36,7 @@ docs-ci-na src/cadical.mk
 ported src/include/lean/lean.h  # edf6fb5f5: LEAN_MAX_CTOR_FIELDS=256, SCALARS_SIZE=1024, lean_get_max_ctor_fields, lean_string_data
 docs-ci-na src/initialize/CMakeLists.txt
 engine-gated src/initialize/init.cpp  # lean_initialize stays full init; no post-thread finalizers registered in 4.35.0
-gap-open src/initialize/init_minimal_shim.c  # gap (ports/slean-frontend/src/leanir: full init + 4.35 LeanIR.lean)
+ported src/initialize/init_minimal_shim.c  # ports/slean-frontend/src/leanir/mod.rs: full lean_initialize(false) & 12 v4.35 LeanIR imports
 docs-ci-na src/kernel/CMakeLists.txt
 engine-gated src/kernel/abstract.cpp  # dead-code removal only (row 18)
 engine-gated src/kernel/abstract.h  # dead-code removal only (row 19)
@@ -70,7 +70,7 @@ engine-gated src/library/constants.h  # row 46
 docs-ci-na src/library/constants.txt  # generator list for constants.{cpp,h} (row 47)
 engine-gated src/library/dynlib.cpp  # dead C++ wrappers removed (row 48)
 engine-gated src/library/dynlib.h  # row 49
-gap-open src/library/elab_environment.cpp  # gap (ports/slean-kernel-lean/src/ffi.rs: pass decl to update_base_after_kernel_add, row 50)
+ported src/library/elab_environment.cpp  # ports/slean-kernel-lean/src/ffi.rs + ports/slean-lean/src/env/environment.rs: 3-arg updateBaseAfterKernelAdd(env, kenv, decl)
 engine-gated src/library/expr_lt.cpp  # dead helpers removed (row 51)
 engine-gated src/library/expr_lt.h  # row 52
 engine-gated src/library/expr_pair.h  # dead header removed (row 53)
@@ -117,7 +117,7 @@ engine-gated src/runtime/uv/timer.h  # row 118
 ported src/runtime/uv/udp.cpp  # edf6fb5f5: truncated datagrams return data, async size-0 recv (rows 114-116)
 engine-gated src/runtime/uv/udp.h  # row 117
 engine-gated src/runtime/uv/util.h  # helper refactor (row 93)
-gap-open src/stdlib.make.in  # gap (ports/slean-frontend/src/leanir: full init without minimal shim, row 124)
+ported src/stdlib.make.in  # ports/slean-frontend/src/leanir: full lean_initialize(false) without minimal shim, row 124
 docs-ci-na src/util/CMakeLists.txt
 engine-gated src/util/ascii.cpp  # dead helpers removed (row 126)
 engine-gated src/util/ascii.h  # row 127

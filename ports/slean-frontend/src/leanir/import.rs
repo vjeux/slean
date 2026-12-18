@@ -180,10 +180,6 @@ pub(crate) fn run(
         })?
     };
     let env = slean_lean::env::environment::set_main_module(env, mod_name.clone());
-    let env = slean_lean::compiler_ir::compiler::mod_pkg_ext::environment_set_module_package(
-        setup.package_q().clone(),
-        env,
-    );
     let env = crate::leanir::exts::init_extensions(env)?;
     let Some(mod_idx) = slean_lean::env::environment::get_module_idx_q(&env, &mod_name)
         .get()

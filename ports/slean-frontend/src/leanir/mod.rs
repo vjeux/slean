@@ -1,4 +1,4 @@
-//! `leanir`: Lean v4.36.0's code generator as a separate process (`src/LeanIR.lean`), with its
+//! `leanir`: Lean v4.35.0's code generator as a separate process (`src/LeanIR.lean`), with its
 //! `main` in Rust (the port in [`leanir`]) on slean's runtime and Lean library. `lake` runs it
 //! to compile a module's IR and C code when `compiler.inLeanIR` builds are on.
 #![forbid(unsafe_code)]
@@ -27,27 +27,18 @@ mod linked {
         fn init_environment(b: u8) -> Obj = "runtime_initialize_Lean_Environment";
         fn init_compiler_options(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_Options";
         fn init_ir_compiler_m(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_IR_CompilerM";
-        fn init_mod_pkg_ext(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_ModPkgExt";
         fn init_csimp_attr(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_CSimpAttr";
         fn init_emit_c(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_LCNF_EmitC";
         fn init_language_lean(b: u8) -> Obj = "runtime_initialize_Lean_Language_Lean";
         fn init_phase_ext(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_LCNF_PhaseExt";
         fn init_lcnf_main(b: u8) -> Obj = "runtime_initialize_Lean_Compiler_LCNF_Main";
-        fn init_expr_def_eq(b: u8) -> Obj = "runtime_initialize_Lean_Meta_ExprDefEq";
-        fn init_level_def_eq(b: u8) -> Obj = "runtime_initialize_Lean_Meta_LevelDefEq";
-        fn init_match_eqs(b: u8) -> Obj = "runtime_initialize_Lean_Meta_Match_MatchEqs";
-        fn init_structural_eqns(b: u8) -> Obj = "runtime_initialize_Lean_Elab_PreDefinition_Structural_Eqns";
-        fn init_parser(b: u8) -> Obj = "runtime_initialize_Lean_Parser";
     }
 
-    /// `runtime_initialize_LeanIR builtin`: the runtime, then the runtime phase of each module
-    /// `LeanIR` imports, in its import order, stopping at the first error.
+    /// `runtime_initialize_LeanIR builtin`: the runtime (full init on v4.35.0), then the runtime
+    /// phase of each module `LeanIR` imports, in its import order, stopping at the first error.
     pub fn init(builtin: u8) -> Obj {
-        // Lean's `leanir` links `init_minimal_shim.c`, so its `lean_initialize()` is the minimal one:
-        // of `Lean`, only what the runtime calls into, the rest initialized by `LeanIR`'s imports below,
-        // so the environment extensions register in their order.
-        lean_obj::lean_main::lean_initialize(true);
-        let inits: [fn(u8) -> Obj; 18] = [
+        lean_obj::lean_main::lean_initialize(false);
+        let inits: [fn(u8) -> Obj; 12] = [
             init_init,
             init_core_m,
             init_for_each_expr,
@@ -55,17 +46,11 @@ mod linked {
             init_environment,
             init_compiler_options,
             init_ir_compiler_m,
-            init_mod_pkg_ext,
             init_csimp_attr,
             init_emit_c,
             init_language_lean,
             init_phase_ext,
             init_lcnf_main,
-            init_expr_def_eq,
-            init_level_def_eq,
-            init_match_eqs,
-            init_structural_eqns,
-            init_parser,
         ];
         for f in inits {
             let r = f(builtin);
