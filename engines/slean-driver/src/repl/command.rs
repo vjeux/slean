@@ -715,5 +715,4 @@ fn recorded(st: CommandState) -> CommandState {
     st.with_messages(messages)
         .with_info_state(info)
         .with_snapshot_tasks(LArray::new())
-        .with_code_quality_entry_tasks(LArray::new())
 }
