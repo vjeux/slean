@@ -75,14 +75,7 @@ pub fn dep_spec() -> ParserDescr {
                                         )),
                                     ),
                                 ),
-                                pd::node_aq(
-                                    "fromPath",
-                                    "Lake.DSL.fromPath",
-                                    pd::and_then(
-                                        pd::optional(pd::non_reserved_symbol("copy ", false)),
-                                        pd::cat("term", 0),
-                                    ),
-                                ),
+                                pd::node_aq("fromPath", "Lake.DSL.fromPath", pd::cat("term", 0)),
                             ),
                         ),
                     ),
@@ -123,14 +116,7 @@ pub fn from_clause() -> ParserDescr {
                             pd::optional(pd::and_then(pd::symbol("/"), pd::cat("term", 0))),
                         ),
                     ),
-                    pd::node_aq(
-                        "fromPath",
-                        "Lake.DSL.fromPath",
-                        pd::and_then(
-                            pd::optional(pd::non_reserved_symbol("copy ", false)),
-                            pd::cat("term", 0),
-                        ),
-                    ),
+                    pd::node_aq("fromPath", "Lake.DSL.fromPath", pd::cat("term", 0)),
                 ),
             ),
         ),
@@ -245,12 +231,7 @@ pub fn require_decl() -> ParserDescr {
                                         pd::node_aq(
                                             "fromPath",
                                             "Lake.DSL.fromPath",
-                                            pd::and_then(
-                                                pd::optional(pd::non_reserved_symbol(
-                                                    "copy ", false,
-                                                )),
-                                                pd::cat("term", 0),
-                                            ),
+                                            pd::cat("term", 0),
                                         ),
                                     ),
                                 ),
@@ -595,14 +576,7 @@ pub fn from_source() -> ParserDescr {
                     pd::optional(pd::and_then(pd::symbol("/"), pd::cat("term", 0))),
                 ),
             ),
-            pd::node_aq(
-                "fromPath",
-                "Lake.DSL.fromPath",
-                pd::and_then(
-                    pd::optional(pd::non_reserved_symbol("copy ", false)),
-                    pd::cat("term", 0),
-                ),
-            ),
+            pd::node_aq("fromPath", "Lake.DSL.fromPath", pd::cat("term", 0)),
         ),
     )
 }
@@ -610,14 +584,7 @@ pub fn from_source() -> ParserDescr {
 /// `Lake.DSL.fromPath`.
 #[lean_obj::lean_export("Lake.DSL.fromPath", module = "Lake.DSL.Syntax")]
 pub fn from_path() -> ParserDescr {
-    pd::node_aq(
-        "fromPath",
-        "Lake.DSL.fromPath",
-        pd::and_then(
-            pd::optional(pd::non_reserved_symbol("copy ", false)),
-            pd::cat("term", 0),
-        ),
-    )
+    pd::node_aq("fromPath", "Lake.DSL.fromPath", pd::cat("term", 0))
 }
 
 /// `Lake.DSL.moduleFacetDecl`.

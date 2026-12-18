@@ -122,11 +122,8 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
         ));
     }
     if quote::is_of_kind(&g, &name("Lake.DSL.fromPath")) {
-        // `(fromSource|$[copy%$copyTk?]? $path:term)`
-        let Some(copy_tk) = opt_child(&quote::arg(&g, 0)) else {
-            return Err(bad(state));
-        };
-        let path = quote::arg(&g, 1);
+        // `(fromSource|$path:term)`
+        let path = quote::arg(&g, 0);
         // `withRef src`
         let c = MacroCtx(ctx).with_ref(src);
         let q = MacroCtx(&c).quot();
@@ -135,24 +132,7 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
             &name("DependencySrc.path"),
             quote::decl_namespaces("Lake.DependencySrc.path", &["Lake.DependencySrc.path"]),
         );
-        // `quote copyTk?.isSome`
-        let b = if copy_tk.is_some() {
-            "Bool.true"
-        } else {
-            "Bool.false"
-        };
-        let b = Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::mk_c_ident_from(
-                &quote::missing(),
-                name(b),
-                false,
-            )
-            .into_obj(),
-        );
-        return Ok(q.node(
-            &name("Lean.Parser.Term.app"),
-            vec![f, q.null(vec![path, b])],
-        ));
+        return Ok(q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(vec![path])]));
     }
     Err(bad(state))
 }
