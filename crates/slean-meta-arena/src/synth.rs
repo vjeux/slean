@@ -1773,7 +1773,9 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
         let Some(d) = chk.local_decl(x) else {
             continue;
         };
-        for e in [Some(d.ty), d.value].into_iter().flatten() {
+        // A nondependent `let`'s value is not the variable's (`LocalDecl.value?`).
+        let value = d.value.filter(|_| !C::is_nondep_let(chk, x));
+        for e in [Some(d.ty), value].into_iter().flatten() {
             let e = inst(chk, e);
             if chk.st.expr(e).has_mvar() {
                 return true;
@@ -2107,8 +2109,9 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
             continue;
         }
         let d = chk.local_decl(x)?;
-        // A let-bound variable's value is visible to unfolding.
-        if d.value.is_some() {
+        // A let-bound variable's value is visible to unfolding (a nondependent one's is not:
+        // `LocalDecl.value?` takes it as a plain hypothesis).
+        if d.value.is_some() && !C::is_nondep_let(chk, x) {
             return None;
         }
         let mut ty = d.ty;
