@@ -20,9 +20,10 @@
 //! `ready`; then a request is one JSON line
 //! `{"id": N, "argv": [ARG, ...], "cwd": DIR, "env": [[NAME, VALUE], ...]}` (`argv` without the
 //! program's name); its answer one JSON line
-//! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL, "inits": [MODULE, ...]}`
+//! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL, "inits": [MODULE, ...], "peak": KIB}`
 //! (`inits`: the modules whose initializers ran in the worker, spec 011 FR32, with which the build
-//! gives a module a worker whose modules its imports cover) followed by the standard output's
+//! gives a module a worker whose modules its imports cover; `peak`: the most memory the run's child
+//! held, its `VmHWM`, the worker's imports it used included) followed by the standard output's
 //! `LEN` bytes and the standard error's, or
 //! `{"id": N, "declined": WHY}`, and the build runs `lean` itself. Declined: a request whose `env`
 //! names a variable the worker's environment (the build's, from when the build started it) holds
@@ -121,7 +122,7 @@ pub fn main() -> i32 {
             Ok(ran) => writeln!(
                 out,
                 "{}",
-                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire,
+                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib,
                     "inits": slean_lean::compiler_ir::compiler::init_attr::initialized_modules()})
             )
             .and_then(|()| out.write_all(&ran.stdout))
@@ -196,16 +197,7 @@ fn restart(line: &str) -> String {
 
 /// The anonymous memory the worker holds, in MiB (`RssAnon` of /proc/self/status).
 fn anon_rss_mib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let kib: u64 = status
-        .lines()
-        .find_map(|l| l.strip_prefix("RssAnon:"))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()?;
-    Some(kib / 1024)
+    status_kib("RssAnon").map(|kib| kib / 1024)
 }
 
 /// The anonymous memory (MiB) past which the worker retires: the build's share, from its command line.
@@ -222,6 +214,8 @@ struct Ran {
     exit: i32,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
+    /// The most memory its child held (`VmHWM`, KiB).
+    peak_kib: u64,
 }
 
 /// Runs the request `req` here; `Err` declines it.
@@ -251,7 +245,7 @@ fn serve(req: &Json) -> Result<Ran, String> {
             .map(std::fs::File::from)
             .map_err(|e| format!("memfd_create: {e}"))
     };
-    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let (mut out, mut err, mut peak) = (capture("stdout")?, capture("stderr")?, capture("peak")?);
     let null = std::fs::File::open("/dev/null").map_err(|e| format!("/dev/null: {e}"))?;
     // The run's own import (not one the worker froze), saved by its child for the worker.
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -274,7 +268,7 @@ fn serve(req: &Json) -> Result<Ran, String> {
     let pid = slean_rt::task::fork_runtime()?;
     if pid == 0 {
         // The run's child: never returns to the worker's loop.
-        std::process::exit(run_child(argv, cwd, &null, &out, &err, import));
+        std::process::exit(run_child(argv, cwd, &null, &out, &err, &peak, import));
     }
     let status = wait(pid);
     // An import the run made itself (the probe's ended otherwise), made here too.
@@ -300,6 +294,10 @@ fn serve(req: &Json) -> Result<Ran, String> {
         exit,
         stdout: read(&mut out)?,
         stderr: read(&mut err)?,
+        peak_kib: String::from_utf8_lossy(&read(&mut peak)?)
+            .trim()
+            .parse()
+            .unwrap_or(0),
     })
 }
 
@@ -371,13 +369,14 @@ fn probe_child(
 
 /// In a run's child: `lean argv` in `cwd`, with no standard input and its output into `out` and
 /// `err`, an import it makes itself (one the worker did not freeze) saved to `import` for the
-/// worker; returns its exit code.
+/// worker, and the most memory it held written to `peak` at its end; returns its exit code.
 fn run_child(
     argv: Vec<String>,
     cwd: &str,
     null: &std::fs::File,
     out: &std::fs::File,
     err: &std::fs::File,
+    mut peak: &std::fs::File,
     import: std::path::PathBuf,
 ) -> i32 {
     let Some(argv) = child_start(argv, cwd, null, out, err) else {
@@ -393,5 +392,21 @@ fn run_child(
     slean_rt::io::flush_std_streams();
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
+    if let Some(kib) = status_kib("VmHWM") {
+        let _ = write!(peak, "{kib}");
+    }
     exit
+}
+
+/// A memory field of `/proc/self/status` (`VmHWM`, `RssAnon`…), in KiB.
+fn status_kib(field: &str) -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix(field)?.strip_prefix(':'))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()
 }

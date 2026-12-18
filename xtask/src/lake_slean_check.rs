@@ -5433,6 +5433,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                             exit,
                             stdout,
                             stderr,
+                            ..
                         } => ws_wrong
                             .push(format!("{m} in the worker: exit {exit}\n{stdout}{stderr}")),
                         WorkerAnswer::Declined(why) => {
@@ -5506,11 +5507,16 @@ pub fn run(args: &Args) -> Result<(), String> {
                 }
                 for (m, a) in ["Def", "Use"].iter().zip(&answers) {
                     match a {
+                        // The answer reports the most memory the run's child held.
+                        WorkerAnswer::Ran {
+                            exit: 0, peak: 0, ..
+                        } => es_wrong.push(format!("{m}: no peak memory in the answer")),
                         WorkerAnswer::Ran { exit: 0, .. } => {}
                         WorkerAnswer::Ran {
                             exit,
                             stdout,
                             stderr,
+                            ..
                         } => es_wrong
                             .push(format!("{m} in the worker: exit {exit}\n{stdout}{stderr}")),
                         WorkerAnswer::Declined(why) => {
@@ -5541,6 +5547,8 @@ enum WorkerAnswer {
         exit: i64,
         stdout: String,
         stderr: String,
+        /// The most memory the run's child held (KiB).
+        peak: u64,
     },
     Declined(String),
 }
@@ -5608,10 +5616,15 @@ fn lake_worker_session(
                 .get("exit")
                 .and_then(serde_json::Value::as_i64)
                 .ok_or("exit")?;
+            let peak = a
+                .get("peak")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0);
             answers.push(WorkerAnswer::Ran {
                 exit,
                 stdout,
                 stderr,
+                peak,
             });
         }
         Ok(())
