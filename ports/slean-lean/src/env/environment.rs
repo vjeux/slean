@@ -6314,7 +6314,7 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
 }
 
 /// `Environment.displayStats env` (Lean/Environment.lean): the direct imports, the imported
-/// modules (memory-mapped ones and bytes), the imported constants and buckets, the trust level and
+/// modules (memory-mapped ones and bytes), the number of imported constants, the trust level and
 /// the number of extensions, then per persistent extension its name, its statistics (when not
 /// `Format.nil`, nested by 2) and its number of imported entries, each line on stdout. An
 /// extension's state is read with `async` mode as `sync`.
@@ -6322,9 +6322,6 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
 pub fn display_stats(
     env: LeanEnvironment,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    // v4.37 counts the imported constants by a traversal of their trees and drops the buckets
-    // line: there Lean's compiled function runs (held by ports-compat).
-
     use lean_types::init::data::format::basic::{Format, FormatApi as _, FormatView};
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
@@ -6383,15 +6380,12 @@ pub fn display_stats(
         .iter()
         .fold(0usize, |acc, r| r.size().wrapping_add(acc));
     println(format!("number of imported bytes:              {bytes}"))?;
-    // `env.constants.map₁`: its size and its number of buckets
+    // `env.constants.map₁.size`: `ImportedConsts.size`, a count over the merged trees (a name
+    // several modules declare counts once, at its merged node).
     let map1 = field(constants(env.clone()).as_obj(), 0);
     println(format!(
         "number of imported consts:             {}",
-        Nat::cast_ref(&field(&map1, 0))
-    ))?;
-    println(format!(
-        "number of buckets for imported consts: {}",
-        LArray::<Obj>::cast_ref(&field(&map1, 1)).len()
+        slean_rt::containers::const_trie::fold(&map1, 0usize, |n, _, _| n + 1)
     ))?;
     println(format!(
         "trust level:                           {}",
