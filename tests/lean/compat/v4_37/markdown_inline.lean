@@ -352,10 +352,9 @@ def curStr {s : String.Slice} (c : InlineCursor s) : String :=
       sub c.toSubslice, (c.parseLineEnding?.map fun (e, a) => (sub e, curStr a)))
     c := c.drop1
   return out
-#eval (List.range 26).map fun i =>
-  let c := csrc.cursor (cs.pos! ⟨i⟩) csrc.stopPos
-  if c.startPos.offset.byteIdx != i then none else
-  some (i, curStr (c.skipWhile (· != 'z')), curStr (c.skipWhile Char.isWhitespace),
+#eval (List.range 26).map fun i => (cs.pos? ⟨i⟩).map fun p =>
+  let c := csrc.cursor p csrc.stopPos
+  (i, curStr (c.skipWhile (· != 'z')), curStr (c.skipWhile Char.isWhitespace),
     curStr (c.skipWhile fun _ => true), (c.parseChar? 'a').map fun (r, a) => (sub r, curStr a))
 #eval ['a', 'b', '\n', ' '].map fun ch =>
   let (c, n) := (csrc.cursor csrc.startPos csrc.stopPos).takeSequence ch
