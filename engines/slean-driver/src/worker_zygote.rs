@@ -21,7 +21,10 @@
 //! The workers share the zygote's pages copy-on-write.
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
-use nix::sys::signal::{SigSet, Signal};
+#[cfg(target_os = "linux")]
+use nix::sys::signal::SigSet;
+use nix::sys::signal::Signal;
+#[cfg(target_os = "linux")]
 use nix::sys::signalfd::{SfdFlags, SignalFd};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
@@ -73,13 +76,24 @@ struct Zygote {
     /// The zygote's socket, where its workers send their imports (spec 042 FR2).
     socket: PathBuf,
     listener: UnixListener,
-    /// SIGCHLD, blocked and read here.
+    /// SIGCHLD, blocked and read here (Linux; elsewhere the loop wakes often while workers run,
+    /// reaping them).
+    #[cfg(target_os = "linux")]
     exits: SignalFd,
+    #[cfg(target_os = "linux")]
     sigchld: SigSet,
     workers: Vec<Worker>,
+    /// In an import parent, its pristine zygote's pid: elsewhere than Linux (no parent-death
+    /// signal) it takes no more runs once that process is gone, and ends once its runs did.
+    pristine_pid: Option<nix::unistd::Pid>,
     /// spec 042 FR4: in a fork server's pristine zygote, the import parent of each header (its
     /// imports' names) and its socket. The pristine zygote imports nothing itself.
-    parents: Option<std::collections::HashMap<Vec<String>, PathBuf>>,
+    parents: Option<std::collections::HashMap<Vec<String>, Parent>>,
+    /// In a pristine zygote, the headers asked for once: a header gets its import parent when it
+    /// is asked again.
+    seen: std::collections::HashSet<Vec<String>>,
+    /// The number the next import parent's socket is named with.
+    next_parent: usize,
     /// In an import parent, the pristine zygote's socket: where a run goes back to when the
     /// import parent can fork no more runs.
     pristine: Option<PathBuf>,
@@ -90,6 +104,18 @@ struct Zygote {
 
 /// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
 /// server (`idle`), until it served none for that long.
+/// spec 042 FR4: an import parent of a fork server's pristine zygote: its socket, and when a run
+/// was last sent to it.
+struct Parent {
+    sock: PathBuf,
+    pid: nix::unistd::Pid,
+    used: std::time::Instant,
+}
+
+/// spec 042 FR4: the most import parents a fork server keeps (each holds its header's import: a
+/// Mathlib header's 0.3 GB of its own, the rest shared with the pristine zygote).
+const MAX_PARENTS: usize = 16;
+
 fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String> {
     // The watchdog that started the zygote: the zygote ends once it is gone.
     let parent = nix::unistd::getppid();
@@ -112,20 +138,29 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
     slean_olean::prevalidate::disable();
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
-    let mut sigchld = SigSet::empty();
-    sigchld.add(Signal::SIGCHLD);
-    sigchld
-        .thread_block()
-        .map_err(|e| format!("sigprocmask: {e}"))?;
-    let exits = SignalFd::with_flags(&sigchld, SfdFlags::SFD_CLOEXEC | SfdFlags::SFD_NONBLOCK)
-        .map_err(|e| format!("signalfd: {e}"))?;
+    #[cfg(target_os = "linux")]
+    let (exits, sigchld) = {
+        let mut sigchld = SigSet::empty();
+        sigchld.add(Signal::SIGCHLD);
+        sigchld
+            .thread_block()
+            .map_err(|e| format!("sigprocmask: {e}"))?;
+        let exits = SignalFd::with_flags(&sigchld, SfdFlags::SFD_CLOEXEC | SfdFlags::SFD_NONBLOCK)
+            .map_err(|e| format!("signalfd: {e}"))?;
+        (exits, sigchld)
+    };
     let mut z = Zygote {
         socket: socket.to_path_buf(),
         listener,
+        #[cfg(target_os = "linux")]
         exits,
+        #[cfg(target_os = "linux")]
         sigchld,
         workers: Vec::new(),
+        pristine_pid: None,
         parents: idle.map(|_| std::collections::HashMap::new()),
+        seen: std::collections::HashSet::new(),
+        next_parent: 0,
         pristine: None,
         retired: false,
     };
@@ -135,31 +170,54 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         let _ = out.flush();
     }
     loop {
+        // An import parent whose pristine zygote is gone (elsewhere than Linux, whose parent-death
+        // signal ends it) takes no more runs, and ends once its runs did.
+        if !z.retired && z.pristine_pid.is_some_and(|p| nix::unistd::getppid() != p) {
+            let _ = std::fs::remove_file(&z.socket);
+            z.retired = true;
+        }
         let (accept, exited, hung_up) = {
-            let mut fds = vec![
-                PollFd::new(z.listener.as_fd(), PollFlags::POLLIN),
-                PollFd::new(z.exits.as_fd(), PollFlags::POLLIN),
-            ];
+            let mut fds = vec![PollFd::new(z.listener.as_fd(), PollFlags::POLLIN)];
+            #[cfg(target_os = "linux")]
+            fds.push(PollFd::new(z.exits.as_fd(), PollFlags::POLLIN));
+            let first_worker = fds.len();
             fds.extend(
                 z.workers
                     .iter()
                     .map(|w| PollFd::new(w.conn.as_fd(), PollFlags::POLLIN)),
             );
-            match poll(&mut fds, PollTimeout::from(1000u16)) {
+            // Elsewhere than Linux no descriptor tells that a worker exited: while workers run, the
+            // loop wakes every 5 ms to reap them (a run's exit answered within that).
+            let wait_ms: u16 = if cfg!(target_os = "linux") || z.workers.is_empty() {
+                1000
+            } else {
+                5
+            };
+            match poll(&mut fds, PollTimeout::from(wait_ms)) {
                 Ok(_) => {}
                 Err(nix::errno::Errno::EINTR) => continue,
                 Err(e) => return Err(format!("poll: {e}")),
             }
+            // A pristine zygote ends after its import parents (the parent-death signal would end
+            // their runs).
+            let parents_gone = z.parents.as_ref().is_none_or(|ps| {
+                ps.values()
+                    .all(|p| nix::sys::signal::kill(p.pid, None).is_err())
+            });
             let done = match idle {
                 None => nix::unistd::getppid() != parent,
-                Some(idle) => z.workers.is_empty() && (z.retired || active.elapsed() > idle),
+                Some(idle) => {
+                    z.workers.is_empty()
+                        && (z.retired || active.elapsed() > idle)
+                        && (parents_gone || active.elapsed() > idle)
+                }
             };
             if done {
                 // Its own socket (an import parent's is not the one it was started with), and
                 // a pristine zygote's import parents' (they end with it).
                 let _ = std::fs::remove_file(&z.socket);
-                for sock in z.parents.iter().flat_map(|p| p.values()) {
-                    let _ = std::fs::remove_file(sock);
+                for p in z.parents.iter().flat_map(|p| p.values()) {
+                    let _ = std::fs::remove_file(&p.sock);
                 }
                 return Ok(());
             }
@@ -170,19 +228,23 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
             let hung_up: Vec<nix::unistd::Pid> = z
                 .workers
                 .iter()
-                .zip(&fds[2..])
+                .zip(&fds[first_worker..])
                 .filter(|(_, f)| ready(f))
                 .map(|(w, _)| w.pid)
                 .collect();
-            (ready(&fds[0]), ready(&fds[1]), hung_up)
+            let exited = first_worker > 1 && ready(&fds[1]);
+            (ready(&fds[0]), exited, hung_up)
         };
         // A shim only reads its connection: anything readable there is its end (it died).
         for pid in hung_up {
             let _ = nix::sys::signal::kill(pid, Signal::SIGKILL);
         }
+        #[cfg(target_os = "linux")]
         if exited {
             while let Ok(Some(_)) = z.exits.read_signal() {}
         }
+        #[cfg(not(target_os = "linux"))]
+        let _ = exited;
         z.reap();
         if accept {
             active = std::time::Instant::now();
@@ -221,9 +283,26 @@ impl Zygote {
                 return None;
             }
         };
+        // spec 042 FR4: a fork server asked to end (another server's start, at the cap of
+        // `fork_server::MAX_SERVERS`, or its pristine zygote at its cap of import parents): no
+        // new run, and it ends once its runs did (a pristine zygote after its import parents).
+        if req.get("shutdown").is_some() {
+            let _ = std::fs::remove_file(&self.socket);
+            self.retired = true;
+            for p in self.parents.iter().flat_map(|ps| ps.values()) {
+                crate::fork_server::shut_down(&p.sock);
+            }
+            answer(&conn, serde_json::json!({ "ok": true }));
+            return None;
+        }
         // spec 042 FR2: a worker's import, made here too for the workers forked afterwards.
         if let Some(path) = req.get("preload").and_then(|v| v.as_str()) {
-            preload(Path::new(path));
+            // spec 042 FR4: a fork server's pristine zygote imports nothing: the run it forked for
+            // a header's first run makes its import itself, and the header's import parent, if it
+            // is asked again, makes it then.
+            if self.parents.is_none() {
+                preload(Path::new(path));
+            }
             return None;
         }
         let args: Option<Vec<String>> = req.get("args").and_then(|a| {
@@ -277,7 +356,19 @@ impl Zygote {
                 .find_map(|u| file_of_arg(u, Path::new(cwd)))
                 .and_then(|f| slean_lean::env::pack_read::header_key(&f));
             match key {
-                Some(key) => return self.to_import_parent(conn, key),
+                // A header asked for the first time gets no import parent: its run is forked from
+                // here and makes its import itself (on the parts built ahead above), which ends
+                // with it. A cold `lake build`'s modules each have a header of their own, and an
+                // import parent kept for one run held its import for nothing (perf-jit's batteries
+                // build at -j 12 kept 21 of them, 4.2 GB of its 6.3 GB peak); a header asked again
+                // (an edited file's, a server's next run) gets one, which its later runs share.
+                Some(key)
+                    if self.parents.as_ref().is_some_and(|p| p.contains_key(&key))
+                        || !self.seen.insert(key.clone()) =>
+                {
+                    return self.to_import_parent(conn, key);
+                }
+                Some(_) => {}
                 None => {
                     answer(
                         &conn,
@@ -309,13 +400,17 @@ impl Zygote {
                 // The worker: none of the zygote's descriptors, and SIGCHLD as a fresh process has
                 // it. It never returns to the loop, so closing them by number is final.
                 let _ = nix::unistd::close(self.listener.as_raw_fd());
+                #[cfg(target_os = "linux")]
                 let _ = nix::unistd::close(self.exits.as_raw_fd());
                 for w in &self.workers {
                     let _ = nix::unistd::close(w.conn.as_raw_fd());
                 }
                 let _ = nix::unistd::close(conn.as_raw_fd());
-                let _ = self.sigchld.thread_unblock();
-                let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = self.sigchld.thread_unblock();
+                    let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                }
                 std::process::exit(run_worker(
                     &args,
                     Path::new(cwd),
@@ -337,17 +432,31 @@ impl Zygote {
     /// forked from this pristine zygote first if none serves it: `{"redirect": SOCKET}`.
     fn to_import_parent(&mut self, conn: UnixStream, key: Vec<String>) -> Option<Worker> {
         let parents = self.parents.as_mut()?;
-        if let Some(sock) = parents.get(&key)
-            && UnixStream::connect(sock).is_ok()
+        if let Some(p) = parents.get_mut(&key)
+            && UnixStream::connect(&p.sock).is_ok()
         {
+            p.used = std::time::Instant::now();
             answer(
                 &conn,
-                serde_json::json!({ "redirect": sock.to_string_lossy() }),
+                serde_json::json!({ "redirect": p.sock.to_string_lossy() }),
             );
             return None;
         }
+        // At most `MAX_PARENTS` import parents: the one sent a run longest ago takes no more
+        // and ends once its runs did.
+        parents.retain(|_, p| UnixStream::connect(&p.sock).is_ok());
+        if parents.len() >= MAX_PARENTS
+            && let Some(k) = parents
+                .iter()
+                .min_by_key(|(_, p)| p.used)
+                .map(|(k, _)| k.clone())
+            && let Some(p) = parents.remove(&k)
+        {
+            crate::fork_server::shut_down(&p.sock);
+        }
         let stem = self.socket.with_extension("");
-        let sock = PathBuf::from(format!("{}-{}.sock", stem.display(), parents.len()));
+        let sock = PathBuf::from(format!("{}-{}.sock", stem.display(), self.next_parent));
+        self.next_parent += 1;
         let _ = std::fs::remove_file(&sock);
         let listener = match UnixListener::bind(&sock) {
             Ok(l) => l,
@@ -375,16 +484,28 @@ impl Zygote {
                 std::mem::forget(old);
                 self.pristine = Some(std::mem::replace(&mut self.socket, sock));
                 self.parents = None;
+                #[cfg(target_os = "linux")]
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                #[cfg(not(target_os = "linux"))]
+                {
+                    self.pristine_pid = Some(nix::unistd::getppid());
+                }
                 None
             }
-            Ok(_) => {
+            Ok(pid) => {
                 drop(listener);
                 answer(
                     &conn,
                     serde_json::json!({ "redirect": sock.to_string_lossy() }),
                 );
-                parents.insert(key, sock);
+                parents.insert(
+                    key,
+                    Parent {
+                        sock,
+                        pid: nix::unistd::Pid::from_raw(pid),
+                        used: std::time::Instant::now(),
+                    },
+                );
                 None
             }
         }
@@ -411,7 +532,8 @@ impl Zygote {
                 }
             };
             if let (Some(b), Ok(a)) = (before, getrusage(UsageWho::RUSAGE_CHILDREN)) {
-                let us = |t: nix::sys::time::TimeVal| t.tv_sec() * 1_000_000 + t.tv_usec();
+                let us =
+                    |t: nix::sys::time::TimeVal| t.tv_sec() * 1_000_000 + i64::from(t.tv_usec());
                 v["user_us"] = (us(a.user_time()) - us(b.user_time())).into();
                 v["sys_us"] = (us(a.system_time()) - us(b.system_time())).into();
                 v["maxrss_kb"] = a.max_rss().into();
@@ -541,13 +663,7 @@ fn run_fresh(args: &[String], input: &[u8]) -> i32 {
     let mut cmd = Command::new(exe);
     cmd.args(args).env_remove(ENV).stdin(Stdio::piped());
     // spec 042 FR4: a fork server's run that runs fresh runs without the server.
-    if let Ok(tune) = std::env::var("SLEAN_TUNE") {
-        let kept: Vec<&str> = tune
-            .split(',')
-            .filter(|kv| !kv.starts_with("fork-server="))
-            .collect();
-        cmd.env("SLEAN_TUNE", kept.join(","));
-    }
+    cmd.env(crate::fork_server::OFF, "1");
     let Ok(mut child) = cmd.spawn() else {
         return 1;
     };

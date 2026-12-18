@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use slean_kernel::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
-use slean_kernel::tc::LocalDecl;
+use slean_kernel::error::LocalDecl;
 use slean_kernel::{Checker, Failure};
 use slean_term::decl::ConstantInfo;
 use slean_term::{

@@ -1,6 +1,6 @@
 //! Inductive blocks and the quotient package on the evaluation-based kernel (spec 014 FR9, FR15):
-//! the type checker Lean's `add_inductive_fn` and `quot.cpp` take ([`crate::inductive::IndTc`]),
-//! over a worker's overlay.
+//! the type checker Lean's `add_inductive_fn` and `quot.cpp` take ([`super::inductive`],
+//! [`super::quot`]), over a worker's overlay.
 //!
 //! The block's free variables are Lean's: terms `FVarId(i)` of a local context of the block's own.
 //! A term the checker is asked about is evaluated with them as locals of the evaluation-based
@@ -12,13 +12,14 @@
 use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
-use slean_term::decl::{ConstantInfo, DefinitionSafety};
+use slean_term::decl::{ConstantInfo, DefinitionSafety, ExportDecl};
 use slean_term::*;
 
 use super::terms::ReadBack;
 use super::value::{EnvId, Sub, V};
 use super::{R, Vk};
-use crate::tc::{Detail, Failure, KernelError, LocalDecl, Rejection};
+use crate::error::{Detail, Failure, KernelError, LocalDecl, Rejection, reject};
+use crate::expr::abstract_fvars;
 
 /// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
 /// the block's terms; the constants it declares are held by `loading` (spec 014 FR9).
@@ -208,22 +209,23 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
     }
 }
 
-impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<'a>
-    for BlockTc<'_, 'a, FLAT, L>
-{
-    fn st(&mut self) -> &mut Local<'a> {
+/// The type checker Lean's `add_inductive_fn`, `elim_nested_inductive_fn` and `quot.cpp` take (spec
+/// 014 FR9): over the terms of the block checker's overlay, with a local context of its own and the
+/// block's constants visible as they are declared.
+impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L> {
+    pub(crate) fn st(&mut self) -> &mut Local<'a> {
         &mut self.vk.st
     }
 
-    fn st_names(&mut self) -> (&mut Local<'a>, &crate::names::Names) {
+    pub(crate) fn st_names(&mut self) -> (&mut Local<'a>, &crate::names::Names) {
         (&mut self.vk.st, &self.vk.names)
     }
 
-    fn names(&self) -> &crate::names::Names {
+    pub(crate) fn names(&self) -> &crate::names::Names {
         &self.vk.names
     }
 
-    fn whnf(&mut self, e: ExprId) -> R<ExprId> {
+    pub(crate) fn whnf(&mut self, e: ExprId) -> R<ExprId> {
         match self.vk.st.expr_view(e) {
             ExprView::Pi(..) | ExprView::Lam(..) | ExprView::Sort(_) => return Ok(e),
             ExprView::FVar(_) if self.fvar_index(e).is_some() => return Ok(e),
@@ -236,7 +238,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         })
     }
 
-    fn infer(&mut self, e: ExprId) -> R<ExprId> {
+    pub(crate) fn infer(&mut self, e: ExprId) -> R<ExprId> {
         if let Some(i) = self.fvar_index(e) {
             return Ok(self.lctx[i].ty);
         }
@@ -248,7 +250,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         })
     }
 
-    fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
+    pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
         self.run(|s| {
             let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
             s.begin(lparams);
@@ -257,7 +259,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         })
     }
 
-    fn is_def_eq(&mut self, a: ExprId, b: ExprId) -> R<bool> {
+    pub(crate) fn is_def_eq(&mut self, a: ExprId, b: ExprId) -> R<bool> {
         if a == b {
             return Ok(true);
         }
@@ -268,7 +270,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         })
     }
 
-    fn ensure_sort_for(&mut self, e: ExprId, s: ExprId) -> R<ExprId> {
+    pub(crate) fn ensure_sort_for(&mut self, e: ExprId, s: ExprId) -> R<ExprId> {
         if matches!(self.vk.st.expr_view(e), ExprView::Sort(_)) {
             return Ok(e);
         }
@@ -279,7 +281,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         Err(self.rejection("type expected".into(), Detail::TypeExpected(s)))
     }
 
-    fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
+    pub(crate) fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
         let i = self.lctx.len() as u32;
         self.lctx.push(LocalDecl {
             name,
@@ -292,24 +294,24 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         fv
     }
 
-    fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
+    pub(crate) fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
         self.fvar_index(fvar).map(|i| self.lctx[i])
     }
 
-    fn set_ambient(&mut self, fvars: &[ExprId]) {
+    pub(crate) fn set_ambient(&mut self, fvars: &[ExprId]) {
         self.ambient = fvars
             .iter()
             .filter_map(|&f| self.fvar_index(f).map(|i| i as u32))
             .collect();
     }
 
-    fn push_ambient(&mut self, fvar: ExprId) {
+    pub(crate) fn push_ambient(&mut self, fvar: ExprId) {
         if let Some(i) = self.fvar_index(fvar) {
             self.ambient.push(i as u32);
         }
     }
 
-    fn find_const(&mut self, n: NameId) -> R<Option<Rc<ConstantInfo>>> {
+    pub(crate) fn find_const(&mut self, n: NameId) -> R<Option<Rc<ConstantInfo>>> {
         if let Some(c) = self.declared.iter().find(|c| c.name() == n) {
             return Ok(Some(c.clone()));
         }
@@ -317,11 +319,11 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         Ok(self.vk.decl(n).map(|c| Rc::new(c.clone())))
     }
 
-    fn declared_anywhere(&mut self, n: NameId) -> R<bool> {
+    pub(crate) fn declared_anywhere(&mut self, n: NameId) -> R<bool> {
         Ok(self.find_const(n)?.is_some())
     }
 
-    fn declare(&mut self, info: ConstantInfo) {
+    pub(crate) fn declare(&mut self, info: ConstantInfo) {
         let n = info.name();
         let held = self.loading.hold(info.clone());
         let old = self.vk.own_consts.insert(n, (held, 0));
@@ -330,7 +332,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         self.declared.push(Rc::new(info));
     }
 
-    fn take_declared(&mut self) -> FxHashMap<NameId, Rc<ConstantInfo>> {
+    pub(crate) fn take_declared(&mut self) -> FxHashMap<NameId, Rc<ConstantInfo>> {
         let mut out = FxHashMap::default();
         for c in std::mem::take(&mut self.declared) {
             out.insert(c.name(), c);
@@ -340,17 +342,17 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
         out
     }
 
-    fn set_safety(&mut self, s: DefinitionSafety) -> DefinitionSafety {
+    pub(crate) fn set_safety(&mut self, s: DefinitionSafety) -> DefinitionSafety {
         std::mem::replace(&mut self.safety, s)
     }
 
-    fn forget(&mut self) {
+    pub(crate) fn forget(&mut self) {
         self.close_locals();
         self.vk.forget_values();
         self.opened_in = self.vk.epoch;
     }
 
-    fn rejection(&self, msg: String, detail: Detail) -> Box<KernelError> {
+    pub(crate) fn rejection(&self, msg: String, detail: Detail) -> Box<KernelError> {
         Box::new(KernelError {
             failure: Failure::Reject,
             msg,
@@ -361,5 +363,68 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<
                 declared: self.declared_infos(),
             })),
         })
+    }
+    /// `ensure_type`: the sort of the type of `e`.
+    pub(crate) fn ensure_type(&mut self, e: ExprId) -> R<ExprId> {
+        let t = self.infer(e)?;
+        self.ensure_sort_for(t, e)
+    }
+
+    /// The constant named `n`, or Lean's `unknownConstant`.
+    pub(crate) fn get_const(&mut self, n: NameId) -> R<Rc<ConstantInfo>> {
+        match self.find_const(n)? {
+            Some(c) => Ok(c),
+            None => {
+                let msg = format!("unknown constant '{}'", self.st().name_to_string(n));
+                Err(self.rejection(msg, crate::error::Detail::UnknownConstant(n)))
+            }
+        }
+    }
+
+    /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and `let`s
+    /// for `let` variables.
+    pub(crate) fn mk_binding(&mut self, fvars: &[ExprId], b: ExprId, lambda: bool) -> ExprId {
+        let mut r = abstract_fvars(self.st(), b, fvars);
+        let mut i = fvars.len();
+        while i > 0 {
+            i -= 1;
+            let decl = self
+                .local_decl(fvars[i])
+                .expect("a free variable of this checker");
+            let ty = abstract_fvars(self.st(), decl.ty, &fvars[..i]);
+            r = match decl.value {
+                Some(v) => {
+                    let v = abstract_fvars(self.st(), v, &fvars[..i]);
+                    self.st().mk_let(decl.name, ty, v, r, false)
+                }
+                None if lambda => self.st().mk_lam(decl.name, ty, r, decl.bi),
+                None => self.st().mk_pi(decl.name, ty, r, decl.bi),
+            };
+        }
+        r
+    }
+
+    /// `mk_pi` over the free variables `fvars`.
+    pub(crate) fn mk_pi(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
+        self.mk_binding(fvars, e, false)
+    }
+
+    /// `mk_lambda` over the free variables `fvars`.
+    pub(crate) fn mk_lambda(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
+        self.mk_binding(fvars, e, true)
+    }
+
+    /// Checks the declaration `d` whose constants Lean's kernel generates: an inductive block, or a
+    /// constant of the quotient package.
+    pub(crate) fn check_generated(&mut self, d: &ExportDecl) -> R<()> {
+        match d {
+            ExportDecl::Inductive { types, ctors, recs } => {
+                super::inductive::check_inductive_block(self, types, ctors, recs)
+            }
+            ExportDecl::Constant(ConstantInfo::Quot(q)) => super::quot::check_quot(self, q),
+            ExportDecl::Constant(_) => {
+                reject("a constant whose kernel check generates no constants")
+            }
+        }
     }
 }

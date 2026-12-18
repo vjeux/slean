@@ -171,6 +171,60 @@ impl Table {
                 entry_points [#(#idents),*];
             }
         });
+        // spec 011 FR32: canonical post-order DFS rank of every module reachable from `"Lean"` in
+        // `initialize_Lean` order, so `computeExtEntries` orders builtin extensions identically to
+        // a full `lean_initialize()` even when a driver defers modules (`begin_deferral`, FR85).
+        let mut by_name: std::collections::HashMap<String, usize> =
+            std::collections::HashMap::with_capacity(self.entries.len());
+        for (i, e) in self.entries.iter().enumerate() {
+            by_name.insert(e.module.value(), i);
+        }
+        let mut visited = vec![false; self.entries.len()];
+        let mut order: Vec<String> = Vec::new();
+        fn dfs(
+            idx: usize,
+            entries: &[Entry],
+            by_name: &std::collections::HashMap<String, usize>,
+            visited: &mut [bool],
+            order: &mut Vec<String>,
+        ) {
+            if visited[idx] {
+                return;
+            }
+            visited[idx] = true;
+            let e = &entries[idx];
+            for imp in &e.imports {
+                if let Some(&j) = by_name.get(&imp.value()) {
+                    dfs(j, entries, by_name, visited, order);
+                }
+            }
+            if let Some(rt) = &e.runtime {
+                for imp in rt {
+                    if let Some(&j) = by_name.get(&imp.value()) {
+                        dfs(j, entries, by_name, visited, order);
+                    }
+                }
+            }
+            order.push(e.module.value());
+        }
+        if let Some(&root) = by_name.get("Lean") {
+            dfs(root, &self.entries, &by_name, &mut visited, &mut order);
+        }
+        let arms: Vec<Tokens> = order
+            .iter()
+            .enumerate()
+            .map(|(rank, name)| quote!(#name => Some(#rank),))
+            .collect();
+        out.extend(quote! {
+            /// spec 011 FR32: a builtin module's position in `initialize_Lean`'s DFS init order.
+            #[allow(dead_code)]
+            pub fn builtin_init_rank(module: &str) -> Option<usize> {
+                match module {
+                    #(#arms)*
+                    _ => None,
+                }
+            }
+        });
         Ok(out)
     }
 }

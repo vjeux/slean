@@ -131,7 +131,7 @@ macro_rules! module_init {
                     $crate::port::note_deferred();
                     return lean_io_result_mk_ok(lean_box(0));
                 }
-                if let Some(err) = body(builtin) {
+                if let Some(err) = $crate::port::with_init_module($module, || body(builtin)) {
                     return err;
                 }
                 // spec 035 FR10: the constants of this module an executable's shim defines.
@@ -158,7 +158,7 @@ macro_rules! module_init {
                     }
                     lean_dec_ref(res);
                 )*
-                if let Some(err) = body(builtin) {
+                if let Some(err) = $crate::port::with_init_module($module, || body(builtin)) {
                     return err;
                 }
                 // spec 035 FR10: this module's `meta` constants an executable's shim defines.
@@ -408,4 +408,25 @@ pub fn frontend_needed() {
     if let Some(hook) = FRONTEND_HOOK.get() {
         hook();
     }
+}
+
+thread_local! {
+    /// spec 011 FR32: the builtin module whose compiled initializer body is running on this thread
+    /// (set by `lean_module_init!` via [`with_init_module`]), so registrations such as
+    /// `registerPersistentEnvExtensionUnsafe` record their defining builtin module even when
+    /// deferred initialization (`begin_deferral`) runs initializers out of `lean_initialize()` order.
+    static CURRENT_INIT_MODULE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+/// The builtin module whose initializer body is currently running on this thread, if any.
+pub fn current_init_module() -> Option<&'static str> {
+    CURRENT_INIT_MODULE.with(std::cell::Cell::get)
+}
+
+#[doc(hidden)]
+pub fn with_init_module<R>(module: &'static str, f: impl FnOnce() -> R) -> R {
+    let prev = CURRENT_INIT_MODULE.with(|c| c.replace(Some(module)));
+    let r = f();
+    CURRENT_INIT_MODULE.with(|c| c.set(prev));
+    r
 }

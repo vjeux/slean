@@ -8,13 +8,17 @@
 //! spawned as before. Lake's output is the same either way. A worker's answers tell the modules
 //! whose initializers ran in it (spec 011 FR32), and a module goes to an idle worker whose modules
 //! its imports cover (the one holding the most), else a new one, before an idle one that must
-//! restart for it (its imports lacking one of them). Std only.
+//! restart for it (its imports lacking one of them). A module's `lean` also runs in a lane of the
+//! machine's, which the builds running on it share (spec 031 FR104, [`machine_lanes`]).
 
 #![forbid(unsafe_code)]
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Condvar, Mutex};
+
+#[path = "machine_lanes.rs"]
+mod machine_lanes;
 
 /// What a module's `lean` did: as `IO.Process.output` reports it.
 #[derive(Debug, PartialEq, Eq)]
@@ -160,8 +164,38 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
             }
         }
         let _freed = Freed(slots, freed);
+        // spec 031 FR104: a module's `lean` runs in a lane of the machine's, which the builds
+        // running on it share.
+        let _lane = match kind {
+            Kind::Lean => machine().map(|m| m.acquire()),
+            Kind::Other => None,
+        };
         f()
     })
+}
+
+/// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
+/// beside it ([`machine_lanes`]): [`machine_count`] of them, the builds registered under
+/// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
+/// directory of their own, with the memory unknown (admitting every lane).
+fn machine() -> Option<&'static machine_lanes::MachineLanes> {
+    static MACHINE: std::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
+        std::sync::OnceLock::new();
+    MACHINE
+        .get_or_init(|| {
+            #[cfg(not(test))]
+            let (dir, available): (_, fn() -> Option<u64>) = (
+                slean_base::cache_dir("lake-lanes")?,
+                slean_base::mem::available,
+            );
+            #[cfg(test)]
+            let (dir, available): (_, fn() -> Option<u64>) = (
+                std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id())),
+                || None,
+            );
+            machine_lanes::MachineLanes::open(&dir, machine_count(), available)
+        })
+        .as_ref()
 }
 
 /// How many slots of `kind` were asked for so far (granted or waiting).
@@ -183,10 +217,22 @@ pub fn threads() -> usize {
 }
 
 /// How many workers a build keeps: [`threads`], and at most one per 4 GiB of the machine's memory
-/// (each keeps its imports).
+/// (each keeps its imports; [`by_memory`]).
 pub fn count() -> usize {
-    let by_memory = mem_total_mib().map_or(usize::MAX, |m| (m / 4096).max(1) as usize);
-    threads().min(by_memory).max(1)
+    threads().min(by_memory()).max(1)
+}
+
+/// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
+/// most one per 4 GiB of memory ([`by_memory`]); as many as [`count`] when `LEAN_NUM_THREADS` is
+/// unset.
+pub fn machine_count() -> usize {
+    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+    cpus.min(by_memory()).max(1)
+}
+
+/// One worker per 4 GiB of the machine's memory (the cgroup's limit when less), at least one.
+fn by_memory() -> usize {
+    mem_total_mib().map_or(usize::MAX, |m| (m / 4096).max(1) as usize)
 }
 
 /// The anonymous memory (MiB) past which a worker retires after an answer: 1 GiB, or half the
@@ -201,18 +247,9 @@ pub fn rss_budget_mib(workers: usize) -> u64 {
     })
 }
 
-/// The machine's memory in MiB (`MemTotal` of /proc/meminfo).
+/// The machine's memory in MiB (`MemTotal`, or the process's cgroup limit when less).
 fn mem_total_mib() -> Option<u64> {
-    let info = std::fs::read_to_string("/proc/meminfo").ok()?;
-    let kib: u64 = info
-        .lines()
-        .find_map(|l| l.strip_prefix("MemTotal:"))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()?;
-    Some(kib / 1024)
+    slean_base::mem::total().map(|b| b >> 20)
 }
 
 /// `lean args` (the module's command line) with the variables `env` set, run by a worker; `None`

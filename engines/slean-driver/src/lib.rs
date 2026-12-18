@@ -28,15 +28,15 @@ mod build_cli;
 mod cadical_search;
 mod export;
 /// spec 042 FR4: the per-user fork server of `lean FILE.lean` runs.
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(all(unix, feature = "slean-runtime"))]
 mod fork_server;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
 mod repl;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(all(unix, feature = "slean-runtime"))]
 mod worker_decline;
-#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+#[cfg(all(unix, feature = "slean-runtime"))]
 mod worker_zygote;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
@@ -323,7 +323,7 @@ pub fn main() {
     }
     // spec 042 FR1: the language server's worker zygote, and a worker the watchdog started with
     // its socket, which asks it for a forked worker (slean's runtime on Unix only).
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(all(unix, feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == worker_zygote::FLAG) {
         let rest: Vec<String> = args[2..]
             .iter()
@@ -336,7 +336,7 @@ pub fn main() {
     if args.get(1).is_some_and(|a| a == lake_worker::FLAG) {
         std::process::exit(lake_worker::main());
     }
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(all(unix, feature = "slean-runtime"))]
     if args.get(1).is_some_and(|a| a == "--worker") {
         let rest: Vec<String> = args[1..]
             .iter()
@@ -347,7 +347,7 @@ pub fn main() {
         }
     }
     // spec 042 FR4: a run of a file, forked from the fork server of its environment.
-    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    #[cfg(all(unix, feature = "slean-runtime"))]
     {
         let rest: Vec<String> = args[1..]
             .iter()
