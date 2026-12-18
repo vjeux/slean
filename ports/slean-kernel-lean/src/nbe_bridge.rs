@@ -1897,9 +1897,12 @@ fn own_names(d: &LDecl) -> Vec<Name> {
 fn decode_own<B: TermsMut>(
     d: &LDecl,
     dec: &mut Dec<'_, B>,
-) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
+) -> (
+    Vec<ExportDecl>,
+    Option<slean_kernel::nbe::inductive::IndDecl>,
+) {
     let mut own: Vec<ExportDecl> = Vec::new();
-    let mut ind: Option<slean_kernel::inductive::IndDecl> = None;
+    let mut ind: Option<slean_kernel::nbe::inductive::IndDecl> = None;
     match d.view() {
         LDeclView::AxiomDecl { val } => {
             own.push(ExportDecl::Constant(ConstantInfo::Axiom(td::AxiomVal {
@@ -1950,19 +1953,19 @@ fn decode_own<B: TermsMut>(
             for t in types.iter() {
                 let mut ctors = Vec::new();
                 for c in t.ctors().iter() {
-                    ctors.push(slean_kernel::inductive::IndCtor {
+                    ctors.push(slean_kernel::nbe::inductive::IndCtor {
                         name: dec.const_name(c.name()),
                         ty: dec.expr(c.r#type()),
                     });
                 }
-                tys.push(slean_kernel::inductive::IndType {
+                tys.push(slean_kernel::nbe::inductive::IndType {
                     name: dec.const_name(t.name()),
                     ty: dec.expr(t.r#type()),
                     ctors,
                     // Lean v4.36's declarations have no flags (spec 014 FR27).
                 });
             }
-            ind = Some(slean_kernel::inductive::IndDecl {
+            ind = Some(slean_kernel::nbe::inductive::IndDecl {
                 lparams,
                 nparams,
                 types: tys,
@@ -1981,7 +1984,10 @@ fn decode_own_into(
     theorems: bool,
     local: &mut slean_term::Local<'_>,
     depth: &std::cell::Cell<usize>,
-) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
+) -> (
+    Vec<ExportDecl>,
+    Option<slean_kernel::nbe::inductive::IndDecl>,
+) {
     let mut dec = Dec::new(local, Memo::default(), theorems);
     dec.scratch = true;
     let r = decode_own(d, &mut dec);

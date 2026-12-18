@@ -437,7 +437,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let loading = self.vk.loading.expect("a worker's loading");
         let b = self.blk();
         let mut tc = super::block::BlockTc::new(b, loading, k as u32);
-        let r = crate::decl::check_generated(&mut tc, &decls[k]);
+        let r = tc.check_generated(&decls[k]);
         let r = tc.finish(r);
         if matches!(&r, Err(e) if e.failure == Failure::Decline) {
             self.blk().reset_session();
@@ -650,7 +650,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// ([`Worker::with_loader`]).
     pub fn add_inductive_decoded(
         &mut self,
-        decode: impl FnOnce(&mut slean_term::Local<'a>) -> crate::inductive::IndDecl,
+        decode: impl FnOnce(&mut slean_term::Local<'a>) -> super::inductive::IndDecl,
     ) -> R<Vec<ConstantInfo>> {
         let loading = self
             .vk
@@ -661,7 +661,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let d = decode(&mut b.st);
         // The block is the check's only own declaration, after every constant of the environment.
         let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
-        let r = crate::inductive::add_inductive(&mut tc, &d);
+        let r = super::inductive::add_inductive(&mut tc, &d);
         let r = tc.finish(r);
         self.blk_settle(r)
     }
@@ -676,7 +676,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let b = self.blk_with_room();
         b.clear_own();
         let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
-        let r = crate::decl::add_quot(&mut tc);
+        let r = super::quot::add_quot(&mut tc);
         let r = tc.finish(r);
         self.blk_settle(r)
     }
@@ -1489,7 +1489,7 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inductive::{IndDecl, IndType};
+    use crate::nbe::inductive::{IndDecl, IndType};
 
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
     /// the evaluation-based kernel: a mutual block whose second type's parameter has the first's

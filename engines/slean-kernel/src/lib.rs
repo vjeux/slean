@@ -22,11 +22,9 @@
 pub mod alloc;
 pub mod builtins;
 pub mod ctx;
-mod decl;
 pub mod env;
 pub mod error;
 mod expr;
-pub mod inductive;
 pub mod kcheck;
 mod level;
 pub mod limits;
