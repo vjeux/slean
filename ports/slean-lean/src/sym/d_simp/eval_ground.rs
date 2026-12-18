@@ -1289,19 +1289,25 @@ pub fn eval_bne(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 
 /// `isSafeBitVecWidth w` (Lean/Util/SafeExponentiation.lean, v4.37): `w < UInt32.size`. v4.36 has no
 /// such guard (spec 036 FR4).
-fn safe_width(w: &Nat) -> bool {
+pub(crate) fn safe_width(w: &Nat) -> bool {
     w < &Nat::small(1usize << 32)
 }
 
 /// `isSafeShiftLeft a n maxShift` (v4.37): `a == 0 || (n ≤ maxShift && n < UInt32.size)`; v4.36 has
 /// no such guard (spec 036 FR4).
-fn safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
+pub(crate) fn safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
     a.is_zero() || (n <= max_shift && n < &Nat::small(1usize << 32))
 }
 
 /// `isSafeShiftLeftLits maxShiftLeft α β a b` (v4.37): `false` when `a <<< b` on literals is not safe
 /// to evaluate; only shift amounts not bounded by a machine word are checked.
-fn safe_shift_left_lits(max_shift: &Nat, alpha: &Expr, beta: &Expr, a: &Expr, b: &Expr) -> bool {
+pub(crate) fn safe_shift_left_lits(
+    max_shift: &Nat,
+    alpha: &Expr,
+    beta: &Expr,
+    a: &Expr,
+    b: &Expr,
+) -> bool {
     let amount: Option<Nat> = match ty_of(beta) {
         Some(Nat) => get_nat_value(b),
         Some(Fin) => get_fin_value(b).map(|v| v.val().val().clone()),

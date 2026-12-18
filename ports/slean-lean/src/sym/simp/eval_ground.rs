@@ -381,6 +381,18 @@ fn eval_shift(
     a: &Expr,
     b: &Expr,
 ) -> Res<SResult> {
+    // v4.37: a left shift of literals that is not safe to evaluate is left as written.
+    if left
+        && !crate::sym::d_simp::eval_ground::safe_shift_left_lits(
+            cfg.max_shift_left(),
+            alpha,
+            beta,
+            a,
+            b,
+        )
+    {
+        return Ok(rfl());
+    }
     let op = if left {
         BinOp::ShiftLeft
     } else {
@@ -872,6 +884,9 @@ fn bv_extend(
     let Some(v) = eval_nat(d, v)? else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&v) {
+        return Ok(rfl());
+    }
     let r = bvn(op(&n, &v, &x));
     step_bv(d, cfg, &v, &r)
 }
@@ -1072,6 +1087,9 @@ fn eval_bit_vec_cast(d: &mut SimpM<'_>, cfg: &Cfg, m: &Expr, a: &Expr) -> Res<SR
     let Some(m) = eval_nat(d, m)? else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&m) {
+        return Ok(rfl());
+    }
     let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
         &m,
         a.to_fin().val(),
@@ -1092,6 +1110,11 @@ fn eval_bit_vec_shift_left_zero_extend(
     let Some(m) = eval_nat(d, m)? else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_shift_left(a.to_fin().val(), &m, cfg.max_shift_left())
+        || !crate::sym::d_simp::eval_ground::safe_width(&n.add(&m))
+    {
+        return Ok(rfl());
+    }
     let v = bvn(bv::shift_left_zero_extend(&n, &a, &m));
     step_bv(d, cfg, &n.add(&m), &v)
 }
@@ -1113,6 +1136,9 @@ fn eval_bit_vec_extract_lsb_prime(
     let Some(len) = eval_nat(d, len)? else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&len) {
+        return Ok(rfl());
+    }
     let v = bvn(bv::extract_lsb_prime(&n, &start, &len, &a));
     step_bv(d, cfg, &len, &v)
 }
@@ -1125,6 +1151,9 @@ fn eval_bit_vec_replicate(d: &mut SimpM<'_>, cfg: &Cfg, i: &Expr, a: &Expr) -> R
     let Some(i) = eval_nat(d, i)? else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&n.mul(&i)) {
+        return Ok(rfl());
+    }
     let v = bvn(bv::replicate(&n, &i, &a));
     step_bv(d, cfg, &n.mul(&i), &v)
 }
@@ -1134,6 +1163,9 @@ fn eval_bit_vec_all_ones(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr) -> Res<SResult>
     let Some(n) = eval_nat(d, n)? else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&n) {
+        return Ok(rfl());
+    }
     let v = bvn(bv::all_ones(&n));
     step_bv(d, cfg, &n, &v)
 }
@@ -1151,6 +1183,9 @@ fn eval_bit_vec_of_nat_clamp(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -
     let (Some(n), Some(a)) = (get_nat_value(n), get_nat_value(a)) else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&n) {
+        return Ok(rfl());
+    }
     let v = bvn(slean_init::arith::init::data::bit_vec::basic_aux::of_nat_clamp(&n, &a));
     step_bv(d, cfg, &n, &v)
 }
@@ -1172,6 +1207,9 @@ fn eval_bit_vec_of_int(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, i: &Expr) -> Res<
     let Some(i) = get_int_value(i) else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&n) {
+        return Ok(rfl());
+    }
     let v = bvn(bv::of_int(&n, &i));
     step_bv(d, cfg, &n, &v)
 }
@@ -1193,6 +1231,9 @@ fn eval_bit_vec_of_fin(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<
     let Some(a) = get_fin_value(a) else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&n) {
+        return Ok(rfl());
+    }
     let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
         &n,
         a.val().val(),
@@ -1458,7 +1499,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             r!(Ok(rfl()))
         }
         ("BitVec.append", 4) => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
-        ("BitVec.shiftLeft", 3) => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
+        ("BitVec.shiftLeft", 3) => r!(eval_bv_shift_left(d, cfg, &bvt(&x[0]), &x[1], &x[2])),
         ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(
             d,
             cfg,
@@ -1631,6 +1672,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Nat(v)))
         }
+        ("USize.toNat", 1) => r!(eval_usize_to_nat(d, &x[0])),
         ("UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat", 1) => {
             let ty = match head.as_str() {
                 "UInt8.toNat" => U8,
@@ -1656,11 +1698,80 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
     Ok(rfl())
 }
 
+/// `evalBitVecShiftLeft αExpr a i` (v4.37): the shift evaluated only when `isSafeShiftLeft`.
+fn eval_bv_shift_left(
+    d: &mut SimpM<'_>,
+    cfg: &Cfg,
+    alpha: &Expr,
+    a: &Expr,
+    i: &Expr,
+) -> Res<SResult> {
+    let Some((n, x)) = bvlit(a) else {
+        return Ok(rfl());
+    };
+    let Some(i) = get_nat_value(i) else {
+        return Ok(rfl());
+    };
+    if !crate::sym::d_simp::eval_ground::safe_shift_left(x.to_fin().val(), &i, cfg.max_shift_left())
+    {
+        return Ok(rfl());
+    }
+    let r = bvn(bv::shift_left(&n, &x, &i));
+    step_bv_alpha(d, cfg, alpha, &n, &r)
+}
+
+/// `evalUSizeToNat a` (new in v4.37): `USize.toNat n` for a numeral `n < 2^32`, justified by
+/// `USize.toNat_ofNat_of_lt_32` (the kernel cannot evaluate `USize` operations).
+fn eval_usize_to_nat(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
+    let Some(n) = get_nat_value(a) else {
+        return Ok(rfl());
+    };
+    let size = Nat::from_u64(1u64 << 32);
+    if n >= size {
+        return Ok(rfl());
+    }
+    let e = share(sym(d), crate::data::vocab::expr::mk_nat_lit(n))?;
+    let bound = crate::data::vocab::expr::mk_nat_lit(size);
+    let nm = |s: &str| crate::sym::names::make(s);
+    let nat = Expr::r#const(nm("Nat"), lvls(&[]));
+    let lt = crate::data::vocab::expr::mk_app4(
+        Expr::r#const(nm("LT.lt"), lvls(&[Level::zero()])),
+        nat.clone(),
+        Expr::r#const(nm("instLTNat"), lvls(&[])),
+        e.clone(),
+        bound.clone(),
+    );
+    let refl_true = crate::data::vocab::expr::mk_app2(
+        Expr::r#const(nm("Eq.refl"), lvls(&[Level::succ(Level::zero())])),
+        Expr::r#const(nm("Bool"), lvls(&[])),
+        Expr::r#const(nm("Bool.true"), lvls(&[])),
+    );
+    let h = crate::data::vocab::expr::mk_app3(
+        Expr::r#const(nm("of_decide_eq_true"), lvls(&[])),
+        lt,
+        crate::data::vocab::expr::mk_app2(
+            Expr::r#const(nm("Nat.decLt"), lvls(&[])),
+            e.clone(),
+            bound,
+        ),
+        refl_true,
+    );
+    let proof = crate::data::vocab::expr::mk_app2(
+        Expr::r#const(nm("USize.toNat_ofNat_of_lt_32"), lvls(&[])),
+        e.clone(),
+        h,
+    );
+    Ok(done(e, proof))
+}
+
 /// `evalBitVecAppend a b`.
 fn eval_bv_append(d: &mut SimpM<'_>, cfg: &Cfg, a: &Expr, b: &Expr) -> Res<SResult> {
     let (Some((n, x)), Some((m, y))) = (bvlit(a), bvlit(b)) else {
         return Ok(rfl());
     };
+    if !crate::sym::d_simp::eval_ground::safe_width(&n.add(&m)) {
+        return Ok(rfl());
+    }
     let v = bvn(bv::append(&n, &m, &x, &y));
     step_bv(d, cfg, &n.add(&m), &v)
 }
@@ -1675,6 +1786,9 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
         return Ok(rfl());
     }
     if let Some(nv) = eval_nat(d, n)? {
+        if !crate::sym::d_simp::eval_ground::safe_width(&nv) {
+            return Ok(rfl());
+        }
         let v = bvn(slean_init::core_data::init::prelude::bit_vec_of_nat(
             &nv, &av,
         ));
