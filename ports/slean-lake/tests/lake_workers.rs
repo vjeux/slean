@@ -6,7 +6,7 @@
 #[path = "../src/build/lake_workers.rs"]
 mod lake_workers;
 
-use lake_workers::{Answer, answer, count, request, slots_asked, with_slot};
+use lake_workers::{Answer, Kind, answer, count, request, slots_asked, threads, with_slot};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -60,8 +60,8 @@ fn requests_and_answers_are_one_json_line_each() {
     assert_eq!(answer("not json", 7), None);
 }
 
-/// spec 031 FR66: the build's external processes run in at most `count()` slots at once, the
-/// waiting ones in the order they asked for a slot.
+/// spec 031 FR66: the modules' `lean` run in at most `count()` slots at once, the waiting ones in
+/// the order they asked for a slot.
 #[test]
 fn processes_run_in_count_slots_in_the_order_asked() {
     let n = count();
@@ -81,7 +81,7 @@ fn processes_run_in_count_slots_in_the_order_asked() {
     for _ in 0..n {
         let (enter, running, released) = (enter.clone(), running.clone(), released.clone());
         threads.push(std::thread::spawn(move || {
-            with_slot(|| {
+            with_slot(Kind::Lean, || {
                 enter();
                 released.lock().unwrap().recv().unwrap();
                 running.fetch_sub(1, Ordering::SeqCst);
@@ -93,17 +93,17 @@ fn processes_run_in_count_slots_in_the_order_asked() {
     }
     // Waiters ask one after the other.
     let order = Arc::new(Mutex::new(vec![]));
-    let asked = slots_asked();
+    let asked = slots_asked(Kind::Lean);
     for i in 0..5u64 {
         let (enter, running, order) = (enter.clone(), running.clone(), order.clone());
         threads.push(std::thread::spawn(move || {
-            with_slot(|| {
+            with_slot(Kind::Lean, || {
                 enter();
                 order.lock().unwrap().push(i);
                 running.fetch_sub(1, Ordering::SeqCst);
             })
         }));
-        while slots_asked() < asked + i + 1 {
+        while slots_asked(Kind::Lean) < asked + i + 1 {
             std::thread::yield_now();
         }
     }
@@ -124,4 +124,46 @@ fn processes_run_in_count_slots_in_the_order_asked() {
     }
     assert_eq!(*order.lock().unwrap(), vec![0, 1, 2, 3, 4]);
     assert!(most.load(Ordering::SeqCst) <= n);
+}
+
+/// spec 031 FR66: a module's `lean` waits for no other kind of process: with every slot of the
+/// others (the C compiler…) taken, a module's `lean` takes a slot of its own at once. Red first:
+/// LeanCert's 1-second modules waited 324 s behind a C compilation holding a shared slot.
+#[test]
+fn a_modules_lean_waits_for_no_other_process() {
+    assert_eq!(Kind::of("/opt/slean/bin/lean"), Kind::Lean);
+    assert_eq!(Kind::of("lean"), Kind::Lean);
+    assert_eq!(Kind::of("/usr/bin/cc"), Kind::Other);
+    assert_eq!(Kind::of("leanc"), Kind::Other);
+    let n = threads();
+    let holding = Arc::new(AtomicUsize::new(0));
+    let (release, released) = channel::<()>();
+    let released = Arc::new(Mutex::new(released));
+    let mut holders = vec![];
+    for _ in 0..n {
+        let (holding, released) = (holding.clone(), released.clone());
+        holders.push(std::thread::spawn(move || {
+            with_slot(Kind::Other, || {
+                holding.fetch_add(1, Ordering::SeqCst);
+                released.lock().unwrap().recv().unwrap();
+            })
+        }));
+    }
+    while holding.load(Ordering::SeqCst) < n {
+        std::thread::yield_now();
+    }
+    let (ran, did_run) = channel::<()>();
+    let module = std::thread::spawn(move || with_slot(Kind::Lean, || ran.send(()).unwrap()));
+    let got = did_run.recv_timeout(std::time::Duration::from_secs(10));
+    for _ in 0..n {
+        release.send(()).unwrap();
+    }
+    for h in holders {
+        h.join().unwrap();
+    }
+    module.join().unwrap();
+    assert!(
+        got.is_ok(),
+        "a module's lean waited for the other processes' slots"
+    );
 }

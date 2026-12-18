@@ -66,6 +66,10 @@ struct State {
     any_waiters: u32,
     /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last.
     idle_stack: Vec<std::sync::Arc<Park>>,
+    /// spec 010 FR47: the workers [`blocking`] lends now, at most `std_workers_limit`.
+    lent: u32,
+    /// The standard workers the manager was made with (`LEAN_NUM_THREADS`).
+    std_workers_limit: u32,
 }
 
 /// spec 010 FR37: an idle standard worker's own wait: the task that wakes it sets `woken` (under
@@ -926,6 +930,8 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             waiters: Vec::new(),
             any_waiters: 0,
             idle_stack: Vec::new(),
+            lent: 0,
+            std_workers_limit: num_workers,
         }),
         shutting_down: AtomicBool::new(false),
         queue_cv: Condvar::new(),
@@ -952,6 +958,7 @@ pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
             st.std_workers.len() - st.idle_std_workers as usize + st.num_dedicated_workers as usize;
         if busy == 0 {
             st.max_std_workers = num_workers;
+            st.std_workers_limit = num_workers;
         }
     }
     true
@@ -1466,7 +1473,10 @@ pub unsafe extern "C-unwind" fn lean_io_get_task_state(t: b_lean_obj_arg) -> u8 
 /// lock), on this thread. When this thread runs one of the manager's pool tasks, another standard
 /// worker runs the queued tasks meanwhile, as while a pool task waits for another task
 /// (`Task.get`): otherwise `f` holds one of the `LEAN_NUM_THREADS` workers the queued tasks need.
-/// Elsewhere (no task manager, the main thread, a dedicated task), `f` just runs.
+/// At most `LEAN_NUM_THREADS` workers are lent at once: past that, `f` holds its worker (a worker
+/// lent to every waiting task made a thread for each: slean's Lake, its jobs waiting for process
+/// slots, reached 24,000 threads and 19 GB in 3 s on a package of 24,000 jobs). Elsewhere (no task
+/// manager, the main thread, a dedicated task), `f` just runs.
 pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
     let Some(tm) = tm() else {
         return f();
@@ -1482,15 +1492,26 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
         fn drop(&mut self) {
             let mut lock = Lock::new(&self.0.mutex);
             // SAFETY: T1: with the lock held.
-            unsafe { self.0.take_back_worker(&mut lock) };
+            unsafe {
+                self.0.st().lent -= 1;
+                self.0.take_back_worker(&mut lock);
+            }
         }
     }
-    {
+    let lent = {
         let mut lock = Lock::new(&tm.mutex);
         // SAFETY: T1: with the lock held.
-        unsafe { tm.lend_worker(&mut lock) };
-    }
-    let _lent = Lent(tm);
+        unsafe {
+            let st = tm.st();
+            let lend = st.lent < st.std_workers_limit;
+            if lend {
+                st.lent += 1;
+                tm.lend_worker(&mut lock);
+            }
+            lend
+        }
+    };
+    let _lent = lent.then(|| Lent(tm));
     f()
 }
 

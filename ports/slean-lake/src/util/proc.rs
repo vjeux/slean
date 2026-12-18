@@ -63,12 +63,14 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
     )
 }
 
-/// `IO.Process.output args input`, in one of the build's process slots (spec 031 FR66).
+/// `IO.Process.output args input`, in one of the build's process slots of its kind (spec 031
+/// FR66).
 fn io_output(
     args: SpawnArgs,
     input: LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    crate::build::lake_workers::with_slot(|| {
+    let kind = crate::build::lake_workers::Kind::of(args.cmd().as_str());
+    crate::build::lake_workers::with_slot(kind, || {
         slean_init::system::init::system::io::output(args, input)
     })
 }
@@ -173,8 +175,9 @@ pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
 #[lean_obj::lean_export("Lake.testProc", world, boxed)]
 pub fn test_proc(args: SpawnArgs) -> bool {
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
+    let kind = crate::build::lake_workers::Kind::of(args.cmd().as_str());
     let args = args.with_to_stdio_config(cfg.clone());
-    crate::build::lake_workers::with_slot(|| {
+    crate::build::lake_workers::with_slot(kind, || {
         match lean_types::externs::init::system::io::spawn(args) {
             Ok(child) => matches!(
                 lean_types::externs::init::system::io::child_wait(&cfg, &child),
