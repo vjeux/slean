@@ -1,12 +1,9 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or
-//! its affiliates, Apache 2.0), first part: `checkTerminalAsSorry` and the `grind` syntax helpers
-//! (`only`, the parameter list, the `+suggestions`/`+locals` filter).
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): the `grind_pattern`, `reset_grind_attrs` and `init_grind_norm`
+//! commands, the parameter, suggestion and local-theorem elaboration, `grind`, `evalGrindCore`,
+//! `grind?` with its replay filter, and the tactic evaluators.
 //!
-//! Stay Lean's for now: the `grind_pattern` and `reset_grind_attrs` commands, the parameter and
-//! suggestion elaboration, `grind`, `evalGrindCore` and the tactic evaluators (they build or
-//! match syntax quotations).
-//!
-//! Safe code over lean-types handles; entries from export!.
+//! Safe code over lean-types handles; each entry is its function's `#[lean_export]`.
 
 use crate::name;
 use crate::tactic::syntax::{arg, args, atom, get_id};
@@ -283,8 +280,8 @@ crate::name! {
     OPT_GRIND_WARNING = "grind.warning",
 }
 
-/// `grind mvarId config only ps seq? extensions? head?`: `grind`, or `grind => seq` on a goal
-/// the protected metavariable context restores when it fails.
+/// `grind mvarId config only ps seq? extensions? head? identity`: `grind`, or `grind => seq` on a
+/// goal the protected metavariable context restores when it fails.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.Tactic.grind", boxed)]
 pub fn grind(
@@ -298,6 +295,7 @@ pub fn grind(
         LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>,
     >,
     head: lean_types::Option<Syntax>,
+    identity: lean_types::init::prelude::Name,
 ) -> Res<()> {
     use crate::tactic::runtime::TacticOps;
     use lean_obj::Value;
@@ -314,6 +312,7 @@ pub fn grind(
             &ps,
             mvar_id.clone(),
             extensions,
+            identity,
         )?;
         let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
         let params =
@@ -491,17 +490,24 @@ fn grind_protected(
     };
     // `finalize result`
     if crate::grind::main_result::entry_result_has_failed(&result) {
-        let msg = crate::grind::main_result::entry_result_to_message_data(
-            t.inner_mut().inner_mut(),
-            result,
-        )?;
-        return crate::tactic::meta::tactic::util::throw_error(
-            t.inner_mut().inner_mut(),
-            crate::m!("`grind` failed\n", msg),
-        );
+        return throw_result_error(t, &result, None);
     }
     crate::tactic::elab::tactic::basic::exports::replace_main_goal(t, lean_types::List::nil())
         .map(drop)
+}
+
+/// `throwError (← result.toErrorMessageData tacticName)`, the tactic name `result.identity` when
+/// none is given (the argument's default).
+fn throw_result_error<T>(
+    t: &mut TacticM<'_>,
+    result: &lean_types::lean::meta::tactic::grind::main::Result,
+    tactic_name: Option<lean_types::init::prelude::Name>,
+) -> Res<T> {
+    use lean_types::lean::meta::tactic::grind::main::ResultApi;
+    let m = t.inner_mut().inner_mut();
+    let tactic_name = tactic_name.unwrap_or_else(|| result.identity().clone());
+    let msg = crate::grind::main_result::result_to_error_message_data(m, result, tactic_name)?;
+    crate::tactic::meta::tactic::util::throw_error(m, msg)
 }
 
 /// The `grind => seq` script: the sequence (with the head's info node), then the result for the
@@ -546,7 +552,7 @@ fn grind_script(
     Ok(result)
 }
 
-/// `evalGrindCore ref config only params? seq? extensions? head?`.
+/// `evalGrindCore ref config only params? seq? extensions? head? identity`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalGrindCore", boxed)]
 pub fn eval_grind_core(
@@ -560,6 +566,7 @@ pub fn eval_grind_core(
         LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>,
     >,
     head: lean_types::Option<Syntax>,
+    identity: lean_types::init::prelude::Name,
 ) -> Res<()> {
     use lean_obj::Value;
     let only = only.get().is_some();
@@ -592,6 +599,7 @@ pub fn eval_grind_core(
         seq,
         extensions,
         head,
+        identity,
     )
 }
 
@@ -605,6 +613,13 @@ crate::name! {
     K_GRIND_LINARITH = "Lean.Parser.Tactic.grind_linarith",
     K_GROBNER = "Lean.Parser.Tactic.grobner",
     K_NULL = "null",
+    // The `identity` each evaluator gives `grind` (`Grind.Params.identity`).
+    ID_GRIND = "grind",
+    ID_SYM = "sym",
+    ID_LIA = "lia",
+    ID_GRIND_ORDER = "grind_order",
+    ID_GRIND_LINARITH = "grind_linarith",
+    ID_GROBNER = "grobner",
 }
 
 /// `({} : Grind.Config)`: the derived `Inhabited` instance, the structure's declared defaults
@@ -617,7 +632,7 @@ pub fn default_config() -> lean_types::init::grind::config::Config {
 fn default_noop_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::ConfigApi;
     default_config()
-        .with_splits(Nat::small(0))
+        .with_branches(Nat::small(0))
         .with_ematch(Nat::small(0))
         .with_ext(false)
         .with_ext_all(false)
@@ -713,7 +728,7 @@ fn elab_grind_config_prime(
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.grind",
     decl = "Lean.Elab.Tactic.evalGrind",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:352"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:355"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalGrind", boxed)]
 pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -747,6 +762,7 @@ pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         s.seq,
         lean_types::Option::none(),
         head,
+        ID_GRIND.get().clone(),
     )
 }
 
@@ -754,7 +770,7 @@ pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.lia",
     decl = "Lean.Elab.Tactic.evalLia",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:444"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:503"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalLia", boxed)]
 pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -784,6 +800,7 @@ pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::Option::none(),
         lean_types::Option::some(extensions),
         lean_types::Option::none(),
+        ID_LIA.get().clone(),
     )
 }
 
@@ -793,7 +810,7 @@ fn default_cutsat_config() -> lean_types::init::grind::config::Config {
     let d = default_config();
     default_noop_config()
         .with_lia(true)
-        .with_splits(d.splits().clone())
+        .with_branches(d.branches().clone())
         .with_ematch(d.ematch().clone())
         .with_gen_local(Nat::small(0))
 }
@@ -802,7 +819,7 @@ fn default_cutsat_config() -> lean_types::init::grind::config::Config {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.grind_order",
     decl = "Lean.Elab.Tactic.evalOrder",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:462"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:521"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalOrder", boxed)]
 pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -817,7 +834,7 @@ pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let init = default_noop_config()
         .with_order(true)
-        .with_splits(default_config().splits().clone());
+        .with_branches(default_config().branches().clone());
     let config = crate::tactic_meta::grind_elab::config::elab_order_config(
         t,
         arg(&stx, 1),
@@ -833,6 +850,7 @@ pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
+        ID_GRIND_ORDER.get().clone(),
     )
 }
 
@@ -840,7 +858,7 @@ pub fn eval_order(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.grind_linarith",
     decl = "Lean.Elab.Tactic.evalLinarith",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:467"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:526"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalLinarith", boxed)]
 pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -855,7 +873,7 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     }
     let init = default_noop_config()
         .with_linarith(true)
-        .with_splits(default_config().splits().clone());
+        .with_branches(default_config().branches().clone());
     let config = crate::tactic_meta::grind_elab::config::elab_linarith_config(
         t,
         arg(&stx, 1),
@@ -871,6 +889,7 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
+        ID_GRIND_LINARITH.get().clone(),
     )
 }
 
@@ -878,7 +897,7 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.grobner",
     decl = "Lean.Elab.Tactic.evalGrobner",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:472"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:531"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalGrobner", boxed)]
 pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -918,6 +937,7 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             lean_types::Option::none(),
             lean_types::Option::some(LArray::from_vec(vec![ext])),
             lean_types::Option::none(),
+            ID_GROBNER.get().clone(),
         )
     } else {
         let config = crate::tactic_meta::grind_elab::config::elab_grobner_config(
@@ -935,6 +955,7 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             lean_types::Option::none(),
             lean_types::Option::none(),
             lean_types::Option::none(),
+            ID_GROBNER.get().clone(),
         )
     }
 }
@@ -947,7 +968,7 @@ crate::name! {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.cutsat",
     decl = "Lean.Elab.Tactic.evalCutsat",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:450"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:509"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalCutsat", boxed)]
 pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -1008,6 +1029,7 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         lean_types::Option::none(),
         lean_types::Option::some(extensions),
         lean_types::Option::none(),
+        ID_LIA.get().clone(),
     )
 }
 
@@ -1016,7 +1038,7 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.sym",
     decl = "Lean.Elab.Tactic.evalSym",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:361"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:364"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalSym", boxed)]
 pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -1059,6 +1081,7 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             &ps,
             mvar_id.clone(),
             lean_types::Option::none(),
+            ID_SYM.get().clone(),
         )?;
         let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
             vec![
@@ -1146,14 +1169,7 @@ fn sym_protected(
     );
     let result = r.fst().clone();
     if crate::grind::main_result::entry_result_has_failed(&result) {
-        let msg = crate::grind::main_result::entry_result_to_message_data(
-            t.inner_mut().inner_mut(),
-            result,
-        )?;
-        return crate::tactic::meta::tactic::util::throw_error(
-            t.inner_mut().inner_mut(),
-            crate::m!("`sym` failed\n", msg),
-        );
+        return throw_result_error(t, &result, None);
     }
     Ok(())
 }
@@ -1162,7 +1178,8 @@ crate::name! {
     K_GRIND_TRACE = "Lean.Parser.Tactic.grindTrace",
 }
 
-/// `[$ps,*]` inside a quotation: `[`, the elements separated by `mkAtom ","` atoms, `]`.
+/// `[$ps,*]` inside a quotation, for an array: `[`, the elements separated by `mkAtom ","` atoms
+/// (the array's coercion to a separated array, `mkSepArray`), `]`.
 fn quote_params(q: &crate::tactic_meta::grind_elab::quote::Quote, ps: &LArray<TSyntax>) -> Syntax {
     let mut elems = Vec::new();
     for (i, p) in ps.iter().enumerate() {
@@ -1179,23 +1196,36 @@ fn quote_params(q: &crate::tactic_meta::grind_elab::quote::Quote, ps: &LArray<TS
     )
 }
 
-/// `(tactic| grind $cfg:optConfig only? [$ps,*]? (=> $seq)?)`.
+/// `[$ps,*]` inside a quotation, for a separated array: `[`, its elements and separators as
+/// written, `]`.
+fn quote_sep_params(
+    q: &crate::tactic_meta::grind_elab::quote::Quote,
+    elems_and_seps: &LArray<Syntax>,
+) -> Syntax {
+    q.node(
+        K_NULL.get(),
+        vec![
+            q.atom("["),
+            q.node(K_NULL.get(), elems_and_seps.iter().cloned().collect()),
+            q.atom("]"),
+        ],
+    )
+}
+
+/// `(tactic| grind $cfg:optConfig $[only]? $[[$ps,*]]? $[=> $seq]?)`: `only` the `only` token,
+/// `ps` the bracketed parameters ([`quote_params`], [`quote_sep_params`]).
 fn quote_grind(
     q: &crate::tactic_meta::grind_elab::quote::Quote,
     cfg: &Syntax,
-    only: bool,
-    ps: Option<&LArray<TSyntax>>,
+    only: Option<Syntax>,
+    ps: Option<Syntax>,
     seq: Option<Syntax>,
 ) -> TSyntax {
-    let only = if only {
-        q.node(K_NULL.get(), vec![q.atom("only")])
-    } else {
-        q.node(K_NULL.get(), vec![])
-    };
-    let ps = match ps {
-        Some(ps) => quote_params(q, ps),
+    let only = match only {
+        Some(tk) => q.node(K_NULL.get(), vec![tk]),
         None => q.node(K_NULL.get(), vec![]),
     };
+    let ps = ps.unwrap_or_else(|| q.node(K_NULL.get(), vec![]));
     let seq = match seq {
         Some(seq) => q.node(K_NULL.get(), vec![q.atom("=>"), seq]),
         None => q.node(K_NULL.get(), vec![]),
@@ -1207,6 +1237,139 @@ fn quote_grind(
         )
         .into_obj(),
     )
+}
+
+crate::name! {
+    OPT_DEBUG_DROP_STEPS = "grind.debug.dropSteps",
+    OPT_DEBUG_BAD_ANCHORS = "grind.debug.badAnchors",
+    K_ANCHOR = "Lean.Parser.Tactic.anchor",
+    K_HEXNUM = "hexnum",
+    TACTIC_NAME_GRIND_TRACE = "grind?",
+}
+
+/// `addUsedInjParams params mvarId ps` (private): `ps` followed by the `inj` parameters the proof
+/// assigned to `mvarId` uses (`Grind.getUsedInjParams`) that `ps` does not have already.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.addUsedInjParams",
+    boxed
+)]
+pub fn add_used_inj_params(
+    m: &mut lean_types::monad::MetaM<'_>,
+    params: &lean_types::lean::meta::tactic::grind::main::Params,
+    mvar_id: MVarId,
+    ps: LArray<TSyntax>,
+) -> Res<LArray<TSyntax>> {
+    use crate::meta::basic::MetaOps;
+    use lean_obj::Value;
+    let proof = m.instantiate_mvars(lean_types::lean::expr::Expr::mvar(mvar_id));
+    let inj_params = crate::tactic_meta::grind_elab::param::get_used_inj_params(m, params, proof)?;
+    let raw = |p: &TSyntax| Syntax::cast_ref(p.as_obj()).clone();
+    let mut out: Vec<TSyntax> = ps.iter().cloned().collect();
+    for p in inj_params.iter() {
+        if !ps
+            .iter()
+            .any(|q| slean_init::core_data::init::meta::defs::syntax_struct_eq(&raw(q), &raw(p)))
+        {
+            out.push(p.clone());
+        }
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `closesGoal mvarId tac` (private): whether `tac` closes `mvarId` with no error message and no
+/// synthetic `sorry` (explicit `sorry`s are allowed: `grind?` marks with them where the search got
+/// stuck). Everything it does is undone, trace messages included.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.closesGoal",
+    boxed
+)]
+pub fn closes_goal(t: &mut TacticM<'_>, mvar_id: MVarId, tac: TSyntax) -> Res<bool> {
+    use crate::meta::basic::MetaOps;
+    use crate::tactic::runtime::TacticOps;
+    use lean_types::lean::core_m::StateApi as _;
+    let core_state = |t: &mut TacticM<'_>| t.inner().inner().inner().with_state(|s| s.clone());
+    let trace_state = core_state(t).trace_state().clone();
+    // `withoutModifyingState`: `Tactic.saveState`, then `restoreState` whatever happens.
+    let saved = t.save_state()?;
+    let r =
+        (|| -> Res<bool> {
+            t.inner_mut().inner_mut().inner_mut().state().update(|s| {
+                s.with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
+            });
+            // `try … catch _ => return false`: TacticM's backtracking `try`.
+            t.try_catch_restore(
+                |t| {
+                    use crate::meta::term::TermOps as _;
+                    let tac = Syntax::from_obj(tac.clone().into_obj());
+                    let gs = t.inner_mut().without_err_to_sorry(|m| {
+                        crate::tactic::elab::tactic::basic::run(m, &mvar_id, |t| {
+                            crate::tactic::elab::tactic::basic::eval_tactic(t, tac)
+                        })
+                    })?;
+                    // The nested actions run before the conjunction is evaluated.
+                    let log = core_state(t).messages().clone();
+                    let proof = t
+                        .inner_mut()
+                        .inner_mut()
+                        .instantiate_mvars(lean_types::lean::expr::Expr::mvar(mvar_id.clone()));
+                    Ok(gs.iter().next().is_none()
+                        && !crate::data::vocab::message::has_errors(&log)
+                        && !crate::data::util::sorry::has_synthetic_sorry(&proof))
+                },
+                |_, _| Ok(false),
+            )
+        })();
+    t.restore(&saved, false)?;
+    let result = r?;
+    // `setTraceState traceState`
+    t.inner_mut()
+        .inner_mut()
+        .inner_mut()
+        .state()
+        .update(|s| s.with_trace_state(trace_state));
+    Ok(result)
+}
+
+/// `filterClosingTactics s mvarId tacs warn`: the tactics of `tacs` that close `mvarId` from the
+/// saved state `s` (`mvarId` not assigned yet there), the state put back afterwards; with `warn`,
+/// a warning lists the others.
+#[lean_obj::lean_export("Lean.Elab.Tactic.filterClosingTactics", boxed)]
+pub fn filter_closing_tactics(
+    t: &mut TacticM<'_>,
+    s: lean_types::lean::elab::term::term_elab_m::TacticSavedState,
+    mvar_id: MVarId,
+    tacs: &LArray<TSyntax>,
+    warn: bool,
+) -> Res<LArray<TSyntax>> {
+    use crate::tactic::runtime::TacticOps;
+    let current = t.save_state()?;
+    t.restore(&s, false)?;
+    let mut ok = Vec::new();
+    let mut failed = Vec::new();
+    for tac in tacs.iter() {
+        if closes_goal(t, mvar_id.clone(), tac.clone())? {
+            ok.push(tac.clone());
+        } else {
+            failed.push(tac.clone());
+        }
+    }
+    t.restore(&current, false)?;
+    if warn && !failed.is_empty() {
+        let header = if failed.len() == 1 {
+            "generated tactic cannot close the goal"
+        } else {
+            "generated tactics cannot close the goal"
+        };
+        let msg = failed.iter().fold(crate::m!(header), |msg, tac| {
+            let tac = Syntax::from_obj(tac.clone().into_obj());
+            lean_types::lean::message::MessageDataApi::compose(
+                msg,
+                crate::core::rt::message::indent_d(crate::m!(tac)),
+            )
+        });
+        crate::core::rt::log::log_warning(t, msg)?;
+    }
+    Ok(LArray::from_vec(ok))
 }
 
 /// `evalGrindTraceCore stx trace verbose useSorry`: `grind?` run with tracing, then the `grind`
@@ -1265,12 +1428,14 @@ pub fn eval_grind_trace_core(
             &param_stxs.into_obj(),
             mvar_id.clone(),
             lean_types::Option::none(),
+            ID_GRIND.get().clone(),
         )?;
         let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
             vec![
                 params.into_obj(),
                 config_stx.clone().into_obj(),
                 term_param_stxs.clone().into_obj(),
+                config.ematch().clone().into_obj(),
             ],
             1,
             |t, caps, mut args| {
@@ -1281,6 +1446,7 @@ pub fn eval_grind_trace_core(
                     lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
                     Syntax::from_obj(caps[1].clone()),
                     LArray::<TSyntax>::cast_ref(&caps[2]).clone(),
+                    Nat::cast_ref(&caps[3]).clone(),
                 )
                 .map(|tacs| tacs.into_obj())
                 .map_err(|e| e.into_obj())
@@ -1298,6 +1464,7 @@ fn grind_trace_protected(
     params: lean_types::lean::meta::tactic::grind::main::Params,
     config_stx: Syntax,
     term_param_stxs: LArray<TSyntax>,
+    ematch: Nat,
 ) -> Res<LArray<TSyntax>> {
     use lean_obj::Value;
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
@@ -1305,13 +1472,17 @@ fn grind_trace_protected(
             params.clone().into_obj(),
             config_stx.into_obj(),
             term_param_stxs.into_obj(),
+            mvar_id2.clone().into_obj(),
+            ematch.into_obj(),
         ],
         0,
         |gt, caps, _| {
             let params2 = lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]);
             let config_stx = Syntax::cast_ref(&caps[1]);
             let term_param_stxs = LArray::<TSyntax>::cast_ref(&caps[2]);
-            grind_trace_script(gt, params2, config_stx, term_param_stxs)
+            let mvar_id2 = MVarId::cast_ref(&caps[3]);
+            let ematch = Nat::cast_ref(&caps[4]);
+            grind_trace_script(gt, params2, config_stx, term_param_stxs, mvar_id2, ematch)
                 .map(|r| r.into_obj())
                 .map_err(|e| e.into_obj())
         },
@@ -1329,40 +1500,38 @@ fn grind_trace_protected(
     Ok(r.fst().clone())
 }
 
-/// The `grind?` script: each goal finished with the replay check, and the suggested calls.
+/// `(Parser.Tactic.anchor| #$(⟨mkNode `hexnum #[mkAtom "0000"]⟩))`, the invalid anchor
+/// `grind.debug.badAnchors` puts in the suggestions.
+fn bad_anchor(q: &crate::tactic_meta::grind_elab::quote::Quote) -> Syntax {
+    use lean_types::init::prelude::{SourceInfo, SourceInfoApi, SyntaxApi};
+    let none = SourceInfo::none();
+    let hexnum = Syntax::node(
+        none.clone(),
+        K_HEXNUM.get().clone(),
+        LArray::from_vec(vec![Syntax::atom(none, lean_obj::LString::new("0000"))]),
+    );
+    q.node(K_ANCHOR.get(), vec![q.atom("#"), hexnum])
+}
+
+/// The `grind?` script: each goal finished, and the suggested calls.
 fn grind_trace_script(
     gt: &mut lean_types::monad::GrindTacticM<'_>,
     params: &lean_types::lean::meta::tactic::grind::main::Params,
     config_stx: &Syntax,
     term_param_stxs: &LArray<TSyntax>,
+    mvar_id2: &MVarId,
+    ematch: &Nat,
 ) -> Res<LArray<TSyntax>> {
-    use lean_obj::Value;
     use lean_types::lean::meta::tactic::grind::types::ActionResultView;
-    // `Grind.Action.checkTactic (warnOnly := true) >> (← Grind.Action.mkFinish)`
-    let fin = match crate::grind::finish::entry_mk_finish(
-        crate::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
-            .get()
-            .clone(),
-    ) {
-        Ok(a) => a,
-        Err(err) => {
-            let msg = slean_init::system::init::system::io_error::to_string(err);
-            let r = crate::tactic_meta::grind_elab::runtime::core_ctx(gt)
-                .r#ref()
-                .clone();
-            return Err(<lean_types::lean::exception::Exception as lean_types::lean::exception::ExceptionApi>::error(
-                r,
-                crate::data::vocab::message_format::string_to_message_data_port(msg),
-            ));
-        }
-    };
-    let check = crate::tactic_meta::grind_elab::builtin_tactic::action(|g, goal, kna, kp| {
-        crate::grind::action::check_tactic(g, true, goal, &kna, kp)
-    });
-    let finish = crate::tactic_meta::grind_elab::builtin_tactic::and_then_action(
-        check,
-        lean_obj::closure::Closure::from_obj(fin.clone()),
-    );
+    // `Grind.Action.mkFinish` (`IO`, lifted as `liftIOCore` does).
+    let finish = crate::tactic_meta::helpers::lift_io_core(
+        crate::tactic_meta::grind_elab::runtime::core(gt),
+        crate::grind::finish::entry_mk_finish(
+            crate::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
+                .get()
+                .clone(),
+        ),
+    )?;
     let goals: Vec<lean_types::lean::meta::tactic::grind::types::Goal> =
         crate::tactic_meta::grind_elab::basic::get_goals(gt)?
             .iter()
@@ -1376,23 +1545,33 @@ fn grind_trace_script(
             ))
             .into_obj(),
         );
+        let only_params = add_used_inj_params(
+            crate::tactic_meta::grind_elab::runtime::meta(gt),
+            params,
+            mvar_id2.clone(),
+            term_param_stxs.clone(),
+        )?;
         let q = crate::tactic_meta::grind_elab::quote::Quote::new(
             crate::tactic_meta::grind_elab::runtime::core_ctx(gt),
         );
-        let tac = if term_param_stxs.len() == 0 {
-            quote_grind(&q, &cfg2, true, None, None)
+        let only = Some(q.atom("only"));
+        let tac = if only_params.len() == 0 {
+            quote_grind(&q, &cfg2, only, None, None)
         } else {
-            quote_grind(&q, &cfg2, true, Some(term_param_stxs), None)
+            let ps = quote_params(&q, &only_params);
+            quote_grind(&q, &cfg2, only, Some(ps), None)
         };
         return Ok(LArray::from_vec(vec![tac]));
     }
     let params = params.clone();
     let config_stx = config_stx.clone();
     let term_param_stxs = term_param_stxs.clone();
+    let mvar_id2 = mvar_id2.clone();
+    let ematch = ematch.clone();
     crate::tactic_meta::grind_elab::basic::lift_grind_m(gt, move |g| {
         let mut seqs: Vec<lean_types::List<TSyntax>> = Vec::new();
         for goal in goals {
-            let r = crate::grind::action::entry_run(g, goal, finish.clone().into_obj())?;
+            let r = crate::grind::action::entry_run(g, goal, finish.clone())?;
             match r.view() {
                 ActionResultView::Closed { seq } => seqs.push(seq.clone()),
                 ActionResultView::Stuck { gs } => {
@@ -1408,20 +1587,20 @@ fn grind_trace_script(
                         lean_types::Option::some(goal),
                     )?;
                     let meta = g.inner_mut().inner_mut().inner_mut();
-                    let msg =
-                        crate::grind::main_result::entry_result_to_message_data(meta, result)?;
-                    return crate::tactic::meta::tactic::util::throw_error(
+                    let msg = crate::grind::main_result::result_to_error_message_data(
                         meta,
-                        crate::m!("`grind?` failed\n", msg),
-                    );
+                        &result,
+                        TACTIC_NAME_GRIND_TRACE.get().clone(),
+                    )?;
+                    return crate::tactic::meta::tactic::util::throw_error(meta, msg);
                 }
                 _ => unreachable!("an ActionResult"),
             }
         }
-        let core = g.inner_mut().inner_mut().inner_mut().inner_mut();
         let seq = if seqs.len() == 1 {
             seqs.remove(0)
         } else {
+            let core = g.inner_mut().inner_mut().inner_mut().inner_mut();
             let mut nexts = Vec::new();
             for s in seqs {
                 nexts.push(crate::grind::action::entry_mk_grind_next(core, s)?);
@@ -1431,21 +1610,55 @@ fn grind_trace_script(
         let cfg2 = filter_suggestions_and_locals_from_grind_config(TSyntax::from_obj(
             config_stx.clone().into_obj(),
         ));
+        let extra = add_used_inj_params(
+            g.inner_mut().inner_mut().inner_mut(),
+            &params,
+            mvar_id2,
+            term_param_stxs.clone(),
+        )?;
+        let core = g.inner_mut().inner_mut().inner_mut().inner_mut();
         let tacs = crate::grind::collect_params::mk_grind_only_tactics(
             core,
             cfg2.clone(),
             seq.clone(),
-            &term_param_stxs,
+            &extra,
+            &ematch,
         )?;
+        let opts = core.ctx().to_cold().options().clone();
+        let seq = if crate::core::rt::options::get_bool(&opts, OPT_DEBUG_DROP_STEPS.get(), false) {
+            // `seq.dropLast`
+            let mut v: Vec<TSyntax> = seq.iter().cloned().collect();
+            v.pop();
+            lean_types::List::from_vec(v)
+        } else {
+            seq
+        };
         let seq = Syntax::from_obj(crate::grind::action::entry_mk_grind_seq(seq).into_obj());
         let q = crate::tactic_meta::grind_elab::quote::Quote::new(core.ctx());
         let cfg2 = Syntax::from_obj(cfg2.into_obj());
         let tac = if term_param_stxs.len() == 0 {
-            quote_grind(&q, &cfg2, false, None, Some(seq))
+            quote_grind(&q, &cfg2, None, None, Some(seq))
         } else {
-            quote_grind(&q, &cfg2, false, Some(&term_param_stxs), Some(seq))
+            let ps = quote_params(&q, &term_param_stxs);
+            quote_grind(&q, &cfg2, None, Some(ps), Some(seq))
         };
-        Ok(tacs.push(tac))
+        let tacs = tacs.push(tac);
+        if crate::core::rt::options::get_bool(&opts, OPT_DEBUG_BAD_ANCHORS.get(), false) {
+            let bad = bad_anchor(&q);
+            let replaced: Vec<TSyntax> = tacs
+                .iter()
+                .map(|tac| {
+                    let raw = Syntax::from_obj(tac.clone().into_obj());
+                    let r = crate::data::vocab::syntax::replace(&raw, &|stx: &Syntax| {
+                        crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(stx, K_ANCHOR.get())
+                            .then(|| bad.clone())
+                    });
+                    TSyntax::from_obj(r.into_obj())
+                })
+                .collect();
+            return Ok(LArray::from_vec(replaced));
+        }
+        Ok(tacs)
     })
 }
 
@@ -1453,14 +1666,38 @@ fn grind_trace_script(
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.grindTrace",
     decl = "Lean.Elab.Tactic.evalGrindTrace",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:437"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:488"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalGrindTrace", boxed)]
 pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
+    use crate::tactic::runtime::TacticOps;
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
     };
+    let config_stx = arg(&stx, 1);
+    if &kind(&stx) != K_GRIND_TRACE.get()
+        || !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(&config_stx, K_OPT_CONFIG.get())
+    {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    // `$[only%$only]?` and `$[ [$params?:grindParam,*] ]?`, as written.
+    let only_stx = arg(&stx, GRIND_ONLY_POS);
+    let only = (!crate::tactic_meta::grind_elab::runtime::stx_is_none(&only_stx))
+        .then(|| arg(&only_stx, 0));
+    let params_stx = arg(&stx, GRIND_PARAMS_POS);
+    let params = (!crate::tactic_meta::grind_elab::runtime::stx_is_none(&params_stx))
+        .then(|| args(&arg(&params_stx, 1)));
+    let mvar_id = crate::tactic::elab::tactic::basic::exports::get_main_goal(t)?;
+    let saved = t.save_state()?;
     let tacs = eval_grind_trace_core(t, stx.clone(), true, true, true)?;
+    let tacs = filter_closing_tactics(t, saved, mvar_id, &tacs, true)?;
+    let tacs = if tacs.len() == 0 {
+        let q = crate::tactic_meta::grind_elab::quote::Quote::new(t.inner().inner().inner().ctx());
+        let ps = params.map(|ps| quote_sep_params(&q, &ps));
+        LArray::from_vec(vec![quote_grind(&q, &config_stx, only, ps, None)])
+    } else {
+        tacs
+    };
     let mk = |tac: TSyntax| {
         Suggestion::mk(
             SuggestionText::tsyntax(CAT_TACTIC.get().clone(), tac),
@@ -1510,7 +1747,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.resetGrindAttrs",
     decl = "Lean.Elab.Tactic.elabResetGrindAttrs",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:141"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:142"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.elabResetGrindAttrs", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Syntax) -> Res<()> {
@@ -1833,10 +2070,16 @@ fn elab_grind_pattern_go_term(
             ),
         );
     };
+    let thm_name_stx = thm_name.clone();
     let decl_name = crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
         m.inner_mut().inner_mut(),
         thm_name,
         lean_types::Option::none(),
+    )?;
+    crate::tactic_meta::grind_elab::param::check_deprecated_at(
+        m.inner_mut(),
+        &thm_name_stx,
+        &decl_name,
     )?;
     // `getConstVal declName`
     let env = m.inner().inner().env();
@@ -1976,8 +2219,8 @@ crate::name! {
     TRACE_GRIND_DEBUG_INJ = "grind.debug.inj",
 }
 
-/// `mkGrindParams config only ps mvarId extensions?`: the parameters of a `grind` call (its
-/// theorem arguments, library suggestions and local theorems).
+/// `mkGrindParams config only ps mvarId extensions? identity`: the parameters of a `grind` call
+/// (its theorem arguments, library suggestions and local theorems), named `identity` in messages.
 pub fn mk_grind_params(
     m: &mut lean_types::monad::TermM<'_>,
     config: lean_types::init::grind::config::Config,
@@ -1985,6 +2228,7 @@ pub fn mk_grind_params(
     ps: &Obj,
     mvar_id: lean_types::lean::expr::MVarId,
     extensions: Option<LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>>,
+    identity: lean_types::init::prelude::Name,
 ) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
     use lean_types::init::grind::config::ConfigApi;
     use lean_types::lean::library_suggestions::basic::{
@@ -2005,7 +2249,7 @@ pub fn mk_grind_params(
     };
     let mut params = crate::tactic_meta::grind_elab::param::elab_grind_params(
         m,
-        params,
+        params.with_identity(identity),
         ps,
         only,
         config.lax(),
@@ -2067,8 +2311,17 @@ pub fn entry_mk_grind_params(
     extensions: lean_types::Option<
         LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>,
     >,
+    identity: lean_types::init::prelude::Name,
 ) -> Res<lean_types::lean::meta::tactic::grind::main::Params> {
-    mk_grind_params(m, config, only, ps, mvar_id, extensions.get().cloned())
+    mk_grind_params(
+        m,
+        config,
+        only,
+        ps,
+        mvar_id,
+        extensions.get().cloned(),
+        identity,
+    )
 }
 
 crate::name! {
@@ -2081,7 +2334,7 @@ crate::name! {
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.initGrindNorm",
     decl = "Lean.Elab.Tactic.elabInitGrindNorm",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:153"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:154"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.elabInitGrindNorm", boxed)]
 pub fn elab_init_grind_norm(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> Res<()> {

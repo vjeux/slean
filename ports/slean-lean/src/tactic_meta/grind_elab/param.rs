@@ -1339,6 +1339,74 @@ pub fn get_preserved_params(
     Ok(LArray::from_vec(kept))
 }
 
+crate::name! {
+    K_GRIND_INJ = "Lean.Parser.Attr.grindInj",
+    K_NULL = "null",
+}
+
+/// `getUsedInjParams params proof`: an `inj $decl` parameter for each `[grind inj]` theorem of
+/// `params`' extensions without hypotheses that `proof` uses (they are asserted, not
+/// instantiated, so generated scripts do not mention them), each once.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getUsedInjParams", boxed)]
+pub fn get_used_inj_params(
+    m: &mut lean_types::monad::MetaM<'_>,
+    params: &Params,
+    proof: lean_types::lean::expr::Expr,
+) -> Res<LArray<TSyntax>> {
+    use lean_types::lean::meta::tactic::grind::theorems::OriginView;
+    let used = crate::data::util::fold_consts::constants(&proof);
+    let mut result: Vec<Syntax> = Vec::new();
+    for ext in params.extensions().iter() {
+        let origins = crate::grind::theorems::get_origins(::lean_obj::Value::cast_ref(
+            ::lean_obj::Value::as_obj(ext.inj()),
+        ));
+        for origin in origins.iter() {
+            let OriginView::Decl { decl_name } = origin.view() else {
+                continue;
+            };
+            // `(← getConstInfo declName)` runs before the condition is evaluated.
+            let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+            let ty = crate::data::vocab::declaration::ci_type(&info);
+            if !(used.contains(decl_name) && !crate::data::vocab::expr::is_forall(&ty)) {
+                continue;
+            }
+            let n = crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                m, decl_name, false,
+            )?;
+            let decl =
+                Syntax::from_obj(slean_init::core_data::init::meta::defs::mk_ident(n).into_obj());
+            // `(Parser.Tactic.grindParam| inj $decl:ident)`
+            let r = crate::core::rt::core_m::CoreOps::ref_(m.inner_mut());
+            let i = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
+            let node = |k: &Name, args: Vec<Syntax>| {
+                Syntax::node(i.clone(), k.clone(), LArray::from_vec(args))
+            };
+            let inj = node(
+                K_GRIND_INJ.get(),
+                vec![Syntax::atom(i.clone(), LString::new("inj"))],
+            );
+            let md = node(GRIND_MOD.get(), vec![inj]);
+            let lemma = node(
+                K_GRIND_LEMMA.get(),
+                vec![node(K_NULL.get(), vec![md]), decl],
+            );
+            let param = node(K_GRIND_PARAM.get(), vec![lemma]);
+            if !result
+                .iter()
+                .any(|p| slean_init::core_data::init::meta::defs::syntax_struct_eq(p, &param))
+            {
+                result.push(param);
+            }
+        }
+    }
+    Ok(LArray::from_vec(
+        result
+            .into_iter()
+            .map(|s| TSyntax::from_obj(s.into_obj()))
+            .collect(),
+    ))
+}
+
 /// `Grind.withParams params ps only k` (`finish`, `finish?`): `k` with the parameters elaborated
 /// incrementally; with `only`, the goal keeps only `match`-equations and local theorems.
 pub fn with_params<R>(
