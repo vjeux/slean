@@ -283,3 +283,13 @@ impl Subsolver {
         Ok(self.reify_state.clone())
     }
 }
+
+/// The closed constants of the compiled module: `Std.Sat.AIG.empty` at `BVBit`, as
+/// `Subsolver.new` specializes it (`#[Decl.false]` and an empty cache).
+pub mod lean_consts {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit;
+
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.Subsolver.new.spec_0", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver")] pub c_l_std_sat_aig_empty_at_subsolver_new_spec_0 "Std.Sat.AIG.empty._at_.Lean.Meta.Tactic.BVDecide.Cegar.Subsolver.new.spec_0" = {
+        lean_obj::Value::into_obj(slean_init::sat::lean_std::sat::aig::basic::aig_empty::<BVBit>())
+    } }
+}

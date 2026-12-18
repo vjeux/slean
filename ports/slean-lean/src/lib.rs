@@ -150,6 +150,15 @@ lean_obj::lean_ports! {
     module "Lean.Compiler.LCNF";
     module "Lean.Compiler.LCNF.Simp.Config";
     module "Lean.Compiler";
+    module "Lean.Elab.Tactic.Epr";
+    module "Lean.Meta.Tactic.Epr";
+    module "Lean.Meta.Tactic.BVDecide.EPR.PolarityVisitor";
+    module "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver";
+    module "Lean.Meta.Sym.Simp.NNF";
+    module "Lean.Meta.Sym.Simp.Prenex";
+    module "Lean.Meta.Sym.Arith.Kronecker";
+    module "Lean.Meta.Sym.ObjectPtr";
+    module "Lean.Meta.Tactic.BVDecide.EPR";
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
     owns "Lean.Linter.CodeQuality.Basic";

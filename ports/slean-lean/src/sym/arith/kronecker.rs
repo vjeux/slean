@@ -458,3 +458,10 @@ pub fn kron_q_lin_exponent_q(
         None
     }
 }
+
+/// This module's computed constants (spec 016): without them the module is left out of the
+/// module-initializer table.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.Arith.kronSatBits", module = "Lean.Meta.Sym.Arith.Kronecker")] pub c_l_lean_meta_sym_arith_kronsatbits "Lean.Meta.Sym.Arith.kronSatBits" = { boxed(super::KRON_SAT_BITS as usize) } }
+}

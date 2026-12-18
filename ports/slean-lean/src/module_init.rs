@@ -1827,6 +1827,31 @@ lean_obj::lean_module_init! {
             "Lean.Data.Lsp.LanguageFeatures",
         ];
     }
+    "Lean.Data.Lsp.LanguageFeatures" {
+        imports ["Lean.Data.Lsp.Basic", "Lean.Expr"];
+        meta ["Lean.Data.Json.FromToJson.Basic"];
+        steps [
+            exported l_Lean_Lsp_instInhabitedCompletionItemKind_default,
+            exported l_Lean_Lsp_instInhabitedCompletionItemKind,
+            exported l_Lean_Lsp_instInhabitedCompletionItemTag_default,
+            exported l_Lean_Lsp_instInhabitedCompletionItemTag,
+            exported l_Lean_Lsp_instInhabitedSymbolKind_default,
+            exported l_Lean_Lsp_instInhabitedSymbolKind,
+            exported l_Lean_Lsp_instInhabitedSymbolTag_default,
+            exported l_Lean_Lsp_instInhabitedSymbolTag,
+            exported l_Lean_Lsp_instInhabitedCallHierarchyItem_default,
+            exported l_Lean_Lsp_instInhabitedCallHierarchyItem,
+            exported l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default,
+            exported l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall,
+            exported l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default,
+            exported l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall,
+            exported l_Lean_Lsp_instInhabitedSemanticTokenModifiers_default,
+            exported l_Lean_Lsp_instInhabitedSemanticTokenModifiers,
+            exported l_Lean_Lsp_SemanticTokenModifiers_empty,
+            exported l_Lean_Lsp_SemanticTokenModifiers_instEmptyCollection,
+            exported l_Lean_Lsp_SemanticTokenModifiers_instMembershipSemanticTokenModifier,
+        ];
+    }
     "Lean.Data.Lsp.TextSync" {
         imports ["Lean.Data.Lsp.Basic"];
     }
@@ -5503,6 +5528,12 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_evalRename___regBuiltin_Lean_Elab_Tactic_evalRename_declRange__3 "Lean.Elab.Tactic.evalRename" DeclRange,
         ];
     }
+    "Lean.Elab.Tactic.Epr" {
+        imports ["Lean.Meta.Tactic.Epr", "Lean.Elab.Tactic.BVDecide"];
+        steps [
+            builtin l___private_Lean_Elab_Tactic_Epr_0__Lean_Elab_Tactic_Epr_evalEpr___regBuiltin___private_Lean_Elab_Tactic_Epr_0__Lean_Elab_Tactic_Epr_evalEpr__1 "_private.Lean.Elab.Tactic.Epr.0.Lean.Elab.Tactic.Epr.evalEpr" Declare,
+        ];
+    }
     "Lean.Elab.Tactic.ExposeNames" {
         imports ["Lean.Meta.Tactic.ExposeNames", "Lean.Elab.Tactic.Basic"];
         steps [
@@ -8439,6 +8470,10 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Sym.Arith.Insts" {
         imports ["Lean.Meta.Sym.Arith.EvalNum", "Lean.Meta.Sym.SynthInstance"];
     }
+    "Lean.Meta.Sym.Arith.Kronecker" {
+        imports ["Lean.Meta.Sym.Arith.Types"];
+        steps [exported l_Lean_Meta_Sym_Arith_kronSatBits];
+    }
     "Lean.Meta.Sym.Arith.MonadCanon" {
         imports ["Lean.Meta.Sym.Arith.Types"];
     }
@@ -8704,6 +8739,9 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Sym.MaxFVar" {
         imports ["Lean.Meta.Sym.SymM"];
     }
+    "Lean.Meta.Sym.ObjectPtr" {
+        imports ["Init.Data.Hashable"];
+    }
     "Lean.Meta.Sym.OccursCheck" {
         imports ["Lean.Meta.Sym.SymM"];
     }
@@ -8853,6 +8891,16 @@ lean_obj::lean_module_init! {
         ];
         steps [
             init l___private_Lean_Meta_Sym_Simp_Main_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Main_2936340881____hygCtx___hyg_2_,
+        ];
+    }
+    "Lean.Meta.Sym.Simp.NNF" {
+        imports ["Lean.Meta.Sym.Simp.SimpM", "Lean.Meta.Sym.InferType"];
+    }
+    "Lean.Meta.Sym.Simp.Prenex" {
+        imports [
+            "Lean.Meta.Sym.Simp.SimpM",
+            "Lean.Meta.Sym.InferType",
+            "Lean.Meta.Sym.SynthInstance",
         ];
     }
     "Lean.Meta.Sym.Simp.Reduce" {
@@ -9123,6 +9171,14 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Normalize.Enums",
         ];
     }
+    "Lean.Meta.Tactic.BVDecide.EPR" {
+        imports [
+            "Lean.Meta.Tactic.BVDecide.EPR.Basic",
+            "Lean.Meta.Tactic.BVDecide.EPR.BitVec",
+            "Lean.Meta.Tactic.BVDecide.EPR.InstSets",
+            "Lean.Meta.Tactic.BVDecide.EPR.Pass",
+        ];
+    }
     "Lean.Meta.Tactic.BVDecide.EPR.Basic" {
         imports ["Lean.Meta.Sym.SymM", "Lean.Meta.Tactic.BVDecide.Normalize.Hyp"];
         steps [
@@ -9180,6 +9236,9 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Tactic_BVDecide_EPR_instInhabitedSortCandidate_default,
             exported l___private_Lean_Meta_Tactic_BVDecide_EPR_Pass_0__Lean_Meta_Tactic_BVDecide_EPR_instInhabitedSortCandidate,
         ];
+    }
+    "Lean.Meta.Tactic.BVDecide.EPR.PolarityVisitor" {
+        imports ["Lean.Meta.Tactic.BVDecide.EPR.Basic"];
     }
     "Lean.Meta.Tactic.BVDecide.EPR.SortInference" {
         imports [
@@ -9479,6 +9538,16 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Normalize",
         ];
     }
+    "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver" {
+        imports [
+            "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic",
+            "Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec",
+            "Lean.Meta.Tactic.BVDecide.Normalize",
+        ];
+        steps [
+            exported l_Std_Sat_AIG_empty___at___00Lean_Meta_Tactic_BVDecide_Cegar_Subsolver_new_spec__0,
+        ];
+    }
     "Lean.Meta.Tactic.BVDecide.Reflect" {
         imports ["Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical"];
     }
@@ -9763,6 +9832,16 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2_,
+        ];
+    }
+    "Lean.Meta.Tactic.Epr" {
+        imports [
+            "Lean.Meta.Basic",
+            "Init.Simproc",
+            "Lean.Meta.Sym.Simp.NNF",
+            "Lean.Meta.Sym.Simp.Prenex",
+            "Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps",
+            "Lean.Meta.Tactic.BVDecide.Main",
         ];
     }
     "Lean.Meta.Tactic.ExposeNames" {
