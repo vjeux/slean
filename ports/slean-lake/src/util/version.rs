@@ -662,9 +662,9 @@ mod tests {
     #[test]
     fn versions_parse_as_lake_parses_them() {
         let core = |s: &str| run_ver_parse(s, sem_ver_core_at(s, 0));
-        assert_eq!(core("4.36.0"), Ok([vec![4], vec![36], vec![0]]));
+        assert_eq!(core("4.37.0"), Ok([vec![4], vec![37], vec![0]]));
         assert_eq!(
-            core("4.36"),
+            core("4.37"),
             Err("invalid version core: incorrect number of components: got 2, expected 3".into())
         );
         assert_eq!(

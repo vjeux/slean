@@ -133,7 +133,7 @@ fn exprs() -> Vec<BVExpr> {
 #[test]
 fn bv_expr_hash_codes_match_stock_lean() {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
         return;
     };
     let dir = std::env::temp_dir().join(format!("slean-bv-expr-hash-{}", std::process::id()));

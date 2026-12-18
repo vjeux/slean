@@ -3348,7 +3348,7 @@ mod tests {
     /// malformed hash, trailing text).
     #[test]
     fn traces_decode_as_lakes_without_their_json_tree() {
-        let lake = "{\"synthetic\": false,\n \"schemaVersion\": \"2025-09-10\",\n \"outputs\":\n {\"rs\": \"d045d66b8bedb3df.ir.sig\",\n  \"o\":\n  [\"dbb353787f332778.olean\",\n   \"c7bb3c5f3cd7bf19.olean.server\"],\n  \"m\": true,\n  \"c\": \"2c499d2d1a430079.c\"},\n \"inputs\":\n [[\"deps\",\n   [[\"batteries/Batteries:extraDep\",\n     [[\"@batteries:extraDep\", \"00000000000006bb\"]]],\n    [\"imports\", \"00000000000006bb\"]]],\n  [\"libs\", []],\n  [\"Lean 4.36.0, commit 611c117\", \"bd5dd4b1191d6a49\"]],\n \"depHash\": \"3143573bcda4e95d\"}";
+        let lake = "{\"synthetic\": false,\n \"schemaVersion\": \"2025-09-10\",\n \"outputs\":\n {\"rs\": \"d045d66b8bedb3df.ir.sig\",\n  \"o\":\n  [\"dbb353787f332778.olean\",\n   \"c7bb3c5f3cd7bf19.olean.server\"],\n  \"m\": true,\n  \"c\": \"2c499d2d1a430079.c\"},\n \"inputs\":\n [[\"deps\",\n   [[\"batteries/Batteries:extraDep\",\n     [[\"@batteries:extraDep\", \"00000000000006bb\"]]],\n    [\"imports\", \"00000000000006bb\"]]],\n  [\"libs\", []],\n  [\"Lean 4.37.0, commit 8ace68f\", \"bd5dd4b1191d6a49\"]],\n \"depHash\": \"3143573bcda4e95d\"}";
         for t in [
             lake,
             "{\"depHash\":\"3143573bcda4e95d\",\"schemaVersion\":\"2025-09-10\"}",

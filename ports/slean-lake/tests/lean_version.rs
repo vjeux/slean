@@ -19,7 +19,7 @@ fn the_version_line_is_kept_by_the_binary_identity() {
     std::fs::write(&lean, "not a binary").unwrap();
     let cache = dir.join("cache");
     std::fs::create_dir_all(&cache).unwrap();
-    let line = "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b, Release)\n";
+    let line = "Lean (version 4.37.0, x86_64-unknown-linux-gnu, commit 8ace68f1, Release)\n";
     let entry = version_cache_entry(&lean, &cache).expect("an entry for an existing file");
     std::fs::write(&entry, line).unwrap();
     assert_eq!(lean_version_line(&lean, Some(&cache)).unwrap(), line);

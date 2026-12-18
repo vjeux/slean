@@ -142,7 +142,7 @@ mod tests {
     fn version_like_strings_are_lakes() {
         for (s, want) in [
             ("v1", true),
-            ("v4.36.0", true),
+            ("v4.37.0", true),
             ("v", false),
             ("va", false),
             ("1.0", false),

@@ -610,8 +610,8 @@ mod tests {
     #[test]
     fn toolchains_name_their_directories_as_elan_does() {
         assert_eq!(
-            toolchain_dir_name("leanprover/lean4:v4.36.0"),
-            "leanprover--lean4---v4.36.0"
+            toolchain_dir_name("leanprover/lean4:v4.37.0"),
+            "leanprover--lean4---v4.37.0"
         );
     }
 }
