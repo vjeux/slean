@@ -2179,7 +2179,13 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (decl, tac) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
     let r = (|| -> TacticResult<()> {
         push_or_pop_scope(t, true);
-        let open_decls = crate::elab::open::elab_open_decl(&mut TacticH(t), &decl)?;
+        let open_decls = crate::elab::open::elab_open_decl(
+            &mut TacticH(t),
+            &decl,
+            &mut |h, id_stx, decl_name| {
+                crate::elab::open::check_deprecated_opened_name(meta(h.0), id_stx, decl_name)
+            },
+        )?;
         let ctx = meta(t).inner().ctx().clone();
         let cold = ctx.to_cold().clone().with_open_decls(open_decls);
         let ctx = ctx.with_to_cold(cold);

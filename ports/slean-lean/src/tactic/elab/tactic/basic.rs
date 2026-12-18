@@ -241,19 +241,6 @@ pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     eval_tactic_impl(t, &stx)
 }
 
-/// `Term.withoutCheckDeprecated x` at `TacticM`: Core's `checkDeprecated := .none`.
-pub(crate) fn without_check_deprecated_tactic<R>(
-    t: &mut TacticM<'_>,
-    x: impl FnOnce(&mut TacticM<'_>) -> R,
-) -> R {
-    use lean_types::lean::core_m::ContextApi as _;
-    let ctx = core(t)
-        .ctx()
-        .clone()
-        .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
-    with_core_ctx(t, &ctx, x)
-}
-
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
 pub fn eval_tactic_at(
     t: &mut TacticM<'_>,

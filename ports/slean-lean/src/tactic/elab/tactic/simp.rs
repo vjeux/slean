@@ -1328,7 +1328,7 @@ fn elab_simp_args_to_zeta_delta_set(
         return Ok(empty);
     }
     // `Term.withoutCheckDeprecated`: deprecated constants are not reported in this first pass.
-    crate::tactic::elab::tactic::basic::without_check_deprecated_tactic(t, |t| {
+    crate::tactic::elab::tactic::basic::without_check_deprecated(t, |t| {
         let mut s = empty;
         let sep_args =
             slean_init::core_data::init::meta::defs::syntax_get_sep_args(&syntax::arg(stx, 1));

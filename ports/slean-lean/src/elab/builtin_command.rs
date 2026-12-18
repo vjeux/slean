@@ -511,7 +511,23 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     let decl = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(1));
-    let open_decls = crate::elab::open::elab_open_decl(m, &decl)?;
+    let open_decls = crate::elab::open::elab_open_decl(m, &decl, &mut |m, id_stx, decl_name| {
+        // `liftTermElabM <| checkDeprecatedOpenedName idStx declName`
+        let check = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+            vec![id_stx.clone().into_obj(), decl_name.clone().into_obj()],
+            0,
+            |t, caps, _| {
+                crate::elab::open::check_deprecated_opened_name(
+                    t.inner_mut(),
+                    <Syntax as lean_obj::Value>::cast_ref(&caps[0]),
+                    <Name as lean_obj::Value>::cast_ref(&caps[1]),
+                )
+                .map(|()| Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+            },
+        );
+        crate::elab::command::lift_term_elab_m(m, check.into_obj()).map(drop)
+    })?;
     modify_scope_r(m, move |scope| scope.with_open_decls(open_decls));
     Ok(())
 }

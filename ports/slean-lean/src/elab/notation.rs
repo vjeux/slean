@@ -795,7 +795,11 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
     )?;
     let delab: lean_types::Option<Syntax> = lean_types::Option::from_obj(r);
     if let Some(d) = delab.get() {
-        crate::elab::command::elab_command(m, d.clone())?;
+        // Deprecated constants on the right-hand side were reported by the quotation precheck.
+        let d = d.clone();
+        crate::elab::command::without_check_deprecated(m, |m| {
+            crate::elab::command::elab_command(m, d)
+        })?;
     }
     Ok(())
 }

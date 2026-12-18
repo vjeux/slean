@@ -844,8 +844,17 @@ pub fn elab_add_elim(
                     m.inner_mut(),
                     id.clone(),
                 )?;
-                // v4.37: `Linter.checkDeprecatedAt id declName` (spec 036 FR4).
-
+                {
+                    use lean_types::lean::linter::deprecated::{
+                        DeprecationHint, DeprecationHintApi as _,
+                    };
+                    crate::elab::linter::deprecated::check_deprecated_at(
+                        &mut m,
+                        &id,
+                        &decl,
+                        DeprecationHint::ident(),
+                    )?;
+                }
                 crate::tactic::meta::tactic::norm_cast::add_elim(
                     &mut m,
                     &decl,

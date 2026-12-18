@@ -1553,6 +1553,16 @@ pub fn elab_double_quoted_name(
                     &id,
                     None,
                 )?;
+                crate::elab::term::term_elab_m::with_ref(m, &id, |m| {
+                    use lean_types::lean::linter::deprecated::{
+                        DeprecationHint, DeprecationHintApi as _,
+                    };
+                    crate::elab::term::term_elab_m::check_deprecated_core(
+                        m,
+                        n.clone(),
+                        DeprecationHint::ident(),
+                    )
+                })?;
                 crate::elab::term_ops::record_extra_mod_use_from_decl(m, n.clone(), false)?;
                 Ok(crate::data::vocab::to_expr::name_to_expr_aux(n))
             })()
@@ -1584,7 +1594,10 @@ pub fn elab_open(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>)
     let e = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(3));
     let r = (|| -> Result<Expr> {
         term_push_pop_scope(m, true);
-        let open_decls = crate::elab::open::elab_open_decl(m, &decl)?;
+        let open_decls =
+            crate::elab::open::elab_open_decl(m, &decl, &mut |m, id_stx, decl_name| {
+                crate::elab::open::check_deprecated_opened_name(m.inner_mut(), id_stx, decl_name)
+            })?;
         let core_ctx = m.inner().inner().ctx().clone();
         let cold = core_ctx.to_cold().clone().with_open_decls(open_decls);
         let core_ctx = core_ctx.with_to_cold(cold);

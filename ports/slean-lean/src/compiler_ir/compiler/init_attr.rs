@@ -326,6 +326,7 @@ pub fn register_init_attr_unsafe_lam_0(
                     &init_fn_stx,
                     None,
                 )?;
+            crate::env::core_m_ops::check_deprecated_at(m, &init_fn_stx, &init_fn_name)?;
             let init_decl: ConstantInfo = init_attr_get_const_info(m, init_fn_name.clone())?;
             let init_type = crate::data::vocab::declaration::to_constant_val(&init_decl)
                 .r#type()

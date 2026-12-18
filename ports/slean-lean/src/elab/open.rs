@@ -674,10 +674,16 @@ fn args(stx: &Syntax) -> Vec<Syntax> {
     crate::elab::quot::args(stx)
 }
 
-/// `OpenDecl.elabOpenDecl stx`: the open declarations after `stx` (`open A B`, `open scoped A`,
-/// `open A (x y)`, `open A hiding x`, `open A renaming x → y`), its scoped extensions activated
-/// and its constants recorded in the info tree.
-pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDecl>> {
+/// `OpenDecl.elabOpenDecl stx reportDeprecated`: the open declarations after `stx` (`open A B`,
+/// `open scoped A`, `open A (x y)`, `open A hiding x`, `open A renaming x → y`), its scoped
+/// extensions activated and its constants recorded in the info tree. `report_deprecated` gets each
+/// identifier resolved relative to an opened namespace, with the declaration it names (see
+/// `checkDeprecatedOpenedName`).
+pub fn elab_open_decl<M: OpenDeclM>(
+    m: &mut M,
+    stx: &Syntax,
+    report_deprecated: &mut dyn FnMut(&mut M, &Syntax, &Name) -> Res<()>,
+) -> Res<List<OpenDecl>> {
     let mut st = State::of(m);
     let is =
         |k: &str| slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), &kind(k));
@@ -708,6 +714,7 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
             if m.get_info_state().enabled() {
                 add_const_info(m, &id_stx, &decl_name)?;
             }
+            report_deprecated(m, &id_stx, &decl_name)?;
             let id = slean_init::core_data::init::prelude::syntax_get_id(&id_stx);
             add_open_decl(&mut st, OpenDecl::explicit(id, decl_name));
         }
@@ -745,6 +752,7 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
                 add_const_info(m, from, &decl_name)?;
                 add_const_info(m, to, &decl_name)?;
             }
+            report_deprecated(m, from, &decl_name)?;
             add_open_decl(
                 &mut st,
                 OpenDecl::explicit(
@@ -757,6 +765,68 @@ pub fn elab_open_decl<M: OpenDeclM>(m: &mut M, stx: &Syntax) -> Res<List<OpenDec
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     Ok(st.open_decls)
+}
+
+/// `OpenDecl.checkDeprecatedOpenedName idStx declName`: `declName` reported if it is deprecated,
+/// where `idStx` names it relative to an opened namespace; when the replacement is in that
+/// namespace, the hint offers it relative to the namespace.
+pub fn check_deprecated_opened_name(
+    m: &mut lean_types::monad::MetaM<'_>,
+    id_stx: &Syntax,
+    decl_name: &Name,
+) -> Res<()> {
+    use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+    let id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+        &slean_init::core_data::init::prelude::syntax_get_id(id_stx),
+    );
+    let num_parts = crate::data::data::name::get_num_parts(&id)
+        .to_u64()
+        .unwrap_or(u64::MAX);
+    let mut ns = decl_name.clone();
+    for _ in 0..num_parts {
+        ns = crate::data::data::name::get_prefix(&ns);
+    }
+    let mk = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![ns.into_obj(), id_stx.clone().into_obj()],
+        1,
+        |m, caps, args| {
+            let ns = <Name as lean_obj::Value>::cast_ref(&caps[0]);
+            let id_stx = <Syntax as lean_obj::Value>::cast_ref(&caps[1]);
+            let new_name = Name::from_obj(args[0].clone());
+            let msg = if crate::data::data::name::is_prefix_of(ns, &new_name) && new_name != *ns {
+                let rel = slean_init::core_data::init::meta::defs::name_replace_prefix(
+                    new_name,
+                    ns,
+                    &Name::anonymous(),
+                );
+                crate::elab::linter::deprecated::mk_replacement_hint(
+                    m,
+                    id_stx,
+                    slean_init::core_data::init::data::to_string::name::name_to_string(rel, true),
+                )
+            } else {
+                Ok(crate::lean_globals::lean::message::NIL.get().clone())
+            };
+            msg.map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+        },
+    );
+    crate::elab::linter::deprecated::check_deprecated_at(
+        m,
+        id_stx,
+        decl_name,
+        DeprecationHint::custom(mk.into_obj()),
+    )
+}
+
+/// The export of `checkDeprecatedOpenedName`.
+#[lean_obj::lean_export("Lean.Elab.OpenDecl.checkDeprecatedOpenedName", boxed)]
+pub fn entry_check_deprecated_opened_name(
+    m: &mut lean_types::monad::MetaM<'_>,
+    id_stx: Syntax,
+    decl_name: Name,
+) -> Res<()> {
+    check_deprecated_opened_name(m, &id_stx, &decl_name)
 }
 
 /// `OpenDecl.resolveNameUsingNamespaces nss idStx`: `resolveNameUsingNamespacesCore` under the

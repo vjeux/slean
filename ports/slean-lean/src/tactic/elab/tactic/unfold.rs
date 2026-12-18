@@ -90,7 +90,13 @@ pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 fn unfold_go(t: &mut TacticM<'_>, id: &Syntax, loc: &Location) -> TacticResult<()> {
     with_main_context(t, |t| {
         t.with_ref_tactic(id, |t| {
-            let e = t.without_recover(|t| elab_term_for_apply(t, id, false))?;
+            // Unfolding acts on occurrences that are already in the goal, so deprecated constants are
+            // not reported.
+            let e = t.without_recover(|t| {
+                crate::tactic::elab::tactic::basic::without_check_deprecated(t, |t| {
+                    elab_term_for_apply(t, id, false)
+                })
+            })?;
             match e.view() {
                 ExprView::Const { decl_name, .. } => {
                     let (n1, n2, n3) = (decl_name.clone(), decl_name.clone(), decl_name.clone());
