@@ -2273,6 +2273,9 @@ struct Enc<'t, T: Terms> {
     /// The types Lean's kernel stores for an inductive block's types and constructors, by name
     /// ([`stored_block_types`]): given back instead of the checker's terms.
     stored: Vec<(Name, Expr)>,
+    /// The recursors Lean's kernel stores for the block ([`crate::stored_recursor`]): their types
+    /// and rules' right-hand sides given back instead of the checker's terms.
+    stored_recs: Vec<crate::stored_recursor::StoredRecursor>,
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2286,6 +2289,7 @@ impl<'t, T: Terms> Enc<'t, T> {
             mdatas: Vec::new(),
             kvt: None,
             stored: Vec::new(),
+            stored_recs: Vec::new(),
         }
     }
 
@@ -2479,6 +2483,11 @@ impl<'t, T: Terms> Enc<'t, T> {
                 .iter()
                 .find(|(k, _)| *k == n)
                 .map(|(_, t)| t.clone()),
+            ConstantInfo::Rec(_) => self
+                .stored_recs
+                .iter()
+                .find(|r| r.name == n)
+                .map(|r| r.ty.clone()),
             _ => None,
         };
         let ty = match stored {
@@ -2526,10 +2535,18 @@ impl<'t, T: Terms> Enc<'t, T> {
             )),
             ConstantInfo::Rec(v) => {
                 let all = self.names(&v.all);
+                let stored_rhs: Option<Vec<Expr>> = self
+                    .stored_recs
+                    .iter()
+                    .find(|r| r.name == n && r.rhs.len() == v.rules.len())
+                    .map(|r| r.rhs.clone());
                 let mut rules = Vec::with_capacity(v.rules.len());
-                for r in &v.rules {
+                for (i, r) in v.rules.iter().enumerate() {
                     let ctor = self.name(r.ctor);
-                    let rhs = self.expr(r.rhs)?;
+                    let rhs = match &stored_rhs {
+                        Some(s) => s[i].clone(),
+                        None => self.expr(r.rhs)?,
+                    };
                     rules.push(RecursorRule::mk(ctor, nat(r.nfields), rhs));
                 }
                 let rules = List::from_vec(rules);
@@ -2842,6 +2859,28 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                         .any(|c| matches!(c, ConstantInfo::Induct(v) if v.num_nested > 0));
                     if !nested {
                         enc.stored = stored_block_types(d);
+                        // The motive's universe: the recursor's first level parameter when it has
+                        // one more than the block (`get_rec_lparams`), else zero.
+                        let rec_lps = generated.iter().find_map(|c| match c {
+                            ConstantInfo::Rec(v) => Some(v.cval.level_params.clone()),
+                            _ => None,
+                        });
+                        let block_lps = match d.view() {
+                            LDeclView::InductDecl { lparams, .. } => lparams.iter().count(),
+                            _ => 0,
+                        };
+                        if let Some(lps) = rec_lps {
+                            let elim_level = if lps.len() > block_lps {
+                                Level::param(enc.name(lps[0]))
+                            } else {
+                                Level::zero()
+                            };
+                            if let Some(recs) =
+                                crate::stored_recursor::stored_recursors(env, d, elim_level)
+                            {
+                                enc.stored_recs = recs;
+                            }
+                        }
                     }
                     let mut out = env.clone();
                     let mut all = true;
