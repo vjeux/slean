@@ -2467,6 +2467,7 @@ lean_obj::lean_module_init! {
         extern_boxed [
             l_ST_Prim_Ref_get___boxed = lean_st_ref_get(void, void, O borrowed, void) -> O;
             l_ST_Prim_Ref_ptrEq___boxed = lean_st_ref_ptr_eq(void, void, O borrowed, O borrowed, void) -> u8;
+            l_ST_Prim_Ref_set___boxed = lean_st_ref_set(void, void, O borrowed, O, void) -> O;
             l_ST_Prim_Ref_swap___boxed = lean_st_ref_swap(void, void, O borrowed, O, void) -> O;
             l_ST_Prim_Ref_take___boxed = lean_st_ref_take(void, void, O borrowed, void) -> O;
             l_ST_Prim_mkRef___boxed = lean_st_mk_ref(void, void, O, void) -> O;
@@ -2587,8 +2588,7 @@ lean_obj::lean_module_init! {
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure",
             "Init.Simproc",
-            "Std.Tactic.BVDecide.LRAT.Internal.Clause",
-            "Std.Tactic.BVDecide.LRAT.Internal.LRATChecker",
+            "Std.Tactic.BVDecide.LRAT.Checker",
             "Std.Tactic.BVDecide.LRAT.Parser",
             "Std.Tactic.BVDecide.Reflect",
             "Std.Async.ContextAsync",

@@ -1408,6 +1408,18 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
 }
 
 // spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
+// terms of `Ref.swap` and introduces `lean_st_ref_put` for `modifyUnsafe`'s put-back; v4.34's
+// `modifyUnsafe` calls `take` followed by `set`, so `lean_st_ref_set` must write into a taken
+// (null) cell just like `lean_st_ref_put`).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_st_ref_set(
+    r: b_lean_obj_arg,
+    a: lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: same contract as `lean_st_ref_put`.
+    unsafe { lean_st_ref_put(r, a) }
+}
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     r: b_lean_obj_arg,
