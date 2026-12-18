@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/LRAT/Trim.lean` (Copyright (c) 2024
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/LRAT/Trim.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): trimming an LRAT proof to the steps the empty clause depends on,
 //! renumbered without gaps, each clause deleted after its last use.
 //!
@@ -194,8 +194,8 @@ impl M {
     }
 
     /// `mapping`: the used steps renumbered, each followed by the deletion of the clauses it
-    /// uses last (`M.getInitialId`, `M.getEmptyId`, `M.getProofStep` and `M.consumeProofStep`
-    /// are its field reads and the step's removal from `proof`).
+    /// uses last (`M.getInitialId`, `M.getEmptyId` and `M.getProofStep` are its reads of the
+    /// context, whose `proof` it leaves as it is).
     fn mapping(&mut self) -> Vec<IntAction> {
         let (empty_id, initial_id) = (self.add_empty_id, self.initial_id);
         let mut next_mapped = initial_id;
@@ -204,7 +204,7 @@ impl M {
         while id <= empty_id {
             if self.is_used(id) {
                 self.register_id_map(id, next_mapped);
-                let step = match self.proof.remove(&id) {
+                let step = match self.proof.get(&id).cloned() {
                     Some(s) => s,
                     None => {
                         crate::sym::sym_m::lean_panic(

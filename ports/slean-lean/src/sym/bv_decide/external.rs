@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): running the external SAT solver on a DIMACS problem and reading its
 //! verdict.
 //!
@@ -190,7 +190,7 @@ fn sat_query_external(
                 throw_error(
                     m,
                     &format!(
-                        "The external prover produced unexpected output, stdout:\n{stdout}\nstderr:\n{stderr}"
+                        "The external prover produced unexpected output, stdout:\n{stdout}stderr:\n{stderr}"
                     ),
                 )
             }
@@ -601,13 +601,11 @@ pub fn run_interruptible(
         read_stderr_pap(child.stderr().clone()).into_obj(),
         dedicated,
     );
-    // `go (timeout * 1000) 1 64 child stdout stderr`
+    // `go (timeout * 1000) child stdout stderr`
     let mut budget_ms: u64 = timeout
         .to_u64()
         .and_then(|t| t.checked_mul(1000))
         .unwrap_or(u64::MAX);
-    let mut sleep_ms: u64 = 1;
-    let max_sleep_ms: u64 = 64;
     let of_except = |m: &mut CoreM<'_>,
                      r: &lean_types::init::prelude::Except<
         lean_types::init::system::io_error::Error,
@@ -655,14 +653,9 @@ pub fn run_interruptible(
                 return Ok(TimedOut::success(output));
             }
             None => {
+                let sleep_ms: u64 = 50;
                 let _ = slean_init::system::init::system::io::sleep(sleep_ms as u32);
-                let next = if sleep_ms >= max_sleep_ms {
-                    sleep_ms
-                } else {
-                    sleep_ms * 2
-                };
                 budget_ms = budget_ms.saturating_sub(sleep_ms);
-                sleep_ms = next;
             }
         }
     }

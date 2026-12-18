@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): reading a SAT assignment back as bitvector values of the atoms, and
 //! explaining a counterexample (uninterpreted symbols, unused relevant hypotheses).
 //!
@@ -253,14 +253,14 @@ fn to_int(w: &Nat, n: &Nat) -> Int {
     }
 }
 
-/// `throwError m!"Value for {T} was not {k} bits but {w} bits"`.
+/// `throwError m!"Value for {T} was not {k} bit but {w} bit"`.
 fn width_error<T>(m: &mut MetaM<'_>, ty: &str, bits: u32, w: &Nat) -> Res<T> {
     let msg = MessageData::compose(
         MessageData::compose(
-            of_str(&format!("Value for {ty} was not {bits} bits but ")),
+            of_str(&format!("Value for {ty} was not {bits} bit but ")),
             crate::core::rt::message::of_text(&w.to_string()),
         ),
-        of_str(" bits"),
+        of_str(" bit"),
     );
     crate::meta::imports::throw_error_meta(m, msg)
 }

@@ -78,7 +78,7 @@ fn verdict(m: &mut CoreM<'_>, outcome: Outcome) -> Res<SolverResult> {
         ))),
         Outcome::Unknown => super::external::throw_error(
             m,
-            "The external prover produced unexpected output, stdout:\nc UNKNOWN\n\nstderr:\n",
+            "The external prover produced unexpected output, stdout:\nc UNKNOWN\nstderr:\n",
         ),
         Outcome::Timeout => throw_sat_timeout(m),
         Outcome::Interrupted => {

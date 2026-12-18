@@ -1,7 +1,7 @@
 //! spec 002 FR29, spec 028 FR9: slean-init's ports of Std.Sat.AIG's cached builders
 //! (Std/Sat/AIG/Cached.lean, CachedGates.lean, If.lean: `mkAtomCached`, `mkConstCached`,
 //! `mkGateCached`, `mkNotCached`, `mkAndCached`, `mkOrCached`, `mkXorCached`, `mkBEqCached`,
-//! `mkImpCached`, `mkIfCached`, `RefVec.ite`) build the same AIGs as stock Lean v4.36.0's: the same
+//! `mkImpCached`, `mkIfCached`, `RefVec.ite`) build the same AIGs as stock Lean v4.34.1's: the same
 //! nodes in the same order (hash-consing hits, constant and duplicate folding, input order) and the
 //! same references, on random programs of builder calls over earlier results. Stock Lean
 //! (`$LEAN_SYSROOT`, skipped without it) runs every program in one `lean --run`;
@@ -86,15 +86,15 @@ def main (args : List String) : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.34.1's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.34.1,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.34.1");
         return None;
     }
     Some(root)
@@ -123,7 +123,7 @@ fn program(rng: &mut Rng) -> String {
     let mut ops: Vec<String> = (0..atoms).map(|v| format!("a {v}")).collect();
     let mut entries = atoms + 1;
     for _ in 0..rng.below(24) {
-        let mut pick = |rng: &mut Rng| format!("{}:{}", rng.below(entries), rng.below(2));
+        let pick = |rng: &mut Rng| format!("{}:{}", rng.below(entries), rng.below(2));
         let (op, added) = match rng.below(13) {
             0 => (format!("a {}", rng.below(6)), 1),
             1 => (format!("c {}", rng.below(2)), 1),
@@ -173,8 +173,21 @@ fn show_decls(aig: &AIG<Obj>) -> String {
 
 /// The program run with slean-init's ports, printed as the driver prints Lean's.
 fn port(prog: &str) -> String {
-    let hash = Hashable::<Obj>::from_obj(Obj::boxed(0));
-    let deq = Obj::boxed(0);
+    // The atoms' `Hashable Nat` and `DecidableEq Nat` instances, which the cache's hashing and
+    // equality call.
+    let hash = Hashable::<Obj>::from_obj(
+        slean_init::lean_globals::init::data::hashable::INST_HASHABLE_NAT
+            .get()
+            .clone()
+            .into_obj(),
+    );
+    let deq = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, a| {
+        Obj::boxed(slean_init::core_data::init::prelude::inst_decidable_eq_nat(
+            Nat::cast_ref(&a[0]),
+            Nat::cast_ref(&a[1]),
+        ) as usize)
+    })
+    .into_obj();
     let mut aig = empty_aig();
     let mut refs: Vec<(u64, bool)> = vec![(0, false)];
     let operand = |refs: &[(u64, bool)], s: &str| {

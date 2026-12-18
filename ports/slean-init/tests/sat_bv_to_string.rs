@@ -1,6 +1,6 @@
 //! spec 002 FR29: slean-init's `toString`s of bv_decide's expressions (Std/Tactic/BVDecide/Bitblast/
 //! BVExpr/Basic.lean and BoolExpr/Basic.lean, `BitVec`'s `toString` from Init/Data/BitVec/Basic.lean)
-//! print what stock Lean v4.36.0's compiled code prints: every `BVExpr`, `BVUnOp`, `BVBinOp`,
+//! print what stock Lean v4.34.1's compiled code prints: every `BVExpr`, `BVUnOp`, `BVBinOp`,
 //! `BVBinPred`, `BVPred`, `Gate` and `BoolExpr` constructor, and `BitVec` constants padded to their
 //! width's hexadecimal digits (a value past 64 bits included). Stock Lean (`$LEAN_SYSROOT`, skipped
 //! without it) prints the same expressions in one `lean --run`. The objects are built here by their
@@ -46,15 +46,15 @@ def main : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.35.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.34.1's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.35.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.35.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.34.1,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.34.1");
         return None;
     }
     Some(root)
@@ -250,7 +250,7 @@ def main : IO Unit := do
 "#;
 
 /// spec 002 FR29: `BVBit`'s derived `Hashable` and `DecidableEq`, and `BVBit`'s `ToString` answer
-/// as stock Lean v4.35.0's compiled instances do.
+/// as stock Lean v4.34.1's compiled instances do.
 #[test]
 fn bv_bit_instances_answer_as_lean_s() {
     use lean_types::init::prelude::{Fin, FinApi};

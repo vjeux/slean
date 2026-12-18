@@ -1,5 +1,5 @@
-//! Std/Tactic/BVDecide/LRAT/Parser.lean (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002
-//! FR29): LRAT proofs read and written in their two formats, drat-trim's binary one and the text
+//! Std/Tactic/BVDecide/LRAT/Parser.lean (v4.34.1; Copyright (c) 2024 Lean FRO, LLC, Apache 2.0;
+//! spec 002 FR29): LRAT proofs read and written in their two formats, drat-trim's binary one and the text
 //! one, line for line over `Std.Internal.Parsec.ByteArray`'s semantics: a failing step fails where
 //! it stands (after what it consumed), `attempt` rewinds, `<|>` and `many` take the other branch or
 //! stop only on a failure that consumed nothing, and `Parser.run` reports `offset <pos>: <error>`.
@@ -162,18 +162,6 @@ fn add_action(
     match (clause.len(), rat_hints.len()) {
         (0, 0) => Ok(IntAction::add_empty(ident, nats(rup_hints))),
         (0, _) => fail("There cannot be any ratHints for adding the empty clause"),
-        (_, 0) if rup_hints.is_empty() => {
-            // An addition without any hints can only be checked as a RAT step without resolution
-            // candidates, e.g. a BVA definition clause on a fresh pivot variable.
-            let pivot = get_pivot(&clause);
-            Ok(IntAction::add_rat(
-                ident,
-                LArray::from_vec(clause),
-                pivot,
-                LArray::new(),
-                LArray::new(),
-            ))
-        }
         (_, 0) => Ok(IntAction::add_rup(
             ident,
             LArray::from_vec(clause),
