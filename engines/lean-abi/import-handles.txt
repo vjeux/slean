@@ -97,8 +97,6 @@ Lean.Meta.Sym.Arith.NormM	NormM	8	-r-r-c-c
 Lean.Meta.Tactic.BVDecide.M	ReifyM	8	-r-r-c-c
 Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	9	r-r-r-c-c
 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM	PreProcessM	6	-c-c-c
-# `ReaderT Context PreProcessM` (a private abbrev; `Context` is one unboxed `Bool`).
-_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.AnalysisM	AnalysisM	12	s-r--r-r-c-c
 # `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).
 _private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.SimprocM	SimprocM	10	r--r-r-c-c
 Lean.Meta.Grind.GrindM	GrindM	9	--r-r-c-c
