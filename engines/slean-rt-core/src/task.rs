@@ -186,6 +186,19 @@ fn threads() -> Option<usize> {
         .ok()
 }
 
+/// How [`fork_runtime`]'s error starts when another thread lives (a pool of another library, the
+/// decoding threads of a region cache fill): a process that cannot fork again, which another
+/// process must take over ([`fork_refused_for_threads`]).
+const FORK_REFUSED_FOR_THREADS: &str = "fork_runtime:";
+
+/// Whether `err`, an error of [`fork_runtime`], refused the fork because another thread lives: a
+/// fork server hands its request to a process of its own that has none (a lake worker's
+/// pristine process forks one anew, spec 031 FR66).
+pub fn fork_refused_for_threads(err: &str) -> bool {
+    err.strip_prefix(FORK_REFUSED_FOR_THREADS)
+        .is_some_and(|r| r.ends_with("known to hold nothing"))
+}
+
 /// spec 010 FR27: forks a process that goes on running Lean code, tasks included, from a parent
 /// whose task manager is quiet: no task queued or running, every worker parked
 /// ([`with_workers_parked`]), and no thread alive but those, the caller and `lean_main`'s blocked
@@ -207,7 +220,7 @@ pub fn fork_runtime() -> Result<libc::pid_t, String> {
             && n != known
         {
             return Err(format!(
-                "fork_runtime: {n} threads, of which {known} are known to hold nothing"
+                "{FORK_REFUSED_FOR_THREADS} {n} threads, of which {known} are known to hold nothing"
             ));
         }
         // what the process buffered is written once, by the parent, not again by the child

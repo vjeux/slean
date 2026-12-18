@@ -599,6 +599,9 @@ pub fn ensure_cached(
             if entry(&id).is_some_and(|(_, c)| c) {
                 return Some(Ok(dir.join("m")));
             }
+            // spec 017 FR28: a cold cache: the import walk fills the modules it discovers next on
+            // workers ahead of it.
+            slean_olean::prevalidate::note_fill();
             let files = match module_files(held, name, search) {
                 Ok(f) => f,
                 Err(e) => return Some(Err(e)),

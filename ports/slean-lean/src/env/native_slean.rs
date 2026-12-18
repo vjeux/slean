@@ -51,6 +51,91 @@ pub fn install_store_hook() {
     crate::data::util::path::set_store_root_hook(store_holds_root);
     slean_rt::io::set_virtual_file_hook(virtual_file);
     slean_olean_abi::externs::set_held_part_hook(held_part_bytes);
+    slean_olean::prevalidate::set_filler(fill_own);
+}
+
+/// spec 017 FR28: fills the region cache entry of module `name` from its own `.slean` at `slean`
+/// (slean-olean's prevalidation workers, ahead of the import walk that reads it, which then maps
+/// it): nothing for a module pack, which the walk builds from its rows (`read_own_pack`), nor
+/// when the entry is there. What fails is the walk's to report, which decodes it again.
+fn fill_own(slean: &str, name: &str) {
+    let path = PathBuf::from(slean);
+    let mut magic = [0u8; 8];
+    let readable = std::fs::File::open(&path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+        .is_ok();
+    if !readable || slean_pack::raw::is_pack(&magic) {
+        return;
+    }
+    let _ = slean_db::native::ensure_cached(&Held::Own(path), name, &search);
+}
+
+/// spec 017 FR28: the own `.slean` of module `m` (its path, then its dotted name) when an import
+/// reads it from there (spec 017 FR44's (b): no `.olean` on disk, no store of its directory
+/// holding it): what the import walk submits for filling ahead of it once the region cache is a
+/// cold one.
+pub fn own_slean_of(m: &Name) -> Option<(String, String)> {
+    let m_file = crate::data::util::path::find_olean(m.clone()).ok()?;
+    if crate::env::module_data::on_disk(&m_file) {
+        return None;
+    }
+    let olean = PathBuf::from(m_file.to_string().as_str());
+    let Held::Own(own) = slean_db::native::find_own(&olean)? else {
+        return None;
+    };
+    let name = dotted(m)?;
+    // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
+    let rel = name.len() + ".olean".len();
+    let o = olean.to_str()?;
+    let dir = o.get(..o.len().checked_sub(rel + 1)?)?;
+    if slean_db::native::find_in_store(Path::new(dir), &name, &search).is_some() {
+        return None;
+    }
+    sweep(Path::new(dir));
+    Some((own.to_string_lossy().into_owned(), name))
+}
+
+/// spec 017 FR28: submits the own `.slean` files of the search-path directory `dir` (its tree, but
+/// those with an `.olean` beside them) for filling behind the walk's own, once per process, when
+/// the first of its modules is filled: none for a directory with a store, whose modules it holds.
+fn sweep(dir: &Path) {
+    static SWEPT: Mutex<Option<std::collections::HashSet<PathBuf>>> = Mutex::new(None);
+    if !SWEPT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Default::default)
+        .insert(dir.to_path_buf())
+        || dir.join(STORE_FILE).is_file()
+    {
+        return;
+    }
+    fn walk(d: &Path, prefix: &mut Vec<String>, out: &mut Vec<(String, String)>) {
+        let Ok(entries) = std::fs::read_dir(d) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            let Ok(kind) = e.file_type() else { continue };
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if kind.is_dir() {
+                prefix.push(stem.to_string());
+                walk(&path, prefix, out);
+                prefix.pop();
+            } else if path.extension().is_some_and(|x| x == "slean")
+                && !path.with_extension("olean").exists()
+                && !stem.starts_with('.')
+            {
+                prefix.push(stem.to_string());
+                out.push((path.to_string_lossy().into_owned(), prefix.join(".")));
+                prefix.pop();
+            }
+        }
+    }
+    let mut fills = Vec::new();
+    walk(dir, &mut Vec::new(), &mut fills);
+    slean_olean::prevalidate::submit_sweep(fills);
 }
 
 /// slean-db's `native::held_part_meta` as slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a

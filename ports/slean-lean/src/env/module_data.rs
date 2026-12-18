@@ -1380,6 +1380,19 @@ impl Core<'_> {
                 .collect();
             slean_olean::prevalidate::submit(chains);
         }
+        // spec 017 FR28: on a cold region cache, the modules about to be read from their own
+        // `.slean` files (a toolchain whose library slean built) filled on workers ahead of this
+        // walk, which then maps them: it decoded them one after the other, 34 s for `import Lean`
+        // on a fresh cache where the next run took 0.54 s (and every `lake build` started on one
+        // waited for it: batteries 40 s where a warm cache took 15 s).
+        if slean_olean::prevalidate::filling() {
+            let fills: Vec<(String, String)> = imports
+                .iter()
+                .filter(|i| self.lookup(i.module()).is_none())
+                .filter_map(|i| crate::env::native_slean::own_slean_of(i.module()))
+                .collect();
+            slean_olean::prevalidate::submit_fills(fills);
+        }
         for i in imports.iter() {
             let needs_data = needs_data && (i.is_exported() || import_all);
             let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();
@@ -1510,7 +1523,11 @@ pub fn import_modules_core(
         summaries: Default::default(),
         imports: Default::default(),
     };
-    core.go(imports, true, is_exported, true, false)?;
+    let walked = core.go(imports, true, is_exported, true, false);
+    // spec 017 FR28: the import is made: what the workers have not taken of the cold directories'
+    // other modules is no longer filled.
+    slean_olean::prevalidate::end_sweep();
+    walked?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     if (global_level as u8) < OLeanLevel::Private as u8 {

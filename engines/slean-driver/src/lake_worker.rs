@@ -131,6 +131,9 @@ fn serve_requests(
     };
     let mut handed = Some(std::fs::File::from(handed));
     let input = std::io::BufReader::new(std::fs::File::from(input));
+    // The request handed back to the pristine process, which this process is for: not handed back
+    // again.
+    let handed_back = pending.clone();
     let lines = pending.map(Ok).into_iter().chain(input.lines());
     for line in lines {
         let Ok(line) = line else {
@@ -161,14 +164,36 @@ fn serve_requests(
                         }
                         (id, Err("the worker's pristine process is gone".to_string()))
                     }
-                    _ => {
-                        let answer = serve(&req);
-                        match &answer {
-                            Ok(_) => slean_base::logln!("lake-worker", "run {file}"),
-                            Err(why) => slean_base::logln!("lake-worker", "decline {file} {why}"),
+                    _ => match serve(&req) {
+                        // A run that could not be forked because this process's import started
+                        // threads (a cold region cache filled from the toolchain's `.slean`
+                        // files: slean-db's decoding threads, the filling workers, spec 017
+                        // FR28) goes back to the pristine process, which forks a process anew
+                        // for it, single-threaded, its import of the same modules a warm one:
+                        // this process could fork no other run of the build (157 of a cold
+                        // batteries build's 188 runs declined, each then a `lean` of its own).
+                        Err(why)
+                            if slean_rt::task::fork_refused_for_threads(&why)
+                                && handed_back.as_deref() != Some(line.as_str()) =>
+                        {
+                            slean_base::logln!("lake-worker", "restart {file} {why}");
+                            if let Some(mut h) = handed.take()
+                                && h.write_all(line.as_bytes()).is_ok()
+                            {
+                                return 0;
+                            }
+                            (id, Err("the worker's pristine process is gone".to_string()))
                         }
-                        (id, answer)
-                    }
+                        answer => {
+                            match &answer {
+                                Ok(_) => slean_base::logln!("lake-worker", "run {file}"),
+                                Err(why) => {
+                                    slean_base::logln!("lake-worker", "decline {file} {why}")
+                                }
+                            }
+                            (id, answer)
+                        }
+                    },
                 }
             }
             Err(e) => (Json::Null, Err(format!("not a request: {e}"))),

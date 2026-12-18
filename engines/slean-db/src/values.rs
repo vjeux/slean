@@ -2212,11 +2212,15 @@ impl<'a> Decoder<'a> {
         let (enc, segs, blocks) = (&*self.enc, &self.segs[..], &self.blocks[..]);
         let ks: Vec<usize> = (self.done..need).collect();
         // Each segment's objects, children and data bytes, then the arrays grown once and split
-        // into the segments' parts, which decode in parallel straight into them.
-        let sizes: Vec<(usize, usize, usize)> = ks
-            .par_iter()
-            .map(|&k| seg_sizes(enc, segs, blocks, total, k))
-            .collect::<Result<_>>()?;
+        // into the segments' parts, which decode in parallel straight into them. On the decoding
+        // threads too: rayon's global pool, which a `par_iter` outside them takes, starts a thread
+        // a core (176 in a `lean` on a 176-core machine, each process decoding a module), and a
+        // lake worker with those threads can no longer fork its runs (spec 031 FR66).
+        let sizes: Vec<(usize, usize, usize)> = run_on(decode_pool(), || {
+            ks.par_iter()
+                .map(|&k| seg_sizes(enc, segs, blocks, total, k))
+                .collect::<Result<_>>()
+        })?;
         let d = &mut self.d;
         let (o0, k0, d0) = (d.tags.len(), d.kids.len(), d.data.len());
         let no: usize = sizes.iter().map(|s| s.0).sum();
