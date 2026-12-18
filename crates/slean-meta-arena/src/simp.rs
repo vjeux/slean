@@ -97,9 +97,11 @@ pub struct SimpThm {
     pub origin: OriginRef,
 }
 
+pub mod simproc;
+
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
-pub trait SimpHost: SynthHost {
+pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `checkSystem "simp"`: an interrupt, or the heartbeat budget.
     fn simp_check_system(chk: &mut Checker<'_, Self>) -> R<()>;
 
@@ -147,9 +149,24 @@ pub trait SimpHost: SynthHost {
     /// Whether `getSimpCongrTheorems` has theorems for `n`.
     fn simp_has_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
-    /// Whether a simproc of the context's arrays may run on `e` (`pre` or `post`): an entry of
-    /// their discrimination trees matches it.
+    /// Whether a simproc of the context's arrays may run on `e` (`pre` or `post`) in `dsimp`: an
+    /// entry of their discrimination trees matches it.
     fn simprocs_match(chk: &mut Checker<'_, Self>, pre: bool, e: ExprId) -> R<bool>;
+
+    /// The number of `Simprocs` in the context's array, none when the `simprocs` option is off.
+    fn simproc_array_count(chk: &mut Checker<'_, Self>) -> usize;
+
+    /// `getMatchWithExtra` on array element `j`'s `pre` (or `post`) discrimination tree (at the
+    /// configuration the caller sets): each candidate, in Lean's order.
+    fn simproc_candidates(
+        chk: &mut Checker<'_, Self>,
+        j: usize,
+        pre: bool,
+        e: ExprId,
+    ) -> R<Vec<simproc::SimprocCand>>;
+
+    /// `recordSimpTheorem (.decl declName post)`
+    fn simp_record_simproc(chk: &mut Checker<'_, Self>, n: NameId, post: bool);
 
     /// `recordSimpTheorem o`
     fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
@@ -191,11 +208,12 @@ impl Res {
     }
 }
 
-/// `Simp.Step` from the default methods (`.done` comes from simprocs and `decide`, which the
-/// engine declines).
+/// `Simp.Step` from the default methods (`.done` comes from simprocs, and from `decide`, which
+/// the engine declines).
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Visit(Res),
+    Done(Res),
     Continue(Option<Res>),
 }
 
@@ -222,8 +240,9 @@ pub struct Simp {
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
-    /// `parent?` is not read by the default methods: it is not kept.
-    _parent: (),
+    /// `parent?`: the term whose arguments (`simpAppUsingCongr`) or body (`simpLambda`) are
+    /// being simplified (`withParent`), which `simpArith` reads.
+    parent: Option<ExprId>,
 }
 
 impl Simp {
@@ -241,7 +260,7 @@ impl Simp {
             well_behaved_discharge: true,
             depth: 0,
             max_depth: u64::MAX,
-            _parent: (),
+            parent: None,
         }
     }
 
@@ -253,9 +272,6 @@ impl Simp {
         }
         if c.decide {
             return Err("simp: decide");
-        }
-        if c.arith {
-            return Err("simp: arith");
         }
         if c.ground {
             return Err("simp: ground");
@@ -472,6 +488,8 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
 /// `withLocalDecl`), the body simplified (`withNewLemmas`: with the default methods, whose
 /// discharger is well behaved and without `contextual`, the same cache), `Result.addLambdas`.
 fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    // `withParent e`
+    let parent = s.parent.replace(e);
     // The variables are in the local context of the metavariables made under them.
     let open = chk.ctx.mctx().open_locals.len();
     let r = (|| {
@@ -491,6 +509,7 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         add_lambdas(chk, r, &xs)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
+    s.parent = parent;
     r
 }
 
@@ -1000,6 +1019,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         C::simp_check_system(chk)?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
+            Step::Done(r) => Ok(cache_result(s, e, r)),
             Step::Visit(r) => {
                 let r2 = simp_loop(chk, s, r.expr)?;
                 let r = res_trans(chk, r, r2)?;
@@ -1034,6 +1054,10 @@ fn visit_pre_continue<C: SimpHost>(
 /// `simpLoop.visitPost`
 fn visit_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, r: Res) -> R<Res> {
     match post(chk, s, r.expr)? {
+        Step::Done(r2) => {
+            let r = res_trans(chk, r, r2)?;
+            Ok(cache_result(s, e, r))
+        }
         Step::Continue(None) => visit_post_continue(chk, s, e, r),
         Step::Visit(r2) | Step::Continue(Some(r2)) => {
             let r = res_trans(chk, r, r2)?;
@@ -1157,7 +1181,11 @@ fn congr_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId)
     if auto_congr_theorem_needed(chk, e)? {
         return decline("simp: an automatically generated congruence theorem");
     }
-    simp_app_using_congr(chk, s, e)
+    // `withParent e <| simpAppUsingCongr e`
+    let parent = s.parent.replace(e);
+    let r = simp_app_using_congr(chk, s, e);
+    s.parent = parent;
+    r
 }
 
 /// Whether `tryAutoCongrTheorem? e` would use a congruence theorem: `mkCongrSimp? f` is not
@@ -1507,12 +1535,8 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
     {
         return decline("simp: simpMatch");
     }
-    // `userPreSimprocs`
-    if C::simprocs_match(chk, true, e)? {
-        return decline("simp: a pre simproc");
-    }
-    // `simpUsingDecide` (`decide := false`)
-    Ok(Step::Continue(None))
+    // `userPreSimprocs`, then `simpUsingDecide` (`decide := false`).
+    Ok(simproc::user_simprocs(chk, s, e, false)?.unwrap_or(Step::Continue(None)))
 }
 
 /// `post e` with the default methods (`postDefault`): `rewritePost`, the simprocs, `simpGround`,
@@ -1524,10 +1548,49 @@ fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ste
             return Ok(Step::Visit(r));
         }
     }
-    if C::simprocs_match(chk, false, e)? {
-        return decline("simp: a post simproc");
+    // `userPostSimprocs >> simpGround >> simpArith >> simpUsingDecide` (`andThen`: a
+    // `.continue` with a result goes on with its term, and the rest's step is composed with it,
+    // `mkEqTransResultStep`); `ground` and `decide` are off.
+    match simproc::user_simprocs(chk, s, e, true)? {
+        None => simp_arith_step(chk, s, e),
+        Some(Step::Continue(Some(r))) => {
+            let step = simp_arith_step(chk, s, r.expr)?;
+            mk_eq_trans_result_step(chk, r, step)
+        }
+        Some(step) => Ok(step),
     }
-    Ok(Step::Continue(None))
+}
+
+/// `simpArith e` as a step (`arith` off: `.continue`).
+fn simp_arith_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    if !s.cfg.arith {
+        return Ok(Step::Continue(None));
+    }
+    Ok(match crate::simp_arith::simp_arith(chk, e, s.parent)? {
+        crate::simp_arith::Arith::None => Step::Continue(None),
+        crate::simp_arith::Arith::Visit(expr, proof) => Step::Visit(Res {
+            expr,
+            proof: Some(proof),
+            cache: true,
+        }),
+        crate::simp_arith::Arith::Uncached => Step::Continue(Some(Res {
+            expr: e,
+            proof: None,
+            cache: false,
+        })),
+    })
+}
+
+/// `mkEqTransResultStep r s`
+fn mk_eq_trans_result_step<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, s: Step) -> R<Step> {
+    Ok(match s {
+        Step::Done(r2) => Step::Done(mk_eq_trans_opt(chk, r.proof, r.cache, r2)?),
+        Step::Visit(r2) => Step::Visit(mk_eq_trans_opt(chk, r.proof, r.cache, r2)?),
+        Step::Continue(None) => Step::Continue(Some(r)),
+        Step::Continue(Some(r2)) => {
+            Step::Continue(Some(mk_eq_trans_opt(chk, r.proof, r.cache, r2)?))
+        }
+    })
 }
 
 /// `rewrite? e thms.post (or .pre) thms.erased` with `index := true` (`rewriteUsingIndex?`).

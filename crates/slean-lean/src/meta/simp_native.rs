@@ -343,6 +343,27 @@ fn decode_proof(chk: &mut slean_kernel::Checker<'_, MetaCtx>, p: &Expr) -> slean
     })
 }
 
+/// `Expr.lt` orders free variables by their names (`simpArith`'s atoms): a foreign one's, from
+/// the question's local context; one the engine opened has none it knows (declined).
+impl slean_meta_arena::simp_arith::ArithHost for MetaCtx {
+    fn fvar_name(chk: &mut slean_kernel::Checker<'_, Self>, x: FVarId) -> Option<NameId> {
+        use lean_types::lean::expr::FVarIdApi as _;
+        let FVarId(i) = x;
+        if i & FOREIGN_FVAR == 0 {
+            return None;
+        }
+        let o = chk
+            .ctx
+            .fvar_objs
+            .get((i & !FOREIGN_FVAR) as usize)
+            .cloned()?;
+        let n = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o)
+            .name()
+            .clone();
+        Some(chk.ctx.name_id(&mut chk.st, &n))
+    }
+}
+
 impl SimpHost for MetaCtx {
     fn simp_check_system(_chk: &mut slean_kernel::Checker<'_, Self>) -> slean_kernel::R<()> {
         Ok(())
@@ -498,6 +519,61 @@ impl SimpHost for MetaCtx {
             }
         }
         Ok(false)
+    }
+
+    fn simproc_array_count(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+        let s = seed(chk);
+        if s.simprocs_on {
+            s.simprocs.iter().count()
+        } else {
+            0
+        }
+    }
+
+    fn simproc_candidates(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        j: usize,
+        pre: bool,
+        e: ExprId,
+    ) -> slean_kernel::R<Vec<slean_meta_arena::simp::simproc::SimprocCand>> {
+        let Some(s) = seed(chk).simprocs.iter().nth(j).cloned() else {
+            return Ok(Vec::new());
+        };
+        let d = if pre { s.pre() } else { s.post() };
+        let cands = match_with_extra(chk, (1_000_000 + j, !pre), d.as_obj().clone(), e)?;
+        use lean_containers::PersistentHashSetExt as _;
+        let erased =
+            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(
+                s.erased(),
+            );
+        let mut out = Vec::with_capacity(cands.len());
+        for (o, extra) in cands {
+            let entry = <SimprocEntry as Value>::from_obj(o);
+            let n = entry.to_simproc_o_lean_entry().decl_name().clone();
+            let is_erased = erased.contains(&n);
+            let name = chk.ctx.name_id(&mut chk.st, &n);
+            out.push(slean_meta_arena::simp::simproc::SimprocCand {
+                name,
+                extra,
+                erased: is_erased,
+            });
+        }
+        Ok(out)
+    }
+
+    fn simp_record_simproc(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId, post: bool) {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let origin = Origin::decl(name, post, false);
+        let s = seed(chk);
+        let i = match s.origins.iter().position(|o| *o == origin) {
+            Some(i) => i,
+            None => {
+                s.origins.push(origin);
+                s.origins.len() - 1
+            }
+        };
+        s.used.push(OriginRef(i as u32));
     }
 
     fn simp_record(chk: &mut slean_kernel::Checker<'_, Self>, o: OriginRef) {

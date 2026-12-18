@@ -25,6 +25,7 @@ pub mod infer;
 mod level;
 pub mod offset;
 pub mod simp;
+pub mod simp_arith;
 pub mod synth;
 
 pub use rustc_hash::{FxHashMap, FxHashSet};
