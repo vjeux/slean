@@ -157,6 +157,17 @@ impl IdTable {
         self.len = 0;
     }
 
+    /// Gives back what the table grew to past room for `keep` entries. What it holds is left for
+    /// the next session, which empties the table before its first insert ([`IdTable::reset`]).
+    pub(crate) fn shrink_to(&mut self, keep: usize) {
+        let size = size_for(keep);
+        if self.slots.len() > size {
+            self.slots = vec![[0, 0]; size];
+            self.mask = size - 1;
+            self.len = 0;
+        }
+    }
+
     /// The number of entries.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {

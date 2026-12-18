@@ -928,8 +928,8 @@ impl Buffers {
         if self.big_index.capacity() > 1 << 10 {
             self.big_index = HashTable::with_capacity(1 << 8);
         }
-        self.val_index.reset(self.keep);
-        self.env_index.reset(self.keep / 2);
+        self.val_index.shrink_to(self.keep);
+        self.env_index.shrink_to(self.keep / 2);
     }
 }
 
