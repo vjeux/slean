@@ -784,7 +784,7 @@ pub mod exports {
     pub fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: Name) -> R<bool> {
         super::should_generate_eqn_thms(m, &decl_name)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Eqns.0.Lean.Meta.alreadyGenerated?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.alreadyGenerated?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn already_generated_q(
         m: &mut MetaM<'_>,
         decl_name: Name,
