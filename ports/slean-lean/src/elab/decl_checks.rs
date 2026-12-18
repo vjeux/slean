@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `checkNotAlreadyDeclared` and `applyVisibility`
+//! Port of Lean v4.37.0's `checkNotAlreadyDeclared` and `applyVisibility`
 //! (`src/Lean/Elab/DeclModifiers.lean`, Copyright Microsoft Corporation, Apache 2.0) at `MetaM`
 //! (and the `TermElabM` above it), for the declaration elaborators' ports, in place of the
 //! compiled call-site specializations they called (oracle's aux tracking, Dec 11). Added by

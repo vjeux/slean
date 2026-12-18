@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/ParserCompiler.lean` (Copyright Sebastian Ullrich, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/ParserCompiler.lean` (Copyright Sebastian Ullrich, Apache 2.0)
 //! on lean-obj's safe API: compiling parser declarations into other programs (formatters and
 //! parenthesizers): `replaceParserTy`, `parserNodeKind?`, `compileParserExpr` and
 //! `compileEmbeddedParsers`. `registerParserCompiler` (unsafe: it evaluates constants) and the

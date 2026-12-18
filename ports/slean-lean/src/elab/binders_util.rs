@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BindersUtil.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/BindersUtil.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): `expandOptType`, `getMatchAltsNumPatterns`, `expandMatchAlt`. The quotation-built
 //! macros (`shouldExpandMatchAlt`, `expandMatchAlts?`, `clearInMatchAlt`, `clearInMatch`) stay
 //! compiled.

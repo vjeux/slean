@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/UnusedSimpArgs.lean` (Copyright Lean FRO, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/Linter/UnusedSimpArgs.lean` (Copyright Lean FRO, Apache 2.0)
 //! on lean-obj's safe API: the linter's `run` (`unusedSimpArgs._lam_0`), which every command runs:
 //! the `simp` arguments no run of their `simp` used (the masks of the `UnusedSimpArgsInfo` custom
 //! infos, or-ed per range). `warnUnused` stays compiled, run through `liftCoreM`.

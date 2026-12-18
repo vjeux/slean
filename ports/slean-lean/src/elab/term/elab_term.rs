@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Term.lean` (Copyright (c) 2019 Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/Term.lean` (Copyright (c) 2019 Microsoft Corporation,
 //! Apache 2.0; authors Leonardo de Moura, Sebastian Ullrich): `Term.expandDeclId`, the builtin
 //! incremental elaborators and `isIncrementalElab`. Its `builtin_initialize`s are startup code.
 

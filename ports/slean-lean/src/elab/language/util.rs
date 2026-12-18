@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Language/Util.lean` (Copyright Lean FRO, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Language/Util.lean` (Copyright Lean FRO, Apache 2.0):
 //! `SnapshotTree.trace`, the snapshot tree as nested trace nodes (`trace.Elab.snapshotTree`),
 //! waiting synchronously on every child. Module handed to meta-match by frontend (Dec 11).
 

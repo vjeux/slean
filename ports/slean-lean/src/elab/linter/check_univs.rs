@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/CheckUnivs.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Linter/CheckUnivs.lean` (Copyright Lean FRO, Apache 2.0) on
 //! lean-obj's safe API: the `checkUnivs` linter, which every command runs (under the compiled
 //! `withSetOptionIn`): universe parameters of a new declaration that only occur together in
 //! `max`. `univParamsGrouped`, `badParams` and the linter's body (`checkUnivsLinter._lam_0`).

@@ -1,4 +1,4 @@
-//! More of Lean v4.36.0's `src/Lean/Level.lean` (Copyright Microsoft Corporation, Apache 2.0)
+//! More of Lean v4.37.0's `src/Lean/Level.lean` (Copyright Microsoft Corporation, Apache 2.0)
 //! on lean-obj's safe API: the level pretty printer's `PP.toResult`, `Result.succ`/`max`/`imax`
 //! and `Result.quote`, and `Level.quote`.
 

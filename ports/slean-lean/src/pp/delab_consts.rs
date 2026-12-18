@@ -1,4 +1,4 @@
-//! The `DelabM` instances of Lean v4.36.0's `src/Lean/PrettyPrinter/Delaborator/Basic.lean`
+//! The `DelabM` instances of Lean v4.37.0's `src/Lean/PrettyPrinter/Delaborator/Basic.lean`
 //! (Copyright Microsoft Corporation, Apache 2.0) built from their definitions (spec 002 FR16):
 //! `MonadReaderOf SubExpr`, `MonadWithReaderOf SubExpr` and `MonadStateOf HoleIterator`, their
 //! methods native closures of their ported lambdas (`lam_entries`), never Rust closures.

@@ -1,4 +1,4 @@
-//! The constants of Lean v4.36.0's `src/Lean/Parser/Types.lean`, `src/Lean/Parser/Basic.lean` and
+//! The constants of Lean v4.37.0's `src/Lean/Parser/Types.lean`, `src/Lean/Parser/Basic.lean` and
 //! `src/Lean/Parser/Extension.lean` (Copyright Microsoft Corporation, Apache 2.0), built on the
 //! safe API from their definitions (spec 002 FR16) instead of copied from the compiled originals'
 //! globals: the precedences, the empty syntax stack, `epsilonInfo`, the token parsers without

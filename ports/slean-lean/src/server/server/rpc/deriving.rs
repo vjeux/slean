@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Server/Rpc/Deriving.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Server/Rpc/Deriving.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the `RpcEncodable` deriving handler. The commands it elaborates are built as the
 //! handler's syntax quotations build them (`crate::elab::quot`): every node, atom and identifier
 //! at `SourceInfo.fromRef` of the current reference, identifiers with the current macro scope and

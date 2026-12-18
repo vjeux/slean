@@ -1,4 +1,4 @@
-//! Port of the hand-written `Repr` instances of Lean v4.36.0's
+//! Port of the hand-written `Repr` instances of Lean v4.37.0's
 //! `src/Lean/DocString/Extension.lean` (Copyright Lean FRO, LLC, Apache 2.0): `ElabInline`'s,
 //! `ElabBlock`'s and `VersoModuleDocs`'s (spec 002 FR16). The derived ones stay Lean's (spec 002
 //! FR17).

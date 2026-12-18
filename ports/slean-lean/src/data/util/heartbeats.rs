@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Util/Heartbeats.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Util/Heartbeats.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the heartbeat budget of the current `CoreM` computation. `withHeartbeats` is
 //! monad-generic: plain Rust over the caller's dictionaries.
 

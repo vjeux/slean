@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Widget/UserWidget.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Widget/UserWidget.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the widget module registry and panel widgets
 //! (`addBuiltinModule`, `evalPanelWidgets`, `WidgetInstance.ofHash`, `savePanelWidgetInfo`,
 //! `widgetInfosAt?`) and the RPC procedures `getWidgetSource` and `getWidgets` (with

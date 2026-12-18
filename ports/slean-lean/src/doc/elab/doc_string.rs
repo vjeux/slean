@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString.lean` (Copyright Lean FRO, LLC; Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Elab/DocString.lean` (Copyright Lean FRO, LLC; Apache 2.0) on
 //! the safe API: the docstring elaboration monad `DocM`, its lift from `TermElabM`, and the
 //! elaborators of Verso inline and block elements, references and module-doc snippets.
 //!

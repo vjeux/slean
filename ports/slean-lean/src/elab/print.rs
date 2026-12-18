@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Print.lean` (Copyright (c) 2020 Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/Print.lean` (Copyright (c) 2020 Microsoft Corporation,
 //! Leonardo de Moura, Apache 2.0): `#print`, `#print sig`, `#print axioms` and `#print eqns`,
 //! and the messages they log (headers with attributes, modifiers and universe parameters;
 //! definitions, inductives, recursors, structures, equations).

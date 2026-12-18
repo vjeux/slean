@@ -1,4 +1,4 @@
-//! The monad-generic `SubExpr` helpers of Lean v4.36.0's
+//! The monad-generic `SubExpr` helpers of Lean v4.37.0's
 //! `src/Lean/PrettyPrinter/Delaborator/SubExpr.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): `descend`, the `with*` navigators and `nextExtraPos`, on the caller's dictionaries
 //! (`Monad`, `MonadReaderOf SubExpr`, `MonadWithReaderOf SubExpr`, `MonadLiftT MetaM`,

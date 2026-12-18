@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/App.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Elab/App.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! the application elaborator's helpers in `TermElabM`/`MetaM` (named arguments, argument type
 //! checks, projections, instance arguments). `ElabAppArgs` and `ElabElim` (their own monads), the
 //! hint-building errors and the `app`/`ident`/... elaborators stay compiled for now.

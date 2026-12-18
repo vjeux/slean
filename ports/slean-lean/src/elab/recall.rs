@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Recall.lean` (Copyright Mario Carneiro, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Elab/Recall.lean` (Copyright Mario Carneiro, Apache 2.0):
 //! the `recall` and `recall?` commands.
 
 use lean_obj::closure::Closure;

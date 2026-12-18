@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/PostprocessTraces/Basic.lean` (Copyright 2026 Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/PostprocessTraces/Basic.lean` (Copyright 2026 Lean FRO, LLC,
 //! Apache 2.0): trace trees (the structured view of a trace message that trace postprocessors
 //! transform), their decomposition and reassembly, the tree operations, and the container of a
 //! reported trace message with its postprocessing.

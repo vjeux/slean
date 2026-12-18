@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Util/OccursCheck.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Util/OccursCheck.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `occursCheck`, whether an expression mentions a metavariable
 //! directly or through assignments and delayed assignments.
 use lean_obj::{Obj, Value};

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `logAt` and its shorthands (`src/Lean/Log.lean`) and `CoreM`'s
+//! Port of Lean v4.37.0's `logAt` and its shorthands (`src/Lean/Log.lean`) and `CoreM`'s
 //! `MonadLog` instance (`src/Lean/CoreM.lean`, Copyright Microsoft Corporation, Apache 2.0),
 //! generic over [`LogM`]: every monad that lifts `MonadLog` from `CoreM` (its reference, file map and
 //! name, and `logMessage`) and `addMessageContext` from its own layer ([`TraceM`]), and

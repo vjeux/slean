@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/AutoBound.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/AutoBound.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): which names may be auto-bound as implicits, and the auto-bound context. The options and
 //! the context's `Inhabited`/`EmptyCollection` instances are the module's (initializer) constants.
 

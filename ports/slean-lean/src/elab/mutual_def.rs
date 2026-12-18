@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/MutualDef.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/MutualDef.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the header checks of mutual definitions and their helpers. Header and body elaboration,
 //! the closure computation and `elabMutualDef` stay compiled for now.
 

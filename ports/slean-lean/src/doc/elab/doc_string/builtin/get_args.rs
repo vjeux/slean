@@ -1,5 +1,5 @@
 //! The `getArgs` wrappers of `Lean.Elab.DocString.Builtin` and `.Keywords`' roles, code blocks and
-//! commands: the definitions `genWrapper` (Lean/Elab/DocString.lean, Lean v4.36.0; Copyright Lean
+//! commands: the definitions `genWrapper` (Lean/Elab/DocString.lean, Lean v4.37.0; Copyright Lean
 //! FRO, LLC; Apache 2.0) elaborates for each `@[builtin_doc_*]` declaration. Each takes the
 //! parameters from the argument list in order (`takePositional`, `takeNamed`, `takeMany`,
 //! `takeFlag`), checks that none is left (`noMoreArgs`) and runs the declaration on them and the

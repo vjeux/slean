@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Server/CodeActions/UnknownIdentifier.lean` (Copyright Lean
+//! Port of Lean v4.37.0's `src/Lean/Server/CodeActions/UnknownIdentifier.lean` (Copyright Lean
 //! FRO, Apache 2.0) on SAFETY.md's safe API, first part: `compareRanges`,
 //! `collectOpenNamespaces` and `computeIdQuery?`. The snapshot and request functions
 //! (`waitUnknownIdentifierRanges`, `computeDotQuery?`, the code action handlers and providers)

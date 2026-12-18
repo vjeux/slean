@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Attributes.lean` (Copyright (c) 2019 Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Elab/Attributes.lean` (Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0; author Leonardo de Moura): attribute syntax to `Attribute`.
 
 use lean_obj::Obj;

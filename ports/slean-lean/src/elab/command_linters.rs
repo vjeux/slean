@@ -1,4 +1,4 @@
-//! Port of the linter runners of Lean v4.36.0's `src/Lean/Elab/Command.lean` (Copyright
+//! Port of the linter runners of Lean v4.37.0's `src/Lean/Elab/Command.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0). Covers `runLinters`, `runModuleLinters`,
 //! `runStatefulLinters`, `initialLinterStates` and `prevLinterStatesTask`, plus the
 //! `withTraceNode` and `profileitM` they run under, at `CommandElabM`. Module handed to meta-match

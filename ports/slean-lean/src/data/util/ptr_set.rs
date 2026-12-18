@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Util/PtrSet.lean` (Copyright Leonardo de Moura, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Util/PtrSet.lean` (Copyright Leonardo de Moura, Apache 2.0):
 //! hash sets and maps of objects keyed by their address (`Ptr α`, represented as the object
 //! itself). The `Hashable`/`BEq` instances of `Ptr α` hash and compare addresses; the operations do
 //! the same.

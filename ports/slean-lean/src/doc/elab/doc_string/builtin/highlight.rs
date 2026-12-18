@@ -1,4 +1,4 @@
-//! Port of `highlightSyntax` from Lean v4.36.0's `src/Lean/Elab/DocString/Builtin.lean` (Copyright
+//! Port of `highlightSyntax` from Lean v4.37.0's `src/Lean/Elab/DocString/Builtin.lean` (Copyright
 //! Lean FRO, LLC; Apache 2.0): elaborated syntax rendered as highlighted
 //! code, each identifier and literal annotated from the info trees the elaboration produced.
 

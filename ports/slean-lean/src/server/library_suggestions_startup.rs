@@ -1,4 +1,4 @@
-//! Startup code of `Lean.LibrarySuggestions.Basic` (Lean v4.36.0's
+//! Startup code of `Lean.LibrarySuggestions.Basic` (Lean v4.37.0's
 //! `src/Lean/LibrarySuggestions/Basic.lean`, Copyright Lean FRO, Apache 2.0): the deny-list
 //! extensions, `librarySuggestionsExt` and `librarySuggestionsAttr`, as their `initFn`s and
 //! lambdas. The descriptors' closures are paps of the lambdas' exported symbols (no Rust closure

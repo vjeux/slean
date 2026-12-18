@@ -1,4 +1,4 @@
-//! Formatters and parenthesizers of Lean v4.36.0's `src/Lean/Parser/Extra.lean` (Copyright
+//! Formatters and parenthesizers of Lean v4.37.0's `src/Lean/Parser/Extra.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0) that `grammar-gen --emit-pp` does not generate, by hand on
 //! lean-obj's safe API.
 

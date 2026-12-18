@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Server/CodeActions/Attr.lean` (Copyright Lean FRO, Apache
+//! Port of Lean v4.37.0's `src/Lean/Server/CodeActions/Attr.lean` (Copyright Lean FRO, Apache
 //! 2.0) on SAFETY.md's safe API: evaluating code action declarations (`mkHoleCodeAction`,
 //! `mkCommandCodeAction` and their `unsafe` blocks), `CommandCodeActions.insert` and
 //! `insertBuiltin`. The attributes' registrations, the extensions and `addBuiltin` stay

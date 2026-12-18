@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DefView.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/DefView.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): definition kinds and the `DefView`s of `def`, `abbrev`, `theorem` and `example`
 //! (`instance` and `opaque` views, which build syntax with quotations, stay compiled for now).
 

@@ -1,4 +1,4 @@
-//! The `onFirstUse` parsers of Lean v4.36.0's `src/Lean/DocString/Syntax.lean` (Copyright Lean FRO,
+//! The `onFirstUse` parsers of Lean v4.37.0's `src/Lean/DocString/Syntax.lean` (Copyright Lean FRO,
 //! LLC, Apache 2.0) built from their definitions (spec 002 FR16): `onFirstUse fun _ => p` is
 //! `{ fn := fun c s => p.fn c s }`, its `p` a closed term built on first use (Lean's `_lam_0`
 //! closed term, once); the default `info` the module's one closed term (`versoText`'s identity

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/RecommendedSpelling.lean` (Copyright Lean FRO, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/RecommendedSpelling.lean` (Copyright Lean FRO, Apache
 //! 2.0): the `recommended_spelling` command.
 
 use lean_obj::closure::Closure;

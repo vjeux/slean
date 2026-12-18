@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Level.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/Level.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 

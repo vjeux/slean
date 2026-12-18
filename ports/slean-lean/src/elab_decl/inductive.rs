@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Inductive.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/Inductive.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `inductive` command's helpers on the safe API (inductive families, binder names,
 //! constructor argument reordering).
 //! The `@[builtin_inductive_elab]` descriptors are built here (spec 002 FR16) from `import!` paps

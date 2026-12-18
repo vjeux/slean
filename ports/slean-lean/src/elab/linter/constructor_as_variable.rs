@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/ConstructorAsVariable.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Linter/ConstructorAsVariable.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: the linter, which every command runs, warning about a bound
 //! variable named like a nullary constructor of its type (`constructorNameAsVariable._lam_0`).
 

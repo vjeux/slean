@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTrees.lean` (Copyright (c) 2025 Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/InfoTrees.lean` (Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0; author Kim Morrison): the `#info_trees in cmd` command.
 
 use crate::elab::options::name_of;

@@ -1,4 +1,4 @@
-//! Port of the comment-body parser functions of Lean v4.36.0's `src/Lean/Parser/Term.lean`
+//! Port of the comment-body parser functions of Lean v4.37.0's `src/Lean/Parser/Term.lean`
 //! (Copyright Microsoft Corporation, Apache 2.0) on lean-obj's safe API: `docCommentCloseFn` and
 //! `commentBodyFn`, which parse a documentation comment's text and its closing delimiter.
 

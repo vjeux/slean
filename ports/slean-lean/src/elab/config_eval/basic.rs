@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ConfigEval/Basic.lean` (Copyright Lean FRO, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/Elab/ConfigEval/Basic.lean` (Copyright Lean FRO, Apache 2.0)
 //! on lean-obj's safe API: configuration items (`ConfigItem`), their interpretation
 //! (`foldConfigM` at `TermElabM`) and the `EvalConfigItem` drivers tactics call.
 

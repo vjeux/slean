@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Data/Html/Elab.lean` (Copyright Lean FRO LLC, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Data/Html/Elab.lean` (Copyright Lean FRO LLC, Apache 2.0):
 //! the `html%{…}` term elaborator and the element checks. The views of
 //! Lean/Data/Html/Syntax.lean are monad-generic; they are plain Rust here.
 

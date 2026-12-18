@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ComputedFields.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/ComputedFields.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): computed fields of inductive types, simulated with `implemented_by`.
 //! Stays compiled: the `computed_field` attribute's registration (an initializer).
 

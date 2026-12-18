@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/PrettyPrinter/Parenthesizer.lean` (Copyright Sebastian
+//! Port of Lean v4.37.0's `src/Lean/PrettyPrinter/Parenthesizer.lean` (Copyright Sebastian
 //! Ullrich, Apache 2.0) on lean-obj's safe API, in `ParenthesizerM` (lean-types' handle): the
 //! traversal primitives and the combinator parenthesizers. Parenthesizers are Lean closures
 //! (`Parenthesizer := ParenthesizerM Unit`), run with [`run`]. Traces go through slean-core's

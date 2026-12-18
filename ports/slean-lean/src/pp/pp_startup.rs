@@ -1,4 +1,4 @@
-//! Startup code of Lean v4.36.0's `src/Lean/PrettyPrinter/Formatter.lean` and
+//! Startup code of Lean v4.37.0's `src/Lean/PrettyPrinter/Formatter.lean` and
 //! `src/Lean/PrettyPrinter/Parenthesizer.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! their trace-class `builtin_initialize` blocks and the alias tables
 //! (`formatterAliasesRef`, `parenthesizerAliasesRef`), for the all-Rust start-up (spec 002 FR24).

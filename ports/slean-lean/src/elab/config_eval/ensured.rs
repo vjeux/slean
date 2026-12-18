@@ -1,5 +1,5 @@
 //! The `EvalExpr` and `EvalTerm` instances that `ensureEvalExpr` and `ensureEvalTerm` (Lean
-//! v4.36.0's `src/Lean/Elab/ConfigEval/DeriveEvalExpr.lean` and `DeriveEvalTerm.lean`, Copyright
+//! v4.37.0's `src/Lean/Elab/ConfigEval/DeriveEvalExpr.lean` and `DeriveEvalTerm.lean`, Copyright
 //! Lean FRO, LLC, Apache 2.0) derive for Lean's own configuration types, from the
 //! `declare_config_elab` commands of the tactics' modules and from `MetaInstances.lean` (spec 002
 //! FR17). Each method is the engine's reader over the type's descriptor, which

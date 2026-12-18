@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/IndPred.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/IndPred.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): `andProj`, the recursive-application replacement
 //! (`replaceIndPredRecApp`, and `replaceIndPredRecApps` with its matcher side effects, run by
 //! `mkIndPredBRecOnF`), `withFunTypes` and `mkIndPredBRecOnMotive`.

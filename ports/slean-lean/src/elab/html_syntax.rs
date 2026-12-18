@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Data/Html/Syntax.lean` (Copyright Lean FRO LLC, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Data/Html/Syntax.lean` (Copyright Lean FRO LLC, Apache 2.0):
 //! the functions of the HTML parsers (`satisfyCharFn`, `parseFirstMany`, `rawSymbol`, the
 //! interpolations, comments, elements and content), character reference decoding and the
 //! normalization of text runs, and the hand-written formatter and parenthesizer combinators

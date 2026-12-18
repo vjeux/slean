@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Basic.lean` (Copyright Lean FRO, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Elab/InfoTree/Basic.lean` (Copyright Lean FRO, Apache 2.0):
 //! merging partial contexts, the syntax and local context of info nodes, hole substitution and
 //! the trailing-whitespace update of info trees, in safe Rust over lean-types (SAFETY.md tier 3).
 //!

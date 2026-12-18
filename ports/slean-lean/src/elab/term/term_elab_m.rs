@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Term/TermElabM.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/Term/TermElabM.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the term elaborator's monad, its state accessors and the metavariable error
 //! registry. The rest of the module stays compiled for now.
 

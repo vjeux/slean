@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/StructInst.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/StructInst.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): structure instance notation `{ x := e, .. }` on the safe API, in `StructInstM`
 //! (`ReaderT StructInstContext (StateRefT StructInstState TermElabM)`). Ported so far: the state
 //! save/restore, initialization, and the field bookkeeping; the field loop, default values and

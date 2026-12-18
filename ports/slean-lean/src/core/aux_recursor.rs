@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/AuxRecursor.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/AuxRecursor.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the auxiliary recursors (`casesOn`, `recOn`, `brecOn`, `below`), sparse `casesOn`s and
 //! `noConfusion` declarations, as tag and map extensions.
 

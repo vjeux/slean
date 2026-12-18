@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Server/CodeActions/Provider.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Server/CodeActions/Provider.lean` (Copyright Lean FRO,
 //! Apache 2.0) on SAFETY.md's safe API, first part: the syntax and info tree searches the code
 //! action providers use (`findTactic?` with its `visit`, `merge` and `go`, and
 //! `findInfoTree?`), and the two builtin providers (`holeCodeActionProvider`,

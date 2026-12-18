@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/DocString/Add.lean` (Copyright Lean FRO, LLC; Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/DocString/Add.lean` (Copyright Lean FRO, LLC; Apache 2.0) on
 //! the safe API: parsing Verso docstrings from their source or text, elaborating them for their
 //! declaration or module, and adding docstrings to the environment.
 //!

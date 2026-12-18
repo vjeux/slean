@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/PrettyPrinter/Formatter.lean` (Copyright Sebastian Ullrich,
+//! Port of Lean v4.37.0's `src/Lean/PrettyPrinter/Formatter.lean` (Copyright Sebastian Ullrich,
 //! Apache 2.0) on lean-obj's safe API, in `FormatterM` (lean-types' handle): the formatter's state
 //! operations and its combinator formatters. Formatters are Lean closures (`Formatter :=
 //! FormatterM Unit`), run with [`run`]. Traces go through slean-core's TraceM on the CoreM

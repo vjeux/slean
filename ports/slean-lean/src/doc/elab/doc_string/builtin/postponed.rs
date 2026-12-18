@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString/Builtin/Postponed.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Elab/DocString/Builtin/Postponed.lean` (Copyright Lean FRO,
 //! LLC; Apache 2.0) on the safe API: running the deferred docstring checks of a package's modules.
 //!
 //! The handler extension, the `deferred_doc_check` attributes and `getHandler` (an `evalConst`)

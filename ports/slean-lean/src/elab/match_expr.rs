@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/MatchExpr.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/MatchExpr.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `match_expr`'s alternatives and the helpers of the
 //! `if-then-else` tree it expands to.
 

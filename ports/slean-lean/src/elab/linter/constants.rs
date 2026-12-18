@@ -1,4 +1,4 @@
-//! Closed-term constants of Lean v4.36.0's `src/Lean/Linter/List.lean`,
+//! Closed-term constants of Lean v4.37.0's `src/Lean/Linter/List.lean`,
 //! `src/Lean/Linter/InternalModule.lean`, `src/Lean/Linter/Coe.lean`,
 //! `src/Lean/Linter/UnusedVariables.lean` and `src/Lean/Linter/Omit.lean` (Copyright Microsoft
 //! Corporation / Lean FRO, LLC, Apache 2.0), built from their definitions (spec 002 FR16) instead

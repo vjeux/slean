@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/ImportingFlag.lean` (Copyright (c) 2019 Microsoft
+//! Port of Lean v4.37.0's `src/Lean/ImportingFlag.lean` (Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0; author Leonardo de Moura): the "importing" and "run initializers"
 //! flags, over the module's `IO.Ref Bool`s (`importingRef`, `runInitializersRef`).
 

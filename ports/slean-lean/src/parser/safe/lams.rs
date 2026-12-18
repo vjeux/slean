@@ -1,4 +1,4 @@
-//! The compiled lambdas of Lean v4.36.0's `src/Lean/Parser/Basic.lean` and `Types.lean` that
+//! The compiled lambdas of Lean v4.37.0's `src/Lean/Parser/Basic.lean` and `Types.lean` that
 //! slean-parser's parsers close over (`import!` paps of their `l_…___lam__N` symbols, built into
 //! `Parser`/`ParserInfo` objects), as Rust exports: the all-Rust binary has no compiled lambdas
 //! (the oracle's `refscan --calls`, Dec 11). Each mirrors its IR body (raw glue: `Obj`, borrowed

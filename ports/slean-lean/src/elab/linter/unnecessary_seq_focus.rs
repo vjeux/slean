@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Extra/UnnecessarySeqFocus.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Linter/Extra/UnnecessarySeqFocus.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: the off-by-default `linter.extra.unnecessarySeqFocus`,
 //! which flags `tac1 <;> tac2` where `tac1` left a single goal.
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Main.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/WF/Main.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `wfRecursion`, a clique defined by well-founded recursion: packed into one
 //! unary function, its relation elaborated or guessed, the fixpoint built with `WF.fix`, then
 //! the user's functions defined from it with their unfolding equations.

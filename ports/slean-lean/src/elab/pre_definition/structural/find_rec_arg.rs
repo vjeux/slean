@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/FindRecArg.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/FindRecArg.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): the parameter pretty-printers, the index/parameter
 //! dependency checks, `nonIndicesFirst`, `inductiveGroups` and `allCombinations`. `getRecArgInfo`
 //! (with its assertion and panics), `getRecArgInfos`, `argsInGroup`, `findRecArgCandidates` and

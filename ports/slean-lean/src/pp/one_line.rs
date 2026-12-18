@@ -1,4 +1,4 @@
-//! `OneLine`'s `MonadPrettyFormat` instance of Lean v4.36.0's
+//! `OneLine`'s `MonadPrettyFormat` instance of Lean v4.37.0's
 //! `src/Lean/PrettyPrinter/Formatter.lean` (Copyright Microsoft Corporation, Apache 2.0): its
 //! lambdas ported (`EStateM Unit State`: a state in, an `EStateM.Result` out), the instance the
 //! closures of their exported symbols, built once (spec 002 FR16) as the compiled closed terms build

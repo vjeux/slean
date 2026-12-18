@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DeprecatedArg.lean` (Apache 2.0): the deprecated-parameter
+//! Port of Lean v4.37.0's `src/Lean/Elab/DeprecatedArg.lean` (Apache 2.0): the deprecated-parameter
 //! table and its message. The option, the environment extension and the `deprecated_arg` attribute
 //! are startup code.
 

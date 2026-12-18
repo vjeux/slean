@@ -1,4 +1,4 @@
-//! Port of the `MutualClosure` part of Lean v4.36.0's `src/Lean/Elab/MutualDef.lean` (Copyright
+//! Port of the `MutualClosure` part of Lean v4.37.0's `src/Lean/Elab/MutualDef.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): the closures of the `let rec` declarations lifted out of a
 //! mutual block (their free variables, through the fixpoint of their mutual uses), the replacement
 //! of the functions' local variables by the closed constants, and the pre-definitions.

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/SyntheticMVars.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/SyntheticMVars.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the drivers around `synthesizeSyntheticMVars` (which, with the synthesis loop's
 //! mutual block, stays compiled for now).
 

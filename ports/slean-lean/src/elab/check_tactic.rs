@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/CheckTactic.lean` (Copyright (c) 2024 Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/CheckTactic.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0; author Joe Hendrix): the `#check_tactic` and `#check_tactic_failure` elaborators and
 //! the `#check_simp` macros.
 

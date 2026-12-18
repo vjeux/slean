@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/IndGroupInfo.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/IndGroupInfo.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): mutual inductive groups and their instances.
 //! `IndGroupInst.isDefEq` and `nestedTypeFormers` (MetaM over closures) stay compiled.
 

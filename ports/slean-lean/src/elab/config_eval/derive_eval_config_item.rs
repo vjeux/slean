@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ConfigEval/DeriveEvalConfigItem.lean` (Copyright Lean
+//! Port of Lean v4.37.0's `src/Lean/Elab/ConfigEval/DeriveEvalConfigItem.lean` (Copyright Lean
 //! FRO, LLC, Apache 2.0) on lean-obj's safe API: the runtime helpers of derived
 //! `EvalConfigItem` setters (`evalBoolItem`, `addConstInfo'`).
 

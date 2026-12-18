@@ -1,4 +1,4 @@
-//! Port of the Verso quotation grammar of Lean v4.36.0's `src/Lean/DocString/Syntax.lean`
+//! Port of the Verso quotation grammar of Lean v4.37.0's `src/Lean/DocString/Syntax.lean`
 //! (Copyright Lean FRO, LLC, Apache 2.0): the token kinds, the delimiter and marker atoms, the
 //! inline and block parsers with their mutually recursive `*Quot` functions, `document`, and the
 //! `Coe` instances into `inline` and `block` (spec 002 FR16).

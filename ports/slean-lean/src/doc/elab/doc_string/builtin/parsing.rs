@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString/Builtin/Parsing.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Elab/DocString/Builtin/Parsing.lean` (Copyright Lean FRO,
 //! LLC; Apache 2.0) on the safe API: the module's helpers, and its monad-generic functions in
 //! their callers' monad, `DocM`.
 

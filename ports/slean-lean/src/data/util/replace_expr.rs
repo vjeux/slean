@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Util/ReplaceExpr.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Util/ReplaceExpr.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `Expr.replace`, the `@[inline]` front of `replaceImpl`
 //! (`@[extern "lean_replace_expr"]`, the runtime's own traversal in every slean binary).
 

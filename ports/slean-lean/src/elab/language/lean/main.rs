@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Language/Lean.lean` (Copyright (c) 2023 Lean FRO, Apache
+//! Port of Lean v4.37.0's `src/Lean/Language/Lean.lean` (Copyright (c) 2023 Lean FRO, Apache
 //! 2.0), as slean builds it (with lean-patches/0070's command frames): the Lean language
 //! processor — the incremental driver that parses the header and the commands of a file,
 //! processes the imports and elaborates each command, as a tree of snapshot tasks that a later

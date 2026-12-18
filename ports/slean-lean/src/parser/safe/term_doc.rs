@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Parser/Term/Doc.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Parser/Term/Doc.lean` (Copyright Lean FRO, Apache 2.0) on
 //! lean-obj's safe API: rendering a declaration's recommended spellings for its docstring.
 
 #![forbid(unsafe_code)]

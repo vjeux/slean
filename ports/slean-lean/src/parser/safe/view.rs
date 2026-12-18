@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/DocString/View.lean` (Copyright Lean FRO, LLC, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/DocString/View.lean` (Copyright Lean FRO, LLC, Apache 2.0) on
 //! lean-obj's safe API: the views of the concrete syntax of Verso documents. Each `of` function
 //! follows the compiled syntax-quotation match: the node's kind, then the kinds of the token and
 //! node antiquotations (`ident`, `str`, `num`, Verso token kinds, delimiters), then the arguments

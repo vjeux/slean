@@ -1,4 +1,4 @@
-//! Ports of small syntax predicates of Lean v4.36.0's parser modules (Copyright Microsoft
+//! Ports of small syntax predicates of Lean v4.37.0's parser modules (Copyright Microsoft
 //! Corporation, Apache 2.0) on lean-obj's safe API: `Term.isIdent` and
 //! `Term.isIdentOrDotIdentOrProj` (`src/Lean/Parser/Term.lean`), `Term.getDoElems`
 //! (`src/Lean/Parser/Do.lean`) and `LeadingIdentBehavior`'s derived `==`

@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`
+//! Port of part of Lean v4.37.0's `src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean`
 //! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0; see NOTICE): the MetaM helpers the
 //! delaborator and the analysis share (`isNonConstFun`, `isType2Type`, `isFOLike`, `isIdLike`,
 //! `isStructureInstance`, and `TopDownAnalyze`'s predicates on expressions). `returnsPi` and

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Extra/UnreachableTactic.lean` (Copyright Mario
+//! Port of Lean v4.37.0's `src/Lean/Linter/Extra/UnreachableTactic.lean` (Copyright Mario
 //! Carneiro, Apache 2.0) on lean-obj's safe API: the `unreachableTactic` linter: the tactic
 //! syntaxes of the command (`getTactics`) less the ones the info trees ran
 //! (`eraseUsedTactics`), linted outermost first (`unreachableTacticLinter._lam_0`).

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Data/Lsp/LanguageFeatures.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Data/Lsp/LanguageFeatures.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): its explicit code, the hand-written
 //! JSON instances' functions included (the derived ones are lean-derive's).
 

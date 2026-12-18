@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Util/Profile.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Util/Profile.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on lean-obj's safe API: `profileitIOUnsafe`, the `EIO` form of `profileit` (the runtime's
 //! `lean_profileit` times the action).
 

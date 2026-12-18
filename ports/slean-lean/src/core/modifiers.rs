@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Modifiers.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Modifiers.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): `protected` declarations (a tag extension) and private names of the current module.
 
 use crate::core::private_name::{mk_private_name_core, private_to_user_name};

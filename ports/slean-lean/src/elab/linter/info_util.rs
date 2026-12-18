@@ -1,4 +1,4 @@
-//! Ports of the generic info-tree helpers of Lean v4.36.0 the linters run, at the types they use:
+//! Ports of the generic info-tree helpers of Lean v4.37.0 the linters run, at the types they use:
 //! `InfoTree.visitM'` (src/Lean/Elab/InfoTree/Util.lean) with a pre-node function, and
 //! `Dynamic.get?` (src/Init/Dynamic.lean).
 

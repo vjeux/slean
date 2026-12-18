@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Basic.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Basic.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): the predefinition helpers (attribute filtering, metavariable
 //! instantiation, level parameters, `let`-to-`have`, recursive-call checks, `RecApp` erasure).
 //! Adding and compiling declarations (`addAsAxiom`, `addNonRec`, `addAndCompile*`),

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/DocsOnAlt.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Linter/DocsOnAlt.lean` (Copyright Lean FRO, Apache 2.0) on
 //! lean-obj's safe API: the linter, which every command runs, warning about documentation on a
 //! tactic alternative (`docsOnAlt._lam_3`, its node predicates `_lam_0`..`_lam_2` and `isAltAttr`).
 

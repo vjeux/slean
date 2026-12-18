@@ -1,5 +1,5 @@
 //! Startup code of `Lean.PrettyPrinter.Formatter` and `Lean.PrettyPrinter.Parenthesizer` (Lean
-//! v4.36.0's `src/Lean/PrettyPrinter/Formatter.lean` and `Parenthesizer.lean`, Copyright Microsoft
+//! v4.37.0's `src/Lean/PrettyPrinter/Formatter.lean` and `Parenthesizer.lean`, Copyright Microsoft
 //! Corporation and Lean FRO, Apache 2.0): the `formatter`, `parenthesizer` and
 //! `category_parenthesizer` attributes (`KeyedDeclsAttribute.init`, their `evalKey`s) and the
 //! `combinator_formatter`/`combinator_parenthesizer` attributes

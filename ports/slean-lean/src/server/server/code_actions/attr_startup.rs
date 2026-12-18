@@ -1,4 +1,4 @@
-//! Startup code of `Lean.Server.CodeActions.Attr` (Lean v4.36.0's
+//! Startup code of `Lean.Server.CodeActions.Attr` (Lean v4.37.0's
 //! `src/Lean/Server/CodeActions/Attr.lean`, Copyright Lean FRO, Apache 2.0): the hole and command
 //! code action extensions (`holeCodeActionExt`, `cmdCodeActionExt`) and the `hole_code_action`,
 //! `command_code_action` and `builtin_command_code_action` attributes, as their `initFn`s and

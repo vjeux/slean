@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Exception.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/Exception.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the elaborator's internal exceptions. The exception ids are registered by the module's
 //! initializer (Lean's); the `[MonadExcept…]` throwers apply their instance's `throw`.
 

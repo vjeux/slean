@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/Linter/Util.lean` (Copyright Lars König, Apache 2.0)
+//! Port of part of Lean v4.37.0's `src/Lean/Linter/Util.lean` (Copyright Lars König, Apache 2.0)
 //! on lean-obj's safe API: the declarations an info tree elaborated (`getDeclsByBody`,
 //! `getNewDecls`), which the `defProp` and `checkUnivs` linters run on every command.
 

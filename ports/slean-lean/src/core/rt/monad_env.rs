@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `getConstInfo`/`getAsyncConstInfo` (`src/Lean/MonadEnv.lean`) and the
+//! Port of Lean v4.37.0's `getConstInfo`/`getAsyncConstInfo` (`src/Lean/MonadEnv.lean`) and the
 //! unknown-constant error they throw (`throwUnknownConstant`, `mkUnknownIdentifierMessage`,
 //! `src/Lean/Exception.lean`; Copyright Microsoft Corporation, Apache 2.0), generic over every
 //! monad lifting `MonadEnv` from `CoreM` ([`TraceM`]): one Rust implementation for the ports that

@@ -1,4 +1,4 @@
-//! Port of the Verso printer of Lean v4.36.0's `src/Lean/DocString/Formatter.lean` (Copyright Lean
+//! Port of the Verso printer of Lean v4.37.0's `src/Lean/DocString/Formatter.lean` (Copyright Lean
 //! FRO, LLC, Apache 2.0): `versoSyntaxToString'` and its helpers, which print Verso syntax back to
 //! source text (the docstring formatter and `versoDocumentToString`).
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/AssertExists.lean` (Copyright (c) 2022 Patrick Massot,
+//! Port of Lean v4.37.0's `src/Lean/Elab/AssertExists.lean` (Copyright (c) 2022 Patrick Massot,
 //! Apache 2.0): the import-path queries, the `assertExistsExt` entries and the `#import_path`,
 //! `assert_not_exists`, `assert_not_imported` and `#check_assertions` elaborators.
 

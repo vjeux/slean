@@ -1,4 +1,4 @@
-//! Port of the literal helpers of Lean v4.36.0's `src/Lean/DocString/Syntax.lean` (Copyright Lean
+//! Port of the literal helpers of Lean v4.37.0's `src/Lean/DocString/Syntax.lean` (Copyright Lean
 //! FRO, LLC, Apache 2.0) on lean-obj's safe API: reading Verso literals (`getVersoText` and its
 //! siblings, unescaping) and escaping link URLs and image alt texts.
 

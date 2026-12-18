@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/PrettyPrinter/Delaborator/Basic.lean` (Copyright
+//! Port of part of Lean v4.37.0's `src/Lean/PrettyPrinter/Delaborator/Basic.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0) on lean-obj's safe API: the delaborator's expression kinds,
 //! per-position options, position annotations and the omission tests the main loop runs at every
 //! step.

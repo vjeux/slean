@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `throwError` and `throwErrorAt` (`src/Lean/Exception.lean`, Copyright
+//! Port of Lean v4.37.0's `throwError` and `throwErrorAt` (`src/Lean/Exception.lean`, Copyright
 //! Microsoft Corporation, Apache 2.0) through each monad's `AddErrorMessageContext`, at the monads
 //! the docstring elaborator throws from (`DocM`, `TermElabM`, `MetaM`, `CoreM`), with the
 //! unknown-constant and nested-error messages; logging and `getConstInfo` are runtime's one Rust

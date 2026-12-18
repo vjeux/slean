@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/MacroArgUtil.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/MacroArgUtil.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `expandMacroArg`, which turns a `macro` argument into its
 //! `syntax` item and its pattern element.
 

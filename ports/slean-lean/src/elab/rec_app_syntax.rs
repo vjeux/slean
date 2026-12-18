@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/RecAppSyntax.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/RecAppSyntax.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the syntax stored at recursive applications, for well-founded and structural
 //! recursion's error messages. Safe Rust over lean-types (SAFETY.md tier 3); it replaces the
 //! first attempt's `legacy/elab_rec_app_syntax.rs` once its exports come from IR's `export!`.

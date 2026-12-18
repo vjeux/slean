@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/DocString/Markdown.lean` (Copyright Lean FRO, LLC, Apache
+//! Port of Lean v4.37.0's `src/Lean/DocString/Markdown.lean` (Copyright Lean FRO, LLC, Apache
 //! 2.0): the string helpers (escaping, code fences, line prefixes and joins) and the renderer
 //! ([`render`]: `MarkdownM`, the inline/block/part renderers generic over the extension instances,
 //! the custom-element renderer registry, `findSimpleDocString?`). `runMarkdown`, the

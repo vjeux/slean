@@ -1,4 +1,4 @@
-//! Port of string helpers of Lean v4.36.0's `src/Lean/DocString/Formatter.lean` (Copyright Lean
+//! Port of string helpers of Lean v4.37.0's `src/Lean/DocString/Formatter.lean` (Copyright Lean
 //! FRO, LLC, Apache 2.0): escaping text and quoting code when Verso docstrings are printed back.
 
 #![forbid(unsafe_code)]

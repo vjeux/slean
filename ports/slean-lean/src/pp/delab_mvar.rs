@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/PrettyPrinter/Delaborator/Metavariable.lean` (Copyright Lean
+//! Port of Lean v4.37.0's `src/Lean/PrettyPrinter/Delaborator/Metavariable.lean` (Copyright Lean
 //! FRO, LLC, Apache 2.0) on lean-obj's safe API: how metavariables print (`?_`, `?n`, `?m.5`,
 //! `?_mvar.7`) and the hover description of a metavariable.
 

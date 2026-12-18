@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/DocString/Parser.lean` (Verso docstring parser; Copyright
+//! Port of Lean v4.37.0's `src/Lean/DocString/Parser.lean` (Verso docstring parser; Copyright
 //! Lean FRO, LLC, Apache 2.0) on lean-obj's safe API: the parser functions over `ParserContext`
 //! and `ParserState`, as the rest of slean-parser's safe port. Part 1: the combinators and
 //! whitespace helpers (`atomicFn'` … `atomAt`).

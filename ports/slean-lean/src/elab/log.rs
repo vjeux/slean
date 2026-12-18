@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's error and environment helpers at the elaboration monads: `throwError`
+//! Port of Lean v4.37.0's error and environment helpers at the elaboration monads: `throwError`
 //! and `throwErrorAt` (`src/Lean/Exception.lean`), `addMessageContextPartial`
 //! (`src/Lean/Message.lean`), `addMacroStack` (`src/Lean/Elab/Util.lean`), `CommandElabM`'s
 //! `AddMessageContext` and `AddErrorMessageContext` instances (`src/Lean/Elab/Command.lean`) and

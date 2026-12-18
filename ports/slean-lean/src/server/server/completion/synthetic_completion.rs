@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Server/Completion/SyntheticCompletion.lean` (Copyright Lean
+//! Port of Lean v4.37.0's `src/Lean/Server/Completion/SyntheticCompletion.lean` (Copyright Lean
 //! FRO, Apache 2.0) on SAFETY.md's safe API: the completions the info tree does not record
 //! (tactic positions, structure instance fields, identifiers under the cursor), found from the
 //! command's syntax and the info tree.

@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/PrettyPrinter/Delaborator/FieldNotation.lean`
+//! Port of part of Lean v4.37.0's `src/Lean/PrettyPrinter/Delaborator/FieldNotation.lean`
 //! (Copyright Lean FRO, LLC, Apache 2.0) on lean-obj's safe API: recognizing structure
 //! projections (`projInfo`, `parentProj?`, `isParentProj`, `testAppOf`). The generalized field
 //! notation tests, which need the private-name checks and telescopes, stay compiled.

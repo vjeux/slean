@@ -1,4 +1,4 @@
-//! Port of the rest of Lean v4.36.0's `src/Lean/DocString/Parser.lean` (Copyright Lean FRO, LLC,
+//! Port of the rest of Lean v4.37.0's `src/Lean/DocString/Parser.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): the list types' `all` and `Ord` instances, `metadataContents`, `withPercents`,
 //! `documentKinds` and `documentInfo` (spec 002 FR16). The Verso parser itself is `doc.rs`.
 

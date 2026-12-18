@@ -1,4 +1,4 @@
-//! Startup code of `Lean.Server.CodeActions.Basic` (Lean v4.36.0's
+//! Startup code of `Lean.Server.CodeActions.Basic` (Lean v4.37.0's
 //! `src/Lean/Server/CodeActions/Basic.lean`, Copyright Lean FRO, Apache 2.0):
 //! `codeActionProviderExt`, the `builtin_code_action_provider` and `code_action_provider`
 //! attributes and the `textDocument/codeAction` and `codeAction/resolve` request handlers, as

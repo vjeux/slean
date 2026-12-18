@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/PrettyPrinter.lean` (Copyright Sebastian Ullrich,
+//! Port of part of Lean v4.37.0's `src/Lean/PrettyPrinter.lean` (Copyright Sebastian Ullrich,
 //! Apache 2.0) on lean-obj's safe API: `noContext`, which strips the message contexts from the
 //! errors the pretty-printing functions throw.
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Server/Completion.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Server/Completion.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: `find?`, which runs the completion collectors on the prioritized
 //! completion partitions at the cursor, and `filterDuplicateCompletionItems`.
 //!

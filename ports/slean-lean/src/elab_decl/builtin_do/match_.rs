@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinDo/Match.lean` (Copyright (c) 2025 Lean FRO
+//! Port of Lean v4.37.0's `src/Lean/Elab/BuiltinDo/Match.lean` (Copyright (c) 2025 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): `match` elements. `expandToTermMatch`,
 //! `expandNonAtomicDiscrs?` and `elabDoMatch` build syntax by quotation; `mkDepMatchMotive`
 //! goes through the monad-generic `transform` with its default closures; it stays compiled.

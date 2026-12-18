@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/HeadIndex.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/HeadIndex.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the "head symbol" of an expression, the key of `KExprMap`. The derived `Repr` instance
 //! stays compiled.
 

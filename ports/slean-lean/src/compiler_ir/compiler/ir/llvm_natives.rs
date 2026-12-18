@@ -1,7 +1,7 @@
 //! `Lean.Compiler.IR.LLVMBindings`' `@[extern]` declarations (`src/Lean/Compiler/IR/LLVMBindings.lean`,
 //! Copyright Microsoft Corporation, Apache 2.0) as Lean builds them without LLVM (`-DLLVM=OFF`, as
 //! Lean's releases and slean): every binding but `llvmInitializeTargetInfo` fails the assertion at
-//! its line of `src/library/llvm.cpp` (Lean v4.36.0's). They are this crate's natives (`ports.txt`),
+//! its line of `src/library/llvm.cpp` (Lean v4.37.0's). They are this crate's natives (`ports.txt`),
 //! so Rust callers (slean-server's `EmitLLVM`, `llvm_bindings`) call them directly and a binary
 //! without libLean needs no C stand-ins (spec 023 FR74).
 

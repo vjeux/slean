@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/DocString/Types.lean` (Copyright Lean FRO, LLC; Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/DocString/Types.lean` (Copyright Lean FRO, LLC; Apache 2.0)
 //! on the safe API (docstring track): the casts, the empty elements and `Append (Inline i)`. The
 //! module's derived instances are the derive generator's (`derived`).
 

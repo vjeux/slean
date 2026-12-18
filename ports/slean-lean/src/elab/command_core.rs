@@ -1,4 +1,4 @@
-//! Port of the `CoreM` bridges of Lean v4.36.0's `src/Lean/Elab/Command.lean` (Copyright
+//! Port of the `CoreM` bridges of Lean v4.37.0's `src/Lean/Elab/Command.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): `runCore`, which runs a `CoreM` action on a context and
 //! state made from the command's, and `liftCommandElabM`, which runs a `CommandElabM` action from
 //! `CoreM`, each folding the other monad's results back as Lean does. Module handed to meta-match

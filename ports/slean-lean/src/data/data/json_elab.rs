@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Data/Json/Elab.lean` (Copyright E.W.Ayers, Apache 2.0): the
+//! Port of Lean v4.37.0's `src/Lean/Data/Json/Elab.lean` (Copyright E.W.Ayers, Apache 2.0): the
 //! `json` syntax category's declaration (`declare_syntax_cat json`). The parsers are closed
 //! constants (`cargo xtask abi-gen --constants`, spec 016); the `json%` macro stays on the IR
 //! interpreter.

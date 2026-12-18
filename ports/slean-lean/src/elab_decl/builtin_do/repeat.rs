@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinDo/Repeat.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/BuiltinDo/Repeat.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): `repeat`, `while` and `repeat … until` elements (the
 //! quotations build their syntax through [`crate::elab_decl::quote`]).
 

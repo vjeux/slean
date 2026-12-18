@@ -1,4 +1,4 @@
-//! Startup code of Lean v4.36.0's `src/Lean/Util/RecDepth.lean` (Copyright (c) 2020 Microsoft
+//! Startup code of Lean v4.37.0's `src/Lean/Util/RecDepth.lean` (Copyright (c) 2020 Microsoft
 //! Corporation) and `src/Lean/Util/Profile.lean` (Copyright (c) 2019 Sebastian Ullrich), Apache
 //! 2.0: their `register_builtin_option`s' `initFn`s, ported from source for the all-Rust link
 //! (tactics, for runtime and elaborator core).
