@@ -1,5 +1,5 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Propagate.lean`: the propagators of
-//! `Nat`'s bitwise operations on numerals (`propagateNatBinOp` for `&&&`, `|||`, `^^^`, `<<<`,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Propagate.lean`: the propagators of
+//! `Nat`'s bitwise operations on numerals (`propagateNatBinOpM` for `&&&`, `|||`, `^^^`, `<<<`,
 //! `>>>`) and of multiplication by `0` and `1` in semirings no solver handles (`propagateMul`).
 //!
 //! Safe code over lean-types handles; entries from
@@ -9,7 +9,7 @@ use crate::grind::arith::comm_ring::ring_id::{
     get_comm_ring_id, get_comm_semiring_id, get_non_comm_ring_id, get_non_comm_semiring_id,
 };
 use crate::grind::goal_types::{get_root, push_eq};
-use crate::grind::handles::{Res, meta, sym};
+use crate::grind::handles::{Res, core, meta, sym};
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
@@ -77,13 +77,13 @@ fn app(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
 }
 
-/// `propagateNatBinOp declName congrThmName op e`: a `Nat` operation on two numerals (up to the
-/// E-graph) equated with its value.
-pub fn propagate_nat_bin_op(
+/// `propagateNatBinOpM declName congrThmName op e`: a `Nat` operation on two numerals (up to the
+/// E-graph) equated with its value, unless `op` declines to evaluate it at them (`none`).
+pub fn propagate_nat_bin_op_m(
     g: &mut GoalM<'_>,
     decl_name: &Name,
     congr_thm_name: &Name,
-    op: impl FnOnce(&Nat, &Nat) -> Nat,
+    op: impl FnOnce(&mut GoalM<'_>, &Nat, &Nat) -> Res<Option<Nat>>,
     e: Expr,
 ) -> Res<()> {
     let args = app_args(&e);
@@ -95,21 +95,17 @@ pub fn propagate_nat_bin_op(
     }
     let a = args[4].clone();
     let a_root = get_root(g, &a)?;
-    let Some(k1) = crate::meta::lit_values::exports::get_nat_value_q(meta(g), &a_root)?
-        .get()
-        .cloned()
-    else {
+    let Some(k1) = crate::meta::lit_values::get_nat_value_q(meta(g), &a_root)? else {
         return Ok(());
     };
     let b = args[5].clone();
     let b_root = get_root(g, &b)?;
-    let Some(k2) = crate::meta::lit_values::exports::get_nat_value_q(meta(g), &b_root)?
-        .get()
-        .cloned()
-    else {
+    let Some(k2) = crate::meta::lit_values::get_nat_value_q(meta(g), &b_root)? else {
         return Ok(());
     };
-    let k = op(&k1, &k2);
+    let Some(k) = op(g, &k1, &k2)? else {
+        return Ok(());
+    };
     let r = crate::sym::sym_m::share_common(sym(g), crate::data::vocab::expr::mk_nat_lit(k))?;
     crate::grind::internalize::internalize_impl(g, r.clone(), Nat::small(0), LOption::none())?;
     let ha = crate::grind::proof::mk_eq_proof(g, a.clone(), a_root.clone())?;
@@ -124,11 +120,29 @@ pub fn propagate_nat_bin_op(
     push_eq(g, e, r, h)
 }
 
+/// `propagateNatBinOp declName congrThmName op e`: [`propagate_nat_bin_op_m`] with `op` always
+/// evaluated.
+pub fn propagate_nat_bin_op(
+    g: &mut GoalM<'_>,
+    decl_name: &Name,
+    congr_thm_name: &Name,
+    op: impl FnOnce(&Nat, &Nat) -> Nat,
+    e: Expr,
+) -> Res<()> {
+    propagate_nat_bin_op_m(
+        g,
+        decl_name,
+        congr_thm_name,
+        |_, k1, k2| Ok(Some(op(k1, k2))),
+        e,
+    )
+}
+
 /// `propagateNatAnd e` (`↑HAnd.hAnd`).
 #[lean_obj::builtin_grind_propagator(
     "HAnd.hAnd",
     decl = "Lean.Meta.Grind.Arith.propagateNatAnd",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:59",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:66",
     up
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatAnd", boxed)]
@@ -140,7 +154,7 @@ pub fn propagate_nat_and(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::builtin_grind_propagator(
     "HOr.hOr",
     decl = "Lean.Meta.Grind.Arith.propagateNatOr",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:60",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:67",
     up
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatOr", boxed)]
@@ -152,7 +166,7 @@ pub fn propagate_nat_or(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::builtin_grind_propagator(
     "HXor.hXor",
     decl = "Lean.Meta.Grind.Arith.propagateNatXOr",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:61",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:68",
     up
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatXOr", boxed)]
@@ -160,20 +174,26 @@ pub fn propagate_nat_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     propagate_nat_bin_op(g, H_XOR.get(), NAT_XOR_CONGR.get(), |a, b| a.lxor(b), e)
 }
 
-/// `propagateNatShiftLeft e` (`↑HShiftLeft.hShiftLeft`).
+/// `propagateNatShiftLeft e` (`↑HShiftLeft.hShiftLeft`): evaluated only when `checkShiftLeft`
+/// allows it (a big shift is not evaluated, and warned about once).
 #[lean_obj::builtin_grind_propagator(
     "HShiftLeft.hShiftLeft",
     decl = "Lean.Meta.Grind.Arith.propagateNatShiftLeft",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:62",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:69",
     up
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatShiftLeft", boxed)]
 pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    propagate_nat_bin_op(
+    propagate_nat_bin_op_m(
         g,
         H_SHIFT_LEFT.get(),
         NAT_SHIFT_LEFT_CONGR.get(),
-        |a, b| a.shiftl(b),
+        |g, a, b| {
+            if !crate::env::safe_exponentiation::check_shift_left(core(g), a, b.clone(), true)? {
+                return Ok(None);
+            }
+            Ok(Some(a.shiftl(b)))
+        },
         e,
     )
 }
@@ -182,7 +202,7 @@ pub fn propagate_nat_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::builtin_grind_propagator(
     "HShiftRight.hShiftRight",
     decl = "Lean.Meta.Grind.Arith.propagateNatShiftRight",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:64",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:73",
     up
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatShiftRight", boxed)]
@@ -271,7 +291,7 @@ pub fn is_of_nat_q(m: &mut MetaM<'_>, a: &Expr) -> Res<LOption<Nat>> {
 #[lean_obj::builtin_grind_propagator(
     "HMul.hMul",
     decl = "Lean.Meta.Grind.Arith.propagateMul",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:113",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Propagate.lean:122",
     up
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateMul", boxed)]
@@ -374,6 +394,31 @@ pub fn entry_propagate_nat_bin_op(
             let r = lean_obj::closure::Closure::cast_ref(&op)
                 .apply2(a.clone().into_obj(), b.clone().into_obj());
             Nat::from_obj(r)
+        },
+        e,
+    )
+}
+
+/// `propagateNatBinOpM`'s C entry signature (`op` a Lean function `Nat → Nat → GoalM (Option
+/// Nat)`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatBinOpM", boxed)]
+pub fn entry_propagate_nat_bin_op_m(
+    g: &mut GoalM<'_>,
+    decl_name: &Name,
+    congr_thm_name: Name,
+    op: lean_obj::Obj,
+    e: Expr,
+) -> Res<()> {
+    use lean_obj::Value;
+    propagate_nat_bin_op_m(
+        g,
+        decl_name,
+        &congr_thm_name,
+        move |g, a, b| {
+            let r = lean_obj::closure::Closure::cast_ref(&op)
+                .call(g, vec![a.clone().into_obj(), b.clone().into_obj()])
+                .map_err(lean_types::lean::exception::Exception::from_obj)?;
+            Ok(LOption::<Nat>::from_obj(r).get().cloned())
         },
         e,
     )
