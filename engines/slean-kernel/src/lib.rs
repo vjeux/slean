@@ -36,7 +36,7 @@ pub mod tc;
 pub use ctx::{Kernel, ReduceCtx};
 pub use env::Env;
 pub use expr::expr_eqv;
-pub use loader::{EnvLoader, Loading, NoLoader};
+pub use loader::{EnvLoader, Loading, NativeError, NativeValue, NoLoader};
 pub use tc::{Checker, Failure, KernelError, R};
 
 use slean_term::decl::*;

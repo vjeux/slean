@@ -3915,9 +3915,13 @@ pub fn commit_check_env(
 
 // ----- `Environment.ofKernelEnv`, `OLeanLevel`'s `Ord` (Lean source: src/Lean/Environment.lean) -----
 
-/// `Environment.ofKernelEnv env`: `{ base.private := env, base.public := env,
+/// `Environment.ofKernelEnv env` (`lean_elab_environment_of_kernel_env`, which the kernel's native
+/// reduction calls: spec 014 FR43): `{ base.private := env, base.public := env,
 /// importRealizationCtx? := none }`, every other field its default.
-#[lean_obj::lean_export("Lean.Environment.ofKernelEnv")]
+#[lean_obj::lean_export(
+    "Lean.Environment.ofKernelEnv",
+    symbol = "lean_elab_environment_of_kernel_env"
+)]
 pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
     use lean_types::lean::environment::{VisibilityMap, VisibilityMapApi};
     let consts = crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
