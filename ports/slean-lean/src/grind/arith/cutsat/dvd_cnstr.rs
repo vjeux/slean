@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's divisibility constraints `d ∣ p`.
 //! It normalizes them, substitutes solved variables, asserts them (combining two constraints
 //! on the same variable), and propagates `∣` facts on `Int` and `Nat` from the core.
@@ -6,6 +6,7 @@
 //! Safe code over lean-types handles and lean-containers;
 //! entries from export!.
 
+use super::types::{dvd_cnstr, eq_cnstr};
 use super::util::{
     at, dvd_is_trivial, dvd_pp, dvd_satisfied, dvd_throw_unexpected, eq_pp, get, get_var, idx,
     inconsistent, modify, poly_find_var_to_subst, poly_update_occs, reset_assignment_from,
@@ -58,27 +59,66 @@ fn eager_refl_bool_true() -> Expr {
     Expr::cast_ref(lean_glue::globals::EAGER_REFL_BOOL_TRUE.get()).clone()
 }
 
-// ----- `DvdCnstr.norm`
+// ----- `DvdCnstr.bmodCoeffs` and `DvdCnstr.norm`
+
+/// `DvdCnstr.bmodCoeffs c`: the coefficients of `c.p` reduced modulo `c.d` with balanced residues,
+/// `c.p` first multiplied by the inverse of its leading coefficient modulo `c.d` when they are
+/// coprime (so that the leading coefficient becomes `±1`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.bmodCoeffs")]
+pub fn bmod_coeffs(c: DvdCnstr) -> DvdCnstr {
+    let d = c.d().nat_abs();
+    if d <= Nat::small(1) {
+        return c;
+    }
+    let a = match c.p().view() {
+        PolyView::Add { k, .. } => {
+            if k.nat_abs() == Nat::small(1) {
+                int(1)
+            } else {
+                let r = gcd_ext(k, &d.to_int());
+                if *r.fst() == int(1) {
+                    r.snd().fst().clone()
+                } else {
+                    int(1)
+                }
+            }
+        }
+        PolyView::Num { .. } => int(1),
+    };
+    let q = if a == int(1) {
+        c.p().clone()
+    } else {
+        poly_ops::mul(c.p().clone(), &a)
+    };
+    let p = poly_ops::bmod_coeffs(d, q);
+    if lean_types::derive::beq(&p, c.p()) {
+        c
+    } else {
+        dvd_cnstr(c.d().clone(), p, DvdCnstrProof::bmod_coeffs(c, a))
+    }
+}
 
 /// `DvdCnstr.norm c`: the polynomial sorted, then the constraint divided by the gcd of its
-/// coefficients and `d` (sign of `d`) when that divides the constant.
+/// coefficients and `d` (sign of `d`) when that divides the constant, then its coefficients
+/// reduced modulo `d` (`bmodCoeffs`).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.norm")]
 pub fn norm(c: DvdCnstr) -> DvdCnstr {
     let c = if super::util::poly_is_sorted(c.p()) {
         c
     } else {
         let p = poly_ops::poly_norm(c.p().clone());
-        DvdCnstr::mk(c.d().clone(), p, DvdCnstrProof::norm(c))
+        dvd_cnstr(c.d().clone(), p, DvdCnstrProof::norm(c))
     };
     let g = poly_ops::gcd_coeffs(c.p(), c.d().clone());
     let g = if *c.d() < int(0) { g.neg() } else { g };
-    if poly_ops::get_const(c.p()).emod(&g) == int(0) && g != int(1) {
+    let c = if poly_ops::get_const(c.p()).emod(&g) == int(0) && g != int(1) {
         let d = c.d().div(&g);
         let p = poly_ops::div(&g, c.p().clone());
-        DvdCnstr::mk(d, p, DvdCnstrProof::div_coeffs(c))
+        dvd_cnstr(d, p, DvdCnstrProof::div_coeffs(c))
     } else {
         c
-    }
+    };
+    bmod_coeffs(c)
 }
 
 // ----- `DvdCnstr.applyEq`
@@ -103,7 +143,7 @@ pub fn apply_eq(
         let p2 = dvd_pp(g, c2.clone())?;
         Ok(crate::m!(v, ", ", p1, ", ", p2))
     })?;
-    Ok(DvdCnstr::mk(
+    Ok(dvd_cnstr(
         d,
         p,
         DvdCnstrProof::subst(x.clone(), c1.clone(), c2.clone()),
@@ -175,7 +215,8 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
         return Ok(());
     }
     trace(g, CLS_ASSERT.get(), |g| dvd_pp(g, c.clone()))?;
-    let c = apply_substs(g, norm(c))?;
+    // Substitutions may reintroduce large coefficients, so we normalize again afterwards.
+    let c = norm(apply_substs(g, norm(c))?);
     if is_unsat(&c) {
         trace(g, CLS_UNSAT.get(), |g| dvd_pp(g, c.clone()))?;
         crate::grind::arith::cutsat::proof::set_inconsistent_safe(g, UnsatProof::dvd(c))?;
@@ -187,7 +228,7 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
     }
     if *c.d() == int(0) {
         // `0 ∣ p` is `p = 0`: the model search assumes `d ≠ 0` for stored constraints.
-        let c2 = EqCnstr::mk(c.p().clone(), EqCnstrProof::of_zero_dvd(c));
+        let c2 = eq_cnstr(c.p().clone(), EqCnstrProof::of_zero_dvd(c));
         crate::grind::arith::cutsat::eq_cnstr::eq_assert(g, c2)?;
         return Ok(());
     }
@@ -207,7 +248,7 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
         // `d₁*d₂ ∣ d*x + α*d₂*p₁ + β*d₁*p₂` and `d ∣ a₂*p₁ - a₁*p₂`.
         let alpha_d2_p1 = poly_ops::mul(p1.clone(), &alpha.mul(&d2));
         let beta_d1_p2 = poly_ops::mul(p2.clone(), &beta.mul(&d1));
-        let combine = DvdCnstr::mk(
+        let combine = dvd_cnstr(
             d1.mul(&d2),
             Poly::add(
                 d.clone(),
@@ -220,13 +261,14 @@ fn assert_body(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
         assert(g, combine)?;
         let a2_p1 = poly_ops::mul(p1, &a2);
         let a1_p2 = poly_ops::mul(p2, &a1.neg());
-        let elim = DvdCnstr::mk(
+        let elim = dvd_cnstr(
             d,
             poly_ops::combine(a2_p1, a1_p2),
             DvdCnstrProof::solve_elim(c, c2),
         );
         assert(g, elim)
     } else {
+        let c = super::util::dvd_mark_stored(g, c)?;
         trace(g, CLS_STORE.get(), |g| dvd_pp(g, c.clone()))?;
         poly_update_occs(g, c.p().clone())?;
         set_dvd(g, &x, LOption::some(c))
@@ -241,8 +283,8 @@ fn assert_core(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
         Some(r) => {
             let (re, rest) = (r.fst().clone(), r.snd());
             let (rp, p) = (rest.fst().clone(), rest.snd().clone());
-            let h = DvdCnstrProof::comm_ring_norm(c.clone(), re, rp);
-            assert(g, c.with_p(p).with_h(h))
+            let d = c.d().clone();
+            assert(g, dvd_cnstr(d, p, DvdCnstrProof::comm_ring_norm(c, re, rp)))
         }
         None => assert(g, c),
     }
@@ -286,7 +328,7 @@ pub fn propagate_int_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     };
     if crate::grind::goal_types::entry_is_eq_true(g, e.clone())? {
         let p = super::var::to_poly(g, b.clone())?;
-        assert_core(g, DvdCnstr::mk(d, p, DvdCnstrProof::core(e.clone())))
+        assert_core(g, dvd_cnstr(d, p, DvdCnstrProof::core(e.clone())))
     } else if crate::grind::goal_types::entry_is_eq_false(g, e.clone())? {
         let h = eq_false_fact(g, e)?;
         let fact = apps(
@@ -325,7 +367,7 @@ pub fn propagate_nat_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
             [d0.clone(), a.clone(), d_prime, a_prime, h1, h2],
         );
         let h = DvdCnstrProof::core_of_nat(e.clone(), thm, d.clone(), e_prime);
-        assert_core(g, DvdCnstr::mk(d.to_int(), p, h))
+        assert_core(g, dvd_cnstr(d.to_int(), p, h))
     } else if crate::grind::goal_types::entry_is_eq_false(g, e.clone())? {
         let h = eq_false_fact(g, e)?;
         let fact = apps(konst(EMOD_POS_OF_NOT_DVD.get()), [d0.clone(), a.clone(), h]);
@@ -381,7 +423,7 @@ pub fn entry_propagate_nat_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::builtin_grind_propagator(
     "Dvd.dvd",
     decl = "Lean.Meta.Grind.Arith.Cutsat.propagateDvd",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean:138",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean:158",
     down
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateDvd", boxed)]
