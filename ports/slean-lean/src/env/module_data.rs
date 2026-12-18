@@ -819,20 +819,33 @@ pub fn read_module_data_parts_of_mod(
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
         return parts;
     }
-    if !slean_init::system::init::system::io::path_exists(&m_file) {
+    if !on_disk(&m_file) {
         // spec 017 FR44: a module held in its own `.slean`, else in another directory's store.
         if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, false)
             .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, false))
         {
             return parts;
         }
-        return Err(user_error(&format!(
-            "object file '{}' of module {} does not exist",
-            m_file.to_string().as_str(),
-            name_string(&m)
-        )));
+        // a part slean serves only as a file (spec 017 FR45), or none
+        if !slean_init::system::init::system::io::path_exists(&m_file) {
+            return Err(user_error(&format!(
+                "object file '{}' of module {} does not exist",
+                m_file.to_string().as_str(),
+                name_string(&m)
+            )));
+        }
     }
     Ok(read_parts_summarized(&m_file)?.0)
+}
+
+/// spec 017 FR44: whether the file system itself has `p` (following symbolic links), the test
+/// before a module's parts are read natively. `System.FilePath.pathExists` also reports a part
+/// slean serves from a `.slean` (FR45: user code's `realPath`, `metadata`, `readModuleData`), and
+/// reading the module through those files decodes it in every process instead of mapping its
+/// regions: 0.9 s to 309-453 s an import of an EthLib module once 4ce497669 served a module's own
+/// `.slean` (gruszka-verify, Dec 17).
+pub fn on_disk(p: &FilePath) -> bool {
+    std::path::Path::new(p.to_string().as_str()).exists()
 }
 
 /// [`read_module_data_parts_of_mod`], with the parts' summaries (none for a module read from a
@@ -846,7 +859,7 @@ fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoErr
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
         return Ok((parts?, Vec::new()));
     }
-    if !slean_init::system::init::system::io::path_exists(&m_file) {
+    if !on_disk(&m_file) {
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
     }
     read_parts_summarized(&m_file)
@@ -955,15 +968,16 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
         return parts;
     }
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
+    // spec 017 FR44: a module held in its own `.slean` (its `.olean` missing too), else in another
+    // directory's store, the file system itself asked ([`on_disk`]).
+    if !on_disk(&ir_sig_file)
+        && !on_disk(&m_file)
+        && let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
+            .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
+    {
+        return parts;
+    }
     if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
-        // spec 017 FR44: a module held in its own `.slean` (its `.olean` missing too), else in
-        // another directory's store.
-        if !slean_init::system::init::system::io::path_exists(&m_file)
-            && let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
-                .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
-        {
-            return parts;
-        }
         return Ok(LArray::new());
     }
     let ir_sig = region::read(&ir_sig_file, &LArray::new())?;

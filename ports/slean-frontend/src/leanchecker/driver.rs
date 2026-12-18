@@ -112,7 +112,7 @@ fn import_of(module: Name) -> Import {
 /// into the environment of its imports.
 pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
     let m_file = slean_lean::data::util::path::find_olean(module.clone())?;
-    let parts = if !slean_init::system::init::system::io::path_exists(&m_file) {
+    let parts = if !slean_lean::env::module_data::on_disk(&m_file) {
         // spec 017 FR46: a module held natively (its directory's store, its own `.slean`) has no
         // `.olean`: its parts are read as `lean`'s imports read them (the same error when it is
         // not held at all).

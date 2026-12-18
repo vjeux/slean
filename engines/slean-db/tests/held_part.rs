@@ -183,3 +183,36 @@ fn an_own_module_pack_part_reads_as_its_file() {
     }
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// spec 017 FR45, FR44: a part held in its module's own `.slean` exists, with the `.slean`'s
+/// modification time, without the module being decoded (not a `.slean` at all there still
+/// answers): `System.FilePath.pathExists` asks only this. Its size decodes the module (refused for
+/// bytes that are no `.slean`): only `IO.FS.metadata` asks it. An import checks the file system
+/// itself before reading the module natively (slean-lean's `module_data::on_disk`), never through
+/// these served files, which decoded the module in every process (gruszka-verify, Dec 17: an EthLib
+/// import 0.9 s to 309-453 s).
+#[test]
+fn an_own_slean_part_exists_without_a_decode() {
+    let tmp = std::env::temp_dir().join(format!("slean-db-own-exists-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let dir = tmp.join("A");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("B.slean"), b"not a .slean").unwrap();
+    let olean = dir.join("B.olean");
+    let none = || Vec::new();
+    let (size, mtime) = held_part_meta(&olean, false, &none).expect("held by its own .slean");
+    assert_eq!(size, 0);
+    assert_eq!(
+        mtime,
+        std::fs::metadata(dir.join("B.slean"))
+            .unwrap()
+            .modified()
+            .unwrap()
+    );
+    assert!(
+        held_part_meta(&olean, true, &none).is_none(),
+        "the size decodes"
+    );
+    assert!(held_part_meta(&dir.join("C.olean"), false, &none).is_none());
+    std::fs::remove_dir_all(&tmp).unwrap();
+}

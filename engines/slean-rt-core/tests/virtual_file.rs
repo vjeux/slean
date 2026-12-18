@@ -13,16 +13,20 @@ use slean_rt as _;
 const SIZE: u64 = 1234;
 const MTIME: (i64, u32) = (1_700_000_000, 5);
 
+/// The paths the hook was asked a size of (a served part's size decodes the module holding it).
+static SIZED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 /// Serves `<anything>/Fake/Module.olean`, a directory and file that do not exist.
 fn hook(path: &[u8], need_size: bool) -> Option<VirtualFile> {
-    std::str::from_utf8(path)
-        .ok()?
-        .ends_with("/Fake/Module.olean")
-        .then_some(VirtualFile {
-            size: if need_size { SIZE } else { 0 },
-            mtime_sec: MTIME.0,
-            mtime_nsec: MTIME.1,
-        })
+    let p = std::str::from_utf8(path).ok()?;
+    if need_size {
+        SIZED.lock().unwrap().push(p.to_string());
+    }
+    p.ends_with("/Fake/Module.olean").then_some(VirtualFile {
+        size: if need_size { SIZE } else { 0 },
+        mtime_sec: MTIME.0,
+        mtime_nsec: MTIME.1,
+    })
 }
 
 /// A Lean string of `s` (owned).
@@ -77,5 +81,32 @@ fn a_served_path_has_a_real_path_and_metadata() {
         lean_dec(m);
         lean_dec(p);
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR45: `System.FilePath.pathExists` (slean-rt's `path_exists`) of a served path is
+/// true without its size being asked (it decodes the module holding the part, in every process),
+/// the file system's answer for a real path, false for a path neither has or one holding a NUL
+/// byte.
+#[test]
+fn a_served_path_exists_without_its_size() {
+    set_virtual_file_hook(hook);
+    let dir = std::env::temp_dir().join(format!("slean-exists-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let fake = dir.join("Fake").join("Module.olean");
+    let fake = fake.to_str().unwrap();
+    assert!(slean_rt_core::io::path_exists(fake.as_bytes()));
+    assert!(
+        !SIZED.lock().unwrap().iter().any(|p| p == fake),
+        "pathExists asked a size"
+    );
+    let other = dir.join("Fake").join("Other.olean");
+    assert!(!slean_rt_core::io::path_exists(
+        other.to_str().unwrap().as_bytes()
+    ));
+    assert!(slean_rt_core::io::path_exists(
+        dir.to_str().unwrap().as_bytes()
+    ));
+    assert!(!slean_rt_core::io::path_exists(b"a\0b"));
     let _ = std::fs::remove_dir_all(&dir);
 }
