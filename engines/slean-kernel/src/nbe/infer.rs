@@ -366,10 +366,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     let tv = self.eval(t, env, sub)?;
                     let vt = self.infer(val, env, sub, false)?;
                     if !self.def_eq(vt, tv)? {
-                        return reject(format!(
-                            "let-declaration type mismatch '{}'",
-                            self.name_str(n)
-                        ));
+                        let msg = format!("let-declaration type mismatch '{}'", self.name_str(n));
+                        return self.query_reject(&msg, |k, rb| {
+                            let given = k.term_of(vt, rb)?;
+                            let expected = k.term_of(tv, rb)?;
+                            Ok(crate::tc::Detail::LetTypeMismatch(n, given, expected))
+                        });
                     }
                     // The body is checked with the variable free and bound to its value, as
                     // Lean's kernel checks it: a comparison folds `Nat` arithmetic only on terms
@@ -377,9 +379,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     // does not evaluate the value (arena perf/let-fold).
                     let v = self.eval(val, env, sub)?;
                     let x = self.open_local(tv, v);
-                    if self.exceptions {
-                        self.local_names.insert(self.node(x).a, n);
-                    }
+                    let i = self.node(x).a as usize;
+                    self.lctx[i].name = n;
+                    self.lctx[i].bi = BinderInfo::Default;
                     let env2 = self.push(env, x);
                     let r = self.infer(b, env2, sub, false);
                     self.close(x);
@@ -680,7 +682,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// #14807: a stuck sort is "type expected", not "not a proposition").
     pub(super) fn is_prop(&mut self, t: V) -> R<bool> {
         let s = self.type_of(t)?;
-        let l = self.ensure_sort(s)?;
+        // `ensure_sort(infer_type(e))`: Lean's `typeExpected` names the inferred type.
+        let l = match self.ensure_sort(s) {
+            Ok(l) => l,
+            Err(err) => return self.type_expected_value(err, s),
+        };
         Ok(crate::level::LevelOps::normalizes_to_zero(&self.st, l))
     }
 
@@ -702,7 +708,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Pi | Tag::PiTyped => {
                 let d = V(n.d);
                 let s1 = self.type_of(d)?;
-                let u = self.ensure_sort(s1)?;
+                // `infer_pi`: Lean's `typeExpected` names the domain, then the body.
+                let u = match self.ensure_sort(s1) {
+                    Ok(u) => u,
+                    Err(err) => return self.type_expected_value(err, d),
+                };
                 let x = self.open_local(d, V::NONE);
                 self.note_binder(x, ExprId(n.a));
                 let r = self.inst(v, x);
@@ -710,7 +720,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let b = r?;
                 // For a lambda's type, `b` is the type of the body: its sort is the codomain's.
                 let s2 = self.type_of(b)?;
-                let w = self.ensure_sort(s2)?;
+                let w = match self.ensure_sort(s2) {
+                    Ok(w) => w,
+                    Err(err) => return self.type_expected_value(err, b),
+                };
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
                 self.mk_sort(l)
             }
@@ -736,7 +749,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::App => {
                 let t = self.type_of(V(n.a))?;
                 let args = self.args(v);
-                self.inst_args(t, &args)?
+                // `infer_app` (inferring only): Lean's `funExpected` names the application.
+                match self.inst_args(t, &args) {
+                    Ok(t) => t,
+                    Err(err) => return self.fun_expected_value(err, v),
+                }
             }
         };
         self.memo_mut(v).ty = t;

@@ -94,7 +94,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
         let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
-        self.ensure_sort(s)
+        // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
+        match self.ensure_sort(s) {
+            Ok(l) => Ok(l),
+            Err(err) => self.type_expected(err, cv.ty, EnvId::EMPTY, Sub::ID),
+        }
     }
 
     fn check_closed(&self, n: NameId, e: ExprId) -> R<()> {
@@ -175,10 +179,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    /// Checks an axiom, safe definition, theorem or safe opaque constant.
+    /// Checks an axiom, safe definition, theorem or safe opaque constant. Its rejections where
+    /// Lean's kernel throws an exception on the terms it checks (an argument that does not fit its
+    /// function, a function or a type expected, an invalid projection, a `let` value of another
+    /// type) carry that exception, built by this check: its terms read back, in the local context
+    /// of the binders and `let`s they name (spec 014 FR31).
     pub(crate) fn check_constant(&mut self, c: &ConstantInfo) -> R<()> {
         let before = per_decl_stats().then_some(self.stats);
+        // An inductive block's checker reads its constants' terms back over the block's free
+        // variables ([`super::block::BlockTc`]): its read-back state stays.
+        let own_rb = self.query_rb.is_none();
+        if own_rb {
+            self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
+        }
+        let exceptions = std::mem::replace(&mut self.exceptions, true);
         let r = self.check_constant_inner(c);
+        if own_rb {
+            self.query_rb = None;
+        }
+        self.exceptions = exceptions;
         if let Some(b) = before {
             let s = self.stats;
             slean_base::logln!(
@@ -249,7 +268,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 // for this declaration alone (`Vk::infer_slow`, spec 014 FR20).
                 let r = self.check_value(&d.cval, d.value);
                 self.block_defs.clear();
-                r
+                // `add_mutual` checks the value with the block added: the environment of its
+                // exceptions (spec 014 FR31).
+                r.map_err(|mut e| {
+                    if let Some(rej) = e.detail.as_mut() {
+                        rej.in_value = true;
+                    }
+                    e
+                })
             }
             ConstantInfo::Defn(d) => {
                 self.safety = DefinitionSafety::Safe;
@@ -1948,6 +1974,142 @@ mod tests {
                 panic!("{}: {:?}", e.msg, rej.detail);
             };
             assert!(crate::expr::expr_eqv(&w.st, given, want), "{}", e.msg);
+        }
+    }
+
+    /// spec 014 FR31: a declaration rejected where Lean's kernel throws an exception on the terms
+    /// it checks carries that exception, its terms read back and the local context of the binders
+    /// they name: an argument of another type (`appTypeMismatch`, closed and under a binder), an
+    /// application of a non-function (`funExpected`), a binder's or the declaration's type that is
+    /// not a type (`typeExpected`).
+    #[test]
+    fn an_exception_on_the_checked_terms_carries_them() {
+        let store = slean_term::Store::new();
+        let (decls, cases, names) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let (t_true, t_false, nf, np, nh) = (
+                n(&mut b, "True"),
+                n(&mut b, "False"),
+                n(&mut b, "f"),
+                n(&mut b, "p"),
+                n(&mut b, "h"),
+            );
+            let intro = b.mk_name_str(t_true, "intro");
+            let prop = b.mk_sort(LevelId::ZERO);
+            let (e_true, e_false, e_intro, e_f, e_p) = (
+                b.mk_const(t_true, LevelsId::EMPTY),
+                b.mk_const(t_false, LevelsId::EMPTY),
+                b.mk_const(intro, LevelsId::EMPTY),
+                b.mk_const(nf, LevelsId::EMPTY),
+                b.mk_const(np, LevelsId::EMPTY),
+            );
+            let d = BinderInfo::Default;
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let axiom = |name, ty| {
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(name, ty),
+                    is_unsafe: false,
+                }))
+            };
+            let true_to_true = b.mk_pi(nh, e_true, e_true, d);
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![InductiveVal {
+                        cval: cval(t_true, prop),
+                        num_params: 0,
+                        num_indices: 0,
+                        all: vec![t_true],
+                        ctors: vec![intro],
+                        num_nested: 0,
+                        is_rec: false,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }],
+                    ctors: vec![ConstructorVal {
+                        cval: cval(intro, e_true),
+                        induct: t_true,
+                        cidx: 0,
+                        num_params: 0,
+                        num_fields: 0,
+                        is_unsafe: false,
+                    }],
+                    recs: vec![],
+                },
+                axiom(t_false, prop),
+                axiom(nf, true_to_true),
+                axiom(np, e_false),
+            ];
+            let thm = |b: &mut slean_term::Builder<'_>, s: &str, ty, value| {
+                ConstantInfo::Thm(TheoremVal {
+                    cval: cval(n(b, s), ty),
+                    value,
+                    all: vec![],
+                })
+            };
+            let v0 = b.mk_bvar(0);
+            let f_p = b.mk_app(e_f, e_p);
+            let f_v0 = b.mk_app(e_f, v0);
+            let lam_f = b.mk_lam(nh, e_false, f_v0, d);
+            let false_to_true = b.mk_pi(nh, e_false, e_true, d);
+            let intro_intro = b.mk_app(e_intro, e_intro);
+            let lam_bad = b.mk_lam(nh, e_intro, v0, d);
+            let cases = vec![
+                (thm(&mut b, "bad1", e_true, f_p), "app", f_p),
+                (
+                    thm(&mut b, "bad2", false_to_true, lam_f),
+                    "app under h",
+                    f_v0,
+                ),
+                (thm(&mut b, "bad3", e_true, intro_intro), "fun", intro_intro),
+                (thm(&mut b, "bad4", true_to_true, lam_bad), "type", e_intro),
+                (thm(&mut b, "bad5", e_intro, e_intro), "type", e_intro),
+            ];
+            (decls, cases, (e_true, e_false, nh))
+        };
+        let (e_true, e_false, nh) = names;
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        for (decl, kind, want) in cases {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            let e = w.check_constant(&decl).expect_err("a rejection");
+            let Some(rej) = e.detail.as_deref() else {
+                panic!("{kind}: no exception of Lean's: {}", e.msg);
+            };
+            match (kind, rej.detail) {
+                ("app", Detail::AppTypeMismatch(app, fty, aty)) => {
+                    assert!(crate::expr::expr_eqv(&w.st, app, want));
+                    let true_to_true = w.st.mk_pi(nh, e_true, e_true, BinderInfo::Default);
+                    assert!(crate::expr::expr_eqv(&w.st, fty, true_to_true));
+                    assert!(crate::expr::expr_eqv(&w.st, aty, e_false));
+                    assert!(rej.lctx.is_empty());
+                }
+                ("app under h", Detail::AppTypeMismatch(app, _, aty)) => {
+                    // `f h`, `h` the variable of the local context's one declaration.
+                    let [(i, ld)] = rej.lctx[..] else {
+                        panic!("{:?}", rej.lctx);
+                    };
+                    assert_eq!(ld.name, nh);
+                    assert!(crate::expr::expr_eqv(&w.st, ld.ty, e_false));
+                    let ExprView::App(f, x) = w.st.expr_view(app) else {
+                        panic!("not an application");
+                    };
+                    let ExprView::App(wf, _) = w.st.expr_view(want) else {
+                        unreachable!()
+                    };
+                    assert!(crate::expr::expr_eqv(&w.st, f, wf));
+                    assert!(matches!(w.st.expr_view(x), ExprView::FVar(FVarId(j)) if j == i));
+                    assert!(crate::expr::expr_eqv(&w.st, aty, e_false));
+                }
+                ("fun", Detail::FunExpected(app)) | ("type", Detail::TypeExpected(app)) => {
+                    assert!(crate::expr::expr_eqv(&w.st, app, want), "{kind}");
+                }
+                (k, d) => panic!("{k}: {}: {d:?}", e.msg),
+            }
         }
     }
 }

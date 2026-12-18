@@ -33,6 +33,7 @@ const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
+const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -1119,4 +1120,29 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
             "{name}: {text}"
         );
     }
+}
+
+/// spec 014 FR31: the exceptions Lean's kernel throws on the terms it checks carry its terms and
+/// local context on `addDecl`, with speculative checks and without. This covers an argument of
+/// another type (closed, under a binder, under a `let`, a dependent function's type, a shadowed
+/// variable's `x✝`), an application of a non-function, a binder's and a `let`'s type that is not
+/// a type, a projection past the fields and a `let` value of another type. Each prints as stock
+/// Lean v4.37.0 prints it, and a program sees the exception's kind. Until this, those rejections
+/// printed only the header line (`(kernel) application type mismatch`).
+#[test]
+fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let expected = expected(INNER_EXCEPTIONS);
+    assert_eq!(run(&lean, INNER_EXCEPTIONS, &[]), expected);
+    assert_eq!(
+        run(
+            &lean,
+            INNER_EXCEPTIONS,
+            &[("SLEAN_TUNE", "par-kernel-workers=0".into())]
+        ),
+        expected
+    );
 }
