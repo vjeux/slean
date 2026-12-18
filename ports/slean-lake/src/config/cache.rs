@@ -516,6 +516,46 @@ pub fn cache_service_is_reservoir(s: &Obj) -> bool {
     s.ctor().expect("a CacheService").u8(0) != 0
 }
 
+// ----- PLACEHOLDER (build cluster; drop at integration): the cache cluster's v4.37
+// `CacheService` accessors, which its branch defines (with their exports, at v4.37's layout), so
+// that the build cluster's branch compiles alone.
+
+/// `Lake.CacheService.kind` (placeholder): `reservoir` (0) for a Reservoir service, else `s3`
+/// (1).
+pub fn cache_service_kind(s: &Obj) -> u8 {
+    if cache_service_is_reservoir(s) { 0 } else { 1 }
+}
+
+/// `Lake.CacheService.apiEndpoint` (placeholder).
+pub fn cache_service_api_endpoint(s: &Obj) -> LString {
+    lstr(service_field(s, 4)).clone()
+}
+
+/// `Lake.CacheService.artifactEndpoint` (placeholder).
+pub fn cache_service_artifact_endpoint(s: &Obj) -> LString {
+    lstr(service_field(s, 2)).clone()
+}
+
+/// `Lake.CacheService.revisionEndpoint` (placeholder).
+pub fn cache_service_revision_endpoint(s: &Obj) -> LString {
+    lstr(service_field(s, 3)).clone()
+}
+
+/// `Lake.CacheService.hasPackageScopes` (placeholder, v4.37's layout).
+pub fn cache_service_has_package_scopes(s: &Obj) -> bool {
+    s.ctor().expect("a CacheService").u8(0) != 0
+}
+
+/// `Lake.CacheServiceKind.toString` (placeholder): `reservoir` or `s3`.
+pub fn cache_service_kind_to_string(kind: u8) -> LString {
+    LString::new(match kind {
+        0 => "reservoir",
+        _ => "s3",
+    })
+}
+
+// ----- end of PLACEHOLDER
+
 /// `Lake.CacheService.reservoirService apiEndpoint name?`.
 #[lean_obj::lean_export("Lake.CacheService.reservoirService")]
 pub fn reservoir_service(api: LString, name: LOption<Obj>) -> Obj {
