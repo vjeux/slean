@@ -12,7 +12,9 @@ sees through it, `appFnCleanup`), a `let` variable defined by a match on a `let`
 variable whose value is a delayed-assigned metavariable (`whnfDelayedAssigned?`: the engine
 declines). A second file, under the `whnf` shadow too, unfolds a reducible
 definition applied with `beta := false` (`deltaBetaDefinition` beta-reduces the value applied to
-the arguments: `outParam (α → Sort u)` is a forall to `getFunInfo`). (The reference prints no
+the arguments: `outParam (α → Sort u)` is a forall to `getFunInfo`), and assigns `?m : Fin n`,
+`n` a `let` variable, under `zetaDelta := false` once `n` met there (the types are compared
+under `withImplicitConfig`, which unfolds `n`). (The reference prints no
 shadow counts.)
 -/
 
@@ -84,6 +86,17 @@ open Lean Meta in
   let t := mkApp (mkConst ``MyId [Level.one]) nn
   let r ← withConfig (fun c => { c with beta := false }) (whnf t)
   IO.println r.isForall
+
+open Lean Meta in
+#eval show MetaM Unit from do
+  withLetDecl `n (mkConst ``Nat) (mkNatLit 1) fun n => do
+    let finN := mkApp (mkConst ``Fin) n
+    let m ← mkFreshExprMVar finN
+    let v := mkApp (mkConst ``Fin.last) (mkNatLit 0)
+    let n0 ← mkAdd n (mkNatLit 0)
+    let lhs := mkApp4 (mkConst ``Prod.mk [levelZero, levelZero]) (mkConst ``Nat) finN n0 m
+    let rhs := mkApp4 (mkConst ``Prod.mk [levelZero, levelZero]) (mkConst ``Nat) (← inferType v) n v
+    IO.println (← withConfig (fun c => { c with zetaDelta := false }) (isDefEq lhs rhs))
 "
 
 /-- The shadows' counts on standard error: their lines reporting a differing question. -/
