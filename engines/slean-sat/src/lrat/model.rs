@@ -1,12 +1,15 @@
-//! A reference model of Lean v4.36.0's `Std.Tactic.BVDecide.LRAT.check`, written as directly as
-//! possible from its Lean source (src/Std/Tactic/BVDecide/LRAT/Internal/*.lean; Copyright (c)
-//! 2026 Lean FRO, LLC, Apache 2.0): the formula as an array of optional clauses, the assignment as
-//! a hash map rebuilt for each step, numbers wide enough for big ids and atoms. It exists to test
-//! the flat checker against (differential tests and fuzzing) and to describe test cases: [`Case`]
-//! encodes into a [`Problem`] and prints as the input of the Lean differential driver.
+//! A reference model of Lean v4.34.1's `Std.Tactic.BVDecide.LRAT.check`, written as directly as
+//! possible from its Lean source (`compactLratChecker (CNF.convertLRAT cnf)`:
+//! src/Std/Tactic/BVDecide/LRAT/Checker.lean and Internal/*.lean, Internal/Formula/*.lean;
+//! Copyright Amazon.com, Inc. or its affiliates and (c) 2026 Lean FRO, LLC, Apache 2.0): the
+//! `DefaultFormula` with its clauses, units and assignments, each clause's literals in the order of
+//! the hash map `DefaultClause.ofArray` dedups them with (its buckets replayed), numbers wide
+//! enough for big ids and literals. It exists to test the flat checker against (differential tests
+//! and fuzzing) and to describe test cases: [`Case`] encodes into a [`Problem`] and prints as the
+//! input of the Lean differential driver.
 
 use super::problem::{Int, Nat, Problem, Unsupported};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// `Std.Sat.Literal Nat`.
 pub type Literal = (u128, bool);
@@ -145,230 +148,414 @@ impl Case {
     }
 }
 
-/// `Internal.State`: the formula, with deleted clauses as `None`.
-struct State {
-    formula: Vec<Option<Clause>>,
+/// `Literal (PosFin n)`: a variable (`1..n`) and its polarity.
+type Lit = (u128, bool);
+
+/// `DefaultClause n`, as its `clause` list.
+type DClause = Vec<Lit>;
+
+/// `Assignment`'s `pos` and `neg` bits (`both` has both, `unassigned` neither).
+const POS: u8 = 1;
+const NEG: u8 = 2;
+
+fn bit(pol: bool) -> u8 {
+    if pol { POS } else { NEG }
 }
 
-/// `PropagateResult`.
-enum Propagated {
-    Conflict,
-    Extended(HashMap<u128, bool>),
-    Error,
-}
-
-impl State {
-    /// `State.get? idx = formula.getD (idx - 1) none`.
-    fn get(&self, idx: u128) -> Option<&Clause> {
-        let i = idx.saturating_sub(1);
-        usize::try_from(i)
-            .ok()
-            .and_then(|i| self.formula.get(i))
-            .and_then(|c| c.as_ref())
+/// `DefaultClause.ofArray ls`: the literals through a `Std.HashMap (PosFin n) Bool` made with
+/// `emptyWithCapacity ls.size` (`getThenInsertIfNew?`, `toList`), its buckets replayed: `None` for
+/// a variable in both polarities.
+pub fn of_array(ls: &[Lit]) -> Option<DClause> {
+    // `numBucketsForCapacity`, `nextPowerOfTwo`.
+    let mut n = 1;
+    while n < ls.len() * 4 / 3 {
+        n *= 2;
     }
-
-    /// `State.propagateHints`.
-    fn propagate_hints(&self, assign: HashMap<u128, bool>, hints: &[u128]) -> Propagated {
-        let mut assign = assign;
-        for &hint_idx in hints {
-            let Some(hint_clause) = self.get(hint_idx) else {
-                return Propagated::Error;
-            };
-            let mut unit: Option<u128> = None;
-            for &(atom, pol) in hint_clause {
-                match assign.get(&atom) {
-                    Some(&value) => {
-                        if value == pol {
-                            match unit {
-                                Some(u) => {
-                                    if u == atom {
-                                        continue;
-                                    } else {
-                                        return Propagated::Error;
-                                    }
-                                }
-                                None => unit = Some(atom),
-                            }
-                        } else {
-                            let is_unit = unit == Some(atom);
-                            if is_unit {
-                                return Propagated::Error;
-                            }
-                        }
-                    }
-                    None => match unit {
-                        None => {
-                            unit = Some(atom);
-                            assign.insert(atom, pol);
-                        }
-                        Some(_) => return Propagated::Error,
-                    },
-                }
-            }
-            if unit.is_none() {
-                return Propagated::Conflict;
-            }
-        }
-        Propagated::Extended(assign)
-    }
-
-    /// `State.checkPropagate`.
-    fn check_propagate(&self, assign: HashMap<u128, bool>, hints: &[u128]) -> bool {
-        matches!(self.propagate_hints(assign, hints), Propagated::Conflict)
-    }
-
-    /// `State.checkRup`.
-    fn check_rup(&self, clause: &Clause, hints: &[u128]) -> bool {
-        match of_clause(clause) {
-            None => true,
-            Some(a) => self.check_propagate(a, hints),
-        }
-    }
-
-    /// `State.all p`: `p (i + 1) c` for every live clause `c` at index `i`.
-    fn all(&self, p: impl Fn(u128, &Clause) -> bool) -> bool {
-        self.formula
-            .iter()
-            .enumerate()
-            .all(|(i, c)| c.as_ref().is_none_or(|c| p(i as u128 + 1, c)))
-    }
-
-    /// `State.checkRat`.
-    fn check_rat(
-        &self,
-        clause: &Clause,
-        pivot: Literal,
-        rup_hints: &[u128],
-        rat_hints: &[(u128, Vec<u128>)],
-    ) -> bool {
-        if !clause.contains(&pivot) {
-            return false;
-        }
-        let Some(assign) = of_clause(clause) else {
-            return true;
-        };
-        match self.propagate_hints(assign, rup_hints) {
-            Propagated::Conflict => true,
-            Propagated::Error => false,
-            Propagated::Extended(assign) => {
-                let neg_pivot = (pivot.0, !pivot.1);
-                // `checkRatHintsExhaustive`
-                let set: HashSet<u128> = rat_hints.iter().map(|x| x.0).collect();
-                if !self.all(|idx, c| !c.contains(&neg_pivot) || set.contains(&idx)) {
-                    return false;
-                }
-                rat_hints.iter().all(|(idx, hints)| match self.get(*idx) {
-                    Some(c) => match extend_of_clause_without(&assign, c, neg_pivot) {
-                        Some(a) => self.check_propagate(a, hints),
-                        None => true,
-                    },
-                    None => false,
-                })
-            }
-        }
-    }
-}
-
-/// `Assignment.ofClause`: the assignment falsifying `clause`, `None` if it has a literal in both
-/// polarities.
-fn of_clause(clause: &Clause) -> Option<HashMap<u128, bool>> {
-    let mut assign = HashMap::new();
-    for &(atom, pol) in clause {
-        if let Some(&value) = assign.get(&atom) {
-            if value == pol {
+    let mut buckets: Vec<Vec<Lit>> = vec![Vec::new(); n];
+    let mut size = 0;
+    for &(v, pol) in ls {
+        let b = super::check::bucket(v as u64, buckets.len()) as usize;
+        if let Some(&(_, p)) = buckets[b].iter().find(|e| e.0 == v) {
+            if p != pol {
                 return None;
             }
-        } else {
-            assign.insert(atom, !pol);
-        }
-    }
-    Some(assign)
-}
-
-/// `Assignment.extendOfClauseWithout`.
-fn extend_of_clause_without(
-    assign: &HashMap<u128, bool>,
-    c: &Clause,
-    lit: Literal,
-) -> Option<HashMap<u128, bool>> {
-    let mut new_assign = assign.clone();
-    for &l in c {
-        if l == lit {
             continue;
         }
-        if let Some(&value) = new_assign.get(&l.0) {
-            if value == l.1 {
-                return None;
+        // `AssocList.cons`: the latest first.
+        buckets[b].insert(0, (v, pol));
+        size += 1;
+        // `expandIfNecessary`.
+        if size * 4 / 3 > buckets.len() {
+            let mut target: Vec<Vec<Lit>> = vec![Vec::new(); buckets.len() * 2];
+            for old in buckets {
+                for e in old {
+                    let j = super::check::bucket(e.0 as u64, target.len()) as usize;
+                    target[j].insert(0, e);
+                }
             }
-        } else {
-            new_assign.insert(l.0, !l.1);
+            buckets = target;
         }
     }
-    Some(new_assign)
+    Some(buckets.into_iter().flatten().collect())
 }
 
-/// `check.convertClause`.
-pub fn convert_clause(clause: &[i128]) -> Clause {
-    clause
-        .iter()
-        .filter_map(|&i| {
-            if i > 0 {
-                Some((i.unsigned_abs() - 1, true))
-            } else if i < 0 {
-                Some((i.unsigned_abs() - 1, false))
+/// `ReduceResult`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reduced {
+    EncounteredBoth,
+    ToEmpty,
+    ToUnit(Lit),
+    ToNonunit,
+}
+
+/// `DefaultFormula n`, its `assignments` as a map (absent: `unassigned`).
+struct Formula {
+    clauses: Vec<Option<DClause>>,
+    rup_units: Vec<Lit>,
+    rat_units: Vec<Lit>,
+    assignments: HashMap<u128, u8>,
+}
+
+/// The result of `performRupCheck`: `(derivedLits, derivedEmpty, encounteredError)`.
+type RupCheck = (Vec<Lit>, bool, bool);
+
+impl Formula {
+    /// `DefaultFormula.ofArray clauses`.
+    fn of_array(clauses: Vec<Option<DClause>>) -> Formula {
+        let mut assignments = HashMap::new();
+        for c in clauses.iter().flatten() {
+            if let [(v, pol)] = c[..] {
+                *assignments.entry(v).or_insert(0) |= bit(pol);
+            }
+        }
+        Formula {
+            clauses,
+            rup_units: Vec::new(),
+            rat_units: Vec::new(),
+            assignments,
+        }
+    }
+
+    /// `assignments[v]`.
+    fn get(&self, v: u128) -> u8 {
+        self.assignments.get(&v).copied().unwrap_or(0)
+    }
+
+    /// `assignments.modify v (addAssignment pol)`.
+    fn add(&mut self, v: u128, pol: bool) {
+        *self.assignments.entry(v).or_insert(0) |= bit(pol);
+    }
+
+    /// `assignments.modify v (removeAssignment pol)`.
+    fn remove(&mut self, v: u128, pol: bool) {
+        *self.assignments.entry(v).or_insert(0) &= !bit(pol);
+    }
+
+    /// `insert f c`.
+    fn insert(&mut self, c: DClause) {
+        if let [(v, pol)] = c[..] {
+            self.add(v, pol);
+        }
+        self.clauses.push(Some(c));
+    }
+
+    /// `deleteOne f id`: whether `clauses[id]!` was out of bounds (Lean panics there).
+    fn delete_one(&mut self, id: u128) -> bool {
+        let Some(slot) = usize::try_from(id)
+            .ok()
+            .and_then(|i| self.clauses.get_mut(i))
+        else {
+            return true;
+        };
+        if let Some(c) = slot.take()
+            && let [(v, pol)] = c[..]
+        {
+            self.remove(v, pol);
+        }
+        false
+    }
+
+    /// `insertUnit` over `ls` into the rup units (`rat` false) or the rat units: whether one met
+    /// the other polarity (`foundContradiction`).
+    fn insert_units(&mut self, ls: &[Lit], rat: bool) -> bool {
+        let mut found = false;
+        for &(v, pol) in ls {
+            let cur = self.get(v);
+            if cur & bit(pol) != 0 {
+                continue;
+            }
+            if rat {
+                self.rat_units.push((v, pol));
             } else {
-                None
+                self.rup_units.push((v, pol));
+            }
+            self.add(v, pol);
+            found = found || cur != 0;
+        }
+        found
+    }
+
+    /// `clearRupUnits` (`rat` false) or `clearRatUnits`.
+    fn clear_units(&mut self, rat: bool) {
+        let units = if rat {
+            std::mem::take(&mut self.rat_units)
+        } else {
+            std::mem::take(&mut self.rup_units)
+        };
+        for (v, pol) in units {
+            self.remove(v, pol);
+        }
+    }
+
+    /// `restoreAssignments assignments derivedLits`.
+    fn restore(&mut self, derived: &[Lit]) {
+        for &(v, pol) in derived {
+            self.remove(v, pol);
+        }
+    }
+
+    /// `c.reduce assignments`.
+    fn reduce(&self, c: &[Lit]) -> Reduced {
+        c.iter().fold(Reduced::ToEmpty, |acc, &(v, pol)| {
+            let a = self.get(v);
+            match acc {
+                Reduced::EncounteredBoth => Reduced::EncounteredBoth,
+                Reduced::ToEmpty => match a {
+                    POS if pol => Reduced::ToUnit((v, pol)),
+                    POS => Reduced::ToEmpty,
+                    NEG if !pol => Reduced::ToUnit((v, pol)),
+                    NEG => Reduced::ToEmpty,
+                    0 => Reduced::ToUnit((v, pol)),
+                    _ => Reduced::EncounteredBoth,
+                },
+                Reduced::ToUnit(u) => match a {
+                    POS if pol => Reduced::ToNonunit,
+                    POS => Reduced::ToUnit(u),
+                    NEG if !pol => Reduced::ToNonunit,
+                    NEG => Reduced::ToUnit(u),
+                    0 => Reduced::ToNonunit,
+                    _ => Reduced::EncounteredBoth,
+                },
+                Reduced::ToNonunit => Reduced::ToNonunit,
             }
         })
-        .collect()
+    }
+
+    /// `performRupCheck f rupHints` (`confirmRupHint` folded over the hints).
+    fn rup_check(&mut self, hints: &[u128]) -> RupCheck {
+        let (mut derived, mut empty, mut error) = (Vec::new(), false, false);
+        for &id in hints {
+            if error || empty {
+                continue;
+            }
+            let c = usize::try_from(id)
+                .ok()
+                .and_then(|i| self.clauses.get(i))
+                .cloned()
+                .flatten();
+            match c {
+                Some(c) => match self.reduce(&c) {
+                    Reduced::EncounteredBoth | Reduced::ToEmpty => empty = true,
+                    Reduced::ToUnit((v, pol)) => {
+                        if self.get(v) & bit(pol) == 0 {
+                            self.add(v, pol);
+                            derived.insert(0, (v, pol));
+                        }
+                    }
+                    Reduced::ToNonunit => error = true,
+                },
+                None => error = true,
+            }
+        }
+        (derived, empty, error)
+    }
+
+    /// `performRupAdd f c rupHints`.
+    fn rup_add(&mut self, c: DClause, hints: &[u128]) -> bool {
+        let neg: Vec<Lit> = c.iter().map(|&(v, p)| (v, !p)).collect();
+        if self.insert_units(&neg, false) {
+            self.clear_units(false);
+            self.insert(c);
+            return true;
+        }
+        let (derived, empty, error) = self.rup_check(hints);
+        if error || !empty {
+            return false;
+        }
+        self.restore(&derived);
+        self.clear_units(false);
+        self.insert(c);
+        true
+    }
+
+    /// `performRatCheck f negPivot ratHint`.
+    fn rat_check(&mut self, neg_pivot: Lit, id: u128, hints: &[u128]) -> bool {
+        let c = usize::try_from(id)
+            .ok()
+            .and_then(|i| self.clauses.get(i))
+            .cloned()
+            .flatten();
+        let Some(mut c) = c else {
+            return false;
+        };
+        // `c.delete negPivot`: `List.erase`.
+        if let Some(i) = c.iter().position(|&l| l == neg_pivot) {
+            c.remove(i);
+        }
+        let neg: Vec<Lit> = c.iter().map(|&(v, p)| (v, !p)).collect();
+        if self.insert_units(&neg, true) {
+            self.clear_units(true);
+            return true;
+        }
+        let (derived, empty, error) = self.rup_check(hints);
+        self.restore(&derived);
+        self.clear_units(true);
+        !error && empty
+    }
+
+    /// `performRatAdd f c pivot rupHints ratHints`.
+    fn rat_add(
+        &mut self,
+        c: DClause,
+        pivot: Lit,
+        hints: &[u128],
+        rat_hints: &[(u128, Vec<u128>)],
+    ) -> bool {
+        let neg_pivot = (pivot.0, !pivot.1);
+        // `ratHintsExhaustive`.
+        let indices: Vec<u128> = (0..self.clauses.len())
+            .filter(|&i| {
+                self.clauses[i]
+                    .as_ref()
+                    .is_some_and(|c| c.contains(&neg_pivot))
+            })
+            .map(|i| i as u128)
+            .collect();
+        let hinted: Vec<u128> = rat_hints.iter().map(|h| h.0).collect();
+        if indices != hinted {
+            return false;
+        }
+        let neg: Vec<Lit> = c.iter().map(|&(v, p)| (v, !p)).collect();
+        if self.insert_units(&neg, false) {
+            return false;
+        }
+        let (derived, empty, error) = self.rup_check(hints);
+        if error || empty {
+            return false;
+        }
+        for (id, hs) in rat_hints {
+            if !self.rat_check(neg_pivot, *id, hs) {
+                return false;
+            }
+        }
+        self.restore(&derived);
+        self.clear_units(false);
+        self.insert(c);
+        true
+    }
+}
+
+/// `intToLiteral`: `±v` with `v` in `1..n`.
+fn int_to_literal(i: i128, n: u128) -> Option<Lit> {
+    let v = i.unsigned_abs();
+    (v < n && i != 0).then_some((v, i > 0))
+}
+
+/// What a step converts to (`intActionToDefaultClauseAction`): `None` skips it.
+enum Step<'a> {
+    Empty(&'a [u128]),
+    Rup(DClause, &'a [u128]),
+    Rat(DClause, Lit, &'a [u128], &'a [(u128, Vec<u128>)]),
+    Del(&'a [u128]),
+}
+
+fn convert(action: &Action, n: u128) -> Option<Step<'_>> {
+    let clause = |c: &[i128]| -> Option<DClause> {
+        let lits: Option<Vec<Lit>> = c.iter().map(|&i| int_to_literal(i, n)).collect();
+        of_array(&lits?)
+    };
+    Some(match action {
+        Action::AddEmpty { hints, .. } => Step::Empty(hints),
+        Action::AddRup {
+            clause: c, hints, ..
+        } => Step::Rup(clause(c)?, hints),
+        Action::AddRat {
+            clause: c,
+            pivot,
+            hints,
+            rat_hints,
+            ..
+        } => {
+            // `natLiteralToPosFinLiteral`.
+            if pivot.0 >= n || pivot.0 == 0 {
+                return None;
+            }
+            Step::Rat(clause(c)?, *pivot, hints, rat_hints)
+        }
+        Action::Del { ids } => Step::Del(ids),
+    })
+}
+
+/// What [`check_counting`] finds: Lean's verdict and the deletions that panicked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Checked {
+    pub valid: bool,
+    pub out_of_bounds_deletes: u64,
 }
 
 /// `Std.Tactic.BVDecide.LRAT.check proof cnf`, by the model.
 pub fn check(case: &Case) -> bool {
-    let mut state = State {
-        formula: case.cnf.iter().cloned().map(Some).collect(),
-    };
-    for step in &case.proof {
+    check_counting(case).valid
+}
+
+/// [`check`], with the deletions of an index past the clauses counted.
+pub fn check_counting(case: &Case) -> Checked {
+    // `CNF.convertLRAT`: `numLiterals + 1` variables, the input atoms lifted by one (`CNF.lift`).
+    let n = case
+        .cnf
+        .iter()
+        .flatten()
+        .map(|l| l.0 + 1)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    let mut clauses = vec![None];
+    for c in &case.cnf {
+        let lits: Vec<Lit> = c.iter().map(|&(a, p)| (a + 1, p)).collect();
+        clauses.push(of_array(&lits));
+    }
+    let mut f = Formula::of_array(clauses);
+    let mut out_of_bounds_deletes = 0;
+    let mut valid = false;
+    // `compactLratChecker.go`.
+    for action in &case.proof {
+        let Some(step) = convert(action, n) else {
+            continue;
+        };
         match step {
-            Action::AddEmpty { hints, .. } => return state.check_rup(&Vec::new(), hints),
-            Action::AddRup { clause, hints, .. } => {
-                let clause = convert_clause(clause);
-                if state.check_rup(&clause, hints) {
-                    state.formula.push(Some(clause));
-                } else {
-                    return false;
+            Step::Empty(hints) => {
+                valid = f.rup_add(Vec::new(), hints);
+                break;
+            }
+            Step::Rup(c, hints) => {
+                if !f.rup_add(c, hints) {
+                    break;
                 }
             }
-            Action::AddRat {
-                clause,
-                pivot,
-                hints,
-                rat_hints,
-                ..
-            } => {
-                let clause = convert_clause(clause);
-                if state.check_rat(
-                    &clause,
-                    (pivot.0.saturating_sub(1), pivot.1),
-                    hints,
-                    rat_hints,
-                ) {
-                    state.formula.push(Some(clause));
-                } else {
-                    return false;
+            Step::Rat(c, pivot, hints, rat_hints) => {
+                if c.contains(&pivot) && !f.rat_add(c, pivot, hints, rat_hints) {
+                    break;
                 }
             }
-            Action::Del { ids } => {
+            Step::Del(ids) => {
                 for &id in ids {
-                    // `deleteOne`: `formula.setIfInBounds (idx - 1) none`.
-                    if let Ok(i) = usize::try_from(id.saturating_sub(1))
-                        && let Some(c) = state.formula.get_mut(i)
-                    {
-                        *c = None;
-                    }
+                    out_of_bounds_deletes += f.delete_one(id) as u64;
                 }
             }
         }
     }
-    false
+    Checked {
+        valid,
+        out_of_bounds_deletes,
+    }
 }

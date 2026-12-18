@@ -10,8 +10,9 @@ use slean_sat::lrat::model::{self, Case};
 use slean_sat::lrat::random::random_case;
 use slean_sat::rng::Rng;
 
-/// Lean's verdicts on `cases`, from `tests/LratDiff.lean` run by `lean`.
-fn lean_verdicts(lean: &std::ffi::OsStr, cases: &[Case]) -> Vec<bool> {
+/// Lean's verdicts on `cases`, from `tests/LratDiff.lean` run by `lean`, and the number of
+/// `index out of bounds` panics it printed.
+fn lean_verdicts(lean: &std::ffi::OsStr, cases: &[Case]) -> (Vec<bool>, usize) {
     let dir = std::env::temp_dir().join(format!("slean-sat-lean-diff-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let input = dir.join("cases.txt");
@@ -25,6 +26,7 @@ fn lean_verdicts(lean: &std::ffi::OsStr, cases: &[Case]) -> Vec<bool> {
         .arg("--run")
         .arg(&driver)
         .arg(&input)
+        .env("LEAN_BACKTRACE", "0")
         .output()
         .expect("run lean");
     let _ = std::fs::remove_dir_all(&dir);
@@ -36,17 +38,27 @@ fn lean_verdicts(lean: &std::ffi::OsStr, cases: &[Case]) -> Vec<bool> {
     let line = String::from_utf8(out.stdout).unwrap();
     let verdicts: Vec<bool> = line.trim().chars().map(|c| c == '1').collect();
     assert_eq!(verdicts.len(), cases.len(), "one verdict per case");
-    verdicts
+    let panics = String::from_utf8_lossy(&out.stderr)
+        .matches("index out of bounds")
+        .count();
+    (verdicts, panics)
 }
 
-/// spec 028 FR1: the flat checker's verdict is Lean's on every input it encodes.
+/// spec 028 FR1, FR3: the flat checker's verdict is Lean's on every input it encodes, and its
+/// deletions past the clauses are as many as Lean's `index out of bounds` panics.
 #[test]
 fn lrat_random_cases_match_lean() {
     let Some(lean) = common::lean() else { return };
     let n = common::cases(1000);
     let mut rng = Rng::new(0x1ea4_d1ff);
     let cases: Vec<Case> = (0..n).map(|_| random_case(&mut rng)).collect();
-    let lean_says = lean_verdicts(&lean, &cases);
+    let (lean_says, lean_panics) = lean_verdicts(&lean, &cases);
+    let deletes: u64 = cases
+        .iter()
+        .map(|c| model::check_counting(c).out_of_bounds_deletes)
+        .sum();
+    assert_eq!(deletes as usize, lean_panics, "deletions past the clauses");
+    assert!(deletes > 0, "the cases delete past the clauses");
     let (mut yes, mut no, mut declined) = (0, 0, 0);
     for (c, &l) in cases.iter().zip(&lean_says) {
         assert_eq!(
@@ -56,10 +68,12 @@ fn lrat_random_cases_match_lean() {
         );
         match c.encode() {
             Ok(p) => {
+                let v = slean_sat::lrat::check(&p);
+                assert_eq!(v.valid, l, "the flat checker disagrees with Lean on {c:#?}");
                 assert_eq!(
-                    slean_sat::lrat::check(&p).valid,
-                    l,
-                    "the flat checker disagrees with Lean on {c:#?}"
+                    v.out_of_bounds_deletes,
+                    model::check_counting(c).out_of_bounds_deletes,
+                    "the flat checker's deletions past the clauses on {c:#?}"
                 );
                 if l { yes += 1 } else { no += 1 }
             }

@@ -59,7 +59,7 @@ The numbers in the `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` names that messages p
 
 ## `bv_decide` proofs past 32-bit sizes
 
-`bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) rejects what slean-sat's flat buffers cannot hold: an expression with a width, length, count or variable index past 2^32, an LRAT problem with an atom beyond 2^31 − 2, or 2^32 clauses, words or RAT hint groups. Stock Lean tries such an input, building a node per bit or an assignment per atom, and needs tens of GiB of memory for it. Every other input gets stock Lean's verdict (spec 028 FR3).
+`bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) rejects what slean-sat's flat buffers cannot hold: an expression with a width, length, count or variable index past 2^32, an LRAT problem with an atom beyond 2^31 − 3, or 2^32 clauses, words or RAT hint groups. Stock Lean tries such an input, building a node per bit or an assignment per atom, and needs tens of GiB of memory for it. Every other input gets stock Lean's verdict (spec 028 FR3).
 
 ## Errors in interpreted code called from compiled code
 

@@ -1,4 +1,4 @@
-//! And-inverter graphs as Lean v4.36.0's `Std.Sat.AIG` builds them (src/Std/Sat/AIG/Basic.lean,
+//! And-inverter graphs as Lean v4.34.1's `Std.Sat.AIG` builds them (src/Std/Sat/AIG/Basic.lean,
 //! Cached.lean, CachedGates.lean, If.lean, RefVec.lean, RefVecOperator/*.lean and CNF.lean,
 //! Copyright (c) 2024 Lean FRO, LLC, Apache 2.0), over flat vectors (spec 028 FR9).
 //!

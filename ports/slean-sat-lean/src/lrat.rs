@@ -1,7 +1,7 @@
 //! `bv_decide`'s proof checking by slean-sat's flat checker (spec 002 DEC-14, spec 028 FR3):
-//! - `Std.Tactic.BVDecide.LRAT.Internal.check` (src/Std/Tactic/BVDecide/LRAT/Internal/Checker.lean),
-//!   the checker behind `LRAT.check`: the proof and the formula copied once into the flat buffer
-//!   and checked there;
+//! - `Std.Tactic.BVDecide.LRAT.check` (src/Std/Tactic/BVDecide/LRAT/Checker.lean:
+//!   `compactLratChecker (CNF.convertLRAT cnf) lratProof = .success`): the proof and the formula
+//!   copied once into the flat buffer and checked there;
 //! - `Std.Tactic.BVDecide.Reflect.verifyCert` (src/Std/Tactic/BVDecide/Reflect.lean), which
 //!   `verifyBVExpr` calls when `bv_decide`'s proof term is evaluated: the certificate parsed straight
 //!   into the buffer (slean-sat's parser, which accepts what `LRAT.parseLRATProof` accepts), with no
@@ -9,11 +9,11 @@
 //!
 //! (Both files Copyright (c) 2024-2026 Lean FRO, LLC, Apache 2.0.) A certificate slean-sat's
 //! parser rejects is one Lean's parser rejects (spec 028 FR2): `verifyCert` is false. An input the
-//! buffer cannot hold (spec 028 FR1's `Unsupported`: an atom beyond 2^31 − 2, 2^32 clauses, words
+//! buffer cannot hold (spec 028 FR1's `Unsupported`: an atom beyond 2^31 − 3, 2^32 clauses, words
 //! or RAT hint groups) is rejected too, where Lean's checker would allocate an assignment per atom
 //! (DIFFERENCES.md, spec 028 FR3); no compiled checker runs.
 
-use lean_obj::{Int as LInt, LArray, LString, Nat as LNat, Value};
+use lean_obj::{Int as LInt, LArray, LString, Nat as LNat, Obj, Value};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView};
 use lean_types::prelude::*;
@@ -92,14 +92,23 @@ pub fn encode(proof: &LArray<IntAction>, cnf: &CNF<LNat>) -> Result<Problem, Uns
 }
 
 /// Checks `p`, charging heartbeats (spec 001 FR5): one per proof step, fewer than Lean's checker
-/// allocates (clause objects and hash maps for every step), so a runaway proof still counts.
+/// allocates (clause objects for every step), so a runaway proof still counts. Each deletion the
+/// checker read of an index past the formula's clauses panics as Lean's `deleteOne` does there
+/// (`clauses[id]!`, `lean_array_get_panic`), deleting nothing.
 pub(crate) fn check_charged(p: &Problem) -> bool {
     lean_obj::charge(p.steps() as u64);
-    slean_sat::lrat::check(p).valid
+    let v = slean_sat::lrat::check(p);
+    for _ in 0..v.out_of_bounds_deletes {
+        lean_obj::lean_h::panic_fn_borrowed(
+            &Obj::boxed(0),
+            LString::new("Error: index out of bounds"),
+        );
+    }
+    v.valid
 }
 
-/// `Internal.check proof cnf`; false for an input the buffer cannot hold (spec 028 FR3).
-#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.Internal.check", boxed)]
+/// `LRAT.check proof cnf`; false for an input the buffer cannot hold (spec 028 FR3).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.LRAT.check", boxed)]
 pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
     match encode(proof, &cnf) {
         Ok(p) => check_charged(&p),
@@ -140,7 +149,7 @@ mod tests {
         ))
     }
 
-    /// spec 028 FR3: an input the flat encoding refuses (an atom beyond 2^31 − 2) is rejected, and
+    /// spec 028 FR3: an input the flat encoding refuses (an atom beyond 2^31 − 3) is rejected, and
     /// so is a certificate the parser rejects; no compiled checker runs. A refutation the buffer
     /// holds is still accepted.
     #[test]

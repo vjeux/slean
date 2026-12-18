@@ -2,7 +2,8 @@
 //! (resolution refutations of small unsatisfiable formulas, with weakening steps, blocked-clause RAT
 //! steps and deletions), then mutated into near-misses and malformed proofs (hints dropped,
 //! reordered or pointing at deleted, missing or huge ids, flipped or duplicated literals, RAT steps
-//! with arbitrary pivots and groups, steps after the empty clause, numbers beyond 64 bits).
+//! with arbitrary pivots and groups, steps after the empty clause, numbers beyond 64 bits, literals
+//! beyond the formula's atoms, unit clauses of either polarity and their deletion).
 
 use super::model::{Action, Case, Clause};
 use crate::rng::Rng;
@@ -39,6 +40,14 @@ fn refutation(rng: &mut Rng) -> Case {
         rng.shuffle(&mut c);
         case.cnf.push(c);
         ids.insert((bits, k), case.cnf.len() as u128);
+    }
+    // Half the time, a clause over the atoms the weakening and blocked-clause steps add, so that
+    // their literals are the formula's (Lean v4.34.1 skips a step with a literal beyond them).
+    if rng.chance(1, 2) {
+        case.cnf.push(vec![
+            (offset + k as u128 + 7, true),
+            (offset + k as u128 + 24, true),
+        ]);
     }
     // Some irrelevant input clauses over other atoms.
     for _ in 0..rng.below(3) {
@@ -171,7 +180,7 @@ fn mutate(rng: &mut Rng, case: &mut Case) {
     let n = (case.cnf.len() + case.proof.len()) as u128;
     let steps = case.proof.len();
     let pick_step = |rng: &mut Rng| rng.below(steps.max(1) as u64) as usize;
-    match rng.below(16) {
+    match rng.below(19) {
         0 if steps > 0 => {
             // Drop a hint.
             let s = pick_step(rng);
@@ -354,6 +363,40 @@ fn mutate(rng: &mut Rng, case: &mut Case) {
             };
             if let Action::AddRat { rat_hints, .. } = &mut case.proof[s] {
                 rat_hints.push((id, vec![]));
+            }
+        }
+        15 => {
+            // A unit input clause, maybe the complement of another (a variable assigned both).
+            let atom = rng.below(6) as u128;
+            let at = rng.below(case.cnf.len() as u64 + 1) as usize;
+            case.cnf.insert(at, vec![(atom, rng.chance(1, 2))]);
+        }
+        16 if steps > 0 => {
+            // A literal beyond the formula's atoms, or a zero.
+            let s = pick_step(rng);
+            let l = if rng.chance(1, 4) {
+                0
+            } else {
+                int_lit(30 + rng.below(4) as u128, rng.chance(1, 2))
+            };
+            if let Some(c) = clause_mut(&mut case.proof[s]) {
+                let j = rng.below(c.len() as u64 + 1) as usize;
+                c.insert(j, l);
+            }
+        }
+        17 => {
+            // Delete a unit clause, input or added, somewhere.
+            let units: Vec<u128> = case
+                .cnf
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.len() == 1)
+                .map(|(i, _)| i as u128 + 1)
+                .collect();
+            if !units.is_empty() {
+                let s = rng.below(steps as u64 + 1) as usize;
+                let id = *rng.pick(&units);
+                case.proof.insert(s, Action::Del { ids: vec![id] });
             }
         }
         _ => {

@@ -67,277 +67,278 @@ fn case(cnf: Vec<Clause>, proof: Vec<Action>) -> Case {
     Case { cnf, proof }
 }
 
+/// A formula refuted by resolving on x0 then x1, with an input clause over x3 (so that variable 4
+/// is the formula's: `n = 5`), and no unit clause.
+fn f4() -> Vec<Clause> {
+    cnf(&[
+        &[x(0), x(1)],
+        &[x(0), nx(1)],
+        &[nx(0), x(2)],
+        &[nx(0), nx(2)],
+        &[x(3), x(2)],
+    ])
+}
+
+/// spec 028 FR1: unit clauses are assigned up front (`DefaultFormula.ofArray`, `insert`), so a hint
+/// clause reduces against every unit of the formula; units of both polarities are a conflict for
+/// any hint clause over their variable.
 #[test]
-fn lrat_unit_conflict_refutes() {
+fn lrat_unit_clauses_are_assigned_up_front() {
     assert!(valid(&case(
         cnf(&[&[x(0)], &[nx(0)]]),
         vec![empty(&[1, 2])]
     )));
-    // A hint list that never reaches a conflict.
-    assert!(!valid(&case(cnf(&[&[x(0)], &[nx(0)]]), vec![empty(&[1])])));
+    assert!(valid(&case(cnf(&[&[x(0)], &[nx(0)]]), vec![empty(&[1])])));
+    // A unit alone reduces to itself, already known: no conflict.
+    assert!(!valid(&case(cnf(&[&[x(0)], &[x(1)]]), vec![empty(&[1])])));
     // An input empty clause is a conflict by itself.
     assert!(valid(&case(cnf(&[&[x(0)], &[]]), vec![empty(&[2])])));
-}
-
-#[test]
-fn lrat_needs_an_empty_clause_step() {
-    // Every step valid, but no empty clause: invalid.
-    assert!(!valid(&case(
-        cnf(&[&[x(0), x(1)], &[nx(1)]]),
-        vec![rup(&[1], &[1, 2])]
-    )));
-    assert!(!valid(&case(cnf(&[&[x(0)]]), vec![])));
-}
-
-#[test]
-fn lrat_steps_after_the_empty_clause_are_not_read() {
-    assert!(valid(&case(
-        cnf(&[&[x(0)], &[nx(0)]]),
-        vec![empty(&[1, 2]), rup(&[5], &[77]), del(&[1])]
-    )));
-}
-
-#[test]
-fn lrat_step_ids_are_ignored_and_clauses_numbered_by_position() {
-    // The added clause is clause 3 whatever the step says.
-    let added = Action::AddRup {
-        id: 999,
-        clause: vec![1],
-        hints: vec![1, 2],
-    };
-    let f = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]);
-    assert!(valid(&case(f.clone(), vec![added.clone(), empty(&[4, 3])])));
-    assert!(!valid(&case(f, vec![added, empty(&[999, 3])])));
-}
-
-/// spec 028 FR1: id 0 names clause 1 (`idx - 1` on natural numbers).
-#[test]
-fn lrat_id_zero_names_clause_one() {
-    assert!(valid(&case(
-        cnf(&[&[x(0)], &[nx(0)]]),
-        vec![empty(&[0, 2])]
-    )));
-    // Deleting id 0 deletes clause 1.
-    assert!(!valid(&case(
-        cnf(&[&[x(0)], &[nx(0)]]),
-        vec![del(&[0]), empty(&[1, 2])]
-    )));
-}
-
-#[test]
-fn lrat_deletions() {
-    let f = cnf(&[&[x(0)], &[nx(0)]]);
-    // A deleted hint fails the step.
-    assert!(!valid(&case(f.clone(), vec![del(&[2]), empty(&[1, 2])])));
-    // Ids naming no clause (yet), and repeated deletions, do nothing.
-    assert!(valid(&case(
-        f.clone(),
-        vec![del(&[3, 9, 1 << 70]), empty(&[1, 2])]
-    )));
-    // A deletion before a clause exists does not delete it later.
-    assert!(valid(&case(
-        f.clone(),
-        vec![del(&[3]), rup(&[-1], &[2]), empty(&[1, 3])]
-    )));
-    // Deleting a hint after its step is fine.
+    // A clause both of whose literals are false by the units reduces to empty.
     assert!(valid(&case(
         cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]),
-        vec![rup(&[1], &[1, 2]), del(&[1, 2, 1]), empty(&[4, 3])]
+        vec![empty(&[1])]
     )));
+    // A repeated literal is one: [x0, x0] is a unit clause.
+    assert!(valid(&case(
+        cnf(&[&[x(0), x(0)], &[nx(0), x(1)], &[nx(0), nx(1)]]),
+        vec![empty(&[2, 3])]
+    )));
+}
+
+/// spec 028 FR1: index `0` of the formula is no clause (`#[none] ++ clauses`): a hint naming it
+/// fails, and deleting it does nothing.
+#[test]
+fn lrat_index_zero_is_no_clause() {
+    let f = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]);
+    assert!(!valid(&case(f.clone(), vec![empty(&[0, 1])])));
+    assert!(valid(&case(f.clone(), vec![del(&[0]), empty(&[1])])));
+    assert_eq!(
+        model::check_counting(&case(f, vec![del(&[0]), empty(&[1])])).out_of_bounds_deletes,
+        0
+    );
+}
+
+/// spec 028 FR1: deleting an index past the clauses panics in Lean (`clauses[id]!`) and does
+/// nothing; deleting a unit clause unassigns its literal, even when another unit holds it too.
+#[test]
+fn lrat_deletions_of_units_and_out_of_bounds() {
+    let f = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]);
+    let past = case(f.clone(), vec![del(&[4, 9, 1 << 70, 3]), empty(&[1])]);
+    // Index 3 is the unit [¬x0]: x0 is unassigned again and clause 1 is not refuted.
+    assert!(!valid(&past));
+    assert_eq!(model::check_counting(&past).out_of_bounds_deletes, 3);
+    assert_eq!(check(&past.encode().unwrap()).out_of_bounds_deletes, 3);
+    let twice = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)], &[nx(0)]]);
+    assert!(valid(&case(twice.clone(), vec![empty(&[1])])));
+    assert!(!valid(&case(twice, vec![del(&[4]), empty(&[1])])));
+    // A deletion the proof never reaches does not panic.
+    let early = case(f, vec![empty(&[1]), del(&[99])]);
+    assert_eq!(model::check_counting(&early).out_of_bounds_deletes, 0);
+    assert_eq!(check(&early.encode().unwrap()).out_of_bounds_deletes, 0);
 }
 
 #[test]
 fn lrat_hints_beyond_the_clauses_fail() {
-    let f = cnf(&[&[x(0)], &[nx(0)]]);
+    let f = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]);
     for big in [
-        3,
         4,
+        5,
         u32::MAX as u128,
         u32::MAX as u128 + 1,
         1 << 64,
         1 << 100,
     ] {
-        assert!(!valid(&case(f.clone(), vec![empty(&[1, big, 2])])));
+        assert!(!valid(&case(f.clone(), vec![empty(&[big, 1])])));
     }
     // A step's own clause is not one of its hints.
-    assert!(!valid(&case(f, vec![rup(&[1], &[3]), empty(&[3, 2])])));
-}
-
-#[test]
-fn lrat_tautologies_pass_rup() {
-    // A clause with a literal in both polarities passes whatever its hints.
-    assert!(valid(&case(
-        cnf(&[&[x(0)], &[nx(0)]]),
-        vec![rup(&[2, 1, -2], &[42]), empty(&[1, 2])]
-    )));
-    // Zeros in a step's clause are dropped.
-    assert!(valid(&case(
-        cnf(&[&[x(0)], &[nx(0)]]),
-        vec![rup(&[0, 1, 0], &[1]), empty(&[3, 2])]
-    )));
-}
-
-/// spec 028 FR1: unit propagation reads a hint clause's literals in order.
-#[test]
-fn lrat_unit_propagation_reads_literals_in_order() {
-    // RUP of ¬x0 assigns x0 true; then the hint clause [x0, ¬x0] makes x0 the unit (true) and
-    // fails at ¬x0 (a false literal of the unit's atom), while [¬x0, x0] passes ¬x0 before any
-    // unit and takes the true x0 as its unit.
-    let proof = vec![rup(&[-1], &[1, 2]), empty(&[3, 4])];
     assert!(!valid(&case(
-        cnf(&[&[x(0), nx(0)], &[nx(0)], &[x(0)]]),
-        proof.clone()
+        cnf(&[&[x(0), x(1)], &[nx(0)]]),
+        vec![rup(&[2], &[3]), empty(&[3, 2])]
     )));
+}
+
+/// spec 028 FR1: a step whose clause has a literal `0`, a literal beyond the formula's variables
+/// or a variable in both polarities, or whose pivot is `0`, beyond the formula's variables or not
+/// in its clause, is skipped (`intActionToDefaultClauseAction` is `none`, or the pivot check): it
+/// adds no clause. Here the proof is valid exactly when the step adds none: the unit [x0] then
+/// takes index 6 and survives the later deletion of index 7.
+#[test]
+fn lrat_steps_that_do_not_convert_are_skipped() {
+    let proof = |step: Action| {
+        case(
+            f4(),
+            vec![step, rup(&[1], &[1, 2]), del(&[7]), empty(&[3, 4])],
+        )
+    };
+    for skipped in [
+        rup(&[2, -2], &[]),
+        rup(&[0, 1], &[1]),
+        rup(&[1, 6], &[1]),
+        rup(&[1, 1 << 70], &[1]),
+        rat(&[4], (3, true), &[], &[]),
+        rat(&[4], (0, true), &[], &[]),
+        rat(&[4], (9, true), &[], &[]),
+        rat(&[4], (1 << 70, true), &[], &[]),
+        rat(&[4, -4], (4, true), &[], &[]),
+        rat(&[4, 0], (4, true), &[], &[]),
+    ] {
+        assert!(valid(&proof(skipped.clone())), "{skipped:?}");
+    }
+    // Controls: steps that convert add a clause, which takes index 6 and moves [x0] to 7.
+    for added in [rup(&[1, 2], &[1]), rat(&[4], (4, true), &[], &[])] {
+        assert!(!valid(&proof(added.clone())), "{added:?}");
+    }
+}
+
+/// spec 028 FR1: a hint clause's literals are reduced in the order of the hash map
+/// `DefaultClause.ofArray` dedups them with, and a variable assigned both polarities ends the
+/// reduction as a conflict only if no two unrefuted literals come before it. [x0, x1, x5] is
+/// `[x0, x5, x1]` in that order (buckets of 4: variables 1, 2 and 6 at buckets 1, 2 and 2, the
+/// later first), [x5, x1, x0] is `[x0, x1, x5]`.
+#[test]
+fn lrat_clause_literals_take_the_hash_map_order() {
     assert!(valid(&case(
-        cnf(&[&[nx(0), x(0)], &[nx(0)], &[x(0)]]),
-        proof
+        cnf(&[&[x(0), x(1), x(5)], &[x(5)], &[nx(5)]]),
+        vec![empty(&[1])]
     )));
+    assert!(!valid(&case(
+        cnf(&[&[x(5), x(1), x(0)], &[x(5)], &[nx(5)]]),
+        vec![empty(&[1])]
+    )));
+    assert_eq!(
+        model::of_array(&[(1, true), (2, true), (6, true)]),
+        Some(vec![(1, true), (6, true), (2, true)])
+    );
+    assert_eq!(
+        model::of_array(&[(6, true), (2, true), (1, true)]),
+        Some(vec![(1, true), (2, true), (6, true)])
+    );
+    assert_eq!(model::of_array(&[(3, true), (5, false), (3, false)]), None);
+    assert_eq!(
+        model::of_array(&[(3, true), (3, true)]),
+        Some(vec![(3, true)])
+    );
 }
 
 #[test]
 fn lrat_unit_propagation_cases() {
-    // A satisfied literal with everything else false counts as the unit.
-    let f = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]);
-    // RUP of ¬x0 (x0 true): hint 2 makes x1 false, hint 1 then has the true x0 as its unit and x1
-    // false, and hint 3 conflicts. Without hint 3 the step fails.
+    let f = cnf(&[
+        &[x(0), x(1)],
+        &[x(0), nx(1)],
+        &[nx(0), x(2)],
+        &[nx(0), nx(2)],
+    ]);
+    // RUP of [x0]: x0 false, hint 1 has x1 as its unit, hint 2 is then empty.
     assert!(valid(&case(
         f.clone(),
-        vec![rup(&[-1], &[2, 1, 3]), empty(&[2, 3, 1])]
+        vec![rup(&[1], &[1, 2]), empty(&[3, 4])]
     )));
+    assert!(valid(&case(
+        f.clone(),
+        vec![rup(&[1], &[2, 1]), empty(&[3, 4])]
+    )));
+    // Without hint 2 nothing is refuted.
     assert!(!valid(&case(
         f.clone(),
-        vec![rup(&[-1], &[2, 1]), empty(&[2, 3, 1])]
+        vec![rup(&[1], &[1]), empty(&[3, 4])]
     )));
-    // Two units of the same atom do not conflict.
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rup(&[-1], &[2, 1, 3]), empty(&[3, 4])]
-    )));
-    // Two unassigned literals: not unit, the step fails.
-    assert!(!valid(&case(f.clone(), vec![rup(&[], &[1, 2, 3])])));
-    assert!(!valid(&case(f.clone(), vec![empty(&[1, 2, 3])])));
-    // The same order with the unit first works.
-    assert!(valid(&case(f, vec![empty(&[2, 1, 3])])));
-    // A repeated unassigned literal is one unit.
-    let f = cnf(&[&[x(0), x(0)], &[nx(0)]]);
-    assert!(valid(&case(f, vec![empty(&[1, 2])])));
-    // A true literal and an unassigned one: not unit.
-    let f = cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]);
-    assert!(!valid(&case(f, vec![rup(&[-1], &[1, 3]), empty(&[3, 4])])));
+    // Two unrefuted literals: an error.
+    assert!(!valid(&case(f.clone(), vec![empty(&[1])])));
+    // The derived literals are undone after the step: [x0] alone does not refute clause 3.
+    assert!(!valid(&case(f, vec![rup(&[1], &[1, 2]), empty(&[3])])));
 }
 
+/// spec 028 FR1: a RAT step fails when the negation of its clause contradicts the units, or when
+/// its RUP hints already refute it (it should have been a RUP step); its RAT hint groups must name
+/// the clauses holding the negated pivot exactly, in order.
 #[test]
 fn lrat_rat_steps() {
-    // A blocked clause on a fresh atom passes without hints.
-    let f = cnf(&[&[x(0)], &[nx(0)]]);
-    assert!(valid(&case(
-        f.clone(),
-        vec![rat(&[3, 1], (3, true), &[], &[]), empty(&[1, 2])]
-    )));
-    // The pivot must be among the clause's literals (pivot ids are atom + 1).
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3, 1], (2, true), &[], &[]), empty(&[1, 2])]
-    )));
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3, 1], (3, false), &[], &[]), empty(&[1, 2])]
-    )));
-    // Pivot 0 reads as atom 0, like pivot 1.
-    assert!(valid(&case(
-        cnf(&[&[x(1)], &[nx(1)]]),
-        vec![rat(&[1], (0, true), &[], &[]), empty(&[1, 2])]
-    )));
-    // A pivot beyond the buffer's atoms is in no clause.
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3], (1 << 40, true), &[], &[]), empty(&[1, 2])]
-    )));
-    // A RUP conflict passes before any RAT check; a RUP failure fails.
-    assert!(valid(&case(
-        f.clone(),
-        vec![rat(&[3], (3, true), &[1, 2], &[]), empty(&[1, 2])]
-    )));
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3], (3, true), &[9], &[]), empty(&[1, 2])]
-    )));
-    // A tautology passes.
-    assert!(valid(&case(
-        f,
-        vec![rat(&[3, -3], (3, true), &[9], &[]), empty(&[1, 2])]
-    )));
+    let after_x0 = |step: Action| case(f4(), vec![rup(&[1], &[1, 2]), step, empty(&[3, 4])]);
+    // [x0, x3]: its negation meets the unit x0.
+    assert!(!valid(&after_x0(rat(&[1, 4], (4, true), &[], &[]))));
+    assert!(valid(&after_x0(rup(&[1, 4], &[]))));
+    // RUP hints refuting the clause.
+    assert!(!valid(&after_x0(rat(&[4], (4, true), &[3, 4], &[]))));
+    assert!(valid(&after_x0(rat(&[4], (4, true), &[], &[]))));
+    // A RUP hint naming no clause.
+    assert!(!valid(&after_x0(rat(&[4], (4, true), &[9], &[]))));
 }
 
-/// spec 028 FR1: RAT exhaustiveness by raw ids, groups from the RUP-extended assignment.
+/// spec 028 FR1: RAT hint groups, each from the RUP-extended assignment.
 #[test]
 fn lrat_rat_groups() {
-    // Clause 1 holds ¬x2 (pivot x2 negated), so it must be named by a group.
-    let f = cnf(&[&[nx(2), x(0)], &[x(0)], &[nx(0)]]);
-    // Not named: fails.
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3], (3, true), &[], &[]), empty(&[2, 3])]
-    )));
-    // Named, and the resolvent [x0] with x0 true... the group's clause is satisfied? Here the RUP
-    // assignment is x2 false; extending with clause 1 without ¬x2 falsifies x0, and hint 2 ([x0])
-    // is then false: a conflict, so the group passes.
-    assert!(valid(&case(
-        f.clone(),
-        vec![rat(&[3], (3, true), &[], &[(1, &[2])]), empty(&[2, 3])]
-    )));
-    // A group whose hints do not conflict fails.
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3], (3, true), &[], &[(1, &[])]), empty(&[2, 3])]
-    )));
-    // Group id 0 reads clause 1 but does not name it for the exhaustiveness check.
-    assert!(!valid(&case(
-        f.clone(),
-        vec![rat(&[3], (3, true), &[], &[(0, &[2])]), empty(&[2, 3])]
-    )));
-    // A group naming a missing clause fails, even when no clause needs it.
-    assert!(!valid(&case(
-        cnf(&[&[x(0)], &[nx(0)]]),
-        vec![rat(&[3], (3, true), &[], &[(7, &[])]), empty(&[1, 2])]
-    )));
-    // A group whose clause is satisfied by the assignment passes without hints: the RUP clause
-    // [x2, ¬x0] falsifies x0 (x0 false), so clause 1's literal ¬x0... is true.
-    let g = cnf(&[&[nx(2), nx(0)], &[x(0)], &[nx(0)]]);
+    // Clauses 5 and 6 hold ¬x3.
+    let f = cnf(&[
+        &[x(0), x(1)],
+        &[x(0), nx(1)],
+        &[nx(0), x(2)],
+        &[nx(0), nx(2)],
+        &[nx(3), x(1)],
+        &[nx(3), nx(1)],
+    ]);
+    let with = |step: Action| case(f.clone(), vec![step, rup(&[1], &[1, 2]), empty(&[3, 4])]);
+    let ok: &[(u128, &[u128])] = &[(5, &[1]), (6, &[2])];
+    assert!(valid(&with(rat(&[4, 1], (4, true), &[], ok))));
+    // Out of order, one missing, one extra, or a group that does not refute.
+    for groups in [
+        &[(6, &[2][..]), (5, &[1][..])][..],
+        &[(5, &[1][..])][..],
+        &[(5, &[1][..]), (6, &[2][..]), (6, &[2][..])][..],
+        &[(5, &[1][..]), (6, &[][..])][..],
+    ] {
+        assert!(
+            !valid(&with(rat(&[4, 1], (4, true), &[], groups))),
+            "{groups:?}"
+        );
+    }
+    // A group whose clause, without the negated pivot, has a literal the assignment makes true
+    // (¬x0, x0 being false) passes at once.
+    let g = cnf(&[
+        &[x(0), x(1)],
+        &[x(0), nx(1)],
+        &[nx(0), x(2)],
+        &[nx(0), nx(2)],
+        &[nx(3), nx(0)],
+    ]);
     assert!(valid(&case(
         g,
-        vec![rat(&[3, 1], (3, true), &[], &[(1, &[])]), empty(&[2, 3])]
+        vec![
+            rat(&[4, 1], (4, true), &[], &[(5, &[])]),
+            rup(&[1], &[1, 2]),
+            empty(&[3, 4])
+        ]
     )));
-    // Deleted clauses need no group.
+    // A deleted clause needs no group.
     assert!(valid(&case(
         f,
-        vec![del(&[1]), rat(&[3], (3, true), &[], &[]), empty(&[2, 3])]
+        vec![
+            del(&[5, 6]),
+            rat(&[4, 1], (4, true), &[], &[]),
+            rup(&[1], &[1, 2]),
+            empty(&[3, 4])
+        ]
     )));
 }
 
-/// spec 028 FR1: numbers the buffer cannot hold are refused.
+/// spec 028 FR1: input atoms the buffer cannot hold decline the flat encoding; a step's literal
+/// beyond them is beyond the formula's variables, whatever its size, and skips the step.
 #[test]
 fn lrat_numbers_beyond_the_buffer() {
-    // An atom beyond 2^31 - 2 in a step's clause or the formula declines the flat encoding.
-    let big = model::Case {
-        cnf: cnf(&[&[x(0)], &[nx(0)]]),
-        proof: vec![rup(&[1 << 31], &[1]), empty(&[1, 2])],
-    };
-    assert!(big.encode().is_err());
     let big = model::Case {
         cnf: cnf(&[&[x(1 << 31)], &[nx(0)]]),
         proof: vec![empty(&[1, 2])],
     };
     assert!(big.encode().is_err());
-    // The largest atom is fine.
-    let edge = model::Case {
-        cnf: cnf(&[
-            &[x(super::MAX_ATOM as u128)],
-            &[nx(super::MAX_ATOM as u128)],
-        ]),
+    let big = model::Case {
+        cnf: cnf(&[&[x(super::MAX_ATOM as u128 + 1)], &[nx(0)]]),
         proof: vec![empty(&[1, 2])],
     };
-    assert!(valid(&edge));
+    assert!(big.encode().is_err());
+    let skipped = model::Case {
+        cnf: cnf(&[&[x(0), x(1)], &[nx(1)], &[nx(0)]]),
+        proof: vec![rup(&[1 << 31], &[1]), rup(&[-(1 << 70)], &[1]), empty(&[1])],
+    };
+    assert!(valid(&skipped));
 }
 
 /// spec 028 FR1: randomized differential run against the model: valid refutations, near misses
@@ -542,7 +543,7 @@ fn lrat_random_bytes_parse_or_reject() {
 
 use super::cert_of_lrat;
 
-/// spec 028 FR4: `LratCert.ofFile`'s text on solver-like proofs, as Lean v4.36.0 prints it
+/// spec 028 FR4: `LratCert.ofFile`'s text on solver-like proofs, as Lean v4.34.1 prints it
 /// (`lratProofToString`, of `trim proof` when trimming): unused steps dropped, steps renumbered
 /// from the first id, each clause deleted after its last use (duplicate hints deleted twice, RAT
 /// group ids included), the input's deletions dropped by trimming and printed as `1 d` without.
@@ -657,7 +658,7 @@ fn lrat_trim_refuses() {
     assert_eq!(cert_of_lrat(refused[5], false), None);
 }
 
-/// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.36.0 writes it: atoms shifted by one, a space
+/// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.34.1 writes it: atoms shifted by one, a space
 /// after each literal, the header's variable count one past the largest atom (`1` for no
 /// literal), empty clauses kept.
 #[test]

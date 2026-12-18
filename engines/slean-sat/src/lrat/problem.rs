@@ -1,7 +1,12 @@
 //! The flat encoding of an LRAT problem: the input formula and the proof in one `u32` buffer.
 //!
-//! Literals are `2 * atom + polarity` (polarity `1` is positive). The buffer holds the formula's
-//! clauses as records `[len, lit...]`, then the proof's steps:
+//! Literals are `2 * var + polarity` (polarity `1` is positive), with variables numbered as Lean
+//! v4.34.1's checker numbers them (`PosFin`): an input clause's atom `a` is variable `a + 1`
+//! (`CNF.lift`), a proof literal `±v` is variable `v`, and a RAT step's pivot `(v, polarity)` is
+//! variable `v`. So variable `0` is a proof literal or pivot `0`, and [`NO_LIT`] stands for one
+//! beyond [`MAX_VAR`]: neither names a variable of any formula the buffer holds, and the checker
+//! skips a step holding one, as Lean's does (`intToLiteral`, `natLiteralToPosFinLiteral`). The
+//! buffer holds the formula's clauses as records `[len, lit...]`, then the proof's steps:
 //! - `[TAG_EMPTY, nh, hint...]`: add the empty clause;
 //! - `[TAG_RUP, nc, lit..., nh, hint...]`: add a clause by reverse unit propagation;
 //! - `[TAG_RAT, nc, lit..., pivot, nh, hint..., ng, (id, nh, hint...)...]`: add a clause by RAT;
@@ -10,11 +15,15 @@
 //! A step's clause is a `[len, lit...]` record too (at its second word), so the checker names
 //! every clause, input or added, by the position of its record.
 
-/// The largest atom the buffer holds. Literals are `2 * atom + polarity`, which keeps the two
-/// largest `u32`s free to stand for no literal at all ([`NO_LIT`] and its negation).
-pub const MAX_ATOM: u64 = (1 << 31) - 2;
+/// The largest input atom the buffer holds: its variable, [`MAX_VAR`], keeps literals below the two
+/// largest `u32`s, which stand for no variable at all ([`NO_LIT`] and its negation).
+pub const MAX_ATOM: u64 = (1 << 31) - 3;
 
-/// A pivot no clause can contain: a RAT step's pivot whose atom is beyond [`MAX_ATOM`].
+/// The largest variable a literal of the buffer names: [`MAX_ATOM`]'s.
+pub(crate) const MAX_VAR: u64 = MAX_ATOM + 1;
+
+/// A proof literal or pivot whose variable is beyond [`MAX_VAR`], so beyond every formula's
+/// variables (a variable of a formula is at most `MAX_ATOM + 1`).
 pub(crate) const NO_LIT: u32 = u32::MAX;
 
 pub(crate) const TAG_EMPTY: u32 = 0;
@@ -51,8 +60,9 @@ pub struct Problem {
     /// The number of input clauses, whose records are `words[..formula_end]`.
     pub(crate) formula_clauses: usize,
     pub(crate) formula_end: usize,
-    /// One more than the largest atom of any clause (formula or proof).
-    pub(crate) atoms: usize,
+    /// One more than the largest atom of an input clause, `0` if they have none: Lean's
+    /// `CNF.numLiterals`.
+    pub(crate) formula_atoms: usize,
     /// The number of proof steps, and of those that add a clause (RUP and RAT).
     pub(crate) steps: usize,
     pub(crate) added: usize,
@@ -91,27 +101,22 @@ impl Problem {
         self.steps
     }
 
-    /// The literal of `atom` with polarity `pol`.
+    /// The literal of variable `var` with polarity `pol`, [`NO_LIT`] beyond [`MAX_VAR`].
     #[inline]
-    fn lit(&mut self, atom: u64, pol: bool) -> Result<u32, Unsupported> {
-        if atom > MAX_ATOM {
-            return Err(Unsupported("an atom beyond 2^31 - 2"));
+    fn var_lit(var: u64, pol: bool) -> u32 {
+        if var > MAX_VAR {
+            NO_LIT
+        } else {
+            2 * var as u32 + pol as u32
         }
-        let atom = atom as usize;
-        if atom >= self.atoms {
-            self.atoms = atom + 1;
-        }
-        Ok(2 * atom as u32 + pol as u32)
     }
 
-    /// A proof clause's literal as Lean's checker converts it (`check.convertClause`): `i > 0` is
-    /// atom `i - 1` positive, `i < 0` atom `-i - 1` negative, and `0` is dropped.
+    /// A proof clause's literal: `±v` is variable `v` (`intToLiteral`'s), `0` variable `0`.
     #[inline]
-    fn int_lit(&mut self, i: Int) -> Result<Option<u32>, Unsupported> {
+    fn int_lit(i: Int) -> u32 {
         match i {
-            Int::Small(0) => Ok(None),
-            Int::Small(v) => self.lit(v.unsigned_abs() - 1, v > 0).map(Some),
-            Int::Big { .. } => Err(Unsupported("a literal beyond 64 bits")),
+            Int::Small(v) => Self::var_lit(v.unsigned_abs(), v > 0),
+            Int::Big { .. } => NO_LIT,
         }
     }
 
@@ -149,9 +154,7 @@ impl Problem {
     ) -> Result<(), Unsupported> {
         let at = self.open();
         for i in clause {
-            if let Some(l) = self.int_lit(i)? {
-                self.words.push(l);
-            }
+            self.words.push(Self::int_lit(i));
         }
         self.close(at)
     }
@@ -184,8 +187,11 @@ impl Problem {
             let Nat::Small(atom) = atom else {
                 return Err(Unsupported("an atom beyond 64 bits"));
             };
-            let l = self.lit(atom, pol)?;
-            self.words.push(l);
+            if atom > MAX_ATOM {
+                return Err(Unsupported("an atom beyond 2^31 - 3"));
+            }
+            self.formula_atoms = self.formula_atoms.max(atom as usize + 1);
+            self.words.push(Self::var_lit(atom + 1, pol));
         }
         self.close(at)?;
         self.formula_clauses += 1;
@@ -213,8 +219,8 @@ impl Problem {
         self.push_ids(rup_hints)
     }
 
-    /// `.addRat id clause pivot rupHints ratHints` (the id is ignored). The checker reads the
-    /// pivot as Lean's does, `⟨pivot.1 - 1, pivot.2⟩` on natural numbers.
+    /// `.addRat id clause pivot rupHints ratHints` (the id is ignored). The pivot `(v, polarity)` is
+    /// variable `v`, as `natLiteralToPosFinLiteral` reads it.
     pub fn push_add_rat<C, H, G, GH>(
         &mut self,
         clause: C,
@@ -230,15 +236,10 @@ impl Problem {
     {
         self.begin_step(TAG_RAT, true)?;
         self.push_proof_clause(clause)?;
-        // A pivot beyond MAX_ATOM is in no clause (all of theirs fit), so the step fails at
-        // `pivot ∉ clause`, as Lean's does.
-        let pivot = match pivot.0 {
-            Nat::Small(p) if p.saturating_sub(1) <= MAX_ATOM => {
-                2 * (p.saturating_sub(1) as u32) + pivot.1 as u32
-            }
-            _ => NO_LIT,
-        };
-        self.words.push(pivot);
+        self.words.push(match pivot.0 {
+            Nat::Small(v) => Self::var_lit(v, pivot.1),
+            Nat::Big => NO_LIT,
+        });
         self.push_ids(rup_hints)?;
         let at = self.open();
         let mut groups = 0usize;
