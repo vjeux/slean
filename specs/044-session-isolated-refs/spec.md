@@ -54,8 +54,8 @@ This spec replaces the fork with a **session**. Every module's run is a session 
 | FR10 | TODO: `an_exit_ends_only_its_session`; `a_panic_ends_only_its_session` | unit |
 | FR11 | TODO: `sessions_seed_their_own_generator` | unit |
 | FR12 | TODO: `native_plugins_run_in_a_subprocess`; `xtask global-state` | unit, CI |
-| FR13 | TODO: `xtask global-state`; `an_unclassified_static_fails_the_gate`; `a_stale_entry_fails_the_gate` | unit, CI |
-| FR14 | TODO: `xtask global-state`; `an_unrouted_os_call_fails_the_gate` | unit, CI |
+| FR13 | `xtask global-state`; `an_unclassified_static_fails_the_gate`; `a_stale_entry_fails_the_gate` | unit, CI |
+| FR14 | `xtask global-state`; `an_unrouted_os_call_fails_the_gate` | unit, CI |
 | FR15 | TODO: `oracle sessions-shuffled` | integration, corpus |
 | FR16 | `review: before and after numbers in the commit that makes sessions the default` | review |
 
