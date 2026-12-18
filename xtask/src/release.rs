@@ -1877,8 +1877,10 @@ fn machine_path<'a>(
 
 /// The files of Lean's sources whose `__FILE__`, as Lean's release builds name it (GitHub's runners
 /// check leanprover/lean4 out at `$HOME/work/lean4/lean4`), slean's binaries hold byte for byte
-/// (slean-rt-core's `RELEASE_LLVM_CPP`: llvm.cpp's `unreachable` report, as stock Lean prints it).
-const LEAN_RELEASE_FILES: [&str; 1] = ["src/library/llvm.cpp"];
+/// (slean-rt-core's `RELEASE_LLVM_CPP`: llvm.cpp's `unreachable` report, and, on the branches of
+/// the Lean versions whose interpreter asserts so, slean-ir's `RELEASE_IR_INTERPRETER_CPP`:
+/// ir_interpreter.cpp's assertion banner, as stock Lean prints them).
+const LEAN_RELEASE_FILES: [&str; 2] = ["src/library/ir_interpreter.cpp", "src/library/llvm.cpp"];
 
 /// spec 035 FR4: [`LEAN_RELEASE_FILES`] under each of `needles` (this machine's directories) as Lean's
 /// CI checkout there: they name the machine Lean's release was built on, a runner whose home the
@@ -3872,6 +3874,13 @@ mod tests {
         assert_eq!(machine_path(jammed, &needles, &release), None);
         assert!(machine_path(extended, &needles, &release).is_some());
         assert!(machine_path(&ours, &needles, &release).is_some());
+        // ir_interpreter.cpp's banner, held whole (the v4.35.0 Linux release of Dec 18 refused
+        // bin/lean for Lean's checkout held alone: `.../lean4/lean4'unreachable' code was reached`).
+        let banner =
+            b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/ir_interpreter.cpp'unreachable'\0";
+        assert_eq!(machine_path(banner, &needles, &release), None);
+        let checkout = b"\x7fELF\0/u/runner/work/lean4/lean4'unreachable' code was reached\0";
+        assert!(machine_path(checkout, &needles, &release).is_some());
         let _ = std::fs::remove_dir_all(&stock);
     }
 
