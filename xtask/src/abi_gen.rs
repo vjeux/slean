@@ -1543,6 +1543,15 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     }
     // spec 002 FR29: the no-op initializers follow the tables' imports.
     let noop = init_chains.noop_initializers();
+    // spec 002 FR29: and every initializer the tables call is defined, by a row or a no-op.
+    let missing = init_chains.uninitialized_imports(&noop);
+    if !missing.is_empty() {
+        fail(format!(
+            "abi-verify: {} module(s) whose initializer a module-init table calls have no row in any crate's table and are no no-op initializer (spec 002 FR29), so the toolchain's link leaves `initialize_<M>` unresolved:\n  {}",
+            missing.len(),
+            missing.join("\n  ")
+        ))?;
+    }
     let noop_path = std::path::Path::new(NOOP_INITIALIZERS);
     if std::fs::read_to_string(noop_path).ok().as_deref() != Some(noop.as_str()) {
         if module_init {
@@ -2338,6 +2347,26 @@ pub(crate) fn pure_rust_needs_init(
         .unwrap_or(true)
 }
 
+/// spec 002 FR29: the imports of the module-init tables' rows (`(module, imports)`) whose
+/// initializer `defined` says nothing defines, each with the rows importing it.
+fn undefined_initializers(
+    rows: &[(String, Vec<String>)],
+    defined: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let mut importers: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+    for (module, imports) in rows {
+        for m in imports {
+            if !defined(m) {
+                importers.entry(m).or_default().push(module);
+            }
+        }
+    }
+    importers
+        .into_iter()
+        .map(|(m, by)| format!("{m} (imported by {})", by.join(", ")))
+        .collect()
+}
+
 /// spec 002 FR29: which Init and Std modules have something to initialize, for the initializer
 /// chains of the export glue. A module's compiled initializer runs its imports' initializers and
 /// then its own steps (`[init]`, `builtin_initialize`, the constants it computes); one with no
@@ -2455,6 +2484,29 @@ impl InitChains {
             out.push_str(&format!("initialize_{stem}\nruntime_initialize_{stem}\n"));
         }
         out
+    }
+
+    /// spec 002 FR29: the modules whose initializer a table row calls (an import of a swapped module)
+    /// that nothing defines: no crate's table has a row for it and `noop` ([`NOOP_INITIALIZERS`]'
+    /// text) does not provide it. Each, with the rows importing it, would be an unresolved
+    /// `initialize_<M>` at the toolchain's link (bug-log #43: new v4.37 modules no table had yet).
+    fn uninitialized_imports(&self, noop: &str) -> Vec<String> {
+        let provided: std::collections::BTreeSet<&str> = noop
+            .lines()
+            .filter_map(|l| l.strip_prefix("initialize_"))
+            .filter_map(|stem| self.module_of_stem.get(stem).map(String::as_str))
+            .collect();
+        let mut rows = Vec::new();
+        if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
+            for d in dirs.flatten() {
+                rows.extend(
+                    crate::module_init::tables_of(&d.path())
+                        .into_iter()
+                        .map(|e| (e.module, e.imports)),
+                );
+            }
+        }
+        undefined_initializers(&rows, |m| self.rust.contains(m) || provided.contains(m))
     }
 
     /// Diagnostics (`SLEAN_INIT_REPORT=<file>`): each Init and Std module's `[init]` steps,
@@ -2618,6 +2670,25 @@ impl InitChains {
 
 #[cfg(test)]
 mod tests {
+
+    /// spec 002 FR29: an import of a module-init table's row that no row defines and no no-op
+    /// initializer provides is reported with every row importing it (bug-log #43).
+    #[test]
+    fn an_imported_module_without_a_row_or_a_noop_is_reported() {
+        let rows = vec![
+            (
+                "A".to_string(),
+                vec!["B".to_string(), "N".to_string(), "X".to_string()],
+            ),
+            ("C".to_string(), vec!["X".to_string(), "B".to_string()]),
+        ];
+        let defined = |m: &str| matches!(m, "A" | "B" | "C" | "N");
+        assert_eq!(
+            super::undefined_initializers(&rows, defined),
+            vec!["X (imported by A, C)".to_string()]
+        );
+        assert!(super::undefined_initializers(&rows, |_| true).is_empty());
+    }
     /// spec 002 FR29: an initializer call to an Init module with nothing to initialize is replaced
     /// in place by its imports (in order, `meta` ones left out of a runtime phase), and a call an
     /// earlier call already reaches is dropped; a later one never reorders an earlier call.
