@@ -1399,7 +1399,9 @@ Lean.Meta.Tactic.BVDecide.Normalize.MatchKind
 Lean.Meta.Tactic.BVDecide.Normalize.Op
 Lean.Meta.Tactic.BVDecide.Normalize.Pass
 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState
+Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients
 Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis
+Lean.Meta.Tactic.BVDecide.Normalize.VarState
 Lean.Meta.Tactic.BVDecide.ProcessHypResult
 Lean.Meta.Tactic.BVDecide.ReflectionResult
 Lean.Meta.Tactic.BVDecide.ReifiedBVExpr
@@ -1980,6 +1982,8 @@ _private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation
 _private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind
 _private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessResult
 _private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.Context
+_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.AndFlattenState
+_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.AndHyp
 _private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.SizeState
 _private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.NormResult
