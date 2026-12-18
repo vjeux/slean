@@ -315,7 +315,7 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
                     if matches!(eval_fns.view(), ListView::Nil)
                         && matches!(macros.view(), ListView::Nil)
                     {
-                        return throw_error_at(
+                        return throw_not_accepted(
                             t,
                             stx,
                             m!(
@@ -346,7 +346,7 @@ fn eval_grind_tactic_body(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
 }
 
 /// `throwExs failures`: the last failure's state restored (with its info) and its exception
-/// rethrown, else "Unexpected syntax".
+/// rethrown, else "Unexpected syntax" (`throwNotAccepted`).
 fn throw_exs(
     t: &mut GrindTacticM<'_>,
     stx: &Syntax,
@@ -358,7 +358,7 @@ fn throw_exs(
             saved_state_restore(t, fail.state(), true)?;
             Err(fail.exception().clone())
         }
-        None => throw_error_at(
+        None => throw_not_accepted(
             t,
             stx,
             m!(
@@ -369,6 +369,74 @@ fn throw_exs(
             ),
         ),
     }
+}
+
+/// `evalGrindTactic.throwNotAccepted stx msg` (private): `msg` thrown at `stx`, which no macro or
+/// elaborator accepted, after the warning when `stx` is deprecated (`withDeprecatedSyntaxCheck`
+/// did not run, or its warning was backtracked), inside `stx`'s tactic info context.
+fn throw_not_accepted(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<()> {
+    let kind = crate::tactic_meta::grind_elab::runtime::stx_kind(stx);
+    if !crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind) {
+        return throw_error_at(t, stx, msg);
+    }
+    with_tactic_info_context(t, stx, |t| {
+        crate::elab::term::term_elab_m::report_deprecated_syntax(term(t), stx)?;
+        throw_error_at(t, stx, msg)
+    })
+}
+
+/// The export of `evalGrindTactic.throwNotAccepted`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.evalGrindTactic.throwNotAccepted",
+    boxed
+)]
+pub fn entry_throw_not_accepted(
+    t: &mut GrindTacticM<'_>,
+    stx: Syntax,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<()> {
+    throw_not_accepted(t, &stx, msg)
+}
+
+/// `withDeprecatedSyntaxCheck stx x` (private): `x`, which elaborates `stx` or its macro
+/// expansion; when `stx`'s kind is deprecated, `stx` is reported first and `x` reports
+/// deprecations only in syntax written by the user (`Term.withoutCheckDeprecatedSynthetic`).
+fn with_deprecated_syntax_check<R>(
+    t: &mut GrindTacticM<'_>,
+    stx: &Syntax,
+    x: impl FnOnce(&mut GrindTacticM<'_>) -> Res<R>,
+) -> Res<R> {
+    use lean_types::lean::core_m::DeprecationCheck;
+    let kind = crate::tactic_meta::grind_elab::runtime::stx_kind(stx);
+    if !crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind) {
+        return x(t);
+    }
+    crate::elab::term::term_elab_m::report_deprecated_syntax(term(t), stx)?;
+    let ctx = core_ctx(t).clone();
+    let ctx = if matches!(ctx.check_deprecated(), DeprecationCheck::All) {
+        ctx.with_check_deprecated(DeprecationCheck::UserWritten)
+    } else {
+        ctx
+    };
+    with_core_ctx(t, &ctx, x)
+}
+
+/// The export of `withDeprecatedSyntaxCheck`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.withDeprecatedSyntaxCheck", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn entry_with_deprecated_syntax_check(
+    t: &mut GrindTacticM<'_>,
+    stx: Syntax,
+    x: Obj,
+) -> Res<Obj> {
+    with_deprecated_syntax_check(t, &stx, |t| {
+        Closure::cast_ref(&x)
+            .call(t, Vec::new())
+            .map_err(Exception::from_obj)
+    })
 }
 
 /// `handleEx s failures ex k`: a tactic failure recorded (its state saved, `s` restored with its
@@ -460,15 +528,17 @@ fn expand_eval(
         |t| {
             with_elaborator(t, &decl_name, |t| {
                 with_tactic_info_context(t, stx, |t| {
-                    // `adaptMacro m.value stx`
-                    let x =
-                        Closure::from_obj(mac.value().clone()).apply(vec![stx.clone().into_obj()]);
-                    // `liftMacroM` (GrindTacticM's instances are TermElabM's, lifted).
-                    let stx2 = crate::elab::term::term_elab_m::lift_macro_m_spec(
-                        crate::tactic_meta::grind_elab::runtime::term(t),
-                        x,
-                    )?;
-                    eval_grind_tactic(t, Syntax::from_obj(stx2))
+                    with_deprecated_syntax_check(t, stx, |t| {
+                        // `adaptMacro m.value stx`
+                        let x = Closure::from_obj(mac.value().clone())
+                            .apply(vec![stx.clone().into_obj()]);
+                        // `liftMacroM` (GrindTacticM's instances are TermElabM's, lifted).
+                        let stx2 = crate::elab::term::term_elab_m::lift_macro_m_spec(
+                            crate::tactic_meta::grind_elab::runtime::term(t),
+                            x,
+                        )?;
+                        eval_grind_tactic(t, Syntax::from_obj(stx2))
+                    })
                 })
             })
         },
@@ -501,9 +571,11 @@ fn eval(
             crate::tactic_meta::grind_elab::runtime::without_tactic_incrementality(t, true, |t| {
                 with_elaborator(t, &decl_name, |t| {
                     with_tactic_info_context(t, stx, |t| {
-                        f.call(t, vec![stx.clone().into_obj()])
-                            .map(drop)
-                            .map_err(Exception::from_obj)
+                        with_deprecated_syntax_check(t, stx, |t| {
+                            f.call(t, vec![stx.clone().into_obj()])
+                                .map(drop)
+                                .map_err(Exception::from_obj)
+                        })
                     })
                 })
             })
