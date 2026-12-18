@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Types.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Types.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the order of the ring solver's equations, the
 //! polynomial of a derivation, and the per-goal states of each (semi)ring id. The structures,
 //! their derived instances, `ringExt` and the `@[inline]` updates taking closures (`modify'`,

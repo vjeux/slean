@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommRingM.lean` and
+//! Ports of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommRingM.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/CommRing/NonCommSemiringM.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part:
 //! the non-commutative (semi)rings' records and solver states, and the (semi)ring of each term.
 //! The type-class instances stay Lean's.

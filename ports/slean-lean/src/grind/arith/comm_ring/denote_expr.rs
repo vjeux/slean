@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/DenoteExpr.lean`
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/DenoteExpr.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): the denotation of the solver's
 //! constraints over `Sym.Arith`'s, generic over the monad's classes as Lean's is (`RingM`,
 //! `ProofM` and `PP`'s monad instantiate it).

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Den.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Den.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): clearing the inverses of numerals from ring
 //! constraints of fields of characteristic zero before they become linarith constraints.
 //!

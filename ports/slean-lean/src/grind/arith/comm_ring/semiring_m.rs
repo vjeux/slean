@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SemiringM.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `SemiringM`'s semiring records and
 //! solver states, the semiring of each term, and `Expr.denoteAsRingExpr` (the ring operations
 //! through `SemiringM`'s instances on slean-sym's `Sym.Arith` getters). `mkSVarCore` (generic)

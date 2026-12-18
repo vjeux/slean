@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.Arith.Linear.Types`
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.Arith.Linear.Types`
 //! (Lean/Meta/Tactic/Grind/Arith/Linear/Types.lean): its hand-written `Inhabited` instances (the
 //! rest of the module is types and derived instances).
 

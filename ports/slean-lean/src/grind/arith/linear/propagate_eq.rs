@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/PropagateEq.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/PropagateEq.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's equalities (as pairs of
 //! inequalities in ordered modules, else as elimination equations substituted into every bound
 //! and disequality mentioning the eliminated variable) and disequalities.

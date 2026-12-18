@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/OfNatModule.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/OfNatModule.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `Nat` modules' records, and the
 //! translation of their terms into the int-module envelope (`toQ`), with the congruence proofs.
 //! `normNatModuleDiseq` with its `ReifyM`.

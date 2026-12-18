@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/PP.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/PP.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's part of `grind`'s failure
 //! diagnostics, each structure's model as `x := v` trace nodes.
 //!

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Inv.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Inv.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's state invariants, checked by
 //! `assert!` when `grind.debug` is on. A violation prints Lean's panic message (the compiled
 //! code's literal) and throws the default exception, as the panic's `default` action does.

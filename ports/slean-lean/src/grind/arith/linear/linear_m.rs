@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/LinearM.lean` and
+//! Ports of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/LinearM.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Util.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's state, its
 //! per-structure records (`LinearM` reads the structure id), instance getters, the candidate
 //! assignment's evaluation of polynomials, and the variable occurrence and elimination helpers.

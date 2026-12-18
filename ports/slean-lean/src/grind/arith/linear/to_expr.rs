@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/ToExpr.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/ToExpr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `ToExpr` for `Linarith.Poly` and
 //! `Linarith.Expr`. The instances stay Lean's globals.
 //!

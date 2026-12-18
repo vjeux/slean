@@ -634,7 +634,7 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_degree(goal(m), c.p())? {
         return Ok(());
     }
-    // In place: the queue (field 4 in >= v4.36 CommRingState, field 11 in <= v4.35 CommRing).
+    // In place: the queue (field 4 of `CommRingState`).
     modify_comm_ring_state(m, move |s| {
         crate::core::rt::fields::modify_field(
             s,
