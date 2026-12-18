@@ -5247,6 +5247,58 @@ pub fn run(args: &Args) -> Result<(), String> {
         li_wrong.is_empty(),
         li_wrong.join("\n\n"),
     );
+    // 80. A module imported for its runtime only skips its runtime declarations' initializers; a
+    // later module of the same `lean --lake-worker` that imports it at compile time runs them
+    // (spec 031 FR66): `B`'s `meta import` of the module registering `MyCls`'s deriving handler
+    // derives with it after `A`'s plain `import` of it, as stock Lake's own `lean` processes do.
+    // Red first: "No deriving handlers have been implemented for class `MyCls`" (verso's
+    // `Plausible.Shrinkable`, Arklib's `aesop_finsetNonempty` simp extension).
+    let wi = scratch.join("worker-inits");
+    let _ = std::fs::remove_dir_all(&wi);
+    for side in ["n", "o"] {
+        let d = wi.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"Dep\"\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"B\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(
+            &d.join("Dep/Cls.lean"),
+            "module\n\npublic section\n\nclass MyCls (α : Type) where\n  tag : Nat\n\nend\n",
+        )?;
+        self::write(
+            &d.join("Dep/Handler.lean"),
+            "module\n\nimport Lean.Elab.Deriving.Basic\npublic import Dep.Cls\n\nopen Lean Elab Command\n\n\
+             def mkMyClsHandler (declNames : Array Name) : CommandElabM Bool := do\n  for n in declNames do\n    \
+             elabCommand (← `(instance : MyCls $(mkIdent n) := ⟨42⟩))\n  return true\n\n\
+             initialize\n  registerDerivingHandler ``MyCls mkMyClsHandler\n",
+        )?;
+        self::write(&d.join("Dep.lean"), "module\n\npublic import Dep.Handler\n")?;
+        self::write(
+            &d.join("A.lean"),
+            "module\n\npublic import Dep\n\npublic def a : Nat := 1\n",
+        )?;
+        self::write(
+            &d.join("B.lean"),
+            "module\n\npublic import A\npublic meta import Dep\n\nstructure Foo where\n  x : Nat\n\n\
+             deriving instance MyCls for Foo\n\n#eval (MyCls.tag Foo)\n",
+        )?;
+    }
+    let (dn, d_o) = (wi.join("n"), wi.join("o"));
+    let rn = run_in(&dn, &lake, &["build"], &native_env)?;
+    let ro = run_in(&d_o, &lake, &["build"], &[native_env[0], REFERENCE])?;
+    let rn = Outcome {
+        code: rn.code,
+        out: rn.out.replace(".slean", ".olean"),
+        err: rn.err.replace(".slean", ".olean"),
+    };
+    let (rn, ro) = (without_durations(&rn, &dn), without_durations(&ro, &d_o));
+    step(
+        80,
+        "a worker runs initializers an earlier import skipped (FR66)",
+        rn.0 == 0 && rn.1.contains("B.lean:11:0: 42") && rn == ro,
+        format!("slean's lake: {rn:?}\nstock Lake: {ro:?}"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
