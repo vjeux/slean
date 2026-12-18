@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's bv_decide reflection (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0):
+//! Port of Lean v4.37.0's bv_decide reflection (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0):
 //! `src/Lean/Meta/Tactic/BVDecide/Reflect/{ReifiedBVExpr, ReifiedBVPred, ReifiedBVLogical,
 //! ReifiedLemmas, SatAtBVLogical, Reify}.lean`, with `Reflect/Basic.lean`'s `evalsAtAtoms`
 //! caches and `LemmaM.with*Cache`.
@@ -27,18 +27,16 @@ use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
     ReifiedBVExpr, ReifiedBVExprApi, ReifiedBVLogical, ReifiedBVLogicalApi, ReifiedBVPred,
     ReifiedBVPredApi, SatAtBVLogical, SatAtBVLogicalApi, StateApi,
 };
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
-    BoolExpr, BoolExprApi, Gate,
-};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVExpr, BVExprApi, BVPred, BVPredApi, BVUnOp, BVUnOpApi,
+    BVBinOp, BVBinPred, BVExpr, BVExprApi, BVLogicalExpr, BVLogicalExprApi, BVPred, BVPredApi,
+    BVUnOp, BVUnOpApi, Gate,
 };
 use lean_types::monad::{LemmaM, ReifyFamily, ReifyM, SymM};
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
 
 type Res<T> = Result<T, Exception>;
-type Logic = BoolExpr<BVPred>;
+type Logic = BVLogicalExpr;
 
 crate::name! {
     BITVEC_OF_BOOL = "BitVec.ofBool",
@@ -46,11 +44,11 @@ crate::name! {
     BEQ_BEQ = "BEq.beq",
     BITVEC = "BitVec",
     BOOL = "Bool",
-    BOOLEXPR_CONST = "Std.Tactic.BVDecide.BoolExpr.const",
-    BOOLEXPR_GATE = "Std.Tactic.BVDecide.BoolExpr.gate",
-    BOOLEXPR_ITE = "Std.Tactic.BVDecide.BoolExpr.ite",
-    BOOLEXPR_LITERAL = "Std.Tactic.BVDecide.BoolExpr.literal",
-    BOOLEXPR_NOT = "Std.Tactic.BVDecide.BoolExpr.not",
+    BVLOGICAL_CONST = "Std.Tactic.BVDecide.BVLogicalExpr.const",
+    BVLOGICAL_GATE = "Std.Tactic.BVDecide.BVLogicalExpr.gate",
+    BVLOGICAL_ITE = "Std.Tactic.BVDecide.BVLogicalExpr.ite",
+    BVLOGICAL_LITERAL = "Std.Tactic.BVDecide.BVLogicalExpr.literal",
+    BVLOGICAL_NOT = "Std.Tactic.BVDecide.BVLogicalExpr.not",
     BOOL_NOT = "Bool.not",
     BOOL_OR = "Bool.or",
     BOOL_TRUE = "Bool.true",
@@ -67,7 +65,6 @@ crate::name! {
     BVEXPR_VAR = "Std.Tactic.BVDecide.BVExpr.var",
     BVLOGICALEXPR_EVAL = "Std.Tactic.BVDecide.BVLogicalExpr.eval",
     BVLOGICALEXPR_SAT_AND = "Std.Tactic.BVDecide.BVLogicalExpr.sat_and",
-    BVPRED = "Std.Tactic.BVDecide.BVPred",
     BVPRED_BIN = "Std.Tactic.BVDecide.BVPred.bin",
     BVPRED_GETLSBD = "Std.Tactic.BVDecide.BVPred.getLsbD",
     BVUNOP_ARITHSHIFTRIGHTCONST = "Std.Tactic.BVDecide.BVUnOp.arithShiftRightConst",
@@ -482,10 +479,7 @@ fn bool_lit(b: bool) -> Expr {
 /// `ReifiedBVLogical.mkBoolConst val`.
 pub fn mk_bool_const(m: &mut ReifyM<'_>, val: bool) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::r#const(val);
-    let expr = share(
-        m,
-        app(c(BOOLEXPR_CONST.get()), &[&c(BVPRED.get()), &bool_lit(val)]),
-    )?;
+    let expr = share(m, Expr::app(c(BVLOGICAL_CONST.get()), bool_lit(val)))?;
     let synthetic_orig = share(m, bool_lit(val))?;
     Ok(ReifiedBVLogical::mk(
         bool_expr,
@@ -516,13 +510,8 @@ pub fn mk_gate(
     let expr = share(
         m,
         app(
-            c(BOOLEXPR_GATE.get()),
-            &[
-                &c(BVPRED.get()),
-                &super::basic::to_expr_gate(gate),
-                lhs.expr(),
-                rhs.expr(),
-            ],
+            c(BVLOGICAL_GATE.get()),
+            &[&super::basic::to_expr_gate(gate), lhs.expr(), rhs.expr()],
         ),
     )?;
     let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
@@ -557,10 +546,7 @@ pub fn mk_not(
     orig_expr: &Expr,
 ) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::not(sub.bv_expr().clone());
-    let expr = share(
-        m,
-        app(c(BOOLEXPR_NOT.get()), &[&c(BVPRED.get()), sub.expr()]),
-    )?;
+    let expr = share(m, Expr::app(c(BVLOGICAL_NOT.get()), sub.expr().clone()))?;
     let (s2, se2) = (sub.clone(), sub_expr.clone());
     let proof = proof_closure(move |m| {
         let Some(sub_proof) = bv_logical_evals_at_atoms(m, &s2)? else {
@@ -600,8 +586,8 @@ pub fn mk_ite(
     let expr = share(
         m,
         app(
-            c(BOOLEXPR_ITE.get()),
-            &[&c(BVPRED.get()), discr.expr(), lhs.expr(), rhs.expr()],
+            c(BVLOGICAL_ITE.get()),
+            &[discr.expr(), lhs.expr(), rhs.expr()],
         ),
     )?;
     let (d2, l2, r2) = (discr.clone(), lhs.clone(), rhs.clone());
@@ -640,13 +626,7 @@ pub fn mk_ite(
 /// `ReifiedBVLogical.ofPred bvPred`.
 pub fn of_pred(m: &mut ReifyM<'_>, bv_pred: &ReifiedBVPred) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::literal(bv_pred.bv_pred().clone());
-    let expr = share(
-        m,
-        app(
-            c(BOOLEXPR_LITERAL.get()),
-            &[&c(BVPRED.get()), bv_pred.expr()],
-        ),
-    )?;
+    let expr = share(m, app(c(BVLOGICAL_LITERAL.get()), &[bv_pred.expr()]))?;
     let p2 = bv_pred.clone();
     let proof = proof_closure(move |m| bv_pred_evals_at_atoms(m, &p2));
     Ok(ReifiedBVLogical::mk(
@@ -831,8 +811,8 @@ pub fn sat_and(m: &mut ReifyM<'_>, x: &SatAtBVLogical, y: &SatAtBVLogical) -> Re
     let expr = share(
         m,
         app(
-            c(BOOLEXPR_GATE.get()),
-            &[&c(BVPRED.get()), &c(GATE_AND.get()), x.expr(), y.expr()],
+            c(BVLOGICAL_GATE.get()),
+            &[&c(GATE_AND.get()), x.expr(), y.expr()],
         ),
     )?;
     let (x2, y2) = (x.clone(), y.clone());
@@ -868,14 +848,21 @@ pub fn prove_false(m: &mut ReifyM<'_>, x: &SatAtBVLogical, h: &Expr) -> Res<Expr
 
 // ----- Reify.lean
 
-/// `isValidBitVecAtom e`: the width of a fixed-width bitvector term.
+/// `isValidBitVecAtom e`: the width of a fixed-width bitvector term, when it is a safe one
+/// (`isSafeBitVecWidth`: below 2^32).
 pub fn is_valid_bit_vec_atom(m: &mut ReifyM<'_>, e: &Expr) -> Res<Option<Nat>> {
     let ty = crate::sym::infer_type::infer_type(sym(m), e.clone())?;
     let t = crate::sym::instantiate_mvars_s::instantiate_mvars_s(sym(m), ty)?;
     let Some(a) = le(&t, BITVEC.get(), 1) else {
         return Ok(None);
     };
-    Ok(get_nat_value(&a[0]))
+    let Some(width) = get_nat_value(&a[0]) else {
+        return Ok(None);
+    };
+    if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&width) {
+        return Ok(None);
+    }
+    Ok(Some(width))
 }
 
 /// `isValidBoolAtom e`.
@@ -1226,7 +1213,7 @@ fn shift_arm(
     let Some(w) = le(alpha, BITVEC.get(), 1) else {
         return Ok(None);
     };
-    if get_nat_value(&w[0]).is_some() && distance.is_some() {
+    if crate::sym::lit_values::is_nat_value(&w[0]) && distance.is_some() {
         let msg = crate::core::rt::message::of_str(
             "internal error: constant shift should have been eliminated.",
         );
@@ -2417,7 +2404,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
 /// a function atom (its pattern and congruence mask kept for the CEGAR UF solver); its masked
 /// arguments, to reify as atoms themselves.
 pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
-    { check_fun_atom_ge_4_36(m, e) }
+    check_fun_atom_ge_4_36(m, e)
 }
 
 fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
@@ -2482,7 +2469,7 @@ fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>
             let atoms = fs.atoms().clone().push(FunAtom::mk(e, is_bool_atom));
             let masks = fs.masks().clone().push(mask);
             let patterns = fs.patterns().clone().push(pattern);
-            lean_types::lean::meta::tactic::bv_decide::reflect::basic::TheoryState::mk(
+            ts.with_fun_state(
                 fs.with_atoms(atoms)
                     .with_masks(masks)
                     .with_patterns(patterns),

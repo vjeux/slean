@@ -1,4 +1,4 @@
-//! Startup code of this crate's Lean.Meta.* modules (Lean v4.36.0's sources under src/Lean/Meta,
+//! Startup code of this crate's Lean.Meta.* modules (Lean v4.37.0's sources under src/Lean/Meta,
 //! Copyright their authors, Apache 2.0): their registerTraceClass, registerInternalExceptionId,
 //! `IO.mkRef none` and registerSimpAttr `initFn`s, ported from source for the all-Rust link
 //! (tactics, compiler-ir's Meta startup slice, each module's owner agreed). Modules:
@@ -9,6 +9,8 @@ use crate::meta::startup::*;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "BVDecide", "Attr"];
     namespace ["Lean", "Meta", "Tactic", "BVDecide"];
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1687302974._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_bv_epr_inst_sets = 1687302974: "Meta.Tactic.bv.epr.instSets", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.3389790427._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_bv_epr = 3389790427: "Meta.Tactic.bv.epr", false;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1024257597._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_bv_uf = 1024257597: "Meta.Tactic.bv.uf", false;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.3575118154._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_bv = 3575118154: "Meta.Tactic.bv", false;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.921759773._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_meta_tactic_sat = 921759773: "Meta.Tactic.sat", false;
@@ -43,18 +45,22 @@ pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
 // Rust closures, built `Shared`.
 
-// spec 036 FR4: Normalize.Enums is held on <= v4.35 and >= v4.37 with the rest of BVDecide.
-#[allow(dead_code)]
-
 const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
-// spec 036 FR4: BVDecide is v4.33-v4.35's compiled one there (held, or its modules skipped by abi-gen): its Rust is left out
-// (its imports name v4.36's hygiene hashes).
+/// Normalize.Enums' candidate filter, `isRealizedName?.isSupportedSuffix s` (v4.37): one of the
+/// suffixes a realized name of the module carries.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix",
+    boxed
+)]
+pub fn bv_enums_is_supported_suffix(s: &lean_obj::LString) -> bool {
+    crate::sym::bv_decide::normalize::enums::is_supported_suffix(s.as_str())
+}
 
 /// Normalize.Enums' predicate (`_lam_0`): a realized name of a supported suffix, a match
 /// condition only for a matcher.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.4181078009._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.3376340694._hygCtx._hyg.2",
     boxed
 )]
 pub fn bv_enums_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -63,8 +69,6 @@ pub fn bv_enums_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) ->
         &lean_types::init::prelude::Name::from_obj(n),
     ) as u8
 }
-
-// spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
 
 /// [`bv_enums_reserved_name_predicate`] over borrowed arguments.
 fn bv_enums_reserved_name_predicate_ref(
@@ -81,8 +85,6 @@ fn bv_enums_reserved_name_predicate_ref(
         true
     }
 }
-
-// spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
 
 /// `isEnumType declName` at `CoreM` (Lean/MonadEnv.lean): an inductive type, not a
 /// proposition, one type former, no indices or parameters, constructors without fields, neither
@@ -130,25 +132,21 @@ fn is_enum_type_core(
     Ok(true)
 }
 
-// spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
-
-/// Normalize.Enums' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+/// Normalize.Enums' `builtin_initialize registerReservedNamePredicate
+/// isRealizedName?.isSupportedSuffix …`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.4181078009._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.initFn._@.Lean.Meta.Tactic.BVDecide.Normalize.Enums.3376340694._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_bv_enums_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let p = bv_enums_predicate_pap();
-    crate::env::resolve_name::register_builtin_reserved_name_predicate(lean_obj::Value::as_obj(&p));
-    crate::env::resolve_name::register_reserved_name_predicate(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
+    crate::meta::startup::register_builtin_reserved_name_predicate(
+        bv_enums_is_supported_suffix_pap(),
+        bv_enums_predicate_pap(),
     )
 }
-
-// spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
 
 /// Normalize.Enums' action: a matcher's `eq_cond_enumToBitVec` lemma, or an enum type's
 /// `enumToBitVec`, `eq_iff_enumToBitVec_eq` or `enumToBitVec_le`, realized.
@@ -189,10 +187,9 @@ pub fn init_fn_bv_enums_reserved_name_action()
     })
 }
 
-// spec 036 FR4: BVDecide is v4.33/v4.34's compiled one there (its modules skipped by abi-gen): its Rust is left out.
-
 lean_obj::import! {
-    pap fn bv_enums_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2____boxed" / 2;
+    pap fn bv_enums_is_supported_suffix_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_isRealizedName_x3f_isSupportedSuffix___boxed" / 1;
+    pap fn bv_enums_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_3376340694____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `builtin_initialize … : Sym.Simp.SymSimpExtension ← Sym.Simp.registerSymSimpAttr attr descr`

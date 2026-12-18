@@ -1,21 +1,18 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/Lemmas.lean` (Copyright
-//! (c) 2026 Lean FRO, LLC, Apache 2.0): the queue of new CEGAR lemmas drained, preprocessed and
-//! added to the bitvector abstraction.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/Lemmas.lean` (Copyright
+//! (c) 2026 Lean FRO, LLC, Apache 2.0): the queue of new CEGAR lemmas drained, preprocessed
+//! (unless already normalized) and added to the bitvector abstraction.
 
 use lean_obj::{LArray, LString};
 use lean_types::lean::exception::Exception;
 
 use crate::core::rt::message::{MessageData, of_str};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    PreProcessContextApi, PreProcessStateApi, Target, TargetApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateApi;
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
-    CegarHypApi, ContextApi, StateApi,
+    CegarHyp, CegarHypApi, StateApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::ProcessHypResult;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{LemmaStateApi, SatAtBVLogical};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::CegarM;
 use lean_types::prelude::*;
 
@@ -24,12 +21,6 @@ type Res<T> = Result<T, Exception>;
 crate::name! {
     META_TACTIC_BV = "Meta.Tactic.bv",
     TRUE = "True",
-}
-
-lean_obj::import! {
-    /// `CegarM.takePreProcessCaches`: the preprocessing caches, taken out of the state.
-    fn take_pre_process_caches(d: &mut CegarM<'_>) -> Result<lean_types::lean::meta::tactic::grind::bv_decide::types::Caches, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_CegarM_takePreProcessCaches"(d..14);
 }
 
 /// `Cegar.processNewHyps`: the queued lemmas preprocessed (with the caches of earlier rounds)
@@ -48,47 +39,29 @@ pub fn process_new_hyps(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
 
 fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     use crate::core::rt::trace::MetaStack;
-    use lean_obj::monad::{Layer, MonadHandle};
     let hyp_queue = super::basic::drain_new_hyps(d);
     if hyp_queue.is_empty() {
         return Ok(ProcessHypResult::None);
     }
-    let target = Target::mvar_id_target(d.ctx().goal().clone());
-    let ctx = crate::sym::bv_decide::normalize::basic::tactic_context_pre_process_context(
-        &super::basic::get_tactic_context(d),
-    );
-    let cfg = ctx
-        .config()
-        .clone()
-        .with_enums(false)
-        .with_structures(false)
-        .with_fixed_int(false)
-        .with_short_circuit(false);
-    let ctx = crate::sym::bv_decide::normalize::basic::pre_process_context_new(
-        ctx.mode(),
-        &cfg,
-        Some(true),
-    );
-    let caches = take_pre_process_caches(d)?;
-    let hyps: LArray<Hyp> = LArray::from_vec(hyp_queue.iter().map(|h| h.hyp().clone()).collect());
-    let gm = d.inner_mut().inner_mut().inner_mut();
-    let (solved, state) = Layer::run(
-        &ctx,
-        crate::sym::bv_decide::normalize::basic::initial_state(target),
-        gm.reborrow(),
-        |p| {
-            let p = &mut p.reborrow();
-            // `PreProcessM.setCaches caches`
-            p.state().update(|s| s.with_caches(caches));
-            crate::sym::bv_decide::normalize::bv_normalize(p, Some(hyps))
-        },
-    );
-    if solved? {
-        return Ok(ProcessHypResult::Solved);
+    // Already normalized hypotheses skip the preprocessor; the others run through it.
+    let (normalized, unnormalized): (Vec<CegarHyp>, Vec<CegarHyp>) =
+        hyp_queue.iter().cloned().partition(|h| h.is_normalized());
+    let mut hyps: Vec<Hyp> = normalized.iter().map(|h| h.hyp().clone()).collect();
+    if !unnormalized.is_empty() {
+        let unnormalized: LArray<Hyp> =
+            LArray::from_vec(unnormalized.iter().map(|h| h.hyp().clone()).collect());
+        let (solved, new_hyps) = super::basic::lift_pre_process_m(d, |p| {
+            let solved = crate::sym::bv_decide::normalize::bv_normalize(p, Some(unnormalized))?;
+            let new_hyps = p.with_state(|s| s.hypotheses().clone());
+            Ok((solved, new_hyps))
+        })?;
+        if solved {
+            return Ok(ProcessHypResult::Solved);
+        }
+        hyps.extend(new_hyps.iter().cloned());
     }
-    super::basic::set_pre_process_caches(d, state.caches().clone());
     let mut sats: Vec<SatAtBVLogical> = Vec::new();
-    for hyp in state.hypotheses().iter() {
+    for hyp in hyps.iter() {
         crate::env::core_m_ops::check_system(
             d.meta_m_mut().inner_mut(),
             LString::new("bv_decide"),

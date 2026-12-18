@@ -187,7 +187,7 @@ pub fn hyp_apply_dsimp_result(
 // ----- PreProcessM: simplifying hypotheses, the pass loop
 
 /// The `SymM` layer of a `PreProcessM` handle.
-fn sym<'b, 'a>(m: &'b mut PreProcessM<'a>) -> &'b mut SymM<'a> {
+pub(crate) fn sym<'b, 'a>(m: &'b mut PreProcessM<'a>) -> &'b mut SymM<'a> {
     m.inner_mut().inner_mut().inner_mut()
 }
 
@@ -332,7 +332,11 @@ pub fn dsimp_hyp(
 ) -> Res<Hyp> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
     let caches = get_caches(m);
-    let state = State::mk(Nat::small(0), dsimp_cache_get(cache_id, &caches));
+    let state = State::mk(
+        Nat::small(0),
+        dsimp_cache_get(cache_id, &caches),
+        empty_phash(),
+    );
     set_caches(m, dsimp_cache_set(cache_id, empty_phash(), caches));
     let (res, s) = run_dsimp(m, methods, config, state, hyp.r#type().clone())?;
     let caches = get_caches(m);
@@ -402,7 +406,11 @@ pub fn map_dsimp_hyps(
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
     let mut cache = empty_phash();
     map_hyps(m, |m, hyp| {
-        let state = State::mk(Nat::small(0), std::mem::replace(&mut cache, empty_phash()));
+        let state = State::mk(
+            Nat::small(0),
+            std::mem::replace(&mut cache, empty_phash()),
+            empty_phash(),
+        );
         let (res, s) = run_dsimp(m, methods, config, state, hyp.r#type().clone())?;
         cache = s.cache().clone();
         Ok(hyp_apply_dsimp_result(hyp, &res))
@@ -657,6 +665,103 @@ pub fn with_mvar_context<R>(
         |grind| grind.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(&meta_ctx)))),
         f,
     )
+}
+
+/// `k` under the meta context `meta_ctx` (its local context and instances).
+fn with_meta_context<R>(
+    m: &mut PreProcessM<'_>,
+    meta_ctx: &lean_types::lean::meta::basic::Context,
+    k: impl FnOnce(&mut PreProcessM<'_>) -> Res<R>,
+) -> Res<R> {
+    m.with_inner(
+        |grind| grind.map_inner(|gl| gl.map_inner(|s| s.map_inner(|meta| meta.rebind(meta_ctx)))),
+        k,
+    )
+}
+
+/// The meta context the telescope or local declarations opened in `MetaM` leave: its local
+/// context and instances, for `k` to run under in `PreProcessM` (`map2MetaM`'s lifting).
+fn meta_context_of(
+    m: &mut PreProcessM<'_>,
+    lctx: lean_types::lean::local_context::LocalContext,
+    insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+) -> lean_types::lean::meta::basic::Context {
+    use lean_types::lean::meta::basic::ContextApi;
+    crate::core::rt::core_m::copy_of(sym(m).inner().ctx())
+        .with_lctx(lctx)
+        .with_local_instances(insts)
+}
+
+/// `forallBoundedTelescope type maxFVars? k` in `PreProcessM` (no annotation cleanup, no
+/// `whnf` of the body): the binders (up to `maxFVars?`) opened as free variables, then `k`.
+pub fn forall_bounded_telescope<R>(
+    m: &mut PreProcessM<'_>,
+    ty: Expr,
+    max_fvars: Option<usize>,
+    k: impl FnOnce(&mut PreProcessM<'_>, &[Expr], Expr) -> Res<R>,
+) -> Res<R> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::meta::basic::ContextApi;
+    let (xs, body, lctx, insts) = sym(m).inner_mut().forall_telescope_reducing_aux(
+        ty,
+        max_fvars,
+        false,
+        false,
+        |mm, xs, body| {
+            Ok((
+                xs.to_vec(),
+                body,
+                mm.ctx().lctx().clone(),
+                mm.ctx().local_instances().clone(),
+            ))
+        },
+    )?;
+    let meta_ctx = meta_context_of(m, lctx, insts);
+    with_meta_context(m, &meta_ctx, |m| k(m, &xs, body))
+}
+
+/// `withLocalDeclsDND decls k` in `PreProcessM`: the declarations (default binder info) opened as
+/// free variables one after the other, then `k`.
+pub fn with_local_decls_dnd<R>(
+    m: &mut PreProcessM<'_>,
+    decls: &[(Name, Expr)],
+    k: impl FnOnce(&mut PreProcessM<'_>, &[Expr]) -> Res<R>,
+) -> Res<R> {
+    type Opened = (
+        Vec<Expr>,
+        lean_types::lean::local_context::LocalContext,
+        lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
+    );
+    fn open(
+        mm: &mut lean_types::monad::MetaM<'_>,
+        decls: &[(Name, Expr)],
+        acc: Vec<Expr>,
+    ) -> Res<Opened> {
+        use crate::meta::basic::MetaOps;
+        use lean_types::lean::meta::basic::ContextApi;
+        if acc.len() < decls.len() {
+            let (n, ty) = decls[acc.len()].clone();
+            mm.with_local_decl(
+                n,
+                lean_types::lean::expr::BinderInfo::Default,
+                ty,
+                move |mm, x| {
+                    let mut acc = acc;
+                    acc.push(x);
+                    open(mm, decls, acc)
+                },
+            )
+        } else {
+            Ok((
+                acc,
+                mm.ctx().lctx().clone(),
+                mm.ctx().local_instances().clone(),
+            ))
+        }
+    }
+    let (xs, lctx, insts) = open(sym(m).inner_mut(), decls, Vec::new())?;
+    let meta_ctx = meta_context_of(m, lctx, insts);
+    with_meta_context(m, &meta_ctx, |m| k(m, &xs))
 }
 
 /// `PreProcessM.flatMapHyps f`: every hypothesis replaced by the ones `f` returns, with a trace

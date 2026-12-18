@@ -21,8 +21,7 @@ use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::init::system::file_path::FilePathApi;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi, TypeAnalysis,
-    TypeAnalysisApi,
+    Mode, ModeApi, PreProcessStateApi, Target, TargetApi,
 };
 use lean_types::lean_std::tactic::bv_decide::syntax::{
     BVDecideConfig, BVDecideConfigApi, EprSymBreak, SolverMode,
@@ -194,33 +193,6 @@ fn with_temp_file<R>(
     }
 }
 
-/// `{ target }` (`PreProcessM.run`'s initial state).
-fn initial_state(target: Target) -> PreProcessState {
-    use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
-    use slean_rt::containers::{HashMapExt, HashSetExt, PersistentHashMapExt};
-    let phm = || {
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty()
-            .into_obj()
-    };
-    let caches = Caches::mk(phm(), phm(), phm(), phm());
-    let type_analysis = TypeAnalysis::mk(
-        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
-        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
-        Value::from_obj(
-            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj(),
-        ),
-        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
-    );
-    PreProcessState::mk(
-        caches,
-        type_analysis,
-        target,
-        LArray::new(),
-        false,
-        <lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem as lean_types::derive::Inhabited>::default_value(),
-    )
-}
-
 /// `evalBVNormalize`: `bv_normalize config types?`, the main goal closed by the normalizer alone.
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.bvNormalize",
@@ -256,7 +228,7 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         &lean_types::Option::none(),
     );
     let state = lift_grind_m(t, move |gm| {
-        let s0 = initial_state(Target::grind_target(g));
+        let s0 = crate::sym::bv_decide::normalize::basic::initial_state(Target::grind_target(g));
         let (r, s) = Layer::run(&ctx, s0, gm.reborrow(), |p| {
             crate::sym::bv_decide::normalize::entry_bv_normalize(
                 &mut p.reborrow(),
@@ -306,7 +278,7 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             cfg,
             &lean_types::Option::none(),
         );
-        let s0 = initial_state(Target::grind_target(g));
+        let s0 = crate::sym::bv_decide::normalize::basic::initial_state(Target::grind_target(g));
         let (r, state) = Layer::run(&ctx, s0, gm.inner_mut().reborrow(), |p| {
             crate::sym::bv_decide::normalize::entry_bv_normalize(
                 &mut p.reborrow(),

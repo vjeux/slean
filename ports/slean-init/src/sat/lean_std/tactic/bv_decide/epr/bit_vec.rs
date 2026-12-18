@@ -3,7 +3,7 @@
 //! inverse `toSortAux`, MBQI's `instConst`, and the tables of the `toBvPredₙ` encodings
 //! (`declare_bv_preds 64`; the encodings themselves and their theorems are noncomputable).
 
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): reading a SAT assignment back as bitvector values of the atoms, and
 //! explaining a counterexample (uninterpreted symbols, unused relevant hypotheses).
 //!
@@ -274,8 +274,124 @@ fn width_error<T>(m: &mut MetaM<'_>, ty: &str, bits: u32, w: &Nat) -> Res<T> {
 }
 
 /// `diagnose.transformEquation var value` (private): the equation's variable and value as the
-/// user wrote them (a fixed-width integer, a `Bool`, an enumeration constructor).
-fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Res<(Expr, Expr)> {
+/// user wrote them (an EPR predicate application or sort element first, else a bit vector), and
+/// the free variable it is about, if any.
+fn transform_equation(
+    m: &mut MetaM<'_>,
+    var: &Expr,
+    value: &PackedBitVec,
+) -> Res<(Expr, Expr, Option<lean_types::lean::expr::FVarId>)> {
+    let fvar_id_q = |e: &Expr| match e.view() {
+        ExprView::Fvar { fvar_id } => Some(fvar_id.clone()),
+        _ => None,
+    };
+    if let Some((var, value)) = transform_epr_equation_q(m, var, value)? {
+        let fvar = fvar_id_q(&crate::sym::expr_match::safe::spine(&var).0);
+        return Ok((var, value, fvar));
+    }
+    let (var, value) = transform_bit_vec_equation(m, var, value)?;
+    let fvar = fvar_id_q(&var);
+    Ok((var, value, fvar))
+}
+
+/// Whether the bit vector of `value` is `1` (`value.bv == 1`).
+fn is_one(value: &PackedBitVec) -> bool {
+    let w = value.w().clone();
+    *value.bv().to_fin().val() == Nat::small(1).modulo(&pow2(&w))
+}
+
+/// `diagnose.transformEprEquation? var value` (private): an EPR predicate atom as the predicate
+/// application and its truth value, or an EPR sort element as the element and its name
+/// (`<sort>ᵢ`).
+fn transform_epr_equation_q(
+    m: &mut MetaM<'_>,
+    var: &Expr,
+    value: &PackedBitVec,
+) -> Res<Option<(Expr, Expr)>> {
+    let (f, args) = crate::sym::expr_match::safe::spine(var);
+    if let ExprView::Const { decl_name, .. } = f.view()
+        && *decl_name == crate::sym::names::make("BitVec.ofBool")
+        && args.len() == 1
+    {
+        let Some((pred_app, prop)) = is_epr_pred_app_q(&args[0]) else {
+            return Ok(None);
+        };
+        let one = is_one(value);
+        let value = match (prop, one) {
+            (true, true) => "True",
+            (true, false) => "False",
+            (false, true) => "Bool.true",
+            (false, false) => "Bool.false",
+        };
+        return Ok(Some((pred_app, c0(value))));
+    }
+    let Some((sort, elem)) = is_epr_element_q(var) else {
+        return Ok(None);
+    };
+    let ExprView::Fvar { fvar_id } = sort.view() else {
+        return crate::meta::imports::throw_error_meta(m, of_str("EPR sort is not an FVarId"));
+    };
+    let sort_name = crate::meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id.clone())?;
+    let sub = slean_init::core_data::init::data::repr::nat_to_subscript_string(
+        value.bv().to_fin().val().clone(),
+    );
+    let elem_name = slean_init::core_data::init::meta::defs::name_append_after(sort_name, sub);
+    Ok(Some((
+        elem,
+        Expr::r#const(elem_name, lean_types::List::nil()),
+    )))
+}
+
+/// `diagnose.isEprElement? e` (private): `toBvAux (α := α) _ _ elem`'s sort and element.
+fn is_epr_element_q(e: &Expr) -> Option<(Expr, Expr)> {
+    let (f, args) = crate::sym::expr_match::safe::spine(e);
+    match f.view() {
+        ExprView::Const { decl_name, .. }
+            if *decl_name == crate::sym::names::make("Std.Tactic.BVDecide.EPR.BitVec.toBvAux")
+                && args.len() == 5 =>
+        {
+            Some((args[0].clone(), args[4].clone()))
+        }
+        _ => None,
+    }
+}
+
+/// `diagnose.isEprPredApp? e` (private): a full application of a `toBvPredₙ` encoding to EPR
+/// sort elements as the original predicate applied to the elements, and whether it is the `Prop`
+/// encoding (else the `Bool` one).
+fn is_epr_pred_app_q(e: &Expr) -> Option<(Expr, bool)> {
+    use slean_rt::containers::HashMapExt;
+    let (f, args) = crate::sym::expr_match::safe::spine(e);
+    let ExprView::Const { decl_name, .. } = f.view() else {
+        return None;
+    };
+    use slean_init::sat::lean_std::tactic::bv_decide::epr::bit_vec as eb;
+    let (arity, prop) = match eb::to_bv_pred_prop_arity().get(decl_name) {
+        Some(a) => (a.clone(), true),
+        None => (eb::to_bv_pred_bool_arity().get(decl_name)?.clone(), false),
+    };
+    let arity = arity.to_u64()? as usize;
+    if args.len() != 5 * arity + 1 {
+        return None;
+    }
+    let elems = args[4 * arity + 1..]
+        .iter()
+        .map(|arg| is_epr_element_q(arg).map(|(_, elem)| elem))
+        .collect::<Option<Vec<Expr>>>()?;
+    let pred = elems
+        .into_iter()
+        .fold(args[4 * arity].clone(), |acc, a| Expr::app(acc, a));
+    Some((pred, prop))
+}
+
+/// `diagnose.transformBitVecEquation var value` (private): the equation's variable and value as
+/// the user wrote them (a fixed-width integer, a `Bool` or proposition, an enumeration
+/// constructor).
+fn transform_bit_vec_equation(
+    m: &mut MetaM<'_>,
+    var: &Expr,
+    value: &PackedBitVec,
+) -> Res<(Expr, Expr)> {
     let w = value.w().clone();
     let n = value.bv().to_fin().val().clone();
     if matches!(var.view(), ExprView::Fvar { .. }) {
@@ -309,10 +425,19 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
     if head == "BitVec.ofBool" && args.len() == 1 {
         let one = Nat::small(1).modulo(&pow2(&w));
         let b = n == one;
-        return Ok((
-            args[0].clone(),
-            c0(if b { "Bool.true" } else { "Bool.false" }),
-        ));
+        let x = &args[0];
+        // v4.37: a `Bool.ofProp p` atom stands for the proposition `p`.
+        if crate::data::vocab::expr::is_app_of_arity(
+            x,
+            &crate::sym::names::make("Std.Tactic.BVDecide.Bool.ofProp"),
+            Nat::small(1),
+        ) {
+            let ExprView::App { arg: p, .. } = x.view() else {
+                unreachable!("an application")
+            };
+            return Ok((p.clone(), c0(if b { "True" } else { "False" })));
+        }
+        return Ok((x.clone(), c0(if b { "Bool.true" } else { "Bool.false" })));
     }
     for (ty, bits) in [
         ("UInt8", 8u32),
@@ -412,15 +537,18 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
     };
 
     for fa in cex.function_atoms().iter() {
+        if is_epr_pred_app_q(fa).is_some() {
+            continue;
+        }
         d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
         d.function_symbols.push(fa.clone());
     }
 
     for eq in cex.equations().iter() {
-        let (var, value) = transform_equation(m, eq.fst(), eq.snd())?;
+        let (var, value, fvar_id) = transform_equation(m, eq.fst(), eq.snd())?;
         d.derived_equations.push((var.clone(), value));
-        match var.view() {
-            ExprView::Fvar { fvar_id } => {
+        match &fvar_id {
+            Some(fvar_id) => {
                 // `checkRelevantHypsUsed fvarId`.
                 for hyp in set_to_list(cex.unused_hypotheses().obj()) {
                     let h = Hyp::cast_ref(&hyp);
@@ -431,7 +559,7 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
                     }
                 }
             }
-            _ => {
+            None => {
                 if d.function_symbol_set.contains(&var) {
                     continue;
                 }

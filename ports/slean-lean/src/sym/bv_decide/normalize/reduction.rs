@@ -52,7 +52,9 @@ fn and_then(d: &mut DSimpM<'_>, fs: &[DSimproc], e: Expr) -> Res<DResult> {
 }
 
 fn eval_ground(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
-    crate::sym::d_simp::eval_ground::eval_ground(d, &EvalStepConfig::mk(Nat::small(255)), e)
+    // `{}`: `maxExponent := 255`, `maxShiftLeft := 65536`.
+    let config = EvalStepConfig::mk(Nat::small(255), Nat::small(65536));
+    crate::sym::d_simp::eval_ground::eval_ground(d, &config, e)
 }
 
 fn dsimp_match(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {

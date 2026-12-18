@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/BVDecide.lean` (Copyright (c) 2024 Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/BVDecide.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): the `bv_decide`, `bv_check` and `bv_normalize` tactics and their frontends.
 //!
 //! `bv_decide?` (`evalBvTraceTactic` with `BVTrace`) and `bv_check`'s tactic (`evalBvCheckTactic`)
@@ -17,9 +17,9 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi, TypeAnalysis,
-    TypeAnalysisApi,
+    Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
@@ -52,9 +52,9 @@ fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exceptio
 }
 
 lean_obj::import! {
-    /// `ReifyM.run x hypotheses cfg` (`x` a Lean closure).
-    fn reify_m_run(g: &mut lean_types::monad::GrindM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, g..9);
+    /// `ReifyM.run x hypotheses cfg epr` (`x` a Lean closure).
+    fn reify_m_run(g: &mut lean_types::monad::GrindM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig, epr: EprBvProblem) -> Result<Obj, Exception> =
+        "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, epr, g..9);
     /// `closeWithBVReflection g unsatProver`.
     fn close_with_bv_reflection(r: &mut lean_types::monad::ReifyM<'_>, g: MVarId, unsat_prover: Obj) -> Result<Obj, Exception> =
         "l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg"(g, unsat_prover, r..11);
@@ -79,34 +79,14 @@ fn default_bv_decide_config() -> BVDecideConfig {
         false,
         SolverMode::Proof,
         false,
-        lean_obj::Nat::small(64),
+        lean_obj::Nat::small(1000),
+        false,
+        lean_types::lean_std::tactic::bv_decide::syntax::EprSymBreak::Simple,
+        true,
     )
 }
 
 /// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration.
-
-/// `{ target }`: `PreProcessM.run`'s initial state.
-fn initial_state(target: Target) -> PreProcessState {
-    use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
-    use lean_types::lean_std::data::hash_set::basic::HashSet;
-    use slean_rt::containers::{HashMapExt, HashSetExt, PersistentHashMapExt};
-    let phm = || {
-        Value::from_obj(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty()
-                .into_obj(),
-        )
-    };
-    let caches = Caches::mk(phm(), phm(), phm(), phm());
-    let type_analysis = TypeAnalysis::mk(
-        HashSet::<Name>::empty(),
-        HashSet::<Name>::empty(),
-        Value::from_obj(
-            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj(),
-        ),
-        HashSet::<Name>::empty(),
-    );
-    PreProcessState::mk(caches, type_analysis, target, LArray::new(), false)
-}
 
 fn core<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut CoreM<'b> {
     t.inner_mut().inner_mut().inner_mut()
@@ -168,13 +148,14 @@ pub fn bv_check_mk_context(
     crate::sym::bv_decide::tactic_context::entry_tactic_context_new(m, lrat_path, cfg, types)
 }
 
-/// `BVCheck.bvCheck g hypotheses ctx`: the reflected goal closed by the LRAT certificate the
-/// context names.
+/// `BVCheck.bvCheck g hypotheses ctx epr`: the reflected goal closed by the LRAT certificate the
+/// context names, the EPR theory's problem `epr`.
 pub fn bv_check(
     g: &mut lean_types::monad::GrindM<'_>,
     goal: MVarId,
     hypotheses: LArray<Hyp>,
     ctx: TacticContext,
+    epr: EprBvProblem,
 ) -> TacticResult<()> {
     {
         let cfg = ctx.config().clone();
@@ -188,7 +169,7 @@ pub fn bv_check(
                     .map_err(Value::into_obj)
             },
         );
-        reify_m_run(g, x.into_obj(), hypotheses, cfg)?;
+        reify_m_run(g, x.into_obj(), hypotheses, cfg, epr)?;
         Ok(())
     }
 }
@@ -205,27 +186,35 @@ pub fn eval_bv_check(
     let pctx = crate::sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
         ctx.clone(),
     );
-    let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
-        let p = &mut p.reborrow();
-        let closed =
-            crate::sym::bv_decide::normalize::entry_bv_normalize(p, &lean_types::Option::none())?;
-        if closed {
-            // `warn : MetaM Unit`, lifted.
-            <Closure as Value>::from_obj(warn.clone())
-                .call(
-                    p.inner_mut().inner_mut().inner_mut().inner_mut(),
-                    Vec::new(),
-                )
-                .map_err(Exception::from_obj)?;
-            Ok(())
-        } else {
-            let goal = p.with_state(|s| {
-                crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(s.target())
-            });
-            let hyps = p.with_state(|s| s.hypotheses().clone());
-            bv_check(p.inner_mut(), goal, hyps, ctx.clone())
-        }
-    });
+    let (r, _s) = Layer::run(
+        &pctx,
+        crate::sym::bv_decide::normalize::basic::initial_state(target),
+        g.reborrow(),
+        |p| {
+            let p = &mut p.reborrow();
+            let closed = crate::sym::bv_decide::normalize::entry_bv_normalize(
+                p,
+                &lean_types::Option::none(),
+            )?;
+            if closed {
+                // `warn : MetaM Unit`, lifted.
+                <Closure as Value>::from_obj(warn.clone())
+                    .call(
+                        p.inner_mut().inner_mut().inner_mut().inner_mut(),
+                        Vec::new(),
+                    )
+                    .map_err(Exception::from_obj)?;
+                Ok(())
+            } else {
+                let goal = p.with_state(|s| {
+                    crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(s.target())
+                });
+                let hyps = p.with_state(|s| s.hypotheses().clone());
+                let epr = p.with_state(|s| s.epr_bv_problem().clone());
+                bv_check(p.inner_mut(), goal, hyps, ctx.clone(), epr)
+            }
+        },
+    );
     r
 }
 
@@ -377,12 +366,17 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
                 caps[0].clone(),
             );
             let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
-            let (r, s) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
-                crate::sym::bv_decide::normalize::entry_bv_normalize(
-                    &mut p.reborrow(),
-                    &lean_types::Option::none(),
-                )
-            });
+            let (r, s) = Layer::run(
+                &pctx,
+                crate::sym::bv_decide::normalize::basic::initial_state(target),
+                gm.reborrow(),
+                |p| {
+                    crate::sym::bv_decide::normalize::entry_bv_normalize(
+                        &mut p.reborrow(),
+                        &lean_types::Option::none(),
+                    )
+                },
+            );
             let r = r.map_err(Value::into_obj)?;
             Ok(lean_types::Prod::new(lean_types::Boxed::new(r), s).into_obj())
         },
@@ -452,8 +446,9 @@ pub mod exports {
         goal: MVarId,
         hypotheses: LArray<Hyp>,
         ctx: TacticContext,
+        epr: EprBvProblem,
     ) -> TacticResult<()> {
-        super::bv_check(g, goal, hypotheses, ctx)
+        super::bv_check(g, goal, hypotheses, ctx, epr)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck", boxed)]
@@ -527,6 +522,7 @@ pub(crate) fn default_grind_config() -> lean_types::init::grind::config::Config 
         false,                      // lax
         false,                      // suggestions
         false,                      // locals
+        n(1024),                    // branches
         n(9),                       // splits
         n(5),                       // ematch
         n(8),                       // gen
@@ -543,19 +539,22 @@ pub(crate) fn default_grind_config() -> lean_types::init::grind::config::Config 
         true,                       // etaStruct
         true,                       // funext
         true,                       // lookahead
-        true,                       // verbose
+        false,                      // verbose
         true,                       // clean
         false,                      // qlia
         true,                       // mbtc
         true,                       // zetaDelta
         true,                       // zeta
         false,                      // distrib
+        n(0),                       // maxChar
         true,                       // ring
         n(100_000),                 // ringSteps
         n(1024),                    // ringMaxDegree
         true,                       // linarith
         true,                       // lia
         n(10_000),                  // liaSteps
+        n(8),                       // liaReorders
+        n(16),                      // liaReorderCases
         true,                       // hom
         true,                       // ac
         n(1000),                    // acSteps

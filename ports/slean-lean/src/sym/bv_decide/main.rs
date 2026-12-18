@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Main.lean` (Copyright (c) 2024 Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Main.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): the `bv_decide` frontend itself (preprocessing, then reflection and the
 //! bitblaster).
 
@@ -11,6 +11,7 @@ use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::bv_decide::counterexample::{
     CounterExample, CounterExampleApi,
 };
+use lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{PreProcessStateApi, Target};
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
@@ -45,15 +46,17 @@ lean_obj::import! {
     pap fn cegar_blaster_pap(ctx: TacticContext) -> Closure = "l_Lean_Meta_Tactic_BVDecide_cegarBlaster___boxed" / 16;
 }
 
-/// `bvUnsat g hypotheses ctx`: the reflected goal handed to the CEGAR bitblaster.
+/// `bvUnsat g hypotheses ctx epr`: the reflected goal handed to the CEGAR bitblaster, the EPR
+/// theory's problem `epr`.
 fn bv_unsat(
     gm: &mut GrindM<'_>,
     goal: &MVarId,
     hypotheses: &LArray<Hyp>,
     ctx: &TacticContext,
+    epr: EprBvProblem,
 ) -> Res<Except<CounterExample, CegarCert>> {
     let prover = cegar_blaster_pap(ctx.clone()).into_obj();
-    reify_m_run(gm, hypotheses, ctx.config().clone(), |r| {
+    reify_m_run(gm, hypotheses, ctx.config().clone(), epr, |r| {
         crate::sym::bv_decide::prover::basic::close_with_bv_reflection(
             r,
             goal,
@@ -82,9 +85,11 @@ pub fn bv_decide_prime(
                         .clone(),
                 ));
         }
+        crate::sym::bv_decide::normalize::normalize_epr_quantifiers(p)?;
+        let epr = p.with_state(|s| s.epr_bv_problem().clone());
         let goal = p.with_state(|s| target_mvar_id(s.target()));
         let hyps = p.with_state(|s| s.hypotheses().clone());
-        let r = bv_unsat(p.inner_mut(), &goal, &hyps, ctx)?;
+        let r = bv_unsat(p.inner_mut(), &goal, &hyps, ctx, epr)?;
         Ok(match r.view() {
             ExceptView::Ok { a0 } => Except::ok(a0.clone()),
             ExceptView::Error { a0 } => Except::error(a0.clone()),
@@ -114,7 +119,7 @@ pub fn bv_decide(gm: &mut GrindM<'_>, target: Target, ctx: &TacticContext) -> Re
     }
 }
 
-/// `bvUnsat g hypotheses ctx`.
+/// `bvUnsat g hypotheses ctx epr`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat",
     boxed
@@ -124,8 +129,9 @@ pub fn entry_bv_unsat(
     g: MVarId,
     hypotheses: LArray<Hyp>,
     ctx: TacticContext,
+    epr: EprBvProblem,
 ) -> Res<Except<CounterExample, CegarCert>> {
-    bv_unsat(gm, &g, &hypotheses, &ctx)
+    bv_unsat(gm, &g, &hypotheses, &ctx, epr)
 }
 
 /// `bvDecide' target ctx`.

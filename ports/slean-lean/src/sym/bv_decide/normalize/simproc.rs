@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean` (Copyright (c)
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean` (Copyright (c)
 //! 2025 Lean FRO, LLC, Apache 2.0): bv_decide's rewriting simprocs on `Sym.Simp` (the
 //! bitvector and Boolean rules, their proofs, the shared-operator cache and the rule counts).
 //!
@@ -10,7 +10,7 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::expr_match::safe::{app_of, spine};
-use crate::sym::lit_values::{get_bitvec_value, get_nat_value};
+use crate::sym::lit_values::{get_bitvec_value, get_nat_value, is_nat_value};
 use lean_obj::{HashEq, LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
@@ -210,6 +210,8 @@ crate::name! {
     P_BITVEC_CAST = "BitVec.cast",
     P_BITVEC_ULT = "BitVec.ult",
     P_BITVEC_SIGN_EXTEND = "BitVec.signExtend",
+    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp",
+    BOOL_EQ_OF_PROP_EQ_TRUE = "Std.Tactic.BVDecide.Bool.eq_ofProp_eq_true",
 }
 
 // ----- Monad plumbing
@@ -294,6 +296,13 @@ fn bv_val(w: &Nat, n: &Nat) -> Nat {
 /// `-1#w`'s value: `2^w - 1`.
 fn bv_ones(w: &Nat) -> Nat {
     pow2(w).sub(&Nat::small(1))
+}
+
+/// `getWidth? wExpr`: the width `w` when `wExpr` is a literal and bit-vectors of width `w` are
+/// safe to evaluate (`isSafeBitVecWidth`).
+fn get_width_q(w_expr: &Expr) -> Option<Nat> {
+    let w = get_nat_value(w_expr)?;
+    crate::env::safe_exponentiation::is_safe_bit_vec_width(&w).then_some(w)
 }
 
 /// The bitvector literal of a `getBitVecValue?` result.
@@ -879,6 +888,15 @@ pub fn bv_mk_msb(d: &mut SM<'_>, e: &Expr, w: &Expr) -> Res<Expr> {
     })
 }
 
+/// `BitVec.mkCast wExpr target`: `BitVec.cast (Eq.refl wExpr) target`, shared.
+pub fn bv_mk_cast(s: &mut SymM<'_>, w_expr: &Expr, target: &Expr) -> Res<Expr> {
+    let h = app(cl(EQ_REFL.get(), &[l1()]), &[&c(NAT.get()), w_expr]);
+    crate::sym::sym_m::share(
+        s,
+        app(c(P_BITVEC_CAST.get()), &[w_expr, w_expr, &h, target]),
+    )
+}
+
 /// `Bool.mkNot e`.
 pub fn bool_mk_not(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
     crate::sym::sym_m::share(s, Expr::app(c(BOOL_NOT.get()), e.clone()))
@@ -961,7 +979,7 @@ pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
             app(c(BITVEC_AND_SELF.get()), &[&w_expr, lhs]),
         ));
     }
-    let Some(w) = get_nat_value(&w_expr) else {
+    let Some(w) = get_width_q(&w_expr) else {
         return Ok(rfl());
     };
     // notAnd
@@ -1031,7 +1049,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(rfl());
     };
     let w_expr = a[0].clone();
-    let Some(w) = get_nat_value(&w_expr) else {
+    let Some(w) = get_width_q(&w_expr) else {
         return Ok(rfl());
     };
     if eqv(lhs, rhs) {
@@ -1298,7 +1316,7 @@ pub fn bv_shift_right(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> R
         return Ok(rfl());
     };
     let w_expr = a[0].clone();
-    let Some(w) = get_nat_value(&w_expr) else {
+    let Some(w) = get_width_q(&w_expr) else {
         return Ok(rfl());
     };
     if eqv(lhs, rhs) {
@@ -1319,6 +1337,9 @@ pub fn bv_shift_right(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> R
     let Some(k) = get_nat_value(k_expr) else {
         return Ok(rfl());
     };
+    if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&n) {
+        return Ok(rfl());
+    }
     let amount = lit_nat(d, &k.modulo(&pow2(&n)))?;
     let expr = bv_mk_nat_shift_right(d, lhs, &amount, &w_expr)?;
     let proof = app(
@@ -1361,7 +1382,7 @@ pub fn extract_lsb_q(
 ) -> Res<R> {
     // tryExtractFull
     let full = (|| {
-        let w = get_nat_value(w_expr)?;
+        let w = get_width_q(w_expr)?;
         let start = get_nat_value(start_expr)?;
         let len = get_nat_value(len_expr)?;
         (start.is_zero() && len == w).then_some(())
@@ -1371,8 +1392,8 @@ pub fn extract_lsb_q(
         count_rule(d, "bvExtract.full");
         return Ok(step(target.clone(), proof));
     }
-    if get_nat_value(start_expr).is_none() {
-        if !(get_nat_value(w_expr).is_some() && get_nat_value(len_expr).is_some()) {
+    if !is_nat_value(start_expr) {
+        if !(is_nat_value(w_expr) && is_nat_value(len_expr)) {
             return Ok(rfl());
         }
         let shifted = bv_mk_nat_shift_right(d, target, start_expr, w_expr)?;
@@ -1431,7 +1452,7 @@ pub fn extract_lsb_q(
         let Some(len) = get_nat_value(len_expr) else {
             return Ok(rfl());
         };
-        let Some(width) = get_nat_value(w_expr) else {
+        let Some(width) = get_width_q(w_expr) else {
             return Ok(rfl());
         };
         if !(start.is_zero() && len <= width) {
@@ -1530,7 +1551,7 @@ pub fn extract_lsb_q(
         if !is_var_value_extract(inner) {
             return Ok(rfl());
         }
-        let Some(initial_width) = get_nat_value(w_expr) else {
+        let Some(initial_width) = get_width_q(w_expr) else {
             return Ok(rfl());
         };
         let Some(start) = get_nat_value(start_expr) else {
@@ -1588,6 +1609,9 @@ pub fn bv_shift_left(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Re
     let Some(k) = get_nat_value(k_expr) else {
         return Ok(rfl());
     };
+    if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&n) {
+        return Ok(rfl());
+    }
     let amount = lit_nat(d, &k.modulo(&pow2(&n)))?;
     let expr = bv_mk_nat_shift_left(d, lhs, &amount, &w_expr)?;
     let proof = app(
@@ -1744,7 +1768,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         count_rule(d, "bvBeq.beqSelf");
         return Ok(step(lit_bool(d, true)?, proof));
     }
-    let Some(w) = get_nat_value(w_expr) else {
+    let Some(w) = get_width_q(w_expr) else {
         return Ok(rfl());
     };
     let zero = Nat::small(0);
@@ -2431,13 +2455,32 @@ pub fn bool_eq_to_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     Ok(step(share(d, expr)?, proof))
 }
 
+/// `propAtom e`: a propositional atom `p` (a free variable of type `Prop`) as the `Bool` atom
+/// `Bool.ofProp p = true`.
+pub fn prop_atom(d: &mut SM<'_>, e: &Expr) -> Res<R> {
+    use crate::core::rt::trace::MetaStack;
+    let ExprView::Fvar { fvar_id } = e.view() else {
+        unreachable!("propAtom: a free variable")
+    };
+    let ty = crate::meta::meta_basic::exports::fvar_id_get_type(d.meta_m_mut(), fvar_id.clone())?;
+    if !crate::data::vocab::expr::is_prop(&ty) {
+        return Ok(rfl());
+    }
+    let of_prop = Expr::app(c(BOOL_OF_PROP.get()), e.clone());
+    let tt = lit_bool(d, true)?;
+    let expr = app(cl(EQ.get(), &[l1()]), &[&c(BOOL.get()), &of_prop, &tt]);
+    let proof = Expr::app(c(BOOL_EQ_OF_PROP_EQ_TRUE.get()), e.clone());
+    count_rule(d, "propAtom");
+    Ok(step(share(d, expr)?, proof))
+}
+
 /// `bvNeg α val`: `-val = ~~~val + 1` for a non-literal `val`.
 pub fn bv_neg(d: &mut SM<'_>, alpha: &Expr, val: &Expr) -> Res<R> {
     let Some(a) = le(alpha, BITVEC.get(), 1) else {
         return Ok(rfl());
     };
     let w_expr = &a[0];
-    let Some(w) = get_nat_value(w_expr) else {
+    let Some(w) = get_width_q(w_expr) else {
         return Ok(rfl());
     };
     if get_bitvec_value(val).is_some() {
@@ -2614,7 +2657,7 @@ pub fn bv_shift_right_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) 
         return Ok(rfl());
     };
     let w_expr = &a[0];
-    let Some(w) = get_nat_value(w_expr) else {
+    let Some(w) = get_width_q(w_expr) else {
         return Ok(rfl());
     };
     match get_nat_value(rhs) {
@@ -2627,13 +2670,14 @@ pub fn bv_shift_right_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) 
                 let re = lit_nat(d, &r)?;
                 let total = lit_nat(d, &new_len.add(&r))?;
                 let expr = bv_mk_append(d, &zero, &extract, &re, &new_len_expr, &total)?;
+                let expr = bv_mk_cast(sym(d), w_expr, &expr)?;
                 let h = nat_mk_decide_proof_lt(rhs, w_expr);
                 let proof = app(
                     c(BITVEC_USHIFTRIGHT_EQ_EXTRACTLSB_Q_OF_LT.get()),
                     &[w_expr, lhs, rhs, &h],
                 );
                 count_rule(d, "bvShiftRightNat.extract");
-                Ok(step(share(d, expr)?, proof))
+                Ok(step(expr, proof))
             } else {
                 let expr = lit_bv(d, &w, &Nat::small(0))?;
                 let h = nat_mk_decide_proof_le(w_expr, rhs);
@@ -2664,7 +2708,7 @@ pub fn bv_shift_left_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -
         return Ok(rfl());
     };
     let w_expr = &a[0];
-    let Some(w) = get_nat_value(w_expr) else {
+    let Some(w) = get_width_q(w_expr) else {
         return Ok(rfl());
     };
     match get_nat_value(rhs) {
@@ -2678,13 +2722,14 @@ pub fn bv_shift_left_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -
                 let re = lit_nat(d, &r)?;
                 let total = lit_nat(d, &new_len.add(&r))?;
                 let expr = bv_mk_append(d, &extract, &zero, &new_len_expr, &re, &total)?;
+                let expr = bv_mk_cast(sym(d), w_expr, &expr)?;
                 let h = nat_mk_decide_proof_lt(rhs, w_expr);
                 let proof = app(
                     c(BITVEC_SHIFTLEFT_EQ_CONCAT_OF_LT.get()),
                     &[w_expr, lhs, rhs, &h],
                 );
                 count_rule(d, "bvShiftLeftNat.concat");
-                Ok(step(share(d, expr)?, proof))
+                Ok(step(expr, proof))
             } else {
                 let expr = lit_bv(d, &w, &Nat::small(0))?;
                 let h = nat_mk_decide_proof_le(w_expr, rhs);
@@ -2711,10 +2756,10 @@ pub fn bv_shift_left_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -
 
 /// `bvSshiftRightNat wExpr lhsExpr rhsExpr`.
 pub fn bv_sshift_right_nat(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if get_nat_value(rhs).is_some() || is_bit_vec_to_nat(rhs) {
+    if is_nat_value(rhs) || is_bit_vec_to_nat(rhs) {
         return Ok(rfl());
     }
-    let Some(w) = get_nat_value(w_expr) else {
+    let Some(w) = get_width_q(w_expr) else {
         return Ok(rfl());
     };
     let (v_expr, clamped, h) = clamp_shift_amount(d, w_expr, rhs, &w)?;
@@ -2787,8 +2832,10 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
             }
             let new_len_expr = lit_nat(d, &llen.add(&rlen))?;
             let extract = bv_mk_extract_lsb_q(d, w_expr, rstart_expr, &new_len_expr, lhs_val)?;
+            // v4.37: the negated extract is cast back to its width (`BitVec.mkCast`, shared).
             let expr = if negated {
-                bv_mk_complement(d, &extract, &new_len_expr)?
+                let not = bv_mk_complement(d, &extract, &new_len_expr)?;
+                bv_mk_cast(sym(d), &new_len_expr, &not)?
             } else {
                 extract
             };
@@ -2810,7 +2857,8 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
                     &refl,
                 ],
             );
-            Ok(Some(step(share(d, expr)?, proof)))
+            let expr = if negated { expr } else { share(d, expr)? };
+            Ok(Some(step(expr, proof)))
         })? {
             return Ok(s);
         }
@@ -2848,11 +2896,12 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
         let inner1 = bv_mk_append(d, lhs, rlhs, wlhs, w2_expr, &w1w2)?;
         let res_width = lit_nat(d, &w1.add(&w2).add(&w3))?;
         let expr = bv_mk_append(d, &inner1, rrhs, &w1w2, w3_expr, &res_width)?;
+        let expr = bv_mk_cast(sym(d), &res_width, &expr)?;
         let proof = app(
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_LEFT.get()),
             &[w3_expr, wlhs, a_lit, w2_expr, b_lit, rrhs],
         );
-        Ok(Some(step(share(d, expr)?, proof)))
+        Ok(Some(step(expr, proof)))
     })? {
         return Ok(s);
     }
@@ -2889,11 +2938,12 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
         let inner1 = bv_mk_append(d, lrhs, rhs, w2_expr, wrhs, &w2w3)?;
         let res_width = lit_nat(d, &w1.add(&w2).add(&w3))?;
         let expr = bv_mk_append(d, llhs, &inner1, w1_expr, &w2w3, &res_width)?;
+        let expr = bv_mk_cast(sym(d), &res_width, &expr)?;
         let proof = app(
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_RIGHT.get()),
             &[w1_expr, w2_expr, b_lit, wrhs, c_lit, llhs],
         );
-        Ok(Some(step(share(d, expr)?, proof)))
+        Ok(Some(step(expr, proof)))
     })? {
         return Ok(s);
     }
@@ -2908,15 +2958,16 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvAppend.zeroWidthAppend", |_| {
+    if let Some(s) = try_rule(d, "bvAppend.zeroWidthAppend", |d| {
         if get_nat_value(wlhs).is_none_or(|v| !v.is_zero()) {
             return Ok(None);
         }
         if get_nat_value(wrhs).is_none() {
             return Ok(None);
         }
+        let expr = bv_mk_cast(sym(d), wrhs, rhs)?;
         Ok(Some(step(
-            rhs.clone(),
+            expr,
             app(c(BITVEC_ZERO_WIDTH_APPEND.get()), &[wrhs, lhs, rhs]),
         )))
     })? {
@@ -2953,6 +3004,7 @@ pub fn set_width(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Expr
         let fw = lit_nat(d, &final_width)?;
         let total = lit_nat(d, &final_width.add(&old))?;
         let expr = bv_mk_append(d, &lhs, target, &fw, old_expr, &total)?;
+        let expr = bv_mk_cast(sym(d), new_expr, &expr)?;
         let proof = app(
             c(BITVEC_SETWIDTH_EQ_APPEND.get()),
             &[
@@ -3001,6 +3053,7 @@ pub fn sign_extend(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Ex
         );
         let total = lit_nat(d, &final_width.add(&old))?;
         let expr = bv_mk_append(d, &lhs, target, &fw, old_expr, &total)?;
+        let expr = bv_mk_cast(sym(d), new_expr, &expr)?;
         let proof = app(
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM.get()),
             &[
@@ -3110,6 +3163,9 @@ pub fn rewrite_simproc_go(d: &mut SM<'_>, e: &Expr) -> Res<R> {
         }
         return Ok(rfl());
     }
+    if matches!(e.view(), ExprView::Fvar { .. }) {
+        return prop_atom(d, e);
+    }
     Ok(rfl())
 }
 
@@ -3215,6 +3271,16 @@ sym_entries! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkAnd", boxed)] entry_bool_mk_and => bool_mk_and(lhs, rhs);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkPow", boxed)] entry_nat_mk_pow => nat_mk_pow(lhs, rhs);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd", boxed)] entry_nat_mk_add => nat_mk_add(lhs, rhs);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkCast", boxed)] entry_bv_mk_cast => bv_mk_cast(w, target);
+}
+
+/// `getWidth? wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.getWidth?",
+    boxed
+)]
+pub fn entry_get_width_q(w_expr: &Expr) -> lean_types::Option<Nat> {
+    lean_types::Option::from_option(get_width_q(w_expr))
 }
 
 /// `Nat.mkDecideProofEq lhs rhs`.
@@ -3269,6 +3335,7 @@ rule_entries! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult", monad = SimprocM, boxed)] entry_ult => ult(w, lhs, rhs);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolEqToBeq", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bool_eq_to_beq => bool_eq_to_beq(lhs, rhs);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNeg", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_neg => bv_neg(alpha, val);
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.propAtom", monad = SimprocM, boxed)] entry_prop_atom => prop_atom(e);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvUdiv", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_udiv => bv_udiv(alpha, lhs, rhs);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvMul", monad = SimprocM, boxed)] entry_bv_mul => bv_mul(alpha, lhs, rhs);
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRightNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_right_nat => bv_shift_right_nat(alpha, lhs, rhs);

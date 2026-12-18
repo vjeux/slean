@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/Function.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/Function.lean` (Copyright
 //! (c) 2026 Lean FRO, LLC, Apache 2.0): the UF theory solver of the CEGAR loop. It detects model
 //! conflicts with function congruence and adds congruence lemmas as needed (dynamic
 //! Ackermannization).
@@ -21,8 +21,8 @@ use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
     Hyp, HypApi, HypSource, HypSourceApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
-    CegarHyp, CegarHypApi, CounterExample, CounterExampleApi, FunState as CegarFunState,
-    FunStateApi as CegarFunStateApi, StateApi as CegarStateApi, TheoryStateApi,
+    CegarHyp, CegarHypApi, CounterExample, CounterExampleApi, FunStateApi as CegarFunStateApi,
+    StateApi as CegarStateApi, TheoryStateApi,
 };
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     PackedBitVec, PackedBitVecApi,
@@ -297,7 +297,8 @@ fn get_congr_lemma_for_pattern(d: &mut CegarM<'_>, pattern: &Expr) -> Res<Expr> 
             .congr_cache()
             .clone()
             .insert(key, lem.clone());
-        s.with_theory_state(ts.with_fun_state(CegarFunState::mk(cache)))
+        let fun_state = ts.fun_state().clone().with_congr_cache(cache);
+        s.with_theory_state(ts.with_fun_state(fun_state))
     });
     Ok(lem)
 }
@@ -342,6 +343,7 @@ pub fn add_function_congruence_lemma(
         ),
         congr_tactic_proof(LString::new("Tactic")).into_obj(),
         congr_grind_proof(lean_types::Option::<Obj>::none().into_obj()).into_obj(),
+        false,
     );
     super::basic::push_new_hyp(d, hyp);
     Ok(())
@@ -558,6 +560,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
                     // `.done` with the default accumulator, ends the loop with `addedLemma` false.
                     let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
                     let _ = lean_types::externs::init::prelude::panic_core(&unit, msg);
+                    set_current_model(d, raw::empty(8));
                     return Ok(false);
                 }
                 {
@@ -587,15 +590,23 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
             }
         }
     }
+    set_current_model(d, fun_model);
     Ok(added_lemma)
+}
+
+/// `CegarM.modifyTheoryState fun s => { s with funState.currentModel := funModel }` (v4.37).
+fn set_current_model(d: &mut CegarM<'_>, fun_model: Obj) {
+    let model = FunModel::from_obj(fun_model);
+    super::basic::modify_theory_state(d, |ts| {
+        let fun_state = ts.fun_state().clone().with_current_model(model);
+        ts.with_fun_state(fun_state)
+    });
 }
 
 // ---------------------------------------------------------------------------------------------
 // Entries
 
-use lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::{
-    Entry as FnEntry, FunModel,
-};
+use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{Entry as FnEntry, FunModel};
 
 /// `FunModel.Entry.new`.
 #[lean_obj::lean_export(

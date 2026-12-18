@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Cadical/Basic.lean` (Copyright (c) 2025 Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Cadical/Basic.lean` (Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0): the safe interface to the bundled CaDiCaL SAT solver, its states and statuses,
 //! over `Lean.Cadical.Internal`'s `@[extern]` bindings.
 //!
@@ -203,6 +203,25 @@ pub fn solver_solve(s: &Solver) -> Status {
     ))
 }
 
+/// `Solver.solveWithTerminator s shouldTerminate` (v4.37): `solve`, with `shouldTerminate` (a
+/// `BaseIO Bool` closure) polled from within the search; `.unknown` once it returns `true`.
+pub fn solver_solve_with_terminator(s: &Solver, should_terminate: &lean_obj::Obj) -> Status {
+    if !state_is_ready(solver_state(s)) {
+        assert_failed(
+            "Lean.Cadical.Solver.solveWithTerminator",
+            208,
+            "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.3801630527._hygCtx._hyg.11.0 ).isReady\n  ",
+        );
+        return Status::Satisfiable;
+    }
+    status_of_internal(IStatus::from_repr(
+        lean_types::externs::lean::cadical::internal::solve_with_terminator(
+            inner(s),
+            should_terminate,
+        ),
+    ))
+}
+
 /// `Solver.val s lit`: whether the satisfying assignment makes the variable true.
 pub fn solver_val(s: &Solver, lit: &Nat) -> IoRes<bool> {
     let st = solver_state(s);
@@ -256,7 +275,7 @@ pub fn solver_set_option(s: &Solver, opt: &LString, val: u32) -> bool {
     if solver_state(s) != state::CONFIGURING {
         assert_failed(
             "Lean.Cadical.Solver.setOption",
-            235,
+            245,
             "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.2432095391._hygCtx._hyg.11.0 ) == .configuring\n  ",
         );
         return false;
@@ -269,7 +288,7 @@ pub fn solver_set_long_option(s: &Solver, opt: &LString) -> bool {
     if solver_state(s) != state::CONFIGURING {
         assert_failed(
             "Lean.Cadical.Solver.setLongOption",
-            239,
+            249,
             "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.2675852425._hygCtx._hyg.10.0 ) == .configuring\n  ",
         );
         return false;
@@ -287,7 +306,7 @@ pub fn solver_configure(s: &Solver, opt: &LString) -> bool {
     if solver_state(s) != state::CONFIGURING {
         assert_failed(
             "Lean.Cadical.Solver.configure",
-            245,
+            255,
             "assertion violation: ( __do_lift._@.Lean.Cadical.Basic.3118119930._hygCtx._hyg.10.0 ) == .configuring\n  ",
         );
         return false;
@@ -301,7 +320,7 @@ pub fn solver_terminate(s: &Solver) {
     if !(st == state::SOLVING || state_is_ready(st)) {
         assert_failed(
             "Lean.Cadical.Solver.terminate",
-            250,
+            260,
             "assertion violation: state == .solving || state.isReady\n  ",
         );
         return;
@@ -415,6 +434,12 @@ pub fn entry_solver_assume(s: Solver, lit: &Nat, pol: bool) -> IoRes<()> {
 #[lean_obj::lean_export("Lean.Cadical.Solver.solve", world, boxed, ret_repr = u8)]
 pub fn entry_solver_solve(s: &Solver) -> Status {
     solver_solve(s)
+}
+
+/// `Solver.solveWithTerminator s shouldTerminate`.
+#[lean_obj::lean_export("Lean.Cadical.Solver.solveWithTerminator", world, boxed, ret_repr = u8)]
+pub fn entry_solver_solve_with_terminator(s: &Solver, should_terminate: &lean_obj::Obj) -> Status {
+    solver_solve_with_terminator(s, should_terminate)
 }
 
 /// `Solver.val s lit`.

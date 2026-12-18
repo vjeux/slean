@@ -1,18 +1,17 @@
-//! Port of the first-order parts of Lean v4.36.0's
+//! Port of the first-order parts of Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean` (Copyright (c) 2024 Lean FRO, LLC,
-//! Apache 2.0): the `ToExpr` translations of bv_decide's reflected syntax (`BVExpr`, `BVPred`
-//! and their operators; the generic `BoolExpr` instance stays Lean's), the atom wrappers, and
-//! `ReifyM`'s atom table (`isAtom`, `getAtomNumber`, `lookup`, `atoms`, `atomsAssignmentMap`).
-//! `ReifyM.run`, `atomsAssignmentExpr` (an `RArray.toExpr` closure), the `evalsAtAtoms` caches
-//! (they run stored `ReifyM` closures) and the proof combinators stay Lean's.
+//! Apache 2.0): the `ToExpr` translations of bv_decide's reflected syntax (`BVExpr`, `BVPred`,
+//! `BVLogicalExpr` and their operators), the atom wrappers, and
+//! `ReifyM`'s atom table (`isAtom`, `getAtomNumber`, `lookup`, `atoms`, `atomsAssignmentMap`),
+//! `ReifyM.run`, `LemmaM.run` and `atomsAssignmentExpr`.
 
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::Gate;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOp, BVUnOpView,
+    BVBinOp, BVBinPred, BVExpr, BVExprView, BVLogicalExpr, BVLogicalExprView, BVPred, BVPredView,
+    BVUnOp, BVUnOpView, Gate,
 };
 use lean_types::monad::{ReifyM, SymM};
 use lean_types::prelude::*;
@@ -487,31 +486,38 @@ crate::name! {
     PACKED_BIT_VEC_MK = "Std.Tactic.BVDecide.BVExpr.PackedBitVec.mk",
 }
 
-/// `({} : State)`: no atoms, no caches and an empty theory state.
-fn empty_state() -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::State {
+/// `{ theoryState := { eprState := { problem := epr } } }`: no atoms, no caches, and a theory
+/// state empty but for the EPR problem.
+fn empty_state(
+    epr: lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
+) -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::State {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{State, StateApi};
     use slean_rt::containers::HashMapExt;
 
     {
         use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
-            FunState, FunStateApi, TheoryState, TheoryStateApi,
+            EprState, EprStateApi, FunState, FunStateApi, TheoryState, TheoryStateApi,
         };
         State::mk(
             HashMapExt::empty(),
             lean_types::Option::none(),
             lean_types::Option::none(),
             HashMapExt::empty(),
-            TheoryState::mk(FunState::mk(LArray::new(), LArray::new(), LArray::new())),
+            TheoryState::mk(
+                FunState::mk(LArray::new(), LArray::new(), LArray::new()),
+                EprState::mk(epr),
+            ),
         )
     }
 }
 
-/// `ReifyM.run x hypotheses cfg`: `x` over the hypotheses (their types shared) and the
-/// configuration, from the empty state.
+/// `ReifyM.run x hypotheses cfg epr`: `x` over the hypotheses (their types shared) and the
+/// configuration, from the empty state with the EPR theory's problem `epr`.
 pub fn reify_m_run<R>(
     g: &mut lean_types::monad::GrindM<'_>,
     hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp>,
     cfg: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
+    epr: lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
     x: impl FnOnce(&mut ReifyM<'_>) -> Res<R>,
 ) -> Res<R> {
     use lean_obj::monad::{Layer, MonadHandle};
@@ -523,7 +529,9 @@ pub fn reify_m_run<R>(
         hyps.push(hyp.clone().with_type(ty));
     }
     let ctx = Context::mk(LArray::from_vec(hyps), cfg);
-    let (r, _) = Layer::run(&ctx, empty_state(), g.reborrow(), |l| x(&mut l.reborrow()));
+    let (r, _) = Layer::run(&ctx, empty_state(epr), g.reborrow(), |l| {
+        x(&mut l.reborrow())
+    });
     r
 }
 
@@ -598,15 +606,16 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
     Ok(e)
 }
 
-/// `ReifyM.run x hypotheses cfg`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+/// `ReifyM.run x hypotheses cfg epr`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.run", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_reify_m_run(
     g: &mut lean_types::monad::GrindM<'_>,
     x: lean_obj::Obj,
     hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp>,
     cfg: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
+    epr: lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
 ) -> Res<lean_obj::Obj> {
-    reify_m_run(g, &hypotheses, cfg, |m| {
+    reify_m_run(g, &hypotheses, cfg, epr, |m| {
         lean_obj::closure::Closure::from_obj(x)
             .call(m, Vec::new())
             .map_err(Exception::from_obj)
@@ -649,12 +658,12 @@ crate::name! {
     T_BIN_PRED = "Std.Tactic.BVDecide.BVBinPred",
     T_GATE = "Std.Tactic.BVDecide.Gate",
     T_BV_PRED = "Std.Tactic.BVDecide.BVPred",
-    T_BOOL_EXPR = "Std.Tactic.BVDecide.BoolExpr",
-    B_LITERAL = "Std.Tactic.BVDecide.BoolExpr.literal",
-    B_CONST = "Std.Tactic.BVDecide.BoolExpr.const",
-    B_NOT = "Std.Tactic.BVDecide.BoolExpr.not",
-    B_GATE = "Std.Tactic.BVDecide.BoolExpr.gate",
-    B_ITE = "Std.Tactic.BVDecide.BoolExpr.ite",
+    T_BV_LOGICAL_EXPR = "Std.Tactic.BVDecide.BVLogicalExpr",
+    B_LITERAL = "Std.Tactic.BVDecide.BVLogicalExpr.literal",
+    B_CONST = "Std.Tactic.BVDecide.BVLogicalExpr.const",
+    B_NOT = "Std.Tactic.BVDecide.BVLogicalExpr.not",
+    B_GATE = "Std.Tactic.BVDecide.BVLogicalExpr.gate",
+    B_ITE = "Std.Tactic.BVDecide.BVLogicalExpr.ite",
     BOOL_TRUE = "Bool.true",
     BOOL_FALSE = "Bool.false",
 }
@@ -678,9 +687,9 @@ lean_obj::import! {
     /// `instToExprBVPred.go`.
     pap fn bv_pred_go_pap() -> lean_obj::closure::Closure =
         "l_Lean_Meta_Tactic_BVDecide_instToExprBVPred_go" / 1;
-    /// `instToExprBoolExpr._redArg._lam_0 inst`.
-    pap fn bool_expr_lam_pap(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr___redArg___lam__0" / 2;
+    /// `instToExprBVLogicalExpr.go`.
+    pap fn bv_logical_go_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_instToExprBVLogicalExpr_go" / 1;
 }
 
 type ToExprInst = lean_types::lean::to_expr::ToExpr<lean_obj::Obj>;
@@ -773,87 +782,52 @@ pub fn inst_to_expr_bv_pred() -> ToExprInst {
     to_expr_inst(bv_pred_go_pap(), c(T_BV_PRED.get()))
 }
 
-/// `instToExprBoolExpr.go x` at the `ToExpr α` instance `inst`.
-pub fn bool_expr_go(
-    inst: &ToExprInst,
-    x: &lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
-        lean_obj::Obj,
-    >,
-) -> Expr {
-    use lean_types::lean::to_expr::ToExprApi;
-    use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExprView;
-    let ty = inst.to_type_expr().clone();
+/// `instToExprBVLogicalExpr.go x`: `x` as the expression of its constructors (`toExpr` of its
+/// predicates, Booleans and gates).
+pub fn bv_logical_expr_go(x: &BVLogicalExpr) -> Expr {
     match x.view() {
-        BoolExprView::Literal { a0 } => {
-            let lit =
-                lean_obj::closure::Closure::from_obj(inst.to_expr().clone()).apply1(a0.clone());
-            app(c(B_LITERAL.get()), &[&ty, &Expr::from_obj(lit)])
-        }
-        BoolExprView::Const { a0 } => {
+        BVLogicalExprView::Literal { a0 } => Expr::app(c(B_LITERAL.get()), bv_pred_go(a0)),
+        BVLogicalExprView::Const { a0 } => {
             let b = c(if a0 {
                 BOOL_TRUE.get()
             } else {
                 BOOL_FALSE.get()
             });
-            app(c(B_CONST.get()), &[&ty, &b])
+            Expr::app(c(B_CONST.get()), b)
         }
-        BoolExprView::Not { a0 } => app(c(B_NOT.get()), &[&ty, &bool_expr_go(inst, a0)]),
-        BoolExprView::Gate { a0, a1, a2 } => app(
+        BVLogicalExprView::Not { a0 } => Expr::app(c(B_NOT.get()), bv_logical_expr_go(a0)),
+        BVLogicalExprView::Gate { a0, a1, a2 } => app(
             c(B_GATE.get()),
             &[
-                &ty,
                 &to_expr_gate(a0),
-                &bool_expr_go(inst, a1),
-                &bool_expr_go(inst, a2),
+                &bv_logical_expr_go(a1),
+                &bv_logical_expr_go(a2),
             ],
         ),
-        BoolExprView::Ite { a0, a1, a2 } => app(
+        BVLogicalExprView::Ite { a0, a1, a2 } => app(
             c(B_ITE.get()),
             &[
-                &ty,
-                &bool_expr_go(inst, a0),
-                &bool_expr_go(inst, a1),
-                &bool_expr_go(inst, a2),
+                &bv_logical_expr_go(a0),
+                &bv_logical_expr_go(a1),
+                &bv_logical_expr_go(a2),
             ],
         ),
-        BoolExprView::_Phantom(n, _) => match n {},
     }
 }
 
-/// `instToExprBoolExpr.go` (its type argument erased).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go._redArg")]
-pub fn inst_to_expr_bool_expr_go_red_arg(inst: lean_obj::Obj, x: lean_obj::Obj) -> Expr {
-    bool_expr_go(&ToExprInst::from_obj(inst), &Value::from_obj(x))
+/// `instToExprBVLogicalExpr.go x`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVLogicalExpr.go")]
+pub fn inst_to_expr_bv_logical_expr_go(x: BVLogicalExpr) -> Expr {
+    bv_logical_expr_go(&x)
 }
 
-/// `instToExprBoolExpr._redArg._lam_0 inst x`: `go x`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg._lam_0")]
-pub fn inst_to_expr_bool_expr_lam_0(inst: lean_obj::Obj, x: lean_obj::Obj) -> Expr {
-    bool_expr_go(&ToExprInst::from_obj(inst), &Value::from_obj(x))
-}
-
-/// `instance [ToExpr α] : ToExpr (BoolExpr α)`: its type `BoolExpr α`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr._redArg")]
-pub fn inst_to_expr_bool_expr_red_arg(inst: lean_obj::Obj) -> ToExprInst {
-    let inst = ToExprInst::from_obj(inst);
-    use lean_types::lean::to_expr::ToExprApi;
-    let ty = Expr::app(c(T_BOOL_EXPR.get()), inst.to_type_expr().clone());
-    to_expr_inst(bool_expr_lam_pap(inst.into_obj()), ty)
-}
-
-/// `instance [ToExpr α] : ToExpr (BoolExpr α)` (`α` erased).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr", erased = [0])]
-pub fn inst_to_expr_bool_expr(inst: ToExprInst) -> ToExprInst {
-    inst_to_expr_bool_expr_red_arg(inst.into_obj())
-}
-
-/// `instToExprBoolExpr.go` (`α` erased).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go", erased = [0])]
-pub fn inst_to_expr_bool_expr_go(
-    inst: ToExprInst,
-    x: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_obj::Obj>,
-) -> Expr {
-    bool_expr_go(&inst, &x)
+/// `instance : ToExpr BVLogicalExpr`: its type `BVLogicalExpr`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.instToExprBVLogicalExpr",
+    module = "Lean.Meta.Tactic.BVDecide.Reflect.Basic"
+)]
+pub fn inst_to_expr_bv_logical_expr() -> ToExprInst {
+    to_expr_inst(bv_logical_go_pap(), c(T_BV_LOGICAL_EXPR.get()))
 }
 
 // ---------------------------------------------------------------------------------------------

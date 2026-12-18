@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean` (Copyright (c) 2024
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Bitblast.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): the reflection proof from an LRAT certificate, the LRAT checker
 //! prover, and the bitblasting prover (Std's AIG bitblasting and CNF conversion called with the
 //! `BVBit` instances, then the external solver).
@@ -52,7 +52,6 @@ fn mk_aux_decl_core(
     ty: Expr,
 ) -> Res<()> {
     use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::declaration::{
         ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
         DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
@@ -274,16 +273,14 @@ lean_obj::import! {
 
 /// `AIG.toGraphviz entry` at `BVBit`, as `lratBitblaster` calls it.
 fn to_graphviz(entry: lean_obj::Obj) -> LString {
-    use lean_obj::Value;
     to_graphviz_generic(
         crate::sym::bv_decide::instances::to_string_bv_bit().into_obj(),
         entry,
     )
 }
 
-type BVLogicalExpr = lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
-    lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
->;
+type BVLogicalExpr =
+    lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
 type LeanEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<
     lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
 >;
@@ -304,8 +301,7 @@ enum Cnf {
     Dimacs(Vec<u8>),
 }
 
-/// `AIG.toCNF entry` by Std's code: slean-init's port on v4.36, the compiled original where
-/// slean-init's ports-compat holds it (spec 036 FR4).
+/// `AIG.toCNF entry` by Std's code: slean-init's port.
 fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat> {
     {
         use lean_obj::Value;
@@ -318,8 +314,7 @@ fn lean_to_cnf(entry: &LeanEntry) -> lean_types::lean_std::sat::cnf::basic::CNF<
     }
 }
 
-/// `BVLogicalExpr.bitblast bvExpr` by Std's code: slean-init's port on v4.36, the compiled original
-/// where slean-init's ports-compat holds it (spec 036 FR4).
+/// `BVLogicalExpr.bitblast bvExpr` by Std's code: slean-init's port.
 fn std_bitblast(bv_expr: &BVLogicalExpr) -> LeanEntry {
     slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
             bv_expr.clone(),
@@ -348,8 +343,6 @@ fn flat_dimacs(
 /// expression (a number beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
 /// slean-init's port of Std's bitblaster builds.
 fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
-    // spec 036 FR4: slean-sat-lean's flat bitblaster is built from v4.36 only (BVDecide and
-    // slean-sat-lean's ports are held on <= v4.35).
     let flat = if !graphviz {
         slean_sat_lean::bitblast::read(bv_expr)
     } else {

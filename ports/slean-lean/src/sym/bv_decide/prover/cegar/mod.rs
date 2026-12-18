@@ -1,8 +1,9 @@
-//! Ports of `Lean.Meta.Tactic.BVDecide.Prover.Cegar`, Lean v4.36.0's
-//! `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/`.
+//! Ports of `Lean.Meta.Tactic.BVDecide.Prover.Cegar`, Lean v4.37.0's
+//! `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/` and `Prover/Cegar.lean`.
 
 pub mod basic;
 pub mod bit_vec;
+pub mod epr;
 pub mod function;
 pub mod lemmas;
 pub mod red_args;
@@ -39,12 +40,10 @@ lean_obj::import! {
     /// `lratBitblaster ctx g reflectionResult` (Prover/Bitblast.lean).
     fn lrat_bitblaster(l: &mut LemmaM<'_>, ctx: TacticContext, g: MVarId, r: ReflectionResult) -> Result<Except<BvCounterExample, LString>, Exception> =
         "l_Lean_Meta_Tactic_BVDecide_lratBitblaster"(ctx, g, r, l..12);
-    /// `Cegar.checkBitVec` (Prover/Cegar/BitVec.lean).
-    fn check_bit_vec(d: &mut CegarM<'_>) -> Result<Except<CexArray, LString>, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec"(d..14);
-    /// `Cegar.checkUf cex` (Prover/Cegar/Function.lean).
-    fn check_uf(d: &mut CegarM<'_>, cex: CounterExample) -> Result<bool, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_Cegar_checkUf"(cex, d..14);
+}
+
+crate::name! {
+    META_TACTIC_BV = "Meta.Tactic.bv",
 }
 
 /// `CegarM.run ctx x goal reflectionResult`: `x` over a fresh CEGAR state (the reflected
@@ -99,7 +98,118 @@ fn configure_solver(d: &mut CegarM<'_>) {
     crate::sym::bv_decide::external::sat_options_configure_solver(&opts, &solver);
 }
 
-/// `cegarBlaster.cegarLoop`: bitvector solving and uninterpreted-function refinement until no
+/// `cegarBlaster.cegarStep lastCex`: one round: the bitvector abstraction solved, its
+/// certificate when unsatisfiable; else the model traced and checked against the theories (which
+/// queue their refinement lemmas), the model returned. The same model twice in a row is a bug.
+fn cegar_step(d: &mut CegarM<'_>, last_cex: &CexArray) -> Res<Except<CexArray, CegarCert>> {
+    crate::core::rt::trace::with_trace_node(
+        d,
+        META_TACTIC_BV.get(),
+        crate::core::rt::trace::default_trace_result,
+        |_, _| Ok(crate::core::rt::message::of_str("CEGAR step")),
+        |d| {
+            check_termination(d)?;
+            match bit_vec::check_bit_vec(d)?.view() {
+                ExceptView::Ok { a0: cert } => {
+                    let cert = basic::create_cert(d, lean_types::Option::some(cert.clone()));
+                    Ok(Except::ok(cert))
+                }
+                ExceptView::Error { a0: cex } => {
+                    if cex_beq(last_cex, cex) {
+                        use crate::core::rt::trace::MetaStack;
+                        return crate::meta::imports::throw_error_meta(
+                            d.meta_m_mut(),
+                            crate::core::rt::message::of_str(
+                                "The countermodel stayed the same for two iterations, this is a bug.",
+                            ),
+                        );
+                    }
+                    trace_model(d, cex)?;
+                    let processed =
+                        basic::counter_example_of_array(d.inner_mut().inner_mut(), cex)?;
+                    check_theories(d, &processed)?;
+                    Ok(Except::error(cex.clone()))
+                }
+                ExceptView::_Phantom(..) => unreachable!(),
+            }
+        },
+        true,
+        "",
+    )
+}
+
+/// `lastCex == cex` (`Array (Expr × Bool × PackedBitVec)`'s `BEq`: `Expr.eqv`, then the flag,
+/// then `PackedBitVec`'s derived `DecidableEq`, its width and value).
+fn cex_beq(a: &CexArray, b: &CexArray) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b.iter()).all(|(x, y)| {
+            let (xv, yv) = (x.snd().snd(), y.snd().snd());
+            slean_leanobj::expr_eq::expr_eqv(x.fst(), y.fst())
+                && x.snd().fst().view() == y.snd().fst().view()
+                && xv.w() == yv.w()
+                && xv.bv().to_fin().val() == yv.bv().to_fin().val()
+        })
+}
+
+/// `cegarBlaster.traceModel cex`: the model's equations, one trace line each.
+fn trace_model(d: &mut CegarM<'_>, cex: &CexArray) -> Res<()> {
+    crate::core::rt::trace::with_trace_node(
+        d,
+        META_TACTIC_BV.get(),
+        crate::core::rt::trace::default_trace_result,
+        |_, _| Ok(crate::core::rt::message::of_str("Model found")),
+        |d| {
+            for eq in mk_equations(cex) {
+                let (lhs, rhs) = (eq.fst().clone(), eq.snd().clone());
+                crate::core::rt::trace::trace(d, META_TACTIC_BV.get(), move || {
+                    // `m!"{lhs} = {rhs.bv}"`: the bit vector through its `ToString` (`repr`).
+                    let bv = slean_init::arith::init::data::bit_vec::basic::repr(
+                        rhs.w().clone(),
+                        rhs.bv().clone(),
+                    );
+                    let bv = slean_init::core_data::init::data::format::basic::pretty(
+                        bv,
+                        slean_init::lean_globals::init::data::format::basic::DEF_WIDTH.get(),
+                        lean_obj::Nat::small(0),
+                        lean_obj::Nat::small(0),
+                    );
+                    crate::core::rt::message::MessageData::compose(
+                        crate::core::rt::message::MessageData::compose(
+                            crate::data::vocab::message_format::of_expr_port(lhs),
+                            crate::data::vocab::message_format::string_to_message_data_port(
+                                LString::new(" = "),
+                            ),
+                        ),
+                        crate::core::rt::message::of_text_string(bv),
+                    )
+                })?;
+            }
+            Ok(())
+        },
+        true,
+        "",
+    )
+}
+
+/// `cegarBlaster.mkEquations cex`: the equations of the atoms the solver chose (`synth` ones are
+/// left out).
+fn mk_equations(cex: &CexArray) -> Vec<Prod<Expr, PackedBitVec>> {
+    cex.iter()
+        .filter(|p| !p.snd().fst().view())
+        .map(|p| Prod::new(p.fst().clone(), p.snd().snd().clone()))
+        .collect()
+}
+
+/// `cegarBlaster.checkTheories cex`: the UF theory, then (when it added nothing) the EPR theory.
+fn check_theories(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<()> {
+    if function::check_uf(d, cex)? {
+        return Ok(());
+    }
+    epr::check_epr(d, cex)?;
+    Ok(())
+}
+
+/// `cegarBlaster.cegarLoop`: CEGAR steps (bitvector solving, then theory refinement) until no
 /// new hypothesis comes up; a counterexample from the last bitvector model otherwise.
 fn cegar_loop(
     l: &mut LemmaM<'_>,
@@ -112,17 +222,9 @@ fn cegar_loop(
         basic::set_did_change(d, true);
         configure_solver(d);
         while basic::get_did_change(d) {
-            check_termination(d)?;
-            match check_bit_vec(d)?.view() {
-                ExceptView::Ok { a0: cert } => {
-                    let cert = basic::create_cert(d, lean_types::Option::some(cert.clone()));
-                    return Ok(Except::ok(cert));
-                }
-                ExceptView::Error { a0: cex } => {
-                    last_cex = cex.clone();
-                    let cex = basic::counter_example_of_array(d.inner_mut().inner_mut(), cex)?;
-                    check_uf(d, cex)?;
-                }
+            match cegar_step(d, &last_cex)?.view() {
+                ExceptView::Ok { a0: cert } => return Ok(Except::ok(cert.clone())),
+                ExceptView::Error { a0: cex } => last_cex = cex.clone(),
                 ExceptView::_Phantom(..) => unreachable!(),
             }
             match lemmas::process_new_hyps(d)? {
@@ -134,12 +236,7 @@ fn cegar_loop(
                 ProcessHypResult::None => basic::set_did_change(d, false),
             }
         }
-        // The equations of the atoms the solver chose (`synth` ones are left out).
-        let equations: Vec<Prod<Expr, PackedBitVec>> = last_cex
-            .iter()
-            .filter(|p| !p.snd().fst().view())
-            .map(|p| Prod::new(p.fst().clone(), p.snd().snd().clone()))
-            .collect();
+        let equations = mk_equations(&last_cex);
         let fun_atoms: Vec<Expr> = {
             use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
                 FunAtomApi, FunStateApi, StateApi as ReifyStateApi, TheoryStateApi,
@@ -171,8 +268,8 @@ pub fn cegar_blaster(
     g: MVarId,
     reflection: ReflectionResult,
 ) -> Res<Except<BvCounterExample, CegarCert>> {
-    // `BVDecideConfig.needsIncremental` is `uf`.
-    if ctx.config().uf() {
+    // `BVDecideConfig.needsIncremental`: `uf || epr`.
+    if ctx.config().uf() || ctx.config().epr() {
         cegar_loop(l, ctx, g, &reflection)
     } else {
         // `(lratBitblaster ctx).map CegarCert.ofLratCert`

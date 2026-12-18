@@ -1,6 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/Basic.lean` (Copyright (c)
-//! 2025 Lean FRO, LLC, Apache 2.0): the CEGAR monad's context and state accessors, the
-//! counterexample maps, and certificates.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/Basic.lean` (Copyright (c)
+//! 2025 Lean FRO, LLC, Apache 2.0): the CEGAR monad's context and state accessors (the UF, BitVec
+//! and EPR theory states), the preprocessor lifted into it, the counterexample maps, and
+//! certificates.
 //!
 //! The theory state's `{}` defaults are built here too. Safe code over lean-types handles;
 //! its C entries are generated (by its `#[lean_export]` attributes).
@@ -78,9 +79,11 @@ pub fn get_tactic_context(
     d.ctx().tactic_context().clone()
 }
 
-/// `CegarM.hasRefinementProcedures`: the `uf` option.
+/// `CegarM.hasRefinementProcedures`: the `uf` or `epr` option.
 pub fn has_refinement_procedures(d: &mut CegarM<'_>) -> bool {
-    get_tactic_context(d).config().view().uf
+    let ctx = get_tactic_context(d);
+    let cfg = ctx.config().view();
+    cfg.uf || cfg.epr
 }
 
 /// `CegarM.consumeSolverTime ms`.
@@ -329,25 +332,32 @@ lean_obj::import! {
     > = "l_Std_Sat_AIG_toCNF_State_empty___redArg"(aig);
 }
 
-/// `FunState`'s `{}`: an empty congruence cache.
+/// `FunState`'s `{}`: an empty congruence cache and model.
 fn empty_fun_state() -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::FunState {
-    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{FunState, FunStateApi};
-    FunState::mk(HashMap::empty())
+    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
+        FunModel, FunModelApi, FunState, FunStateApi,
+    };
+    FunState::mk(HashMap::empty(), FunModel::mk(HashMap::empty()))
 }
 
-/// `BitVecState`'s `{}`: the empty AIG, its empty blast cache and CNF state.
-fn empty_bitvec_state()
+/// `BitVecState`'s `{}`: the empty AIG, its empty blast cache (`BVLogicalExpr.Cache.empty`) and
+/// CNF state.
+pub(crate) fn empty_bitvec_state()
 -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::BitVecState {
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
         BitVecState, BitVecStateApi,
     };
     let aig = aig_empty();
     let cnf = cnf_state_empty(&aig);
-    // `BVExpr.Cache.empty`: its map (the proof field is erased).
-    let blast = lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache::from_obj(
-        HashMap::<Nat, Nat>::empty().into_obj(),
-    );
+    let blast =
+        slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::cache_empty();
     BitVecState::mk(aig, blast, cnf)
+}
+
+/// `EprState`'s `{}`: no instantiation sets or template yet.
+fn empty_epr_state() -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::EprState {
+    use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{EprState, EprStateApi};
+    EprState::mk(lean_types::Option::none(), lean_types::Option::none())
 }
 
 /// `Grind.BVDecide.Caches`' `{}`: four empty caches.
@@ -371,6 +381,7 @@ pub fn theory_state_new_rs() -> TheoryState {
     TheoryState::mk(
         empty_fun_state(),
         empty_bitvec_state(),
+        empty_epr_state(),
         empty_caches(),
         solver,
     )
@@ -406,6 +417,43 @@ pub fn take_pre_process_caches(
         s.with_theory_state(ts.with_preprocess_caches(empty_caches()))
     });
     caches.expect("the state was read")
+}
+
+/// `CegarM.liftPreProcessM x`: `x` run by the preprocessor on the goal, with the tactic's
+/// preprocessing context minus the passes that only run once up front (enums, structures, fixed
+/// width integers, short circuiting, EPR detection) and with its caches handed over and back.
+pub fn lift_pre_process_m<R>(
+    d: &mut CegarM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::PreProcessM<'_>) -> Res<R>,
+) -> Res<R> {
+    use crate::sym::bv_decide::normalize::basic as nb;
+    use lean_obj::monad::{Layer, MonadHandle};
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+        PreProcessContextApi, PreProcessStateApi, Target, TargetApi,
+    };
+    use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
+    let target = Target::mvar_id_target(d.ctx().goal().clone());
+    let ctx = nb::tactic_context_pre_process_context(&get_tactic_context(d));
+    let cfg = ctx
+        .config()
+        .clone()
+        .with_enums(false)
+        .with_structures(false)
+        .with_fixed_int(false)
+        .with_short_circuit(false)
+        .with_epr(false);
+    let ctx = nb::pre_process_context_new(ctx.mode(), &cfg, Some(true));
+    let caches = take_pre_process_caches(d);
+    let gm = d.inner_mut().inner_mut().inner_mut();
+    let (val, state) = Layer::run(&ctx, nb::initial_state(target), gm.reborrow(), |p| {
+        let p = &mut p.reborrow();
+        // `PreProcessM.setCaches caches`
+        p.state().update(|s| s.with_caches(caches));
+        x(p)
+    });
+    let val = val?;
+    set_pre_process_caches(d, state.caches().clone());
+    Ok(val)
 }
 
 /// `CegarM.run ctx x goal reflectionResult`: `x` over the goal, its unused hypotheses and the
