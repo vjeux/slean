@@ -414,6 +414,7 @@ pub fn compile_lean_module(
         match art(1) {
             Some(o) if crate::build::native_slean::enabled() => {
                 for f in crate::build::native_slean::olean_files(&o) {
+                    crate::plan::obs::mutate("remove", std::path::Path::new(&f));
                     let _ = std::fs::remove_file(f);
                 }
                 let out = crate::build::native_slean::output_file(&o);
@@ -583,6 +584,7 @@ pub fn compile_lean_module(
             }
         });
         if let Some(f) = &natives_file {
+            crate::plan::obs::mutate("remove", f);
             let _ = std::fs::remove_file(f);
         }
         if let Some(dir) = &incr

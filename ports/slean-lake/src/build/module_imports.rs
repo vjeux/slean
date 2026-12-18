@@ -437,7 +437,7 @@ fn archived_lib_job(
     plugin: bool,
 ) -> Option<Obj> {
     let path = file.to_string().as_str().to_string();
-    let text = std::fs::read_to_string(format!("{path}.hash")).ok()?;
+    let text = crate::plan::obs::read_to_string(format!("{path}.hash")).ok()?;
     let hash = u64::from_str_radix(text.trim(), 16).ok()?;
     let trace_file =
         lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
@@ -3230,7 +3230,8 @@ fn cache_native_artifacts_in(
         .expect("an ArtifactDescr")
         .u64(0);
     let cached = crate::build::native_slean::cached_file(&dir, olean_hash);
-    if !cached.is_file() {
+    if !crate::plan::obs::is_file(&cached) {
+        crate::plan::obs::mutate("write", &cached);
         let tmp = cached.with_extension(format!("slean.tmp{}", std::process::id()));
         let r = std::fs::create_dir_all(&dir)
             .and_then(|()| std::fs::copy(&own, &tmp))
@@ -3312,7 +3313,7 @@ fn restore_native_in(
         None => {
             let scope = crate::config::package::cache_scope(p.clone());
             let f = crate::config::cache::outputs_file(cache.clone(), scope, input_hash);
-            let Ok(text) = std::fs::read_to_string(f.to_string().as_str()) else {
+            let Ok(text) = crate::plan::obs::read_to_string(f.to_string().as_str()) else {
                 return Ok(None);
             };
             let Some(data) = serde_json::from_str::<serde_json::Value>(&text)
@@ -3375,7 +3376,7 @@ fn restore_native_in(
             _ => return Ok(None),
         };
         let src = dir.join(name);
-        if !src.is_file() {
+        if !crate::plan::obs::is_file(&src) {
             return Ok(None);
         }
         copies.push((src, fp(dest)));
@@ -3390,9 +3391,11 @@ fn restore_native_in(
         ))?;
     }
     for f in crate::build::native_slean::olean_files(&olean) {
+        crate::plan::obs::mutate("remove", std::path::Path::new(&f));
         let _ = std::fs::remove_file(f);
     }
     for (src, dst) in copies {
+        crate::plan::obs::mutate("write", &dst);
         let tmp = dst.with_extension(format!("restore{}", std::process::id()));
         let r = dst
             .parent()

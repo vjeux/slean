@@ -22,7 +22,7 @@ pub fn from_env() -> bool {
 /// file beside this binary: the oracle's composed toolchains). Lean's own `lean` would be asked for
 /// an output it cannot write, as with `LEAN_SYSROOT` naming Lean's toolchain.
 pub fn writes_slean(sysroot: &Path) -> bool {
-    if sysroot.join("slean-build.json").is_file() {
+    if crate::plan::obs::is_file(sysroot.join("slean-build.json")) {
         return true;
     }
     let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
@@ -37,7 +37,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        match (std::fs::metadata(a), std::fs::metadata(b)) {
+        match (crate::plan::obs::metadata(a), crate::plan::obs::metadata(b)) {
             (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
             _ => false,
         }

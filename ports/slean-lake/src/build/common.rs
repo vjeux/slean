@@ -640,7 +640,7 @@ fn hash_file(file: &FilePath) -> FilePath {
 /// length holds no hash (`ofHex?` takes 16 hex digits only); a short first read is read on.
 pub(crate) fn load_hash_file(hash_file: &str) -> std::option::Option<u64> {
     use std::io::Read;
-    let mut f = std::fs::File::open(hash_file).ok()?;
+    let mut f = crate::plan::obs::open(hash_file).ok()?;
     let mut buf = [0u8; 17];
     let mut n = 0;
     loop {

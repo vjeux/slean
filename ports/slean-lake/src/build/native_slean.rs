@@ -74,8 +74,11 @@ fn list_search_dirs(lib: &Path) -> Vec<PathBuf> {
         if let Some(root) = root {
             let build = |p: &Path| p.join(".lake").join("build").join("lib").join("lean");
             dirs.push(build(root));
-            if let Ok(rd) = std::fs::read_dir(root.join(".lake").join("packages")) {
-                let mut pkgs: Vec<PathBuf> = rd.flatten().map(|e| build(&e.path())).collect();
+            let packages = root.join(".lake").join("packages");
+            // spec 031 FR106: observed (a plan holds the listing).
+            if let Ok(names) = slean_base::observe::read_dir_names(&packages) {
+                let mut pkgs: Vec<PathBuf> =
+                    names.iter().map(|n| build(&packages.join(n))).collect();
                 pkgs.sort();
                 dirs.extend(pkgs);
             }
@@ -196,7 +199,7 @@ fn recorded_part_hashes(
     id: impl FnOnce() -> Result<[u8; 16], String>,
     own: bool,
 ) -> Result<Option<HashMap<String, u64>>, String> {
-    let Ok(text) = std::fs::read_to_string(trace_file) else {
+    let Ok(text) = slean_base::observe::read_to_string(trace_file) else {
         return Ok(None);
     };
     // spec 031 FR85 step 2.1: a trace with no `"s"` anywhere records no content id, and for a

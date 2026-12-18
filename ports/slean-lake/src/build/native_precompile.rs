@@ -162,6 +162,7 @@ pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::Path
         SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
+    crate::plan::obs::mutate("write", &file);
     std::fs::write(&file, text)?;
     Ok(file)
 }

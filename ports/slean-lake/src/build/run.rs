@@ -293,6 +293,8 @@ fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
     let log = field(state, 0);
     let build_time = Nat::cast_ref(field(state, 2));
     let (action, wants_rebuild, canceled) = state_flags(state);
+    // spec 031 FR106: a job past `replay` makes the run's plan unreplayable.
+    crate::plan::saw_job(action, !build_time.is_zero());
     let max_lv = crate::util::log::log_max_lv(log);
     let has_entries = crate::util::log::log_has_entries(log);
     let failed = has_entries && max_lv >= ctx.fail_lv;

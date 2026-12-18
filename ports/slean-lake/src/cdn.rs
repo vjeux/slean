@@ -25,7 +25,7 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> bool {
     let unbuilt = packages
         .iter()
         .skip(1)
-        .filter(|(_, build)| !build.exists())
+        .filter(|(_, build)| !crate::plan::obs::exists(build))
         .count();
     if unbuilt > 0 && checked_already(root, &toolchain_key(toolchain)) {
         return false;
@@ -49,7 +49,7 @@ fn pins_key(ws: &Path) -> Option<String> {
 }
 
 fn installed_for(ws: &Path) -> Option<String> {
-    std::fs::read_to_string(marker(ws)).ok()
+    crate::plan::obs::read_to_string(marker(ws)).ok()
 }
 
 /// Where a workspace records that the channel could not be reached, and when (unix seconds), for
@@ -92,7 +92,7 @@ fn unbuilt_names(ws: &Path) -> Option<String> {
     let mut names: Vec<&str> = packages
         .iter()
         .skip(1)
-        .filter(|(_, build)| !build.exists())
+        .filter(|(_, build)| !crate::plan::obs::exists(build))
         .map(|(n, _)| n.as_str())
         .collect();
     names.sort_unstable();
@@ -123,12 +123,17 @@ fn checked_already_at(ws: &Path, toolchain: &str, now: u64) -> bool {
     if checked {
         return true;
     }
-    std::fs::read_to_string(offline_marker(ws)).is_ok_and(|text| {
+    crate::plan::obs::read_to_string(offline_marker(ws)).is_ok_and(|text| {
         text.split_once('\n').is_some_and(|(at, rest)| {
             rest == pins
-                && at
-                    .parse::<u64>()
-                    .is_ok_and(|at| now.saturating_sub(at) < OFFLINE_RETRY_SECS)
+                && at.parse::<u64>().is_ok_and(|at| {
+                    let fresh = now.saturating_sub(at) < OFFLINE_RETRY_SECS;
+                    // spec 031 FR106: this answer holds until the retry is due.
+                    if fresh {
+                        crate::plan::obs::deadline(at.saturating_add(OFFLINE_RETRY_SECS));
+                    }
+                    fresh
+                })
         })
     })
 }
@@ -177,6 +182,8 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     let Some(base) = slean_pack::cdn::install::base_url(&channel_of(&toolchain)) else {
         return Prefetching;
     };
+    // spec 031 FR106: a download is in no plan.
+    crate::plan::unrecordable("the CDN prefetch");
     let ws = dir.to_path_buf();
     let h = std::thread::spawn(move || {
         if let Err(e) = prefetch_from(&base, &ws, &toolchain) {
@@ -211,7 +218,11 @@ fn should_prefetch(dir: &Path, toolchain: &str) -> bool {
     let Ok(packages) = slean_pack::cdn::install::packages(dir) else {
         return false;
     };
-    packages.iter().skip(1).any(|(_, build)| !build.exists()) && !checked_already(dir, toolchain)
+    packages
+        .iter()
+        .skip(1)
+        .any(|(_, build)| !crate::plan::obs::exists(build))
+        && !checked_already(dir, toolchain)
 }
 
 /// The channel `toolchain` reads (FR2, FR22): its Lean, and this slean's pack revision.
@@ -284,6 +295,8 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
     };
     // FR9: a prefetch of the same assets finishes first (one download of each).
     join_prefetch();
+    // spec 031 FR106: an install is in no plan.
+    crate::plan::unrecordable("the CDN install");
     let key = toolchain_key(toolchain);
     match fill_from(&base, ws, toolchain) {
         Ok(done) => {

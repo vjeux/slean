@@ -175,9 +175,16 @@ fn initialize(builtin: u8) -> Obj {
 /// `lake` on the command line `args` (the program name first): `main`'s exit code, or 1 with the
 /// `IO` error shown, as the generated C `main` returns it.
 pub fn run(args: Vec<std::ffi::CString>) -> i32 {
+    // spec 031 FR106: a `lake build` whose plan still holds prints what it printed, Lean's runtime
+    // never started.
+    if let Some(code) = crate::plan::try_replay(&args) {
+        return code;
+    }
+    crate::plan::begin(&args);
     // spec 031 FR66: the build's module workers end with it, whichever way it ends.
     slean_rt::io::at_exit(crate::build::lake_workers::shutdown);
     let code = lean_obj::lean_main::run_lean_main_with_args(args, initialize, main);
     crate::build::lake_workers::shutdown();
+    crate::plan::finish(code);
     code
 }

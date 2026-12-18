@@ -1302,9 +1302,11 @@ pub fn set_aot_update(f: fn(&std::path::Path)) {
 
 /// spec 015 FR37: the ahead-of-time library update of the workspace at `dir` started in the
 /// background (when its imports were just built or fetched, or the server starts on them).
-fn aot_update(dir: &std::path::Path) {
+pub(crate) fn aot_update(dir: &std::path::Path) {
+    // spec 031 FR106: a replay starts it again, deciding against the world as it is then.
+    crate::plan::saw_aot_update(dir);
     if let Some(f) = AOT_UPDATE.get() {
-        f(dir);
+        crate::plan::unobserved(|| f(dir));
     }
 }
 

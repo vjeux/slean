@@ -13,7 +13,8 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorV
 /// a byte array) and validated by `std::str::from_utf8`, one copy into the string. On any error,
 /// invalid UTF-8 included, Lean's port reads the file again for its own error.
 pub fn read_file(path: &FilePath) -> Result<LString, IoError> {
-    if let Ok(bytes) = std::fs::read(path.to_string().as_str())
+    // spec 031 FR106: observed, as Lean's own read would be.
+    if let Ok(bytes) = crate::plan::obs::read(path.to_string().as_str())
         && let Ok(s) = std::str::from_utf8(&bytes)
     {
         return Ok(LString::new(s));
