@@ -215,9 +215,10 @@ fn derived_module_file(root: &Path, path: &str) -> Result<PathBuf, String> {
         })
 }
 
-/// `abi-verify --keep-going`: a derived line's item that instantiates nothing is recorded here
-/// (and its crate checked on without it) instead of failing the scan.
-pub(crate) static DERIVED_FAILURES: std::sync::Mutex<Option<Vec<String>>> =
+/// `abi-verify --keep-going`: a port the IR cannot back (a derived line's item that instantiates
+/// nothing, a declaration with no compiled code) is recorded here, and its crate checked on
+/// without it, instead of failing the check.
+pub(crate) static DEFERRED_FAILURES: std::sync::Mutex<Option<Vec<String>>> =
     std::sync::Mutex::new(None);
 
 /// spec 016: the functions a `derived ::lean_types::m::{"Lean.T", ..}` line's items'
@@ -265,7 +266,7 @@ fn instantiated_items(
                     Err(e) => err(e.to_string()),
                     _ => err("the item derives no function".into()),
                 };
-                match DERIVED_FAILURES.lock().unwrap().as_mut() {
+                match DEFERRED_FAILURES.lock().unwrap().as_mut() {
                     Some(failures) => {
                         failures.push(e);
                         found.push(lean);
@@ -295,11 +296,15 @@ fn instantiated_items(
         }
         found.push(lean);
     }
-    if let Some(missing) = items.iter().find(|i| !found.contains(i)) {
-        return Err(format!(
+    for missing in items.iter().filter(|i| !found.contains(i)) {
+        let e = format!(
             "derived {path}: no #[lean_struct]/#[lean_enum] item \"{missing}\" in {}",
             file.display()
-        ));
+        );
+        match DEFERRED_FAILURES.lock().unwrap().as_mut() {
+            Some(failures) => failures.push(e),
+            None => return Err(e),
+        }
     }
     Ok(out.fns)
 }

@@ -835,7 +835,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let mode = if module_init { "abi-gen" } else { "abi-verify" };
     let keep_going = !module_init && args.iter().any(|a| a == "--keep-going");
     if keep_going {
-        *crate::lean_export::DERIVED_FAILURES.lock().unwrap() = Some(Vec::new());
+        *crate::lean_export::DEFERRED_FAILURES.lock().unwrap() = Some(Vec::new());
     }
     // `--keep-going`'s failures so far, reported together at the end.
     let mut failures: Vec<String> = Vec::new();
@@ -1509,8 +1509,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         if let Err(e) = checked {
             fail(e)?;
         }
-        // The crate's derived lines whose items instantiate nothing (`--keep-going` only).
-        let derived = crate::lean_export::DERIVED_FAILURES
+        // The crate's ports the IR cannot back (`--keep-going` only).
+        let derived = crate::lean_export::DEFERRED_FAILURES
             .lock()
             .unwrap()
             .as_mut()
@@ -1518,7 +1518,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             .unwrap_or_default();
         if !derived.is_empty() {
             fail(format!(
-                "{mode}: {}: {} derived item(s) instantiate nothing:\n  {}",
+                "{mode}: {}: {} port(s) the IR cannot back:\n  {}",
                 dir.display(),
                 derived.len(),
                 derived.join("\n  ")
