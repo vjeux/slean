@@ -93,10 +93,7 @@ pub fn add_frame_proc_attr(
     )?;
     let env = m.with_state(|s| s.env().clone());
     let core_ctx = m.ctx().clone();
-    let ictx = ImportContext::mk(
-        env,
-        crate::core::rt::compat::core_ctx_checked_options(&core_ctx),
-    );
+    let ictx = ImportContext::mk(env, crate::env::core_m_ops::checked_options(&core_ctx));
     let fp = match get_frame_proc_from_decl_impl(decl_name, &ictx) {
         Ok(fp) => fp,
         Err(e) => {

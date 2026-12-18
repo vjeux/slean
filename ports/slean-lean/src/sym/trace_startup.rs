@@ -219,7 +219,7 @@ pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
 fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
-    crate::core::rt::compat::mk_map_declaration_extension::<Obj>(
+    crate::env::typed::mk_map_declaration_extension::<Obj>(
         lean_obj::Shared::new(crate::core::rt::names::name(name)).into_inner(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
         true,

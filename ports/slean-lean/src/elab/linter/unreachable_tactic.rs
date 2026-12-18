@@ -138,14 +138,13 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
     let env = m.with_state(|st| st.env().clone());
     let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
-    let state: lean_types::lean::parser::extension::State =
-        crate::core::rt::compat::scoped_ext_get_state(
-            &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
-            ext,
-            env,
-            async_mode,
-            false,
-        );
+    let state: lean_types::lean::parser::extension::State = crate::env::typed::scoped_ext_get_state(
+        &lean_types::init::prelude::Inhabited::from_obj(inst.clone()),
+        ext,
+        env,
+        async_mode,
+        false,
+    );
     let cats = state.categories();
     let Some(tactics) = cats.find(&name(&["tactic"])).map(|c| c.kinds().clone()) else {
         return Ok(());

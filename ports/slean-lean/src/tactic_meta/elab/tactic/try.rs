@@ -2519,7 +2519,7 @@ fn mk_try_eval_suggest_stx_unsafe(
     )));
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let user_entries =
-        crate::core::rt::compat::scoped_ext_get_state(&inst, &ext, env, &async_mode, false);
+        crate::env::typed::scoped_ext_get_state(&inst, &ext, env, &async_mode, false);
     let mut user_tactics: Vec<TSyntax> = Vec::new();
     for entry in user_entries.iter() {
         let r = (|| -> MetaResult<Vec<TSyntax>> {

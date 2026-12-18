@@ -484,7 +484,7 @@ fn symbol_prio_state(
             .clone(),
     );
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES
             .get(),
         &ext,
@@ -784,7 +784,7 @@ pub fn extension_get_e_match_theorems_for_namespace(
     );
     let inst = lean_types::init::prelude::Inhabited::from_obj(default.into_obj());
     let stack: StateStack<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj> =
-        crate::core::rt::compat::persistent_ext_get_state(
+        crate::env::typed::persistent_ext_get_state(
             inst,
             &pext,
             crate::core::rt::core_m::CoreOps::env(m),

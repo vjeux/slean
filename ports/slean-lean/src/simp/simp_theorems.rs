@@ -1898,7 +1898,7 @@ pub fn simp_extension_state(
         SimpTheorems,
     >::cast_ref(ext);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS
             .get(),
         ext,

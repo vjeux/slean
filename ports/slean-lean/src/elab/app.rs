@@ -7534,7 +7534,7 @@ fn get_suggestions(
             lean_types::init::prelude::Inhabited::<St>::from_obj(St::empty().into_obj()),
         )),
     );
-    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
+    let st = crate::env::typed::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),

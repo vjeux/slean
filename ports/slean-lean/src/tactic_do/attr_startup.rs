@@ -139,7 +139,7 @@ pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_spec_invariant_attr() -> Result<Obj, IoError> {
     use lean_types::lean::environment::AsyncModeApi as _;
-    crate::core::rt::compat::register_tag_attribute(
+    crate::env::typed::register_tag_attribute(
         shared_name(&["spec_invariant_type"]),
         shared_string("marks a type as an invariant type for the `mvcgen` tactic"),
         Shared::new(imports::spec_invariant_validate().into_obj()).into_inner(),

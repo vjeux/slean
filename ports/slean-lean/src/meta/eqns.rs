@@ -432,7 +432,7 @@ use slean_rt::containers::PersistentHashMapExt as _;
 
 fn eqns_ext_state(env: &Environment) -> EqnsExtState {
     let ext = crate::lean_globals::lean::meta::eqns::EQNS_EXT.get();
-    crate::core::rt::compat::env_ext_get_state_unsafe(
+    crate::env::typed::env_ext_get_state_unsafe(
         crate::lean_globals::lean::meta::eqns::INST_INHABITED_EQNS_EXT_STATE.get(),
         ext,
         env.clone(),
@@ -502,7 +502,7 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
         .get()
         .clone();
     core.modify_env(|env| {
-        crate::core::rt::compat::env_ext_modify_state(
+        crate::env::typed::env_ext_modify_state(
             ext.clone(),
             env,
             f.clone().into_obj(),
@@ -560,7 +560,7 @@ fn with_options_meta<T>(
     if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         return crate::meta::synth_instance::with_options_unrestricted_meta(
             m,
-            crate::core::rt::compat::report_violation,
+            crate::env::globals::core_report_violation,
             k,
         );
     }
@@ -653,7 +653,7 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
     let name = decl_name.clone();
     let values = LArray::from_vec(non_defaults);
     crate::meta::imports::meta_modify_env(m, |env| {
-        crate::core::rt::compat::map_ext_insert(ext, env, name, values, false)
+        crate::env::typed::map_ext_insert(ext, env, name, values, false)
     });
     Ok(())
 }

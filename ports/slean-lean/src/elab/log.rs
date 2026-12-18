@@ -320,8 +320,7 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
     ) {
         return;
     }
-    let env =
-        crate::core::rt::compat::map_ext_insert(ext.clone(), m.env(), decl_name, ranges, false);
+    let env = crate::env::typed::map_ext_insert(ext.clone(), m.env(), decl_name, ranges, false);
     m.set_env(env);
 }
 
@@ -864,7 +863,7 @@ pub fn term_record_indirect_mod_use(
         lean_obj::Value::from_obj(ext.clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
     crate::meta::imports::meta_modify_env(m.inner_mut(), |env| {
-        crate::core::rt::compat::persistent_ext_add_entry(
+        crate::env::typed::persistent_ext_add_entry(
             ext,
             env,
             entry,
@@ -1096,7 +1095,7 @@ pub fn linter_options_of(
     use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
     let ext = crate::lean_globals::lean::linter::init::LINTER_SETS_EXT.get();
     let async_mode = ext.to_env_extension().async_mode().clone();
-    let st = crate::core::rt::compat::persistent_ext_get_state(
+    let st = crate::env::typed::persistent_ext_get_state(
         crate::lean_globals::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
             .get()
             .clone(),

@@ -80,7 +80,7 @@ fn refl_lemmas(m: &mut MetaM<'_>, rel: &Expr) -> MetaResult<Vec<Name>> {
     let inh = ::lean_obj::retype(crate::meta::discr_tree::basic::exports::inst_inhabited());
     let async_mode = ext.ext().to_env_extension().async_mode();
     let tree: Tree =
-        crate::core::rt::compat::scoped_ext_get_state(&inh, &ext, m.env(), async_mode, false);
+        crate::env::typed::scoped_ext_get_state(&inh, &ext, m.env(), async_mode, false);
     let r = crate::meta::discr_tree::main::get_match(m, &tree, rel.clone())?;
     Ok(r.iter().cloned().collect())
 }

@@ -2334,7 +2334,7 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResu
             ),
         ));
         let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
-            crate::core::rt::compat::mk_since_hint(m, s.get().clone())
+            crate::elab::linter::deprecated::mk_since_hint(m, s.get().clone())
         })?;
         let msg = compose(
             sm(
@@ -2572,7 +2572,7 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
     if since_q.get().is_none() {
         let s = lean_obj::Shared::new(stx.clone());
         let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
-            crate::core::rt::compat::mk_since_hint(m, s.get().clone())
+            crate::elab::linter::deprecated::mk_since_hint(m, s.get().clone())
         })?;
         let msg = compose(
             sm(
@@ -2781,7 +2781,7 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let env = m.with_state(|s| s.env().clone());
     let local = AsyncMode::local();
-    let has = crate::core::rt::compat::map_ext_contains(
+    let has = crate::env::typed::map_ext_contains(
         Inhabited::mk(lean_obj::LString::new("")),
         crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get(),
         env.clone(),

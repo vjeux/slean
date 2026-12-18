@@ -180,7 +180,7 @@ pub fn extension_add_matcher_info(
     use lean_types::lean::environment::PersistentEnvExtension;
     let ext = crate::lean_globals::lean::meta::r#match::matcher_info::EXTENSION.get();
     let async_mode = ext_async_mode(ext);
-    crate::core::rt::compat::persistent_ext_add_entry(
+    crate::env::typed::persistent_ext_add_entry(
         PersistentEnvExtension::<lean_obj::Obj, Entry, lean_obj::Obj>::from_obj(ext.clone()),
         env,
         Entry::mk(matcher_name.clone(), info),

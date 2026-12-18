@@ -66,7 +66,7 @@ const FLAG_DIAG: u16 = 0x200;
 // Helpers.
 
 fn flags(m: &MetaM<'_>) -> u16 {
-    crate::core::rt::compat::core_ctx_option_flags(m.inner().ctx())
+    lean_types::lean::core_m::ContextApi::option_flags(m.inner().ctx())
 }
 
 fn lb(b: bool) -> LBool {
@@ -3693,7 +3693,7 @@ pub mod exports {
     pub fn respect_transparency_at_types_core(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> MetaResult<bool> {
-        let f = crate::core::rt::compat::core_ctx_option_flags(m.ctx());
+        let f = lean_types::lean::core_m::ContextApi::option_flags(m.ctx());
         Ok(f & super::FLAG_RESPECT_TRANSPARENCY_TYPES != 0
             && f & super::FLAG_RESPECT_TRANSPARENCY != 0)
     }

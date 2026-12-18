@@ -640,7 +640,7 @@ pub fn with_pattern_vars_loop(
         Name::anonymous(),
     )?;
     let n = slean_init::core_data::init::prelude::syntax_get_id(&p);
-    let kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&n);
+    let kind = crate::data::vocab::local_context::kind_of_binder_name(&n) as u8;
     with_local_decl_t(
         m,
         n,
@@ -1649,7 +1649,7 @@ fn unpack_core(
                 m.inner_mut().inner_mut(),
                 d,
             )?;
-            let kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&n);
+            let kind = crate::data::vocab::local_context::kind_of_binder_name(&n) as u8;
             with_local_decl_t(
                 m,
                 n,

@@ -344,7 +344,7 @@ pub fn ext_state(env: &LeanEnvironment) -> State {
     let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
     let inh = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
-    crate::core::rt::compat::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
+    crate::env::typed::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
 }
 
 /// `getTokenTable env`.

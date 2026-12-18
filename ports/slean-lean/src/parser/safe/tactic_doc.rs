@@ -161,7 +161,7 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
                 EnvExtensionApi as _, PersistentEnvExtensionApi as _,
             };
             let mode = ext.to_env_extension().async_mode().clone();
-            let st = crate::core::rt::compat::persistent_ext_get_state(
+            let st = crate::env::typed::persistent_ext_get_state(
                 inst(),
                 ext,
                 env,
@@ -201,7 +201,7 @@ pub(crate) fn name_map_ext_state(
     // `Inhabited (PersistentEnvExtensionState α (NameMap _))`: `{ importedEntries := #[], state := {} }`
     let inst = Inhabited::mk(St::mk(LArray::new(), Map::empty()));
     let mode = ext.async_mode().clone();
-    let st: St = crate::core::rt::compat::env_ext_get_state_unsafe(
+    let st: St = crate::env::typed::env_ext_get_state_unsafe(
         &inst,
         ext,
         env,
@@ -320,7 +320,7 @@ fn name_map_ext_find(
                 EnvExtensionApi as _, PersistentEnvExtensionApi as _,
             };
             let mode = ext.to_env_extension().async_mode().clone();
-            let st = crate::core::rt::compat::persistent_ext_get_state(
+            let st = crate::env::typed::persistent_ext_get_state(
                 inst(),
                 ext,
                 env,

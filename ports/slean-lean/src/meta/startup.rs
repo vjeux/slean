@@ -22,7 +22,7 @@ pub fn register_pure_env_extension(
     let mk_initial = lean_obj::closure::Closure::from_fn_with(vec![initial], 1, |caps, _world| {
         lean_obj::closure::est_out(Ok(caps[0].clone()))
     });
-    crate::core::rt::compat::register_env_extension::<lean_obj::Obj>(
+    crate::env::typed::register_env_extension::<lean_obj::Obj>(
         lean_obj::Shared::new(lean_obj::Value::into_obj(mk_initial)).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         mode,
@@ -39,7 +39,7 @@ pub fn mk_tag_declaration_extension(
     name: lean_types::init::prelude::Name,
     mode: lean_types::lean::environment::AsyncMode,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::core::rt::compat::mk_tag_declaration_extension(
+    crate::env::typed::mk_tag_declaration_extension(
         lean_obj::Shared::new(name).into_inner(),
         mode,
         false,
@@ -60,7 +60,7 @@ pub fn mk_map_declaration_extension(
         let s = it.next().expect("the map");
         export_entries(env, &s)
     });
-    crate::core::rt::compat::mk_map_declaration_extension::<lean_obj::Obj>(
+    crate::env::typed::mk_map_declaration_extension::<lean_obj::Obj>(
         lean_obj::Shared::new(name).into_inner(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
         false,

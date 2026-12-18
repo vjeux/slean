@@ -29,7 +29,7 @@ pub(crate) fn ext_state(
         ExtensionState,
     >::from_obj(ext.clone());
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE
             .get(),
         &ext,

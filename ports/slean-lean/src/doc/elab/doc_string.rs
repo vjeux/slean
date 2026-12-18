@@ -161,15 +161,15 @@ pub fn get_ref(m: &DocM<'_>) -> Syntax {
 pub fn get_options(m: &DocM<'_>) -> lean_types::lean::data::options::Options {
     let opts = m.inner().inner().with_state(|s| s.options().clone());
     if lean_types::compat::core_ctx_is_recording_deps(core(m).ctx()) {
-        let ctx = crate::core::rt::compat::core_ctx_set_options(core(m).ctx().clone(), opts);
-        return crate::core::rt::compat::core_ctx_checked_options(&ctx);
+        let ctx = crate::env::core_m_ops::context_set_options(core(m).ctx().clone(), opts);
+        return crate::env::core_m_ops::checked_options(&ctx);
     }
     opts
 }
 
 /// `getOptions` at `TermElabM` (`checkedOptions` of the Core context).
 pub fn term_get_options(t: &TermM<'_>) -> lean_types::lean::data::options::Options {
-    crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx())
+    crate::env::core_m_ops::checked_options(t.inner().inner().ctx())
 }
 
 /// `withRef ref x` at `DocM`: the Core context's reference replaced (`replaceRef`).
@@ -194,7 +194,7 @@ pub fn lift<T>(m: &mut DocM<'_>, act: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<
     let st = get_state(m);
     let t = term(m);
     let core_ctx = t.inner().inner().ctx().clone();
-    let core_ctx = crate::core::rt::compat::core_ctx_set_options(core_ctx, st.options().clone());
+    let core_ctx = crate::env::core_m_ops::context_set_options(core_ctx, st.options().clone());
     let cold = core_ctx
         .to_cold()
         .clone()
@@ -222,7 +222,7 @@ pub fn lift_core<T>(
     use lean_types::lean::core_m::ColdApi as _;
     let st = get_state(m);
     let core_ctx = core(m).ctx().clone();
-    let core_ctx = crate::core::rt::compat::core_ctx_set_options(core_ctx, st.options().clone());
+    let core_ctx = crate::env::core_m_ops::context_set_options(core_ctx, st.options().clone());
     let cold = core_ctx
         .to_cold()
         .clone()
@@ -1217,7 +1217,7 @@ pub fn scoped_state(ext: &Obj, env: lean_types::lean::environment::LeanEnvironme
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         slean_rt::containers::tree_map::raw::empty(),
     );
-    crate::core::rt::compat::scoped_ext_get_state(&inh, ext, env, async_mode, false)
+    crate::env::typed::scoped_ext_get_state(&inh, ext, env, async_mode, false)
 }
 
 /// A builtin `IO.Ref` global's value.
@@ -5081,7 +5081,7 @@ fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
         ));
     }
     // `getOptions` (CoreM's: checked inside a computation recording its dependencies).
-    let opts = crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
+    let opts = crate::env::core_m_ops::checked_options(t.inner().inner().ctx());
     match crate::env::environment::eval_const(&env, &opts, n, true).view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => crate::doc::log::throw_error(

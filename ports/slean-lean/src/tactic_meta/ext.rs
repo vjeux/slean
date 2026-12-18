@@ -18,7 +18,7 @@ pub fn env_ext_get_state<S: Value>(
     env: LeanEnvironment,
 ) -> S {
     let mode = ext.async_mode().clone();
-    crate::core::rt::compat::env_ext_get_state_unsafe(inst, ext, env, &mode, anonymous(), false)
+    crate::env::typed::env_ext_get_state_unsafe(inst, ext, env, &mode, anonymous(), false)
 }
 
 /// `ext.modifyState env f` for an `EnvExtension σ` (its own async mode, `bumpGen := true`,
@@ -59,7 +59,7 @@ pub fn scoped_get_state<A: Value, B: Value, S: Value>(
     env: LeanEnvironment,
 ) -> S {
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(inst, ext, env, &mode, false)
+    crate::env::typed::scoped_ext_get_state(inst, ext, env, &mode, false)
 }
 
 /// `ext.modifyState env f` for a `ScopedEnvExtension α β σ`, `f` over its `captures` as

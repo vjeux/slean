@@ -1327,7 +1327,7 @@ pub fn parse_args(
         |meta| meta.rebind(&mctx),
         |m| {
             check_std_wp_goal(m.inner_mut(), goal)?;
-            let opts = crate::core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
+            let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
             if !crate::data::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
                 crate::core::rt::log::log_warning_at(
                     m,
@@ -2118,7 +2118,7 @@ fn get_frame_procs(
         .clone();
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let env = m.inner().inner().env();
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS
             .get(),
         &ext,

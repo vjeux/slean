@@ -144,7 +144,7 @@ fn persistent_add(
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let mode = ext.to_env_extension().async_mode().clone();
     core.modify_env(|env| {
-        crate::core::rt::compat::persistent_ext_add_entry(
+        crate::env::typed::persistent_ext_add_entry(
             ext,
             env,
             b,

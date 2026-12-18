@@ -397,7 +397,7 @@ fn pass_manager_state(m: &CoreM<'_>) -> Obj {
     let ext = ext();
     let inst = lean_types::Prod::new(Obj::boxed(0), PASS_MANAGER_DEFAULT.get().clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
-    crate::core::rt::compat::persistent_ext_get_state(
+    crate::env::typed::persistent_ext_get_state(
         lean_types::init::prelude::Inhabited::from_obj(inst.into_obj()),
         &ext,
         m.env(),

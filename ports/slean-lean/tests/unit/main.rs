@@ -13,7 +13,6 @@ mod compiler_ir_compiler_ir_emit_util;
 mod compiler_ir_compiler_ir_llvm_natives;
 mod compiler_ir_compiler_name_mangling;
 mod compiler_lcnf_lctx_store;
-mod core_rt_compat;
 mod data_data_json_parse;
 mod data_specializations;
 mod data_util_profiler_server;

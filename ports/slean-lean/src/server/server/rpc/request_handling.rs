@@ -435,7 +435,7 @@ pub fn register_rpc_procedure(
         .to_env_extension()
         .async_mode()
         .clone();
-    if crate::core::rt::compat::map_ext_contains(
+    if crate::env::typed::map_ext_contains(
         slean_init::lean_globals::init::prelude::INST_INHABITED_NAME
             .get()
             .clone(),
@@ -565,9 +565,7 @@ pub fn register_rpc_procedure(
     let ext = crate::lean_globals::lean::server::rpc::request_handling::USER_RPC_PROCEDURES
         .get()
         .clone();
-    m.modify_env(|env| {
-        crate::core::rt::compat::map_ext_insert(ext, env, method, wrapped_name, false)
-    });
+    m.modify_env(|env| crate::env::typed::map_ext_insert(ext, env, method, wrapped_name, false));
     Ok(Obj::boxed(0))
 }
 

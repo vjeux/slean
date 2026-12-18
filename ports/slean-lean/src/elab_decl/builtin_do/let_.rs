@@ -541,7 +541,7 @@ pub fn elab_do_let_or_reassign(
     )?);
     let (ty, val) = (r.view().0.clone(), r.view().1.clone());
     let id_name = get_id(&id);
-    let kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&id_name);
+    let kind = crate::data::vocab::local_context::kind_of_binder_name(&id_name) as u8;
     {
         let (n, ty2, val2) = (id_name.clone(), ty.clone(), val.clone());
         dm::trace(m, ELAB_LET_DECL.get(), || {

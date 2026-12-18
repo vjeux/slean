@@ -606,7 +606,7 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
         use lean_types::lean::environment::EnvExtensionApi as _;
         ext.ext().to_env_extension().async_mode().clone()
     };
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::instances::INST_INHABITED_INSTANCES.get(),
         ext,
         env.clone(),

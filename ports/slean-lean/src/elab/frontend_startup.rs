@@ -461,7 +461,7 @@ pub fn deprecated_arg_add(
         return crate::core::rt::monad_env::throw_error(m, msg);
     }
     if since_q.is_none() {
-        let hint = crate::core::rt::compat::mk_since_hint(m, stx.clone())?;
+        let hint = crate::elab::linter::deprecated::mk_since_hint(m, stx.clone())?;
         let msg = MessageData::compose(
             text(
                 "`[deprecated_arg]` attribute should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
@@ -488,7 +488,7 @@ pub fn deprecated_arg_add(
                     .clone(),
             );
         let mode = ext.to_env_extension().async_mode().clone();
-        crate::core::rt::compat::persistent_ext_add_entry(
+        crate::env::typed::persistent_ext_add_entry(
             ext,
             env,
             entry,

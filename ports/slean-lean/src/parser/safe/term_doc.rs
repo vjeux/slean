@@ -127,7 +127,7 @@ pub fn add_recommended_spelling(
         .get()
         .clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    let env = crate::core::rt::compat::persistent_ext_add_entry(
+    let env = crate::env::typed::persistent_ext_add_entry(
         ext,
         env,
         rec.clone(),
@@ -139,7 +139,7 @@ pub fn add_recommended_spelling(
         .get()
         .clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    crate::core::rt::compat::persistent_ext_add_entry(
+    crate::env::typed::persistent_ext_add_entry(
         ext,
         env,
         lean_types::Prod::new(rec, names),

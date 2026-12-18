@@ -179,7 +179,7 @@ fn decl_ext() -> lean_types::lean::environment::PersistentEnvExtension<
 fn decl_ext_state(env: lean_types::lean::environment::LeanEnvironment) -> CbvSimprocDeclExtState {
     let ext = decl_ext();
     let mode = ext.to_env_extension().async_mode().clone();
-    crate::core::rt::compat::persistent_ext_get_state(
+    crate::env::typed::persistent_ext_get_state(
         crate::lean_globals::lean::meta::tactic::cbv::cbv_simproc::INST_INHABITED_CBV_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),

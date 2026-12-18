@@ -152,7 +152,7 @@ pub fn add_assert_exists_entry(
         lean_obj::Value::from_obj(ASSERT_EXISTS_EXT.get().clone());
     let async_mode = ext.to_env_extension().async_mode().clone();
     m.state().update(|s| {
-        let env = crate::core::rt::compat::persistent_ext_add_entry(
+        let env = crate::env::typed::persistent_ext_add_entry(
             ext.clone(),
             s.env().clone(),
             entry,

@@ -24,7 +24,7 @@ fn coe_state(env: Environment) -> CoeMap {
     );
     let inh = lean_types::init::prelude::Inhabited::mk(CoeMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false)
+    crate::env::typed::scoped_ext_get_state(&inh, &ext, env, &mode, false)
 }
 
 /// `getCoeFnInfo? fn`.

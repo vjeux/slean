@@ -1445,7 +1445,7 @@ pub fn ext_attr_erase(
     );
     let env = crate::core::rt::core_m::CoreOps::env(c);
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    let s = crate::core::rt::compat::scoped_ext_get_state(
+    let s = crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,

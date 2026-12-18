@@ -71,7 +71,7 @@ fn panel_widgets_state(
         );
     let inh = lean_types::init::prelude::Inhabited::mk(TreeMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false)
+    crate::env::typed::scoped_ext_get_state(&inh, &ext, env, &mode, false)
 }
 
 /// `evalPanelWidgets`.

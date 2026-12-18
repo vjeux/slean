@@ -585,7 +585,7 @@ pub fn sym_simp_extension_get_theorems(
         .clone();
     let mode = ext.ext().to_env_extension().async_mode().clone();
     let env = m.env();
-    Ok(crate::core::rt::compat::scoped_ext_get_state(
+    Ok(crate::env::typed::scoped_ext_get_state(
         &inh, &ext, env, &mode, false,
     ))
 }

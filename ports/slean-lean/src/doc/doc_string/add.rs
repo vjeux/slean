@@ -189,7 +189,7 @@ fn parser_module_context(
     let ctx = core.ctx();
     ParserModuleContext::mk(
         env,
-        crate::core::rt::compat::core_ctx_checked_options(ctx),
+        crate::env::core_m_ops::checked_options(ctx),
         ctx.to_cold().curr_namespace().clone(),
         ctx.to_cold().open_decls().clone(),
     )
@@ -826,7 +826,7 @@ pub fn add_markdown_doc_string_term(
     let doc_string =
         slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(doc_string);
     term_modify_env(t, |env| {
-        crate::core::rt::compat::map_ext_insert(
+        crate::env::typed::map_ext_insert(
             crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
                 .get()
                 .clone(),
@@ -850,7 +850,7 @@ fn add_deferred_check(
         .get()
         .clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    crate::core::rt::compat::persistent_ext_add_entry(
+    crate::env::typed::persistent_ext_add_entry(
         ext,
         env,
         c,
@@ -879,7 +879,7 @@ pub fn add_verso_doc_string_core_term(
     }
     check_not_imported(t, &decl_name)?;
     term_modify_env(t, |env| {
-        let env = crate::core::rt::compat::map_ext_insert(
+        let env = crate::env::typed::map_ext_insert(
             crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                 .get()
                 .clone(),
@@ -996,7 +996,7 @@ pub fn remove_doc_string_core_term(
         let ext = crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
             .get()
             .clone();
-        crate::core::rt::compat::persistent_ext_modify_state::<Obj, Obj, Obj>(
+        crate::env::typed::persistent_ext_modify_state::<Obj, Obj, Obj>(
             lean_types::lean::environment::PersistentEnvExtension::from_obj(ext.into_obj()),
             env,
             f.into_obj(),
@@ -1075,7 +1075,7 @@ pub fn add_inherited_doc_string_term(
     let is_private = |n: &Name| crate::core::private_name::is_private_name(n);
     let insert_inherit = |t: &mut TermM<'_>| {
         term_modify_env(t, |env| {
-            crate::core::rt::compat::map_ext_insert(
+            crate::env::typed::map_ext_insert(
                 inherit_ext(),
                 env,
                 decl_name.clone(),
@@ -1096,7 +1096,7 @@ pub fn add_inherited_doc_string_term(
             Some(SumView::Inl { val: md }) => {
                 let md = md.clone();
                 term_modify_env(t, |env| {
-                    crate::core::rt::compat::map_ext_insert(
+                    crate::env::typed::map_ext_insert(
                         crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
                             .get()
                             .clone(),
@@ -1110,7 +1110,7 @@ pub fn add_inherited_doc_string_term(
             Some(SumView::Inr { val: verso }) => {
                 let verso = verso.clone();
                 term_modify_env(t, |env| {
-                    crate::core::rt::compat::map_ext_insert(
+                    crate::env::typed::map_ext_insert(
                         crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                             .get()
                             .clone(),

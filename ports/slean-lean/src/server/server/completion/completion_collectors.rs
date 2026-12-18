@@ -1571,7 +1571,7 @@ pub fn complete_namespaces(
     let ext = crate::lean_globals::lean::namespace::NAMESPACES_EXT.get();
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(SMap::empty());
-    let st = crate::core::rt::compat::persistent_ext_get_state(
+    let st = crate::env::typed::persistent_ext_get_state(
         inh,
         ext,
         env.clone(),

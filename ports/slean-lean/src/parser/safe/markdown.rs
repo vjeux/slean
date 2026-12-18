@@ -1058,7 +1058,7 @@ pub mod render {
         use slean_rt::containers::name::quick_cmp;
         let env = m.with_state(|s| s.env().clone());
         let am = ext.to_env_extension().async_mode().clone();
-        let s = crate::core::rt::compat::persistent_ext_get_state(
+        let s = crate::env::typed::persistent_ext_get_state(
             crate::lean_globals::lean::doc_string::markdown::INST_INHABITED_MD_RENDERER_STATE
                 .get()
                 .clone(),

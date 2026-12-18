@@ -31,7 +31,7 @@ fn ext_state(env: lean_types::lean::environment::LeanEnvironment) -> ExtTheorems
             .clone(),
     );
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::tactic::ext::INST_INHABITED_EXT_THEOREMS.get(),
         &ext,
         env,

@@ -480,7 +480,7 @@ pub fn elab_register_error_explanation(
         .finish();
         let entry = lean_obj::Obj::new_ctor(0, [n.into_obj(), explanation], 0).finish();
         m.state().update(|s| {
-            let env = crate::core::rt::compat::persistent_ext_add_entry::<
+            let env = crate::env::typed::persistent_ext_add_entry::<
                 lean_obj::Obj,
                 lean_obj::Obj,
                 lean_obj::Obj,

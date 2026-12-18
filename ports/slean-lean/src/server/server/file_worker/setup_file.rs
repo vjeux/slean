@@ -137,10 +137,11 @@ pub fn setup_file(
     header: ModuleHeader,
     handle_stderr: Obj,
 ) -> Result<FileSetupResult, IoError> {
-    let Some(file_path) = crate::core::rt::compat::file_uri_to_path_q(m.uri())
-        .get()
-        .cloned()
-    else {
+    let Some(file_path) = slean_init::system::init::system::uri::file_uri_to_path_q(
+        lean_obj::LString::clone(m.uri()),
+    )
+    .get()
+    .cloned() else {
         // Untitled files have no lakefile.
         return Ok(FileSetupResult::no_lakefile());
     };

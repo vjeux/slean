@@ -517,7 +517,7 @@ pub fn register_eqns_info(
     let n = pre_def.decl_name().clone();
     let pos = rec_arg_pos.clone();
     m.modify_env(move |env| {
-        let env = crate::core::rt::compat::map_ext_insert(ext, env, n.clone(), info, false);
+        let env = crate::env::typed::map_ext_insert(ext, env, n.clone(), info, false);
         let pos_ext = crate::lean_globals::lean::meta::whnf::STRUCTURAL_REC_ARG_POS_EXT
             .get()
             .clone();

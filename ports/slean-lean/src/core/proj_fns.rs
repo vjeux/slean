@@ -33,7 +33,7 @@ pub fn add_projection_fn_info(
     from_class: bool,
 ) -> LeanEnvironment {
     let info = ProjectionFunctionInfo::mk(ctor_name, num_params, i, from_class);
-    crate::core::rt::compat::map_ext_insert(
+    crate::env::typed::map_ext_insert(
         crate::lean_globals::lean::proj_fns::PROJECTION_FN_INFO_EXT
             .get()
             .clone(),
@@ -73,7 +73,7 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
         crate::lean_globals::lean::proj_fns::INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
             .get()
             .clone();
-    crate::core::rt::compat::map_ext_contains(
+    crate::env::typed::map_ext_contains(
         Inhabited::mk(default),
         ext,
         env,
@@ -106,7 +106,7 @@ pub fn add_aux_parent_projection_info(
     from_class: bool,
 ) -> LeanEnvironment {
     let info = AuxParentProjectionInfo::mk(num_params, from_class);
-    crate::core::rt::compat::map_ext_insert(
+    crate::env::typed::map_ext_insert(
         crate::lean_globals::lean::proj_fns::AUX_PARENT_PROJ_INFO_EXT
             .get()
             .clone(),

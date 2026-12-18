@@ -50,8 +50,7 @@ pub fn add_builtin_handler(
 
 /// `withScope c act`: `act` in the reference site's options, namespace and open declarations.
 pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
-    let ctx =
-        crate::core::rt::compat::core_ctx_set_options(core.ctx().clone(), c.options().clone());
+    let ctx = crate::env::core_m_ops::context_set_options(core.ctx().clone(), c.options().clone());
     let cold = ctx
         .to_cold()
         .clone()
@@ -117,7 +116,7 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
         let inh =
             Inhabited::<LArray<DeferredCheck>>::from_obj(LArray::<DeferredCheck>::new().into_obj());
         let async_mode = ext.to_env_extension().async_mode().clone();
-        let state = crate::core::rt::compat::persistent_ext_get_state(
+        let state = crate::env::typed::persistent_ext_get_state(
             inh,
             ext,
             env,
@@ -268,7 +267,7 @@ pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Na
     ) {
         return Err(crate::elab::exception::abort_command_exception());
     }
-    let opts = crate::core::rt::compat::core_ctx_checked_options(core.ctx());
+    let opts = crate::env::core_m_ops::checked_options(core.ctx());
     let r = Except::<lean_obj::LString, Obj>::from_obj(crate::env::environment::eval_const_check(
         env, &opts, type_name, decl_name,
     ));

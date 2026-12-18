@@ -215,7 +215,7 @@ fn no_confusion_async_mode(ext: &MapDeclarationExtension<NoConfusionInfo>) -> &A
 /// `markNoConfusion env n info := noConfusionExt.insert env n info`
 #[lean_obj::lean_export("Lean.markNoConfusion")]
 pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -> LeanEnvironment {
-    crate::core::rt::compat::map_ext_insert(
+    crate::env::typed::map_ext_insert(
         crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT
             .get()
             .clone(),
@@ -230,7 +230,7 @@ pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -
 #[lean_obj::lean_export("Lean.isNoConfusion", boxed)]
 pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
     let ext = crate::lean_globals::lean::aux_recursor::NO_CONFUSION_EXT.get();
-    crate::core::rt::compat::map_ext_contains(
+    crate::env::typed::map_ext_contains(
         Inhabited::mk(
             crate::lean_globals::lean::aux_recursor::DEFAULT
                 .get()

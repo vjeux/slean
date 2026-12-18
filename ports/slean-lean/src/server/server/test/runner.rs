@@ -482,9 +482,10 @@ pub fn get_widgets_response_debug_json(
 #[lean_obj::lean_export("Lean.Server.Test.Runner.patchUri", io, boxed)]
 pub fn patch_uri(s: LString) -> Result<LString, IoError> {
     let patterns = ["/src/Init/", "/src/Lean/", "/src/Std/", "/tests/misc_dir/"];
-    let Some(path) = crate::core::rt::compat::file_uri_to_path_q(&s)
-        .get()
-        .cloned()
+    let Some(path) =
+        slean_init::system::init::system::uri::file_uri_to_path_q(lean_obj::LString::clone(&s))
+            .get()
+            .cloned()
     else {
         return Ok(s);
     };

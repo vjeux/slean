@@ -1569,7 +1569,7 @@ pub(crate) fn eval_const_check_term(
     ) {
         return Err(crate::elab::exception::abort_command_exception());
     }
-    let opts = crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
+    let opts = crate::env::core_m_ops::checked_options(t.inner().inner().ctx());
     let r = Except::<LString, Obj>::from_obj(crate::env::environment::eval_const_check(
         env, &opts, type_name, const_name,
     ));

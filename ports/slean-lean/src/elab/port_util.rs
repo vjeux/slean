@@ -284,7 +284,7 @@ pub(crate) fn with_options_t<T>(
             lean_types::lean::data::options::Options,
         ) -> lean_types::lean::data::options::Options,
     > = if recording {
-        Box::new(crate::core::rt::compat::report_violation)
+        Box::new(crate::env::globals::core_report_violation)
     } else {
         Box::new(f)
     };

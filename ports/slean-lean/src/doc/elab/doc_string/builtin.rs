@@ -2891,7 +2891,7 @@ pub fn output(
         use lean_types::lean::environment::EnvExtensionApi;
         ext.async_mode().clone()
     };
-    let all_out = crate::core::rt::compat::env_ext_get_state_unsafe(
+    let all_out = crate::env::typed::env_ext_get_state_unsafe(
         &inh,
         ext,
         env,
@@ -3680,7 +3680,7 @@ pub fn lean(
             let env = ds::get_env(m);
             use lean_types::lean::environment::EnvExtensionApi as _;
             let am = ext.async_mode().clone();
-            let env = crate::core::rt::compat::env_ext_modify_state(
+            let env = crate::env::typed::env_ext_modify_state(
                 ext,
                 env,
                 f.into_obj(),

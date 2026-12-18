@@ -667,7 +667,7 @@ pub mod lazy_lams {
     /// {ex}]"`.
     #[lean_obj::lean_export("Lean.MessageData.ofFormatWithInfosM._lam_0", world, boxed)]
     pub fn of_format_with_infos_m_lam_0(fmt: Obj, ctx: Obj) -> Obj {
-        match crate::core::rt::compat::pp_context_run_meta_m::<FormatWithInfos>(
+        match crate::env::typed::pp_context_run_meta_m::<FormatWithInfos>(
             PPContext::from_obj(ctx),
             fmt,
         ) {
@@ -703,7 +703,7 @@ pub mod lazy_lams {
     #[lean_obj::lean_export("Lean.MessageData.signature._lam_0", world, boxed)]
     pub fn signature_lam_0(c: Obj, ctx: Obj) -> Obj {
         let x = pp_signature_pap(c.clone());
-        match crate::core::rt::compat::pp_context_run_meta_m::<FormatWithInfos>(
+        match crate::env::typed::pp_context_run_meta_m::<FormatWithInfos>(
             PPContext::from_obj(ctx),
             x.into_obj(),
         ) {

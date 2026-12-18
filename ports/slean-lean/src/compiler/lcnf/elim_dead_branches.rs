@@ -1516,7 +1516,7 @@ pub mod entries {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         let ext = summaries_ext();
         let async_mode = ext.to_env_extension().async_mode().clone();
-        crate::core::rt::compat::persistent_ext_add_entry(
+        crate::env::typed::persistent_ext_add_entry(
             ext,
             env,
             Prod::new(fid, v),

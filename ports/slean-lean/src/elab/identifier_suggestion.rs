@@ -396,7 +396,7 @@ pub fn add(
         let mode = ext.to_env_extension().async_mode().clone();
         let entry = entry.clone();
         m.modify_env(|env| {
-            crate::core::rt::compat::persistent_ext_add_entry(
+            crate::env::typed::persistent_ext_add_entry(
                 ext.clone(),
                 env,
                 entry,
@@ -422,7 +422,7 @@ fn lookup(env: &LeanEnvironment, ext: &Obj, key: &Name) -> NameSet {
                 lean_obj::retype(Inhabited::<Table>::from_obj(Table::empty().into_obj())),
             ),
         );
-    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
+    let st = crate::env::typed::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),

@@ -62,7 +62,7 @@ pub fn register_eqns_info(
         .collect();
     crate::meta::imports::meta_modify_env(m, move |env| {
         infos.into_iter().fold(env, |env, (n, info)| {
-            crate::core::rt::compat::map_ext_insert(ext.clone(), env, n, info, false)
+            crate::env::typed::map_ext_insert(ext.clone(), env, n, info, false)
         })
     });
     Ok(())

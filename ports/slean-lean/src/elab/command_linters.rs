@@ -250,7 +250,7 @@ fn code_quality_entries(
         imports::CODE_QUALITY_LOG_EXT.get().clone(),
     );
     let mode = ext.to_env_extension().async_mode().clone();
-    crate::core::rt::compat::persistent_ext_get_state(
+    crate::env::typed::persistent_ext_get_state(
         Inhabited::from_obj(LArray::<CodeQualityLogEntry>::new().into_obj()),
         &ext,
         env.clone(),

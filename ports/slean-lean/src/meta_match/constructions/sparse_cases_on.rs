@@ -243,7 +243,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
     );
     let dn = decl_name.clone();
     modify_env(m, |env| {
-        crate::core::rt::compat::map_ext_insert(
+        crate::env::typed::map_ext_insert(
             crate::lean_globals::lean::meta::constructions::sparse_cases_on::SPARSE_CASES_ON_INFO_EXT.get().clone(),
             env,
             dn,

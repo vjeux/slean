@@ -53,7 +53,7 @@ fn with_options_meta<R>(
     if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
         crate::meta::synth_instance::with_options_unrestricted_meta(
             m,
-            crate::core::rt::compat::report_violation,
+            crate::env::globals::core_report_violation,
             k,
         )
     } else {

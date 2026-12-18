@@ -144,7 +144,7 @@ pub fn all_recommended_spellings(
             dflt(),
         )),
     );
-    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
+    let st = crate::env::typed::env_ext_get_state_unsafe(
         &inst,
         ext.to_env_extension(),
         env.clone(),
@@ -152,7 +152,7 @@ pub fn all_recommended_spellings(
         <Name as lean_types::init::prelude::NameApi>::anonymous(),
         false,
     );
-    let s = crate::core::rt::compat::persistent_ext_get_state(
+    let s = crate::env::typed::persistent_ext_get_state(
         dflt(),
         ext,
         env.clone(),

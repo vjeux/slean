@@ -26,7 +26,7 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    crate::core::rt::compat::register_env_extension::<Obj>(
+    crate::env::typed::register_env_extension::<Obj>(
         sh(lean_output_ext_mk_initial(Obj::boxed(1)).into_obj()),
         lean_types::Option::none(),
         AsyncMode::local(),
@@ -247,7 +247,7 @@ pub fn deferred_doc_check_attr_add(
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::<Name, Obj>::new(key, decl).into_obj();
     m.modify_env(|env| {
-        crate::core::rt::compat::persistent_ext_add_entry(
+        crate::env::typed::persistent_ext_add_entry(
             ext,
             env,
             entry,

@@ -2982,10 +2982,12 @@ pub fn handle_did_change_watched_files(
         .changes()
         .iter()
         .filter_map(|c| {
-            crate::core::rt::compat::file_uri_to_path_q(c.uri())
-                .get()
-                .cloned()
-                .map(|path| (c.clone(), path))
+            slean_init::system::init::system::uri::file_uri_to_path_q(lean_obj::LString::clone(
+                c.uri(),
+            ))
+            .get()
+            .cloned()
+            .map(|path| (c.clone(), path))
         })
         .collect();
     let ext_is = |path: &FilePath, e: &str| {

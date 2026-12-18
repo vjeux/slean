@@ -857,7 +857,7 @@ impl Spec {
                         .clone();
                         let async_mode = ext.to_env_extension().async_mode().clone();
                         m.inner_mut().modify_env(|env| {
-                            crate::core::rt::compat::persistent_ext_add_entry(
+                            crate::env::typed::persistent_ext_add_entry(
                                 ext,
                                 env,
                                 entry,

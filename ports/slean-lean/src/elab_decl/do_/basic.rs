@@ -741,7 +741,7 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
         let k = dec.k().clone();
         let e_result_ty = dec.result_type().clone();
         // The .ofBinderName below is mainly to interpret `__do_lift` binders as implementation details.
-        let decl_kind = crate::core::rt::compat::local_decl_kind_of_binder_name(&x);
+        let decl_kind = crate::data::vocab::local_context::kind_of_binder_name(&x) as u8;
         let k_result_ty = mk_fresh_result_type_n(m, name_of(&["kResultTy"]))?;
         dm::with_local_decl(
             m,
@@ -799,7 +799,7 @@ pub fn do_elem_cont_continue_with_unit(m: &mut DoElabM<'_>, dec: DoElemCont) -> 
     let dec = do_elem_cont_ensure_unit(m, dec)?;
     let unit = mk_p_unit(m)?;
     let unit_unit = mk_p_unit_unit(m)?;
-    let kind = crate::core::rt::compat::local_decl_kind_of_binder_name(dec.result_name());
+    let kind = crate::data::vocab::local_context::kind_of_binder_name(dec.result_name()) as u8;
     let inner = dec.k().clone();
     map_let_decl_zeta(
         m,

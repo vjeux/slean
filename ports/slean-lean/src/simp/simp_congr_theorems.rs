@@ -287,7 +287,7 @@ pub mod exports {
                 .get(),
         );
         let async_mode = ext.ext().to_env_extension().async_mode().clone();
-        Ok(crate::core::rt::compat::scoped_ext_get_state(
+        Ok(crate::env::typed::scoped_ext_get_state(
             crate::lean_globals::lean::meta::tactic::simp::simp_congr_theorems::INST_INHABITED_SIMP_CONGR_THEOREMS.get(),
             ext,
             m.env(),

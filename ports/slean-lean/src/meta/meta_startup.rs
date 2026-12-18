@@ -1672,7 +1672,7 @@ fn realize_congr_theorem(
             }
             let kinds = thm.arg_kinds().clone();
             crate::meta::imports::meta_modify_env(m, |env| {
-                crate::core::rt::compat::map_ext_insert(
+                crate::env::typed::map_ext_insert(
                     crate::lean_globals::lean::meta::congr_theorems::CONGR_KINDS_EXT
                         .get()
                         .clone(),

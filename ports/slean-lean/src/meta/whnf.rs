@@ -64,7 +64,7 @@ fn trace(
 }
 
 fn option_flags(m: &MetaM<'_>) -> u16 {
-    crate::core::rt::compat::core_ctx_option_flags(m.inner().ctx())
+    lean_types::lean::core_m::ContextApi::option_flags(m.inner().ctx())
 }
 
 fn transparency(m: &MetaM<'_>) -> TransparencyMode {
@@ -332,7 +332,7 @@ pub fn init_fn_structural_rec_arg_pos_ext()
         OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
             .into_obj()
     });
-    crate::core::rt::compat::mk_map_declaration_extension::<lean_obj::Obj>(
+    crate::env::typed::mk_map_declaration_extension::<lean_obj::Obj>(
         lean_obj::Shared::new(crate::data::data::options::name(
             "Lean.Meta.structuralRecArgPosExt",
         ))

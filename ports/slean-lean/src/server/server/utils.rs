@@ -160,7 +160,11 @@ pub fn with_prefix(a: Stream, pre: LString) -> Stream {
 /// (or the URI itself) as the file name.
 #[lean_obj::lean_export("Lean.Server.DocumentMeta.mkInputContext")]
 pub fn document_meta_mk_input_context(doc: DocumentMeta) -> InputContext {
-    let file_name = match crate::core::rt::compat::file_uri_to_path_q(doc.uri()).get() {
+    let file_name = match slean_init::system::init::system::uri::file_uri_to_path_q(
+        lean_obj::LString::clone(doc.uri()),
+    )
+    .get()
+    {
         Some(p) => FilePathApi::to_string(p).clone(),
         None => doc.uri().clone(),
     };
@@ -343,9 +347,10 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
 /// path, or `` `external:<uri> ``.
 #[lean_obj::lean_export("Lean.Server.moduleFromDocumentUri", io, boxed)]
 pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
-    let Some(path) = crate::core::rt::compat::file_uri_to_path_q(&uri)
-        .get()
-        .cloned()
+    let Some(path) =
+        slean_init::system::init::system::uri::file_uri_to_path_q(lean_obj::LString::clone(&uri))
+            .get()
+            .cloned()
     else {
         return Ok(external_uri_to_name(&uri));
     };

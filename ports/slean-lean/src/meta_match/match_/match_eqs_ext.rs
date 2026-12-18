@@ -44,7 +44,7 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
     let inst =
         crate::lean_globals::lean::meta::r#match::match_eqs_ext::INST_INHABITED_MATCH_EQNS_EXT_STATE.get();
     let mode = AsyncMode::r#async(AsyncBranch::AsyncEnv);
-    let s: MatchEqnsExtState = crate::core::rt::compat::env_ext_get_state_unsafe(
+    let s: MatchEqnsExtState = crate::env::typed::env_ext_get_state_unsafe(
         inst,
         ext,
         env.clone(),

@@ -206,7 +206,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
     let is_private = |n: &Name| crate::core::private_name::is_private_name(n);
     let inherit = |m: &mut CoreM<'_>| {
         modify_env(m, |e| {
-            crate::core::rt::compat::map_ext_insert(
+            crate::env::typed::map_ext_insert(
                 crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
                     .get()
                     .clone(),
@@ -228,7 +228,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             Some(SumView::Inl { val: md }) => {
                 let md = md.clone();
                 modify_env(m, |e| {
-                    crate::core::rt::compat::map_ext_insert(
+                    crate::env::typed::map_ext_insert(
                         crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
                             .get()
                             .clone(),
@@ -242,7 +242,7 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             Some(SumView::Inr { val: verso }) => {
                 let verso = verso.clone();
                 modify_env(m, |e| {
-                    crate::core::rt::compat::map_ext_insert(
+                    crate::env::typed::map_ext_insert(
                         crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
                             .get()
                             .clone(),

@@ -62,3 +62,4 @@ pub mod structure_startup;
 
 pub mod options_startup;
 pub mod resolve_name_startup;
+pub mod typed;

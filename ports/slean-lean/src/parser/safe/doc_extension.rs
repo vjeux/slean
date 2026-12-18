@@ -836,7 +836,7 @@ pub mod writers {
         val: T,
         allow_overwrite: bool,
     ) -> Obj {
-        crate::core::rt::compat::map_ext_insert(
+        crate::env::typed::map_ext_insert(
             ext.clone(),
             LeanEnvironment::from_obj(env),
             decl.clone(),

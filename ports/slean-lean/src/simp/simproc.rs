@@ -395,7 +395,7 @@ fn scoped_state(
     use lean_types::lean::environment::EnvExtensionApi as _;
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
-    crate::core::rt::compat::scoped_ext_get_state(
+    crate::env::typed::scoped_ext_get_state(
         crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS.get(),
         ext,
         env,
@@ -437,7 +437,7 @@ pub fn is_builtin_simproc(
         use lean_types::lean::environment::PersistentEnvExtensionApi as _;
         ext.to_env_extension().async_mode().clone()
     };
-    let st = crate::core::rt::compat::persistent_ext_get_state(
+    let st = crate::env::typed::persistent_ext_get_state(
         crate::lean_globals::lean::meta::tactic::simp::simproc::INST_INHABITED_SIMPROC_DECL_EXT_STATE
             .get()
             .clone(),

@@ -119,7 +119,7 @@ pub fn get_rintros(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
             crate::meta::discr_tree::basic::empty(),
         ));
     let mut d =
-        crate::core::rt::compat::scoped_ext_get_state(&inst, &ext, env.clone(), &async_mode, false);
+        crate::env::typed::scoped_ext_get_state(&inst, &ext, env.clone(), &async_mode, false);
     let entries_ref: lean_obj::monad::LeanRef<HashMap<Name, RIntroEntry>> =
         lean_obj::monad::LeanRef::new(
             crate::lean_globals::lean::elab::tactic::vc_gen::r_intro_attr::BUILTIN_RINTRO_ENTRIES
