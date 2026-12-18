@@ -490,7 +490,7 @@ pub mod handler {
     }
 
     msgs! {
-        M_LRED_1 = "`, recall that `[reducible]` affects the term indexing data structures used by `simp` and type class resolution";
+        M_LRED_1 = "`, recall that `[reducible]` affects the term indexing datastructures used by `simp` and type class resolution";
     }
 
     /// `.note "Use `set_option allowUnsafeReducibility true` to override …"`.

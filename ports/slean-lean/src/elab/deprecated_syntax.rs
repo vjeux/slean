@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/DeprecatedSyntax.lean` (Copyright (c) 2026 Lean FRO,
+//! Port of Lean v4.34.1's `src/Lean/Elab/DeprecatedSyntax.lean` (Copyright (c) 2026 Lean FRO,
 //! LLC, Apache 2.0): the extension recording the syntax kinds marked `deprecated_syntax`, with its
 //! startup code (the `linter.deprecated.syntax` option and the extension's registration), and
 //! `checkDeprecatedSyntax`'s decision (which message, at which syntax), over the caller's
@@ -11,7 +11,7 @@
 use crate::m;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Inhabited, InhabitedApi as _, Name, SourceInfoView, Syntax};
+use lean_types::init::prelude::{Inhabited, InhabitedApi as _, Name, Syntax};
 use lean_types::lean::elab::deprecated_syntax::{
     SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
 };
@@ -138,9 +138,8 @@ pub fn check_deprecated_syntax_with<E>(
 }
 
 /// `checkDeprecatedSyntax stx macroStack`'s decision: none unless `stx`'s kind is deprecated, else
-/// the syntax to blame and the warning. Syntax the user wrote (its head token's source info
-/// original) is blamed itself, macro-generated syntax the macro call that produced it (naming the
-/// macro that called that one, when its kind differs).
+/// the syntax to blame and the warning: the innermost macro call when `stx` comes from a macro
+/// expansion (naming the macro that called that one, when its kind differs), else `stx` itself.
 pub fn deprecated_syntax_warning(
     env: LeanEnvironment,
     stx: &Syntax,
@@ -152,15 +151,6 @@ pub fn deprecated_syntax_warning(
         Some(text) => m!(": ", text.as_str()),
         None => m!(""),
     };
-    if matches!(
-        slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
-        SourceInfoView::Original { .. }
-    ) {
-        return Some((
-            stx.clone(),
-            m!("syntax '", kind.clone(), "' has been deprecated", extra()),
-        ));
-    }
     let elems: Vec<MacroStackElem> = macro_stack.iter().take(2).cloned().collect();
     match elems.as_slice() {
         [first, second] => {
