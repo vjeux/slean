@@ -93,10 +93,6 @@ pub fn rewrite(
     symm: bool,
     config: &RewriteConfig,
 ) -> MetaResult<RewriteResult> {
-    // spec 036 FR4: v4.37's `MVarId.rewrite` checks its motive with `checkMotive?` first; it is held
-    // there, so Rust callers reach its compiled original.
-
-    #[allow(unreachable_code)]
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
         let heq_in = heq.clone();
@@ -181,7 +177,14 @@ pub fn rewrite(
         );
         lean_obj::except::try_catch(
             m,
-            |m| crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All).map(drop),
+            |m| {
+                // `check` handles binders whose type or value contains `_a`, and gives the error
+                // message when the motive is not type correct.
+                if check_motive_q(m, &alpha, &e_abst)? {
+                    return Ok(());
+                }
+                crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All).map(drop)
+            },
             |m, ex| {
                 let msg = m!(
                     "motive is not type correct:",
@@ -269,5 +272,198 @@ pub mod exports {
     ) -> MetaResult<RewriteResult> {
         crate::tactic::init_ports();
         super::rewrite(m, &mvar_id, e, heq, symm, &config)
+    }
+}
+
+// ------------------------------------------------------------------ `checkMotive?`
+
+type MotiveCache = slean_leanobj::fx::FxHashMap<crate::meta::transform::ExprStructEq, Expr>;
+
+/// `checkMotive? α eAbst` (private): whether `fun _a : α => eAbst` is type correct, assuming the
+/// subterms of `eAbst` without loose bound variables are (as when `eAbst` is `kabstract`'s
+/// result): only the subterms containing `_a` are checked, where `check` traverses the whole term.
+/// `false` when the check fails or is inconclusive (a binder whose type or value contains `_a`),
+/// the metavariable context then restored.
+fn check_motive_q(m: &mut MetaM<'_>, alpha: &Expr, e_abst: &Expr) -> MetaResult<bool> {
+    let saved = m.save_state()?;
+    lean_obj::except::try_catch(
+        m,
+        |m| {
+            m.with_transparency(TransparencyMode::All, |m| {
+                m.with_local_decl(
+                    NAME_A.get().clone(),
+                    BinderInfo::Default,
+                    alpha.clone(),
+                    |m, a| {
+                        // `a` is not instantiated eagerly: `hasLooseBVars` then tells the parts
+                        // that do not depend on the binder.
+                        let mut cache = MotiveCache::default();
+                        check_motive_visit(m, &a, e_abst, &mut cache).map(drop)
+                    },
+                )
+            })?;
+            Ok(true)
+        },
+        |m, _| {
+            m.restore(&saved)?;
+            Ok(false)
+        },
+    )
+}
+
+/// `checkMotive?.visit a e`: `e` checked, `e.instantiate1 a` returned (the binders are
+/// instantiated with free variables along the way, so `_a` is `e`'s only loose bound variable).
+fn check_motive_visit(
+    m: &mut MetaM<'_>,
+    a: &Expr,
+    e: &Expr,
+    cache: &mut MotiveCache,
+) -> MetaResult<Expr> {
+    if e.loose_bvar_range() == 0 {
+        return Ok(e.clone());
+    }
+    let key = crate::meta::transform::ExprStructEq(e.clone());
+    if let Some(r) = cache.get(&key) {
+        return Ok(r.clone());
+    }
+    let r = match e.view() {
+        ExprView::Bvar { .. } => a.clone(),
+        ExprView::App { .. } => {
+            let (f, args) = crate::tactic::expr_util::app_fn_args(e);
+            let f2 = check_motive_visit(m, a, &f, cache)?;
+            let mut args2: Vec<Expr> = Vec::with_capacity(args.len());
+            // The arguments only need checking after the first change; `f_type` is then the
+            // type of `f2 args2[..j]`, with loose bound variables for `args2[j..]`.
+            let mut f_type: Option<Expr> = if f.loose_bvar_range() > 0 {
+                Some(m.infer_type(f2.clone())?)
+            } else {
+                None
+            };
+            let mut j = 0;
+            for arg in &args {
+                let arg2 = check_motive_visit(m, a, arg, cache)?;
+                let i = args2.len();
+                if f_type.is_none() && arg.loose_bvar_range() > 0 {
+                    f_type = Some(m.infer_type(mk_app_n(f2.clone(), args2.clone()))?);
+                    j = i;
+                }
+                if let Some(mut ft) = f_type.take() {
+                    let sub = lean_obj::LArray::from_vec(args2.clone());
+                    if !matches!(ft.view(), ExprView::ForallE { .. }) {
+                        ft = m.whnf(crate::meta::basic::instantiate_rev_range(&ft, j, i, &sub))?;
+                        j = i;
+                    }
+                    let (d, b) = match ft.view() {
+                        ExprView::ForallE {
+                            binder_type, body, ..
+                        } => (binder_type.clone(), body.clone()),
+                        _ => return throw_error(m, m!("function expected")),
+                    };
+                    let d = crate::meta::basic::instantiate_rev_range(&d, j, i, &sub);
+                    let arg_ty = m.infer_type(arg2.clone())?;
+                    if !m.is_def_eq(d, arg_ty)? {
+                        return throw_error(m, m!("application type mismatch"));
+                    }
+                    f_type = Some(b);
+                }
+                args2.push(arg2);
+            }
+            mk_app_n(f2, args2)
+        }
+        ExprView::Mdata { data_0, expr } => {
+            let (d, b) = (data_0.clone(), expr.clone());
+            Expr::mdata(d, check_motive_visit(m, a, &b, cache)?)
+        }
+        ExprView::Proj {
+            type_name,
+            idx,
+            r#struct,
+        } => {
+            let (s, i, b) = (type_name.clone(), idx.clone(), r#struct.clone());
+            let b2 = check_motive_visit(m, a, &b, cache)?;
+            crate::meta::check::check_proj(m, &s, &i, &b2)?;
+            Expr::proj(s, i, b2)
+        }
+        ExprView::Lam { .. } | ExprView::ForallE { .. } | ExprView::LetE { .. } => {
+            check_motive_binders(m, a, &mut Vec::new(), false, e, cache)?;
+            calls::instantiate1(e, a)
+        }
+        _ => return throw_error(m, m!("unexpected loose bound variable")),
+    };
+    cache.insert(key, r.clone());
+    Ok(r)
+}
+
+/// `checkMotive?.visitBinders a xs isType e`: the maximal sequence of binders `e` checked, its
+/// loose bound variables `xs` and `_a`; binder types and values instantiated one at a time, the
+/// body once.
+fn check_motive_binders(
+    m: &mut MetaM<'_>,
+    a: &Expr,
+    xs: &mut Vec<Expr>,
+    is_type: bool,
+    e: &Expr,
+    cache: &mut MotiveCache,
+) -> MetaResult<()> {
+    let inst = |t: &Expr, xs: &[Expr]| {
+        slean_leanobj::instantiate::instantiate_rev(t, &lean_obj::LArray::from_vec(xs.to_vec()))
+    };
+    match e.view() {
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        }
+        | ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let d = inst(binder_type, xs);
+            if d.loose_bvar_range() > 0 {
+                return throw_error(m, m!("unsupported binder"));
+            }
+            let is_type = is_type || matches!(e.view(), ExprView::ForallE { .. });
+            let (n, bi, b) = (binder_name.clone(), binder_info.clone(), body.clone());
+            m.with_local_decl(n, bi, d, |m, x| {
+                xs.push(x);
+                let r = check_motive_binders(m, a, xs, is_type, &b, cache);
+                xs.pop();
+                r
+            })
+        }
+        ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            nondep,
+        } => {
+            let t = inst(r#type, xs);
+            let v = inst(value, xs);
+            if t.loose_bvar_range() > 0 || v.loose_bvar_range() > 0 {
+                return throw_error(m, m!("unsupported binder"));
+            }
+            let (n, b, nondep) = (decl_name.clone(), body.clone(), nondep.clone());
+            m.with_let_decl(n, t, v, nondep, 0, |m, x| {
+                xs.push(x);
+                let r = check_motive_binders(m, a, xs, is_type, &b, cache);
+                xs.pop();
+                r
+            })
+        }
+        _ => {
+            let b = check_motive_visit(m, a, &inst(e, xs), cache)?;
+            if is_type {
+                let t = m.infer_type(b)?;
+                let t = m.whnf(t)?;
+                if !matches!(t.view(), ExprView::Sort { .. }) {
+                    return throw_error(m, m!("type expected"));
+                }
+            }
+            Ok(())
+        }
     }
 }
