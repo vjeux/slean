@@ -7,7 +7,9 @@ through applications (`congrArg`/`congrFun` and their fusions) and under `fun` (
 `funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
 structure projection of a constructor (`reduceProjFn?`), a definition to unfold
-(`unfoldDeclToUnfold?`: `withDefault unfoldDefinition?`, a partial application left alone), a
+(`unfoldDeclToUnfold?`: `unfoldDefinitionAny?`, a partial application left alone; smart
+unfolding's match at the call's reducible transparency, so `List.map f []` under a `@[simp] def`
+is rewritten by `List.map_nil` first), a
 theorem whose instance argument its left-hand side leaves unassigned (`synthesizeArgs`'s
 `trySynthInstance` at the goal's local instances, spec 020 FR10), and a bubble sort by
 rewriting. (The reference prints no shadow count.)
@@ -35,6 +37,12 @@ example (a b : Nat) : (P.mk a b).x = a := by simp only
 def dbl (n : Nat) : Nat := n + n
 
 example (a : Nat) (h : a + a = 4) : dbl a = 4 := by simp only [dbl, h]
+
+@[simp] def allPos : List Nat → Prop
+  | [] => True
+  | x :: xs => 0 < x ∧ allPos xs
+
+example (f : Nat → Nat) : allPos (List.map f []) ↔ True := by simp
 
 example (f : (Nat → Nat) → Nat) (h : dbl = fun n => 2 * n) : f dbl = f (fun n => 2 * n) := by
   simp only [h]

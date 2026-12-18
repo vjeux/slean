@@ -1508,10 +1508,9 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
     }
-    // `withDefault <| unfoldDefinition? e`
-    let mut c = chk.ctx.config();
-    c.transparency = Transparency::Default;
-    let r = with_cfg(chk, c, |chk| crate::defeq::unfold_definition(chk, e))?;
+    // `unfoldDefinitionAny? e`: the head unfolded whatever the transparency, smart unfolding's
+    // matcher reduced at the call's own (`withReducible` in `Simp.main`).
+    let r = C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?;
     if r.is_some() {
         // `recordSimpTheorem (.decl fName)`
         C::simp_record_decl(chk, fname);
