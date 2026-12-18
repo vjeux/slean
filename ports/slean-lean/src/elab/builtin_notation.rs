@@ -1352,8 +1352,13 @@ pub fn elab_subst(
     ) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
+    // `($heqStx ▸ $hStx)`: the `sepBy1` after `▸` holds exactly one term.
+    let rest = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2));
+    if !slean_init::core_data::init::prelude::syntax_matches_null(rest.clone(), &Nat::from_u64(1)) {
+        return Err(crate::elab::exception::unsupported_syntax_exception());
+    }
     let heq_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(0));
-    let h_stx = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(2));
+    let h_stx = slean_init::core_data::init::prelude::syntax_get_arg(&rest, &Nat::from_u64(0));
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(m, PostponeBehavior::Yes, false)?;
     let hs = heq_stx.clone();
     let elab_heq = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
