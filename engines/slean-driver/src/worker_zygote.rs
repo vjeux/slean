@@ -225,7 +225,11 @@ impl Zygote {
         };
         // spec 042 FR3: the modules the worker's file imports, built ahead from their packs here,
         // where every later worker shares them (pure data: no environment, no initializer).
-        if let Some(file) = args.last().and_then(|u| file_of_arg(u, Path::new(cwd))) {
+        if let Some(file) = args
+            .iter()
+            .rev()
+            .find_map(|u| file_of_arg(u, Path::new(cwd)))
+        {
             let t = std::time::Instant::now();
             match slean_lean::env::pack_read::preload_file(&file) {
                 Ok(n) => slean_base::logln!(
@@ -248,8 +252,9 @@ impl Zygote {
         // header's initializers left (spec 011 FR32), and none runs fresh for it.
         if self.parents.is_some() {
             let key = args
-                .last()
-                .and_then(|u| file_of_arg(u, Path::new(cwd)))
+                .iter()
+                .rev()
+                .find_map(|u| file_of_arg(u, Path::new(cwd)))
                 .and_then(|f| slean_lean::env::pack_read::header_key(&f));
             match key {
                 Some(key) => return self.to_import_parent(conn, key),
