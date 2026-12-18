@@ -54,11 +54,14 @@ fn hex(b: &[u8]) -> String {
 /// `bytes` written to `dest` through a temporary file beside it (synced), renamed into place, and
 /// the directory synced, so that a crash right after cannot lose the rename.
 fn write_into(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    // Its own name for every write (another thread of the process may write the same pack).
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let tmp = dest.with_file_name(format!(
-        ".{}.{}.tmp",
+        ".{}.{}.{}.tmp",
         dest.file_name()
             .map_or_else(Default::default, |n| n.to_string_lossy()),
-        std::process::id()
+        std::process::id(),
+        WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     let r = std::fs::write(&tmp, bytes)
         .and_then(|()| std::fs::File::open(&tmp)?.sync_all())
@@ -88,8 +91,37 @@ pub fn raw_path_in(path: &Path, cache: Option<&Path>) -> Result<PathBuf, Error> 
     if !is_compact_file(path)? {
         return Ok(path.to_path_buf());
     }
+    // One first read at a time unpacks it: concurrent first reads (a release's tests starting
+    // together, a build's workers) each decoded the pack, a gigabyte and seconds of CPU each, and
+    // could run the machine out of memory; the others wait for the lock, then find it raw. With no
+    // lock to take (nowhere writable), each unpacks.
+    let _lock = unpack_lock(path, cache);
+    if !is_compact_file(path)? {
+        return Ok(path.to_path_buf());
+    }
     let bytes = std::fs::read(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
     unpack_read(path, bytes, cache)
+}
+
+/// The lock a first read of the pack at `path` holds while it unpacks it: `.<name>.lock` beside
+/// it, else in `cache`; `None` when neither can be written.
+fn unpack_lock(path: &Path, cache: Option<&Path>) -> Option<std::fs::File> {
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    let take = |dir: &Path| -> Option<std::fs::File> {
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(dir.join(format!(".{name}.lock")))
+            .ok()?;
+        f.lock().ok()?;
+        Some(f)
+    };
+    path.parent().and_then(take).or_else(|| {
+        let c = cache?;
+        std::fs::create_dir_all(c).ok()?;
+        take(c)
+    })
 }
 
 /// [`raw_path_in`] once the file at `path` was read, its `bytes`: what it decodes to, written in
@@ -178,8 +210,45 @@ mod tests {
         // Raw from then on: read as it is.
         assert_eq!(raw_path_in(&file, None).unwrap(), file);
         assert_eq!(std::fs::read(&file).unwrap(), raw);
-        // No temporary file left beside it.
-        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        // No temporary file left beside it (its lock stays).
+        let left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
+            "{left:?}"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR52: concurrent first reads of a compact pack (threads here, processes alike: each
+    /// takes the lock on its own descriptor) all get the raw pack, byte for byte, one of them
+    /// unpacking it while the others wait, and leave no temporary file.
+    #[test]
+    fn concurrent_first_reads_unpack_it_once() {
+        let d = scratch("concurrent");
+        let raw = sample();
+        let file = d.join("core.slean");
+        std::fs::write(&file, compact_of(&raw)).unwrap();
+        let got: Vec<PathBuf> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| raw_path_in(&file, None).unwrap()))
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        assert!(got.iter().all(|p| p == &file));
+        assert_eq!(std::fs::read(&file).unwrap(), raw);
+        let left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
+            "{left:?}"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
