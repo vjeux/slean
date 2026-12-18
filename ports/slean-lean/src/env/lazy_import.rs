@@ -148,26 +148,14 @@ pub fn unforced(idx: usize, s: &Obj) -> bool {
     is_lazy(idx, s) && matches!(lean_obj::graph::node(s), lean_obj::graph::Node::Thunk(None))
 }
 
-/// A persistent heap-allocated dummy `ImportM.Context` (tag-0 2-field constructor `{ env, opts }`):
-/// pure extensions' `addImportedFn`s never read its fields, but compiled Lean (such as v4.37's
-/// held `ScopedEnvExtension.addImportedFn`) emits `lean_inc_ref(ctx)` assuming a heap object
-/// rather than a scalar `Obj::boxed(0)` (spec 017 FR23, spec 036 FR4).
-pub(crate) fn dummy_import_ctx() -> Obj {
-    static CTX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        use lean_types::ProdApi as _;
-        lean_types::Prod::new(Obj::boxed(0), Obj::boxed(0)).into_obj()
-    });
-    CTX.get().clone()
-}
-
-/// The state the loop sets for an extension: `addImportedFn entries` (an `ImportM` action, given
-/// a dummy context: neither pure constructor's reads it) with its imported entries, the heartbeats it
-/// allocates not charged to this thread.
-fn compute(add_imported_fn: &Obj, entries: &Obj) -> Obj {
+/// The state the loop sets for an extension: `addImportedFn entries` (an `ImportM` action) in the
+/// import's context `ctx` (v4.37's `registerSimpleScopedEnvExtensionWithSummaries` reads its
+/// `env`), with its imported entries, the heartbeats it allocates not charged to this thread.
+fn compute(add_imported_fn: &Obj, entries: &Obj, ctx: &Obj) -> Obj {
     let hb = lean_types::externs::init::system::io::get_num_heartbeats();
     let r = decode_est_out(Closure::cast_ref(add_imported_fn).apply3(
         entries.clone(),
-        dummy_import_ctx(),
+        ctx.clone(),
         Obj::boxed(0),
     ));
     let _ = lean_types::externs::init::system::io::set_num_heartbeats(hb);
@@ -184,13 +172,14 @@ fn compute(add_imported_fn: &Obj, entries: &Obj) -> Obj {
 }
 
 /// The lazy state of the extension with index `idx` (pure by construction): a thunk computing
-/// [`compute`] on `entries`; `None` when `idx` is past the extensions that can be lazy.
-pub fn lazy_state(idx: usize, add_imported_fn: Obj, entries: Obj) -> Option<Obj> {
+/// [`compute`] on `entries` in the import's context `ctx`; `None` when `idx` is past the extensions
+/// that can be lazy.
+pub fn lazy_state(idx: usize, add_imported_fn: Obj, entries: Obj, ctx: Obj) -> Option<Obj> {
     if !may_be_lazy(idx) {
         return None;
     }
-    let f = Closure::from_fn_with(vec![add_imported_fn, entries], 1, |caps, _unit| {
-        compute(&caps[0], &caps[1])
+    let f = Closure::from_fn_with(vec![add_imported_fn, entries, ctx], 1, |caps, _unit| {
+        compute(&caps[0], &caps[1], &caps[2])
     });
     Some(thunk_mk_boxed(Obj::boxed(0), f.into_obj()))
 }

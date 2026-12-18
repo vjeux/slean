@@ -2601,7 +2601,8 @@ fn finalize_loop(
     let lazy = crate::env::lazy_import::mode();
     let mut prefetch = if i == 0 && lazy == crate::env::lazy_import::Mode::Off {
         let descrs = persistent_env_extensions();
-        crate::env::parallel_import::start(&descrs, |j| {
+        let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
+        crate::env::parallel_import::start(&descrs, ctx.into_obj(), |j| {
             let d = descrs.get(j).expect("in range");
             let s = fpe_get_state(
                 EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
@@ -2650,6 +2651,7 @@ fn finalize_loop(
                 ext_idx,
                 descr.add_imported_fn().clone(),
                 s.imported_entries().clone().into_obj(),
+                ctx.clone().into_obj(),
             )
         })
         .flatten();

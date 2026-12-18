@@ -122,9 +122,9 @@ fn buffer_bytes(r: &Obj) -> Vec<u8> {
         .to_vec()
 }
 
-/// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
+/// Runs `f` (an `addImportedFn`) on `entries` in the import's context `ctx` on this thread, with
 /// what it prints captured.
-fn run(f: &Obj, entries: Obj) -> Done {
+fn run(f: &Obj, entries: Obj, ctx: Obj) -> Done {
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
     let old_out = lean_types::externs::init::system::io::set_stdout(
         slean_init::system::init::system::io::of_buffer(out_ref.clone()),
@@ -132,11 +132,7 @@ fn run(f: &Obj, entries: Obj) -> Done {
     let old_err = lean_types::externs::init::system::io::set_stderr(
         slean_init::system::init::system::io::of_buffer(err_ref.clone()),
     );
-    let r = decode_est_out(Closure::cast_ref(f).apply3(
-        entries,
-        crate::env::lazy_import::dummy_import_ctx(),
-        Obj::boxed(0),
-    ));
+    let r = decode_est_out(Closure::cast_ref(f).apply3(entries, ctx, Obj::boxed(0)));
     lean_types::externs::init::system::io::set_stdout(old_out);
     lean_types::externs::init::system::io::set_stderr(old_err);
     // not a Lean exception: the import's `IO` error, handed back.
@@ -153,9 +149,12 @@ fn run(f: &Obj, entries: Obj) -> Done {
 }
 
 /// Starts a worker for every pure extension with enough imported entries. `entries(i)` is the
-/// `importedEntries` of the `i`-th persistent extension.
+/// `importedEntries` of the `i`-th persistent extension; `ctx` is the import's `ImportM.Context`
+/// (v4.37's `registerSimpleScopedEnvExtensionWithSummaries` reads the module summaries from its
+/// `env`).
 pub fn start(
     descrs: &LArray<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>>,
+    ctx: Obj,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
 ) -> Option<Prefetch> {
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
@@ -188,10 +187,11 @@ pub fn start(
         let d = descrs.get(i).expect("an extension");
         let f = Shared::new(d.add_imported_fn().clone());
         let es = Shared::new(es.into_obj());
+        let ctx = Shared::new(ctx.clone());
         let h = std::thread::Builder::new()
             .name("slean-import-ext".into())
             .stack_size(256 << 20)
-            .spawn(move || run(f.get(), es.into_inner()))
+            .spawn(move || run(f.get(), es.into_inner(), ctx.into_inner()))
             .expect("a worker thread");
         jobs.insert(i, h);
     }
