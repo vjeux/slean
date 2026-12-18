@@ -6,7 +6,8 @@
 
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
-    Expr, ExprView, Mon, MonApi as _, MonView, Poly, PolyApi as _, PolyView, Power, PowerApi as _,
+    Expr, ExprApi as _, ExprView, Mon, MonApi as _, MonView, Poly, PolyApi as _, PolyView, Power,
+    PowerApi as _,
 };
 use std::cmp::Ordering;
 
@@ -674,6 +675,120 @@ pub fn poly_pow_nc(p: Poly, k: &Nat) -> Poly {
 }
 
 /// `Expr.toPoly e`.
+/// `Poly.length p` (v4.37): the number of monomials.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.length", boxed)]
+pub fn poly_length(p: &Poly) -> Nat {
+    let mut n: u64 = 0;
+    let mut p = p;
+    while let PolyView::Add { p: rest, .. } = p.view() {
+        n += 1;
+        p = rest;
+    }
+    Nat::from_u64(n)
+}
+
+/// `Power.toExpr pw` (v4.37): `x` or `x ^ k`.
+pub fn power_to_expr(pw: &Power) -> Expr {
+    let var = Expr::var(pw.x().clone());
+    if *pw.k() == Nat::small(1) {
+        var
+    } else {
+        Expr::pow(var, pw.k().clone())
+    }
+}
+
+/// `Mon.toExpr m` (v4.37): the product of the powers, left-nested, or `1`.
+pub fn mon_to_expr(m: &Mon) -> Expr {
+    match m.view() {
+        MonView::Mult { p: pw, m } => mon_to_expr_go(m.clone(), power_to_expr(pw)),
+        _ => Expr::num(int(1)),
+    }
+}
+
+/// `Mon.toExpr.go m acc`: `acc` times the powers of `m`, left-nested.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.toExpr.go")]
+pub fn mon_to_expr_go(m: Mon, acc: Expr) -> Expr {
+    let mut acc = acc;
+    let mut m = m;
+    loop {
+        let next = match m.view() {
+            MonView::Mult { p: pw, m: rest } => {
+                acc = Expr::mul(acc, power_to_expr(pw));
+                rest.clone()
+            }
+            _ => return acc,
+        };
+        m = next;
+    }
+}
+
+/// `Poly.toExpr p` (v4.37): the sum of the terms, left-nested, the constant last unless it is `0`.
+pub fn poly_to_expr(p: &Poly) -> Expr {
+    match p.view() {
+        PolyView::Add { k, v: m, p: rest } => poly_to_expr_go(rest.clone(), term_to_expr(k, m)),
+        PolyView::Num { k } => Expr::num(k.clone()),
+        _ => unreachable!("Poly has two constructors"),
+    }
+}
+
+/// `Poly.toExpr.goTerm k m`: `m` or `k * m`.
+fn term_to_expr(k: &Int, m: &Mon) -> Expr {
+    if *k == int(1) {
+        mon_to_expr(m)
+    } else {
+        Expr::mul(Expr::num(k.clone()), mon_to_expr(m))
+    }
+}
+
+/// The export of `Poly.toExpr.goTerm k m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr.goTerm")]
+pub fn poly_to_expr_go_term(k: Int, m: Mon) -> Expr {
+    term_to_expr(&k, &m)
+}
+
+/// `Poly.toExpr.go p acc`: `acc` plus the terms of `p`, left-nested, the constant last unless it
+/// is `0`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr.go")]
+pub fn poly_to_expr_go(p: Poly, acc: Expr) -> Expr {
+    let mut acc = acc;
+    let mut p = p;
+    loop {
+        let next = match p.view() {
+            PolyView::Num { k } => {
+                return if is_zero(k) {
+                    acc
+                } else {
+                    Expr::add(acc, Expr::num(k.clone()))
+                };
+            }
+            PolyView::Add { k, v: m, p: rest } => {
+                acc = Expr::add(acc, term_to_expr(k, m));
+                rest.clone()
+            }
+            _ => unreachable!("Poly has two constructors"),
+        };
+        p = next;
+    }
+}
+
+/// The export of `Power.toExpr pw`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.toExpr")]
+pub fn entry_power_to_expr(pw: Power) -> Expr {
+    power_to_expr(&pw)
+}
+
+/// The export of `Mon.toExpr m`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.toExpr")]
+pub fn entry_mon_to_expr(m: Mon) -> Expr {
+    mon_to_expr(&m)
+}
+
+/// The export of `Poly.toExpr p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr")]
+pub fn entry_poly_to_expr(p: Poly) -> Expr {
+    poly_to_expr(&p)
+}
+
 #[lean_obj::lean_export("Lean.Grind.CommRing.Expr.toPoly")]
 pub fn to_poly(e: Expr) -> Poly {
     to_poly_ref(&e)

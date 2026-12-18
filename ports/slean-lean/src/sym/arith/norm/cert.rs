@@ -449,10 +449,23 @@ pub fn packed_base(l: &RingExpr, r: &RingExpr) -> Nat {
     )
 }
 
-/// `kronMaxBits`: the largest number of bits of the values at the point in the Kronecker
+/// `kronMaxBits` (private): the largest number of bits of the values at the point in the Kronecker
 /// certificates.
+const KRON_MAX_BITS: u64 = 1_000_000;
+
+lean_obj::lean_const! {
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.kronMaxBits",
+        module = "Lean.Meta.Sym.Arith.Norm"
+    )]
+    pub c_kron_max_bits "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.kronMaxBits" = {
+        lean_obj::cst::nat(KRON_MAX_BITS)
+    }
+}
+
+/// `kronMaxBits` as a `Nat`.
 pub fn kron_max_bits() -> Nat {
-    Nat::small(1_000_000)
+    Nat::from_u64(KRON_MAX_BITS)
 }
 
 /// `ofPackedPoly.code B m`: `Σ kᵢ * B ^ xᵢ`.
