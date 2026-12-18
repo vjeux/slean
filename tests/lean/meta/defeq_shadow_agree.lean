@@ -25,8 +25,14 @@ binders, asked again within one unification and answered from the question's mem
 compositions with different arguments (`Function.comp`'s body `f (g x)` is simple for
 `isNonTrivialRegular`, so `tryHeuristic` is skipped and lazy delta reduction unfolds both sides,
 whose `fun`s `isDefEqBinding` compares), and two `∀`s with a `DecidableEq α` binder (each
-domain's `isClass?` in `isDefEqBindingDomain`: `DecidableEq` unfolds to a telescope): the engine
-takes Meta's names. (The reference prints no shadow counts.)
+domain's `isClass?` in `isDefEqBindingDomain`: `DecidableEq` unfolds to a telescope), and
+inequalities and equations between sums of variables associated differently
+(`x ≤ (a + b) + 1 =?= x ≤ a + (b + 1)`: `Nat.add`'s smart unfolding reduces the same matches over
+free variables again, whose `whnfCore` and `whnf` Meta does not cache, each `reduceMatcher?`
+taking its alternatives' telescope; the checker's cached reductions take those names again,
+`ReduceCtx::replay_names`): the engine takes Meta's names. Positive control: with the checker's
+cached reductions taking no names, the sums' questions differ. (The reference prints no shadow
+counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -152,6 +158,12 @@ example (x y : Nat)
 
 example (h : Nat → Nat → Nat) (g : Nat → Nat) :
     Function.comp (h (2 + 2)) g = Function.comp (h 4) g := rfl
+
+example (x a b : Nat) (h : x ≤ (a + b) + 1) : x ≤ a + (b + 1) := h
+
+example (a b : Nat) : (a + b) + 1 = a + (b + 1) := rfl
+
+example (x a b c : Nat) (h : x ≤ ((a + b) + c) + 1) : x ≤ a + (b + (c + 1)) := h
 
 example (h : ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ True) :
     ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ id True := h

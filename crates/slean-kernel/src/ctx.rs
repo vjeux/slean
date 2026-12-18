@@ -160,6 +160,21 @@ pub trait ReduceCtx: Sized {
         true
     }
 
+    /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose
+    /// reductions take none): the generator's index, the names taken so far inside misses of
+    /// Meta's own caches, and whether the names taken now count for a replay (not inside such a
+    /// miss, nor inside a computation Meta does not make). A cached `whnf_core` or `whnf` result
+    /// keeps the names its computation took, for the hits Meta recomputes ([`Self::replay_names`]).
+    #[inline(always)]
+    fn name_counter(&self) -> Option<(u64, u64, bool)> {
+        None
+    }
+
+    /// Takes `n` names from the generator again: a cached reduction whose computation Meta makes
+    /// again (it never caches `whnfCore`, nor `whnf` of a term with free variables).
+    #[inline(always)]
+    fn replay_names(&mut self, _n: u32) {}
+
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
     /// definitions, delayed assignments), tried before the recursor and quotient rules.

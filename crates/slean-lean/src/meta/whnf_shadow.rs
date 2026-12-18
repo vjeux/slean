@@ -1168,6 +1168,14 @@ impl ReduceCtx for MetaCtx {
         !self.mvar_lets.get()
     }
 
+    fn name_counter(&self) -> Option<(u64, u64, bool)> {
+        Some(self.arena.name_counter())
+    }
+
+    fn replay_names(&mut self, n: u32) {
+        self.arena.replay_names(n);
+    }
+
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
         let k = fv.0 & !FOREIGN_FVAR;
         if k >= PLACEHOLDER_FVAR {

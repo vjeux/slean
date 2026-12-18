@@ -1045,6 +1045,24 @@ impl MCtx {
         n
     }
 
+    /// The generator's index, the names the outermost misses of Meta's caches took so far
+    /// ([`lean_miss`]), and whether names taken now count for a replay (outside such a miss and
+    /// outside a computation Meta does not make): [`slean_kernel::ctx::ReduceCtx::name_counter`].
+    pub fn name_counter(&self) -> (u64, u64, bool) {
+        (
+            self.ngen.idx,
+            self.miss_names,
+            self.miss_depth == 0 && self.silent == 0,
+        )
+    }
+
+    /// Takes `n` names again ([`MCtx::skip_name`] each): a cached reduction Meta recomputes.
+    pub fn replay_names(&mut self, n: u32) {
+        for _ in 0..n {
+            self.skip_name();
+        }
+    }
+
     /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
     /// itself: the names after it are Meta's.
     pub fn skip_name(&mut self) {

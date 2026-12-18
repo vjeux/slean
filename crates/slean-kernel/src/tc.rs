@@ -44,8 +44,8 @@ impl Session {
 #[derive(Default)]
 pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
-    whnf_core: FxHashMap<u32, ExprId>,
-    whnf: FxHashMap<u32, ExprId>,
+    whnf_core: FxHashMap<u32, (ExprId, u32)>,
+    whnf: FxHashMap<u32, (ExprId, u32)>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
     unit_like: FxHashMap<ExprId, bool>,
@@ -408,8 +408,10 @@ pub struct Checker<'a, C = Kernel> {
     pub unfolds: Option<FxHashMap<NameId, u64>>,
     eager_reduce: bool,
     infer_cache: [FxHashMap<u32, ExprId>; 2],
-    whnf_core_cache: FxHashMap<u32, ExprId>,
-    whnf_cache: FxHashMap<u32, ExprId>,
+    /// `whnf_core` and `whnf` results, each with the names its computation took
+    /// ([`ReduceCtx::name_counter`]).
+    whnf_core_cache: FxHashMap<u32, (ExprId, u32)>,
+    whnf_cache: FxHashMap<u32, (ExprId, u32)>,
     unfold_cache: FxHashMap<u32, ExprId>,
     /// Where theorem values left out of the store come from, and those loaded into `st` this
     /// session (spec 014 FR12).
@@ -2014,15 +2016,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&r) = self.whnf_core_cache.get(&e.raw()) {
+        if cacheable && let Some(&(r, names)) = self.whnf_core_cache.get(&e.raw()) {
+            // Meta never caches `whnfCore`: it takes its names again.
+            if names != 0 {
+                self.ctx.replay_names(names);
+            }
             return Ok(r);
         }
+        let before = self.ctx.name_counter();
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
         let (r, cache) = r?;
-        if cacheable && cache && !cheap_rec && !cheap_proj && self.ctx.caches_reliable() {
-            self.whnf_core_cache.insert(e.raw(), r);
+        if cacheable
+            && cache
+            && !cheap_rec
+            && !cheap_proj
+            && self.ctx.caches_reliable()
+            && let Some(names) = self.names_since(before)
+        {
+            self.whnf_core_cache.insert(e.raw(), (r, names));
         }
         Ok(r)
     }
@@ -2033,6 +2046,25 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     #[inline(always)]
     fn cacheable(&self, e: ExprId) -> bool {
         !C::MVARS || !self.st.expr(e).has_expr_mvar()
+    }
+
+    /// The names the computation since `before` (its [`ReduceCtx::name_counter`]) took that a
+    /// recomputation takes again: all of them but those taken on misses of Meta's caches, whose
+    /// results hit there next time. `None` when it took names that do not count (inside such a
+    /// miss, or in a computation Meta does not make): its result is not cached.
+    fn names_since(&self, before: Option<(u64, u64, bool)>) -> Option<u32> {
+        let Some((i0, m0, counting)) = before else {
+            return Some(0);
+        };
+        let (i1, m1, _) = self.ctx.name_counter()?;
+        let taken = i1.saturating_sub(i0);
+        if taken == 0 {
+            return Some(0);
+        }
+        if !counting {
+            return None;
+        }
+        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0))).ok()
     }
 
     /// Whether a fact about the pair `t`, `s` may be cached: always without metavariables;
@@ -2135,15 +2167,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             _ => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&r) = self.whnf_cache.get(&e.raw()) {
+        if cacheable && let Some(&(r, names)) = self.whnf_cache.get(&e.raw()) {
+            // Meta caches `whnf` only for terms without free variables: it takes the names of
+            // another's computation again (`useWHNFCache`).
+            if names != 0 && self.st.expr(e).has_fvar() {
+                self.ctx.replay_names(names);
+            }
             return Ok(r);
         }
+        let before = self.ctx.name_counter();
         self.enter()?;
         let r = self.whnf_loop(e);
         self.depth -= 1;
         let r = r?;
-        if cacheable && self.ctx.caches_reliable() {
-            self.whnf_cache.insert(e.raw(), r);
+        if cacheable
+            && self.ctx.caches_reliable()
+            && let Some(names) = self.names_since(before)
+        {
+            self.whnf_cache.insert(e.raw(), (r, names));
         }
         Ok(r)
     }
