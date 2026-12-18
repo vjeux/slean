@@ -144,13 +144,15 @@ pub trait SynthHost: ArenaCtx {
         v: (Option<AbstractResult>, u8),
     );
 
-    /// `findCachedResult?` in Meta's resolution cache for a nested query without metavariables
-    /// whose key `key` mentions the question's variables only: the entry for its raw key, else for
-    /// its `SynthNorm` key (whose entries outlive the declaration that made them), as its value and
-    /// the reads it rests on; `None` where Meta's cache has none (or the host no such cache).
+    /// `findCachedResult?` in Meta's resolution cache for a nested query of kind `kind` whose key
+    /// `key` mentions the question's variables only: the entry for its raw key, else, for a query
+    /// without metavariables, for its `SynthNorm` key (whose entries outlive the declaration that
+    /// made them), as its value and the reads it rests on; `None` where Meta's cache has none (or
+    /// the host no such cache).
     fn lean_cache_find(
         _chk: &mut Checker<'_, Self>,
         _key: ExprId,
+        _kind: PreprocessKind,
     ) -> R<Option<(Option<AbstractResult>, u8)>> {
         Ok(None)
     }
@@ -1552,7 +1554,7 @@ pub fn main_cached<C: SynthHost>(
 
 /// `PreprocessKind`
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum PreprocessKind {
+pub enum PreprocessKind {
     NoMVars,
     MVarsNoOutputParams,
     MVarsOutputParams,
@@ -1780,11 +1782,10 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         return apply_abstract_result(chk, ty, r);
     }
     // Meta's cache, which keeps the answers of Lean's queries for the questions and the
-    // declarations after (its persistent tier, under the `SynthNorm` key, which names variables by
-    // position: the search's own variables too), for a query without metavariables the kept answers
-    // above do not hold.
-    let lean = closed && kind == PreprocessKind::NoMVars;
-    if lean && let Some((r, reads)) = C::lean_cache_find(chk, key)? {
+    // declarations after: under every query's raw key, and a query without metavariables'
+    // `SynthNorm` key in its persistent tier (which names variables by position: the search's own
+    // variables too), for a query the kept answers above do not hold.
+    if let Some((r, reads)) = C::lean_cache_find(chk, key, kind)? {
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         if cached {
             C::nested_insert(chk, closed, nkey, (r.clone(), reads));
@@ -1816,9 +1817,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     if cached {
         C::nested_insert(chk, closed, nkey, (r.clone(), reads));
     }
-    if lean {
-        C::lean_cache_add(chk, key, &r, reads);
-    }
+    C::lean_cache_add(chk, key, &r, reads);
     apply_abstract_result(chk, ty, r)
 }
 

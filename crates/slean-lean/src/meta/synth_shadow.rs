@@ -108,6 +108,7 @@ pub(crate) struct LeanTiers {
             lean_types::lean::meta::basic::SynthInstanceCacheKey,
             Vec<ExprId>,
         )>,
+        slean_meta_arena::synth::PreprocessKind,
     )>,
     /// What Meta's cache gets with the question's answer, in order (`insertCacheEntry key entry
     /// persist`).
@@ -637,8 +638,9 @@ impl SynthHost for MetaCtx {
     fn lean_cache_find(
         chk: &mut slean_kernel::Checker<'_, Self>,
         key: ExprId,
+        kind: slean_meta_arena::synth::PreprocessKind,
     ) -> slean_kernel::R<Option<(Option<AbstractResult>, u8)>> {
-        Ok(lean_cache_find(chk, key))
+        Ok(lean_cache_find(chk, key, kind))
     }
 
     fn lean_cache_add(
@@ -1753,6 +1755,7 @@ pub(crate) fn record_search_deps(
 fn lean_cache_find(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     key: ExprId,
+    kind: slean_meta_arena::synth::PreprocessKind,
 ) -> Option<(Option<AbstractResult>, u8)> {
     use crate::meta::synth_instance::cache;
     use lean_types::lean::meta::basic::{
@@ -1772,7 +1775,10 @@ fn lean_cache_find(
     } else {
         None
     };
-    let norm = slean_meta_arena::synth::synth_norm(chk, key, &insts);
+    // Only a query without metavariables is normalized (`normalizeContext?`).
+    let norm = (kind == slean_meta_arena::synth::PreprocessKind::NoMVars)
+        .then(|| slean_meta_arena::synth::synth_norm(chk, key, &insts))
+        .flatten();
     let norm_key = match &norm {
         Some(n) => {
             let ty = encode_expr(chk, n.norm_type, &mut memo);
@@ -1836,8 +1842,10 @@ fn lean_cache_find(
         {
             Some(e) => (e, true),
             None => {
-                l.missed
-                    .push(key, (raw_key, cache_key.map(|k| (k, idx2fvar.clone()))));
+                l.missed.push(
+                    key,
+                    (raw_key, cache_key.map(|k| (k, idx2fvar.clone())), kind),
+                );
                 return None;
             }
         },
@@ -1858,11 +1866,9 @@ fn lean_cache_find(
     let Some(r) = entry.result_q().get().cloned() else {
         return Some((None, reads));
     };
-    if r.expr().has_mvar() || r.mvars().len() != 0 {
-        return None;
-    }
-    // Decoded with the question's decoder (its variables all decoded), then instantiated with the
-    // closure's variables where the entry is the normalized key's.
+    // Decoded with the question's decoder (its variables all decoded; a metavariable by its name, an
+    // abstracted one as an opening takes it: by its count), then instantiated with the closure's
+    // variables where the entry is the normalized key's.
     let mut dec = l.dec.take()?;
     let ids = crate::data::util::collect_fvars::collect_fvars(
         crate::lean_globals::lean::util::collect_f_vars::DEFAULT
@@ -1880,8 +1886,14 @@ fn lean_cache_find(
     } else {
         None
     };
+    let mvars: Option<Vec<ExprId>> = r
+        .mvars()
+        .iter()
+        .map(|m| dec.expr(&mut chk.st, m.as_obj()))
+        .collect();
     state(chk).lean.as_mut()?.dec = Some(dec);
     let mut e = e?;
+    let mvars = mvars?;
     if normalized {
         e = chk.instantiate_rev(e, &idx2fvar);
     }
@@ -1893,8 +1905,8 @@ fn lean_cache_find(
     Some((
         Some(AbstractResult {
             param_names,
-            num_mvars: 0,
-            mvars: Vec::new(),
+            num_mvars: mvars.len(),
+            mvars,
             expr: e,
         }),
         reads,
@@ -1918,10 +1930,18 @@ fn lean_cache_add(
     let Some(l) = state(chk).lean.as_mut() else {
         return;
     };
-    let Some((raw_key, norm)) = l.missed.take(key) else {
+    let Some((raw_key, norm, kind)) = l.missed.take(key) else {
         return;
     };
-    let kind = crate::meta::imports::PreprocessKind::NoMVars as u8;
+    let kind = {
+        use crate::meta::imports::PreprocessKind as P;
+        use slean_meta_arena::synth::PreprocessKind as K;
+        (match kind {
+            K::NoMVars => P::NoMVars,
+            K::MVarsNoOutputParams => P::MvarsNoOutputParams,
+            K::MVarsOutputParams => P::MvarsOutputParams,
+        }) as u8
+    };
     // `cacheValue? kind abstResult? result?`: a closed answer as itself.
     let value = |a: Option<lean_types::lean::meta::basic::AbstractMVarsResult>| {
         let result = a
