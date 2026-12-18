@@ -1,0 +1,44 @@
+# port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), kernel-perf lane's ledger (Elab.PreDefinition,
+# Meta.ArgsPacker, Elab.Do, the core tactics of Meta.Tactic): the ported declarations whose Lean
+# source v4.37.0 changed that this lane accounted for, one `<decl>  # <how>` a line, sorted by
+# declaration: re-ported (the commit, and what changed), or checked to compute as before (why).
+Lean.Elab.Do.DoElemCont.mkBindUnlessPure  # re-ported in 1bbd70484 (a duplicable pure value replaces the bound variable: replaceFVarsM)
+Lean.Elab.Do.elabDoTry  # re-ported in 1bbd70484 (the finally block elaborated at its token, enterFinally given the sequence)
+Lean.Elab.Do.enterFinally  # re-ported in 1bbd70484 (takes the finally sequence)
+Lean.Elab.Do.withoutControl  # re-ported in 1bbd70484 (takes the doSeq, refuses reassigned mut variables, names a finally block)
+Lean.Elab.Eqns.tryURefl  # re-ported in dd435a302 (declNames: Eq.refl of the left side unfolded once when both sides apply one)
+Lean.Elab.Mutual.addPreDefsFromUnary  # re-ported in dd435a302 (the unary definition without the docstring)
+Lean.Elab.Structural.addSmartUnfoldingDef  # re-ported in dd435a302 (takes every function's recursive argument)
+Lean.Elab.Structural.addSmartUnfoldingDefAux  # re-ported in dd435a302 (recFns: a match is marked when it is on any of them)
+Lean.Elab.Structural.mkBRecOnF  # computes as before: unchanged; replaceRecApps, which also replaces in discriminants, re-ported in dd435a302
+Lean.Elab.Structural.registerEqnsInfo  # re-ported in dd435a302 (also inserts into Meta.WHNF's structuralRecArgPosExt)
+Lean.Elab.Structural.structuralRecursion  # re-ported in dd435a302 (smart unfolding gets every function's position)
+Lean.Elab.WF.mkFix  # re-ported in dd435a302 (the relation is WellFoundedRelation.rel)
+Lean.Elab.WF.solveDecreasingGoals  # re-ported in dd435a302 (the tactics run on goal copies: withGoalCopies)
+Lean.MVarId.clear  # computes as before: localInsts.erase fvarId removes the same local instance as the findFinIdx?/eraseIdx it replaces
+Lean.MVarId.contradictionCore  # computes as before: unchanged; elimEmptyInductive only became public (c6a342220)
+Lean.MVarId.rewrite  # re-ported in 8c3b66f1b (checkMotive? before the full check)
+Lean.Meta.ArgsPacker.Mutual.curryType  # computes as before: unchanged; unpackType's balanced tree is in 32bc41e74
+Lean.Meta.ArgsPacker.Mutual.mkCodomain  # re-ported in 32bc41e74 (the balanced PSum tree, mkCasesOn omitting equal branches)
+Lean.Meta.ArgsPacker.Mutual.pack  # re-ported in 32bc41e74 (the balanced PSum tree)
+Lean.Meta.ArgsPacker.Mutual.packType  # re-ported in 32bc41e74 (the balanced PSum tree)
+Lean.Meta.ArgsPacker.Mutual.uncurryND  # re-ported in 32bc41e74 (casesOn over the balanced tree)
+Lean.Meta.ArgsPacker.Mutual.uncurryWithType  # re-ported in 32bc41e74 (casesOn over the balanced tree)
+Lean.Meta.ArgsPacker.Mutual.unpack  # re-ported in 32bc41e74 (the balanced PSum tree)
+Lean.Meta.ArgsPacker.Unary.uncurry  # computes as before: unchanged, and so is the Unary casesOn it calls (v4.37 changed Mutual's)
+Lean.Meta.ArgsPacker.curryProj  # computes as before: unchanged; unpackType's balanced tree is in 32bc41e74
+Lean.Meta.ArgsPacker.pack  # computes as before: unchanged; Mutual.pack re-ported in 32bc41e74
+Lean.Meta.ElimEmptyInductive.elim  # computes as before: unchanged; elimEmptyInductive only became public (c6a342220)
+Lean.Meta.Split.applyMatchSplitter  # re-ported in d829f891c (applyMatchSplitterCore with generalizeMatchPropDiscrs and generalizeMatchDiscrs)
+Lean.Meta.getConstUnfoldEqnFor?  # re-ported in dd435a302 (its rfl proof is Elab.Eqns.tryURefl's)
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.getEqnsFor?  # computes as before: v4.37 added its docstring; mkEqns re-ported in dd435a302
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn  # computes as before: v4.37 added its docstring
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof  # re-ported in dd435a302 (reflOrProve, tryURefl unfolding the declaration)
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go  # re-ported in dd435a302 (reflOrProve, rwMatcherLHS?)
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes  # re-ported in dd435a302 (normalizeEqn first, splitMatch?, withoutExporting)
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqns  # re-ported in dd435a302 (realizeEqns, alreadyGenerated?)
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses  # computes as before: v4.37 changed its docstring
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType  # computes as before: v4.37 changed its docstring
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch?  # re-ported in dd435a302 (findMatchToSplit? candidates, Split.refineMatch, normalizeEqn)
+_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS  # re-ported in dd435a302 (the unfolding theorem for nonrecursive definitions too)
+_private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.elimMutualRecursion  # re-ported in dd435a302 (ensureNoRecFn on the _f values)
