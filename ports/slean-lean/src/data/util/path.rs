@@ -683,9 +683,9 @@ pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::syst
 }
 
 /// `private builtin_initialize oleanRootCacheRef : IO.Ref (SearchPath × List (Name × FilePath)) ←
-/// IO.mkRef ([], [])` (src/Lean/Util/Path.lean:134): its `initFn`.
+/// IO.mkRef ([], [])` (src/Lean/Util/Path.lean:137): its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2",
+    "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.1261712593._hygCtx._hyg.2",
     io,
     boxed
 )]
