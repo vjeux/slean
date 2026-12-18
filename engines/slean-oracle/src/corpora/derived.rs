@@ -3,7 +3,10 @@
 //! - `slean-tests`: slean's own dedicated Lean tests (`tests/lean/**/*.lean` of the slean
 //!   checkout, e.g. environment branching and realizations, restore rules, parser recovery),
 //!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
-//!   on both sides; exit status, output and the .olean's bytes compared.
+//!   on both sides; exit status, output and the .olean's bytes compared. A test's modules of its
+//!   own (`import M` where `M.lean` is in the test's directory, `M.N` in `M/N.lean`) are compiled
+//!   first, each after its own such imports, with the copy on `LEAN_PATH` (spec 040 FR88); they
+//!   are not items themselves.
 //! - `tc-unifier-traces`: the week-4 checkpoint of the port (Lean's type class and
 //!   unifier trace tests green): the tests of `lean-tests` whose file sets a type class or
 //!   unifier trace option (`trace.Meta.synthInstance…`, `trace.Meta.synthPending`,
@@ -36,6 +39,41 @@ fn lean_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
+/// The modules `file` imports that are files of `dir` (`import M.N` with `dir/M/N.lean`), each
+/// after the ones it imports itself, every one once: what a test compiles before it runs
+/// (spec 040 FR88). Paths are relative to `dir`, as the test's copy of it runs them.
+pub fn local_imports(dir: &Path, file: &Path) -> Vec<PathBuf> {
+    fn visit(dir: &Path, file: &Path, seen: &mut Vec<PathBuf>, out: &mut Vec<PathBuf>) {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            return;
+        };
+        for line in text.lines() {
+            // `import M`, `public import M`, `meta import M`, `public meta import M`.
+            let mut words = line.split_whitespace();
+            let Some(module) = words
+                .by_ref()
+                .find(|w| !matches!(*w, "public" | "meta" | "private"))
+            else {
+                continue;
+            };
+            if module != "import" {
+                continue;
+            }
+            let Some(m) = words.next() else { continue };
+            let rel = PathBuf::from(format!("{}.lean", m.replace('.', "/")));
+            if seen.contains(&rel) || !dir.join(&rel).is_file() {
+                continue;
+            }
+            seen.push(rel.clone());
+            visit(dir, &dir.join(&rel), seen, out);
+            out.push(rel);
+        }
+    }
+    let (mut seen, mut out) = (vec![], vec![]);
+    visit(dir, file, &mut seen, &mut out);
+    out
+}
+
 pub struct SleanTests;
 
 impl Corpus for SleanTests {
@@ -52,8 +90,16 @@ impl Corpus for SleanTests {
         let mut files = vec![];
         lean_files(&root.join("tests").join("lean"), &mut files)?;
         files.sort();
+        // A test's own modules run as its setup, not as items.
+        let deps: Vec<PathBuf> = files
+            .iter()
+            .flat_map(|f| {
+                let dir = f.parent().unwrap().to_path_buf();
+                local_imports(&dir, f).into_iter().map(move |d| dir.join(d))
+            })
+            .collect();
         let mut items = vec![];
-        for f in files {
+        for f in files.into_iter().filter(|f| !deps.contains(f)) {
             let id = f
                 .strip_prefix(&root)
                 .unwrap_or(&f)
@@ -64,22 +110,42 @@ impl Corpus for SleanTests {
             }
             let file = f.file_name().unwrap().to_string_lossy().to_string();
             let stem = f.file_stem().unwrap().to_string_lossy().to_string();
+            let dir = f.parent().unwrap().to_path_buf();
+            let own = local_imports(&dir, &f);
+            let setup = own
+                .iter()
+                .map(|m| Step {
+                    program: Program::Tool(Tool::Lean),
+                    args: vec![
+                        "-o".into(),
+                        m.with_extension("olean").to_string_lossy().to_string(),
+                        m.to_string_lossy().to_string(),
+                    ],
+                })
+                .collect();
+            let mut inputs = vec![f.clone()];
+            inputs.extend(own.iter().map(|m| dir.join(m)));
             items.push(Item {
                 id,
                 task: Task::Cmd(CmdTask {
-                    dir: f.parent().unwrap().to_path_buf(),
+                    dir,
                     // In a fresh copy per side: the run writes the module's .olean, whose bytes
                     // are compared too.
                     copy: true,
-                    lean_path: vec![],
-                    setup: vec![],
+                    // The copy itself, where the setup writes the test's own modules.
+                    lean_path: if own.is_empty() {
+                        vec![]
+                    } else {
+                        vec![PathBuf::from(".")]
+                    },
+                    setup,
                     step: Step {
                         program: Program::Tool(Tool::Lean),
                         args: vec!["-o".into(), format!("{stem}.olean"), file],
                     },
                     expect: vec![],
                     output: OutputMode::Exact,
-                    inputs: vec![f.clone()],
+                    inputs,
                     // A hang fails its item in 5 minutes instead of stalling a gate for 20 (tactic-meta,
                     // Dec 11: idbg_loop.lean waited on an exited child); slean's own tests take seconds.
                     timeout: Duration::from_secs(300),
@@ -142,5 +208,39 @@ impl Corpus for TcUnifierTraces {
                 .join(", ")
         ));
         Ok(p)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR88: a test's own modules are found through its imports, each after the ones it
+    /// imports, once; imports of other modules (the toolchain's) are not.
+    #[test]
+    fn a_tests_own_modules_are_compiled_first_in_import_order() {
+        let dir = std::env::temp_dir().join(format!("slean-local-imports-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Own")).unwrap();
+        std::fs::write(dir.join("Own/Attr.lean"), "import Lean\n").unwrap();
+        std::fs::write(
+            dir.join("Own/Lemmas.lean"),
+            "public import Own.Attr\nimport Lean\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("t.lean"),
+            "import Own.Lemmas\nimport Own.Attr\nimport Lean\n-- import Own.Missing\n",
+        )
+        .unwrap();
+        assert_eq!(
+            local_imports(&dir, &dir.join("t.lean")),
+            [
+                PathBuf::from("Own/Attr.lean"),
+                PathBuf::from("Own/Lemmas.lean")
+            ]
+        );
+        assert!(local_imports(&dir, &dir.join("Own/Attr.lean")).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
