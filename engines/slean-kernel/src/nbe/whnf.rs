@@ -791,22 +791,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// Whether `v` applies a built-in `Nat` operation whose evaluation Lean's kernel can refuse
-    /// (spec 014 FR42): `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul` for a result past
-    /// `LEAN_NAT_MAX_SIZE`, `Nat.pow` and `Nat.shiftLeft` also for a count past 32 bits.
-    pub(super) fn is_refusable_nat_op_app(&mut self, v: V) -> bool {
-        if !self.is_nat_op_app(v) {
-            return false;
-        }
-        let n = self.node(v);
-        if n.c == 1 {
-            return true;
-        }
-        let on = self.node(V(n.a));
-        // `nat_op`'s positions of `add`, `sub`, `mul`, `pow` and `shiftLeft`.
-        matches!(self.nat_op(NameId(on.a)), Some(0..=3 | 12))
-    }
-
     pub(super) fn reduce_nat(&mut self, v: V) -> R<Option<V>> {
         let n = self.node(v);
         if n.tag != Tag::App {

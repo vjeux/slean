@@ -786,13 +786,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// spec 014 FR42: Lean's kernel evaluates a closed built-in `Nat` operation at the top of each
-    /// lazy delta step (`reduce_nat`), where the limits on its numerals can refuse the
-    /// declaration. Where this kernel settles a comparison without evaluating such a side (the
+    /// lazy delta step (`reduce_nat`), its arguments first, where the limits on its numerals, or on
+    /// those an argument computes (`Nat.mod (…) (2 ^ 4294967296)`), can refuse the declaration. Where this kernel settles a comparison without evaluating such a side (the
     /// early argument probe, FR34's argument probe and its wait), it evaluates the side all the
     /// same, on a small budget, for those refusals only: the value is dropped, and a side whose
     /// arguments are not literals within the budget is left as it is.
     fn refuse_as_lean(&mut self, v: V) -> R<()> {
-        if self.is_refusable_nat_op_app(v) {
+        if self.is_nat_op_app(v) {
             self.probe(ABBREV_PROBE, |k| k.reduce_nat(v))?;
         }
         Ok(())
@@ -824,7 +824,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return Ok(());
             }
             for v in [t, s] {
-                if self.is_refusable_nat_op_app(v) {
+                if self.is_nat_op_app(v) {
                     return self.refuse_as_lean(v);
                 }
             }
@@ -1515,6 +1515,11 @@ mod tests {
                 n(&mut b, NameId::ANONYMOUS, "small"),
                 n(&mut b, NameId::ANONYMOUS, "x"),
             );
+            let (nat_mod, mod_big, mod_small) = (
+                n(&mut b, nat, "mod"),
+                n(&mut b, NameId::ANONYMOUS, "modBig"),
+                n(&mut b, NameId::ANONYMOUS, "modSmall"),
+            );
             let (pow_a, id_r, id_r2) = (
                 n(&mut b, NameId::ANONYMOUS, "powA"),
                 n(&mut b, NameId::ANONYMOUS, "idR"),
@@ -1550,6 +1555,10 @@ mod tests {
             let nine_plus_one = b.mk_apps(c_add, &[l9, l1]);
             let pow_huge = b.mk_apps(c_pow, &[l2, huge]);
             let pow_ten = b.mk_apps(c_pow, &[l2, l10]);
+            // `1 % 2 ^ 4294967296`: `Nat.mod` is not refused itself, but its argument is.
+            let c_mod = b.mk_const(nat_mod, LevelsId::EMPTY);
+            let mod_huge = b.mk_apps(c_mod, &[l1, pow_huge]);
+            let mod_ten = b.mk_apps(c_mod, &[l1, pow_ten]);
             // `fun x y => Nat.pow x y` and `fun x => x`.
             let pow_body = {
                 let (v1, v0) = (b.mk_bvar(1), b.mk_bvar(0));
@@ -1619,7 +1628,14 @@ mod tests {
                 })),
                 def(id_r, nat_nat, id_body, 1),
                 def(id_r2, nat_nat, id_body, 1),
+                def(nat_mod, nat2, first, 1),
+                def(mod_big, e_nat, mod_huge, 2),
+                def(mod_small, e_nat, mod_ten, 2),
             ];
+            let (e_mod_big, e_mod_small) = (
+                b.mk_const(mod_big, LevelsId::EMPTY),
+                b.mk_const(mod_small, LevelsId::EMPTY),
+            );
             let (c_pow_a, c_id_r, c_id_r2) = (
                 b.mk_const(pow_a, LevelsId::EMPTY),
                 b.mk_const(id_r, LevelsId::EMPTY),
@@ -1651,6 +1667,9 @@ mod tests {
                 (pow_huge, e_big, true),
                 (e_big, pow_huge, true),
                 (pow_ten, e_small, false),
+                // FR34's wait on an operation whose argument Lean's kernel refuses to evaluate.
+                (mod_huge, e_mod_big, true),
+                (mod_ten, e_mod_small, false),
                 // The early argument probe on an abbreviation: `powA (1 + 1) 4294967296 =?= powA 2
                 // 4294967296`, where Lean's kernel unfolds both sides to `Nat.pow`.
                 (pow_a_sum_huge, pow_a_huge, true),
