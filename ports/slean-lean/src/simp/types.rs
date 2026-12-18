@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Types.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/Types.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `Simp.Result` and `Step` combinators, the theorem usage
 //! records, the congruence steps (`congrArgs`, `simpAppUsingCongr`, `tryAutoCongrTheorem?`) and
 //! the proofs they build.

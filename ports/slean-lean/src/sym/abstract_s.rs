@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/AbstractS.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/AbstractS.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): abstracting free variables of maximally shared terms into de Bruijn
 //! indices (`abstractFVarsRange`, `abstractFVarsPrefix`), and `mkLambdaFVarsS` and
 //! `mkForallFVarsS` on top of them, skipping the subterms whose maximal free variable

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.BVDecide.Types`
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.BVDecide.Types`
 //! (Lean/Meta/Tactic/Grind/BVDecide/Types.lean): the bit-blaster's caches in the goal, as the
 //! state of its solver extension `bvExt` (the module's global, registered by its initializer).
 

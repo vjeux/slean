@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part five, and
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part five, and
 //! `src/Lean/Meta/Tactic/Grind/Theorems.lean`'s `getProofWithFreshMVarLevels`: an E-matching theorem's proof with fresh
 //! universe metavariables (taken for every instance), the pattern printer (`ppPattern`, with
 //! `isAtomicPattern`), the symbol-priority set operations (`SymbolPriorities.contains`/`erase`),

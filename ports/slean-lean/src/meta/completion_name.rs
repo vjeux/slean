@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/CompletionName.lean` and `src/Lean/Meta/RecExt.lean`
+//! Ports of Lean v4.37.0's `src/Lean/Meta/CompletionName.lean` and `src/Lean/Meta/RecExt.lean`
 //! (Copyright Lean FRO and Microsoft Corporation, Apache 2.0) on SAFETY.md's safe API: the
 //! declarations completion hides (`allowCompletion`) and the recursive-definition tags
 //! (`markAsRecursive`, `isRecursiveDefinition`), both tag extensions.

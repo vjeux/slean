@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Split.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Split.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the readiness of case-split candidates (`checkSplitStatus`
 //! and its per-shape checks), the choice of the next split (`selectNextSplit?`), and the major
 //! premise of the `cases` it performs. The anchor listing (`getSplitCandidateAnchors`, generic

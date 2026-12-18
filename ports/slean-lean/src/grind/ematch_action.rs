@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchAction.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchAction.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the `instantiate` action, one E-matching
 //! round, and when tracing the `instantiate only [...]` tactic replaying it, its parameters
 //! minimized as `Util.ParamMinimizer.search` does (written here in `GrindM`).

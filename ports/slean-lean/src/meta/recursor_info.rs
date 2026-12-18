@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/RecursorInfo.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/RecursorInfo.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `mkRecursorInfo`, the analysis of a (user-defined)
 //! recursor's parameters, indices, major premise, motive universe and minor premises; the
 //! `RecursorInfo` accessors, `getMajorPos?` and the `recursor` attribute's parameter parser. The

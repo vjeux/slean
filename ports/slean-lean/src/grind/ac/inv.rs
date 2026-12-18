@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Inv.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Inv.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the AC procedure's invariant checks run under `grind.debug`.
 //!
 //! A failed `assert!` (or `unreachable!`) prints Lean's panic message and goes on, as the

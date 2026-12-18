@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/ShowState.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/ShowState.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the `show_*` tactics printing grind's state (asserted
 //! facts, true and false propositions, equivalence classes, case-split candidates, local theorems,
 //! the term built so far).

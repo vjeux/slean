@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/SimprocDSL.lean` and `DSimprocDSL.lean`
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/SimprocDSL.lean` and `DSimprocDSL.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): the `Sym.simp` simproc,
 //! discharger and `Sym.dsimp` dsimproc elaborators, dispatched on the syntax kind through their
 //! `KeyedDeclsAttribute`s.

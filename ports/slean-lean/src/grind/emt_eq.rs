@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part four: equational
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part four: equational
 //! E-matching theorems (`mkEMatchEqTheoremCore`, `mkEMatchEqBwdTheoremCore`, `mkEMatchEqTheorem`,
 //! `mkEMatchEqTheoremsForDef?`), theorems from declarations (`getProofFor`, `mkEMatchTheorem`,
 //! `mkEMatchTheoremForDecl`), `inferEMatchProofType`, `splitWhileForbidden`, `mkEqBwdPattern`, and

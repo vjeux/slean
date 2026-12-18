@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/MkIffOfInductiveProp.lean` (Copyright Lean FRO and
+//! Port of Lean v4.37.0's `src/Lean/Meta/MkIffOfInductiveProp.lean` (Copyright Lean FRO and
 //! Mathlib contributors, Apache 2.0) on SAFETY.md's safe API: the `mk_iff` construction, which
 //! proves an inductive predicate equivalent to a disjunction of existentials
 //! (`mkIffOfInductivePropImpl`, `mkSumOfProducts`) and its helpers. `MVarId.existsi` and

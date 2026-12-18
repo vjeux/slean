@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Hint.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/Hint.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API, first part: the inline diffs of suggestions (`readableDiff` and its
 //! helpers, `mkDiffString`), over `Diff.diff` (`crate::meta::util_diff`, for words and characters).
 //! Also `mkDiffJson`, `MessageData.hint` and the suggestion message itself

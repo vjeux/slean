@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.AsAuxLemma` (Lean/Elab/Tactic/AsAuxLemma.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.AsAuxLemma` (Lean/Elab/Tactic/AsAuxLemma.lean): the
 //! `as_aux_lemma => tac` tactic, which closes the goal with an auxiliary theorem proved by `tac`.
 
 use crate::meta::basic::MetaOps;

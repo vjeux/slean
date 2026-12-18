@@ -1,4 +1,4 @@
-//! Startup code of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind.lean` (Copyright (c) 2024
+//! Startup code of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind.lean` (Copyright (c) 2024
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): its `builtin_initialize registerTraceClass`
 //! blocks' `initFn`s, ported from source for the all-Rust link (tactics, for kernel).
 

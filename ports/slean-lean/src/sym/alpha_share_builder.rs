@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/AlphaShareBuilder.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/AlphaShareBuilder.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): building maximally shared terms from maximally shared
 //! terms (`Lean.Meta.Sym.Internal`). `MonadShareCommon` is the trait [`ShareCommon`],
 //! implemented for `SymM`, and the builders (`mkAppS`, `mkLambdaS`, ...) are generic over it.

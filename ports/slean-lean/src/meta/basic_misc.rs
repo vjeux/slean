@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
+//! Port of part of Lean v4.37.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: small `MetaM` operations (the zeta-delta set, local
 //! declarations by user name, `instantiateForall`/`instantiateLambda`, `mkFunUnit`, the
 //! inductive-predicate tests, `sortFVarIds`, `getParamNames`, `getConfigWithKey`, `isDefEq`).

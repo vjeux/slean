@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Norm.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Norm.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Int` terms converted inside cutsat to
 //! `Int.Internal.Linear.Expr` (terms of other types reach cutsat after the preprocessor ran).
 //!

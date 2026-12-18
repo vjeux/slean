@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Config` (Lean/Elab/Tactic/Config.lean): the legacy
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Config` (Lean/Elab/Tactic/Config.lean): the legacy
 //! `declare_config_elab_legacy` and `declare_command_config_elab_legacy` macros and their
 //! `mkConfigElaborator`, which expand to the three declarations of a configuration elaborator
 //! (`evalUnsafe`, the `eval` it implements, and the elaborator). The quotations' trees are

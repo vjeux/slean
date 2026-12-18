@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/BVDecide.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/BVDecide.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): `bv_decide`, `bv_decide?`, `bv_check`, `bv_normalize` and
 //! `bv_decide_push` in `sym =>` mode, and the configuration elaborator they share.
 //!

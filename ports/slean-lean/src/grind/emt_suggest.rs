@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the `[grind]`
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the `[grind]`
 //! attribute without a modifier: `mkEMatchTheoremAndSuggest` tries the modifiers in Lean's order,
 //! keeps the theorems with distinct patterns (`save`, with their "Try this" suggestions) and
 //! returns the first; `Extension.addEMatchAttrAndSuggest` adds it to the extension.

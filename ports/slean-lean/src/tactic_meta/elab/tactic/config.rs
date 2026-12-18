@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Config` (Lean/Elab/Tactic/Config.lean): the views of
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Config` (Lean/Elab/Tactic/Config.lean): the views of
 //! a tactic's configuration items, `expandFieldName`/`expandField` (a configuration field
 //! resolved through the structure's parents), `elabConfig` and the legacy macros' missing-docs
 //! handlers. The legacy macros themselves and their `mkConfigElaborator` are in `config_legacy`.

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Structure.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Structure.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `getStructureName`, `etaStruct?` and `etaStructReduce`
 //! (every structure instance's value goes through it), and `mkProjections`.
 //! `instantiateStructDefaultValueFn?` stays compiled.

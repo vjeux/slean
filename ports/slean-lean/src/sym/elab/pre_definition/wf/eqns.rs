@@ -1,4 +1,4 @@
-//! Port of `registerEqnsInfo` from Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Eqns.lean`
+//! Port of `registerEqnsInfo` from Lean v4.37.0's `src/Lean/Elab/PreDefinition/WF/Eqns.lean`
 //! (Copyright (c) 2022 Microsoft Corporation, Apache 2.0): the equation information of a
 //! well-founded definition recorded in `eqnInfoExt`, and `copyPrivateUnfoldTheorem`.
 

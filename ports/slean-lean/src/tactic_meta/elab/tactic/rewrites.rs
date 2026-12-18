@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Rewrites` (Lean/Elab/Tactic/Rewrites.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Rewrites` (Lean/Elab/Tactic/Rewrites.lean): the
 //! `rw?` tactic, which searches for a lemma rewriting the goal or a hypothesis and suggests
 //! `rw [h]` calls.
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.BEq` (Lean/Elab/Deriving/BEq.lean): the `BEq`
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.BEq` (Lean/Elab/Deriving/BEq.lean): the `BEq`
 //! deriving handler's code generation.
 //!
 //! Not ported yet (the compiled originals run): `mkBEqInstance` and `mkBEqInstanceHandler`

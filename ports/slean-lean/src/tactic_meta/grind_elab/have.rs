@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Have.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Have.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): term elaboration in the main goal's context and the silent
 //! `have h : p` tactic (proved by `grind`, then introduced).
 //!

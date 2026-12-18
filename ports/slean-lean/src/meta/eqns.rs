@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Eqns.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Meta/Eqns.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: the equation-lemma names (`f.eq_1`, `f.eq_def`, `f.eq_unfold`),
 //! `getEqnsFor?` and `getUnfoldEqnFor?` (with `shouldGenerateEqnThms`, `alreadyGenerated?` and
 //! `mkSimpleEqThm`), running the registered getters (`getEqnsFnsRef`, `getUnfoldEqnFnsRef`). The

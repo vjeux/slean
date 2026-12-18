@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.LawfulBEq` (Lean/Elab/Deriving/LawfulBEq.lean):
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.LawfulBEq` (Lean/Elab/Deriving/LawfulBEq.lean):
 //! the `LawfulBEq` deriving handler's instance command.
 //!
 //! Not ported yet (the compiled originals run): `mkLawfulBEqInstance` and

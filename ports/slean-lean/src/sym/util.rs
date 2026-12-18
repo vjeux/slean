@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Util.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Util.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): preprocessing goals into `SymM`'s invariants (`preprocessExpr`,
 //! `preprocessLCtx`, `preprocessMVar`), the maximal-sharing debug checks, and
 //! `levelsAlreadyNormalized`.

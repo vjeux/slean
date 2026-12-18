@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/ForEachExpr.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/ForEachExpr.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `forEachExpr'` in `MetaM` (subterms visited once up to
 //! alpha-equivalence, binders entered with local declarations), `setMVarUserNamesAt`,
 //! `resetMVarUserNames` and `mkForallFVars'`. The monad-generic `visitLambda`/`visitForall`/

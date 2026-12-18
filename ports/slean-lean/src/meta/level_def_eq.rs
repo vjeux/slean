@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/LevelDefEq.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/LevelDefEq.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: universe level unification (`@[export
 //! lean_is_level_def_eq]`), with postponement of the constraints it cannot solve yet.
 

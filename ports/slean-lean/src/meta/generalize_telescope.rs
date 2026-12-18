@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/GeneralizeTelescope.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/GeneralizeTelescope.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: `generalizeTelescope`, which abstracts
 //! expressions into a telescope of local variables, rewriting the later types that mention the
 //! earlier expressions.

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Reduce.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/DSimp/Reduce.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `Sym.Reduce`'s steps as `dsimp` procedures, and `unfold`.
 //!
 //! Safe code over lean-types handles; its C entries

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewrite theorems for `Sym.simp`, built from declarations
 //! and terms (`mkTheoremFromDecl`, `mkTheoremFromExpr`: the equation, its pattern, whether it
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.

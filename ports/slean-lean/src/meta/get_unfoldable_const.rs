@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/GetUnfoldableConst.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/GetUnfoldableConst.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: which constants `whnf` may unfold at the
 //! current transparency.
 

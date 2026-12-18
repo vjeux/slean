@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Omega.Frontend` (Lean/Elab/Tactic/Omega/Frontend.lean):
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Omega.Frontend` (Lean/Elab/Tactic/Omega/Frontend.lean):
 //! collecting the facts of an `omega` problem.
 //!
 //! Not ported yet (the compiled originals run, called from here): `asLinearCombo` and its

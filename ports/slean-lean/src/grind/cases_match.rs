@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/CasesMatch.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/CasesMatch.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): `isMatchCondCandidate` and grind's case analysis on a `match`
 //! application through its splitter, the alternatives' overlap conditions marked
 //! `Grind.PreMatchCond`.

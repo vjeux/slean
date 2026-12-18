@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
 //! choice operations (`assign?`, `matchArg?`, `matchArgs?`, `matchArgsPrefix?`), the candidate
 //! walks over equivalence classes (`processMatch`, `processOffset`, `processContinue`), the
 //! choice stack (`processChoices`), the entry points per pattern (`main`, `matchEqBwdPat`) and per

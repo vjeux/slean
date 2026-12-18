@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, part four: the diagnostics
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, part four: the diagnostics
 //! counters (`incCounter`, `saveEMatchTheorem`, `saveAppOf`, `saveSplitDiagInfo`,
 //! `saveEMatchDiagInfo`, `getEMatchTheoremNumInstances`), `isMatchEqLikeDeclName`,
 //! `Goal.getActiveMatchEqTheorems`, `resetAnchors`, the anchor printers. `abstractNestedProofs` stays Lean's.

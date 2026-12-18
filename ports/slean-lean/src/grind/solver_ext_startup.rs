@@ -1,5 +1,5 @@
 //! Startup code (spec 002 FR24): the `builtin_initialize … : SolverExtension σ ←
-//! registerSolverExtension (return {})` initFns of Lean v4.36.0's
+//! registerSolverExtension (return {})` initFns of Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/Grind/Arith/{CommRing,Cutsat,Linear}/Types.lean` and
 //! `src/Lean/Meta/Tactic/Grind/BVDecide/Types.lean` (`ringExt`, `cutsatExt`, `linearExt`, `bvExt`).
 //! Each `mkInitial` is a pap of its module's `initFn._lam_0` (`fun s => pure s`, ported with its

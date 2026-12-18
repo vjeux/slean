@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Parser.Tactic.Doc` startup code that registers attributes and a
+//! Port of Lean v4.37.0's `Lean.Parser.Tactic.Doc` startup code that registers attributes and a
 //! parser attribute hook (src/Lean/Parser/Tactic/Doc.lean, Copyright Lean FRO, LLC, Apache 2.0):
 //! the `tactic_alt`, `tactic_tag` and `tactic_name` attributes and `tacticDocsOnTactics`. The
 //! module's extensions and lookups are slean-parser's `safe::tactic_doc`.

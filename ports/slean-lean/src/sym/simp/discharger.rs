@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Discharger.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Discharger.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the dischargers of conditional rewrite rules
 //! (`dischargeSimpSelf`, `dischargeNone`, `dischargeAssumption`).
 //!

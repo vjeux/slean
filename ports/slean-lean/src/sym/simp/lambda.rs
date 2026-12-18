@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Lambda.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Lambda.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): simplifying the body of a lambda telescope, proved by a
 //! custom function extensionality theorem for all its binders at once (`mkFunextFor`).
 //!

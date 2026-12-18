@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Rwa` (Lean/Elab/Tactic/Rwa.lean): `rwa` and
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Rwa` (Lean/Elab/Tactic/Rwa.lean): `rwa` and
 //! `rwa ... at h`, `rw` followed by `assumption`, with the unnecessary-`rwa` linter.
 
 use crate::core::rt::core_m::CoreOps as _;

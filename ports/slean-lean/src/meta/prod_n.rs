@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/ProdN.lean` and `src/Lean/Meta/PProdN.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/ProdN.lean` and `src/Lean/Meta/PProdN.lean` (Copyright
 //! Microsoft Corporation and Lean FRO, Apache 2.0) on SAFETY.md's safe API: building and taking
 //! apart nested `Prod`/`PProd`/`And` tuples (structural and well-founded recursion pack their
 //! functions and motives with them).

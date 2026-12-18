@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Eq.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Eq.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the AC solver's completion procedure. Equalities and
 //! disequalities are normalized, simplified by the basis (`gen_cnstr_fns`' functions, for both
 //! kinds of constraint), oriented, superposed (with the AC, A and idempotent rules), queued by

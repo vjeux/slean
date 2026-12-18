@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Beta.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Beta.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): `f args = lam args` for the lambdas in `f`'s equivalence class.
 //!
 //! Safe code over lean-types handles; entries from

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Meta` (Lean/Elab/Tactic/Meta.lean): running tactic
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Meta` (Lean/Elab/Tactic/Meta.lean): running tactic
 //! code on a goal from `MetaM`.
 
 use lean_obj::closure::Closure;

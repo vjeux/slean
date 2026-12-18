@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/MatchDiscrOnly.lean`: the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/MatchDiscrOnly.lean`: the
 //! `Grind.simpMatchDiscrsOnly` gadget (only a `match`'s discriminants are simplified): marking,
 //! recognizing, the `reduceSimpMatchDiscrsOnly` simproc, and its erasure after preprocessing.
 //!

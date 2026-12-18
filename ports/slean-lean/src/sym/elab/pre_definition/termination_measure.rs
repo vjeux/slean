@@ -1,4 +1,4 @@
-//! Port of `TerminationMeasure.structuralArg`, `elab` and `delab` from Lean v4.36.0's
+//! Port of `TerminationMeasure.structuralArg`, `elab` and `delab` from Lean v4.37.0's
 //! `src/Lean/Elab/PreDefinition/TerminationMeasure.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the parameter a structural termination measure picks (`structuralArg`), the
 //! measure elaborated from a `termination_by` clause (`elab`) and delaborated back to one (`delab`).

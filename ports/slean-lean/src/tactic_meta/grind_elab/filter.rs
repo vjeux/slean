@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Filter.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Filter.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): `grind_filter` syntax elaborated to `Grind.Filter`s.
 //!
 //! The quotation patterns are matched on the parser's node kinds (`grind_filter_&&_`, ...).

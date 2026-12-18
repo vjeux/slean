@@ -1,4 +1,4 @@
-//! `Lean.Expr.instantiateLevelParams` (Lean v4.36.0 `src/Lean/Util/InstantiateLevelParams.lean`),
+//! `Lean.Expr.instantiateLevelParams` (Lean v4.37.0 `src/Lean/Util/InstantiateLevelParams.lean`),
 //! behind the hook of `lean-patches/0050-meta-instantiate-level-params.patch`, on SAFETY.md's safe
 //! API.
 //!

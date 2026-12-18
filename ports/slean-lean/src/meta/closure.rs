@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Closure.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Closure.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `Closure.mkValueTypeClosure` (the `ClosureM` collection
 //! of universe parameters, metavariables and free variables, `process`, `sortDecls`,
 //! `mkBinding`) and `mkAuxTheorem`. `mkAuxDefinition` stays compiled (it calls the exported

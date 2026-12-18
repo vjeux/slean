@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Extension.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Extension.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the `TheoremLike` instances of `EMatchTheorem` and
 //! `InjectiveTheorem`, built as Lean builds them (paps over their field lambdas, ported here).
 

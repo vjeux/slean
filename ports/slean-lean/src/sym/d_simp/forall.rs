@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Forall.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/DSimp/Forall.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on a `∀` telescope, binder types included.
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its

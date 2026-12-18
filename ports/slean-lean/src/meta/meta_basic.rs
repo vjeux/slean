@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
+//! Port of part of Lean v4.37.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: fresh metavariables, metavariable and free variable
 //! declarations, the transparency-specific `whnf`s and `useEtaStruct`.
 

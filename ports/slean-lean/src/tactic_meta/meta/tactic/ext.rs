@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Ext` (Lean/Meta/Tactic/Ext.lean): the `@[ext]`
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Ext` (Lean/Meta/Tactic/Ext.lean): the `@[ext]`
 //! theorem store.
 //!
 //! The extension's `addEntry` (a lambda of its initializer) and the derived instances stay

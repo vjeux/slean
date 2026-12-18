@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/ACLt.lean` (Copyright Microsoft Corporation, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/Meta/ACLt.lean` (Copyright Microsoft Corporation, Apache 2.0)
 //! on SAFETY.md's safe API: the AC total order on expressions `simp` uses for permutation
 //! theorems (`acLt`, a lexicographic path order over `Expr.ctorWeight`).
 

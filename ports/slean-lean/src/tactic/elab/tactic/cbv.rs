@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Cbv` (Lean/Elab/Tactic/Cbv.lean): the `cbv` and
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Cbv` (Lean/Elab/Tactic/Cbv.lean): the `cbv` and
 //! `decide_cbv` tactics (the reduction itself is Lean.Meta.Tactic.Cbv's).
 
 use crate::meta::basic::MetaOps;

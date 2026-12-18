@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/VarRename.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/VarRename.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): renaming and collecting the variables of the AC solver's
 //! sequences and expressions (`Lean.Grind.AC.Seq`, `.Expr`).
 //!

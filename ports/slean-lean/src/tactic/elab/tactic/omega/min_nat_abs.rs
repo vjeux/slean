@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Omega.MinNatAbs`
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Omega.MinNatAbs`
 //! (Lean/Elab/Tactic/Omega/MinNatAbs.lean): the definitions (`List.nonzeroMinimum`,
 //! `List.minNatAbs`, `List.maxNatAbs`); the file's theorems have no code.
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/FixedParams.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/FixedParams.lean` (Copyright Lean FRO,
 //! LLC, Apache 2.0): the fixed-parameter analysis (`getFixedParamsInfo`, `getFixedParamPerms`),
 //! its bookkeeping (`FixedParams.Info`) and the `FixedParamPerm(s)` operations, assertions with
 //! Lean's panic messages. The `[MonadControlT MetaM n]`-generic `forallTelescope` stays compiled.

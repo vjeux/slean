@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean` (Copyright (c)
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean` (Copyright (c)
 //! 2024 Lean FRO, LLC, Apache 2.0): the unfolding steps of the equation lemmas of a
 //! `partial_fixpoint` definition (`deltaLHSUntilFix`, `rwFixUnder`, `rwFixEq`, `rwFixEqWith`),
 //! the packed definition's fixpoint equation (`mkFixEq`), the equation information's

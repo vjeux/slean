@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the congruence table's key
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the congruence table's key
 //! functions: `hashRoot`, `hasSameRoot`, `useFunCC'`, `congrHash` and `isCongruent` (the
 //! `Hashable`/`BEq` instances of `CongrKey` call them).
 //!

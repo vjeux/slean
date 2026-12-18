@@ -1,4 +1,4 @@
-//! Port of the first-order parts of Lean v4.36.0's
+//! Port of the first-order parts of Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Enums.lean` (Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0): the enum translation's name scheme (`getBitVecSize`, `mkRealizedName`,
 //! `isRealizedName?`, `enumToBitVecType?`) and its simprocs (`enumToBitVecCtor`,

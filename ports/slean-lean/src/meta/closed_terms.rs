@@ -1,4 +1,4 @@
-//! The closed terms of Lean v4.36.0's Meta modules (Copyright Microsoft Corporation and Lean FRO,
+//! The closed terms of Lean v4.37.0's Meta modules (Copyright Microsoft Corporation and Lean FRO,
 //! Apache 2.0), built from their sources (spec 002 FR16): the configurations, suffixes and
 //! placeholder terms that `Lean/Meta/{ACLt,UnificationHint,Basic,CongrTheorems,Eqns,WHNF}.lean`,
 //! `Lean/Meta/DiscrTree/Main.lean` and `Lean/Meta/LazyDiscrTree.lean` define as constants. Each is

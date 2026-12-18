@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Norm.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Norm.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `grind_norm` debugging tactic (the legacy and `Sym.simp`
 //! normalizers on the goal, or both compared).
 //!

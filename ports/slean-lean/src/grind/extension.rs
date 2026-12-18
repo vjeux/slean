@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Extension.lean`, its state updates:
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Extension.lean`, its state updates:
 //! `CasesTypes.insert`, `SymbolPriorities.insert`, `ExtensionState.addEntry` (run for every
 //! `[grind]` entry when an environment extension is imported or extended) and
 //! `throwNotMarkedWithGrindAttribute`, and `mkExtension` (the extension's registration).

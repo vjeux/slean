@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Internalize.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Internalize.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): applications of an associative operator
 //! reified as `AC.Expr` trees over the operator's variables.
 //!

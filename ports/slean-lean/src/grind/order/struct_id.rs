@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/StructId.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Order/StructId.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0).
 //!
 //! Safe code over lean-types handles; its C entries are

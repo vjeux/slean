@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Ctor.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Ctor.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): two equal constructor applications: the injectivity equalities of
 //! one constructor, or the contradiction of two.
 //!

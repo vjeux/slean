@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, `mkMethods`' closures: the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, `mkMethods`' closures: the
 //! `propagateUp` and `propagateDown` methods grind calls for every new term (the forall,
 //! reflexive-comparison, projection and constructor-index propagators, then the builtin
 //! propagators registered for the term's head), ported as the compiler-made lambdas they are

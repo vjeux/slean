@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Injective.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Injective.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the injectivity theorems of an inductive type's
 //! constructors (`C.inj`, the `simp` lemma `C.injEq`) and the heterogeneous ones (`C.hinj`,
 //! generated on demand by the reserved-name action). The tactics the proofs run (`injection`,

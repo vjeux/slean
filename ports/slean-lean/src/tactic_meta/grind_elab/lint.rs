@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Lint.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Lint.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `#grind_lint` commands (skip, mute, inspect, check) and their
 //! helpers.
 //!

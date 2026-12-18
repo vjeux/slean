@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/LRAT/Trim.lean` (Copyright (c) 2024
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/LRAT/Trim.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): trimming an LRAT proof to the steps the empty clause depends on,
 //! renumbered without gaps, each clause deleted after its last use.
 //!

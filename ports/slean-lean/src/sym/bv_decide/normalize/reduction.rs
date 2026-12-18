@@ -1,4 +1,4 @@
-//! Port of `reductionPass`'s body from Lean v4.36.0's
+//! Port of `reductionPass`'s body from Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Reduction.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): zeta, zeta-delta, beta, ground evaluation, matches and projections of
 //! constructors reduced in every hypothesis (`reductionPass._lam_1`).

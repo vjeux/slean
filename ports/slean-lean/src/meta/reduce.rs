@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Reduce.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Meta/Reduce.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: `reduce` (`#reduce`), normalizing with `whnf` under binders and
 //! in arguments, cached per expression.
 

@@ -1,4 +1,4 @@
-//! Port of `partialFixpoint` from Lean v4.36.0's
+//! Port of `partialFixpoint` from Lean v4.37.0's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Main.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the driver of `partial_fixpoint`, `inductive_fixpoint` and
 //! `coinductive_fixpoint` definitions. Its helpers `replaceRecApps`, `unReplaceRecApps` and

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Util.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Util.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the AC solver's state, its per-operator structures (`ACM`
 //! reads the operator id), variables, and the detection of associative operators (with their
 //! commutativity, idempotency and neutral element instances).

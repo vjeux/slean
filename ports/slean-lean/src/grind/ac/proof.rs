@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Proof.lean`: the proof terms of the AC
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Proof.lean`: the proof terms of the AC
 //! procedure's justifications (`EqCnstr.toExprProof`, `DiseqCnstr.toExprProof`,
 //! `mkExprEqSeqProof`) with the `ProofM` helpers (`caching`, the `declare!` declarations of
 //! variables, expressions and sequences, the theorem prefixes and the instance getters).

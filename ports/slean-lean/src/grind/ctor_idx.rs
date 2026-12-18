@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/CtorIdx.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/CtorIdx.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `T.ctorIdx a` propagated upward once `a`'s class holds a constructor
 //! application (cf. the `reduceCtorIdx` simproc).
 //!

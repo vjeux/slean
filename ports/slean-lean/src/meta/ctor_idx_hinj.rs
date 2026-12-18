@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/CtorIdxHInj.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/CtorIdxHInj.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: `mkHInjectiveTheorem?`, the theorem `T.ctorIdx.hinj` that equal
 //! constructor indices of two (heterogeneously typed) values force their parameters and indices to
 //! be equal, proved by repeated `intro`/`subst`/`rfl`. The reserved-name predicate and action

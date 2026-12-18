@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/HasNotBit.lean`, `src/Lean/Meta/NatTable.lean` and
+//! Ports of Lean v4.37.0's `src/Lean/Meta/HasNotBit.lean`, `src/Lean/Meta/NatTable.lean` and
 //! `src/Lean/Meta/SameCtorUtils.lean` (Copyright Lean FRO, Apache 2.0) on SAFETY.md's safe API:
 //! the `Nat.hasNotBit` mask terms and proofs, `Nat.ble`-indexed lookup tables, and the
 //! constructor-field occurrence test. `withSharedCtorIndices` (continuation-passing, generic in

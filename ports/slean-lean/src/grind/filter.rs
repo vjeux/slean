@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Filter.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Filter.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): the filters of `grind`'s interactive commands, evaluated on a term.
 //!
 //! Safe code over lean-types handles; entries from

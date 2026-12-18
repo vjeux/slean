@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Classical` (Lean/Elab/Tactic/Classical.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Classical` (Lean/Elab/Tactic/Classical.lean): the
 //! `classical` tactic.
 //!
 //! `evalClassical` runs `classical` at `TacticM` in Rust (with slean-tactic's

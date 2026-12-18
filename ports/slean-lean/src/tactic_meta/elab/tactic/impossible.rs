@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Impossible` (Lean/Elab/Tactic/Impossible.lean):
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Impossible` (Lean/Elab/Tactic/Impossible.lean):
 //! `mkImpossibleNegType`, the negated reverted goal the `impossible` tactic's inner proof must
 //! inhabit, and `evalImpossible` (the auxiliary theorem it adds under `Elab.async := false`); its
 //! configuration elaborator `elabImpossibleConfig` stays compiled for the shared engine.

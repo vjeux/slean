@@ -1,4 +1,4 @@
-//! Declaration ranges (Lean v4.36.0's `src/Lean/Elab/DeclarationRange.lean`:
+//! Declaration ranges (Lean v4.37.0's `src/Lean/Elab/DeclarationRange.lean`:
 //! `getDeclarationRange?`, `addDeclarationRangesFromSyntax`, `addDeclarationRangesForBuiltin`;
 //! `src/Lean/DeclarationRange.lean`: `addDeclarationRanges`; Copyright Microsoft Corporation,
 //! Apache 2.0), run directly on each monad's environment and file map ([`DeclRangeM`]).

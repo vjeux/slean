@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/LazyDiscrTree.lean` (Copyright Lean FRO, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/Meta/LazyDiscrTree.lean` (Copyright Lean FRO, Apache 2.0)
 //! on SAFETY.md's safe API, first part: the keys (`Key.hash`), the cloned key computation of
 //! `DiscrTree` (`MatchClone.*`) and the paths of patterns and targets (`pushArgs`, `rootKey`,
 //! `buildPath`, `patternPath`, `targetPath`). The tries, the match loop and the import-time

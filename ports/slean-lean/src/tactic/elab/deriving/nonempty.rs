@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.Nonempty` (Lean/Elab/Deriving/Nonempty.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.Nonempty` (Lean/Elab/Deriving/Nonempty.lean): the
 //! `Nonempty` deriving handler's instance command.
 //!
 //! Not ported yet (the compiled original runs): `mkNonemptyInstanceHandler` (CommandElabM).

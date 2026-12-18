@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/AbstractMVars.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/AbstractMVars.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `abstractMVars`, which replaces the metavariables of the
 //! current depth in a term by bound variables (and their universe metavariables by
 //! `_abstMVar.i` parameters), and `openAbstractMVarsResult`. `AbstractMVars.M`'s state never

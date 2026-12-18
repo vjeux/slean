@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
 //! from `src/Lean/Meta/Tactic/Grind/Order/Types.lean` and the `Weight` operations of `src/Lean/Meta/Tactic/Grind/Order/Util.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the order solver's state, its per-structure graphs, and
 //! the `OrderM` reader (the structure id).

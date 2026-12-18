@@ -1,4 +1,4 @@
-//! The type classes of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/MonadCanon.lean`,
+//! The type classes of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/MonadCanon.lean`,
 //! `MonadRing.lean`, `MonadSemiring.lean` and `MonadVar.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0) as one Rust trait: what the arithmetic functions (`Functions.lean`,
 //! `DenoteExpr.lean`) take from their monad. `NormM` implements it here (`Norm.lean`'s instances);

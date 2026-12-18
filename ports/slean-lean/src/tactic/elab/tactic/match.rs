@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Match` (Lean/Elab/Tactic/Match.lean): the `match`
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Match` (Lean/Elab/Tactic/Match.lean): the `match`
 //! tactic, elaborated as `refine no_implicit_lambda% (match … with …)` with a `case` for each
 //! alternative whose right-hand side is a tactic block.
 

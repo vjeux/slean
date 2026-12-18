@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Compiler/LCNF/WithPtrEq.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Compiler/LCNF/WithPtrEq.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): the type check for `withPtrEq`. The compiler implements `withPtrEq a b k h` by a
 //! pointer-equality test, which is only correct at types whose values cannot contain types or
 //! type formers (erased at runtime); `checkWithPtrEqType` accepts proofs, function types with an

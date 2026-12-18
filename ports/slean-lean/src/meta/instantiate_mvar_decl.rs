@@ -1,4 +1,4 @@
-//! `instantiateMVarDeclMVars` and `instantiateLCtxMVars` (Lean v4.36.0's
+//! `instantiateMVarDeclMVars` and `instantiateLCtxMVars` (Lean v4.37.0's
 //! `src/Lean/MetavarContext.lean`; Copyright Microsoft Corporation, Apache 2.0) at `MetaM`: the
 //! generic declarations run directly on the metavariable context through `MetaM`'s
 //! `instantiateMVars`, instead of on `MetaM`'s instance dictionaries (PLAN Phase 1 #5).

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the case-split bookkeeping:
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the case-split bookkeeping:
 //! `SplitInfo`'s hash, equality, order and accessors, the known, resolved, candidate and
 //! lookahead splits, and the argument-position map; and the equivalence-class listings
 //! `getEqc`/`getEqcs`.

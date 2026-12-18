@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.ShowTerm` (Lean/Elab/Tactic/ShowTerm.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.ShowTerm` (Lean/Elab/Tactic/ShowTerm.lean): the
 //! `show_term tac` tactic and the `show_term e` term elaborator, which suggest the term they
 //! built.
 

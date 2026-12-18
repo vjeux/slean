@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Rewrite.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Rewrite.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `rw [rules]` in `sym =>` mode: each rule rewrites the main goal's target and
 //! re-establishes the `sym` invariants, then a trivial target is closed.
 //!

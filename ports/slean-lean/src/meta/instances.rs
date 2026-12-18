@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Instances.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Instances.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `addInstance` and `registerInstance` (every instance
 //! declaration), with `computeSynthOrder`, `mkInstanceKey`, `checkNonClassInstance` and
 //! `checkImpossibleInstance`. The extension itself (`addInstanceEntry`, its state readers) and

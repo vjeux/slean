@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Rewrite.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Rewrite.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewriting with simp theorems in `Sym.simp`, each candidate
 //! matched by its pattern, the hypotheses it leaves discharged by the discharger.
 //!

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.RenameInaccessibles`
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.RenameInaccessibles`
 //! (Lean/Elab/Tactic/RenameInaccessibles.lean): naming a goal's inaccessible or shadowed
 //! hypotheses (`next x y => …`, `case tag x y => …`).
 

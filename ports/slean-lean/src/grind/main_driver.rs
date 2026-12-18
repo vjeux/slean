@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.Main` (Lean/Meta/Tactic/Grind/Main.lean), the
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.Main` (Lean/Meta/Tactic/Grind/Main.lean), the
 //! `grind` driver: its extension states and parameters.
 //!
 //! `mkMethods` (tactic-meta track) builds its propagators as Rust closures. Not ported yet (the

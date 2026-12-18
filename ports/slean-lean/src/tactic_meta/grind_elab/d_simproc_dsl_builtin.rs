@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/DSimprocDSLBuiltin.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the builtin `Sym.dsimp` dsimproc
 //! elaborators.
 //!

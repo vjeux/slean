@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/EvalNum.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/EvalNum.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): evaluating the simple `Nat` and `Int` expressions of type
 //! classes (`evalNat?`, `evalInt?`) and splitting `Nat` offsets (`isOffset?`), with the
 //! structural instance tests (`Sym.Canon` has already run).

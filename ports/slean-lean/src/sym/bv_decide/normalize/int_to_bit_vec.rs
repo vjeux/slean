@@ -1,4 +1,4 @@
-//! Port of `intToBitVecPass`'s body from Lean v4.36.0's
+//! Port of `intToBitVecPass`'s body from Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/IntToBitVec.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the hypotheses simplified with the `Int`-to-`BitVec` lemmas. The compiled pass
 //! passes the default simproc closure (`fun _ => return .rfl`) to its body

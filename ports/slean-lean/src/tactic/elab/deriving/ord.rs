@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.Ord` (Lean/Elab/Deriving/Ord.lean): the `Ord`
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.Ord` (Lean/Elab/Deriving/Ord.lean): the `Ord`
 //! deriving handler's code generation.
 //!
 //! Not ported yet (the compiled originals run): `mkOrdInstance` and `mkOrdInstanceHandler`

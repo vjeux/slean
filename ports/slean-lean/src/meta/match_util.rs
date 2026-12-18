@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/MatchUtil.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/MatchUtil.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: recognizers that retry after `whnf` (`matchEq?`,
 //! `matchNot?`, `matchNe?`, …). `testHelper` and `matchHelper?` are inlined.
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/DiscrTree/Main.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/DiscrTree/Main.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the keys of expressions (`mkPath`) and the queries of
 //! discrimination trees (`getMatch`, `getMatchWithExtra`, `getMatchLiberal`, `getUnify`), on
 //! lean-types' `&mut MetaM` handles. The work lists of the traversals are plain Rust vectors; the

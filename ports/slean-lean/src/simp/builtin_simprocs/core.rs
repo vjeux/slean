@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Core.lean` (Copyright Amazon.com, Inc. or its affiliates,
 //! Apache 2.0): `ite`/`dite` reduction on a decided condition
 //! (`reduceIte`, `reduceDIte`, their `dsimp` versions) and disequalities of different constructors
 //! (`reduceCtorEq`).

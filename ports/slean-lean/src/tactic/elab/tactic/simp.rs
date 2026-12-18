@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Simp` (Lean/Elab/Tactic/Simp.lean): the `simp`,
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Simp` (Lean/Elab/Tactic/Simp.lean): the `simp`,
 //! `simp_all` and `dsimp` tactics.
 //!
 //! The generated config elaborators (`declare_config_elab`) stay compiled;

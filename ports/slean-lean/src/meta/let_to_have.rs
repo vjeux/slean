@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/LetToHave.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/LetToHave.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `letToHave`, which turns the `let`s of a term whose
 //! values the rest of the term never needs to unfold (no zeta-delta step recorded while type
 //! checking it) into `have`s. The file's monad `M` is private and never escapes, so its context

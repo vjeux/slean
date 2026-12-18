@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Basic.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Basic.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `GrindTacticM` monad's goal list, backtracking, info trees and
 //! the lifts of `GrindM`, `SymM`, `GoalM` and grind actions.
 //!

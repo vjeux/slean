@@ -1,5 +1,5 @@
 //! Port of `mutualName`, `packMutual`, `varyingVarNames` and `preDefsFromUnaryNonRec` from Lean
-//! v4.36.0's `src/Lean/Elab/PreDefinition/WF/PackMutual.lean` (Copyright (c) 2021 Microsoft
+//! v4.37.0's `src/Lean/Elab/PreDefinition/WF/PackMutual.lean` (Copyright (c) 2021 Microsoft
 //! Corporation, Apache 2.0): the mutual block of a well-founded definition packed into one unary
 //! function, and the original functions recovered from it. `packCalls` (a `Meta.transform`
 //! pass) and `withAppN` stay compiled.

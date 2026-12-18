@@ -1,4 +1,4 @@
-//! The dependency tests of Lean v4.36.0's `src/Lean/MetavarContext.lean` (`localDeclDependsOn`,
+//! The dependency tests of Lean v4.37.0's `src/Lean/MetavarContext.lean` (`localDeclDependsOn`,
 //! `findLocalDeclDependsOn`, `findExprDependsOn`; Copyright Microsoft Corporation, Apache 2.0) at
 //! `MetaM`, directly on the state's metavariable context: slean-data's port of `DependsOn`
 //! (`mk_binding`'s `Dep`) run on the context moved out of the state and back, which the walk updates

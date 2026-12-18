@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/LetToHave.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/LetToHave.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `Sym.letToHave`, which turns the dependent `let`s of a term
 //! whose bodies type check without unfolding them into `have`s (non-dependent `let`s).
 //!

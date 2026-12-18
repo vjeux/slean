@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/MethodSpecs.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/MethodSpecs.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: the names of the `@[method_specs]` theorems (`mkSpecTheoremName`,
 //! `isSpecThmLikeSuffix`, `startsWithFollowedByNumber`, `isSpecThmNameFor`), building them
 //! (`getMethodSpecsInfo`, `getParam`, `rewriteThm`, `genSpecs`) and looking them up

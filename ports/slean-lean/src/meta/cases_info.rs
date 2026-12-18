@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/CasesInfo.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/CasesInfo.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: `getCasesInfo?`, the shape of a `casesOn`-like declaration (its
 //! discriminant, motive and alternatives), and `CasesInfo.numAlts`.
 

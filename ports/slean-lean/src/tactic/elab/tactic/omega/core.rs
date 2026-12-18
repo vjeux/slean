@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Omega.Core` (Lean/Elab/Tactic/Omega/Core.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Omega.Core` (Lean/Elab/Tactic/Omega/Core.lean): the
 //! `omega` problem and its algorithm (solving equalities, then Fourier-Motzkin elimination).
 //! The proofs a problem holds are `OmegaM Expr` closures (`Proof`), built from the proof term
 //! builders here (`Justification.proof`, `Problem.proveFalse`, `addInequality_proof`, ...).

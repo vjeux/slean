@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.PropagatorAttr`
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.PropagatorAttr`
 //! (Lean/Meta/Tactic/Grind/PropagatorAttr.lean): the builtin `grind` propagators, registered by
 //! the generated initializers of `[builtin_grind_propagator]` declarations into
 //! `builtinPropagatorsRef`. The attribute's registration (the module's initializer) stays

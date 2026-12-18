@@ -1,4 +1,4 @@
-//! `pushInfoLeaf` and `addConstInfo` at `CoreM` (Lean v4.36.0's
+//! `pushInfoLeaf` and `addConstInfo` at `CoreM` (Lean v4.37.0's
 //! `src/Lean/Elab/InfoTree/Main.lean`, Copyright Microsoft Corporation and Lean FRO, Apache 2.0),
 //! with CoreM's `MonadInfoTree` instance (the `Core.State`'s info state), for the crates below
 //! slean-elab: the hint suggestions here, slean-pp's attributes.

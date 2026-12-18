@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/LiftLet.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/LiftLet.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `Sym.liftLets`, moving `let`/`have` declarations of a maximally
 //! shared term toward its root, merging those with pointer-equal types and values.
 //!

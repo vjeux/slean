@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Simp.lean`, the preprocessing pipeline:
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Simp.lean`, the preprocessing pipeline:
 //! `preprocessImpl` (Lean's `lean_grind_preprocess`), `preprocessLight`, `pushNewFact'` and
 //! `pushNewFact`, the normalizer dispatch (`isLegacyNormalizer`, `simpCore`, `dsimpCore`) and the
 //! legacy normalizers (`legacySimpCore`, `legacyDSimpCore`, under `profileitM`) and the `Sym` ones

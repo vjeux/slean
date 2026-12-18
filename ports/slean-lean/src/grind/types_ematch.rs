@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the E-matching bookkeeping:
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the E-matching bookkeeping:
 //! the pre-instance set (`markTheoremInstance`, under `PreInstance`'s `Hashable`/`BEq`), the
 //! guards of theorem instances (`activateNextGuard`), theorem instances
 //! (`addTheoremInstance`, `DelayedTheoremInstance.check`), and the case counter (`saveCases`).

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/PP.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/PP.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the AC procedure's part of `grind`'s failure diagnostics (each
 //! operator's basis, disequalities and properties).
 //!

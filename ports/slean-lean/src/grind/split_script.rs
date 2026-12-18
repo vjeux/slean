@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Split.lean`, the tactic scripts of case
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Split.lean`, the tactic scripts of case
 //! splits (`isCompressibleSeq`, `mkAndThenSeq`, `mkCasesAndThen`, `isCompressibleAlts`,
 //! `isSorryAlt`, `mkCasesResultSeq`): quotations built as they elaborate and quotation patterns as
 //! the compiled matches check them (kinds and atoms from the compiled closed constants; atoms at

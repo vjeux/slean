@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/DiscrTree/Basic.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/DiscrTree/Basic.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0) on SAFETY.md's safe API: the order of keys (`Key.lt`), the `noindex`
 //! annotation, and insertion (`empty`, `insertKeyValue` and its `createNodes`/`insertAux`/
 //! `insertVal`), which the unspecialized callers (every start-up registration) reach. Insertion

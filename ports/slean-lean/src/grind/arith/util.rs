@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Util.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Util.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): numeral and arithmetic-term recognizers, `gcdExt`,
 //! `PArray Rat` resizing, the `CollectDecVars` monad's operations and `split`.
 //!

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean`, its `mbtc`: the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean`, its `mbtc`: the
 //! generic model-based theory combination over cutsat's model (whose callbacks, `hasTheoryVar`,
 //! `isInterpreted` and `eqAssignment`, are in `model.rs`).
 //!

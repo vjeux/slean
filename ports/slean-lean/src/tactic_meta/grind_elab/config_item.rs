@@ -1,4 +1,4 @@
-//! Port of the item evaluator Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Config.lean` gets from
+//! Port of the item evaluator Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Config.lean` gets from
 //! `private declare_term_config_elab elabGrindConfigCore Grind.Config (evalConfig : Term →
 //! TermElabM Grind.Config) where option config := fun _ item => evalConfig ⟨item.value⟩`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): `elabGrindConfigCore.evalConfigItem`,

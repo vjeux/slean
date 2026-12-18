@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/MkInhabitant.lean` (Copyright (c) 2022
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/MkInhabitant.lean` (Copyright (c) 2022
 //! Microsoft Corporation, Apache 2.0): an inhabitant of a `partial` function's type, found with
 //! the parameters as local `Inhabited` instances and delta unfolding.
 

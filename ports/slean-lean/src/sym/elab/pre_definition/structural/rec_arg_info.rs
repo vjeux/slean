@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/RecArgInfo.lean` (Copyright (c)
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/RecArgInfo.lean` (Copyright (c)
 //! 2021 Microsoft Corporation, Apache 2.0): the recursive argument's positions.
 
 use crate::sym::elab::pre_definition::util::NatExt;

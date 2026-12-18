@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.AC.DenoteExpr`
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.AC.DenoteExpr`
 //! (Lean/Meta/Tactic/Grind/AC/DenoteExpr.lean): the expressions an AC sequence, expression or
 //! (dis)equality constraint denotes, at any monad with `MonadGetStruct` (its `getStruct` action is
 //! the dictionary), with the binds compiled Lean runs: each `(← getStruct)` a bind of its own.

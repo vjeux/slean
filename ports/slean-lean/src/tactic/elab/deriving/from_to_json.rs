@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.FromToJson` (Lean/Elab/Deriving/FromToJson.lean):
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.FromToJson` (Lean/Elab/Deriving/FromToJson.lean):
 //! the `ToJson` and `FromJson` deriving handlers' code generation.
 //!
 //! Not ported yet (the compiled originals run): `mkToJsonInstanceHandler` and

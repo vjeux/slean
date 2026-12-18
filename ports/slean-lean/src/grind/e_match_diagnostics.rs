@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchDiagnostics.lean`: the E-matching
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchDiagnostics.lean`: the E-matching
 //! diagnostics (`mkEMatchDiagMessages`): the theorem instance counts, the instantiation graph's
 //! high-cost and excessively branching instances.
 //!

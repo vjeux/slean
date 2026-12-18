@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Debug.lean` (Copyright (c) 2026 Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Debug.lean` (Copyright (c) 2026 Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the debugging and test helpers that build a `Sym.simp`
 //! simproc or method set from declaration names.
 //!

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Simproc` (Lean/Elab/Tactic/Simproc.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Simproc` (Lean/Elab/Tactic/Simproc.lean): the
 //! `simproc_pattern%` command, which registers a `Simproc` or `DSimproc` under the
 //! discrimination-tree keys of a pattern term, and `builtin_simproc_pattern%`
 //! (`Command.elabSimprocPatternBuiltin`, used only to build Lean itself), which declares the

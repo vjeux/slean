@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/ExprDefEq.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Meta/ExprDefEq.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: `isExprDefEqAux` (`@[export lean_is_expr_def_eq]`), the
 //! assignment checks (`checkAssignment`, `@[export lean_checked_assign]`), lazy delta reduction,
 //! the quick cases, projections, eta and the definitional equality caches.

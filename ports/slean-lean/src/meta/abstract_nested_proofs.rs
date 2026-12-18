@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/AbstractNestedProofs.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/AbstractNestedProofs.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: `abstractNestedProofs` (every definition's
 //! value goes through it), `AbstractNestedProofs.isNonTrivialProof` and `abstractProof` for
 //! `MetaM` (Closure's `mkAuxTheorem` names each nested proof).

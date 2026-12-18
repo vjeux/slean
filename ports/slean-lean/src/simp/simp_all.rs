@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/SimpAll.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/SimpAll.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: `simpAll`, the `simp_all` loop that
 //! simplifies each propositional hypothesis with the others and the target. `SimpAll.M`'s state
 //! never reaches Lean code, so it is a Rust struct here; `SimpAll.main`, `loop` and `initEntries`

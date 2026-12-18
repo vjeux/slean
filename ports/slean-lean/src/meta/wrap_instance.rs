@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/WrapInstance.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/WrapInstance.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: `wrapInstance`, which rebuilds an instance (from `inferInstanceAs` or a
 //! `deriving` handler) at its expected type: constructor fields re-wrapped recursively, existing
 //! instances reused for sub-instances and inherited fields, data fields and non-constructor

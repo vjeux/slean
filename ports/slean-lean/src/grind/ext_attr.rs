@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/ExtAttr.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/ExtAttr.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the `[grind ext]` attribute's checks.
 //!
 //! Safe code over CoreM and lean-types views.

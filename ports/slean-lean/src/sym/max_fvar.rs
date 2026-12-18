@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/MaxFVar.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/MaxFVar.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the maximal free variable of a term, cached by address in
 //! `Sym.State.maxFVar`.
 //!

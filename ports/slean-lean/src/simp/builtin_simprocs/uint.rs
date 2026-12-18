@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/UInt.lean` (Copyright Amazon.com, Inc. or its affiliates,
 //! Apache 2.0): what `declare_uint_simprocs` generates for `UInt8`,
 //! `UInt16`, `UInt32` and `UInt64` (literal folding of arithmetic, bitwise operations, comparisons
 //! and conversions), and `USize.reduceToNat`. Values are kept in a `u64` masked to the width.

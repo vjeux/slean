@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Offset.lean` and `src/Lean/Meta/NatInstTesters.lean`
+//! Port of Lean v4.37.0's `src/Lean/Meta/Offset.lean` and `src/Lean/Meta/NatInstTesters.lean`
 //! (Copyright Microsoft Corporation, Apache 2.0) on SAFETY.md's safe API: `evalNat`, the `Nat`
 //! offset view `isOffset?` (`e + k`), `mkOffset` and the unifier's `isDefEqOffset`.
 

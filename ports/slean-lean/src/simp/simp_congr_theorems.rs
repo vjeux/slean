@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/SimpCongrTheorems.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/SimpCongrTheorems.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0) on SAFETY.md's safe API: the user congruence theorems
 //! (`@[congr]`): lookup, insertion by priority and `mkSimpCongrTheorem`. The extension
 //! (`congrExtension`, `addSimpCongrTheorem`, `getSimpCongrTheorems`) stays compiled.

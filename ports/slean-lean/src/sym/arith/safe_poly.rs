@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/SafePoly.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/SafePoly.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): building polynomials from ring expressions under a budget
 //! (`toPoly?`), failing (with an issue) when a polynomial gets too many monomials or too high a
 //! degree.

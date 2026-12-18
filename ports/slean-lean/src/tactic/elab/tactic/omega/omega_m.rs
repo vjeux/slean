@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Omega.OmegaM` (Lean/Elab/Tactic/Omega/OmegaM.lean):
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Omega.OmegaM` (Lean/Elab/Tactic/Omega/OmegaM.lean):
 //! the atoms of an `omega` problem, the facts recorded for each new atom, and the ground-term
 //! evaluators.
 //!

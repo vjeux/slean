@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! the scoped `MetaM` combinators' implementations that compiled code reaches with Lean closures
 //! (`withMVarContextImp`, `withNewMCtxDepthImp`, the telescopes' `forallTelescopeReducingImp`,
 //! `forallTelescopeReducingAuxAux` and `lambdaTelescopeImp`, `withLocalDeclImp`, `withLetDeclImp`

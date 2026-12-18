@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Propagate.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Propagate.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): grind's builtin propagators for the logical connectives, `Eq`,
 //! `HEq`, `BEq.beq`, `EqMatch`, `ite`/`dite`, `decide` and the `Bool` connectives. Their
 //! registrations stay Lean's initializers, which bind the ported functions.

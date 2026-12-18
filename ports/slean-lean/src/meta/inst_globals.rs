@@ -1,4 +1,4 @@
-//! The hand-written instances of Lean v4.36.0's Meta modules (Copyright Microsoft Corporation and
+//! The hand-written instances of Lean v4.37.0's Meta modules (Copyright Microsoft Corporation and
 //! Lean FRO, Apache 2.0), built from their sources as the modules' globals (spec 002 FR16).
 //! Each instance object is built from `import!` paps of exported
 //! functions: the Rust ports of the compiled `_lam_N` lambdas its fields close over (`lams`,

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.SizeOf` (Lean/Elab/Deriving/SizeOf.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.SizeOf` (Lean/Elab/Deriving/SizeOf.lean): the
 //! `SizeOf` deriving handler (for types of `Prelude.lean`, whose instances are not generated
 //! automatically).
 

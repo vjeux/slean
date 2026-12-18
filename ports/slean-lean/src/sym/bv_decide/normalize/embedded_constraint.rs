@@ -1,4 +1,4 @@
-//! Port of `embeddedConstraintProc` from Lean v4.36.0's
+//! Port of `embeddedConstraintProc` from Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/EmbeddedConstraint.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): occurrences of a hypothesis `x = true` (or `!x = true`) replaced by
 //! `true` (`false`). `embeddedConstraintPass` stays compiled.

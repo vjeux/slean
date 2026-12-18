@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.ToExpr` (Lean/Elab/Deriving/ToExpr.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.ToExpr` (Lean/Elab/Deriving/ToExpr.lean): the
 //! `ToExpr` deriving handler's code generation.
 //!
 //! `mkToExprInstanceHandler` (CommandElabM) included.

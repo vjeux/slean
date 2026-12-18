@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/ReduceEval.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Meta/ReduceEval.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: `reduceEval`, which evaluates closed terms of simple types
 //! (`Nat`, `String`, `Name`, `Bool`, lists, options, ...) by `whnf`, and its instances' bodies. An
 //! instance `ReduceEval α` is a trivial structure: its value is its function `Expr → MetaM α`.

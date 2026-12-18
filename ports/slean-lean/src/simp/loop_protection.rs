@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/LoopProtection.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/LoopProtection.lean` (Copyright Lean FRO,
 //! Apache 2.0) on SAFETY.md's safe API: the looping-theorem warning (`mkLoopWarningMsg`,
 //! `ppOrigins`) and `shouldCheckLoops`. `getLinterOptions` is the compiled `CoreM`
 //! specialization at `shouldCheckLoops` (calls-aux.txt). `checkLoops` runs `simp` in a fresh

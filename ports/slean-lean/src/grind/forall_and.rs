@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/ForallAnd.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/ForallAnd.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `∀ x₁ … xₙ, a ∧ b` split into `(∀ x₁ … xₙ, a) ∧ (∀ x₁ … xₙ, b)` when some binder
 //! is dependent.
 //!

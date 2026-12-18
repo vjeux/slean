@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Diagnostics.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Diagnostics.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the `set_option diagnostics true` summaries (unfolded
 //! declarations and instances, used instances, `isDefEq` heuristics, synthPending failures, kernel
 //! unfoldings) and `reportDiag`. The generic `collectAboveThreshold` and `subCounters` stay

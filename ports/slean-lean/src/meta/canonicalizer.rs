@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Canonicalizer.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/Canonicalizer.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: `canon` and its key function `mkKey`, which omega and grind use to
 //! identify their atoms up to definitional equality at the transparency `CanonM` carries.
 //! `mkKey` caches by pointer only where Lean's `do` block reaches its cache update (an `mdata`

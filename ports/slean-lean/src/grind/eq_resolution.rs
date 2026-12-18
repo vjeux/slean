@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EqResolution.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EqResolution.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): equality resolution, `∀ x y, f x = f (g y y) → g x y = y` to
 //! `∀ y, g (g y y) y = y`.
 //!

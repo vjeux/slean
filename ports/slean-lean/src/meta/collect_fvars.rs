@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/CollectFVars.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/CollectFVars.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `CollectFVars.State.addDependencies` (the free variables
 //! the collected ones' declarations mention, transitively) and `removeUnused`, and the `StateRefT`
 //! entries `Expr.collectFVars` and `LocalDecl.collectFVars` (through IR's `CollectFVarsM`

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Result.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Result.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): operations on `simp` results, and chaining two steps by
 //! `Eq.trans`.
 //!

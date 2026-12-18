@@ -1,4 +1,4 @@
-//! Port of `structuresPass`'s body and `structuresPass.postprocess` from Lean v4.36.0's
+//! Port of `structuresPass`'s body and `structuresPass.postprocess` from Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Structures.lean` (Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0): hypotheses about the fields of the interesting structures in the local context,
 //! then the structure simp lemmas. `addStructureSimpLemmas` stays compiled.

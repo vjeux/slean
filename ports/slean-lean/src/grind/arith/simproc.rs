@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Simproc.lean`: grind's arithmetic
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Simproc.lean`: grind's arithmetic
 //! simprocs: `mkSemiringThm`, `expandPow01`, `expandDiv` (with `isNotFieldQuick`), `normInst`
 //! and the `Nat`/`Int` instance normalizers built on it, `normNatOfNatInst`,
 //! `normIntOfNatInst` (with `isNormNatNum`, `isNormIntNum`), `normNatCastNum` and

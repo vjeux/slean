@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/HaveTelescope.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/HaveTelescope.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API, its MetaM part: `getHaveTelescopeInfo`,
 //! `HaveTelescopeInfo.computeFixedUsed` and `zetaUnused`. The telescope information never reaches
 //! Lean code here, so it is plain Rust; `simpHaveTelescope` (over `MonadSimp`) is in slean-simp.

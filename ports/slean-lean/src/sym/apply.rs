@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Apply.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Apply.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): backward rules (`BackwardRule.apply`: a theorem unified with the
 //! goal by its pattern, the uncovered arguments becoming new goals).
 //!

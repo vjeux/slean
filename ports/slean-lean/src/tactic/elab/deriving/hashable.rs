@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.Hashable` (Lean/Elab/Deriving/Hashable.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.Hashable` (Lean/Elab/Deriving/Hashable.lean): the
 //! `Hashable` deriving handler's code generation.
 //!
 //! Not ported yet (the compiled original runs): `mkHashableHandler` (CommandElabM), which calls

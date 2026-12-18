@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/TransparencyMode.lean`, `src/Lean/Meta/Inductive.lean`
+//! Ports of Lean v4.37.0's `src/Lean/Meta/TransparencyMode.lean`, `src/Lean/Meta/Inductive.lean`
 //! and `src/Lean/Meta/CheckTactic.lean` (Copyright Microsoft Corporation and Lean FRO, Apache
 //! 2.0) on SAFETY.md's safe API: the transparency modes' hash, name and order;
 //! `compatibleCtors`; and the `CheckGoalType` goals of `#check_tactic`.

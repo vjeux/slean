@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Doc` (Lean/Elab/Tactic/Doc.lean): the tactic
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.Doc` (Lean/Elab/Tactic/Doc.lean): the tactic
 //! documentation commands (`tactic_extension`, `register_tactic_tag`, `#print tactic tags`) and
 //! `allTacticDocs`.
 //!

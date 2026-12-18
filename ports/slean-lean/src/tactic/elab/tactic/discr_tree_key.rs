@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.DiscrTreeKey` (Lean/Elab/Tactic/DiscrTreeKey.lean):
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.DiscrTreeKey` (Lean/Elab/Tactic/DiscrTreeKey.lean):
 //! the discrimination-tree keys `#discr_tree_key` and `#discr_tree_simp_key` print.
 //!
 //! Not ported yet (the compiled originals run): the two command elaborators (CommandElabM).

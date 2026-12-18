@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/KExprMap.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/KExprMap.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: maps keyed by expressions up to `isDefEq`, bucketed by
 //! head index. `KExprMap α` is a trivial structure, so its value is the `PHashMap` itself.
 

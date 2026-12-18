@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/AppBuilder.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Meta/AppBuilder.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: the proof-term builders (`mkEq`, `mkEqRefl`, `mkEqTrans`,
 //! `mkCongrArg`, `mkCongrFun`, `mkCongr`, `mkEqNDRec`, …) and `mkAppM`/`mkAppOptM`, which elaborate
 //! a constant's implicit and instance arguments. `mkNoConfusion` and `mkProjection` stay compiled.

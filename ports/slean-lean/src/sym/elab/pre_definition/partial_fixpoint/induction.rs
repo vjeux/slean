@@ -1,5 +1,5 @@
 //! Port of `mkAdmAnd`, `mkAdmProj`, `CCPOProdProjs`, `unfoldPredRel`, `numberNames`,
-//! `mkIsMeetProof` and `mkOptionAdm` from Lean v4.36.0's
+//! `mkIsMeetProof` and `mkOptionAdm` from Lean v4.37.0's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): building blocks of the fixpoint induction principles. `deriveInduction`,
 //! `derivePartialCorrectness` and the reserved-name predicates stay compiled.

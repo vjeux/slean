@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
 //! `NormalizePattern`: E-matching patterns normalized for the matcher (support arguments,
 //! proofs and metavariable-containing terms as don't-cares, ground subterms marked, offsets
 //! re-encoded), collecting the indexing symbols and the pattern variables found

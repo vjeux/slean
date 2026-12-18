@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the last step of an
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the last step of an
 //! E-matching instance: `addNewInstance` (with its `go`), which marks the instance proof when
 //! instances are traced, annotates equation theorems' conditions (`annotateEqnTypeConds`,
 //! `annotateMatchEqnType`) and hands the instance to `addTheoremInstance`. The universe

@@ -1,4 +1,4 @@
-//! Startup code of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp.lean` (Copyright (c) 2020 Microsoft
+//! Startup code of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp.lean` (Copyright (c) 2020 Microsoft
 //! Corporation, Apache 2.0): its `builtin_initialize registerTraceClass` blocks' `initFn`s, ported
 //! from source for the all-Rust link (tactics, for elaborator core).
 

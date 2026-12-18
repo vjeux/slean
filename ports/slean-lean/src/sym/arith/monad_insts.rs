@@ -1,4 +1,4 @@
-//! Port of the instances of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/MonadRing.lean`,
+//! Port of the instances of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/MonadRing.lean`,
 //! `MonadSemiring.lean`, `MonadCanon.lean` and `MonadVar.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the classes' liftings through `MonadLift m n`, and `MonadRing m` /
 //! `MonadSemiring m` from the commutative structure's class.

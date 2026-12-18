@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/NatInstTesters.lean` and `src/Lean/Meta/IntInstTesters.lean`
+//! Port of Lean v4.37.0's `src/Lean/Meta/NatInstTesters.lean` and `src/Lean/Meta/IntInstTesters.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0) on SAFETY.md's safe API: whether an
 //! instance is Lean's own `Nat`/`Int` instance, structurally (`Structural.*`: `let_expr` on the
 //! instance, so an mvar-headed one is instantiated first) or up to reducible-and-instances

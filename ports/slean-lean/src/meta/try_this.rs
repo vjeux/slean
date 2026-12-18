@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/TryThis.lean` (Copyright Mario Carneiro and Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Meta/TryThis.lean` (Copyright Mario Carneiro and Lean FRO,
 //! Apache 2.0) on SAFETY.md's safe API: rendering a "Try this" suggestion
 //! (`SuggestionText.pretty`, `prettyExtra`, `Suggestion.pretty`, `processEdit`,
 //! `getIndentAndColumn`, `getInputWidth`) and the suggestions' `ToMessageData` instances. The

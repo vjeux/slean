@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the coverage check
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the coverage check
 //! of E-matching patterns (`checkTypeFVars`, `canBeSynthesized`, `checkCoverage`: every theorem
 //! parameter is found by a pattern, determined by one through types, synthesizable as an
 //! instance, or a proposition over found ones) and `mkEMatchTheoremCore`. `ppParamsAt` and

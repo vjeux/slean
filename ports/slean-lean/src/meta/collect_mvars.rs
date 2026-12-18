@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/CollectMVars.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/CollectMVars.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `getMVars` and `getMVarsNoDelayed`, the metavariables of
 //! an instantiated expression, following delayed assignments to their pending metavariables.
 //! `getMVarsAtDecl` collects over a declaration's expressions in `Declaration.foldExprM`'s order.

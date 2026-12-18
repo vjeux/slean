@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.Grind.Normalizer`
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.Normalizer`
 //! (Lean/Meta/Tactic/Grind/Normalizer.lean): the `grind` normalizer at attribute time
 //! (`lean_grind_normalize`), the legacy `simp` one or the `Sym.simp` one by
 //! `backward.grind.normalizer`.

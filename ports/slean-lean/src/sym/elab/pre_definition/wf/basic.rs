@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Basic.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/WF/Basic.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `applyCleanWfTactic`, the `clean_wf` cleanup of decreasing goals.
 
 use crate::sym::elab::pre_definition::util::Res;

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/VarRename.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/VarRename.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): renaming and collecting the variables of the
 //! cutsat solver's linear polynomials and expressions (`Int.Internal.Linear.Poly`, `.Expr`).
 //!

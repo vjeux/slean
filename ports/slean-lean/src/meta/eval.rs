@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Eval.lean` (Copyright Microsoft Corporation, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/Meta/Eval.lean` (Copyright Microsoft Corporation, Apache 2.0)
 //! on SAFETY.md's safe API: `evalExprCore`, `evalExpr'` and `evalExpr`, which compile a closed
 //! term as an auxiliary definition and evaluate it. `evalConst` is the compiled `MetaM`
 //! specialization at `evalExprCore` (calls-aux.txt); the result is the boxed value.

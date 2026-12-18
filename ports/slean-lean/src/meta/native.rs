@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Native.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/Native.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: `nativeEqTrue`, which `native_decide` uses to evaluate a closed `Bool`
 //! with the compiler and, when it is `true`, to add the axiom `e = true`. Its monad-generic
 //! calls (`mkAuxDeclName`, `evalConst`, `addDeclarationRangesFromSyntax`) are the compiled

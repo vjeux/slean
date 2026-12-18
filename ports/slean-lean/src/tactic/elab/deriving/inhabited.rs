@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.Inhabited` (Lean/Elab/Deriving/Inhabited.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.Inhabited` (Lean/Elab/Deriving/Inhabited.lean): the
 //! `Inhabited` deriving handler. A constructor (or, for structures, the structure instance
 //! elaborator's defaults) gives the default value, with local `Inhabited` instances for the
 //! parameters when needed; the value becomes an auxiliary definition and the instance a command.

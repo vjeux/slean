@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, the activation of
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, the activation of
 //! E-matching and injectivity theorems when their symbols occur: `activateTheorems` (with
 //! `activateTheoremsCore` for both theorem kinds: `activateTheoremPatterns`,
 //! `activateInjectiveTheorems`), `activateTheorem`, `preprocessTheorem`,

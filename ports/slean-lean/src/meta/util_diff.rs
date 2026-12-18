@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Util/Diff.lean` (Copyright Lean FRO, Apache 2.0) on SAFETY.md's
+//! Port of Lean v4.37.0's `src/Lean/Util/Diff.lean` (Copyright Lean FRO, Apache 2.0) on SAFETY.md's
 //! safe API: `Diff.diff`, the edit script from the least common subsequence (`lcs`, jgit's
 //! histogram diff without its cutoff or Myers fallback), for the element types the hints diff
 //! (words and characters). The histogram is a `Std.HashMap` keyed by Lean's `Hashable` and `BEq`

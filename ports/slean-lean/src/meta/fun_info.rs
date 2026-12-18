@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/FunInfo.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Meta/FunInfo.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on SAFETY.md's safe API: `getFunInfo`/`getFunInfoNArgs` answer from the `MetaM` cache
 //! (`checkFunInfoCache`'s lookup) in Rust; a miss runs the compiled `getFunInfoAux`, which computes
 //! the information (through `realizeValue` for constants) and caches it. The ported entries

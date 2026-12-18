@@ -1,4 +1,4 @@
-//! Port of part of Lean v4.36.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
+//! Port of part of Lean v4.37.0's `src/Lean/Meta/Basic.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the state helpers of `MetaM` (the cache and its parts,
 //! the diagnostics counters, the postponed universe constraints), the cache keys and the
 //! configuration keys.

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Meta.Tactic.AuxLemma` (Lean/Meta/Tactic/AuxLemma.lean):
+//! Port of Lean v4.37.0's `Lean.Meta.Tactic.AuxLemma` (Lean/Meta/Tactic/AuxLemma.lean):
 //! `mkAuxLemma`, auxiliary lemmas cached by type in the (local, not persisted) `auxLemmasExt`.
 //! The key's hash and equality are the module's derived instances, reached through its
 //! `PersistentHashMap` specializations.

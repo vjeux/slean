@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part three: pattern
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part three: pattern
 //! inference. The `CollectorM` collectors (`OldCollector.collect` and the new `collect` with
 //! `normalizePattern?`), `collectPatterns?`, `collectGroundPattern?`, `collectSingletons`,
 //! `collectUsedPriorities`, `getPropTypes`, `EMatchTheoremKind.gen`,

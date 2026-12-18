@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.SimpArith` (Lean/Elab/Tactic/SimpArith.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.SimpArith` (Lean/Elab/Tactic/SimpArith.lean): the
 //! deprecated `simp_arith` family, which suggest `simp +arith` (and `+decide`) and fail.
 
 use crate::core::rt::core_m::CoreOps as _;

@@ -1,4 +1,4 @@
-//! Port of `simpHaveTelescope` and its helpers from Lean v4.36.0's
+//! Port of `simpHaveTelescope` and its helpers from Lean v4.37.0's
 //! `src/Lean/Meta/HaveTelescope.lean` (Copyright Microsoft Corporation, Apache 2.0) for `SimpM`
 //! (its `MonadSimp` instance from `Simp/Main.lean`: `simp`, `dsimp`, `withNewLemmas`), and the
 //! `Simp.simpHaveTelescope` adapter. The telescope analysis is slean-meta's `have_telescope`.

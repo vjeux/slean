@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Deriving.ReflBEq` (Lean/Elab/Deriving/ReflBEq.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Deriving.ReflBEq` (Lean/Elab/Deriving/ReflBEq.lean): the
 //! `ReflBEq` deriving handler's instance command.
 //!
 //! Not ported yet (the compiled originals run): `mkReflBEqInstance` and

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Seq.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/AC/Seq.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): operations on the AC solver's variable sequences
 //! (`Lean.Grind.AC.Seq`): length, reversal, comparison, prefix/subsequence/subset tests,
 //! superposition, and membership queries.

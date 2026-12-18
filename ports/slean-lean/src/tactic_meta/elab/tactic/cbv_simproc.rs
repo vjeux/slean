@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.CbvSimproc` (Lean/Elab/Tactic/CbvSimproc.lean): the
+//! Port of Lean v4.37.0's `Lean.Elab.Tactic.CbvSimproc` (Lean/Elab/Tactic/CbvSimproc.lean): the
 //! `cbv_simproc_pattern%` command, which registers a `Sym.Simp.Simproc` for `cbv` under the
 //! discrimination-tree keys of a pattern term.
 //!

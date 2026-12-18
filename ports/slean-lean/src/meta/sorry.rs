@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sorry.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sorry.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: the pure readers of labeled `sorry`s (`SorryLabelView.decode?`,
 //! `isLabeledSorry?`, `Expr.getSorry?`) and the builders (`mkSorry`, `mkLabeledSorry`,
 //! `SorryLabelView.encode`). The `forEachSorryM` traversals stay compiled.

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Offset.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Offset.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `Nat` expressions as a base plus a constant offset.
 //!
 //! On lean-types' handles (SAFETY.md); the entry points

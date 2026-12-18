@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/HasAssignableMVar.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/HasAssignableMVar.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: whether an expression contains a
 //! metavariable assignable at the current depth.
 
