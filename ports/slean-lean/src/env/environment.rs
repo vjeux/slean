@@ -2819,6 +2819,21 @@ pub fn defined_outside(
     }
 }
 
+/// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees (`len` of them
+/// registered), in the order a fresh process importing `env`'s modules registers them: the
+/// builtin ones, then each module's in `env`'s order, each module's in its order; another
+/// closure's are left out ([`visible_order`] over [`DEFINED_BY`]). `None` when that is every one
+/// in registration order (a process that imported one closure). A process that imported other
+/// closures first (`lake build`'s workers, spec 031 FR66) registered them in the order their
+/// modules' initializers first ran, which a later import's own order can contradict.
+pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if defined.iter().all(Option::is_none) {
+        return None;
+    }
+    visible_order(&defined, len, closure_rank(env))
+}
+
 /// `registerPersistentEnvExtensionUnsafe descr`: a persistent extension over a new environment
 /// extension whose state pairs the imported entries with the descriptor's state.
 #[lean_obj::lean_export("Lean.registerPersistentEnvExtensionUnsafe", erased = [0, 1, 2], io, boxed, red_arg(x4, void), red_arg_boxed)]
