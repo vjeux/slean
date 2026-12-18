@@ -65,6 +65,9 @@ pub mod tactics;
 
 pub mod lean_globals;
 pub mod module_init;
+/// spec 002 FR29: the initializers of the modules pure Rust needs none of, each running its imports'
+/// (generated with gen/noop-initializers.txt by `cargo xtask abi-gen --module-init`).
+mod noop_chains;
 
 /// The C entries of the ports: a reference from code the binary runs keeps them linked.
 pub fn entry_points() -> Vec<*const ()> {

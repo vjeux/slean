@@ -774,7 +774,29 @@ pub(crate) fn artifact(descr: Obj, p: FilePath, name: LString, mtime: Obj) -> Ob
     Obj::new_ctor(0, [descr, p.into_obj(), name.into_obj(), mtime], 0).finish()
 }
 
+/// `cache.saveArtifact file ext text exe useLocalFile` (`Lake.Cache.saveArtifact`): its `try` body
+/// ([`save_artifact_core`]) under its `catch e => error s!"failed to cache artifact: {e}"`, so every
+/// caller (`cacheArtifact`, the module outputs, the ltar, `buildArtifactUnlessUpToDate`) reports a
+/// failure as Lake does.
 pub(crate) fn save_artifact_in(
+    cache: Obj,
+    file: &FilePath,
+    ext: LString,
+    text: bool,
+    exe: bool,
+    use_local: bool,
+) -> Result<Obj, IoError> {
+    save_artifact_core(cache, file, ext, text, exe, use_local).map_err(|e| {
+        let msg = slean_init::system::init::system::io_error::to_string(e);
+        IoError::user_error(LString::new(&format!(
+            "failed to cache artifact: {}",
+            msg.as_str()
+        )))
+    })
+}
+
+/// `Lake.Cache.saveArtifact`'s `try` body: the file's artifact in the cache.
+fn save_artifact_core(
     cache: Obj,
     file: &FilePath,
     ext: LString,
@@ -847,13 +869,7 @@ pub fn save_artifact(
     exe: bool,
     use_local: bool,
 ) -> Result<Obj, IoError> {
-    save_artifact_in(cache, &file, ext, text, exe, use_local).map_err(|e| {
-        let msg = slean_init::system::init::system::io_error::to_string(e);
-        IoError::user_error(LString::new(&format!(
-            "failed to cache artifact: {}",
-            msg.as_str()
-        )))
-    })
+    save_artifact_in(cache, &file, ext, text, exe, use_local)
 }
 
 /// `Lake.computeArtifact path ext text`: the file's artifact by its (fetched) hash.

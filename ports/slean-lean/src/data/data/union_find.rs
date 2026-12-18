@@ -203,3 +203,147 @@ pub fn entry_check_equiv(
     let (uf, b) = check_equiv(uf, idx(&eqc1), idx(&eqc2));
     lean_types::Prod::new(uf, lean_types::Boxed::new(b))
 }
+
+// ----- v4.37's iterator over a class's members (`UnionFindIter`, `iterClass`)
+
+use lean_obj::Value as _;
+use lean_obj::closure::Closure;
+use lean_types::lean::data::union_find::{UnionFindIter, UnionFindIterApi};
+
+/// `iterClassM uf eqc m` (`Std.IterM` wraps the iterator's state): from `eqc`, its first visit
+/// pending.
+#[lean_obj::lean_export("Lean.UnionFind.iterClassM", erased = [2], red_arg(x0, x1))]
+pub fn iter_class_m(uf: UnionFind, eqc: Nat) -> UnionFindIter {
+    UnionFindIter::mk(uf, eqc.clone(), eqc, true)
+}
+
+/// `iterClass uf eqc`: `(uf.iterClassM eqc Id).toIter`.
+#[lean_obj::lean_export("Lean.UnionFind.iterClass")]
+pub fn iter_class(uf: UnionFind, eqc: Nat) -> UnionFindIter {
+    iter_class_m(uf, eqc)
+}
+
+/// The iterator's step (`instIteratorUnionFindIterNatOfPure`'s `step`, its `IterStep`): the
+/// current member and the iterator past it, or `done` once the walk is back at `start`.
+fn iter_step(it: &UnionFindIter) -> lean_obj::Obj {
+    let (uf, start, current) = (it.uf(), it.start(), it.current());
+    let yield_ = |next: UnionFindIter| -> lean_obj::Obj {
+        lean_obj::Obj::new_ctor(0, [next.into_obj(), current.clone().into_obj()], 0).finish()
+    };
+    let next = || Nat::from_u64(next(uf, idx(current)) as u64);
+    if current != start {
+        return yield_(UnionFindIter::mk(
+            uf.clone(),
+            start.clone(),
+            next(),
+            it.first(),
+        ));
+    }
+    if it.first() {
+        return yield_(UnionFindIter::mk(uf.clone(), start.clone(), next(), false));
+    }
+    // `.done`
+    lean_obj::Obj::boxed(2)
+}
+
+/// `instIteratorUnionFindIterNatOfPure` (`[Pure m]`): `step it := pure (…)`; the instance is its
+/// `step` (its other field is a proposition).
+#[lean_obj::lean_export(
+    "Lean.UnionFind.instIteratorUnionFindIterNatOfPure",
+    erased = [0],
+    red_arg(x1)
+)]
+pub fn inst_iterator(pure: lean_obj::Obj) -> lean_obj::Obj {
+    Closure::from_fn_with(vec![pure], 1, |c, mut args| {
+        let it = UnionFindIter::from_obj(args.pop().expect("the iterator"));
+        Closure::cast_ref(&c[0]).apply2(lean_obj::Obj::boxed(0), iter_step(&it))
+    })
+    .into_obj()
+}
+
+/// `IteratorLoop.defaultImplementation`'s loop over the iterator: each step (`pure` in `m`)
+/// lifted into `n` by `lift`, `f out acc` on each yielded member until `f` says `done`.
+fn iterate(
+    inst: &lean_obj::Obj,
+    pure_m: &lean_obj::Obj,
+    lift: &lean_obj::Obj,
+    f: &lean_obj::Obj,
+    it: lean_obj::Obj,
+    acc: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let k = Closure::from_fn_with(
+        vec![inst.clone(), pure_m.clone(), lift.clone(), f.clone(), acc],
+        1,
+        |c, mut args| {
+            let s = args.pop().expect("the step");
+            let d = crate::data::monad::Dict::of(&c[0]);
+            let Some(sc) = s.ctor() else {
+                // `.done`
+                return d.pure(c[4].clone());
+            };
+            if sc.tag() == 1 {
+                // `.skip it'`
+                return iterate(
+                    &c[0],
+                    &c[1],
+                    &c[2],
+                    &c[3],
+                    sc.field(0).clone(),
+                    c[4].clone(),
+                );
+            }
+            let next_it = sc.field(0).clone();
+            let x = Closure::cast_ref(&c[3]).apply3(
+                sc.field(1).clone(),
+                lean_obj::Obj::boxed(0),
+                c[4].clone(),
+            );
+            d.bind_with(
+                x,
+                vec![
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[2].clone(),
+                    c[3].clone(),
+                    next_it,
+                ],
+                |c, r| {
+                    let rc = r.ctor().expect("a ForInStep");
+                    let a = rc.field(0).clone();
+                    if rc.tag() == 0 {
+                        return crate::data::monad::Dict::of(&c[0]).pure(a);
+                    }
+                    iterate(&c[0], &c[1], &c[2], &c[3], c[4].clone(), a)
+                },
+            )
+        },
+    );
+    let it = UnionFindIter::from_obj(it);
+    let step = Closure::cast_ref(pure_m).apply2(lean_obj::Obj::boxed(0), iter_step(&it));
+    Closure::cast_ref(lift).apply4(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        k.into_obj(),
+        step,
+    )
+}
+
+/// `instance [Pure m] [Monad n] : IteratorLoop UnionFindIter m n := .defaultImplementation`.
+#[lean_obj::lean_export(
+    "Lean.UnionFind.instIteratorLoopUnionFindIterNatOfMonad",
+    erased = [0, 1],
+    red_arg(x2, x3)
+)]
+pub fn inst_iterator_loop(pure_m: lean_obj::Obj, inst: lean_obj::Obj) -> lean_obj::Obj {
+    Closure::from_fn_with(vec![inst, pure_m], 6, |c, args| {
+        iterate(
+            &c[0],
+            &c[1],
+            &args[0],
+            &args[5],
+            args[3].clone(),
+            args[4].clone(),
+        )
+    })
+    .into_obj()
+}

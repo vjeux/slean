@@ -791,6 +791,8 @@ fn build(
         let imports = m.values[p.imports as usize].clone();
         let entries = m.values[p.entries as usize].clone();
         // v4.37's precomputed constant tries are not packed: the import builds them.
+        use lean_types::OptionApi as _;
+        use lean_types::lean::environment::ModuleDataApi as _;
         let md = lean_types::lean::environment::ModuleData::mk(
             p.is_module,
             LArray::from_obj(imports),

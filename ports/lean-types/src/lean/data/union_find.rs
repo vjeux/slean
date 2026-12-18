@@ -12,7 +12,17 @@ pub struct Node {
     next: lean_obj::Nat,
 }
 
+/// `UnionFind.UnionFindIter` (new in v4.37): the iterator over a class's members.
+#[lean_obj::lean_struct("Lean.UnionFind.UnionFindIter")]
+pub struct UnionFindIter {
+    uf: lean_obj::LArray<Node>,
+    start: lean_obj::Nat,
+    current: lean_obj::Nat,
+    first: bool,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Node;
+    pub struct UnionFindIter;
 }
