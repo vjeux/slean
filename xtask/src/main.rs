@@ -53,6 +53,7 @@ mod nightly;
 mod oracle;
 mod owners;
 mod pack;
+mod pack_package;
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
@@ -113,6 +114,7 @@ fn usage() -> String {
         release::USAGE,
         cdn::USAGE,
         pack::USAGE,
+        pack_package::USAGE,
         slean_format::USAGE,
         slean_native::USAGE,
         slean_native_corpus::USAGE,
@@ -253,6 +255,7 @@ fn main() {
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
         Some("pack-convert") => pack::convert(args),
+        Some("pack-package") => pack_package::run(args),
         Some("slean-format-check") => slean_format::run(args),
         Some("slean-native-check") => slean_native::run(args),
         Some("slean-native-corpus") => slean_native_corpus::run(args),

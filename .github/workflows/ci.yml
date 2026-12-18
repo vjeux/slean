@@ -36,9 +36,12 @@ env:
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.36.0's own toolchain (`LEAN_SYSROOT`, or `lean` on PATH: its
   # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (6), slean-cli's (1),
-  # slean-db's (41), slean-image's (8), slean-ir's (33) and slean-olean's (11). A test leaves the
-  # list once it reads what slean builds instead.
+  # slean-db's (41), slean-image's (8), slean-ir's (33), slean-olean's (11) and slean-pack's (3).
+  # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
+    --skip module_packs_give_back_the_module_files
+    --skip a_module_packs_rows_check_and_thaw
+    --skip a_package_pack_gives_back_its_modules_files
     --skip abi::tests_exports::export_names_box_under_the_mangled_name
     --skip abi::tests_exports::extern_declarations_become_native_entries
     --skip abi::tests_exports::red_args_read_the_used_parameters_when_the_call_was_inlined

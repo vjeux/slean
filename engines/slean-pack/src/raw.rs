@@ -82,6 +82,8 @@ pub struct SectionEntry {
     pub level: u8,
     pub codec: Codec,
     pub rows: u64,
+    /// The raw section's length (its stored length but in a compact pack).
+    pub logical: u64,
     pub range: Range<usize>,
     pub id: [u8; 16],
 }
@@ -131,6 +133,17 @@ impl Pack {
     /// Checks the header and the directory: the magic, the revision, every section inside the
     /// file, aligned, raw, and in increasing order without overlap. Reads nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {
+        Pack::open_with(bytes, Codec::Raw)
+    }
+
+    /// [`Pack::open`] for a pack in the compact encoding ([`crate::compact`]): its sections are
+    /// compact (their stored bytes are streams, `logical` their raw length). No table view reads
+    /// such a pack; [`crate::compact::decode`] gives back its raw bytes.
+    pub fn open_compact(bytes: Backing) -> Result<Pack, Error> {
+        Pack::open_with(bytes, Codec::Compact)
+    }
+
+    fn open_with(bytes: Backing, encoding: Codec) -> Result<Pack, Error> {
         let b: &[u8] = (*bytes).as_ref();
         if b.len() < HEADER_LEN {
             return Err(Error::Truncated("header"));
@@ -142,6 +155,12 @@ impl Pack {
         if rev != REVISION {
             return Err(Error::Header(format!(
                 "revision {rev}, this reader reads {REVISION}"
+            )));
+        }
+        if b[13] != encoding as u8 {
+            return Err(Error::Header(format!(
+                "encoding {}, this reader reads {encoding:?}",
+                b[13]
             )));
         }
         let profile = b[12];
@@ -167,8 +186,12 @@ impl Pack {
                 .ok_or_else(|| Error::Directory(format!("entry {i}: unknown kind")))?;
             let level = b[e + 2];
             let codec = match b[e + 3] {
-                0 => Codec::Raw,
-                c => return Err(Error::Directory(format!("entry {i}: codec {c} is not raw"))),
+                c if c == encoding as u8 => encoding,
+                c => {
+                    return Err(Error::Directory(format!(
+                        "entry {i}: codec {c} in a {encoding:?} pack"
+                    )));
+                }
             };
             let rows = u64_at(b, e + 8);
             let logical = u64_at(b, e + 16);
@@ -176,7 +199,7 @@ impl Pack {
             let stored = u64_at(b, e + 32);
             let mut id = [0u8; 16];
             id.copy_from_slice(&b[e + 40..e + 56]);
-            if logical != stored {
+            if encoding == Codec::Raw && logical != stored {
                 return Err(Error::Directory(format!("entry {i}: raw sizes differ")));
             }
             let start = usize::try_from(off).map_err(|_| Error::Truncated("section"))?;
@@ -196,6 +219,7 @@ impl Pack {
                 level,
                 codec,
                 rows,
+                logical,
                 range: start..end,
                 id,
             });

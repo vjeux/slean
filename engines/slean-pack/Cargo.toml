@@ -11,3 +11,4 @@ slean-olean = { path = "../slean-olean" }
 slean-term = { path = "../slean-term" }
 blake3 = { workspace = true }
 rustc-hash = { workspace = true }
+zstd = { workspace = true }

@@ -1443,6 +1443,7 @@ dependencies = [
  "rustc-hash",
  "slean-olean",
  "slean-term",
+ "zstd",
 ]
 
 [[package]]

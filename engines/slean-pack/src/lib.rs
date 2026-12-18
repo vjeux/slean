@@ -11,7 +11,9 @@
 #![forbid(unsafe_code)]
 
 pub mod adapter;
+pub mod compact;
 pub mod format;
+pub mod merge;
 pub mod raw;
 pub mod tables;
 pub mod terms;

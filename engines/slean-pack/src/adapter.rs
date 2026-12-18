@@ -98,7 +98,7 @@ fn put_str(b: &mut Vec<u8>, s: &str) {
 }
 
 /// The `PARTS` section: each part file's header.
-fn parts_section(parts: &[PartInfo]) -> Section {
+pub(crate) fn parts_section(parts: &[PartInfo]) -> Section {
     let mut b = Vec::new();
     for p in parts {
         b.push(p.level);
@@ -1080,13 +1080,16 @@ pub fn module_files(pack: &Pack) -> Result<Vec<(PartInfo, Vec<u8>)>> {
         built,
     };
     let mut out = Vec::with_capacity(parts.len());
-    let data: Vec<usize> = (0..parts.len())
-        .filter(|&i| parts[i].level < Level::Ir as u8)
-        .collect();
-    let ir: Vec<usize> = (0..parts.len())
-        .filter(|&i| parts[i].level >= Level::Ir as u8)
-        .collect();
-    for chain in [data, ir] {
+    // Each module's data parts are one chain of files and its IR parts another; a package pack
+    // holds its modules' parts in order, so a part at the first level of its kind starts a chain.
+    let mut chains: Vec<Vec<usize>> = Vec::new();
+    for (i, p) in parts.iter().enumerate() {
+        if chains.is_empty() || p.level == Level::Exported as u8 || p.level == Level::Ir as u8 {
+            chains.push(Vec::new());
+        }
+        chains.last_mut().expect("a chain").push(i);
+    }
+    for chain in chains {
         let Some(&first) = chain.first() else {
             continue;
         };
