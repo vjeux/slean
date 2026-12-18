@@ -936,7 +936,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let mut init_std_objs: Option<InitStdObjects> = None;
     // spec 016: every import!'s ownership annotations against the IR.
     if !module_init {
-        let (n, errors) =
+        let (n, errors, undefined) =
             crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
         if errors.is_empty() {
             eprintln!("abi-verify: {n} import! items match the IR");
@@ -945,6 +945,14 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016):\n  {}",
                 errors.len(),
                 errors.join("\n  ")
+            ))?;
+        }
+        // spec 016: and every Lean symbol they name is one the IR declares.
+        if !undefined.is_empty() {
+            fail(format!(
+                "abi-verify: {} import!/pap/global! symbol(s) that no declaration of the IR has (spec 016; the link leaves them unresolved, bug-log #43):\n  {}",
+                undefined.len(),
+                undefined.join("\n  ")
             ))?;
         }
     }
@@ -2993,7 +3001,7 @@ fn default_version_symbols(
     out: &mut std::collections::BTreeSet<String>,
 ) {
     use proc_macro2::TokenTree;
-    let default_minor: u32 = 36;
+    let default_minor = slean_base::lean_release::MINOR as u32;
     let toks: Vec<TokenTree> = tokens.into_iter().collect();
     let mut i = 0;
     while i < toks.len() {

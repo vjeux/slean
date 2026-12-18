@@ -490,7 +490,7 @@ fn on_default_version(path: &syn::Path) -> bool {
     let Some(name) = path.segments.last().map(|s| s.ident.to_string()) else {
         return true;
     };
-    let default: usize = 36;
+    let default = slean_base::lean_release::MINOR;
     let n = |p: &str| name.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
     if name.starts_with("if_else_") {
         false
@@ -1166,7 +1166,7 @@ fn is_version_gate(path: &syn::Path) -> bool {
 fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
     let name = mac.path.segments.last()?.ident.to_string();
     let rest = name.strip_prefix("if_else_")?;
-    let default: usize = 36;
+    let default = slean_base::lean_release::MINOR;
     let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
     let then = if let Some(n) = v("ge_4_") {
         default >= n
@@ -2326,6 +2326,31 @@ fn is_import_macro(path: &syn::Path) -> bool {
     path.segments.last().is_some_and(|s| s.ident == "import")
 }
 
+fn is_global_macro(path: &syn::Path) -> bool {
+    path.segments.last().is_some_and(|s| s.ident == "global")
+}
+
+/// A `lean_obj::global!` invocation's statics (`static X: T = "symbol";`): (line, symbol).
+fn global_sites_of(
+    tokens: proc_macro2::TokenStream,
+    file: &Path,
+    out: &mut Vec<(PathBuf, usize, String)>,
+) {
+    let Ok(f) = syn::parse2::<syn::File>(tokens) else {
+        return;
+    };
+    for item in &f.items {
+        if let syn::Item::Static(s) = item
+            && let syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Str(sym),
+                ..
+            }) = &*s.expr
+        {
+            out.push((file.to_path_buf(), s.ident.span().start().line, sym.value()));
+        }
+    }
+}
+
 fn import_sites_of(
     tokens: proc_macro2::TokenStream,
     file: &Path,
@@ -2368,10 +2393,13 @@ fn import_sites_of(
     }
 }
 
+/// The `import!` items (`out`) and `global!` statics (`globals`) of `items` that the default
+/// version compiles.
 fn walk_imports(
     items: &[syn::Item],
     file: &Path,
     out: &mut Vec<ImportSite>,
+    globals: &mut Vec<(PathBuf, usize, String)>,
     errors: &mut Vec<String>,
 ) {
     for item in items {
@@ -2379,27 +2407,33 @@ fn walk_imports(
             syn::Item::Macro(m) if is_import_macro(&m.mac.path) => {
                 import_sites_of(m.mac.tokens.clone(), file, out, errors)
             }
+            syn::Item::Macro(m) if is_global_macro(&m.mac.path) => {
+                global_sites_of(m.mac.tokens.clone(), file, globals)
+            }
             syn::Item::Macro(m) => {
                 // A macro of items (`if_ge_4_35! { … }`), when the default version compiles it.
                 if on_default_version(&m.mac.path)
                     && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
                 {
-                    walk_imports(&f.items, file, out, errors);
+                    walk_imports(&f.items, file, out, globals, errors);
                 }
             }
             syn::Item::Mod(m) => {
                 if let Some((_, items)) = &m.content {
-                    walk_imports(items, file, out, errors);
+                    walk_imports(items, file, out, globals, errors);
                 }
             }
             syn::Item::Fn(f) => {
                 for s in &f.block.stmts {
                     match s {
                         syn::Stmt::Item(i) => {
-                            walk_imports(std::slice::from_ref(i), file, out, errors)
+                            walk_imports(std::slice::from_ref(i), file, out, globals, errors)
                         }
                         syn::Stmt::Macro(m) if is_import_macro(&m.mac.path) => {
                             import_sites_of(m.mac.tokens.clone(), file, out, errors)
+                        }
+                        syn::Stmt::Macro(m) if is_global_macro(&m.mac.path) => {
+                            global_sites_of(m.mac.tokens.clone(), file, globals)
                         }
                         _ => {}
                     }
@@ -2416,15 +2450,19 @@ fn walk_imports(
 /// one is no C argument): their number, and each one's ownership, so that no import borrows what
 /// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
 /// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
+/// no Lean module of `env` declares, a runtime C function, is not), the mismatches, and the
+/// `l_` symbols an `import!` item or a `global!` static names that no declaration of the IR has
+/// (its own, its `___boxed` or `___redArg` form, …): a `pap` left naming the boxed form an export
+/// dropped links only through the gate's trap (bug-log #43).
 pub(crate) fn check_imports(
     root: &Path,
     env: &slean_ir::fileenv::FileEnv,
     search: &[PathBuf],
-) -> Result<(usize, Vec<String>), String> {
+) -> Result<(usize, Vec<String>, Vec<String>), String> {
     use slean_ir::interp::Env as _;
     use slean_ir::types::IrType;
     let mut sites = Vec::new();
+    let mut globals = Vec::new();
     let mut errors = Vec::new();
     let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
         .map_err(|e| e.to_string())?
@@ -2437,17 +2475,21 @@ pub(crate) fn check_imports(
             let Ok(text) = std::fs::read_to_string(&f) else {
                 continue;
             };
-            if !text.contains("import!") {
+            if !text.contains("import!") && !text.contains("global!") {
                 continue;
             }
             match syn::parse_file(&text) {
-                Ok(parsed) => walk_imports(&parsed.items, &f, &mut sites, &mut errors),
+                Ok(parsed) => {
+                    walk_imports(&parsed.items, &f, &mut sites, &mut globals, &mut errors)
+                }
                 Err(e) => errors.push(format!("{}: {e}", f.display())),
             }
         }
     }
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
+    // Every symbol the IR declares a function or constant under.
+    let mut declared: std::collections::HashSet<String> = std::collections::HashSet::new();
     for m in env.module_infos()? {
         let Ok(ir) = crate::abi::calls::module_ir(search, &m.name.to_string()) else {
             continue;
@@ -2456,6 +2498,7 @@ pub(crate) fn check_imports(
             let s = env
                 .export_name(d.name())
                 .unwrap_or_else(|| env.symbol_stem(d.name()));
+            declared.insert(s.clone());
             if needed.contains(s.as_str()) {
                 params.insert(
                     s,
@@ -2480,7 +2523,22 @@ pub(crate) fn check_imports(
                 .map(|e| format!("{at}: {e}")),
         );
     }
-    Ok((checked, errors))
+    let mut undefined: Vec<String> = sites
+        .iter()
+        .map(|s| {
+            (
+                &s.file,
+                s.line,
+                &s.symbol,
+                if s.passed.is_err() { "pap" } else { "import!" },
+            )
+        })
+        .chain(globals.iter().map(|(f, l, s)| (f, *l, s, "global!")))
+        .filter(|(_, _, s, _)| s.starts_with("l_") && !declared.contains(s.as_str()))
+        .map(|(f, l, s, kind)| format!("{}:{l}: {kind} {s}", f.display()))
+        .collect();
+    undefined.sort();
+    Ok((checked, errors, undefined))
 }
 
 /// What differs between what an import passes (its C arguments, or a `pap`'s arity) and its
@@ -2559,6 +2617,35 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016: the symbols abi-verify checks against the IR's declarations: every `import!`
+    /// item's (a `pap` too) and every `global!` static's, inside a module or a function, and
+    /// not those of a version gate the default version compiles out.
+    #[test]
+    fn imports_and_globals_name_their_symbols() {
+        let src = format!(
+            "mod m {{\n    lean_obj::import! {{\n        fn f(a: Obj) -> Obj = \"l_A_f\";\n        pap fn g() -> Closure = \"l_A_g___boxed\" / 2;\n    }}\n    lean_obj::global! {{\n        pub static X: lean_obj::Obj = \"l_A_x\";\n    }}\n}}\nfn h() {{\n    lean_obj::global! {{ static Y: lean_obj::Obj = \"l_A_y\"; }}\n}}\nslean_version::if_ge_4_{}! {{\n    lean_obj::global! {{ static Z: lean_obj::Obj = \"l_A_z\"; }}\n}}\n",
+            slean_base::lean_release::MINOR + 1
+        );
+        let parsed = syn::parse_file(&src).unwrap();
+        let (mut sites, mut globals, mut errors) = (Vec::new(), Vec::new(), Vec::new());
+        walk_imports(
+            &parsed.items,
+            Path::new("m.rs"),
+            &mut sites,
+            &mut globals,
+            &mut errors,
+        );
+        assert!(errors.is_empty(), "{errors:?}");
+        let imports: Vec<(&str, bool)> = sites
+            .iter()
+            .map(|s| (s.symbol.as_str(), s.passed.is_err()))
+            .collect();
+        assert_eq!(imports, [("l_A_f", false), ("l_A_g___boxed", true)]);
+        let globals: Vec<(usize, &str)> =
+            globals.iter().map(|(_, l, s)| (*l, s.as_str())).collect();
+        assert_eq!(globals, [(7, "l_A_x"), (11, "l_A_y")]);
+    }
 
     /// spec 016: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its
     /// module's `lean_consts` is scanned from its expansion: the function it defines, with its

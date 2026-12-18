@@ -127,7 +127,7 @@ pub fn tree_violations(root: &Path) -> Vec<String> {
         if !src.contains("pap fn ") {
             continue;
         }
-        for (line, sym) in unboxed_paps(&src, &boxed, 36) {
+        for (line, sym) in unboxed_paps(&src, &boxed, slean_base::lean_release::MINOR) {
             let rel = f.strip_prefix(root).unwrap_or(f);
             out.push(format!(
                 "{}:{line}: {sym} (use {sym}___boxed)",
