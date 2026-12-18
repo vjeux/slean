@@ -1288,7 +1288,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                             if !seen.insert(n.clone()) {
                                 continue;
                             }
-                            if let Some(slean_ir::types::Decl::Fdecl { body, .. }) = by_name.get(&n) {
+                            if let Some(slean_ir::types::Decl::Fdecl { body, .. }) = by_name.get(&n)
+                            {
                                 let mut out = Vec::new();
                                 body.callees(&mut out);
                                 stack.extend(out);
@@ -1352,16 +1353,18 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                         };
                         let render = |meta: bool| -> Result<String, String> {
                             let mut steps = Vec::new();
-                            for s in schedule
-                                .iter()
-                                .filter(|s| s.meta() == meta)
-                                .filter(|s| match s {
-                                    Step::Constant { name, .. } => {
-                                        let sym = c(name);
-                                        defined(sym.as_str()) || attributed_constants.contains(&sym)
-                                    }
-                                    Step::Init(_) => true,
-                                })
+                            for s in
+                                schedule
+                                    .iter()
+                                    .filter(|s| s.meta() == meta)
+                                    .filter(|s| match s {
+                                        Step::Constant { name, .. } => {
+                                            let sym = c(name);
+                                            defined(sym.as_str())
+                                                || attributed_constants.contains(&sym)
+                                        }
+                                        Step::Init(_) => true,
+                                    })
                             {
                                 steps.push(match s {
                                     Step::Init(e) => {
@@ -1457,7 +1460,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                             .export_name(d.name())
                             .unwrap_or_else(|| env.symbol_stem(d.name()));
                         if crate::abi::calls::compiler_made(&s)
-                            && (rust_refs.contains(&s) || rust_refs.contains(&format!("{s}___boxed")))
+                            && (rust_refs.contains(&s)
+                                || rust_refs.contains(&format!("{s}___boxed")))
                             && !symbols.contains(&s)
                         {
                             unported.push(format!("{module}: {}", d.name()));
