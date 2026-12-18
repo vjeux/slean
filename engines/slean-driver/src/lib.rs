@@ -360,18 +360,7 @@ pub fn main() {
             std::process::exit(code);
         }
     }
-    // spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's
-    // `proof_cache`, on by default); Lean's own option parsing never sees it.
-    let args: Vec<std::ffi::OsString> = if args.iter().skip(1).any(|a| a == "--no-proof-cache") {
-        slean_lean::elab::proof_cache::disable();
-        let mut it = args.into_iter();
-        it.next()
-            .into_iter()
-            .chain(it.filter(|a| a != "--no-proof-cache"))
-            .collect()
-    } else {
-        args
-    };
+    let args = proof_cache_flag(args);
     // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
     crate::aot::load_from_env();
@@ -391,6 +380,19 @@ pub fn main() {
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see ports/slean-frontend/README.md)"
         )),
     }
+}
+
+/// spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's `proof_cache`,
+/// on by default) and leaves the command line: Lean's own option parsing never sees it (in a run
+/// forked from the fork server too, spec 042 FR4).
+pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S> {
+    if !args.iter().any(|a| a.as_ref() == "--no-proof-cache") {
+        return args;
+    }
+    slean_lean::elab::proof_cache::disable();
+    args.into_iter()
+        .filter(|a| a.as_ref() != "--no-proof-cache")
+        .collect()
 }
 
 struct CheckArgs {

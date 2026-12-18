@@ -336,7 +336,7 @@ fn run_worker(args: &[String], cwd: &Path, sock: &Path, zygote: &Path) -> i32 {
             let _ = s.write_all(COVERED);
         }
     }));
-    slean_rt::startup::run_shell(args)
+    slean_rt::startup::run_shell(&crate::proof_cache_flag(args.to_vec()))
 }
 
 /// The exit code of a worker whose header lacks a module whose initializers ran in the zygote
