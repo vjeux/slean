@@ -23,5 +23,6 @@ pub mod module_init;
 
 // spec 016: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {
+    module "LeanExport.Json";
     derived ::lean_types::lean_export::parse::{"LeanExport.ExportedEnv"} in "LeanExport.Parse";
 }
