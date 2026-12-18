@@ -137,9 +137,6 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_command_code_action_closed_0 "Lean.command_code_action._closed_0" = { s("command_code_action") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecated", module = "Init.Notation")] pub c_l_lean_deprecated "Lean.deprecated" = {
         let v905_x_1 = c_l_lean_deprecated_closed_18();
-        let v897_x_1 = c_l_lean_deprecatedtypechanged();
-        let v897_x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
-        let v898_x_1 = ctor(1, [v897_x_2.clone(), v897_x_1.clone()], 0).finish();
         let v910_x_1 = c_l_lean_deprecated_closed_8();
         let v908_x_1 = c_l_lean_deprecated_closed_4();
         let v906_x_1 = 0u8;
@@ -149,10 +146,8 @@ pub mod lean_consts {
         let v910_x_2 = ctor(2, [v908_x_3.clone(), v908_x_2.clone(), v908_x_1.clone()], 0).finish();
         let v910_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
         let v898_x_2 = ctor(2, [v910_x_3.clone(), v910_x_2.clone(), v910_x_1.clone()], 0).finish();
-        let v898_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v905_x_2 = ctor(2, [v898_x_3.clone(), v898_x_2.clone(), v898_x_1.clone()], 0).finish();
         let v905_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v907_x_1 = ctor(2, [v905_x_3.clone(), v905_x_2.clone(), v905_x_1.clone()], 0).finish();
+        let v907_x_1 = ctor(2, [v905_x_3.clone(), v898_x_2.clone(), v905_x_1.clone()], 0).finish();
         let v907_x_2 = nat(1022);
         let v896_x_1 = c_l_lean_deprecated_closed_0();
         let v896_x_2 = c_l_lean_parser_syntax_addprec_closed_0();
@@ -225,46 +220,6 @@ pub mod lean_consts {
         let x_2 = c_l_aux_init_notation_macrorules_stx_x3f_1_closed_2();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.deprecatedTypeChanged", module = "Init.Notation")] pub c_l_lean_deprecatedtypechanged "Lean.deprecatedTypeChanged" = {
-        let v921_x_1 = c_l_prec_x28_x29_closed_7();
-        let v920_x_1 = c_l_lean_deprecatedtypechanged_closed_20();
-        let v917_x_1 = c_l_termiflet_closed_7();
-        let v916_x_1 = c_l_lean_deprecatedtypechanged_closed_11();
-        let v916_x_2 = c_l_lean_deprecatedtypechanged_closed_15();
-        let v916_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v917_x_2 = ctor(2, [v916_x_3.clone(), v916_x_2.clone(), v916_x_1.clone()], 0).finish();
-        let v917_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v918_x_1 = ctor(2, [v917_x_3.clone(), v917_x_2.clone(), v917_x_1.clone()], 0).finish();
-        let v918_x_2 = c_l_term_x24_00_closed_3();
-        let v920_x_2 = ctor(1, [v918_x_2.clone(), v918_x_1.clone()], 0).finish();
-        let v920_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v921_x_2 = ctor(2, [v920_x_3.clone(), v920_x_2.clone(), v920_x_1.clone()], 0).finish();
-        let v921_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v922_x_1 = ctor(2, [v921_x_3.clone(), v921_x_2.clone(), v921_x_1.clone()], 0).finish();
-        let v922_x_2 = c_l_lean_deprecatedtypechanged_closed_3();
-        let v923_x_1 = ctor(1, [v922_x_2.clone(), v922_x_1.clone()], 0).finish();
-        let v913_x_1 = c_l_lean_deprecatedtypechanged_closed_11();
-        let v928_x_1 = s("noWs");
-        let v929_x_1 = f_l_lean_name_mkstr1(v928_x_1.clone());
-        let v930_x_1 = ctor(0, [v929_x_1.clone()], 0).finish();
-        let v926_x_1 = s(" +");
-        let v930_x_2 = ctor(5, [v926_x_1.clone()], 0).finish();
-        let v930_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v913_x_2 = ctor(2, [v930_x_3.clone(), v930_x_2.clone(), v930_x_1.clone()], 0).finish();
-        let v913_x_3 = c_l_lean_parser_syntax_addprec_closed_6();
-        let v914_x_1 = ctor(2, [v913_x_3.clone(), v913_x_2.clone(), v913_x_1.clone()], 0).finish();
-        let v914_x_2 = c_l_lean_deprecatedtypechanged_closed_3();
-        let v923_x_2 = ctor(1, [v914_x_2.clone(), v914_x_1.clone()], 0).finish();
-        let v923_x_3 = c_l_aux_init_notation_macrorules_stx_x3c_x7c_x3e_1_closed_4();
-        let v924_x_1 = ctor(2, [v923_x_3.clone(), v923_x_2.clone(), v923_x_1.clone()], 0).finish();
-        let v911_x_1 = c_l_lean_deprecatedtypechanged_closed_0();
-        let v911_x_2 = c_l_lean_parser_syntax_addprec_closed_0();
-        let v924_x_2 = f_l_lean_name_mkstr2(v911_x_2.clone(), v911_x_1.clone());
-        let v924_x_3 = c_l_lean_deprecatedtypechanged_closed_0();
-        ctor(9, [v924_x_3.clone(), v924_x_2.clone(), v924_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_deprecatedtypechanged_closed_0 "Lean.deprecatedTypeChanged._closed_0" = { s("deprecatedTypeChanged") } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_deprecatedtypechanged_closed_11 "Lean.deprecatedTypeChanged._closed_11" = { let x_1 = 0u8; let x_2 = s("typeChanged"); ctor(6, [x_2.clone()], 1).u8(0, x_1).finish() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_deprecatedtypechanged_closed_15 "Lean.deprecatedTypeChanged._closed_15" = { let x_1 = s(" ("); ctor(5, [x_1.clone()], 0).finish() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_deprecatedtypechanged_closed_19 "Lean.deprecatedTypeChanged._closed_19" = { s("true") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_deprecatedtypechanged_closed_20 "Lean.deprecatedTypeChanged._closed_20" = {

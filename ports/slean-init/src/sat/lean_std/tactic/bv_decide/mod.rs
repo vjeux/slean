@@ -2,3 +2,4 @@
 
 pub mod bitblast;
 pub mod lrat;
+pub mod syntax;

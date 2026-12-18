@@ -158,8 +158,8 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_simp_closed_6 "Lean.Parser.Attr.simp._closed_6" = {
         let v1625_x_1 = 0u8;
-        let v1625_x_2 = s(" <-");
-        let v1625_x_3 = s(" ←");
+        let v1625_x_2 = s("<- ");
+        let v1625_x_3 = s("← ");
         let x_1 = ctor(12, [v1625_x_3.clone(), v1625_x_2.clone()], 1).u8(0, v1625_x_1).finish();
         let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
@@ -401,111 +401,29 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_aux_init_tactics_macrorules_lean_parser_tactic_tacticexfalso_1_closed_6 "Lean.Parser.Tactic._aux_Init_Tactics___macroRules_Lean_Parser_Tactic_tacticExfalso_1._closed_6" = {
         s("elim")
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvCheck", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvcheck "Lean.Parser.Tactic.bvCheck" = {
-        let v2093_x_1 = c_l_lean_parser_tactic_tracemessage_closed_6();
-        let v2092_x_1 = c_l_lean_parser_tactic_withannotatestate_closed_10();
-        let v2091_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
-        let v2090_x_1 = c_l_lean_parser_tactic_optconfig();
-        let v2089_x_1 = 0u8;
-        let v2089_x_2 = s("bv_check");
-        let v2090_x_2 = ctor(6, [v2089_x_2.clone()], 1).u8(0, v2089_x_1).finish();
-        let v2090_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2091_x_2 = ctor(2, [v2090_x_3.clone(), v2090_x_2.clone(), v2090_x_1.clone()], 0).finish();
-        let v2091_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2092_x_2 = ctor(2, [v2091_x_3.clone(), v2091_x_2.clone(), v2091_x_1.clone()], 0).finish();
-        let v2092_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2093_x_2 = ctor(2, [v2092_x_3.clone(), v2092_x_2.clone(), v2092_x_1.clone()], 0).finish();
-        let v2093_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2094_x_1 = ctor(2, [v2093_x_3.clone(), v2093_x_2.clone(), v2093_x_1.clone()], 0).finish();
-        let v2094_x_2 = nat(1022);
-        let v2087_x_1 = s("bvCheck");
-        let v2087_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
-        let v2087_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_2();
-        let v2087_x_4 = c_l_lean_parser_tactic_posconfigitem_closed_1();
-        let v2094_x_3 = f_l_lean_name_mkstr4(v2087_x_4.clone(), v2087_x_3.clone(), v2087_x_2.clone(), v2087_x_1.clone());
-        ctor(3, [v2094_x_3.clone(), v2094_x_2.clone(), v2094_x_1.clone()], 0).finish()
+    // `macro (name := bvDecideMacro) (priority := low) "bv_decide" optConfig : tactic` and its two
+    // siblings (Init/Tactics.lean): the placeholders that ask for `import Std.Tactic.BVDecide`.
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_bvdecidemacro_closed_4 "Lean.Parser.Tactic.bvDecideMacro._closed_4" = {
+        ctor(1, [c_l_lean_parser_tactic_first_closed_7(), c_l_lean_parser_tactic_optconfig()], 0).finish()
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_bvcheck_closed_5 "Lean.Parser.Tactic.bvCheck._closed_5" = {
-        let x_1 = c_l_lean_parser_tactic_bvtypes();
-        let x_2 = c_l_lean_parser_tactic_rotateleft_closed_5();
-        ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvDecideMacro", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvdecidemacro "Lean.Parser.Tactic.bvDecideMacro" = {
+        let tok = ctor(6, [s("bv_decide")], 1).u8(0, 0u8).finish();
+        let body = ctor(2, [c_l_lean_parser_tactic_posconfigitem_closed_6(), tok, c_l_lean_parser_tactic_bvdecidemacro_closed_4()], 0).finish();
+        let kind = f_l_lean_name_mkstr4(c_l_lean_parser_tactic_posconfigitem_closed_1(), c_l_lean_parser_tactic_posconfigitem_closed_2(), c_l_lean_parser_tactic_posconfigitem_closed_3(), s("bvDecideMacro"));
+        ctor(3, [kind, nat(1022), body], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvDecide", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvdecide "Lean.Parser.Tactic.bvDecide" = {
-        let v2100_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
-        let v2099_x_1 = c_l_lean_parser_tactic_optconfig();
-        let v2098_x_1 = 0u8;
-        let v2098_x_2 = s("bv_decide");
-        let v2099_x_2 = ctor(6, [v2098_x_2.clone()], 1).u8(0, v2098_x_1).finish();
-        let v2099_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2100_x_2 = ctor(2, [v2099_x_3.clone(), v2099_x_2.clone(), v2099_x_1.clone()], 0).finish();
-        let v2100_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2101_x_1 = ctor(2, [v2100_x_3.clone(), v2100_x_2.clone(), v2100_x_1.clone()], 0).finish();
-        let v2101_x_2 = nat(1022);
-        let v2096_x_1 = s("bvDecide");
-        let v2096_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
-        let v2096_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_2();
-        let v2096_x_4 = c_l_lean_parser_tactic_posconfigitem_closed_1();
-        let v2101_x_3 = f_l_lean_name_mkstr4(v2096_x_4.clone(), v2096_x_3.clone(), v2096_x_2.clone(), v2096_x_1.clone());
-        ctor(3, [v2101_x_3.clone(), v2101_x_2.clone(), v2101_x_1.clone()], 0).finish()
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvTraceMacro", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvtracemacro "Lean.Parser.Tactic.bvTraceMacro" = {
+        let tok = ctor(6, [s("bv_decide?")], 1).u8(0, 0u8).finish();
+        let body = ctor(2, [c_l_lean_parser_tactic_posconfigitem_closed_6(), tok, c_l_lean_parser_tactic_bvdecidemacro_closed_4()], 0).finish();
+        let kind = f_l_lean_name_mkstr4(c_l_lean_parser_tactic_posconfigitem_closed_1(), c_l_lean_parser_tactic_posconfigitem_closed_2(), c_l_lean_parser_tactic_posconfigitem_closed_3(), s("bvTraceMacro"));
+        ctor(3, [kind, nat(1022), body], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvNormalize", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvnormalize "Lean.Parser.Tactic.bvNormalize" = {
-        let v2107_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
-        let v2106_x_1 = c_l_lean_parser_tactic_optconfig();
-        let v2105_x_1 = 0u8;
-        let v2105_x_2 = s("bv_normalize");
-        let v2106_x_2 = ctor(6, [v2105_x_2.clone()], 1).u8(0, v2105_x_1).finish();
-        let v2106_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2107_x_2 = ctor(2, [v2106_x_3.clone(), v2106_x_2.clone(), v2106_x_1.clone()], 0).finish();
-        let v2107_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2108_x_1 = ctor(2, [v2107_x_3.clone(), v2107_x_2.clone(), v2107_x_1.clone()], 0).finish();
-        let v2108_x_2 = nat(1022);
-        let v2103_x_1 = s("bvNormalize");
-        let v2103_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
-        let v2103_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_2();
-        let v2103_x_4 = c_l_lean_parser_tactic_posconfigitem_closed_1();
-        let v2108_x_3 = f_l_lean_name_mkstr4(v2103_x_4.clone(), v2103_x_3.clone(), v2103_x_2.clone(), v2103_x_1.clone());
-        ctor(3, [v2108_x_3.clone(), v2108_x_2.clone(), v2108_x_1.clone()], 0).finish()
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvNormalizeMacro", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvnormalizemacro "Lean.Parser.Tactic.bvNormalizeMacro" = {
+        let tok = ctor(6, [s("bv_normalize")], 1).u8(0, 0u8).finish();
+        let body = ctor(2, [c_l_lean_parser_tactic_posconfigitem_closed_6(), tok, c_l_lean_parser_tactic_bvdecidemacro_closed_4()], 0).finish();
+        let kind = f_l_lean_name_mkstr4(c_l_lean_parser_tactic_posconfigitem_closed_1(), c_l_lean_parser_tactic_posconfigitem_closed_2(), c_l_lean_parser_tactic_posconfigitem_closed_3(), s("bvNormalizeMacro"));
+        ctor(3, [kind, nat(1022), body], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvTrace", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvtrace "Lean.Parser.Tactic.bvTrace" = {
-        let v2114_x_1 = c_l_lean_parser_tactic_bvcheck_closed_5();
-        let v2113_x_1 = c_l_lean_parser_tactic_optconfig();
-        let v2112_x_1 = 0u8;
-        let v2112_x_2 = s("bv_decide?");
-        let v2113_x_2 = ctor(6, [v2112_x_2.clone()], 1).u8(0, v2112_x_1).finish();
-        let v2113_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2114_x_2 = ctor(2, [v2113_x_3.clone(), v2113_x_2.clone(), v2113_x_1.clone()], 0).finish();
-        let v2114_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2115_x_1 = ctor(2, [v2114_x_3.clone(), v2114_x_2.clone(), v2114_x_1.clone()], 0).finish();
-        let v2115_x_2 = nat(1022);
-        let v2110_x_1 = s("bvTrace");
-        let v2110_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
-        let v2110_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_2();
-        let v2110_x_4 = c_l_lean_parser_tactic_posconfigitem_closed_1();
-        let v2115_x_3 = f_l_lean_name_mkstr4(v2110_x_4.clone(), v2110_x_3.clone(), v2110_x_2.clone(), v2110_x_1.clone());
-        ctor(3, [v2115_x_3.clone(), v2115_x_2.clone(), v2115_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.bvTypes", module = "Init.Tactics")] pub c_l_lean_parser_tactic_bvtypes "Lean.Parser.Tactic.bvTypes" = {
-        let v2121_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_11();
-        let v2120_x_1 = c_l_lean_parser_tactic_solvebyelim_using_00_closed_2();
-        let v2119_x_1 = c_l_lean_parser_tactic_rwruleseq_closed_3();
-        let v2118_x_1 = 0u8;
-        let v2118_x_2 = s(" types");
-        let v2119_x_2 = ctor(6, [v2118_x_2.clone()], 1).u8(0, v2118_x_1).finish();
-        let v2119_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2120_x_2 = ctor(2, [v2119_x_3.clone(), v2119_x_2.clone(), v2119_x_1.clone()], 0).finish();
-        let v2120_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2121_x_2 = ctor(2, [v2120_x_3.clone(), v2120_x_2.clone(), v2120_x_1.clone()], 0).finish();
-        let v2121_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
-        let v2122_x_1 = ctor(2, [v2121_x_3.clone(), v2121_x_2.clone(), v2121_x_1.clone()], 0).finish();
-        let v2116_x_1 = c_l_lean_parser_tactic_bvtypes_closed_0();
-        let v2116_x_2 = c_l_lean_parser_tactic_posconfigitem_closed_3();
-        let v2116_x_3 = c_l_lean_parser_tactic_posconfigitem_closed_2();
-        let v2116_x_4 = c_l_lean_parser_tactic_posconfigitem_closed_1();
-        let v2122_x_2 = f_l_lean_name_mkstr4(v2116_x_4.clone(), v2116_x_3.clone(), v2116_x_2.clone(), v2116_x_1.clone());
-        let v2122_x_3 = c_l_lean_parser_tactic_bvtypes_closed_0();
-        ctor(9, [v2122_x_3.clone(), v2122_x_2.clone(), v2122_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_bvtypes_closed_0 "Lean.Parser.Tactic.bvTypes._closed_0" = { s("bvTypes") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.by?", module = "Init.Tactics")] pub c_l_lean_parser_tactic_by_x3f "Lean.Parser.Tactic.by?" = {
         let v2125_x_1 = c_l_lean_parser_tactic_as_aux_lemma_closed_8();
         let v2124_x_1 = c_l_lean_parser_tactic_by_x3f_closed_0();
