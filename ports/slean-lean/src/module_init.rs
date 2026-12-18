@@ -8009,6 +8009,10 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.Arith.MonadSemiring",
             "Init.Grind.Ring",
         ];
+        globals [l_Lean_Meta_Sym_Arith_checkedInstsExt];
+        steps [
+            init l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Functions_1189967091____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Arith_checkedInstsExt,
+        ];
     }
     "Lean.Meta.Sym.Arith.Insts" {
         imports ["Lean.Meta.Sym.Arith.EvalNum", "Lean.Meta.Sym.SynthInstance", "Init.Grind.Ring"];

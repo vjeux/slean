@@ -1,6 +1,9 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Poly.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/Poly.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): monomial and polynomial operations of the commutative ring solver
 //! (`Lean.Grind.CommRing`, whose types and core operations are in `Init.Grind.Ring.CommSolver`).
+//! `Poly.length` and the `toExpr` functions of `Power`, `Mon` and `Poly` are
+//! `Init.Grind.Ring.CommSolver`'s since v4.37 (Copyright Amazon.com, Inc. or its affiliates,
+//! Apache 2.0), their `where` helpers public there; they stay ported here.
 //!
 //! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
@@ -400,7 +403,7 @@ pub fn poly_num_terms_go(p: &Poly, acc: Nat) -> Nat {
 }
 
 /// `Mon.toExpr.go m acc`: `acc` times the powers of `m`, left-nested.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Mon.toExpr.go")]
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.toExpr.go")]
 pub fn mon_to_expr_go(m: Mon, acc: Expr) -> Expr {
     let mut acc = acc;
     let mut m = m;
@@ -418,16 +421,14 @@ pub fn mon_to_expr_go(m: Mon, acc: Expr) -> Expr {
 }
 
 /// `Poly.toExpr.goTerm k m`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm"
-)]
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr.goTerm")]
 pub fn poly_to_expr_go_term(k: Int, m: Mon) -> Expr {
     term_to_expr(&k, &m)
 }
 
 /// `Poly.toExpr.go p acc`: `acc` plus the terms of `p`, left-nested, the constant last unless it
 /// is `0`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.go")]
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr.go")]
 pub fn poly_to_expr_go(p: Poly, acc: Expr) -> Expr {
     let mut acc = acc;
     let mut p = p;

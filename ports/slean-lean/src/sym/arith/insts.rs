@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Insts.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/Insts.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the optional algebraic and order instances of a type
 //! (characteristic, power identity, no zero divisors, lawful `<`, preorder, partial order,
 //! linear order, linear preorder).
@@ -60,26 +60,52 @@ fn fresh_mvar(s: &mut SymM<'_>, ty: Expr) -> Res<Expr> {
     )
 }
 
+/// `CharInfo`: the `IsCharP` instance of a semiring, if any, with its characteristic when it is a
+/// numeral (`inst?`), and whether an instance exists whose characteristic is not a numeral
+/// (`symbolic`, e.g. `2 ^ w` for `BitVec w`).
+#[derive(Clone, Default)]
+pub struct CharInfo {
+    pub inst: Option<(Expr, Nat)>,
+    pub symbolic: bool,
+}
+
+/// `getCharInfo u type semiringInst`: the `IsCharP type semiringInst n` instance and `n` evaluated,
+/// or `symbolic` when `n` is not a numeral.
+pub fn get_char_info(
+    s: &mut SymM<'_>,
+    u: &Level,
+    ty: &Expr,
+    semiring_inst: &Expr,
+) -> Res<CharInfo> {
+    with_new_mctx_depth_sym(s, |s| {
+        let n = fresh_mvar(s, Expr::r#const(NAT.get().clone(), lean_types::List::nil()))?;
+        let char_type = app(c1(IS_CHAR_P.get(), u), &[ty, semiring_inst, &n]);
+        let Some(char_inst) = synth_instance_q(s, char_type)?.get().cloned() else {
+            return Ok(CharInfo::default());
+        };
+        let n = s.inner_mut().instantiate_mvars(n);
+        let Some(n) = eval_nat_q(s, &n)? else {
+            return Ok(CharInfo {
+                inst: None,
+                symbolic: true,
+            });
+        };
+        Ok(CharInfo {
+            inst: Some((char_inst, n)),
+            symbolic: false,
+        })
+    })
+}
+
 /// `getIsCharInst? u type semiringInst`: the `IsCharP` instance of the semiring and its
-/// characteristic.
+/// characteristic, when it is a numeral (`getCharInfo`'s `inst?`).
 pub fn get_is_char_inst_q(
     s: &mut SymM<'_>,
     u: &Level,
     ty: &Expr,
     semiring_inst: &Expr,
 ) -> Res<Option<(Expr, Nat)>> {
-    with_new_mctx_depth_sym(s, |s| {
-        let n = fresh_mvar(s, Expr::r#const(NAT.get().clone(), lean_types::List::nil()))?;
-        let char_type = app(c1(IS_CHAR_P.get(), u), &[ty, semiring_inst, &n]);
-        let Some(char_inst) = synth_instance_q(s, char_type)?.get().cloned() else {
-            return Ok(None);
-        };
-        let n = s.inner_mut().instantiate_mvars(n);
-        let Some(n) = eval_nat_q(s, &n)? else {
-            return Ok(None);
-        };
-        Ok(Some((char_inst, n)))
-    })
+    Ok(get_char_info(s, u, ty, semiring_inst)?.inst)
 }
 
 /// `getPowIdentityInst? u type`: a `PowIdentity` instance, its `CommSemiring` instance and its
@@ -219,6 +245,22 @@ pub fn mk_is_linear_preorder_inst_q(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
+
+/// `getCharInfo u type semiringInst`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getCharInfo", boxed)]
+pub fn entry_get_char_info(
+    s: &mut SymM<'_>,
+    u: Level,
+    ty: Expr,
+    semiring_inst: Expr,
+) -> Res<lean_types::lean::meta::sym::arith::insts::CharInfo> {
+    use lean_types::lean::meta::sym::arith::insts::{CharInfo as LCharInfo, CharInfoApi as _};
+    let info = get_char_info(s, &u, &ty, &semiring_inst)?;
+    Ok(LCharInfo::mk(
+        LOption::from_option(info.inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        info.symbolic,
+    ))
+}
 
 /// `getIsCharInst? u type semiringInst`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getIsCharInst?", boxed)]

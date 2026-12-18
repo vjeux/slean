@@ -1373,6 +1373,7 @@ Lean.Meta.Sym.AlphaKey
 Lean.Meta.Sym.AlphaShareCommon.Context
 Lean.Meta.Sym.AlphaShareCommon.State
 Lean.Meta.Sym.ApplyResult
+Lean.Meta.Sym.Arith.CharInfo
 Lean.Meta.Sym.Arith.ClassifyResult
 Lean.Meta.Sym.Arith.CommRing
 Lean.Meta.Sym.Arith.CommSemiring

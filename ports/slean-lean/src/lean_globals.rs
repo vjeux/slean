@@ -2175,6 +2175,12 @@ pub mod lean {
         }
         pub mod sym {
             pub mod arith {
+                pub mod functions {
+                    lean_obj::global! {
+                        /// `Lean.Meta.Sym.Arith.checkedInstsExt`
+                        pub static CHECKED_INSTS_EXT: lean_types::lean::environment::EnvExtension<lean_obj::Obj> = "l_Lean_Meta_Sym_Arith_checkedInstsExt";
+                    }
+                }
                 pub mod types {
                     lean_obj::global! {
                         /// `Lean.Meta.Sym.Arith.instInhabitedOrder.default`

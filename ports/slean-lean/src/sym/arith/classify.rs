@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Classify.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/Classify.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): classifying a type's algebraic structure (commutative ring,
 //! non-commutative ring, commutative semiring through its envelope ring, non-commutative
 //! semiring) and its order structure, the results recorded in the arithmetic state.
@@ -6,13 +6,10 @@
 //! Safe code over lean-types handles; its C entries
 //! are generated (by its `#[lean_export]` attributes).
 
-// spec 036 FR4: held on v4.37 (Lean.Meta.Sym.Arith.Classify builds v4.37's new Ring/Semiring fields): Rust callers reach the compiled originals.
-
 use crate::name;
 use crate::sym::arith::insts::{
-    get_is_char_inst_q, get_no_zero_div_inst_q, get_pow_identity_inst_q,
-    mk_is_linear_preorder_inst_q, mk_is_partial_order_inst_q, mk_is_preorder_inst_q,
-    mk_lawful_order_lt_inst_q,
+    get_char_info, get_no_zero_div_inst_q, get_pow_identity_inst_q, mk_is_linear_preorder_inst_q,
+    mk_is_partial_order_inst_q, mk_is_preorder_inst_q, mk_lawful_order_lt_inst_q,
 };
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -153,7 +150,7 @@ fn try_comm_ring_q_q(
     let semiring_inst_q = app(c(RING_TO_SEMIRING.get(), &[&u]), &[ty, &ring_inst]);
     let comm_semiring_inst_q = app(
         c(COMM_RING_TO_COMM_SEMIRING.get(), &[&u]),
-        &[ty, &semiring_inst_q],
+        &[ty, &comm_ring_inst],
     );
     register_instance(
         s,
@@ -237,9 +234,10 @@ fn try_comm_ring_q_q(
         None => None,
         Some(add_inst) => synth(s, app(c(ADD_RIGHT_CANCEL.get(), &[&u]), &[base, &add_inst]))?,
     };
+    let char_info = get_char_info(s, &u, base, semiring_inst)?;
     let char_inst = match &add_right_cancel_inst {
         None => None,
-        Some(arc) => match get_is_char_inst_q(s, &u, base, semiring_inst)? {
+        Some(arc) => match char_info.inst.clone() {
             None => None,
             Some((base_char_inst, n)) => {
                 let inst = app(
@@ -279,6 +277,7 @@ fn try_comm_ring_q_q(
         ring_inst,
         semiring_inst_q.clone(),
         lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        char_info.symbolic,
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -292,6 +291,7 @@ fn try_comm_ring_q_q(
     );
     let ring = CommRing::mk(
         ring_base,
+        LOption::none(),
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -321,10 +321,10 @@ fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
     let semiring_inst = app(c(RING_TO_SEMIRING.get(), &[&u]), &[ty, &ring_inst]);
     let comm_semiring_inst = app(
         c(COMM_RING_TO_COMM_SEMIRING.get(), &[&u]),
-        &[ty, &semiring_inst],
+        &[ty, &comm_ring_inst],
     );
     trace_ring(s, || crate::m!("new ring: ", ty.clone()))?;
-    let char_inst = get_is_char_inst_q(s, &u, ty, &semiring_inst)?;
+    let char_info = get_char_info(s, &u, ty, &semiring_inst)?;
     let no_zero_div_inst = get_no_zero_div_inst_q(s, &u, ty)?;
     let has_nzd = no_zero_div_inst.is_some();
     trace_ring(s, || {
@@ -341,7 +341,8 @@ fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         u,
         ring_inst,
         semiring_inst,
-        lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        lopt(char_info.inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        char_info.symbolic,
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -355,6 +356,7 @@ fn try_comm_ring_core_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
     );
     let ring = CommRing::mk(
         ring_base,
+        LOption::none(),
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -402,7 +404,7 @@ fn try_non_comm_ring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
     };
     let semiring_inst = app(c(RING_TO_SEMIRING.get(), &[&u]), &[ty, &ring_inst]);
     trace_ring(s, || crate::m!("new ring: ", ty.clone()))?;
-    let char_inst = get_is_char_inst_q(s, &u, ty, &semiring_inst)?;
+    let char_info = get_char_info(s, &u, ty, &semiring_inst)?;
     let id = Nat::from_u64(get_arith_state(s)?.nc_rings().len() as u64);
     let r = Ring::mk(
         id.clone(),
@@ -410,7 +412,8 @@ fn try_non_comm_ring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         u,
         ring_inst,
         semiring_inst,
-        lopt(char_inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        lopt(char_info.inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        char_info.symbolic,
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -498,6 +501,8 @@ fn try_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
         u,
         semiring_inst,
         LOption::none(),
+        false,
+        LOption::none(),
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -536,12 +541,15 @@ fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
     let Some(semiring_inst) = synth(s, semiring)? else {
         return Ok(None);
     };
+    let char_info = get_char_info(s, &u, ty, &semiring_inst)?;
     let id = Nat::from_u64(get_arith_state(s)?.nc_semirings().len() as u64);
     let sr = Semiring::mk(
         id.clone(),
         ty.clone(),
         u,
         semiring_inst,
+        lopt(char_info.inst.map(|(e, n)| lean_types::Prod::new(e, n))),
+        char_info.symbolic,
         LOption::none(),
         LOption::none(),
         LOption::none(),
@@ -810,6 +818,19 @@ pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
             st.with_type_order_classify(m.into_obj())
         });
         Ok(id)
+    }
+}
+
+/// `homoType? α β γ` (Lean v4.37.0): `α` when the operand types `α`, `β` and the result type `γ`
+/// of a binary operator are the same type (`isSameExpr`: the terms are maximally shared).
+/// Heterogeneous applications, such as `c * xs` with `c : Nat` and `xs : Vector Nat n`, are atoms
+/// for the arithmetic modules.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.homoType?", boxed)]
+pub fn homo_type_q(alpha: Expr, beta: &Expr, gamma: &Expr) -> LOption<Expr> {
+    if alpha.ptr_eq(beta) && alpha.ptr_eq(gamma) {
+        LOption::some(alpha)
+    } else {
+        LOption::none()
     }
 }
 

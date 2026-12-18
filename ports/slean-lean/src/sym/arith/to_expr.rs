@@ -1,6 +1,8 @@
-//! Port of Lean v4.36.0's (and v4.37's) `src/Lean/Meta/Sym/Arith/ToExpr.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/ToExpr.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `ToExpr` instances for the commutative ring solver's `Power`,
-//! `Mon`, `Poly` and `Expr`. The instances themselves stay Lean's globals.
+//! `Mon`, `Poly` and `Expr`, their numerals constructor applications on raw literals
+//! (`mkIntLitK`, `mkRawNatLit`), which the kernel evaluates without unfolding `OfNat.ofNat` and
+//! `Neg.neg` when it checks certificates.
 //!
 //! Safe code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
@@ -107,8 +109,8 @@ name! {
     INT_NEG_SUCC = "Int.negSucc",
 }
 
-/// `mkIntLitK k` (v4.37): `Int.ofNat n` or `Int.negSucc n` on a raw literal, which the kernel
-/// evaluates without unfolding `OfNat.ofNat` and `Neg.neg` when it checks certificates.
+/// `mkIntLitK k`: `Int.ofNat n` or `Int.negSucc n` on a raw literal, which the kernel evaluates
+/// without unfolding `OfNat.ofNat` and `Neg.neg` when it checks certificates.
 pub fn mk_int_lit_k(k: &Int) -> Expr {
     let raw = crate::data::vocab::expr::mk_raw_nat_lit;
     if *k >= Int::from_i64(0) {
@@ -119,12 +121,18 @@ pub fn mk_int_lit_k(k: &Int) -> Expr {
     }
 }
 
-/// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.
+/// The export of `mkIntLitK k`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIntLitK", boxed)]
+pub fn entry_mk_int_lit_k(k: &Int) -> Expr {
+    mk_int_lit_k(k)
+}
+
+/// A coefficient: `mkIntLitK k`.
 fn coeff_expr(k: &Int) -> Expr {
     mk_int_lit_k(k)
 }
 
-/// A variable, exponent or cast numeral: `toExpr n` before v4.37, `mkRawNatLit n` from it.
+/// A variable, exponent or cast numeral: `mkRawNatLit n`.
 fn nat_arg_expr(n: &Nat) -> Expr {
     crate::data::vocab::expr::mk_raw_nat_lit(n.clone())
 }
@@ -132,8 +140,6 @@ fn nat_arg_expr(n: &Nat) -> Expr {
 /// `ofPower p`: `Power.mk x k`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPower")]
 pub fn of_power(p: Power) -> Expr {
-    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
-    // (`if_else_ge_4_37!`).
     apps(
         konst(POWER_MK.get()),
         [nat_arg_expr(p.x()), nat_arg_expr(p.k())],
@@ -156,8 +162,6 @@ fn mon_expr(m: &Mon) -> Expr {
 /// `ofPoly p`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPoly")]
 pub fn of_poly(p: Poly) -> Expr {
-    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
-    // (`if_else_ge_4_37!`).
     poly_expr(&p)
 }
 
@@ -174,8 +178,6 @@ fn poly_expr(p: &Poly) -> Expr {
 /// `ofRingExpr e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofRingExpr")]
 pub fn of_ring_expr(e: RExpr) -> Expr {
-    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
-    // (`if_else_ge_4_37!`).
     ring_expr(&e)
 }
 

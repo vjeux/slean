@@ -1,6 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Functions.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Arith/Functions.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the canonical operator functions of a ring or
-//! semiring (`getAddFn`, `getMulFn`, …), cached in its record.
+//! semiring (`getAddFn`, `getMulFn`, …), cached in its record, and the instance checks found
+//! to hold between closed imported instances (`checkedInstsExt`).
 //!
 //! Generic, as Lean's are, over the monad's `MonadCanon`/`MonadRing`/`MonadSemiring` instances
 //! ([`crate::sym::arith::monad::ArithM`]): the normalizer calls them at `NormM`, grind's ring solver at
@@ -61,6 +62,8 @@ name! {
     TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
     ADD = "Add",
     ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
+    ZPOW = "Lean.Grind.Field.zpow",
+    CHECKED_INSTS_EXT_NAME = "Lean.Meta.Sym.Arith.checkedInstsExt",
 }
 
 pub(crate) fn cl(n: &Name, us: &[&Level]) -> Expr {
@@ -78,15 +81,117 @@ fn nat_ty() -> Expr {
     cl(NAT.get(), &[])
 }
 
-/// `checkInst declName inst inst'` (private): an error unless the instances agree at
-/// reducible-and-instances transparency.
-fn check_inst<'a, A: ArithM<'a>>(
-    d: &mut A,
+/// `builtin_initialize checkedInstsExt : EnvExtension (Option (IO.Ref (PHashSet (Expr × Expr))))
+/// ← registerEnvExtension (some <$> IO.mkRef {})`: its `initFn` (`asyncMode := .mainOnly`, the
+/// other defaults spelled out). The pairs of instances `checkInst` found definitionally equal,
+/// when both are closed and built from imported constants only; the reference is created with the
+/// environment of the imports, so every declaration of a file shares it.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.initFn._@.Lean.Meta.Sym.Arith.Functions.1189967091._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn() -> Result<
+    lean_types::lean::environment::EnvExtension<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_obj::Value as _;
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    use slean_rt::containers::phash_set::PersistentHashSetExt as _;
+    let empty = PersistentHashSet::<lean_types::Prod<Expr, Expr>>::empty();
+    crate::env::environment::register_env_extension(
+        crate::compiler_ir::shared(init_fn_mk_initial(empty.into_obj()).into_obj()),
+        crate::compiler_ir::shared(LOption::<lean_obj::Obj>::none()),
+        AsyncMode::main_only(),
+        CHECKED_INSTS_EXT_NAME.get().clone(),
+        false,
+        false,
+    )
+}
+
+/// `initFn`'s `some <$> IO.mkRef {}`, the empty set passed in.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.initFn._lam_0._@.Lean.Meta.Sym.Arith.Functions.1189967091._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn init_fn_lam_0(initial: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(initial);
+    lean_obj::closure::est_out(Ok(LOption::some(r.as_obj().clone()).into_obj()))
+}
+
+lean_obj::import! {
+    pap fn init_fn_mk_initial(initial: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Sym_Arith_Functions_0__Lean_Meta_Sym_Arith_initFn___lam__0_00___x40_Lean_Meta_Sym_Arith_Functions_1189967091____hygCtx___hyg_2____boxed" / 2;
+}
+
+/// `checkedInstsExt.getState env`: the reference, `none` outside an environment of imports.
+fn checked_insts(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> Option<lean_obj::monad::LeanRef<lean_obj::Obj>> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
+    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
+    let ext = EnvExtension::<lean_obj::Obj>::cast_ref(
+        crate::lean_globals::lean::meta::sym::arith::functions::CHECKED_INSTS_EXT
+            .get()
+            .as_obj(),
+    );
+    let s = crate::env::environment::get_state_unsafe(
+        &Inhabited::mk(LOption::<lean_obj::Obj>::none().into_obj()),
+        ext,
+        env.clone(),
+        &ext.async_mode().clone(),
+        Name::anonymous(),
+        false,
+    );
+    let r = LOption::<lean_obj::Obj>::from_obj(s).get().cloned()?;
+    lean_obj::monad::LeanRef::<lean_obj::Obj>::new(r)
+}
+
+/// `isClosedImported env e` (private): `e` has no free variables, metavariables or universe
+/// parameters, and every constant in it is imported.
+fn is_closed_imported(env: &lean_types::lean::environment::LeanEnvironment, e: &Expr) -> bool {
+    use crate::data::vocab::expr::{has_fvar, has_level_param, has_mvar};
+    use lean_obj::Value as _;
+    use lean_types::lean::expr::ExprView;
+    if has_fvar(e) || has_mvar(e) || has_level_param(e) {
+        return false;
+    }
+    let env = env.clone();
+    // consumed by the traversal: never stored or shared across threads
+    let p = lean_obj::closure::Closure::from_fn_local(1, move |a| {
+        let s = Expr::cast_ref(&a[0]);
+        let local = matches!(s.view(), ExprView::Const { decl_name, .. }
+            if !crate::env::environment::is_imported_const(&env, decl_name));
+        lean_obj::Obj::boxed(local as usize)
+    });
+    slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(p.as_obj()), e)
+        .get()
+        .is_none()
+}
+
+/// `checkInst declName inst inst'` (private, `MetaM`): an error unless the instances agree at
+/// reducible-and-instances transparency; a pair of closed imported instances found to agree is
+/// recorded in `checkedInstsExt` and not checked again.
+pub(crate) fn check_inst_meta(
+    m: &mut lean_types::monad::MetaM<'_>,
     decl_name: &Name,
     inst: &Expr,
     inst2: &Expr,
 ) -> Res<()> {
-    let m = d.meta();
+    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+    use slean_rt::containers::phash_set::PersistentHashSetExt as _;
+    let env = m.env();
+    let cacheable = is_closed_imported(&env, inst) && is_closed_imported(&env, inst2);
+    let checked = if cacheable { checked_insts(&env) } else { None };
+    let key = || lean_types::Prod::new(inst.clone(), inst2.clone());
+    if let Some(r) = &checked
+        && PersistentHashSet::<lean_types::Prod<Expr, Expr>>::from_obj(r.get()).contains(&key())
+    {
+        return Ok(());
+    }
     let ok = m.with_transparency(
         lean_types::init::meta_types::TransparencyMode::Instances,
         |m| crate::meta::imports::is_expr_def_eq(m, inst.clone(), inst2.clone()),
@@ -102,9 +207,26 @@ fn check_inst<'a, A: ArithM<'a>>(
             indent_expr(inst2),
             "\nwhen only reducible definitions and instances are reduced"
         );
-        return crate::meta::imports::throw_error_meta(d.meta(), msg);
+        return crate::meta::imports::throw_error_meta(m, msg);
+    }
+    if let Some(r) = &checked {
+        r.modify(|s| {
+            PersistentHashSet::<lean_types::Prod<Expr, Expr>>::from_obj(s)
+                .insert(key())
+                .into_obj()
+        });
     }
     Ok(())
+}
+
+/// `checkInst declName inst inst'` lifted to the monad.
+fn check_inst<'a, A: ArithM<'a>>(
+    d: &mut A,
+    decl_name: &Name,
+    inst: &Expr,
+    inst2: &Expr,
+) -> Res<()> {
+    check_inst_meta(d.meta(), decl_name, inst, inst2)
 }
 
 /// `MonadCanon.synthInstance type`: the instance, or an error.
@@ -375,6 +497,30 @@ pub fn get_div_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
     let f2 = f.clone();
     d.modify_comm_ring(move |s| s.with_div_fn_q(LOption::some(f2)))?;
 
+    Ok(f)
+}
+
+/// `getZPowFn` over the monad's classes: `HPow.hPow` at `type`, `Int` and `type`, its instance
+/// checked against `Field.zpow`.
+pub fn get_zpow_fn<'a, A: ArithM<'a>>(d: &mut A) -> Res<Expr> {
+    let ring = d.get_comm_ring()?;
+    let fi = field_inst(d, &ring)?;
+    if let Some(f) = ring.zpow_fn_q().get() {
+        return Ok(f.clone());
+    }
+    let r = ring.to_ring();
+    let (u, ty) = (r.u(), r.r#type());
+    let z = Level::zero();
+    let int = cl(INT.get(), &[]);
+    let inst = synth_instance(d, app(cl(HPOW.get(), &[u, &z, u]), &[ty, &int, ty]))?;
+    let ex = app(cl(ZPOW.get(), &[u]), &[ty, &fi]);
+    check_inst(d, HPOW_HPOW.get(), &inst, &ex)?;
+    let f = d.canon_expr(app(
+        cl(HPOW_HPOW.get(), &[u, &z, u]),
+        &[ty, &int, ty, &inst],
+    ))?;
+    let f2 = f.clone();
+    d.modify_comm_ring(move |s| s.with_zpow_fn_q(LOption::some(f2)))?;
     Ok(f)
 }
 
@@ -668,33 +814,6 @@ pub mod dict {
         check_inst_meta(m, &decl_name, &inst, &inst2)
     }
 
-    /// `checkInst` at `MetaM`.
-    fn check_inst_meta(
-        m: &mut lean_types::monad::MetaM<'_>,
-        decl_name: &Name,
-        inst: &Expr,
-        inst2: &Expr,
-    ) -> Res<()> {
-        let ok = m.with_transparency(
-            lean_types::init::meta_types::TransparencyMode::Instances,
-            |m| crate::meta::imports::is_expr_def_eq(m, inst.clone(), inst2.clone()),
-        )?;
-        if !ok {
-            use crate::core::rt::message::indent_expr;
-            let msg = crate::m!(
-                "error while initializing arithmetic operators:\ninstance for `",
-                decl_name.clone(),
-                "` ",
-                indent_expr(inst),
-                "\nis not definitionally equal to the expected one ",
-                indent_expr(inst2),
-                "\nwhen only reducible definitions and instances are reduced"
-            );
-            return crate::meta::imports::throw_error_meta(m, msg);
-        }
-        Ok(())
-    }
-
     /// `canonExpr (mkAppN head (args ++ [inst]))`.
     fn canon_app(d: &D, head: &Expr, args: &LArray<Expr>, inst: Expr) -> Obj {
         let mut e = head.clone();
@@ -814,6 +933,7 @@ pub mod dict {
         NatCast,
         Inv,
         Div,
+        ZPow,
     }
 
     impl F {
@@ -830,7 +950,12 @@ pub mod dict {
                 F::NatCast,
                 F::Inv,
                 F::Div,
+                F::ZPow,
             ][n]
+        }
+        /// A function of a field: the getter first throws when the commutative ring is not one.
+        fn of_field(self) -> bool {
+            matches!(self, F::Inv | F::Div | F::ZPow)
         }
         fn code(self) -> usize {
             self as usize
@@ -888,7 +1013,7 @@ pub mod dict {
                     F::Pow => r.pow_fn_q().clone(),
                     F::IntCast => r.int_cast_fn_q().clone(),
                     F::NatCast => r.nat_cast_fn_q().clone(),
-                    F::Inv | F::Div => unreachable!("a field function of a ring"),
+                    F::Inv | F::Div | F::ZPow => unreachable!("a field function of a ring"),
                 }
             }
             Kind::CommRing => {
@@ -896,6 +1021,7 @@ pub mod dict {
                 match f {
                     F::Inv => r.inv_fn_q().clone(),
                     F::Div => r.div_fn_q().clone(),
+                    F::ZPow => r.zpow_fn_q().clone(),
                     _ => unreachable!("a ring function of a commutative ring"),
                 }
             }
@@ -937,7 +1063,9 @@ pub mod dict {
                             F::Pow => r.with_pow_fn_q(e),
                             F::IntCast => r.with_int_cast_fn_q(e),
                             F::NatCast => r.with_nat_cast_fn_q(e),
-                            F::Inv | F::Div => unreachable!("a field function of a ring"),
+                            F::Inv | F::Div | F::ZPow => {
+                                unreachable!("a field function of a ring")
+                            }
                         }
                         .into_obj()
                     }
@@ -946,6 +1074,7 @@ pub mod dict {
                         match f {
                             F::Inv => r.with_inv_fn_q(e),
                             F::Div => r.with_div_fn_q(e),
+                            F::ZPow => r.with_zpow_fn_q(e),
                             _ => unreachable!("a ring function of a commutative ring"),
                         }
                         .into_obj()
@@ -1065,6 +1194,22 @@ pub mod dict {
                 cl(NAT_CAST_NAT_CAST.get(), &[&u]),
                 vec![ty.clone()],
             ),
+            F::ZPow => {
+                let fi = CommRing::cast_ref(s)
+                    .field_inst_q()
+                    .get()
+                    .cloned()
+                    .expect("checked before building");
+                let int = cl(INT.get(), &[]);
+                req_inst_canon(
+                    d,
+                    app(cl(HPOW.get(), &[&u, &z, &u]), &[&ty, &int, &ty]),
+                    HPOW_HPOW.get(),
+                    app(cl(ZPOW.get(), &[&u]), &[&ty, &fi]),
+                    cl(HPOW_HPOW.get(), &[&u, &z, &u]),
+                    vec![ty.clone(), int.clone(), ty.clone()],
+                )
+            }
             F::Inv | F::Div => {
                 let fi = CommRing::cast_ref(s)
                     .field_inst_q()
@@ -1101,9 +1246,7 @@ pub mod dict {
             vec![Obj::boxed(kind.code()), Obj::boxed(f.code())],
             |d, c, s| {
                 let (kind, f) = (Kind::of(small(&c[0])), F::of(small(&c[1])));
-                if matches!(f, F::Inv | F::Div)
-                    && CommRing::cast_ref(&s).field_inst_q().get().is_none()
-                {
+                if f.of_field() && CommRing::cast_ref(&s).field_inst_q().get().is_none() {
                     let msg = crate::m!(
                         "internal error: type is not a field",
                         crate::core::rt::message::indent_expr(
@@ -1184,6 +1327,7 @@ pub mod dict {
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn", erased = [0])] fn get_nat_cast_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatCastFn._redArg")] get_nat_cast_fn_red() => Ring, NatCast, MonadRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getInvFn", erased = [0])] fn get_inv_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getInvFn._redArg")] get_inv_fn_red(err) => CommRing, Inv, MonadCommRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getDivFn", erased = [0])] fn get_div_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getDivFn._redArg")] get_div_fn_red(err) => CommRing, Div, MonadCommRing<Obj>;
+        #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getZPowFn", erased = [0])] fn get_zpow_fn / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getZPowFn._redArg")] get_zpow_fn_red(err) => CommRing, ZPow, MonadCommRing<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn'", erased = [0])] fn get_nat_smul_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getNatSMulFn'._redArg")] get_nat_smul_fn_p_red() => Semiring, NatSMul, MonadSemiring<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn'", erased = [0])] fn get_add_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getAddFn'._redArg")] get_add_fn_p_red(err) => Semiring, Add, MonadSemiring<Obj>;
         #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn'", erased = [0])] fn get_mul_fn_p / #[lean_obj::lean_export("Lean.Meta.Sym.Arith.getMulFn'._redArg")] get_mul_fn_p_red(err) => Semiring, Mul, MonadSemiring<Obj>;
