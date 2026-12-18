@@ -6,7 +6,6 @@
 
 use crate::init::prelude::{Name, NameApi as _};
 use crate::lean::core_m::{Cold as CoreCold, Context as CoreContext, ContextApi as _};
-use crate::lean::data::options::{MonadOptions, MonadOptionsApi as _};
 use crate::lean::environment::{EnvironmentHeader, EnvironmentHeaderApi as _};
 use lean_obj::{LArray, Obj};
 
@@ -388,14 +387,6 @@ pub fn env_ext_name<T0: lean_obj::Value>(ext: &crate::lean::environment::EnvExte
     Name::anonymous()
 }
 
-/// `ctx.isRecordingDeps` (>= v4.36) or `false` (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn core_ctx_is_recording_deps(ctx: &CoreContext) -> bool {
-    let _ = ctx;
-
-    false
-}
-
 /// Construct `Lean.Core.Context` (`option_flags` + `is_recording_deps` on >= v4.36, `diag` on
 /// <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
@@ -423,74 +414,6 @@ pub fn core_ctx_mk(
 #[inline]
 pub fn core_ctx_with_option_flags(ctx: CoreContext, option_flags: u16) -> CoreContext {
     ctx.with_diag(option_flags & OPTION_FLAG_DIAG != 0)
-}
-
-/// Version-neutral view of `Lean.Meta.DiscrTree.Trie` (`node` only in <= v4.35; `chain` +
-/// `node` in v4.36; spec 036 FR4).
-pub enum CompatTrieView<'a, T0> {
-    Chain {
-        key: &'a crate::lean::meta::discr_tree::types::Key,
-        child: &'a crate::lean::meta::discr_tree::types::Trie<T0>,
-    },
-    Node {
-        vs: &'a LArray<T0>,
-        children: &'a LArray<
-            crate::Prod<
-                crate::lean::meta::discr_tree::types::Key,
-                crate::lean::meta::discr_tree::types::Trie<T0>,
-            >,
-        >,
-    },
-}
-
-/// View a `DiscrTree.Trie` across `<= v4.35` (1-ctor struct `node`) and `>= v4.36` (`chain` | `node`)
-/// (spec 036 FR4).
-#[inline]
-pub fn discr_trie_view<T0: lean_obj::Value>(
-    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
-) -> CompatTrieView<'_, T0> {
-    {
-        use crate::lean::meta::discr_tree::types::TrieApi as _;
-        CompatTrieView::Node {
-            vs: t.vs(),
-            children: t.children(),
-        }
-    }
-}
-
-/// Construct `DiscrTree.Trie.node vs children` across `<= v4.35` (tag 0 `mk`) and `>= v4.36`
-/// (tag 1 `node`) (spec 036 FR4).
-#[inline]
-pub fn discr_trie_node<T0: lean_obj::Value>(
-    vs: LArray<T0>,
-    children: LArray<
-        crate::Prod<
-            crate::lean::meta::discr_tree::types::Key,
-            crate::lean::meta::discr_tree::types::Trie<T0>,
-        >,
-    >,
-) -> crate::lean::meta::discr_tree::types::Trie<T0> {
-    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
-
-    Trie::mk(vs, children)
-}
-
-/// Construct `DiscrTree.Trie.chain key child` (>= v4.36) or a 1-child `Trie.node` (<= v4.35)
-/// (spec 036 FR4).
-#[inline]
-pub fn discr_trie_chain<T0: lean_obj::Value>(
-    key: crate::lean::meta::discr_tree::types::Key,
-    child: crate::lean::meta::discr_tree::types::Trie<T0>,
-) -> crate::lean::meta::discr_tree::types::Trie<T0> {
-    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
-
-    {
-        use crate::ProdApi as _;
-        Trie::mk(
-            LArray::new(),
-            LArray::from_vec(vec![crate::Prod::new(key, child)]),
-        )
-    }
 }
 
 /// Construct `Lean.Core.State` (drops `recorded_deps` in <= v4.35; spec 036 FR4).
@@ -523,151 +446,6 @@ pub fn core_state_mk(
         messages,
         info_state,
         snapshot_tasks,
-    )
-}
-
-/// `{ … : Lean.Meta.Config }` from the fields every version has; v4.37's `stringLitToCtor` at its
-/// declared default `true` (Lean/Meta/Basic.lean's `structure Config`, spec 036 FR4).
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn meta_config_mk(
-    fo_approx: bool,
-    ctx_approx: bool,
-    quasi_pattern_approx: bool,
-    const_approx: bool,
-    is_def_eq_stuck_ex: bool,
-    unification_hints: bool,
-    proof_irrelevance: bool,
-    assign_synthetic_opaque: bool,
-    offset_cnstrs: bool,
-    transparency: crate::init::meta_types::TransparencyMode,
-    eta_struct: crate::init::meta_types::EtaStructMode,
-    univ_approx: bool,
-    iota: bool,
-    beta: bool,
-    proj: crate::lean::meta::basic::ProjReductionKind,
-    zeta: bool,
-    zeta_delta: bool,
-    zeta_unused: bool,
-    zeta_have: bool,
-    can_unfold_predicate_config: bool,
-) -> crate::lean::meta::basic::Config {
-    use crate::lean::meta::basic::{Config, ConfigApi as _};
-
-    Config::mk(
-        fo_approx,
-        ctx_approx,
-        quasi_pattern_approx,
-        const_approx,
-        is_def_eq_stuck_ex,
-        unification_hints,
-        proof_irrelevance,
-        assign_synthetic_opaque,
-        offset_cnstrs,
-        transparency,
-        eta_struct,
-        univ_approx,
-        iota,
-        beta,
-        proj,
-        zeta,
-        zeta_delta,
-        zeta_unused,
-        zeta_have,
-        can_unfold_predicate_config,
-    )
-}
-
-/// `{ … : Lean.Elab.Term.Context }` from v4.36's fields; v4.37 dropped `checkDeprecated`
-/// (Lean/Elab/Term/TermElabM.lean's `structure Context`, spec 036 FR4), so it is ignored there.
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn term_context_mk(
-    decl_name_q: crate::Option<Name>,
-    macro_stack: crate::List<crate::lean::elab::util::MacroStackElem>,
-    may_postpone: bool,
-    err_to_sorry: bool,
-    auto_bound_implicit_context: crate::Option<
-        crate::lean::elab::auto_bound::AutoBoundImplicitContext,
-    >,
-    auto_bound_implicit_forbidden: Obj,
-    section_vars: Obj,
-    section_f_vars: Obj,
-    implicit_lambda: bool,
-    heed_elab_as_elim: bool,
-    is_noncomputable_section: bool,
-    is_meta_section: bool,
-    ignore_tc_failures: bool,
-    in_pattern: bool,
-    tac_snap_q: crate::Option<
-        crate::lean::language::basic::SnapshotBundle<
-            crate::lean::elab::term::term_elab_m::TacticParsedSnapshot,
-        >,
-    >,
-    save_rec_app_syntax: bool,
-    holes_as_synthetic_opaque: bool,
-    check_deprecated: bool,
-    fixed_term_elabs: LArray<Obj>,
-) -> crate::lean::elab::term::term_elab_m::Context {
-    use crate::lean::elab::term::term_elab_m::{Context, ContextApi as _};
-
-    Context::mk(
-        decl_name_q,
-        macro_stack,
-        may_postpone,
-        err_to_sorry,
-        auto_bound_implicit_context,
-        auto_bound_implicit_forbidden,
-        section_vars,
-        section_f_vars,
-        implicit_lambda,
-        heed_elab_as_elim,
-        is_noncomputable_section,
-        is_meta_section,
-        ignore_tc_failures,
-        in_pattern,
-        tac_snap_q,
-        save_rec_app_syntax,
-        holes_as_synthetic_opaque,
-        check_deprecated,
-        fixed_term_elabs,
-    )
-}
-
-/// `t.force` (Lean/Meta/DiscrTree/Basic.lean in v4.37): the `chain` or `node` `t` stands for, a
-/// `lazy` node's merged trie or a `suffix` with its first key unfolded, so a traversal written for
-/// `chain` and `node` reads v4.37's tries as Lean's accessors (`asNode`, `nodeValues`, …) do. Up to
-/// v4.36 every trie is a `chain` or a `node`, and `t` itself is returned (spec 036 FR4).
-#[inline]
-pub fn discr_trie_force<T0: lean_obj::Value>(
-    t: &crate::lean::meta::discr_tree::types::Trie<T0>,
-) -> std::borrow::Cow<'_, crate::lean::meta::discr_tree::types::Trie<T0>> {
-    std::borrow::Cow::Borrowed(t)
-}
-
-/// `{ … : Lean.Elab.Term.State }` from the fields every version has; v4.37's `stuckTCMVars` at its
-/// default `{}` (the empty `MVarIdMap`, a `leaf`, as `syntheticMVars`'s is) (spec 036 FR4).
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn term_state_mk(
-    level_names: crate::List<Name>,
-    synthetic_m_vars: Obj,
-    pending_m_vars: crate::List<crate::lean::expr::MVarId>,
-    mvar_error_infos: crate::List<crate::lean::elab::term::term_elab_m::MVarErrorInfo>,
-    level_m_var_error_infos: crate::List<crate::lean::elab::term::term_elab_m::LevelMVarErrorInfo>,
-    mvar_arg_names: Obj,
-    let_recs_to_lift: crate::List<crate::lean::elab::term::term_elab_m::LetRecToLift>,
-) -> crate::lean::elab::term::term_elab_m::TermState {
-    use crate::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-
-    TermState::mk(
-        level_names,
-        synthetic_m_vars,
-        pending_m_vars,
-        mvar_error_infos,
-        level_m_var_error_infos,
-        mvar_arg_names,
-        let_recs_to_lift,
     )
 }
 
