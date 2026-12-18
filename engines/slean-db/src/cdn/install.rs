@@ -730,7 +730,7 @@ mod tests {
     #[test]
     fn fetching_is_on_by_default_with_opt_out() {
         let ch = crate::cdn::Channel {
-            lean_version: "4.36.0".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
             lean_githash: "0".repeat(40),
             format: 6,
             layout: 2,
@@ -749,15 +749,18 @@ mod tests {
             assert_eq!(
                 base_url_for(on, &ch).as_deref(),
                 Some(
-                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-f6.2")
-                        .as_str()
+                    format!(
+                        "https://github.com/{OFFICIAL_REPO}/releases/download/v{}-f6.2",
+                        slean_base::lean_release::VERSION
+                    )
+                    .as_str()
                 ),
                 "{on:?}"
             );
         }
         assert_eq!(
-            base_url_for(Some("file:///srv/mirror/v4.36.0-f6.2/"), &ch).as_deref(),
-            Some("file:///srv/mirror/v4.36.0-f6.2")
+            base_url_for(Some("file:///srv/mirror/v4.37.0-f6.2/"), &ch).as_deref(),
+            Some("file:///srv/mirror/v4.37.0-f6.2")
         );
     }
 

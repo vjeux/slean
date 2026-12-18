@@ -31,14 +31,14 @@ pub fn platform() -> Option<&'static str> {
     platform_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
-/// The archive's top-level directory: `slean-4.36.0-slean.1.0.0-linux` for tag
-/// `v4.36.0-slean.1.0.0` (spec 035 FR3).
+/// The archive's top-level directory: `slean-4.37.0-slean.1.0.0-linux` for tag
+/// `v4.37.0-slean.1.0.0` (spec 035 FR3).
 pub fn stem(tag: &str, platform: &str) -> String {
     format!("slean-{}-{platform}", tag.trim_start_matches('v'))
 }
 
 /// The directory elan installs `<repo>:<tag>` into, under `$ELAN_HOME/toolchains`:
-/// `vjeux--slean---v4.36.0-slean.1.0.0`.
+/// `vjeux--slean---v4.37.0-slean.1.0.0`.
 pub fn toolchain_dir_name(repo: &str, tag: &str) -> String {
     format!("{}---{tag}", repo.replace('/', "--"))
 }
@@ -372,7 +372,7 @@ mod tests {
             return;
         }
         let d = scratch("ok");
-        let tag = "v4.36.0-slean.9.9.9";
+        let tag = "v4.37.0-slean.9.9.9";
         let opts = Install {
             repo: REPO.into(),
             tag: tag.into(),
@@ -383,7 +383,7 @@ mod tests {
             fill: true,
         };
         let done = install(&opts).unwrap();
-        assert_eq!(done.toolchain, "vjeux--slean---v4.36.0-slean.9.9.9");
+        assert_eq!(done.toolchain, "vjeux--slean---v4.37.0-slean.9.9.9");
         assert_eq!(done.dir, d.join("elan/toolchains").join(&done.toolchain));
         assert_eq!(
             std::fs::read(done.dir.join("lib/lean/Init.olean")).unwrap(),
@@ -406,7 +406,7 @@ mod tests {
         };
         assert!(install(&opts).unwrap_err().contains("SHA256SUMS says"));
         assert!(
-            !bad.join("elan/toolchains/vjeux--slean---v4.36.0-slean.9.9.9")
+            !bad.join("elan/toolchains/vjeux--slean---v4.37.0-slean.9.9.9")
                 .exists()
         );
         let _ = std::fs::remove_dir_all(d);
@@ -417,16 +417,16 @@ mod tests {
     #[test]
     fn names_follow_releases_and_elan() {
         assert_eq!(
-            stem("v4.36.0-slean.1.0.0", "linux"),
-            "slean-4.36.0-slean.1.0.0-linux"
+            stem("v4.37.0-slean.1.0.0", "linux"),
+            "slean-4.37.0-slean.1.0.0-linux"
         );
         assert_eq!(
-            toolchain_dir_name("vjeux/slean", "v4.36.0-slean.1.0.0"),
-            "vjeux--slean---v4.36.0-slean.1.0.0"
+            toolchain_dir_name("vjeux/slean", "v4.37.0-slean.1.0.0"),
+            "vjeux--slean---v4.37.0-slean.1.0.0"
         );
-        let sums = "ab12  slean-4.36.0-slean.1.0.0-linux.tar.zst\ncd34  other\n";
+        let sums = "ab12  slean-4.37.0-slean.1.0.0-linux.tar.zst\ncd34  other\n";
         assert_eq!(
-            sums_entry(sums, "slean-4.36.0-slean.1.0.0-linux.tar.zst").as_deref(),
+            sums_entry(sums, "slean-4.37.0-slean.1.0.0-linux.tar.zst").as_deref(),
             Some("ab12")
         );
         assert_eq!(sums_entry(sums, "missing"), None);

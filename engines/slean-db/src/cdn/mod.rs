@@ -38,7 +38,7 @@ pub const REVISION: u32 = 5;
 /// One Lean build and database format: the key of an index (FR2, spec 035 Terms).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
-    /// `4.36.0`.
+    /// `4.37.0`.
     pub lean_version: String,
     /// `lean --githash`: every hydrated file carries it, and Lean refuses another build's parts.
     pub lean_githash: String,
@@ -57,7 +57,7 @@ fn is_zero(n: &u32) -> bool {
 }
 
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3, DEC-7): `v4.36.0-f6.4`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7): `v4.37.0-f7.5`.
     pub fn tag(&self) -> String {
         let revision = if self.revision == 0 {
             self.layout
@@ -71,7 +71,7 @@ impl Channel {
 /// One published object: a project at a revision (FR2).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
-    /// `lean`, `mathlib@v4.36.0`, ...
+    /// `lean`, `mathlib@v4.37.0`, ...
     pub project: String,
     /// The object file's BLAKE3-256 digest, lowercase hex: its name is `<digest>.slean` (FR1).
     pub digest: String,
@@ -203,7 +203,7 @@ impl Index {
         self.channel.lean_githash == githash
     }
 
-    /// The object published for `project` (`mathlib@v4.36.0`).
+    /// The object published for `project` (`mathlib@v4.37.0`).
     pub fn find(&self, project: &str) -> Option<&Entry> {
         self.objects.iter().find(|e| e.project == project)
     }
@@ -555,6 +555,7 @@ pub fn default_cache() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::lean_release::{GITHASH, TAG, VERSION};
 
     const KNOWN: Known = Known {
         formats: &[6],
@@ -570,8 +571,8 @@ mod tests {
 
     fn channel() -> Channel {
         Channel {
-            lean_version: "4.36.0".into(),
-            lean_githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
+            lean_version: VERSION.into(),
+            lean_githash: GITHASH.into(),
             format: 6,
             layout: 1,
             revision: 0,
@@ -606,7 +607,7 @@ mod tests {
             revision: REVISION,
             ..channel()
         };
-        assert_eq!(ch.tag(), "v4.36.0-f7.5");
+        assert_eq!(ch.tag(), format!("v{VERSION}-f7.5"));
         assert!(
             serde_json::to_string(&ch)
                 .unwrap()
@@ -619,13 +620,13 @@ mod tests {
             revision: 4,
             ..channel()
         };
-        assert_eq!(f64.tag(), "v4.36.0-f6.4");
+        assert_eq!(f64.tag(), format!("v{VERSION}-f6.4"));
         assert_ne!(f64.tag(), ch.tag());
-        let old: Channel = serde_json::from_str(
-            r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 6, "layout": 3}"#,
-        )
+        let old: Channel = serde_json::from_str(&format!(
+            r#"{{"lean_version": "{VERSION}", "lean_githash": "{GITHASH}", "format": 6, "layout": 3}}"#
+        ))
         .unwrap();
-        assert_eq!((old.revision, old.tag().as_str()), (0, "v4.36.0-f6.3"));
+        assert_eq!((old.revision, old.tag()), (0, format!("v{VERSION}-f6.3")));
     }
 
     /// An object with these bytes, published in `dir`, and its entry.
@@ -657,7 +658,7 @@ mod tests {
     /// spec 035 FR15: a channel's release tag names its Lean version, format version and layout.
     #[test]
     fn channels_are_tagged_by_lean_format_and_layout() {
-        assert_eq!(channel().tag(), "v4.36.0-f6.1");
+        assert_eq!(channel().tag(), format!("v{VERSION}-f6.1"));
     }
 
     /// spec 035 FR14: an index round-trips, unknown fields are ignored, and a newer schema, an
@@ -742,7 +743,7 @@ mod tests {
     #[test]
     fn only_loopback_mirrors_may_be_plain_http() {
         for ok in [
-            "http://127.0.0.1:8080/v4.36.0-f6.2/index.json",
+            "http://127.0.0.1:8080/v4.37.0-f6.2/index.json",
             "http://localhost/x",
             "http://LOCALHOST:9/x",
             "http://[::1]:9/x",
@@ -822,7 +823,7 @@ mod tests {
         let lean = publish(&d, "lean", b"lean", &["Init", "Lean", "Std"]);
         let mathlib = publish(
             &d,
-            "mathlib@v4.36.0",
+            &format!("mathlib@{TAG}"),
             b"mathlib!",
             &["Init", "Lean", "Mathlib", "Std"],
         );
@@ -831,7 +832,7 @@ mod tests {
             channel: channel(),
             objects: vec![mathlib.clone(), lean.clone()],
         };
-        assert!(index.serves("611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"));
+        assert!(index.serves(GITHASH));
         assert!(!index.serves("0000000000000000000000000000000000000000"));
         assert_eq!(index.covering(&["Lean"]), Some(&lean));
         assert_eq!(index.covering(&["Lean", "Mathlib"]), Some(&mathlib));
