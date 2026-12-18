@@ -49,7 +49,7 @@ pub fn mk_data(
 pub fn mk_app_data(f_data: u64, a_data: u64) -> u64 {
     let depth = (approx_depth(f_data).max(approx_depth(a_data)) + 1).min(255);
     let range = bvar_range(f_data).max(bvar_range(a_data));
-    let h = slean_term::hash::lean_uint32_mix_hash(f_data as u32, a_data as u32);
+    let h = slean_rt::lean::lean_uint32_mix_hash(f_data as u32, a_data as u32);
     ((f_data | a_data) & (15u64 << 40))
         | (h as u64)
         | ((depth as u64) << 32)
@@ -84,7 +84,7 @@ mod tests {
         assert_eq!((d >> 40) & 15, 0b0011);
         assert_eq!(
             d as u32,
-            slean_term::hash::lean_uint32_mix_hash(f as u32, a as u32)
+            slean_rt::lean::lean_uint32_mix_hash(f as u32, a as u32)
         );
     }
 }

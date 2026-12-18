@@ -13,13 +13,10 @@ slean-rt = { path = "../../engines/slean-rt" }
 lean-obj = { path = "../../engines/lean-obj" }
 # The expression utilities' `Expr`, `Level` and `Name` (spec 003 DEC-4: lean-obj's safe API).
 lean-types = { path = "../lean-types" }
-# The target Lean version (spec 036): `Expr.Data`'s hash width and application hash.
 # Read-recording keys (`fingerprint`): BLAKE3-128 as slean-db's database computes them.
 slean-record = { path = "../../engines/slean-record" }
 
 [dev-dependencies]
-# `mixHash32` as v4.37.0-rc2's oleans have it (spec 036 FR3).
-slean-term = { path = "../../engines/slean-term" }
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 # `fingerprint`'s test compares with the database's own fingerprints.
