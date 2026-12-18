@@ -170,7 +170,7 @@ pub fn attr_erase(c: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> R<Obj> {
     crate::meta::startup::attr_cannot_be_erased(c, &attr)
 }
 
-/// `tactic_alt`'s `add` (`_lam_2`; seven hoisted values first).
+/// `tactic_alt`'s `add` (`_lam_2`; six hoisted values first).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_2._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2",
@@ -181,11 +181,10 @@ pub fn tactic_alt_attr_add(
     c: &mut CoreM<'_>,
     _x0: Obj,
     _x1: &Obj,
-    _x2: &Obj,
+    _x2: Obj,
     _x3: Obj,
     _x4: Obj,
     _x5: Obj,
-    _x6: Obj,
     decl: Obj,
     stx: Obj,
     kind: u8,
@@ -254,7 +253,7 @@ pub fn tactic_name_attr_add(
 mod imports {
     lean_obj::import! {
         pub pap fn attr_erase(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 5;
-        pub pap fn tactic_alt_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__2_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 13;
+        pub pap fn tactic_alt_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__2_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 12;
         pub pap fn tactic_tag_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__1_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2____boxed" / 10;
         pub pap fn tactic_name_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__1_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2____boxed" / 11;
     }
@@ -565,10 +564,6 @@ pub fn init_fn_tactic_alt_attr() -> IoResult {
         imports::tactic_alt_add(
             Obj::boxed(0),
             Obj::boxed(0),
-            crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
-                .get()
-                .clone()
-                .into_obj(),
             shared_str("Lean"),
             shared_str("Parser"),
             shared_str("tactic_alt"),

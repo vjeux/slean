@@ -2480,7 +2480,7 @@ mod saved_partial_paps {
         pub pap fn wrap(to_pure: lean_obj::Obj, tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__2___boxed" / 3;
         pub pap fn tree(assignment: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__3___boxed" / 5;
         pub pap fn trees(to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj, inst_monad: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__4" / 6;
-        pub pap fn run(to_functor: lean_obj::Obj, modify_info_state: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj, inst_monad: lean_obj::Obj, get_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__6" / 11;
+        pub pap fn run(to_applicative: lean_obj::Obj, modify_info_state: lean_obj::Obj, to_bind: lean_obj::Obj, ctx_q: lean_obj::Obj, inst_monad: lean_obj::Obj, get_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InfoTree_Main_0__Lean_Elab_withSavedPartialInfoContext___redArg___lam__6" / 10;
     }
 }
 
@@ -2594,9 +2594,8 @@ pub fn with_saved_partial_info_context_trees(
     "_private.Lean.Elab.InfoTree.Main.0.Lean.Elab.withSavedPartialInfoContext._redArg._lam_6"
 )]
 pub fn with_saved_partial_info_context_run(
-    to_functor: lean_obj::Obj,
+    to_applicative: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
-    to_pure: lean_obj::Obj,
     to_bind: lean_obj::Obj,
     ctx_q: lean_obj::Obj,
     inst_monad: lean_obj::Obj,
@@ -2606,10 +2605,10 @@ pub fn with_saved_partial_info_context_run(
     fst: lean_obj::Obj,
     trees_saved: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::init::prelude::{Functor, FunctorApi as _};
-    let map = Functor::<lean_obj::Obj>::cast_ref(&to_functor)
-        .map()
-        .clone();
+    use lean_types::init::prelude::{Applicative, ApplicativeApi as _, FunctorApi as _};
+    let app = Applicative::<lean_obj::Obj>::cast_ref(&to_applicative);
+    let map = app.to_functor().map().clone();
+    let to_pure = app.to_pure().clone().into_obj();
     let set = saved_partial_paps::set_trees(trees_saved, modify_info_state);
     let trees =
         saved_partial_paps::trees(to_pure, to_bind.clone(), ctx_q, inst_monad, set.into_obj());
@@ -2641,18 +2640,16 @@ pub fn with_saved_partial_info_context_red_arg(
     x: lean_obj::Obj,
     ctx_q: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
-    let to_functor = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
+    use lean_types::init::prelude::{Monad, MonadApi as _};
+    let to_applicative = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
         .to_applicative()
-        .to_functor()
         .clone()
         .into_obj();
-    let (to_bind, to_pure, get_info_state, modify_info_state) =
+    let (to_bind, _, get_info_state, modify_info_state) =
         info_tree_ops(&inst_monad, &inst_info_tree);
     let run = saved_partial_paps::run(
-        to_functor,
+        to_applicative,
         modify_info_state,
-        to_pure,
         to_bind.clone(),
         ctx_q,
         inst_monad.clone(),

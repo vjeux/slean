@@ -325,7 +325,7 @@ pub fn deprecated_arg_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreRe
     crate::meta::startup::attr_cannot_be_erased(m, &attr)
 }
 
-/// `deprecated_arg`'s `add declName stx kind` (the `initFn`'s `_lam_1`; its seven leading
+/// `deprecated_arg`'s `add declName stx kind` (the `initFn`'s `_lam_1`; its six leading
 /// arguments are the compiled closure's closed terms): `deprecated_arg old new? text? (since :=
 /// s)?`, where `new` must be a parameter of the declaration and `old` must not be one any more; a
 /// missing `since` is a warning; the entry goes to `deprecatedArgExt`.

@@ -62,7 +62,7 @@ pub fn throw_error(m: &mut MetaM<'_>, msg: Obj) -> MetaResult<Obj> {
 /// `getConstInfo constName` in `MetaM` (Lean/MonadEnv.lean): the constant, else the
 /// unknown-constant error.
 #[lean_obj::lean_export(
-    "Lean.getConstInfo._at_.Lean.Meta.mkSimpEntryOfDeclToUnfold.spec_2",
+    "Lean.getConstInfo._at_.Lean.Meta.mkSimpEntryOfDeclToUnfold.spec_0",
     via = "Lean.Meta.MetaM",
     boxed
 )]
@@ -164,7 +164,7 @@ pub fn instantiate_mvars_by_state_ref(e: Obj, state: &Obj) -> Obj {
 /// `Meta.State` reference take it (Lean/MetavarContext.lean: the assignment added to
 /// `eAssignment`).
 #[lean_obj::lean_export(
-    "Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1._redArg",
+    "Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_2._redArg",
     world,
     boxed
 )]
