@@ -1138,16 +1138,23 @@ pub fn trim_system_heap() {
 
 /// spec 010 FR38: the C library's heap tuned for slean's own processes (the driver calls this first,
 /// before anything allocates much): Rust's allocations above this allocator's blocks, and Lean's
-/// large arrays, go to glibc. Its mmap threshold grows to 32 MiB once a large block is freed, which
-/// then pulls large buffers into the arenas, where their memory stays as fragmentation after they
-/// are freed (Order/Filter/Basic, olean/db's census, Dec 15: 145 MiB of arenas, 60 MiB of it
-/// free); a fixed threshold of 256 KiB sends them to their own mappings, given back on free, a trim
-/// threshold of 128 KiB gives an arena's top back sooner, and two arenas bound the per-thread
-/// arenas' spread (max RSS 797 MB -> 746-753 MB on that module, no wall time cost). Each setting is
-/// `SLEAN_TUNE`'s (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps
-/// glibc's default), and glibc's own environment settings (`MALLOC_ARENA_MAX`,
-/// `MALLOC_MMAP_THRESHOLD_`, `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set.
-/// Compiled Lean programs keep glibc's defaults: only slean's driver calls this.
+/// large arrays, go to glibc. Its mmap threshold is fixed at 32 MiB, the ceiling its growing
+/// default reaches: blocks up to that size come from the arenas, which keep them for reuse once
+/// freed, and only larger ones get mappings of their own. A lower fixed threshold sends every
+/// larger block to a mapping of its own, unmapped when it is freed (and moved by `mremap` when it
+/// grows): in a process with many threads, each unmapping interrupts every CPU that runs one of
+/// them to flush its TLB. On rattle's X86User/Proofs/Load.lean (12 threads; the kernel's buffers
+/// are freed and grown again for each declaration), a threshold of 256 KiB spent 17.5% of the
+/// process's cycles in those interrupts (2,956 munmaps and 431 mremaps in 3.7 s, 340k TLB
+/// flushes); at 32 MiB, 2% (13.4 s -> 12.2 s of CPU). The trim threshold of 4 MiB gives an arena's
+/// top back once that much of it is free (128 KiB trimmed it at nearly every large free: another
+/// unmapping each time). The arenas' fragmentation glibc's growing threshold caused on
+/// Order/Filter/Basic (Dec 15: max RSS 797 MB) does not come back with a fixed one (644 MB ->
+/// 632 MB there). Two arenas bound the per-thread arenas' spread. Each setting is `SLEAN_TUNE`'s
+/// (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps glibc's
+/// default), and glibc's own environment settings (`MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`,
+/// `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set. Compiled Lean programs
+/// keep glibc's defaults: only slean's driver calls this.
 pub fn tune_system_heap() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
@@ -1168,12 +1175,20 @@ pub fn tune_system_heap() {
             ),
             (
                 libc::M_MMAP_THRESHOLD,
-                knob("glibc-mmap-threshold-kib", 256, "MALLOC_MMAP_THRESHOLD_"),
+                knob(
+                    "glibc-mmap-threshold-kib",
+                    32 << 10,
+                    "MALLOC_MMAP_THRESHOLD_",
+                ),
                 1024,
             ),
             (
                 libc::M_TRIM_THRESHOLD,
-                knob("glibc-trim-threshold-kib", 128, "MALLOC_TRIM_THRESHOLD_"),
+                knob(
+                    "glibc-trim-threshold-kib",
+                    4 << 10,
+                    "MALLOC_TRIM_THRESHOLD_",
+                ),
                 1024,
             ),
         ];
