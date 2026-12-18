@@ -70,9 +70,16 @@ impl Map {
     }
 }
 
-/// The package pack of `modules` (module packs, in closure order: each module after its
-/// imports).
+/// The package pack of `modules` (module packs, in the order their modules are to be kept).
 pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
+    package_of(modules.iter().copied())
+}
+
+/// [`package`] of module packs given one at a time: each is merged, then dropped, so that a merge
+/// holds one module pack at a time (the core's 2,591 module packs are 1.4 GB).
+pub fn package_of<P: std::borrow::Borrow<Pack>>(
+    modules: impl IntoIterator<Item = P>,
+) -> Result<Vec<u8>> {
     let store = Store::new();
     let mut b = store.builder();
     let mut values = ValueTable::default();
@@ -80,6 +87,7 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
     let mut decls = DeclTables::default();
     let mut parts: Vec<PartInfo> = Vec::new();
     for p in modules {
+        let p: &Pack = p.borrow();
         let terms = TermTables::of(p)?.thaw_into(&mut b)?;
         let mut m = Map {
             terms,
@@ -185,23 +193,9 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
     b.give_back();
     drop(b);
     let frozen = store.freeze();
-    let mut sections = crate::terms::sections(&frozen, frozen.counts());
-    sections.extend(write::value_sections(&values));
-    sections.push(write::list_section(&lists));
-    sections.extend(write::decl_sections(&decls));
-    sections.push(adapter::parts_section(&parts));
-    let of = |k: SectionKind| {
-        sections
-            .iter()
-            .find(|s| s.kind == k)
-            .map_or(&[][..], |s| s.bytes.as_slice())
-    };
-    let index = crate::index::index_section(
-        of(SectionKind::Name),
-        of(SectionKind::Module),
-        of(SectionKind::Const),
-    )?;
-    sections.push(index);
+    // The IR index first (it reads the values and the names), then each table's section, every
+    // builder dropped once its section is made: a merge of the core holds its tables or its
+    // sections, not both.
     let ir = crate::index::ir_index_bytes(
         parts
             .iter()
@@ -236,6 +230,27 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
         },
         &|n| Ok(frozen.name(NameId(n)).hash()),
     )?;
+    let mut sections = crate::terms::sections(&frozen, frozen.counts());
+    drop(frozen);
+    sections.extend(write::value_sections(&values));
+    drop(values);
+    sections.push(write::list_section(&lists));
+    drop(lists);
+    sections.extend(write::decl_sections(&decls));
+    drop(decls);
+    sections.push(adapter::parts_section(&parts));
+    let of = |k: SectionKind| {
+        sections
+            .iter()
+            .find(|s| s.kind == k)
+            .map_or(&[][..], |s| s.bytes.as_slice())
+    };
+    let index = crate::index::index_section(
+        of(SectionKind::Name),
+        of(SectionKind::Module),
+        of(SectionKind::Const),
+    )?;
+    sections.push(index);
     sections.push(write::Section {
         kind: SectionKind::IrIndex,
         level: 0,

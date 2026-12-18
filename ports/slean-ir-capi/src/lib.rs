@@ -1,6 +1,8 @@
 //! The C entry points of Lean's interpreter (`src/library/ir_interpreter.cpp`, Lean v4.37.0), so
 //! that a binary linking Lean's compiled frontend can use slean-ir instead of the C++
-//! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`.
+//! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`;
+//! and, in [`dynlib`], `Lean.Dynlib`'s (`src/library/dynlib.cpp`): loading a shared library and
+//! running a symbol of it as a module initializer.
 //!
 //! [`LeanEnv`] answers the interpreter's questions about a Lean `Environment` object by calling
 //! the same `@[export]`ed Lean functions as the C++ interpreter (their ports), with objects
@@ -8,6 +10,8 @@
 //! environments; code of the current module's declarations lives as long as its `LeanEnv`. The
 //! raw boundary with the interpreter core (the entry points' arguments and results, closure
 //! contexts and stub declarations) is the few audited blocks left.
+pub mod dynlib;
+
 use std::sync::{Arc, OnceLock, RwLock};
 
 use lean_obj::ffi::{as_raw, into_raw};
@@ -18,7 +22,7 @@ use lean_types::lean::environment::LeanEnvironment;
 
 use lean_types::prelude::*;
 use slean_ir::abi::{self, Obj};
-use slean_ir::code::{ByAddr, Code, FnId, FxMap, intern, name_of};
+use slean_ir::code::{ByAddr, ByImports, Code, FnId, FxMap, intern, name_of};
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
     self, Env, Interp, catch, run_boxed, type_returns_uint32, with_interpreter,
@@ -132,6 +136,29 @@ fn decl_codes() -> &'static RwLock<DeclCodes> {
             local: ByAddr::forgetting(),
         })
     })
+}
+
+/// spec 015 FR36: what finding the code of a function answered, for the imports that answered it.
+/// An imported declaration's IR is its module's, read from the imports, so the answer is the same
+/// in every environment of those imports; a function that no import declares is the current
+/// module's (or unknown) in all of them, and is looked up in the environment each time.
+#[derive(Clone)]
+enum Found {
+    /// Declared by an imported module: its code, none when the module has no IR for it.
+    Imported(Option<Arc<Code>>),
+    /// Declared by no imported module.
+    Local,
+}
+
+/// The most sets of imports whose answers are kept at once: a file's elaboration has one; a
+/// process serving more (a server's sessions) drops them all when it meets another.
+const IMPORTS_FOUND_MAX: usize = 8;
+
+/// The answers of [`Found`] by imports ([`ByImports`]: by the address of the environments' header,
+/// made by the import and shared by every environment extending it, which each set holds).
+fn found_by_imports() -> &'static RwLock<ByImports<Held<LObj>, Found>> {
+    static C: OnceLock<RwLock<ByImports<Held<LObj>, Found>>> = OnceLock::new();
+    C.get_or_init(|| RwLock::new(ByImports::new(IMPORTS_FOUND_MAX)))
 }
 
 /// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
@@ -279,9 +306,18 @@ fn decl_code(d: &LObj, known: Option<FnId>) -> Arc<Code> {
     code
 }
 
+/// The code of the declaration `d` found for `f` (or for `f._boxed`): the declaration found for
+/// `f` is named `f`; `f._boxed`'s name is decoded.
+fn found_code(d: &IrDecl, f: FnId, boxed: bool) -> Arc<Code> {
+    decl_code(d.as_obj(), (!boxed).then_some(f))
+}
+
 /// An interpreter environment over a Lean `Environment` and `Options`. Its queries call Lean
-/// exactly where `ir_interpreter.cpp` does (once per interpreter and function, ...), since what
-/// they allocate counts in heartbeats; only slean-ir's own work (decoding and compiling IR) is
+/// where `ir_interpreter.cpp` does (once per interpreter and function, ...), except the lookup of
+/// an imported declaration's code, which the first environment of the same imports answers for
+/// all of them ([`Found`], spec 015 FR36: a fresh interpreter per environment otherwise looks up
+/// again every function it runs, 7.5% of Mathlib's Order/Basic); heartbeats are a cheap heuristic
+/// (spec 001 FR5) and may charge fewer (FR2). slean-ir's own work (decoding and compiling IR) is
 /// cached across interpreters.
 pub struct LeanEnv {
     env: RawLean,
@@ -417,11 +453,15 @@ impl LeanEnv {
     /// of the same declaration read from its memo (spec 015 FR34: `findInterpDecl`'s own lookup,
     /// then theirs, looked the module up twice for every declaration the interpreter loads).
     fn find_decl(&self, f: FnId, boxed: bool) -> Option<IrDecl> {
+        let module = self.imported_module(&name_of(f));
+        self.find_decl_at(f, boxed, module.as_ref().map(|(_, m)| &m.idx))
+    }
+
+    /// [`LeanEnv::find_decl`] in the imported module `idx`, or the current module without one.
+    fn find_decl_at(&self, f: FnId, boxed: bool, idx: Option<&lean_obj::Nat>) -> Option<IrDecl> {
         use slean_lean::compiler_ir::compiler::ir::compiler_m::{
             find_interp_decl_at, find_interp_decl_boxed_at,
         };
-        let module = self.imported_module(&name_of(f));
-        let idx = module.as_ref().map(|(_, m)| &m.idx);
         let find = if boxed {
             find_interp_decl_boxed_at
         } else {
@@ -430,10 +470,41 @@ impl LeanEnv {
         find(self.env(), &name_obj(f), idx)
     }
 
+    /// The code of `f` (or of `f._boxed`): an imported declaration's from what the first lookup
+    /// in an environment of the same imports found ([`Found`], spec 015 FR36), a declaration of
+    /// the current module's from this environment.
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
-        let d = self.find_decl(f, boxed)?;
-        // The declaration found for `f` is named `f`; `f._boxed`'s name is decoded.
-        Some(decl_code(d.as_obj(), (!boxed).then_some(f)))
+        let header = self.env().base().private().header().as_obj();
+        let known = found_by_imports()
+            .read()
+            .unwrap()
+            .get(header.addr(), f, boxed);
+        let found = match known {
+            Some(found) => found,
+            None => {
+                let found = match self.imported_module(&name_of(f)) {
+                    Some((_, m)) => Found::Imported(
+                        self.find_decl_at(f, boxed, Some(&m.idx))
+                            .map(|d| found_code(&d, f, boxed)),
+                    ),
+                    None => Found::Local,
+                };
+                found_by_imports().write().unwrap().insert(
+                    header.addr(),
+                    || Held(header.clone()),
+                    f,
+                    boxed,
+                    found.clone(),
+                );
+                found
+            }
+        };
+        match found {
+            Found::Imported(code) => code,
+            Found::Local => self
+                .find_decl_at(f, boxed, None)
+                .map(|d| found_code(&d, f, boxed)),
+        }
     }
 
     /// An `Option Name` query of `f`, decoded.

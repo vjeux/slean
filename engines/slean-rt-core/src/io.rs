@@ -270,7 +270,30 @@ fn uv_strerror(code: c_int) -> String {
         EUNATCH => "protocol driver not attached",
         #[cfg(not(target_os = "linux"))]
         4023 => "protocol driver not attached",
-        _ => return format!("Unknown system error {code}"),
+        // libuv's own codes, the same on every platform: `getaddrinfo`'s errors (`UV__EAI_*`,
+        // what `uv__getaddrinfo_translate_error` makes of them; a failed DNS lookup is
+        // `UV_EAI_NONAME`, oracle, Dec 18), the end of a stream, an unknown error, a character
+        // encoding error
+        _ => match code {
+            -3000 => "address family not supported",
+            -3001 => "temporary failure",
+            -3002 => "bad ai_flags value",
+            -3003 => "request canceled",
+            -3004 => "permanent failure",
+            -3005 => "ai_family not supported",
+            -3006 => "out of memory",
+            -3007 => "no address",
+            -3008 => "unknown node or service",
+            -3009 => "argument buffer overflow",
+            -3010 => "service not available for socket type",
+            -3011 => "socket type not supported",
+            -3013 => "invalid value for hints",
+            -3014 => "resolved protocol is unknown",
+            -4095 => "end of file",
+            -4094 => "unknown error",
+            -4080 => "invalid Unicode character",
+            _ => return format!("Unknown system error {code}"),
+        },
     };
     msg.to_string()
 }
@@ -2332,6 +2355,33 @@ mod uv_error_tests {
     fn enoexec_is_its_own_libuv_error() {
         assert_eq!(super::crt_to_uv_err(libc::ENOEXEC), -libc::ENOEXEC);
         assert_eq!(super::uv_strerror(-libc::ENOEXEC), "exec format error");
+    }
+}
+
+#[cfg(test)]
+mod uv_strerror_tests {
+    /// spec 010 FR1: libuv's own error codes have libuv's messages (uv.h's `UV_ERRNO_MAP`, which
+    /// stock's `decode_uv_error` prints): `getaddrinfo`'s (a lookup of a name no server knows is
+    /// `UV_EAI_NONAME`, "unknown node or service": slean said "unknown system error -3008", the
+    /// oracle on a box without public DNS), the end of a stream, an unknown error; any other code
+    /// as libuv words an unknown one.
+    #[test]
+    fn libuvs_own_codes_have_libuvs_messages() {
+        let m = super::uv_strerror;
+        assert_eq!(m(-3008), "unknown node or service");
+        assert_eq!(m(-3001), "temporary failure");
+        assert_eq!(m(-3000), "address family not supported");
+        assert_eq!(m(-3003), "request canceled");
+        assert_eq!(m(-3007), "no address");
+        assert_eq!(m(-3011), "socket type not supported");
+        assert_eq!(m(-3013), "invalid value for hints");
+        assert_eq!(m(-3014), "resolved protocol is unknown");
+        assert_eq!(m(-3012), "Unknown system error -3012");
+        assert_eq!(m(-4095), "end of file");
+        assert_eq!(m(-4094), "unknown error");
+        assert_eq!(m(-4080), "invalid Unicode character");
+        assert_eq!(m(-(libc::ENOENT)), "no such file or directory");
+        assert_eq!(m(-99999), "Unknown system error -99999");
     }
 }
 

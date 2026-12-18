@@ -52,6 +52,10 @@ struct State {
     /// failure passed there.
     #[serde(default)]
     last_tested: Option<String>,
+    /// spec 040 FR45: the tests that passed on the kernel's error wording alone at the last tested
+    /// head (spec 001 DEC-6).
+    #[serde(default)]
+    wording_exempt: Vec<String>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -189,6 +193,51 @@ pub fn failing_in(v: &serde_json::Value) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// spec 040 FR45: the items of a report's JSON that passed on the kernel's error wording alone
+/// (their detail starts with [`slean_oracle::normalize::KERNEL_WORDING`]), each with `prefix`.
+pub fn wording_exempt_in(v: &serde_json::Value, prefix: &str) -> Vec<String> {
+    v["results"]
+        .as_array()
+        .map(|xs| {
+            xs.iter()
+                .filter(|x| x["status"].as_str() == Some("pass"))
+                .filter(|x| {
+                    x["detail"]
+                        .as_str()
+                        .is_some_and(|d| d.starts_with(slean_oracle::normalize::KERNEL_WORDING))
+                })
+                .filter_map(|x| x["id"].as_str().map(|id| format!("{prefix}{id}")))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// spec 040 FR45: the cycle's line on the tests passing on the kernel's wording alone: how many,
+/// and those new since the last tested head (a wording regression), else those that left.
+pub fn wording_line(head: &str, now: &[String], before: &[String]) -> String {
+    let new: Vec<&str> = now
+        .iter()
+        .filter(|i| !before.contains(i))
+        .map(String::as_str)
+        .collect();
+    let left: Vec<&str> = before
+        .iter()
+        .filter(|i| !now.contains(i))
+        .map(String::as_str)
+        .collect();
+    let mut line = format!(
+        "post-merge: {head}: {} test(s) pass on the kernel's error wording alone (spec 040 FR45, spec 001 DEC-6)",
+        now.len()
+    );
+    if !new.is_empty() {
+        line.push_str(&format!("; NEW since the last cycle: {}", new.join(", ")));
+    }
+    if !left.is_empty() {
+        line.push_str(&format!("; now matching stock: {}", left.join(", ")));
+    }
+    line
 }
 
 /// The failures not failing at the last run (new since then).
@@ -535,6 +584,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "post-merge: {head}: the landing gate failed beyond its tests (its errors above: a startup gate or the selftests)"
         );
+    }
+    // spec 040 FR45 (spec 001 DEC-6): the tests passing on the kernel's error wording alone, counted
+    // each cycle so that a wording regression shows without failing anything.
+    if tests_ran {
+        let json = |p: &Path| -> serde_json::Value {
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap_or_default())
+                .unwrap_or_default()
+        };
+        let mut wording = wording_exempt_in(&json(&report), "");
+        wording.extend(wording_exempt_in(&json(&st_report), SLEAN_TESTS_PREFIX));
+        println!("{}", wording_line(&head, &wording, &state.wording_exempt));
+        state.wording_exempt = wording;
     }
     // Each culprit with the new failures it caused (spec 004 FR6).
     let mut groups: Vec<(String, Vec<String>)> = vec![];
@@ -1766,6 +1827,39 @@ mod tests {
         assert_eq!(
             with_jobs(&["oracle", "mathlib-modules", "-j", "128"], None),
             s(&["oracle", "mathlib-modules", "-j", "128"])
+        );
+    }
+
+    /// spec 040 FR45 (spec 001 DEC-6): the tests passing on the kernel's wording alone are read
+    /// from a report by their detail, and the cycle's line names those new since the last cycle and
+    /// those now matching stock. Positive controls: a failing item, and a pass on the kernel's
+    /// counters alone, are not counted.
+    #[test]
+    fn the_tests_passing_on_kernel_wording_alone_are_counted() {
+        let w = slean_oracle::normalize::KERNEL_WORDING;
+        let report = serde_json::json!({"results": [
+            {"id": "tests/elab/a.lean", "status": "pass", "detail": format!("{w} (spec 040 FR45): x")},
+            {"id": "tests/elab/b.lean", "status": "pass", "detail": "the kernel's diagnostics counters differ"},
+            {"id": "tests/elab/c.lean", "status": "fail", "detail": format!("{w}: y")},
+            {"id": "tests/elab/d.lean", "status": "pass", "detail": ""},
+        ]});
+        assert_eq!(wording_exempt_in(&report, ""), ["tests/elab/a.lean"]);
+        assert_eq!(
+            wording_exempt_in(&report, SLEAN_TESTS_PREFIX),
+            ["slean-tests:tests/elab/a.lean"]
+        );
+        let now = ["x".to_string(), "y".to_string()];
+        let line = wording_line("abc", &now, &["y".to_string(), "z".to_string()]);
+        assert!(
+            line.contains("2 test(s) pass on the kernel's error wording alone"),
+            "{line}"
+        );
+        assert!(line.contains("NEW since the last cycle: x"), "{line}");
+        assert!(line.contains("now matching stock: z"), "{line}");
+        let same = wording_line("abc", &now, &now);
+        assert!(
+            !same.contains("NEW") && !same.contains("matching"),
+            "{same}"
         );
     }
 

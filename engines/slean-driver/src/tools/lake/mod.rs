@@ -31,6 +31,9 @@ fn keep_entry_points() {
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
+    // spec 015 FR37: the workspace's ahead-of-time library update, which Lake's commands start in
+    // the background once its imports are built or fetched.
+    slean_lake::cli::main::set_aot_update(crate::aot::auto_update);
     slean_lake::lake_main::run(args)
 }
 

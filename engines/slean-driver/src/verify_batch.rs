@@ -2,8 +2,10 @@
 //! perf/OPPORTUNITIES.md's import-header pooling row, after the Kimina Lean Server,
 //! arXiv:2504.21230).
 //!
-//! The files are grouped by their header (their imports), and one worker process checks every
-//! group, one after another (spec 011 FR32): it imports each group's header once
+//! The files are grouped by their header (their imports), and one worker process checks the
+//! groups, one after another (spec 011 FR32), as long as each group's imports hold every module
+//! whose initializers ran in it (a group's header that lacks one starts a new worker, which goes on
+//! from that group): it imports each group's header once
 //! (`Lean.Elab.processHeaderCore`, through the environment loader, which keeps the process's
 //! imports and extends one when a header imports more modules after another's) and elaborates the
 //! group's files' commands on the imported environment (`Lean.Elab.process`, the command loop
@@ -198,9 +200,10 @@ fn run(args: &[String]) -> Result<i32, String> {
         run_here(snippets, jobs)?;
         return Ok(0);
     } else {
-        // One worker process for every header group (spec 011 FR32), the groups one after
-        // another (each uses every core): the files in group order, each group's header imported
-        // once.
+        // One worker process for the header groups (spec 011 FR32), the groups one after another
+        // (each uses every core): the files in group order, each group's header imported once. A
+        // group whose imports lack a module whose initializers ran in the worker stops it, and
+        // the files it did not start run in a new one (`run_worker_process`).
         let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
         let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
         let order: Vec<usize> = groups
@@ -757,6 +760,16 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
                     emit(&json!({"done": i, "result": r}));
                     results[i] = Some(r);
                 }
+            }
+            // spec 011 FR32, spec 033 FR2: a header whose imports lack a module whose initializers
+            // ran in this worker (an earlier group's) would see what they did to process-wide
+            // state: this worker stops, and its parent checks the files it did not start, this
+            // group's first, in a new one.
+            Ok(env)
+                if slean_lean::compiler_ir::compiler::init_attr::foreign_inits_of(&env)
+                    .is_some() =>
+            {
+                break;
             }
             Ok(env) => {
                 let m = group.len();

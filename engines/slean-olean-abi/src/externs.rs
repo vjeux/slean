@@ -306,6 +306,15 @@ pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
     let _ = OLEAN_READ_HOOK.set(hook);
 }
 
+/// Calls the hook of [`set_olean_read_hook`] for a module read from elsewhere than its `.olean`
+/// (spec 017 DEC-9: a pack), with the path its `.olean` would have: an ahead-of-time library of
+/// its package loads as for its `.olean` (spec 015).
+pub fn note_olean_read(olean: &std::path::Path) {
+    if let Some(hook) = OLEAN_READ_HOOK.get() {
+        hook(olean);
+    }
+}
+
 thread_local! {
     /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
     static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
@@ -377,12 +386,30 @@ pub unsafe extern "C" fn lean_compacted_region_read(
             hook(std::path::Path::new(&path));
         }
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
-            // spec 017 FR45: a part file a store holds, the file system none.
-            Err(m) => match held_part(&path) {
+            // spec 017 FR45: a part file a store holds, the file system none; a module's own
+            // `.slean` named itself (Lake's setup files name it) is its `.olean` the store holds.
+            Err(m) => match held_part(&path).or_else(|| {
+                path.strip_suffix(".slean")
+                    .and_then(|stem| held_part(&format!("{stem}.olean")))
+            }) {
                 Some(b) => {
                     crate::reader::read_bytes_with(&path, &b, deps, crate::validate::Policy::DATA)
                 }
-                None => Err(m),
+                // spec 017 FR57: a part file a pack holds (a program compiled against slean's
+                // runtime reading a pack-only build: its `.olean` paths, or a module pack named
+                // as its `.slean`), made from the pack's rows in memory.
+                None => match slean_pack::adapter::held_part_file(std::path::Path::new(&path)) {
+                    Some(b) => {
+                        let b: std::sync::Arc<[u8]> = b.into();
+                        crate::reader::read_bytes_with(
+                            &path,
+                            &b,
+                            deps,
+                            crate::validate::Policy::DATA,
+                        )
+                    }
+                    None => Err(m),
+                },
             },
             ok => ok,
         };

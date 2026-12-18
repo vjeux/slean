@@ -3,27 +3,34 @@
 //! tradeoff shown). Each scenario runs with each configuration on the same machine:
 //! - `stock`: Lean v4.36.0 (elan's toolchain) on its `.olean` files;
 //! - `slean`: slean's toolchain (`cargo xtask slean`) on the same `.olean` files;
-//! - `pack`: the same slean binary on module packs (`cargo xtask pack-convert` of the core and of
-//!   every package: spec 017 FR50), read through the stock adapter (P1a: every imported module
-//!   written back to regions as it is read);
-//! - `pack-lazy`: P1b's lazy fields, "n/a" until it is built.
+//! - `pack`: the same slean binary on package packs (`cargo xtask pack-convert` of the core and of
+//!   every package, merged by `pack-package`: the core's `lib/lean/core.slean`, each package's
+//!   `<pkg>.package.slean`; spec 017 FR53, FR54), each module built from the pack's rows;
+//! - `slean + server`, `pack + server`: the same, each `lean FILE.lean` forked from the fork
+//!   server of the configuration's environment (spec 042 FR4); its cells add the CPU time and
+//!   peak memory of the forked process, which `perf stat` of the `lean` that asked for it does
+//!   not count. Scenarios that run no `lean FILE.lean` (1, 6, 7, 10) are as without the server.
 //!
 //! Every row reports wall time, `instructions:u`, `instructions:k` and peak RSS (`perf stat` of
 //! the command, its children included; RSS from `wait4`), and the disk each configuration holds.
 //! A scenario a configuration cannot run is printed as "n/a" with the reason, never left out.
 
+use crate::lsp_replay::Lsp;
+use crate::repl_serve_mem::{process_mem, process_tree};
+use serde_json::json;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
-    "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,9] [--configs stock,...]
+    "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,10] [--configs stock,...]
       [--slean-release A]
       spec 017 DEC-9: the slean pack's benchmark of every use case (vjeux, Dec 17): scenarios
       (2) warm `import Lean` / `import Mathlib`, (3) a one-file `lean -o` (write cost, size,
       reload), (7) the stock `.olean` edge (foreign `.olean` files read cold, `SLEAN_OLEAN=1`
-      export), each with stock Lean v4.36.0, slean, slean on module packs (P1a) and P1b (n/a
-      until built): wall, instructions:u, instructions:k, peak RSS, and disk. DIR is a Lake
+      export), each with stock Lean v4.36.0, slean, slean on package packs, and both with the
+      fork server: wall, instructions:u, instructions:k, peak RSS, and disk. DIR is a Lake
       workspace's `.lake/packages` holding mathlib and its dependencies, built (`.olean`
       files); the packs are made once under the work directory (default
       target/pack-bench). Scenario (1): the download of the core and of the packages (stock and
@@ -34,8 +41,60 @@ pub const USAGE: &str =
       once on Mathlib files (a parallel build's workers; 4, 5 and 9 with slean's proof-term
       cache off); (8) a no-op `lake build`, then one
       after a 1-file edit, in a project requiring Mathlib (its packages copied from DIR, with
-      DIR's workspace's lake-manifest.json); (9) 100 proof checks in one `lean`.
+      DIR's workspace's lake-manifest.json); (9) 100 proof checks in one `lean`; (10) the
+      kernel checking every declaration of the core and of Mathlib's closure, standalone (stock:
+      `leanchecker --fresh`; slean: `kcheck --olean` over the `.olean` files; the pack: `kcheck
+      --olean --pack` over the core's package pack and a package pack of Mathlib's whole
+      closure, its expression rows read in place), on RAYON_NUM_THREADS threads (default 24).
 ";
+
+/// spec 042 FR4: the environment of a fork server configuration: the fork server on, a runtime
+/// directory of its own under `work` (its server's socket), and the log its runs' usage goes to.
+fn server_env(work: &Path, n: &str) -> Vec<(String, String)> {
+    vec![
+        ("SLEAN_TUNE".into(), "fork-server=on".into()),
+        (
+            "XDG_RUNTIME_DIR".into(),
+            work.join(format!("run-{n}")).to_string_lossy().into_owned(),
+        ),
+        (
+            "SLEAN_LOG".into(),
+            format!("zygote={}", work.join(format!("zygote-{n}.log")).display()),
+        ),
+    ]
+}
+
+/// Whether a configuration runs its files forked from a fork server.
+fn served(c: &Config) -> bool {
+    c.name.ends_with("+ server")
+}
+
+/// Stops the fork servers the configurations' runs started (their sockets under `work`'s
+/// runtime directories), by their pids.
+fn stop_servers(work: &Path) {
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return;
+    };
+    for p in procs.flatten() {
+        let Ok(pid) = p.file_name().to_string_lossy().parse::<i32>() else {
+            continue;
+        };
+        let Ok(cmd) = std::fs::read(p.path().join("cmdline")) else {
+            continue;
+        };
+        let args: Vec<String> = cmd
+            .split(|&b| b == 0)
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .collect();
+        let ours = args.iter().any(|a| a == "--slean-worker-zygote")
+            && args
+                .iter()
+                .any(|a| Path::new(a).starts_with(work) && a.ends_with(".sock"));
+        if ours {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+    }
+}
 
 /// One measured run.
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,6 +103,9 @@ struct Run {
     instr_u: u64,
     instr_k: u64,
     rss_mb: f64,
+    /// A fork server configuration's run: the CPU seconds (user, system) and peak MB of the
+    /// process forked for it (spec 042 FR4, its `lean`'s `SLEAN_LOG=zygote`).
+    forked: Option<(f64, f64, f64)>,
 }
 
 /// A configuration: a `lean` binary and the search path it imports from.
@@ -96,7 +158,7 @@ fn measure_program(
 ) -> Result<Run, String> {
     use wait4::Wait4;
     let mut cmd = Command::new("perf");
-    // A run past the limit is stopped and reported as such (P1a's eager import of Mathlib).
+    // A run past the limit is stopped and reported as such.
     cmd.args([
         "stat",
         "-x,",
@@ -117,6 +179,18 @@ fn measure_program(
     for (k, v) in env {
         cmd.env(k, v);
     }
+    // spec 042 FR4: a fork server configuration's `lean` logs what the process forked for the
+    // run used; what it logs during this run is read after it.
+    let zygote_log = env.iter().find_map(|(k, v)| {
+        (k == "SLEAN_LOG")
+            .then(|| v.split(',').find_map(|a| a.strip_prefix("zygote=")))
+            .flatten()
+            .map(PathBuf::from)
+    });
+    let log_at = zygote_log
+        .as_ref()
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map_or(0, |m| m.len());
     let start = Instant::now();
     let mut child = cmd.spawn().map_err(|e| format!("perf stat: {e}"))?;
     let mut err = String::new();
@@ -141,11 +215,26 @@ fn measure_program(
             err.lines().rev().take(12).collect::<Vec<_>>().join("\n")
         ));
     }
+    let forked = zygote_log.and_then(|p| {
+        let text = std::fs::read(&p).ok()?;
+        let text = String::from_utf8_lossy(text.get(log_at as usize..)?).into_owned();
+        // "worker used U s user, S s system, peak K KB"
+        let line = text.lines().rev().find(|l| l.contains("worker used "))?;
+        let nums: Vec<f64> = line
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .filter_map(|w| w.parse().ok())
+            .collect();
+        match nums[..] {
+            [u, k, kb, ..] => Some((u, k, kb / 1024.0)),
+            _ => None,
+        }
+    });
     Ok(Run {
         wall_s,
         instr_u: count_of(&err, "instructions:u").unwrap_or(0),
         instr_k: count_of(&err, "instructions:k").unwrap_or(0),
         rss_mb: usage.rusage.maxrss as f64 / (1024.0 * 1024.0),
+        forked,
     })
 }
 
@@ -251,6 +340,34 @@ fn convert_in_child(from: &Path, to: &Path) -> Result<(), String> {
     }
 }
 
+/// `cargo xtask pack-package DIR OUT` in a child process (its memory never this process's), then
+/// the module packs under `DIR` removed: `OUT` alone holds the modules.
+fn package_in_child(dir: &Path, out: &Path) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let tmp = out.with_extension("tmp");
+    let s = Command::new(exe)
+        .arg("pack-package")
+        .arg(dir)
+        .arg(&tmp)
+        .status()
+        .map_err(|e| format!("pack-package: {e}"))?;
+    if !s.success() {
+        return Err(format!("pack-package {}: {s}", dir.display()));
+    }
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).map_err(|e| e.to_string())?.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "slean") {
+                std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            }
+        }
+    }
+    std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+}
+
 /// The packages of a Lake workspace's `.lake/packages`, mathlib last, each `lib/lean` dir.
 fn package_libs(packages: &Path) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
@@ -273,13 +390,21 @@ fn package_libs(packages: &Path) -> Vec<(String, PathBuf)> {
 /// A table row's cell: the run, or why there is none.
 fn cell(r: &Result<Run, String>) -> String {
     match r {
-        Ok(r) => format!(
-            "{:.2} s, {:.2} G u, {:.2} G k, {:.0} MB",
-            r.wall_s,
-            r.instr_u as f64 / 1e9,
-            r.instr_k as f64 / 1e9,
-            r.rss_mb
-        ),
+        Ok(r) => {
+            let mut c = format!(
+                "{:.2} s, {:.2} G u, {:.2} G k, {:.0} MB",
+                r.wall_s,
+                r.instr_u as f64 / 1e9,
+                r.instr_k as f64 / 1e9,
+                r.rss_mb
+            );
+            if let Some((u, k, mb)) = r.forked {
+                c.push_str(&format!(
+                    "; forked: {u:.2} s user, {k:.2} s system, {mb:.0} MB"
+                ));
+            }
+            c
+        }
         Err(e) => format!(
             "n/a ({})",
             e.lines()
@@ -332,11 +457,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     // as module packs; every package's library as module packs.
     let pack_tc = work.join("pack-toolchain");
     let pack_libs = work.join("pack-libs");
-    if !pack_tc.join("lib/lean/Init.slean").is_file() {
+    // spec 017 FR53, FR54: the core as one package pack (`lib/lean/core.slean`), each package's
+    // library as its own (`<pkg>.package.slean`): module packs converted, merged, then removed.
+    if !pack_tc.join("lib/lean/core.slean").is_file() {
         let _ = std::fs::remove_dir_all(&pack_tc);
         let src_lib =
             std::fs::canonicalize(slean_tc.join("lib/lean")).map_err(|e| e.to_string())?;
-        convert_in_child(&src_lib, &pack_tc.join("lib/lean"))?;
+        let lib = pack_tc.join("lib/lean");
+        convert_in_child(&src_lib, &lib)?;
+        package_in_child(&lib, &lib.join("core.slean"))?;
     }
     // The binary is slean's current one, copied each run.
     std::fs::create_dir_all(pack_tc.join("bin")).map_err(|e| e.to_string())?;
@@ -346,8 +475,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     std::fs::copy(&bin, pack_tc.join("bin/lean")).map_err(|e| e.to_string())?;
     for (n, lib) in &libs {
         let dest = pack_libs.join(n);
-        if !dest.is_dir() {
+        let pkg = dest.join(format!("{n}.package.slean"));
+        if !pkg.is_file() {
+            let _ = std::fs::remove_dir_all(&dest);
             convert_in_child(lib, &dest)?;
+            package_in_child(&dest, &pkg)?;
         }
     }
     let olean_path: Vec<PathBuf> = libs.iter().map(|(_, l)| l.clone()).collect();
@@ -376,18 +508,28 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             missing: (!slean_tc.join("bin/lean").exists()).then(|| "run cargo xtask slean".into()),
         },
         Config {
-            name: "pack (P1, eager)",
+            name: "pack (package packs)",
             lean: pack_tc.join("bin/lean"),
             lean_path: pack_path.clone(),
             env: cache("pack"),
             missing: None,
         },
+        // spec 042 FR4: each `lean FILE.lean` forked from the fork server of the configuration's
+        // environment (a runtime directory of its own, its runs' usage logged), started by its
+        // first run.
         Config {
-            name: "pack-lazy (P1b)",
-            lean: PathBuf::new(),
-            lean_path: vec![],
-            env: vec![],
-            missing: Some("P1b not built".into()),
+            name: "slean + server",
+            lean: slean_tc.join("bin/lean"),
+            lean_path: olean_path.clone(),
+            env: [cache("slean"), server_env(&work, "slean")].concat(),
+            missing: (!slean_tc.join("bin/lean").exists()).then(|| "run cargo xtask slean".into()),
+        },
+        Config {
+            name: "pack + server",
+            lean: pack_tc.join("bin/lean"),
+            lean_path: pack_path.clone(),
+            env: [cache("pack"), server_env(&work, "pack")].concat(),
+            missing: None,
         },
     ];
     // `--configs stock,slean`: the others skipped (their cells say so).
@@ -410,11 +552,17 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     table.push_str(" |\n|---|");
     table.push_str(&"---|".repeat(configs.len()));
     table.push('\n');
+    // The scenarios that run no `lean FILE.lean` (the download, the language server, the stock
+    // `.olean` edge, the kernel's check) are as without the fork server.
+    let unserved = ["1.", "6.", "7.", "10."];
     let row = |label: &str, f: &dyn Fn(&Config) -> Result<Run, String>| -> String {
         let cells: Vec<String> = configs
             .iter()
             .map(|c| match &c.missing {
                 Some(m) => format!("n/a ({m})"),
+                None if served(c) && unserved.iter().any(|p| label.starts_with(p)) => {
+                    "n/a (as without the server)".into()
+                }
                 None => cell(&f(c)),
             })
             .collect();
@@ -465,12 +613,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                 "BenchMod.slean"
             }
         };
-        let tune = |c: &Config| {
-            if c.name.starts_with("pack") {
-                "slean-writer=pack"
-            } else {
-                ""
-            }
+        let tune = |c: &Config| match (c.name.starts_with("pack"), served(c)) {
+            (true, true) => "fork-server=on,slean-writer=pack",
+            (true, false) => "slean-writer=pack",
+            (false, true) => "fork-server=on",
+            (false, false) => "",
         };
         table.push_str(&row("3. `lean -o` Mathlib.Order.Basic", &|c| {
             let env: Vec<(&str, &str)> = if tune(c).is_empty() {
@@ -551,10 +698,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         table.push_str(&scenario_6(&configs));
     }
     if want("8") {
-        table.push_str(&scenario_8(&work, &configs, &row, &packages, runs)?);
+        table.push_str(&scenario_8(&work, &row, &packages, runs)?);
     }
     if want("9") {
         table.push_str(&scenario_9(&work, &row, runs)?);
+    }
+    if want("10") {
+        table.push_str(&scenario_10(
+            &work, &configs, &row, &stock_tc, &slean_tc, &pack_tc, &libs,
+        )?);
     }
     if want("7") {
         // Foreign `.olean` files read cold: a fresh cache directory, so slean walks every region
@@ -602,7 +754,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let pack_core = module_bytes(&pack_tc.join("lib/lean"));
     let pack_pkgs = module_bytes(&pack_libs);
     table.push_str(&format!(
-        "| disk: module files (core + packages) + caches | {} + {} | {} + {} + caches {} | {} + {} + caches {} | n/a |\n",
+        "| disk: module files (core + packages) + caches | {} + {} | {} + {} + caches {} | {} + {} + caches {} | as slean | as the pack |\n",
         mb(olean_core),
         mb(olean_pkgs),
         mb(module_bytes(&slean_tc.join("lib/lean"))),
@@ -614,6 +766,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     ));
     println!("\n{table}");
     std::fs::write(work.join("table.md"), &table).map_err(|e| e.to_string())?;
+    stop_servers(&work);
     Ok(())
 }
 
@@ -887,7 +1040,7 @@ fn scenario_5(
 }
 
 /// Scenario 6 (perf-db): the language server with five files open that `import Mathlib` (five
-/// editor tabs; `ide-mem`'s measure, spec 042): the time until every file's `#check` answered,
+/// editor tabs; `ide_measure`, spec 042): the time until every file's `#check` answered,
 /// and then the memory of the server and its workers (Pss and Rss summed over its processes).
 fn scenario_6(configs: &[Config]) -> String {
     let cells: Vec<String> = configs
@@ -896,6 +1049,9 @@ fn scenario_6(configs: &[Config]) -> String {
             if let Some(m) = &c.missing {
                 return format!("n/a ({m})");
             }
+            if served(c) {
+                return "n/a (as without the server)".into();
+            }
             let lp = match std::env::join_paths(&c.lean_path) {
                 Ok(p) => p.to_string_lossy().into_owned(),
                 Err(e) => return format!("n/a ({e})"),
@@ -903,8 +1059,8 @@ fn scenario_6(configs: &[Config]) -> String {
             let mut env = vec![("LEAN_PATH".to_string(), lp)];
             env.extend(c.env.iter().cloned());
             // Warm: one session first (the caches a first import fills, filled).
-            let _ = crate::ide_mem::measure(&c.lean, &env, 5, "import Mathlib", None, false);
-            match crate::ide_mem::measure(&c.lean, &env, 5, "import Mathlib", None, false) {
+            let _ = ide_measure(&c.lean, &env, 5, "import Mathlib", None, false);
+            match ide_measure(&c.lean, &env, 5, "import Mathlib", None, false) {
                 Ok(m) => format!(
                     "ready {:.1} s, Pss {} MiB, Rss {} MiB, {} processes",
                     m.ready_s,
@@ -1001,7 +1157,7 @@ fn eight_at_once(c: &Config, d: &Path, files: &[String]) -> Result<Run, String> 
 }
 
 /// Scenario 9 (perf-db): one process checking many proofs: a file with `import Mathlib` and 100
-/// short theorems (`repl bench`'s, spec 034 FR6, each under 100 / 60 names), elaborated by one
+/// short theorems (`THEOREMS`, each under 100 / 60 names), elaborated by one
 /// `lean`: what a prover harness's batch costs (the import once, then the checks); warm, the
 /// median of the rounds after a warm-up.
 fn scenario_9(
@@ -1012,7 +1168,7 @@ fn scenario_9(
     let d = work.join("s9");
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     let mut text = String::from("import Mathlib\n\n");
-    let theorems = crate::repl_bench::THEOREMS;
+    let theorems = THEOREMS;
     for i in 0..100 {
         let t = theorems[i % theorems.len()];
         // `theorem tNN ...` under a name of its own
@@ -1031,6 +1187,113 @@ fn scenario_9(
     ))
 }
 
+/// Scenario 10 (spec 017 FR55): the kernel checking every declaration of the core (`Lake`'s
+/// closure) and of Mathlib's closure, standalone, on RAYON_NUM_THREADS threads (default 24):
+/// stock's `leanchecker --fresh` (one thread: its replay), slean's `kcheck --olean` over the
+/// `.olean` files, and the pack's `kcheck --olean --pack` over the core's package pack and over
+/// one package pack of Mathlib's whole closure (made once under the work directory), whose
+/// expression rows the kernel reads in place.
+#[allow(clippy::too_many_arguments)]
+fn scenario_10(
+    work: &Path,
+    configs: &[Config],
+    row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
+    stock_tc: &Path,
+    slean_tc: &Path,
+    pack_tc: &Path,
+    libs: &[(String, PathBuf)],
+) -> Result<String, String> {
+    let threads = std::env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| "24".into());
+    let d = work.join("s10");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    // The pack toolchain's `kcheck`: its `lean`, run under that name.
+    let kcheck = pack_tc.join("bin/kcheck");
+    if !kcheck.exists() {
+        crate::util::symlink_any(Path::new("lean"), &kcheck).map_err(|e| e.to_string())?;
+    }
+    let closure = work.join("closure.slean");
+    if configs
+        .iter()
+        .any(|c| c.name.starts_with("pack") && c.missing.is_none())
+        && !closure.is_file()
+    {
+        let mods = work.join("closure-modules");
+        let _ = std::fs::remove_dir_all(&mods);
+        let core = std::fs::canonicalize(slean_tc.join("lib/lean")).map_err(|e| e.to_string())?;
+        convert_in_child(&core, &mods)?;
+        for (_, lib) in libs {
+            convert_in_child(lib, &mods)?;
+        }
+        package_in_child(&mods, &closure)?;
+        std::fs::remove_dir_all(&mods).map_err(|e| e.to_string())?;
+    }
+    let stock_lib = stock_tc.join("lib/lean");
+    let slean_lib = std::fs::canonicalize(slean_tc.join("lib/lean")).map_err(|e| e.to_string())?;
+    let lean_path = |dirs: &[&Path]| -> Result<Vec<(String, String)>, String> {
+        let lp = std::env::join_paths(dirs).map_err(|e| e.to_string())?;
+        Ok(vec![(
+            "LEAN_PATH".into(),
+            lp.to_string_lossy().into_owned(),
+        )])
+    };
+    let mut out = String::new();
+    for (label, module, roots, pack) in [
+        (
+            "10. kernel check, the core",
+            "Lake",
+            "Init,Std,Lean,Lake",
+            pack_tc.join("lib/lean/core.slean"),
+        ),
+        (
+            "10. kernel check, Mathlib's closure",
+            "Mathlib",
+            "Mathlib",
+            closure.clone(),
+        ),
+    ] {
+        out.push_str(&row(label, &|c| {
+            if c.name == "stock" {
+                let mut dirs: Vec<&Path> = vec![&stock_lib];
+                if module == "Mathlib" {
+                    dirs.extend(libs.iter().map(|(_, l)| l.as_path()));
+                }
+                measure_program(
+                    c.name,
+                    &stock_tc.join("bin/leanchecker"),
+                    &d,
+                    &["--fresh".into(), module.into()],
+                    &lean_path(&dirs)?,
+                )
+            } else if c.name.starts_with("pack") {
+                measure_program(
+                    c.name,
+                    &kcheck,
+                    &d,
+                    &[
+                        "--olean".into(),
+                        format!("--pack={}", pack.display()),
+                        "-j".into(),
+                        threads.clone(),
+                    ],
+                    &[],
+                )
+            } else {
+                let mut args = vec![
+                    "--olean".into(),
+                    format!("--roots={roots}"),
+                    slean_lib.to_string_lossy().into_owned(),
+                ];
+                if module == "Mathlib" {
+                    args.extend(libs.iter().map(|(_, l)| l.to_string_lossy().into_owned()));
+                }
+                args.extend(["-j".into(), threads.clone()]);
+                measure_program(c.name, &c.lean.with_file_name("kcheck"), &d, &args, &[])
+            }
+        }));
+    }
+    Ok(out)
+}
+
 /// The Lake binary of a configuration: its `lean`'s.
 fn lake_of(c: &Config) -> PathBuf {
     c.lean.with_file_name("lake")
@@ -1043,7 +1306,6 @@ fn lake_of(c: &Config) -> PathBuf {
 /// configuration, so that no configuration's traces are another's.
 fn scenario_8(
     work: &Path,
-    configs: &[Config],
     row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
     packages: &Path,
     runs: usize,
@@ -1141,3 +1403,225 @@ fn scenario_8(
 /// in batch elaboration), so that a warm round checks its proofs again rather than finding them
 /// cached; stock Lean has no such cache and ignores it.
 const NO_PROOF_CACHE: &[(&str, &str)] = &[("SLEAN_PROOF_CACHE", "0")];
+
+// The language server's memory with K files open (formerly `xtask ide-mem`) and the short
+// theorems scenario 9 checks (formerly `xtask repl bench`'s): benchmarks of the whole toolchain
+// now live in vjeux/lean-bench (its lsp-open-mathlib and repl-mathlib).
+
+/// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
+const THEOREMS: &[&str] = &[
+    "theorem t01 (a b : ℕ) : a + b = b + a := by omega",
+    "theorem t02 (a b c : ℕ) : a * (b + c) = a * b + a * c := by ring",
+    "theorem t03 (x : ℝ) (h : 0 < x) : 0 < x ^ 2 := by positivity",
+    "theorem t04 (x y : ℝ) (h : x < y) : x < y + 1 := by linarith",
+    "theorem t05 : (2 : ℝ) + 2 = 4 := by norm_num",
+    "theorem t06 (n : ℕ) (h : n % 2 = 1) : n ≠ 0 := by omega",
+    "theorem t07 (x : ℝ) : x ^ 2 - 2 * x + 1 ≥ 0 := by nlinarith [sq_nonneg (x - 1)]",
+    "theorem t08 (s t : Set ℕ) : s ∩ t ⊆ s := Set.inter_subset_left",
+    "theorem t09 (l : List ℕ) : (l ++ []).length = l.length := by simp",
+    "theorem t10 (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩",
+    "theorem t11 (a b : ℤ) (h : a = b) : a + 1 = b + 1 := by rw [h]",
+    "theorem t12 : Nat.Prime 97 := by norm_num",
+    "theorem t13 (x : ℝ) (hx : 2 ≤ x) : 4 ≤ x ^ 2 := by nlinarith",
+    "theorem t14 (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : 0 ≤ a * b := mul_nonneg ha hb",
+    "theorem t15 (f : ℕ → ℕ) (hf : ∀ n, f n = n + 1) : f 3 = 4 := by simp [hf]",
+    "theorem t16 : (Finset.range 10).sum id = 45 := by decide",
+    "theorem t17 (a : ℤ) : a ^ 2 ≥ 0 := by positivity",
+    "theorem t18 (x y : ℝ) (h₁ : x + y = 10) (h₂ : x - y = 2) : x = 6 := by linarith",
+    "theorem t19 (n : ℕ) : n * 2 % 2 = 0 := by omega",
+    "theorem t20 (a b : ℚ) (h : a < b) : (a + b) / 2 < b := by linarith",
+    "theorem t21 (x : ℝ) (h : x ^ 2 = 4) (hx : 0 < x) : x = 2 := by nlinarith [sq_nonneg (x - 2), sq_nonneg (x + 2)]",
+    "theorem t22 (a b c : ℝ) : a * b * c = c * b * a := by ring",
+    "theorem t23 (z : ℂ) : z + 0 = z := by simp",
+    "theorem t24 (n : ℕ) (hn : 0 < n) : 1 ≤ n := hn",
+    "theorem t25 (x : ℝ) : Real.cos x ^ 2 + Real.sin x ^ 2 = 1 := Real.cos_sq_add_sin_sq x",
+    "theorem t26 (a b : ℕ) (h : a ≤ b) : a < b + 1 := by omega",
+    "theorem t27 (x : ℝ) (h : 0 ≤ x) : Real.sqrt (x ^ 2) = x := Real.sqrt_sq h",
+    "theorem t28 (l : List ℕ) : l.reverse.reverse = l := by simp",
+    "theorem t29 (p : Prop) : p ∨ ¬p := em p",
+    "theorem t30 (a b : ℝ) (hab : a < b) : ¬ (b < a) := by linarith",
+    "theorem t31 (x : ℝ) (hx : 0 < x) : x / x = 1 := div_self (ne_of_gt hx)",
+    "theorem t32 (m n : ℕ) (h : m ∣ n) (hn : n ∣ m) : m = n := Nat.dvd_antisymm h hn",
+    "theorem t33 (a b : ℤ) : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by ring",
+    "theorem t34 (s : Finset ℕ) (h : s = {1, 2, 3}) : s.card = 3 := by subst h; rfl",
+    "theorem t35 (x y : ℝ) (hx : 0 < x) (hy : 0 < y) : 0 < x * y + x := by positivity",
+    "theorem t36 : (7 : ℤ) ∣ 49 := by norm_num",
+    "theorem t37 (n : ℕ) : (n + 1).factorial = (n + 1) * n.factorial := Nat.factorial_succ n",
+    "theorem t38 (a b : ℕ) (h₁ : a + b = 7) (h₂ : a = 3) : b = 4 := by omega",
+    "theorem t39 (x : ℝ) (h : 3 * x + 2 = 11) : x = 3 := by linarith",
+    "theorem t40 (f : ℝ → ℝ) (hf : ∀ x, f x = 2 * x) : f 5 = 10 := by rw [hf]; norm_num",
+    "theorem t41 (A B : Set ℕ) (h : A ⊆ B) (x : ℕ) (hx : x ∈ A) : x ∈ B := h hx",
+    "theorem t42 (a : ℝ) (h : a ^ 2 = 0) : a = 0 := by nlinarith [sq_nonneg a]",
+    "theorem t43 (n : ℕ) (h : 3 ≤ n) : 9 ≤ n ^ 2 := by nlinarith",
+    "theorem t44 (a b : ℝ) (h : a = 2 * b) (hb : b = 3) : a = 6 := by subst hb; linarith",
+    "theorem t45 (q : ℚ) (h : 2 * q = 1) : q = 1 / 2 := by linarith",
+    "theorem t46 : Real.sqrt 4 = 2 := by rw [show (4 : ℝ) = 2 ^ 2 by norm_num]; exact Real.sqrt_sq (by norm_num)",
+    "theorem t47 (x : ℕ) (h : x + 3 = 5) : x = 2 := by omega",
+    "theorem t48 (a b c : ℝ) (h₁ : a < b) (h₂ : b < c) : a < c := lt_trans h₁ h₂",
+    "theorem t49 (s : Set ℝ) (hs : s = Set.Icc 0 1) : (1 / 2 : ℝ) ∈ s := by subst hs; constructor <;> norm_num",
+    "theorem t50 (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by induction n with | zero => simp | succ k ih => rw [Finset.sum_range_succ, ih]; ring",
+    "theorem t51 (x y : ℤ) (h : x - y = 3) (h' : x + y = 7) : x = 5 := by omega",
+    "theorem t52 (a : ℝ) (ha : 1 < a) : 0 < Real.log a := Real.log_pos ha",
+    "theorem t53 (x : ℝ) : |x| ≥ 0 := abs_nonneg x",
+    "theorem t54 (a b : ℝ) (h : |a - b| < 1) : a < b + 1 := by linarith [le_abs_self (a - b)]",
+    "theorem t55 (n : ℕ) (hn : n % 4 = 3) : n % 2 = 1 := by omega",
+    "theorem t56 (z : ℂ) (h : z = 1 + Complex.I) : z.re = 1 := by subst h; simp",
+    "theorem t57 (x : ℝ) (hx : 0 < x) : Real.exp (Real.log x) = x := Real.exp_log hx",
+    "theorem t58 (a b : ℕ) : Nat.gcd a b ∣ a := Nat.gcd_dvd_left a b",
+    "theorem t59 (p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r := fun hp => hqr (hpq hp)",
+    "theorem t60 (x : ℝ) (h₀ : x ≠ 0) : x ^ 2 > 0 := by positivity",
+];
+
+/// What [`measure`] found: the time until every file's `#check` answered, the processes then,
+/// and their memory (KiB).
+struct IdeMem {
+    ready_s: f64,
+    processes: usize,
+    pss_kib: u64,
+    rss_kib: u64,
+}
+
+/// The language server `bin` (its environment `env`: `LEAN_PATH`, ...) with `files` files open
+/// that each import `header`, measured once every file's `#check` answered.
+fn ide_measure(
+    bin: &std::path::Path,
+    env: &[(String, String)],
+    files: usize,
+    header: &str,
+    stagger: Option<u64>,
+    verbose: bool,
+) -> Result<IdeMem, String> {
+    let dir = std::env::temp_dir().join(format!("slean-ide-mem-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let log = dir.join("server.log");
+    let mut lsp = Lsp::start(bin, &[], &dir, env, Some(&log))?;
+    let timeout = Duration::from_secs(600);
+    lsp.initialize(&dir, timeout)?;
+    let start = Instant::now();
+    let mut uris = BTreeSet::new();
+    let mut done = BTreeSet::new();
+    for i in 0..files {
+        // `--stagger S`: the first file alone, then the others S seconds after its #check answered
+        // (the zygote imports a header after the first worker did; spec 042 FR2).
+        if i == 1
+            && let Some(s) = stagger
+        {
+            wait_checked(
+                &mut lsp,
+                &uris,
+                &mut done,
+                Instant::now() + timeout,
+                verbose,
+            )?;
+            std::thread::sleep(Duration::from_secs(s));
+        }
+        let path = dir.join(format!("F{i}.lean"));
+        let text = format!("{header}\n#check ({i} : Nat)\n");
+        std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let uri = format!("file://{}", path.display());
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+        )?;
+        uris.insert(uri);
+    }
+    // Every file's `#check` answered: its header imported and its command elaborated.
+    wait_checked(
+        &mut lsp,
+        &uris,
+        &mut done,
+        Instant::now() + timeout,
+        verbose,
+    )?;
+    let ready = start.elapsed();
+    // Let the workers' background tasks settle before measuring.
+    std::thread::sleep(Duration::from_secs(3));
+    let server = lsp.pid();
+    let tree = process_tree(server);
+    let (mut pss, mut rss) = (0u64, 0u64);
+    let mut kinds: std::collections::BTreeMap<&str, (usize, u64, u64)> = Default::default();
+    for &p in &tree {
+        let m = process_mem(p);
+        pss += m.pss;
+        rss += m.rss;
+        let cmdline = std::fs::read(format!("/proc/{p}/cmdline")).unwrap_or_default();
+        let has = |a: &[u8]| cmdline.split(|&b| b == 0).any(|x| x == a);
+        let kind = if p == lsp.pid() {
+            "server"
+        } else if has(b"--slean-worker-zygote") {
+            "zygote"
+        } else if has(b"--worker") {
+            "worker or shim"
+        } else {
+            "forked worker"
+        };
+        if verbose {
+            println!(
+                "  pid {p} {kind}: Pss {} MiB, private {} MiB",
+                m.pss / 1024,
+                m.private / 1024
+            );
+        }
+        let e = kinds.entry(kind).or_default();
+        e.0 += 1;
+        e.1 += m.pss;
+        e.2 += m.private;
+    }
+    for (k, (n, p, private)) in &kinds {
+        println!(
+            "  {k}: {n} process(es), Pss {} MiB, private {} MiB",
+            p / 1024,
+            private / 1024
+        );
+    }
+    println!(
+        "ide-mem: {files} files ({header:?}), {} processes, ready in {:.1} s: Pss {} MiB, Rss {} MiB",
+        tree.len(),
+        ready.as_secs_f64(),
+        pss / 1024,
+        rss / 1024,
+    );
+    let _ = lsp.shutdown(Duration::from_secs(30));
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(IdeMem {
+        ready_s: ready.as_secs_f64(),
+        processes: tree.len(),
+        pss_kib: pss,
+        rss_kib: rss,
+    })
+}
+
+/// Reads the server's messages until every file of `uris` not in `done` had its `#check`
+/// answered (an information diagnostic), adding them to `done`; an error diagnostic is an error.
+fn wait_checked(
+    lsp: &mut Lsp,
+    uris: &BTreeSet<String>,
+    done: &mut BTreeSet<String>,
+    deadline: Instant,
+    verbose: bool,
+) -> Result<(), String> {
+    while done.len() < uris.len() {
+        let v = lsp.next(deadline)?;
+        if verbose {
+            eprintln!(
+                "ide-mem: {}",
+                v.to_string().chars().take(300).collect::<String>()
+            );
+        }
+        if v["method"] == "textDocument/publishDiagnostics" {
+            let uri = v["params"]["uri"].as_str().unwrap_or_default().to_string();
+            let diags = v["params"]["diagnostics"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            if let Some(e) = diags.iter().find(|d| d["severity"] == 1) {
+                return Err(format!("{uri}: {}", e["message"]));
+            }
+            if diags.iter().any(|d| d["severity"] == 3) && uris.contains(&uri) {
+                done.insert(uri);
+            }
+        }
+    }
+    Ok(())
+}

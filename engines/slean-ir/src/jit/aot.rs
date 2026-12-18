@@ -1963,7 +1963,7 @@ impl Manifest {
             "# Native code of the modules below, compiled by `slean build --aot`; slean loads the\n# library only while every module's IR hash is unchanged.\n{}",
             toml::to_string(&t).map_err(|e| e.to_string())?
         );
-        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        let tmp = path.with_extension(format!("tmp{}", unique_tag()));
         std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
         std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
     }
@@ -2041,7 +2041,7 @@ impl LibraryIndex {
         for (m, h) in members {
             s.push_str(&format!("{m} {h}\n"));
         }
-        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        let tmp = path.with_extension(format!("tmp{}", unique_tag()));
         std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
         std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
     }
@@ -2179,6 +2179,31 @@ pub fn register(search_path: &[PathBuf]) {
         libs: Vec::new(),
     });
     REGISTERED.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// spec 015 FR37: the index files of the libraries [`register`] noted (each directory's
+/// [`LIBRARY_FILE`] and [`OVERLAY_FILE`]), each as its path, length and modification time. Which
+/// libraries load is decided only as modules are read, so a key computed before any is (an import
+/// image's pre-key, spec 011 FR26) names these: a library that appeared or was relinked since then
+/// changes it, and an image saved without that library is not taken.
+pub fn registered_library_files() -> Vec<String> {
+    let g = LAZY.lock().unwrap();
+    let Some(lazy) = g.as_ref() else {
+        return Vec::new();
+    };
+    lazy.dirs
+        .iter()
+        .flat_map(|d| [LIBRARY_FILE, OVERLAY_FILE].map(|f| d.slean_dir.join(f)))
+        .filter_map(|p| {
+            let m = std::fs::metadata(&p).ok()?;
+            let t = m
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?;
+            Some(format!("{}\t{}\t{}", p.display(), m.len(), t.as_nanos()))
+        })
+        .collect()
 }
 
 /// Whether the bytes of a path spell it as its components do: no empty and no `.` components,
@@ -2345,6 +2370,46 @@ pub fn note_import(olean: &Path) {
             }
         }
         Some(false) => {}
+    }
+}
+
+/// spec 015 FR37: an import image's hit before the walk (spec 011 FR26) reads no module, so
+/// [`note_import`] decides nothing. The libraries among `files` (the image's record: what the
+/// process that saved it had loaded) that [`register`]'s directories name are taken as decided as
+/// that process decided them, and load at the next [`ensure_loaded`] (overlays first), still
+/// checked for their compiler and seal: the record vouches that the imported modules are the files
+/// that process found current, and the pre-key that the libraries' indexes are the ones it read.
+pub fn note_libraries(files: &[&Path]) {
+    if !REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let mut g = LAZY.lock().unwrap();
+    let Some(Lazy { dirs, libs }) = g.as_mut() else {
+        return;
+    };
+    for d in dirs.iter_mut() {
+        let index = d
+            .index
+            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(LIBRARY_FILE)));
+        let overlay = d
+            .overlay
+            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(OVERLAY_FILE)));
+        for (ix, overlay) in [(index.as_ref(), false), (overlay.as_ref(), true)] {
+            let Some(ix) = ix else {
+                continue;
+            };
+            if !files.contains(&ix.lib.as_path()) || libs.iter().any(|l| l.lib == ix.lib) {
+                continue;
+            }
+            libs.push(LazyLib {
+                lib: ix.lib.clone(),
+                compiler: ix.compiler.clone(),
+                fresh: Ok(()),
+                loaded: None,
+                overlay,
+            });
+            PENDING.store(true, std::sync::atomic::Ordering::Release);
+        }
     }
 }
 
@@ -2862,10 +2927,16 @@ mod tests {
         let r = decide(&olean);
         assert_eq!(r.len(), 1);
         assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
+        // spec 015 FR37: the registered library's index file is named, as it is now.
+        let before = registered_library_files();
+        assert_eq!(before.len(), 1, "{before:?}");
+        assert!(before[0].starts_with(&slean_dir.join(LIBRARY_FILE).display().to_string()));
         // A member that changed since: not loaded.
-        library(&compiler_key(), "fedcba9876543210");
+        library(&compiler_key(), "fedcba9876543210a");
         let r = decide(&olean);
         assert!(r[0].as_ref().unwrap_err().contains("A.B changed"), "{r:?}");
+        // spec 015 FR37: the relinked library's index reads differently.
+        assert_ne!(registered_library_files(), before);
         // Another compiler built it: not loaded.
         library("another slean", "0123456789abcdef");
         let r = decide(&olean);
@@ -2876,6 +2947,16 @@ mod tests {
         // No member imported: nothing to decide.
         let r = decide(&lib_dir.join("A").join("Other.olean"));
         assert!(r.is_empty(), "{r:?}");
+        // spec 015 FR37: an image's record naming the library decides it without an import (it is
+        // refused for its missing seal, which shows it was attempted); a record naming none, nothing.
+        library(&compiler_key(), "0123456789abcdef");
+        register(std::slice::from_ref(&lib_dir));
+        note_libraries(&[dir.join("other.so").as_path()]);
+        assert!(ensure_loaded().is_empty());
+        note_libraries(&[lib.as_path()]);
+        let r = ensure_loaded();
+        assert_eq!(r.len(), 1);
+        assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

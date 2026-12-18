@@ -385,14 +385,22 @@ fn kernel_continuation(line: &str) -> bool {
         )
 }
 
+/// spec 040 FR45: how the detail of a test of Lean's suite that passes on the kernel's error
+/// wording alone starts (spec 001 DEC-6), which post-merge counts each cycle.
+pub const KERNEL_WORDING: &str =
+    "the kernel's error wording differs, rejecting at the same positions";
+
 /// How two outputs of a test of Lean's suite compare once kernel-specific text is set aside
 /// (spec 001 FR4 / DEC-6, spec 040 FR45).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KernelComparison {
     /// The same output.
     Same,
+    /// The same output but for the kernel's `diagnostics` counters (the evaluation-based kernel's
+    /// unfoldings, spec 001 DEC-6).
+    KernelCounters,
     /// The same output but for the wording of kernel rejections, both sides rejecting at the
-    /// same positions.
+    /// same positions (and for the kernel's counters).
     KernelWording,
     /// The same output but for the kernel's deterministic timeouts (its heartbeat budget: one
     /// kernel reduces faster than the other).
@@ -403,15 +411,22 @@ pub enum KernelComparison {
 }
 
 /// spec 040 FR45: the comparison of two outputs of a test of Lean's suite, insensitive to the
-/// kernel's error wording at the same rejection positions (in a `#guard_msgs` docstring too) and to
-/// its deterministic timeouts.
+/// kernel's `diagnostics` counters, to its error wording at the same rejection positions (in a
+/// `#guard_msgs` docstring too; spec 001 DEC-6) and to its deterministic timeouts; the counters
+/// alone are told apart from the wording, which post-merge counts (spec 040 FR45).
 pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
     if same_output(reference, slean) {
         return KernelComparison::Same;
     }
+    if same_output(
+        &without_kernel_counters_in(&without_exempt_guards(reference, false)),
+        &without_kernel_counters_in(&without_exempt_guards(slean, false)),
+    ) {
+        return KernelComparison::KernelCounters;
+    }
     let (reference, slean) = (
-        without_kernel_counters_in(&without_kernel_wording_guards(reference)),
-        without_kernel_counters_in(&without_kernel_wording_guards(slean)),
+        without_kernel_counters_in(&without_exempt_guards(reference, true)),
+        without_kernel_counters_in(&without_exempt_guards(slean, true)),
     );
     if kernel_normalized(&reference, false) == kernel_normalized(&slean, false) {
         return KernelComparison::KernelWording;
@@ -515,9 +530,10 @@ fn without_kernel_counters_in(text: &str) -> String {
 const GUARD_MSGS_FAILED: &str = "❌️ Docstring on `#guard_msgs` does not match generated message:";
 
 /// `text` without the `#guard_msgs` failures whose docstring differs from the generated messages
-/// only in the wording of kernel rejections (spec 040 FR45), and without the generated messages
-/// each put back on the log just before it: a passing `#guard_msgs` leaves neither.
-fn without_kernel_wording_guards(text: &str) -> String {
+/// only in the kernel's `diagnostics` counters, or with `wording` also in the wording of kernel
+/// rejections (spec 040 FR45), and without the generated messages each put back on the log just
+/// before it: a passing `#guard_msgs` leaves neither.
+fn without_exempt_guards(text: &str, wording: bool) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut drop = vec![false; lines.len()];
     for (i, l) in lines.iter().enumerate() {
@@ -535,10 +551,10 @@ fn without_kernel_wording_guards(text: &str) -> String {
                     || !(lines[j].is_empty() || lines[j].starts_with(['-', '+', ' ']))
             })
             .unwrap_or(lines.len());
-        let Some(generated) = kernel_wording_only(&lines[i + 1..end]) else {
+        let Some(generated) = guard_exempt(&lines[i + 1..end], wording) else {
             continue;
         };
-        if let Some(start) = put_back(&lines[..i], &generated) {
+        if let Some(start) = put_back(&lines[..i], &generated, wording) {
             drop[start..end].iter_mut().for_each(|x| *x = true);
         }
     }
@@ -554,12 +570,16 @@ fn without_kernel_wording_guards(text: &str) -> String {
 /// Where the generated messages a failed `#guard_msgs` put back on the log start, in the output
 /// `before` it: the messages, in their order, end right before it, each printed as Lean prints it
 /// (`<position>: error: …` and `<position>: warning: …` with their continuation lines, an
-/// information's or a trace's text alone), a kernel rejection's in any wording.
-fn put_back(before: &[&str], generated: &[String]) -> Option<usize> {
+/// information's or a trace's text alone), with `wording` a kernel rejection's in any wording.
+fn put_back(before: &[&str], generated: &[String], wording: bool) -> Option<usize> {
     let mut at = before.len();
     for m in generated.iter().rev() {
         let mut ls: Vec<&str> = m.lines().collect();
-        if let Some(verdict) = ls.first().and_then(|l| kernel_verdict(l)) {
+        if let Some(verdict) = ls
+            .first()
+            .and_then(|l| kernel_verdict(l))
+            .filter(|_| wording)
+        {
             // The nearest diagnostic above with this verdict, nothing but its continuation lines
             // after it.
             let h = (0..at)
@@ -595,9 +615,10 @@ fn put_back(before: &[&str], generated: &[String]) -> Option<usize> {
 
 /// For the diff of a `#guard_msgs` failure (`Diff.linesToString`: `- ` before a line of the
 /// docstring only, `+ ` before one of the generated messages only, `  ` before one of both), the
-/// generated messages when the two sides differ only in the wording of kernel rejections (a
-/// message holding a kernel exception's text, its continuation lines included); `None` otherwise.
-fn kernel_wording_only(diff: &[&str]) -> Option<Vec<String>> {
+/// generated messages when the two sides differ only in the kernel's `diagnostics` counters, or with
+/// `wording` also in the wording of kernel rejections (a message holding a kernel exception's text,
+/// its continuation lines included); `None` otherwise.
+fn guard_exempt(diff: &[&str], wording: bool) -> Option<Vec<String>> {
     let (mut expected, mut generated) = (Vec::new(), Vec::new());
     for l in diff {
         let l = l.strip_suffix('\r').unwrap_or(l);
@@ -619,18 +640,26 @@ fn kernel_wording_only(diff: &[&str]) -> Option<Vec<String>> {
             }
         }
     }
+    // With `wording`, a kernel rejection's message reduced to its verdict.
+    fn verdict(m: &str, wording: bool) -> Option<&str> {
+        m.lines()
+            .next()
+            .and_then(kernel_verdict)
+            .filter(|_| wording)
+    }
     let reduced = |ms: &[String]| -> Vec<String> {
         ms.iter()
-            .map(|m| match m.lines().next().and_then(kernel_verdict) {
-                Some(verdict) => verdict.to_string(),
+            .map(|m| match verdict(m, wording) {
+                Some(v) => v.to_string(),
                 None => m.clone(),
             })
             .collect()
     };
     let (e, g) = (messages(&expected), messages(&generated));
-    let kernel = e.iter().chain(&g).any(|m| {
-        m.lines().next().and_then(kernel_verdict).is_some() || m.lines().any(kernel_counter)
-    });
+    let kernel = e
+        .iter()
+        .chain(&g)
+        .any(|m| verdict(m, wording).is_some() || m.lines().any(kernel_counter));
     // The kernel's `diagnostics` counters set aside, a message of nothing else left out.
     let counted = |ms: &[String]| -> Vec<String> {
         ms.iter()
@@ -922,7 +951,8 @@ mod kernel_tests {
     /// spec 040 FR45, spec 001 DEC-6: the kernel's `diagnostics` counters (`[kernel] unfolded
     /// declarations …`, the evaluation-based kernel's unfoldings) are set aside: a message of
     /// nothing else on one side only, other counts, or a section of them inside a message with
-    /// other counters compares as kernel wording, in the output and in a `#guard_msgs` docstring.
+    /// other counters compares as the kernel's counters alone (told apart from its wording, which
+    /// post-merge counts), in the output and in a `#guard_msgs` docstring.
     /// Positive controls: another counter's count, and another message, still differ.
     #[test]
     fn the_kernel_s_diagnostics_counters_are_set_aside() {
@@ -931,7 +961,8 @@ mod kernel_tests {
             "t.lean:3:0: info: [kernel] unfolded declarations (max: 86, num: 1):\n  [kernel] OfNat.ofNat \u{21a6} 86\n{hint}\n"
         );
         let reference = format!("{kernel}t.lean:5:0: error: boom\n");
-        let wording = |a: &str, b: &str| kernel_comparison(a, b) == KernelComparison::KernelWording;
+        let wording =
+            |a: &str, b: &str| kernel_comparison(a, b) == KernelComparison::KernelCounters;
         assert!(wording(&reference, "t.lean:5:0: error: boom\n"));
         assert!(wording(&reference, &reference.replace("86", "12")));
         assert!(!wording(&reference, "t.lean:5:0: error: bang\n"));

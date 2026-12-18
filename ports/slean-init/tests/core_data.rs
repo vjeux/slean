@@ -4523,10 +4523,10 @@ fn extended_gcd_fallback_is_exported_as_lean_computes_it() {
     assert_eq!(r(n(3).mul(&p70), n(5).mul(&p70)), format!("{p70} 2 -1"));
 }
 
-/// spec 036 FR3: `lean_list_to_array` and `lean_array_to_list_impl` (the `@[export]`s of
+/// spec 001 FR1: `lean_list_to_array` and `lean_array_to_list_impl` (the `@[export]`s of
 /// `List.toArrayImpl` and `Array.toListImpl`, which stock's object.cpp calls for `Array.mk` and the
-/// `Array.toList` projection, the element type erased): defined, consuming their argument, the
-/// elements in order.
+/// `Array.toList` projection, the element type erased, and a program linked against slean's
+/// `libleanshared` may name): defined, consuming their argument, the elements in order.
 #[test]
 fn list_array_conversions_are_exported() {
     use lean_obj::{LArray, Obj};

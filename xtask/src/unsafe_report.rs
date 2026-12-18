@@ -261,10 +261,12 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
-    // spec 003 DEC-4 (Dec 12, coordinator's decision): `Lean.Dynlib`'s dlopen/dlsym/dlclose
-    // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
+    // spec 003 DEC-4 (Dec 12, coordinator's decision): the call of Lean's C++ shell main
     // (`lean_main`, 1), C FFI.
-    ("slean-frontend", 9),
+    // -8 (frontend, Dec 18, elaborator core's OK): `Lean.Dynlib` (`cpp::dynlib`) moves to
+    // slean-ir-capi with its 7 blocks (the eighth was unused budget), so slean-lean's callers
+    // link below slean-frontend.
+    ("slean-frontend", 1),
     // spec 003 DEC-4 (Dec 12, coordinator's decision): the runtime export!'s generated glue calls
     // (port.rs: compiled originals called by address, local ELF symbols, module initializers and
     // their static aliases; statics.rs: static Lean objects in Rust memory), kept apart from
@@ -317,7 +319,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // points (lean_eval_const, lean_run_init, ...), moved out of slean-ir with their 16 blocks
     // unchanged: their arguments and results, closure contexts and stub declarations (tier 1:
     // JIT/AOT execution).
-    ("slean-ir-capi", 16),
+    // +7 (frontend, Dec 18, elaborator core's OK): `Lean.Dynlib`'s dlopen/dlsym/dlclose and
+    // module-initializer call, moved from slean-frontend's `cpp::dynlib` with their 7 blocks
+    // unchanged (the native code `lean_run_init`'s siblings load and run).
+    ("slean-ir-capi", 23),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.

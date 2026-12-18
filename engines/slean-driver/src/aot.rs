@@ -423,6 +423,65 @@ pub fn spawn_update(
 ) -> Result<u64, String> {
     let root = root_dir(plan);
     let generation = next_generation(&root)?;
+    spawn_update_at(&root, dir, jobs, targets, generation)?;
+    Ok(generation)
+}
+
+/// Whether a library update holds the lock of the root package's directory `root` ([`lock`]).
+fn update_running(root: &Path) -> bool {
+    let Ok(f) = std::fs::OpenOptions::new()
+        .write(true)
+        .open(root.join("aot.lock"))
+    else {
+        return false;
+    };
+    matches!(f.try_lock(), Err(std::fs::TryLockError::WouldBlock))
+}
+
+/// spec 015 FR37: the root package directory ([`root_dir`]) and generation of the update slean's
+/// `lake` starts for the workspace at `dir` ([`auto_update`]): none when the workspace has no
+/// dependency (nothing it did not build itself: `slean build` makes its library, FR7) or an update
+/// is running (it finishes; a later command starts the next). The generation is the current one:
+/// a newer `slean build` still supersedes it, and it supersedes nothing.
+fn auto_update_plan(dir: &Path) -> Option<(PathBuf, u64)> {
+    let packages = slean_db::cdn::install::packages(dir).ok()?;
+    if packages.len() < 2 {
+        return None;
+    }
+    let root = packages[0].1.join("slean");
+    if update_running(&root) {
+        return None;
+    }
+    Some((root.clone(), read_generation(&root)))
+}
+
+/// spec 015 FR37 (vjeux, Dec 18 2026: "Yes, enable auto-AOT via lake"): what slean's `lake` does
+/// for the workspace at `dir` after a command that leaves its imports built or fetched (`lake
+/// build`, `lake exe` such as Mathlib's `cache get`, `lake setup-file`, and `lake serve` as it
+/// starts): the library update started in the background, at the lowest priority
+/// ([`auto_update_plan`] says when). Never waits and never fails the command: the update's errors
+/// are its log's. `lean` itself never writes a library.
+pub fn auto_update(dir: &Path) {
+    let Some((root, generation)) = auto_update_plan(dir) else {
+        return;
+    };
+    let jobs = crate::build_cli::default_jobs();
+    if let Err(e) = spawn_update_at(&root, dir, jobs, &[], generation)
+        && let Some(t) = slean_base::log("aot")
+    {
+        t.write(&format!("slean: aot: {e}\n"));
+    }
+}
+
+/// [`spawn_update`]'s process for the root package directory `root`, at `generation`.
+fn spawn_update_at(
+    root: &Path,
+    dir: &Path,
+    jobs: usize,
+    targets: &[String],
+    generation: u64,
+) -> Result<(), String> {
+    std::fs::create_dir_all(root).map_err(|e| format!("{}: {e}", root.display()))?;
     let log_path = root.join("aot.log");
     let log = std::fs::OpenOptions::new()
         .create(true)
@@ -431,6 +490,12 @@ pub fn spawn_update(
         .map_err(|e| format!("{}: {e}", log_path.display()))?;
     let exe = std::env::current_exe().map_err(|e| format!("the slean executable: {e}"))?;
     let mut cmd = std::process::Command::new(exe);
+    // As `lean`, whatever this process runs as (`lake`, through a link to the multi-call binary).
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.arg0("lean");
+    }
     cmd.arg("build")
         .arg("--aot-update")
         .arg(generation.to_string())
@@ -456,13 +521,24 @@ pub fn spawn_update(
     }
     cmd.spawn()
         .map_err(|e| format!("starting the background update: {e}"))?;
-    Ok(generation)
+    Ok(())
 }
 
 /// The background update of generation `generation`: waits for any earlier update, then
 /// builds the library unless a newer build superseded it ([`SUPERSEDED`]).
 pub fn update(plan: &AotWorkspace, jobs: usize, generation: u64) -> Result<AotReport, String> {
+    // In the background: at the lowest priority, which its threads and the linker inherit
+    // (spec 015 FR7, FR37), so that it never slows what the user runs.
+    let _ = slean_rt::uv::sys::setpriority(0, 19);
     let root = root_dir(plan);
+    // Its starter made the directory: gone, the workspace was cleaned since (`lake clean`), and
+    // the update stops rather than make it again.
+    if !root.is_dir() {
+        return Err(format!(
+            "{}: removed since the update started",
+            root.display()
+        ));
+    }
     let _lock = lock(&root)?;
     let superseded = || read_generation(&root) > generation;
     if superseded() {
@@ -801,6 +877,36 @@ mod tests {
         assert!(other.try_lock().is_err());
         drop(held);
         assert!(other.try_lock().is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR37: slean's `lake` starts an update for a workspace with a dependency when none
+    /// is running, at the current generation (it supersedes nothing), and none for a workspace
+    /// without dependencies or while an update holds the lock.
+    #[test]
+    fn lake_starts_an_update_for_dependencies_when_none_runs() {
+        let dir = std::env::temp_dir().join(format!("slean-aot-auto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let manifest = |deps: &str| {
+            let m = format!(r#"{{"version": "1.1.0", "name": "root", "packages": [{deps}]}}"#);
+            std::fs::write(dir.join("lake-manifest.json"), m).unwrap();
+        };
+        manifest("");
+        assert_eq!(auto_update_plan(&dir), None, "no dependency");
+        manifest(r#"{"type": "git", "name": "dep", "rev": "0", "url": "u"}"#);
+        let root = dir.canonicalize().unwrap().join(".lake/build/slean");
+        assert_eq!(auto_update_plan(&dir), Some((root.clone(), 0)));
+        next_generation(&root).unwrap();
+        assert_eq!(
+            auto_update_plan(&dir),
+            Some((root.clone(), 1)),
+            "the current one"
+        );
+        let held = lock(&root).unwrap();
+        assert_eq!(auto_update_plan(&dir), None, "an update runs");
+        drop(held);
+        assert_eq!(auto_update_plan(&dir), Some((root, 1)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

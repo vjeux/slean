@@ -1,5 +1,6 @@
-//! spec 031 FR66: which requests `lean --lake-worker` declines, and which it runs restarted
-//! (lake_worker.rs), on std and serde_json only, so its test includes it on its own.
+//! spec 031 FR66: which requests `lean --lake-worker` declines, and the package modules a request
+//! imports (lake_worker.rs runs it restarted when they lack one whose initializers ran in the
+//! worker), on std and serde_json only, so its test includes it on its own.
 
 use serde_json::Value as Json;
 use std::collections::BTreeSet;
@@ -73,35 +74,4 @@ pub fn import_closure(argv: &[String], cwd: &Path) -> Option<BTreeSet<String>> {
             .cloned()
             .collect(),
     )
-}
-
-/// The package modules a worker's runs imported, whose initializers ran in its process (and stay:
-/// an `initialize` of Aesop's records a rule set in a process-wide reference).
-#[derive(Debug, Default)]
-pub struct Imported {
-    modules: BTreeSet<String>,
-    /// A run whose imports are unknown (no setup file) ran.
-    unknown: bool,
-}
-
-impl Imported {
-    /// Whether a run importing `closure` may run in this process: every module an earlier run
-    /// imported is among its imports, so the process holds the effects of its own imports'
-    /// initializers only, as a fresh `lean` running it does. Another run restarts the worker (a
-    /// module whose imports lack Mathlib.Tactic.SetLike saw Aesop's `SetLike` rule set, which an
-    /// earlier run's import of that module declared, and failed on its simp extension).
-    pub fn admits(&self, closure: Option<&BTreeSet<String>>) -> bool {
-        if self.modules.is_empty() && !self.unknown {
-            return true;
-        }
-        closure.is_some_and(|c| !self.unknown && self.modules.is_subset(c))
-    }
-
-    /// A run importing `closure` ran here.
-    pub fn record(&mut self, closure: Option<BTreeSet<String>>) {
-        match closure {
-            Some(c) => self.modules.extend(c),
-            None => self.unknown = true,
-        }
-    }
 }

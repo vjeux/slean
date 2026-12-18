@@ -597,6 +597,13 @@ pub fn mk_fresh_fvar_id(
     })
 }
 
+// `Expr.dbgToString` (`@[extern "lean_expr_dbg_to_string"]`): Lean's `src/library/print.cpp`,
+// ported in slean-leanobj's `print`; its C export (argument borrowed), which the boxed form of
+// the declaration and compiled callers reach.
+lean_obj::export! {
+    native fn lean_expr_dbg_to_string(e: &slean_leanobj::obj::Expr) -> lean_obj::LString = slean_leanobj::print::dbg_to_string;
+}
+
 /// Port entries of Lean.Expr's hand-written instances and set constants (src/Lean/Expr.lean):
 /// each closure is a pap of an exported function (spec 002 FR16).
 pub mod inst_entries {

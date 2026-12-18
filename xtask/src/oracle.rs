@@ -83,7 +83,7 @@ struct OracleArgs {
     #[arg(long)]
     keep_outputs: Option<PathBuf>,
     /// Run the module corpora's slean side in `lean --lake-worker` processes instead of a `lean`
-    /// of its own per module (spec 040 FR86): what slean's `lake build` runs, about twice as fast.
+    /// of its own per module (spec 040 FR86): what slean's `lake build` runs (as fast on a quiet box).
     #[arg(long)]
     lake_workers: bool,
     /// Run first the items that did not pass in the corpus's latest report (spec 040 FR87).

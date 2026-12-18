@@ -115,10 +115,41 @@ fn plan(args: &[String], root: &str, getenv: &dyn Fn(&str) -> Option<String>) ->
     plan_with(args, root, getenv, bundled)
 }
 
+/// spec 035 FR4, DEC-9: the host's C compiler, which `leanc` and Lake (`LeanInstall.get`'s
+/// `setCc`) run for a toolchain that bundles none: `CC`, else `clang` when the path (`PATH`, read
+/// through `getenv`) has one, else `cc`. Lean's releases compile with their bundled clang, and
+/// clang compiles Lean's C at `-O3` 2.7 times as fast as gcc (batteries' `ProofWanted.c`: gcc 14
+/// 9.45 s, a host clang 23 3.55 s, the stock release's 3.57 s; every `:c.o` of a build waits for
+/// it), where `cc` is gcc on most Linux hosts.
+pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
+    if let Some(cc) = getenv("CC") {
+        return cc;
+    }
+    let clang_on_path = getenv("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|d| executable(&d.join("clang"))));
+    if clang_on_path { "clang" } else { "cc" }.to_string()
+}
+
+/// Whether `p` is a file this process may run.
+fn executable(p: &std::path::Path) -> bool {
+    let Ok(m) = std::fs::metadata(p) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        m.is_file() && m.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        m.is_file()
+    }
+}
+
 /// [`plan`] for a toolchain with its own C compiler (`bundled`, `ROOT/bin/clang`), or without:
 /// spec 035 FR4, DEC-9, slean's Linux and macOS releases bundle none, as Lean's own builds do not;
-/// then `leanc` runs the host's, `CC` or else `cc` on the path, without the bundled compiler's
-/// internal flags, as Lake's `LeanInstall.get` does (`setCc`).
+/// then `leanc` runs the host's ([`host_cc`]: `CC`, else `clang` on the path, else `cc`), without
+/// the bundled compiler's internal flags, as Lake's `LeanInstall.get` does (`setCc`).
 fn plan_with(
     args: &[String],
     root: &str,
@@ -128,7 +159,7 @@ fn plan_with(
     let mut cc = if bundled {
         LEANC_CC.replace("ROOT", root)
     } else {
-        getenv("CC").unwrap_or_else(|| "cc".to_string())
+        host_cc(getenv)
     };
     if args.is_empty() {
         return Plan::Print {
@@ -470,6 +501,64 @@ mod tests {
             panic!("a print");
         };
         assert!(stdout.contains("Defaults to `cc`,"), "{stdout}");
+    }
+
+    /// spec 035 FR4, DEC-9: with no `CC`, the host's compiler is `clang` when a directory of the
+    /// path has one (an executable file), else `cc`; `CC` wins over both, and `LEAN_CC` over all.
+    #[test]
+    fn a_toolchain_without_its_compiler_prefers_the_hosts_clang() {
+        let dir = std::env::temp_dir().join(format!("slean-leanc-path-{}", std::process::id()));
+        let (with, without) = (dir.join("with"), dir.join("without"));
+        std::fs::create_dir_all(&with).unwrap();
+        std::fs::create_dir_all(&without).unwrap();
+        std::fs::write(with.join("clang"), "#!/bin/sh\n").unwrap();
+        std::fs::write(without.join("clang"), "not a program").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = |p: &std::path::Path, m| {
+                std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap()
+            };
+            mode(&with.join("clang"), 0o755);
+            mode(&without.join("clang"), 0o644);
+        }
+        let path = |dirs: &[&std::path::Path]| {
+            std::env::join_paths(dirs)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        };
+        let cc_of = |env: &dyn Fn(&str) -> Option<String>| {
+            let Plan::Run { cc, .. } = plan_with(&s(&["-c", "a.c"]), "/t", env, false) else {
+                panic!("a run");
+            };
+            cc
+        };
+        let p_with = path(&[&without, &with]);
+        let p_without = path(&[&without]);
+        assert_eq!(
+            cc_of(&|v: &str| (v == "PATH").then(|| p_with.clone())),
+            "clang"
+        );
+        #[cfg(unix)]
+        assert_eq!(
+            cc_of(&|v: &str| (v == "PATH").then(|| p_without.clone())),
+            "cc"
+        );
+        let cc_set = |v: &str| match v {
+            "PATH" => Some(p_with.clone()),
+            "CC" => Some("gcc-14".to_string()),
+            _ => None,
+        };
+        assert_eq!(cc_of(&cc_set), "gcc-14");
+        let lean_cc = |v: &str| match v {
+            "PATH" => Some(p_with.clone()),
+            "LEAN_CC" => Some("tcc".to_string()),
+            _ => None,
+        };
+        assert_eq!(cc_of(&lean_cc), "tcc");
+        assert_eq!(host_cc(&|_: &str| None), "cc");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Without arguments it prints its usage and exits 1; the print options print and exit 0.

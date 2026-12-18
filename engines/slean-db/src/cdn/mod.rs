@@ -35,6 +35,18 @@ pub const CDN_REPO: &str = "vjeux/slean-cdn";
 /// store layout 4 (database format 7, Dec 14), which nothing serves until its objects are published.
 pub const REVISION: u32 = 5;
 
+/// The CDN's revision of the channels of packs (spec 035 FR22: an object is a compact package pack,
+/// spec 017 DEC-9), the second number of their tags: `v4.36.0-pk2.1` serves the toolchains whose
+/// Lean core is a package pack of pack revision 2.
+pub const PACK_REVISION: u32 = 1;
+
+/// The pack revision this slean reads and publishes in a channel of packs (FR22).
+pub const PACK: u32 = slean_pack::format::REVISION;
+
+/// The Lean core's package pack in a toolchain's `lib/lean`, whose presence makes the toolchain
+/// read a channel of packs (FR22).
+pub const CORE_PACK: &str = slean_pack::install::CORE;
+
 /// One Lean build and database format: the key of an index (FR2, spec 035 Terms).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
@@ -50,6 +62,10 @@ pub struct Channel {
     /// revision is their layout.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub revision: u32,
+    /// spec 035 FR22: the pack revision of a channel of packs (`slean_pack::format::REVISION`), whose
+    /// objects are compact package packs; 0 for a channel of value stores.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pack: u32,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -57,14 +73,31 @@ fn is_zero(n: &u32) -> bool {
 }
 
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3, DEC-7): `v4.37.0-f7.5`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7): `v4.37.0-f7.5`; a channel of
+    /// packs (FR22) `v4.37.0-pk2.1`.
     pub fn tag(&self) -> String {
+        if self.pack != 0 {
+            return format!("v{}-pk{}.{}", self.lean_version, self.pack, self.revision);
+        }
         let revision = if self.revision == 0 {
             self.layout
         } else {
             self.revision
         };
         format!("v{}-f{}.{revision}", self.lean_version, self.format)
+    }
+
+    /// spec 035 FR22: the channel of packs of the Lean `lean_version` built as `lean_githash`, which
+    /// this slean reads and publishes.
+    pub fn of_packs(lean_version: &str, lean_githash: &str) -> Channel {
+        Channel {
+            lean_version: lean_version.to_string(),
+            lean_githash: lean_githash.to_string(),
+            format: 0,
+            layout: 0,
+            revision: PACK_REVISION,
+            pack: PACK,
+        }
     }
 }
 
@@ -160,6 +193,8 @@ pub struct Index {
 pub struct Known<'a> {
     pub formats: &'a [u32],
     pub layouts: &'a [u32],
+    /// The pack revisions of the channels of packs it reads (FR22).
+    pub packs: &'a [u32],
 }
 
 impl Index {
@@ -175,7 +210,15 @@ impl Index {
             ));
         }
         let c = &index.channel;
-        if !known.formats.contains(&c.format) || !known.layouts.contains(&c.layout) {
+        if c.pack != 0 {
+            if !known.packs.contains(&c.pack) {
+                return Err(format!(
+                    "index.json: channel {} (pack revision {}) is not one this slean reads",
+                    c.tag(),
+                    c.pack
+                ));
+            }
+        } else if !known.formats.contains(&c.format) || !known.layouts.contains(&c.layout) {
             return Err(format!(
                 "index.json: channel {} (format {}, layout {}) is not one this slean reads",
                 c.tag(),
@@ -465,7 +508,7 @@ fn curl_command(curl: &Path, url: &str) -> Command {
 
 /// The body of `url` (https or file; http to this machine, [`protocols`]) fetched with the system's
 /// curl (DEC-2), retrying 3 times, within `max_time` seconds when given: for the pages and small
-/// files slean's tools read (xtask's corpus census, its Kimina datasets), not for archives, which
+/// files slean's tools read (xtask's corpus census), not for archives, which
 /// [`curl`] writes to disk.
 pub fn curl_get(curl: &Path, url: &str, max_time: Option<u32>) -> Result<Vec<u8>, String> {
     let mut cmd = curl_command(curl, url);
@@ -560,6 +603,7 @@ mod tests {
     const KNOWN: Known = Known {
         formats: &[6],
         layouts: &[1],
+        packs: &[crate::cdn::PACK],
     };
 
     fn scratch(name: &str) -> PathBuf {
@@ -576,6 +620,7 @@ mod tests {
             format: 6,
             layout: 1,
             revision: 0,
+            pack: 0,
         }
     }
 
@@ -605,6 +650,7 @@ mod tests {
             format: 7,
             layout: 4,
             revision: REVISION,
+            pack: 0,
             ..channel()
         };
         assert_eq!(ch.tag(), format!("v{VERSION}-f7.5"));
@@ -618,6 +664,7 @@ mod tests {
             format: 6,
             layout: 3,
             revision: 4,
+            pack: 0,
             ..channel()
         };
         assert_eq!(f64.tag(), format!("v{VERSION}-f6.4"));
@@ -999,6 +1046,7 @@ mod tests {
         let unknown = Known {
             formats: &[5],
             layouts: &[1],
+            packs: &[crate::cdn::PACK],
         };
         assert!(f.fetch_index(unknown).is_err());
         let _ = std::fs::remove_dir_all(d);

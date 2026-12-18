@@ -136,6 +136,16 @@ fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
 
 /// [`run_jit_logged`] with more of `SLEAN_TUNE` (`key=value` items).
 fn run_jit_logged_with(file: &str, threshold: u32, tune: &[&str]) -> (Outcome, String) {
+    run_jit_logged_env(file, threshold, tune, &[])
+}
+
+/// [`run_jit_logged_with`] with more variables in the program's environment.
+fn run_jit_logged_env(
+    file: &str,
+    threshold: u32,
+    tune: &[&str],
+    env: &[(&str, &str)],
+) -> (Outcome, String) {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -167,7 +177,10 @@ fn run_jit_logged_with(file: &str, threshold: u32, tune: &[&str]) -> (Outcome, S
                 "SLEAN_LOG".to_string(),
                 format!("jit={}", log.to_string_lossy()),
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(env.iter().map(|(k, v)| (k.to_string(), v.to_string())))
+        .collect(),
         tmp: tmp.clone(),
         timeout: Duration::from_secs(300),
     };
@@ -211,6 +224,46 @@ fn jit_compiles_hot_loops() {
     let (outcome, text) = run_jit_logged("hot_loop.lean", 1024);
     assert_eq!(outcome, Outcome::Pass, "{text}");
     batch_of(&text, "loop");
+}
+
+/// spec 015 FR35: under `SLEAN_DEBUG=perf-map`, the program's process lists the code compiled for
+/// `loop` in its perf map (`/tmp/perf-<pid>.map`), with the program's output unchanged.
+#[test]
+fn jit_lists_compiled_code_in_the_perf_map() {
+    let start = std::time::SystemTime::now() - Duration::from_secs(1);
+    let (outcome, text) =
+        run_jit_logged_env("hot_loop.lean", 64, &[], &[("SLEAN_DEBUG", "perf-map")]);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    batch_of(&text, "loop");
+    // The program ran in a process of its own: its map is one written since the test started.
+    let mut found = false;
+    for e in std::fs::read_dir("/tmp").unwrap().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !(name.starts_with("perf-") && name.ends_with(".map")) {
+            continue;
+        }
+        let fresh = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t >= start);
+        let Ok(map) = std::fs::read_to_string(e.path()) else {
+            continue;
+        };
+        let lists_loop = map.lines().any(|l| {
+            let mut parts = l.splitn(3, ' ');
+            let (Some(a), Some(n), Some(sym)) = (parts.next(), parts.next(), parts.next()) else {
+                return false;
+            };
+            usize::from_str_radix(a, 16).is_ok()
+                && usize::from_str_radix(n, 16).is_ok_and(|n| n > 0)
+                && (sym == "[jit1] loop" || sym == "[jit2] loop")
+        });
+        if fresh && lists_loop {
+            found = true;
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    assert!(found, "no perf map lists loop:\n{text}");
 }
 
 /// spec 015 FR12: a constant runs once per interpreter and is never compiled, even when every

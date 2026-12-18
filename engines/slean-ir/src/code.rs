@@ -182,6 +182,78 @@ impl<V> Drop for ByAddr<V> {
     }
 }
 
+/// spec 015 FR36: answers about functions kept per set of imports, by the address of an object
+/// the imports made and every environment extending them shares (an environment's header): the
+/// answer for a function is the same in each environment of those imports. Each set holds a value
+/// of its own (`H`: the object, so that its address stays its own while the answers are kept);
+/// all sets are dropped when one more than `max` comes, and forgotten like [`ByAddr::forgetting`]
+/// once regions are released (the answers may hold objects of the imports' regions).
+pub struct ByImports<H, V> {
+    sets: ByAddr<(H, FxMap<(FnId, bool), V>)>,
+    max: usize,
+}
+
+impl<H, V: Clone> ByImports<H, V> {
+    /// No answers, at most `max` sets of imports at once.
+    pub fn new(max: usize) -> Self {
+        ByImports {
+            sets: ByAddr::forgetting(),
+            max,
+        }
+    }
+
+    /// The answer recorded for `f` (or its boxed version) in the imports at `key`.
+    pub fn get(&self, key: usize, f: FnId, boxed: bool) -> Option<V> {
+        self.sets
+            .get(key)
+            .and_then(|(_, answers)| answers.get(&(f, boxed)).cloned())
+    }
+
+    /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
+    /// imports not yet recorded.
+    pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {
+        let sets = self.sets.current();
+        if !sets.contains_key(&key) && sets.len() >= self.max {
+            sets.clear();
+        }
+        sets.entry(key)
+            .or_insert_with(|| (hold(), FxMap::default()))
+            .1
+            .insert((f, boxed), v);
+    }
+}
+
+#[cfg(test)]
+mod by_imports_tests {
+    use super::*;
+
+    /// spec 015 FR36: an answer is reused for the same imports only, for the same function and
+    /// boxedness; every set is dropped when one more than the most kept comes, and none is
+    /// answered once regions are released.
+    #[test]
+    fn answers_are_kept_per_imports() {
+        let mut c: ByImports<(), u32> = ByImports::new(2);
+        let f = intern(&Name::from_dotted("ByImports.f"));
+        let g = intern(&Name::from_dotted("ByImports.g"));
+        c.insert(10, || (), f, false, 1);
+        c.insert(10, || (), g, false, 2);
+        assert_eq!(c.get(10, f, false), Some(1));
+        assert_eq!(c.get(10, g, false), Some(2));
+        assert_eq!(c.get(10, f, true), None, "the boxed version");
+        assert_eq!(c.get(20, f, false), None, "other imports");
+        c.insert(20, || (), f, false, 3);
+        assert_eq!(
+            (c.get(10, f, false), c.get(20, f, false)),
+            (Some(1), Some(3))
+        );
+        c.insert(30, || (), f, false, 4);
+        assert_eq!(c.get(10, f, false), None, "all dropped at the third set");
+        assert_eq!(c.get(30, f, false), Some(4));
+        note_regions_released();
+        assert_eq!(c.get(30, f, false), None, "regions released");
+    }
+}
+
 struct Interner {
     ids: FxMap<Name, FnId>,
     names: Vec<Name>,

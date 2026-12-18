@@ -4,9 +4,9 @@
 //!
 //! The context is the default one `{fileName, fileMap}` denotes, and the state `{env}`'s, as the
 //! compiled closed constants build them (`cargo xtask abi-gen --ir-resolve Lake.Toml.Load
-//! loadToml`): empty options, no namespace or open declarations, the frontend's first macro scope,
-//! the inherited trace options, and the kernel's diagnostics switched to the (empty) options' as
-//! `CoreM.run` does.
+//! loadToml`): `Core.Context`'s field defaults (empty options, `maxRecDepth` 1000, no namespace or
+//! open declarations, the frontend's first macro scope, no inherited trace options), and the
+//! kernel's diagnostics switched to the (empty) options' as `CoreM.run` does.
 
 #![forbid(unsafe_code)]
 

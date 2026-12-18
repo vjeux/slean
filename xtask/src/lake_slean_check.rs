@@ -5273,7 +5273,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"Dep\"\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"B\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
         self::write(
             &d.join("Dep/Cls.lean"),
             "module\n\npublic section\n\nclass MyCls (α : Type) where\n  tag : Nat\n\nend\n",
@@ -5328,7 +5328,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             "name = \"w\"\ndefaultTargets = [\"M2\"]\n[[lean_lib]]\nname = \"ExtA\"\n[[lean_lib]]\nname = \"ExtB\"\n\
              [[lean_lib]]\nname = \"M1\"\n[[lean_lib]]\nname = \"M2\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
         for x in ["A", "B"] {
             self::write(
                 &d.join(format!("Ext{x}.lean")),
@@ -5384,7 +5384,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         "name = \"w\"\n[[lean_lib]]\nname = \"Base\"\n[[lean_lib]]\nname = \"Decl\"\n\
          [[lean_lib]]\nname = \"M\"\n[[lean_lib]]\nname = \"Use\"\n",
     )?;
-    self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
     self::write(
         &ws.join("Base.lean"),
         "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n",
@@ -5444,6 +5444,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                             exit,
                             stdout,
                             stderr,
+                            ..
                         } => ws_wrong
                             .push(format!("{m} in the worker: exit {exit}\n{stdout}{stderr}")),
                         WorkerAnswer::Declined(why) => {
@@ -5474,7 +5475,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         "name = \"w\"\n[[lean_lib]]\nname = \"Counter\"\n[[lean_lib]]\nname = \"Def\"\n\
          [[lean_lib]]\nname = \"Use\"\n",
     )?;
-    self::write(&es.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&es.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
     self::write(
         &es.join("Counter.lean"),
         "initialize counter : IO.Ref Nat ← IO.mkRef 0\n",
@@ -5517,11 +5518,16 @@ pub fn run(args: &Args) -> Result<(), String> {
                 }
                 for (m, a) in ["Def", "Use"].iter().zip(&answers) {
                     match a {
+                        // The answer reports the most memory the run's child held.
+                        WorkerAnswer::Ran {
+                            exit: 0, peak: 0, ..
+                        } => es_wrong.push(format!("{m}: no peak memory in the answer")),
                         WorkerAnswer::Ran { exit: 0, .. } => {}
                         WorkerAnswer::Ran {
                             exit,
                             stdout,
                             stderr,
+                            ..
                         } => es_wrong
                             .push(format!("{m} in the worker: exit {exit}\n{stdout}{stderr}")),
                         WorkerAnswer::Declined(why) => {
@@ -5539,6 +5545,80 @@ pub fn run(args: &Args) -> Result<(), String> {
         es_wrong.is_empty(),
         es_wrong.join("\n"),
     );
+    // 84. Under `SLEAN_TUNE=fork-server=on`, Lake's module runs are forked from the per-user fork
+    // server of the build's environment (spec 031 FR66, spec 042 FR4), which outlives the build:
+    // the package builds as without it, byte for byte, through the server's socket, and builds
+    // again after its leaf changed. The server's runtime directory is the check's own, short (a
+    // socket's path holds at most 107 bytes).
+    let fs = scratch.join("fork-server");
+    let _ = std::fs::remove_dir_all(&fs);
+    let runtime = std::env::temp_dir().join(format!("slean-lsc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let _ = std::fs::create_dir_all(&runtime);
+    let mut fs_wrong = Vec::new();
+    for side in ["server", "workers"] {
+        let d = fs.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"B\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
+        self::write(&d.join("A.lean"), "def a : Nat := 1\n")?;
+        self::write(&d.join("B.lean"), "import A\n\ndef b : Nat := a + 1\n")?;
+    }
+    let runtime_s = runtime.to_string_lossy().into_owned();
+    let on = [
+        ("SLEAN_TUNE", "fork-server=on"),
+        ("XDG_RUNTIME_DIR", runtime_s.as_str()),
+        olean_env[0],
+        olean_env[1],
+    ];
+    let off = [olean_env[0], olean_env[1]];
+    let b_olean =
+        |side: &str| std::fs::read(fs.join(side).join(".lake/build/lib/lean/B.olean")).ok();
+    let rs = run_in(&fs.join("server"), &lake, &["build"], &on)?;
+    let rw = run_in(&fs.join("workers"), &lake, &["build"], &off)?;
+    if rs.code != 0 || rw.code != 0 {
+        fs_wrong.push(format!(
+            "with the server: exit {}\n{}{}\nwith workers: exit {}\n{}{}",
+            rs.code, rs.out, rs.err, rw.code, rw.out, rw.err
+        ));
+    } else if b_olean("server").is_none() || b_olean("server") != b_olean("workers") {
+        fs_wrong.push("B.olean differs from the build with workers".to_string());
+    }
+    // The server the build started is still there for the next build (a platform without
+    // Unix sockets has no fork server).
+    #[cfg(unix)]
+    let serving = std::fs::read_dir(runtime.join("slean"))
+        .map(|d| {
+            d.filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "sock"))
+                .any(|p| std::os::unix::net::UnixStream::connect(p).is_ok())
+        })
+        .unwrap_or(false);
+    #[cfg(not(unix))]
+    let serving = true;
+    if !serving {
+        fs_wrong.push("no fork server answers on the runtime directory's socket".to_string());
+    }
+    // The leaf changed: the next build runs A and B again through the server it left.
+    self::write(&fs.join("server").join("A.lean"), "def a : Nat := 2\n")?;
+    let again = run_in(&fs.join("server"), &lake, &["build"], &on)?;
+    if again.code != 0 {
+        fs_wrong.push(format!(
+            "the build after A changed: exit {}\n{}{}",
+            again.code, again.out, again.err
+        ));
+    }
+    // Its socket gone, the server is left to end when idle.
+    let _ = std::fs::remove_dir_all(&runtime);
+    step(
+        84,
+        "modules forked from the fork server (FR66)",
+        fs_wrong.is_empty(),
+        fs_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
@@ -5552,6 +5632,8 @@ enum WorkerAnswer {
         exit: i64,
         stdout: String,
         stderr: String,
+        /// The most memory the run's child held (KiB).
+        peak: u64,
     },
     Declined(String),
 }
@@ -5619,10 +5701,15 @@ fn lake_worker_session(
                 .get("exit")
                 .and_then(serde_json::Value::as_i64)
                 .ok_or("exit")?;
+            let peak = a
+                .get("peak")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0);
             answers.push(WorkerAnswer::Ran {
                 exit,
                 stdout,
                 stderr,
+                peak,
             });
         }
         Ok(())

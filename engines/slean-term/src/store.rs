@@ -491,6 +491,53 @@ impl Store {
         }
     }
 
+    /// spec 017 DEC-9: this store (every name, level, string, level list, big natural, metadata
+    /// map and syntax node of a pack, interned in id order, and no expression) frozen with the
+    /// expressions `0..n` read in place from `backing[exprs]`: rows laid out as this crate's
+    /// [`ExprNode`] (`#[repr(C)]`: a pack's EXPR section), never copied. Their kinds are checked
+    /// before any row is read as a node, and every id they hold by [`Frozen::validate`], before
+    /// the store is handed out (spec 003 FR14); their leaves are indexed when a lookup first
+    /// needs it ([`Store::freeze_deferring_expr_index`]).
+    pub fn freeze_over_expr_rows(
+        self,
+        backing: crate::mapped::Backing,
+        exprs: std::ops::Range<usize>,
+        n: u32,
+        threads: usize,
+    ) -> Result<Frozen, String> {
+        let err = |m: &str| format!("expression rows: {m}");
+        if self.data.len(K_EXPR) != 0 {
+            return Err(err("the store holds expressions already"));
+        }
+        let rows: &[u8] = {
+            let b: &[u8] = (*backing).as_ref();
+            b.get(exprs)
+                .ok_or_else(|| err("past the end of the bytes"))?
+        };
+        let size = std::mem::size_of::<ExprNode>();
+        if rows.len() != n as usize * size {
+            return Err(err("not as many rows as expressions"));
+        }
+        if rows.as_ptr() as usize % std::mem::align_of::<ExprNode>() != 0 {
+            return Err(err("not aligned"));
+        }
+        // A node's kind is its first byte, an enum: a byte outside it is refused before any row is
+        // read as a node.
+        if !rows
+            .chunks_exact(size)
+            .all(|r| r[0] <= ExprKind::Proj as u8)
+        {
+            return Err(err("node kind out of range"));
+        }
+        let ptr = rows.as_ptr() as *const ExprNode;
+        let mut f = self.freeze_deferring_expr_index(n, threads);
+        f.data.exprs = Chunked::mapped(ptr, n);
+        f.data.next[K_EXPR] = AtomicU32::new(n);
+        f.backing = Some(backing);
+        f.validate()?;
+        Ok(f)
+    }
+
     /// [`Store::freeze`] for a store whose expressions `0..n` were published unindexed
     /// ([`Store::bulk_publish_exprs_unindexed`]): the leaves among them are indexed on
     /// `threads` threads when a lookup first needs it, or ahead of that by

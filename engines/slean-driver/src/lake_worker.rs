@@ -9,9 +9,14 @@
 //! gets that environment, and one importing more modules extends it in memory (spec 011 FR31),
 //! instead of every module importing alone; and what a run's elaboration changes (an `initialize`d
 //! reference it writes, a parser it evaluates) ends with its child, as with a `lean` of its own. A
-//! request whose imports lack a module an earlier run's import made here (whose initializers ran
-//! and left their effects, an `initialize` of Aesop's declaring a rule set) runs in the worker
-//! restarted in place, as a fresh `lean` runs it ([`crate::worker_decline::Imported`]).
+//! request whose imports lack a module whose initializers an earlier run's import ran here (and
+//! whose effects stay, an `initialize` of Aesop's declaring a rule set) runs in a worker forked
+//! anew, as a fresh `lean` runs it ([`foreign`], spec 011 FR32's covering rule): the process the
+//! build started stays pristine (it imports nothing and runs no initializer) and forks the process
+//! serving the requests ([`serve_requests`]), which hands such a request back to it; before forking
+//! another for it, the pristine process builds the parts of its import closure that packs hold
+//! (spec 017 DEC-9: pure data), which that process and every later one take instead of building
+//! them.
 //!
 //! `lean --lake-worker <MiB>`: past that much anonymous memory (every run's imported environment
 //! stays, `leakEnv`) the worker says so in its answer (`"retire": true`) and ends after it.
@@ -20,8 +25,11 @@
 //! `ready`; then a request is one JSON line
 //! `{"id": N, "argv": [ARG, ...], "cwd": DIR, "env": [[NAME, VALUE], ...]}` (`argv` without the
 //! program's name); its answer one JSON line
-//! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL}`
-//! followed by the standard output's `LEN` bytes and the standard error's, or
+//! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL, "inits": [MODULE, ...], "peak": KIB}`
+//! (`inits`: the modules whose initializers ran in the worker, spec 011 FR32, with which the build
+//! gives a module a worker whose modules its imports cover; `peak`: the most memory the run's child
+//! held, its `VmHWM`, the worker's imports it used included) followed by the standard output's
+//! `LEN` bytes and the standard error's, or
 //! `{"id": N, "declined": WHY}`, and the build runs `lean` itself. Declined: a request whose `env`
 //! names a variable the worker's environment (the build's, from when the build started it) holds
 //! otherwise (the runtime read `LEAN_PATH` once, at its setup), and a command line with an option
@@ -57,23 +65,75 @@ pub fn main() -> i32 {
     // spec 042 FR2: the worker's imports validate their files on its own thread, as the zygote's:
     // threads would outlive them and refuse every later fork.
     slean_olean::prevalidate::disable();
-    // The requests read and the answers written through descriptors of their own (closed on a
-    // restart's exec), not Rust's standard streams, whose locks a child would inherit held.
+    // The requests read and the answers written through descriptors of their own, not Rust's
+    // standard streams, whose locks a child would inherit held.
     let (Ok(input), Ok(output)) = (
         std::io::stdin().as_fd().try_clone_to_owned(),
         std::io::stdout().as_fd().try_clone_to_owned(),
     ) else {
         return 1;
     };
-    let input = std::io::BufReader::new(std::fs::File::from(input));
     let mut out = std::fs::File::from(output);
-    // A restarted worker (`restart`) first answers the request it restarted for, named by its
-    // last argument; a new one says it is ready.
-    let pending = std::env::args().nth(3);
-    if pending.is_none() && writeln!(out, "ready").is_err() {
+    if writeln!(out, "ready").is_err() {
         return 1;
     }
-    let mut imported = crate::worker_decline::Imported::default();
+    // The pristine process: each process serving the requests is forked from here, the first
+    // with no request, a later one for the request the previous one handed back.
+    let mut pending: Option<String> = None;
+    loop {
+        if let Some(file) = pending.as_deref().and_then(request_file) {
+            let _ = slean_lean::env::pack_read::preload_file(&file);
+        }
+        let Ok((back, handed)) = nix::unistd::pipe2(nix::fcntl::OFlag::O_CLOEXEC) else {
+            return 1;
+        };
+        let pid = match slean_rt::task::fork_runtime() {
+            Ok(pid) => pid,
+            Err(e) => {
+                eprintln!("lean {FLAG}: {e}");
+                return 1;
+            }
+        };
+        if pid == 0 {
+            drop(back);
+            std::process::exit(serve_requests(&input, &out, pending.take(), handed));
+        }
+        drop(handed);
+        let mut line = String::new();
+        let _ = std::fs::File::from(back).read_to_string(&mut line);
+        let status = wait(pid);
+        if line.is_empty() {
+            // It ended (the end of the input, its memory budget, a broken stream): so does the
+            // worker.
+            return match status {
+                Ok(nix::sys::wait::WaitStatus::Exited(_, code)) => code,
+                _ => 1,
+            };
+        }
+        pending = Some(line);
+    }
+}
+
+/// In a process forked from the pristine one: the requests, from `pending` (one handed back by
+/// the previous process) then the worker's input, each answered on `out`; one this process's
+/// imports keep from running ([`foreign`]) is handed back on `handed` and the process ends.
+/// Returns the exit code.
+fn serve_requests(
+    input: &std::os::fd::OwnedFd,
+    out: &std::fs::File,
+    pending: Option<String>,
+    handed: std::os::fd::OwnedFd,
+) -> i32 {
+    // Ended with the pristine process.
+    let _ = nix::sys::prctl::set_pdeathsig(nix::sys::signal::Signal::SIGKILL);
+    let (Ok(input), Ok(mut out)) = (input.try_clone(), out.try_clone()) else {
+        return 1;
+    };
+    let mut handed = Some(std::fs::File::from(handed));
+    let input = std::io::BufReader::new(std::fs::File::from(input));
+    // The request handed back to the pristine process, which this process is for: not handed back
+    // again.
+    let handed_back = pending.clone();
     let lines = pending.map(Ok).into_iter().chain(input.lines());
     for line in lines {
         let Ok(line) = line else {
@@ -89,15 +149,51 @@ pub fn main() -> i32 {
                 let declined = at
                     .as_ref()
                     .and_then(|(argv, cwd)| crate::worker_decline::declined(argv, cwd));
-                if declined.is_none() && !imported.admits(closure.as_ref()) {
-                    // Returns only when the restart failed: the build runs the module itself.
-                    (id, Err(restart(&line)))
-                } else {
-                    let answer = serve(&req);
-                    if answer.is_ok() {
-                        imported.record(closure);
+                let file = at
+                    .as_ref()
+                    .and_then(|(argv, _)| argv.iter().find(|a| a.ends_with(".lean")).cloned())
+                    .unwrap_or_default();
+                match (&declined, foreign(closure.as_ref())) {
+                    (None, Some(lacked)) => {
+                        slean_base::logln!("lake-worker", "restart {file} {lacked}");
+                        // The pristine process forks a process anew for it.
+                        if let Some(mut h) = handed.take()
+                            && h.write_all(line.as_bytes()).is_ok()
+                        {
+                            return 0;
+                        }
+                        (id, Err("the worker's pristine process is gone".to_string()))
                     }
-                    (id, answer)
+                    _ => match serve(&req) {
+                        // A run that could not be forked because this process's import started
+                        // threads (a cold region cache filled from the toolchain's `.slean`
+                        // files: slean-db's decoding threads, the filling workers, spec 017
+                        // FR28) goes back to the pristine process, which forks a process anew
+                        // for it, single-threaded, its import of the same modules a warm one:
+                        // this process could fork no other run of the build (157 of a cold
+                        // batteries build's 188 runs declined, each then a `lean` of its own).
+                        Err(why)
+                            if slean_rt::task::fork_refused_for_threads(&why)
+                                && handed_back.as_deref() != Some(line.as_str()) =>
+                        {
+                            slean_base::logln!("lake-worker", "restart {file} {why}");
+                            if let Some(mut h) = handed.take()
+                                && h.write_all(line.as_bytes()).is_ok()
+                            {
+                                return 0;
+                            }
+                            (id, Err("the worker's pristine process is gone".to_string()))
+                        }
+                        answer => {
+                            match &answer {
+                                Ok(_) => slean_base::logln!("lake-worker", "run {file}"),
+                                Err(why) => {
+                                    slean_base::logln!("lake-worker", "decline {file} {why}")
+                                }
+                            }
+                            (id, answer)
+                        }
+                    },
                 }
             }
             Err(e) => (Json::Null, Err(format!("not a request: {e}"))),
@@ -106,10 +202,13 @@ pub fn main() -> i32 {
         // says so in its answer and ends after it, and the build starts another.
         let retire = answer.is_ok() && anon_rss_mib().is_some_and(|m| m > rss_budget_mib());
         let written = match answer {
+            // `inits`: the modules whose initializers ran in this worker (spec 011 FR32), with which
+            // the build gives a module a worker whose modules its imports cover (spec 031 FR66).
             Ok(ran) => writeln!(
                 out,
                 "{}",
-                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire})
+                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib,
+                    "inits": slean_lean::compiler_ir::compiler::init_attr::initialized_modules()})
             )
             .and_then(|()| out.write_all(&ran.stdout))
             .and_then(|()| out.write_all(&ran.stderr)),
@@ -125,6 +224,21 @@ pub fn main() -> i32 {
     0
 }
 
+/// What keeps a run importing the package modules `closure` (its setup file's `importArts`) from
+/// running in this worker: a module whose initializers an earlier run ran here that it does not
+/// import (spec 011 FR32, slean-lean's `foreign_inits`), which would leave the process with more
+/// than its own imports' initializers' effects, unlike a fresh `lean` running it (a module whose
+/// imports lack Mathlib.Tactic.SetLike saw Aesop's `SetLike` rule set, which an earlier run's
+/// import of that module declared, and failed on its simp extension). A run whose imports are
+/// unknown (no setup file) runs only where no initializer ran (`?`).
+fn foreign(closure: Option<&std::collections::BTreeSet<String>>) -> Option<String> {
+    let foreign = slean_lean::compiler_ir::compiler::init_attr::foreign_inits;
+    match closure {
+        Some(closure) => foreign(&|m| closure.contains(m)),
+        None => foreign(&|_| false).map(|_| "?".to_string()),
+    }
+}
+
 /// The command line and directory of the request `req`.
 fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
     let argv = req
@@ -137,47 +251,17 @@ fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
     Some((argv, std::path::PathBuf::from(cwd)))
 }
 
-/// spec 031 FR66: runs the request `line` in this worker restarted: its executable with its first
-/// arguments (`--lake-worker <MiB>`) and the request, in place of this process (`execv`: the same
-/// process, standard streams and environment, nothing else of its state). A request whose imports
-/// lack a module an earlier run imported runs there, as in a fresh `lean`. Returns why the restart
-/// failed.
-fn restart(line: &str) -> String {
-    use std::ffi::CString;
-    let exe = match std::env::current_exe() {
-        Ok(p) => p,
-        Err(e) => return format!("the worker's executable: {e}"),
-    };
-    let c = |s: &str| CString::new(s).map_err(|e| e.to_string());
-    let args: Result<Vec<CString>, String> = std::env::args()
-        .take(3)
-        .map(|a| c(&a))
-        .chain(std::iter::once(c(line)))
-        .collect();
-    let (exe, args) = match (c(&exe.to_string_lossy()), args) {
-        (Ok(exe), Ok(args)) => (exe, args),
-        (Err(e), _) | (_, Err(e)) => return format!("restarting the worker: {e}"),
-    };
-    // What the run wrote is flushed before the process image is replaced.
-    let _ = std::io::stdout().flush();
-    match nix::unistd::execv(&exe, &args) {
-        Err(e) => format!("restarting the worker: {e}"),
-        Ok(never) => match never {},
-    }
+/// The module file a request runs `lean` on (its command line's `.lean` file, in its directory).
+fn request_file(line: &str) -> Option<std::path::PathBuf> {
+    let req = serde_json::from_str::<Json>(line).ok()?;
+    let (argv, cwd) = command_line(&req)?;
+    let file = argv.iter().find(|a| a.ends_with(".lean"))?;
+    Some(cwd.join(file))
 }
 
 /// The anonymous memory the worker holds, in MiB (`RssAnon` of /proc/self/status).
 fn anon_rss_mib() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let kib: u64 = status
-        .lines()
-        .find_map(|l| l.strip_prefix("RssAnon:"))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()?;
-    Some(kib / 1024)
+    status_kib("RssAnon").map(|kib| kib / 1024)
 }
 
 /// The anonymous memory (MiB) past which the worker retires: the build's share, from its command line.
@@ -194,6 +278,8 @@ struct Ran {
     exit: i32,
     stdout: Vec<u8>,
     stderr: Vec<u8>,
+    /// The most memory its child held (`VmHWM`, KiB).
+    peak_kib: u64,
 }
 
 /// Runs the request `req` here; `Err` declines it.
@@ -223,7 +309,7 @@ fn serve(req: &Json) -> Result<Ran, String> {
             .map(std::fs::File::from)
             .map_err(|e| format!("memfd_create: {e}"))
     };
-    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let (mut out, mut err, mut peak) = (capture("stdout")?, capture("stderr")?, capture("peak")?);
     let null = std::fs::File::open("/dev/null").map_err(|e| format!("/dev/null: {e}"))?;
     // The run's own import (not one the worker froze), saved by its child for the worker.
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -246,7 +332,7 @@ fn serve(req: &Json) -> Result<Ran, String> {
     let pid = slean_rt::task::fork_runtime()?;
     if pid == 0 {
         // The run's child: never returns to the worker's loop.
-        std::process::exit(run_child(argv, cwd, &null, &out, &err, import));
+        std::process::exit(run_child(argv, cwd, &null, &out, &err, &peak, import));
     }
     let status = wait(pid);
     // An import the run made itself (the probe's ended otherwise), made here too.
@@ -272,6 +358,10 @@ fn serve(req: &Json) -> Result<Ran, String> {
         exit,
         stdout: read(&mut out)?,
         stderr: read(&mut err)?,
+        peak_kib: String::from_utf8_lossy(&read(&mut peak)?)
+            .trim()
+            .parse()
+            .unwrap_or(0),
     })
 }
 
@@ -343,13 +433,14 @@ fn probe_child(
 
 /// In a run's child: `lean argv` in `cwd`, with no standard input and its output into `out` and
 /// `err`, an import it makes itself (one the worker did not freeze) saved to `import` for the
-/// worker; returns its exit code.
+/// worker, and the most memory it held written to `peak` at its end; returns its exit code.
 fn run_child(
     argv: Vec<String>,
     cwd: &str,
     null: &std::fs::File,
     out: &std::fs::File,
     err: &std::fs::File,
+    mut peak: &std::fs::File,
     import: std::path::PathBuf,
 ) -> i32 {
     let Some(argv) = child_start(argv, cwd, null, out, err) else {
@@ -365,5 +456,21 @@ fn run_child(
     slean_rt::io::flush_std_streams();
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
+    if let Some(kib) = status_kib("VmHWM") {
+        let _ = write!(peak, "{kib}");
+    }
     exit
+}
+
+/// A memory field of `/proc/self/status` (`VmHWM`, `RssAnon`…), in KiB.
+fn status_kib(field: &str) -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix(field)?.strip_prefix(':'))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()
 }

@@ -31,8 +31,12 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// The Lean core's package pack in a toolchain's `lib/lean`: compact in a release archive, raw once
+/// installed or first read.
+pub const CORE: &str = "core.slean";
+
 /// Whether the file at `path` starts as a compact pack does.
-fn is_compact_file(path: &Path) -> Result<bool, Error> {
+pub fn is_compact_file(path: &Path) -> Result<bool, Error> {
     let mut head = [0u8; HEADER_LEN];
     let mut f = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
     match f.read_exact(&mut head) {
@@ -50,11 +54,14 @@ fn hex(b: &[u8]) -> String {
 /// `bytes` written to `dest` through a temporary file beside it (synced), renamed into place, and
 /// the directory synced, so that a crash right after cannot lose the rename.
 fn write_into(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    // Its own name for every write (another thread of the process may write the same pack).
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let tmp = dest.with_file_name(format!(
-        ".{}.{}.tmp",
+        ".{}.{}.{}.tmp",
         dest.file_name()
             .map_or_else(Default::default, |n| n.to_string_lossy()),
-        std::process::id()
+        std::process::id(),
+        WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ));
     let r = std::fs::write(&tmp, bytes)
         .and_then(|()| std::fs::File::open(&tmp)?.sync_all())
@@ -84,10 +91,52 @@ pub fn raw_path_in(path: &Path, cache: Option<&Path>) -> Result<PathBuf, Error> 
     if !is_compact_file(path)? {
         return Ok(path.to_path_buf());
     }
+    // One first read at a time unpacks it: concurrent first reads (a release's tests starting
+    // together, a build's workers) each decoded the pack, a gigabyte and seconds of CPU each, and
+    // could run the machine out of memory; the others wait for the lock, then find it raw. With no
+    // lock to take (nowhere writable), each unpacks.
+    let _lock = unpack_lock(path, cache);
+    if !is_compact_file(path)? {
+        return Ok(path.to_path_buf());
+    }
     let bytes = std::fs::read(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
-    let id = hex(&bytes[48..80]);
-    // A copy an earlier read left in the cache, when the pack itself could not be unpacked.
-    let cached = cache.map(|c| c.join(format!("{id}.slean")));
+    unpack_read(path, bytes, cache)
+}
+
+/// The lock a first read of the pack at `path` holds while it unpacks it: `.<name>.lock` beside
+/// it, else in `cache`; `None` when neither can be written.
+fn unpack_lock(path: &Path, cache: Option<&Path>) -> Option<std::fs::File> {
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    let take = |dir: &Path| -> Option<std::fs::File> {
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(dir.join(format!(".{name}.lock")))
+            .ok()?;
+        f.lock().ok()?;
+        Some(f)
+    };
+    path.parent().and_then(take).or_else(|| {
+        let c = cache?;
+        std::fs::create_dir_all(c).ok()?;
+        take(c)
+    })
+}
+
+/// [`raw_path_in`] once the file at `path` was read, its `bytes`: what it decodes to, written in
+/// place or into `cache`; `path` itself when the bytes are raw already, another process's first
+/// read having made it raw between the encoding's check and the read (its rename replaces the
+/// file whole, so the bytes read are the compact pack's or the raw one's).
+fn unpack_read(path: &Path, bytes: Vec<u8>, cache: Option<&Path>) -> Result<PathBuf, Error> {
+    if !compact::is_compact(&bytes) {
+        return Ok(path.to_path_buf());
+    }
+    // A copy an earlier read left in the cache, when the pack itself could not be unpacked (under
+    // its content id; a file too short to have one is the decode's to refuse).
+    let cached = bytes
+        .get(48..80)
+        .and_then(|id| cache.map(|c| c.join(format!("{}.slean", hex(id)))));
     if let Some(c) = &cached
         && c.is_file()
         && !is_compact_file(c)?
@@ -161,7 +210,60 @@ mod tests {
         // Raw from then on: read as it is.
         assert_eq!(raw_path_in(&file, None).unwrap(), file);
         assert_eq!(std::fs::read(&file).unwrap(), raw);
-        // No temporary file left beside it.
+        // No temporary file left beside it (its lock stays).
+        let left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
+            "{left:?}"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR52: concurrent first reads of a compact pack (threads here, processes alike: each
+    /// takes the lock on its own descriptor) all get the raw pack, byte for byte, one of them
+    /// unpacking it while the others wait, and leave no temporary file.
+    #[test]
+    fn concurrent_first_reads_unpack_it_once() {
+        let d = scratch("concurrent");
+        let raw = sample();
+        let file = d.join("core.slean");
+        std::fs::write(&file, compact_of(&raw)).unwrap();
+        let got: Vec<PathBuf> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..8)
+                .map(|_| s.spawn(|| raw_path_in(&file, None).unwrap()))
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        assert!(got.iter().all(|p| p == &file));
+        assert_eq!(std::fs::read(&file).unwrap(), raw);
+        let left: Vec<_> = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.to_string_lossy().ends_with(".tmp")),
+            "{left:?}"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR52: a compact pack another process made raw between this read's check of its
+    /// encoding and its read of the bytes (concurrent first reads, each renaming its raw copy over
+    /// the file) is taken as it is: the raw bytes read are not decoded again, and nothing is
+    /// written.
+    #[test]
+    fn a_pack_made_raw_meanwhile_is_read_as_it_is() {
+        let d = scratch("raced");
+        let raw = sample();
+        let file = d.join("core.slean");
+        std::fs::write(&file, &raw).unwrap();
+        assert_eq!(unpack_read(&file, raw.clone(), None).unwrap(), file);
+        assert_eq!(std::fs::read(&file).unwrap(), raw);
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
     }

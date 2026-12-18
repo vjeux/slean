@@ -501,3 +501,11 @@ pub fn demangle_bt_line(line: LString) -> LOption<LString> {
 pub fn demangle_bt_line_c_str(line: LString) -> LString {
     LString::new(&demangle_bt_line_str(line.as_str()).unwrap_or_default())
 }
+
+/// Registers [`demangle_bt_line_str`] as the runtime's backtrace demangler: what
+/// `lean_demangle_bt_line_cstr` does for object.cpp's `print_backtrace` (a panic's frames read
+/// `String.Slice.pos! [boxed]+0x8b`, not `l_String_Slice_pos_x21___boxed+0x26`). The driver calls
+/// it at startup, and before Lean runs in a program linked against slean's `libleanshared`.
+pub fn install_backtrace_demangler() {
+    slean_rt::object::set_backtrace_demangler(demangle_bt_line_str);
+}

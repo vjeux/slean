@@ -5,7 +5,10 @@
 //! up to the count; else the next to be idle) as one JSON line, and its exit code and outputs come
 //! back. A worker that declines the request (its environment is not the one the request needs, an
 //! option changes the process), dies or answers what is not an answer leaves the module to `lean`
-//! spawned as before. Lake's output is the same either way. Std only.
+//! spawned as before. Lake's output is the same either way. A worker's answers tell the modules
+//! whose initializers ran in it (spec 011 FR32), and a module goes to an idle worker whose modules
+//! its imports cover (the one holding the most), else a new one, before an idle one that must
+//! restart for it (its imports lacking one of them). Std only.
 
 #![forbid(unsafe_code)]
 
@@ -23,6 +26,8 @@ pub struct Ran {
 
 struct Worker {
     child: Child,
+    /// The modules whose initializers ran in it, as its last answer told them.
+    inits: std::collections::BTreeSet<String>,
     /// Its input: closed, the worker ends at the end of it ([`Worker::finish`]).
     stdin: Option<ChildStdin>,
     stdout: BufReader<ChildStdout>,
@@ -213,18 +218,31 @@ fn mem_total_mib() -> Option<u64> {
 /// `lean args` (the module's command line) with the variables `env` set, run by a worker; `None`
 /// when the caller must spawn `lean` itself: another `lean` or environment than the pool's, no
 /// worker could start, or the worker declined, died or answered wrongly.
-pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
-    with_slot(Kind::Lean, || run_in_slot(lean, args, env))
+///
+/// `closure`, the package modules the module imports (its setup file's `importArts`), chooses the
+/// worker ([`checkout`]).
+pub fn run(
+    lean: &str,
+    args: &[String],
+    env: &[(&str, String)],
+    closure: Option<&std::collections::BTreeSet<String>>,
+) -> Option<Ran> {
+    with_slot(Kind::Lean, || run_in_slot(lean, args, env, closure))
 }
 
 /// [`run`], in its process slot.
-fn run_in_slot(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+fn run_in_slot(
+    lean: &str,
+    args: &[String],
+    env: &[(&str, String)],
+    closure: Option<&std::collections::BTreeSet<String>>,
+) -> Option<Ran> {
     let n = count();
     let env: Vec<(String, String)> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
-    let (mut worker, id) = checkout(lean, &env, n)?;
+    let (mut worker, id) = checkout(lean, &env, n, closure)?;
     let cwd = std::env::current_dir().ok()?;
     let req = request(id, args, &cwd.to_string_lossy(), &env);
     match exchange(&mut worker, &req, id) {
@@ -248,9 +266,16 @@ fn run_in_slot(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ra
     }
 }
 
-/// An idle worker for `lean` with `env`, a new one when fewer than `n` were started, else the next
-/// to be idle; `None` when the pool runs another `lean` or environment, or the worker cannot start.
-fn checkout(lean: &str, env: &[(String, String)], n: usize) -> Option<(Worker, u64)> {
+/// A worker for `lean` with `env` and a module importing the package modules `closure`: an idle one
+/// whose initialized modules `closure` covers ([`covering`]), else a new one when fewer than `n`
+/// were started, else an idle one (which restarts for it), else the next to be idle; `None` when
+/// the pool runs another `lean` or environment, or the worker cannot start.
+fn checkout(
+    lean: &str,
+    env: &[(String, String)],
+    n: usize,
+    closure: Option<&std::collections::BTreeSet<String>>,
+) -> Option<(Worker, u64)> {
     let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
     if pool.unavailable {
         return None;
@@ -263,7 +288,12 @@ fn checkout(lean: &str, env: &[(String, String)], n: usize) -> Option<(Worker, u
     loop {
         pool.next_id += 1;
         let id = pool.next_id;
-        if let Some(w) = pool.idle.pop() {
+        if let Some(i) = covering(&pool.idle, closure) {
+            return Some((pool.idle.swap_remove(i), id));
+        }
+        if pool.started >= n
+            && let Some(w) = pool.idle.pop()
+        {
             return Some((w, id));
         }
         if pool.started < n {
@@ -282,6 +312,31 @@ fn checkout(lean: &str, env: &[(String, String)], n: usize) -> Option<(Worker, u
         }
         pool = IDLE.wait(pool).unwrap_or_else(|e| e.into_inner());
     }
+}
+
+/// The idle worker (by its index) a module importing the package modules `closure` runs in in
+/// place: one whose initialized modules `closure` holds, the one holding the most (its imports the
+/// likeliest to serve the module's); for unknown imports, one where no initializer ran.
+pub fn covering_index<'a>(
+    inits: impl Iterator<Item = &'a std::collections::BTreeSet<String>>,
+    closure: Option<&std::collections::BTreeSet<String>>,
+) -> Option<usize> {
+    inits
+        .enumerate()
+        .filter(|(_, i)| match closure {
+            Some(c) => i.is_subset(c),
+            None => i.is_empty(),
+        })
+        .max_by_key(|(_, i)| i.len())
+        .map(|(k, _)| k)
+}
+
+/// [`covering_index`] among the idle workers.
+fn covering(
+    idle: &[Worker],
+    closure: Option<&std::collections::BTreeSet<String>>,
+) -> Option<usize> {
+    covering_index(idle.iter().map(|w| &w.inits), closure)
 }
 
 fn checkin(w: Worker) {
@@ -314,6 +369,7 @@ fn start(lean: &str, env: &[(String, String)], rss_budget_mib: u64) -> Option<Wo
     let mut ready = String::new();
     let w = Worker {
         child,
+        inits: Default::default(),
         stdin,
         stdout: {
             if stdout.read_line(&mut ready).ok()? == 0 || ready.trim_end() != "ready" {
@@ -359,7 +415,9 @@ fn exchange(w: &mut Worker, req: &str, id: u64) -> Exchange {
             stdout,
             stderr,
             retire,
+            inits,
         }) => {
+            w.inits = inits.into_iter().collect();
             let mut read = |len: usize| -> Option<Vec<u8>> {
                 let mut b = vec![0u8; len];
                 w.stdout.read_exact(&mut b).ok()?;
@@ -384,13 +442,14 @@ fn exchange(w: &mut Worker, req: &str, id: u64) -> Exchange {
 /// An answer's line, for the request `id`.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// The exit code, the lengths of the outputs that follow, and whether the worker ends after
-    /// this answer (its memory budget is spent).
+    /// The exit code, the lengths of the outputs that follow, whether the worker ends after this
+    /// answer (its memory budget is spent), and the modules whose initializers ran in it.
     Ran {
         exit: u32,
         stdout: usize,
         stderr: usize,
         retire: bool,
+        inits: Vec<String>,
     },
     Declined,
 }
@@ -410,5 +469,14 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
         stdout: len("stdout")?,
         stderr: len("stderr")?,
         retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
+        inits: v
+            .get("inits")
+            .and_then(serde_json::Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|m| m.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default(),
     })
 }

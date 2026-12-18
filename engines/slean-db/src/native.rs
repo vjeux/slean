@@ -124,6 +124,16 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
 }
 
 fn open_store(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
+    // spec 035 FR22: a package pack holding a module is where it is held (`find_in_store`), but
+    // it is no store: the pack's readers read it.
+    let mut head = [0u8; 8];
+    let pack = std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && slean_pack::raw::is_pack(&head);
+    if pack {
+        return None;
+    }
     if path.is_file() {
         // The search path as it is now (a delta's base is looked for when its columns are first
         // decoded, which may be later).
@@ -187,6 +197,15 @@ pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option
 /// (a) of [`find`]: the store of the search-path directory `dir`, when it holds the module `name`
 /// (one lookup per process for a directory without a store).
 pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
+    find_in_value_store(dir, name, search).or_else(|| {
+        // spec 035 FR22: a package pack of the directory (a CDN install's) holding the module:
+        // held as a store's module is (its traces the install's, its parts the pack's).
+        slean_pack::adapter::package_pack_holding(dir, name).map(Held::Store)
+    })
+}
+
+/// [`find_in_store`]'s value store: the directory's `.store.slean` holding the module.
+fn find_in_value_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
     // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the store.
     if olean_only() {
         let mut olean = dir.to_path_buf();
@@ -599,6 +618,9 @@ pub fn ensure_cached(
             if entry(&id).is_some_and(|(_, c)| c) {
                 return Some(Ok(dir.join("m")));
             }
+            // spec 017 FR28: a cold cache: the import walk fills the modules it discovers next on
+            // workers ahead of it.
+            slean_olean::prevalidate::note_fill();
             let files = match module_files(held, name, search) {
                 Ok(f) => f,
                 Err(e) => return Some(Err(e)),

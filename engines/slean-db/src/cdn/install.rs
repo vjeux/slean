@@ -4,6 +4,7 @@
 //! `lake build` replays what the object holds. `xtask cdn get` and lake's own use share it.
 
 use crate::cdn::{Entry, PackageRev};
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 /// The environment variable that turns fetching on (FR4): `1` for the official CDN repository
@@ -219,7 +220,15 @@ pub enum Mode {
     /// The object itself as a package's store, `<lib dir>/.store.slean`, which `lean` and native
     /// Lake read in place: nothing decoded at install, no `.olean` written.
     Store,
+    /// spec 035 FR22: a channel of packs' object, a compact package pack, as a package pack of
+    /// every package it holds modules of, `<lib dir>/cdn.package.slean` ([`PACK_FILE`]), raw: made
+    /// raw once (spec 017 FR52), the other packages' files links to it; `lean` finds the modules
+    /// there by name (spec 017 FR54), nothing hydrated.
+    Pack,
 }
+
+/// spec 035 FR22: the file a channel of packs' object is in a package's `lib/lean`.
+pub const PACK_FILE: &str = "cdn.package.slean";
 
 /// spec 017 FR45: the mode a fetch installs in unless its caller says otherwise: [`Mode::Store`], as a
 /// package's `.store.slean`, when Lake builds natively (the default), else [`Mode::Hydrate`]
@@ -310,22 +319,12 @@ fn place_store(
     packages: &[(String, PathBuf)],
 ) -> Result<PathBuf, String> {
     base_matches(entry, over)?;
-    let pins: std::collections::HashSet<&str> =
-        entry.packages.iter().map(|p| p.name.as_str()).collect();
     // Every package the object holds a module of gets it as its store, so that `lean` finds that
     // package's modules from the package's own directory: by the search path's per-directory
     // rule, which `lake env lean`, `lake exe` tools and the server without `lake setup-file` use
     // (perf-daemon, Dec 14; `lake build` names the store through `--setup`). The first is the store
     // installed; the others are links to it.
-    let mut holders: Vec<&PathBuf> = packages
-        .iter()
-        .skip(1)
-        .filter(|(n, _)| pins.contains(n.as_str()))
-        .map(|(_, b)| b)
-        .collect();
-    if holders.is_empty() {
-        holders.extend(packages.first().map(|(_, b)| b));
-    }
+    let holders = holders(entry, packages);
     let primary = holders.first().ok_or("a workspace with no package")?;
     let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
     let place = |build: &Path, from: &Path, link_to: Option<&Path>| -> Result<PathBuf, String> {
@@ -362,6 +361,72 @@ fn place_store(
     Ok(dst)
 }
 
+/// The packages an object is installed into (spec 017 FR45): every package of the workspace's,
+/// past its own, that the entry's pins name, else the workspace's own; the first is where the
+/// object is installed, the others link to it.
+fn holders<'a>(entry: &Entry, packages: &'a [(String, PathBuf)]) -> Vec<&'a PathBuf> {
+    let pins: std::collections::HashSet<&str> =
+        entry.packages.iter().map(|p| p.name.as_str()).collect();
+    let mut holders: Vec<&PathBuf> = packages
+        .iter()
+        .skip(1)
+        .filter(|(n, _)| pins.contains(n.as_str()))
+        .map(|(_, b)| b)
+        .collect();
+    if holders.is_empty() {
+        holders.extend(packages.first().map(|(_, b)| b));
+    }
+    holders
+}
+
+/// spec 035 FR22: `object` (a compact package pack fetched for `entry`) as [`PACK_FILE`] in the
+/// `lib/lean` of every package of [`holders`]: linked into the first under a temporary name,
+/// renamed into place, made raw there (spec 017 FR52: in place, under its lock; the cache keeps the
+/// compact object, which a rename over the link leaves as it is), its content id checked against
+/// the entry's, then linked into the others. A value store an earlier channel installed there
+/// (`.store.slean`) goes. The pack's path in the first.
+fn place_pack(
+    object: &Path,
+    entry: &Entry,
+    packages: &[(String, PathBuf)],
+) -> Result<PathBuf, String> {
+    let holders = holders(entry, packages);
+    let primary = holders.first().ok_or("a workspace with no package")?;
+    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    let place = |build: &Path, from: &Path| -> Result<PathBuf, String> {
+        let lib = build.join("lib/lean");
+        std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
+        let dst = lib.join(PACK_FILE);
+        let tmp = lib.join(format!(".{PACK_FILE}.{}.tmp", std::process::id()));
+        let _ = std::fs::remove_file(&tmp);
+        if std::fs::hard_link(from, &tmp).is_err() {
+            std::fs::copy(from, &tmp).map_err(|e| err(&tmp, &e))?;
+        }
+        std::fs::rename(&tmp, &dst).map_err(|e| err(&dst, &e))?;
+        let _ = std::fs::remove_file(lib.join(crate::native::STORE_FILE));
+        Ok(dst)
+    };
+    let dst = place(primary, object)?;
+    let raw = slean_pack::install::raw_path_in(&dst, None).map_err(|e| err(&dst, &e))?;
+    let mut head = [0u8; slean_pack::format::HEADER_LEN];
+    std::fs::File::open(&raw)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .map_err(|e| err(&raw, &e))?;
+    if hex(&head[48..64]) != entry.content_id {
+        let _ = std::fs::remove_file(&raw);
+        return Err(format!(
+            "{}: the pack is {}, the index names {}",
+            entry.project,
+            hex(&head[48..64]),
+            entry.content_id
+        ));
+    }
+    for build in &holders[1..] {
+        place(build, &raw)?;
+    }
+    Ok(raw)
+}
+
 /// The regions a store holds of a module, beside its trace in `lib/lean`.
 const REGIONS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
 
@@ -385,6 +450,7 @@ pub fn install(
             Some(hydrated(object, entry, over, &crate::cdn::default_cache())?),
         ),
         Mode::Store => (Some(place_store(object, entry, over, packages)?), None),
+        Mode::Pack => (Some(place_pack(object, entry, packages)?), None),
     };
     let mut done = unpack_lake_files(lake_files, packages, dir.as_deref())?;
     done.store = store;
@@ -408,6 +474,18 @@ pub fn fetch_install(
         let done = install(&object, entry, &lake, over, packages, mode)?;
         fill_store(&done, over, packages)?;
         return Ok(done);
+    }
+    // spec 035 FR22: a pack is made raw while the Lake files are unpacked; nothing fills a cache.
+    if mode == Mode::Pack {
+        return std::thread::scope(|s| {
+            let unpacked = s.spawn(|| unpack_lake_files(&lake, packages, None));
+            let placed = place_pack(&object, entry, packages);
+            let mut done = unpacked
+                .join()
+                .map_err(|_| format!("{}: installing the Lake files failed", entry.project))??;
+            done.store = Some(placed?);
+            Ok(done)
+        });
     }
     let store = place_store(&object, entry, over, packages)?;
     std::thread::scope(|s| {
@@ -735,6 +813,7 @@ mod tests {
             format: 6,
             layout: 2,
             revision: 0,
+            pack: 0,
         };
         for off in [
             Some("0"),

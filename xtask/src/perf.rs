@@ -265,3 +265,38 @@ pub fn page(new: Option<&PerfReport>) -> Result<String, String> {
     history.sort_by(|x, y| x.date.cmp(&y.date));
     Ok(perf::table(&history) + &crate::scoreboard::sections()?)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR44: no hostname or home path anywhere under perf/, whose results the gates
+    /// write and commit.
+    #[test]
+    fn perf_results_have_no_hostnames_or_home_paths() {
+        let perf = repo_root().join("perf");
+        let mut files = vec![];
+        crate::util::walk(&perf, &mut files);
+        assert!(!files.is_empty(), "no perf/ results");
+        let mut bad = vec![];
+        for f in &files {
+            let Ok(text) = std::fs::read_to_string(f) else {
+                continue;
+            };
+            for needle in crate::lander::INTERNAL_NEEDLES {
+                if text.contains(needle) {
+                    bad.push(format!("{}: contains {needle:?}", f.display()));
+                }
+            }
+            // A home path in its short form (`~/work/…`); the tools' own dot directories
+            // (`~/.cache/slean-oracle/…`, named in reports) are no one's.
+            if text
+                .match_indices("~/")
+                .any(|(i, _)| !text[i + 2..].starts_with('.'))
+            {
+                bad.push(format!("{}: contains a home path (~/…)", f.display()));
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+}

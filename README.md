@@ -90,6 +90,10 @@ Without `--lto` the build is faster (no cross-crate LTO); `--pgo` builds the pro
 - [SECURITY.md](SECURITY.md) — reporting vulnerabilities, and what slean treats as untrusted
 - [AGENTS.md](AGENTS.md) — contributor workflow (`cargo xtask ...`)
 
+## Contributing
+
+Pull requests are welcome — including AI-generated pull requests! `slean` itself is built with AI coding agents under human guidance. See [AGENTS.md](AGENTS.md) for the workflow (`cargo xtask ...`), specs, and verification gates (compat checks via `slean-oracle`, before/after numbers for perf changes, and tests cited from [specs/](specs/README.md)).
+
 ## License
 
 Apache 2.0, like Lean 4. Parts of `slean` are ports of Lean 4 code (Copyright Microsoft Corporation and the Lean FRO contributors); see [NOTICE](NOTICE).

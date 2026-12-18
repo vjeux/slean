@@ -1249,6 +1249,11 @@ impl Reader {
         }
         // Closure code pointers first, through the offset table.
         if lib_relocs.iter().any(|r| r.1 != 0) {
+            // The shift of the library holding the code address `a` of the saving process.
+            let shift = |a: usize| {
+                let i = lib_relocs.partition_point(|r| r.0 <= a);
+                (i > 0).then(|| lib_relocs[i - 1].1).filter(|&d| d != 0)
+            };
             for c in closure_table.chunks_exact(8) {
                 let off = u64::from_le_bytes(c.try_into().unwrap()) as usize;
                 if off + 8 > self.size {
@@ -1258,9 +1263,24 @@ impl Reader {
                 unsafe {
                     let field = self.begin.add(off) as *mut usize;
                     let f = field.read_unaligned();
-                    let i = lib_relocs.partition_point(|r| r.0 <= f);
-                    if i > 0 && lib_relocs[i - 1].1 != 0 {
-                        field.write_unaligned((f as isize + lib_relocs[i - 1].1) as usize);
+                    let Some(d) = shift(f) else { continue };
+                    let fun = (f as isize + d) as usize;
+                    field.write_unaligned(fun);
+                    // spec 017 FR22: a zero-sized Rust closure's Lean closure (lean-obj's
+                    // `Closure::zst`) runs a trampoline whose first fixed argument is its entry's
+                    // address, boxed: code too, moved by its own library's shift. The closure's
+                    // `m_num_fixed` is 2 bytes after `m_arity` (8 bytes after `m_fun`), and its
+                    // fixed arguments start 16 bytes after `m_fun`.
+                    if lean_obj::closure::is_unboxed_trampoline(fun) && off + 24 <= self.size {
+                        let num_fixed = (self.begin.add(off + 10) as *const u16).read_unaligned();
+                        let slot = self.begin.add(off + 16) as *mut usize;
+                        let boxed = slot.read_unaligned();
+                        if num_fixed >= 1 && boxed & 1 == 1 {
+                            let entry = boxed >> 1;
+                            if let Some(e) = shift(entry) {
+                                slot.write_unaligned((((entry as isize + e) as usize) << 1) | 1);
+                            }
+                        }
                     }
                 }
             }

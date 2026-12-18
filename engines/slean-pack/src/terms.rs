@@ -730,6 +730,37 @@ impl<'a> TermTables<'a> {
     /// pack after another), kind by kind in id order, each row's references through the ids its
     /// children got: the ids every row got, by table.
     pub fn thaw_into(&self, b: &mut impl TermsMut) -> Result<TermMap, Error> {
+        self.thaw_kinds(b, true)
+    }
+
+    /// spec 017 DEC-9: every table but the expressions interned into `b` (an empty store), kind
+    /// by kind in id order, each getting its own id back: the store a frozen store over the
+    /// pack's expression rows completes (slean-term's `Store::freeze_over_expr_rows`).
+    pub fn thaw_side(&self, b: &mut impl TermsMut) -> Result<(), Error> {
+        let m = self.thaw_kinds(b, false)?;
+        let same = |table: SectionKind, ids: &mut dyn Iterator<Item = u32>| {
+            for (want, got) in ids.enumerate() {
+                if want as u32 != got {
+                    return Err(Error::Ref {
+                        table,
+                        id: want as u64,
+                        word: got as u64,
+                    });
+                }
+            }
+            Ok(())
+        };
+        same(SectionKind::Str, &mut m.strs.iter().map(|x| x.0))?;
+        same(SectionKind::Name, &mut m.names.iter().map(|x| x.0))?;
+        same(SectionKind::Level, &mut m.levels.iter().map(|x| x.0))?;
+        same(SectionKind::Levels, &mut m.lists.iter().map(|x| x.0))?;
+        same(SectionKind::Nat, &mut m.nats.iter().map(|x| x.0))?;
+        same(SectionKind::Syntax, &mut m.syntaxes.iter().map(|x| x.0))?;
+        same(SectionKind::MData, &mut m.mdatas.iter().map(|x| x.0))
+    }
+
+    /// [`TermTables::thaw_into`], the expressions too when `exprs`.
+    fn thaw_kinds(&self, b: &mut impl TermsMut, exprs: bool) -> Result<TermMap, Error> {
         fn at<T: Copy>(v: &[T], table: SectionKind, id: u32) -> Result<T, Error> {
             v.get(id as usize).copied().ok_or(Error::Row {
                 table,
@@ -881,7 +912,7 @@ impl<'a> TermTables<'a> {
             let id = b.intern_mdata(KVMap(kvs));
             m.mdatas.push(id);
         }
-        for i in 0..self.n_exprs {
+        for i in 0..if exprs { self.n_exprs } else { 0 } {
             let e = |m: &TermMap, x: ExprId| at(&m.exprs, SectionKind::Expr, x.0);
             let v = match self.expr(i)? {
                 ExprView::BVar(k) => ExprView::BVar(k),

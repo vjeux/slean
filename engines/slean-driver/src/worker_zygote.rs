@@ -34,15 +34,26 @@ pub const FLAG: &str = "--slean-worker-zygote";
 /// The variable that makes `lean --worker` a shim: the zygote's socket.
 pub const ENV: &str = "SLEAN_INTERNAL_WORKER_ZYGOTE";
 
-/// `lean --slean-worker-zygote <socket>`; returns the exit code.
+/// `lean --slean-worker-zygote <socket> --idle <seconds>`: a fork server (spec 042 FR4), kept
+/// while it is used instead of while its parent lives.
+pub const IDLE_FLAG: &str = "--idle";
+
+/// `lean --slean-worker-zygote <socket> [--idle <seconds>]`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
-    let [socket] = args else {
-        eprintln!("usage: lean {FLAG} <socket>");
-        return 2;
+    let (socket, idle) = match args {
+        [socket] => (socket, None),
+        [socket, flag, secs] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => (
+            socket,
+            secs.parse().ok().map(std::time::Duration::from_secs),
+        ),
+        _ => {
+            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds>]");
+            return 2;
+        }
     };
     // spec 011 FR32: its preloads, then each worker's import, in processes forked from it
     slean_olean_abi::reader::share_regions();
-    match serve(Path::new(socket)) {
+    match serve(Path::new(socket), idle) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("slean worker zygote: {e}");
@@ -66,11 +77,35 @@ struct Zygote {
     exits: SignalFd,
     sigchld: SigSet,
     workers: Vec<Worker>,
+    /// spec 042 FR4: in a fork server's pristine zygote, the import parent of each header (its
+    /// imports' names) and its socket. The pristine zygote imports nothing itself.
+    parents: Option<std::collections::HashMap<Vec<String>, PathBuf>>,
+    /// In an import parent, the pristine zygote's socket: where a run goes back to when the
+    /// import parent can fork no more runs.
+    pristine: Option<PathBuf>,
+    /// An import parent that can fork no more runs: its socket removed, it ends once its runs
+    /// did.
+    retired: bool,
 }
 
-fn serve(socket: &Path) -> Result<(), String> {
+/// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
+/// server (`idle`), until it served none for that long.
+fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String> {
     // The watchdog that started the zygote: the zygote ends once it is gone.
     let parent = nix::unistd::getppid();
+    let mut active = std::time::Instant::now();
+    // spec 042 FR4: the open files a forked run may hold are the zygote's limit, which outlives the
+    // shell that started it (perf-db: a server started under `ulimit -n 256` kept it for every
+    // later run): the soft limit raised to the hard one, at most 65,536.
+    {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        if let Ok((soft, hard)) = getrlimit(Resource::RLIMIT_NOFILE) {
+            let want = hard.min(65_536);
+            if soft < want {
+                let _ = setrlimit(Resource::RLIMIT_NOFILE, want, hard);
+            }
+        }
+    }
     slean_rt::startup::init_fork_server()?;
     // spec 042 FR2: the zygote's imports validate their files on its own thread: worker threads would
     // outlive them and refuse every later fork.
@@ -90,6 +125,9 @@ fn serve(socket: &Path) -> Result<(), String> {
         exits,
         sigchld,
         workers: Vec::new(),
+        parents: idle.map(|_| std::collections::HashMap::new()),
+        pristine: None,
+        retired: false,
     };
     {
         let mut out = std::io::stdout().lock();
@@ -112,9 +150,21 @@ fn serve(socket: &Path) -> Result<(), String> {
                 Err(nix::errno::Errno::EINTR) => continue,
                 Err(e) => return Err(format!("poll: {e}")),
             }
-            if nix::unistd::getppid() != parent {
-                let _ = std::fs::remove_file(socket);
+            let done = match idle {
+                None => nix::unistd::getppid() != parent,
+                Some(idle) => z.workers.is_empty() && (z.retired || active.elapsed() > idle),
+            };
+            if done {
+                // Its own socket (an import parent's is not the one it was started with), and
+                // a pristine zygote's import parents' (they end with it).
+                let _ = std::fs::remove_file(&z.socket);
+                for sock in z.parents.iter().flat_map(|p| p.values()) {
+                    let _ = std::fs::remove_file(sock);
+                }
                 return Ok(());
+            }
+            if !z.workers.is_empty() {
+                active = std::time::Instant::now();
             }
             let ready = |f: &PollFd| f.revents().is_some_and(|r| !r.is_empty());
             let hung_up: Vec<nix::unistd::Pid> = z
@@ -135,10 +185,16 @@ fn serve(socket: &Path) -> Result<(), String> {
         }
         z.reap();
         if accept {
+            active = std::time::Instant::now();
             match z.listener.accept() {
                 Ok((conn, _)) => {
                     if let Some(w) = z.start_worker(conn) {
                         z.workers.push(w);
+                    }
+                    // An import parent forked from the pristine zygote serves its header's runs
+                    // until it served none for as long.
+                    if z.parents.is_none() && idle.is_some() {
+                        active = std::time::Instant::now();
                     }
                 }
                 Err(e) => eprintln!("slean worker zygote: accept: {e}"),
@@ -149,8 +205,8 @@ fn serve(socket: &Path) -> Result<(), String> {
 
 impl Zygote {
     /// Reads a request from `conn` and forks its worker: `None` when it was answered at once
-    /// (declined, malformed) or the connection failed.
-    fn start_worker(&self, conn: UnixStream) -> Option<Worker> {
+    /// (declined, malformed, sent to an import parent) or the connection failed.
+    fn start_worker(&mut self, conn: UnixStream) -> Option<Worker> {
         let mut line = String::new();
         if BufReader::new(&conn).read_line(&mut line).is_err() {
             return None;
@@ -187,8 +243,65 @@ impl Zygote {
             );
             return None;
         };
+        // spec 042 FR3: the modules the worker's file imports, built ahead from their packs here,
+        // where every later worker shares them (pure data: no environment, no initializer).
+        if let Some(file) = args
+            .iter()
+            .rev()
+            .find_map(|u| file_of_arg(u, Path::new(cwd)))
+        {
+            let t = std::time::Instant::now();
+            match slean_lean::env::pack_read::preload_file(&file) {
+                Ok(n) => slean_base::logln!(
+                    "zygote",
+                    "preloaded {n} modules of {} in {:.2} s",
+                    file.display(),
+                    t.elapsed().as_secs_f64()
+                ),
+                Err(e) => slean_base::logln!(
+                    "zygote",
+                    "preloading {}: {}",
+                    file.display(),
+                    slean_init::system::init::system::io_error::to_string(e).as_str()
+                ),
+            }
+        }
+        // spec 042 FR4: a fork server's pristine zygote forks no worker: each header's runs go to
+        // an import parent of its own, forked from it once (with the packs' parts built above),
+        // whose imports are made and frozen there (FR2). A run never meets the state another
+        // header's initializers left (spec 011 FR32), and none runs fresh for it.
+        if self.parents.is_some() {
+            let key = args
+                .iter()
+                .rev()
+                .find_map(|u| file_of_arg(u, Path::new(cwd)))
+                .and_then(|f| slean_lean::env::pack_read::header_key(&f));
+            match key {
+                Some(key) => return self.to_import_parent(conn, key),
+                None => {
+                    answer(
+                        &conn,
+                        serde_json::json!({ "declined": "no header to serve" }),
+                    );
+                    return None;
+                }
+            }
+        }
         match slean_rt::task::fork_runtime() {
             Err(e) => {
+                // spec 042 FR4: an import parent whose import left threads behind (a cold
+                // import's decode pools) can fork no run: it sends the run back to the pristine
+                // zygote, which forks a fresh import parent (the import warm by then), and
+                // retires.
+                if let Some(pristine) = &self.pristine {
+                    answer(
+                        &conn,
+                        serde_json::json!({ "redirect": pristine.to_string_lossy() }),
+                    );
+                    let _ = std::fs::remove_file(&self.socket);
+                    self.retired = true;
+                    return None;
+                }
                 answer(&conn, serde_json::json!({ "declined": e }));
                 None
             }
@@ -220,11 +333,72 @@ impl Zygote {
         }
     }
 
-    /// Answers the requests whose workers exited with their status.
+    /// spec 042 FR4: sends the run `conn` asked for to the import parent of its header `key`,
+    /// forked from this pristine zygote first if none serves it: `{"redirect": SOCKET}`.
+    fn to_import_parent(&mut self, conn: UnixStream, key: Vec<String>) -> Option<Worker> {
+        let parents = self.parents.as_mut()?;
+        if let Some(sock) = parents.get(&key)
+            && UnixStream::connect(sock).is_ok()
+        {
+            answer(
+                &conn,
+                serde_json::json!({ "redirect": sock.to_string_lossy() }),
+            );
+            return None;
+        }
+        let stem = self.socket.with_extension("");
+        let sock = PathBuf::from(format!("{}-{}.sock", stem.display(), parents.len()));
+        let _ = std::fs::remove_file(&sock);
+        let listener = match UnixListener::bind(&sock) {
+            Ok(l) => l,
+            Err(e) => {
+                answer(&conn, serde_json::json!({ "declined": e.to_string() }));
+                return None;
+            }
+        };
+        match slean_rt::task::fork_runtime() {
+            Err(e) => {
+                answer(&conn, serde_json::json!({ "declined": e }));
+                None
+            }
+            Ok(0) => {
+                // The import parent: its own socket, no worker and no import parent of the
+                // pristine zygote's; it ends with it (the parent-death signal).
+                let _ = nix::unistd::close(self.listener.as_raw_fd());
+                for w in std::mem::take(&mut self.workers) {
+                    let _ = nix::unistd::close(w.conn.as_raw_fd());
+                    std::mem::forget(w.conn);
+                }
+                let _ = nix::unistd::close(conn.as_raw_fd());
+                std::mem::forget(conn);
+                let old = std::mem::replace(&mut self.listener, listener);
+                std::mem::forget(old);
+                self.pristine = Some(std::mem::replace(&mut self.socket, sock));
+                self.parents = None;
+                let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                None
+            }
+            Ok(_) => {
+                drop(listener);
+                answer(
+                    &conn,
+                    serde_json::json!({ "redirect": sock.to_string_lossy() }),
+                );
+                parents.insert(key, sock);
+                None
+            }
+        }
+    }
+
+    /// Answers the requests whose workers exited with their status, and what they used (spec 042
+    /// FR4: the CPU time and peak memory of the worker, `SLEAN_LOG=zygote` in its shim).
     fn reap(&mut self) {
+        use nix::sys::resource::{UsageWho, getrusage};
         use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
         loop {
-            let (pid, v) = match waitpid(None, Some(WaitPidFlag::WNOHANG)) {
+            // The children's usage before and after one is reaped: that child's.
+            let before = getrusage(UsageWho::RUSAGE_CHILDREN).ok();
+            let (pid, mut v) = match waitpid(None, Some(WaitPidFlag::WNOHANG)) {
                 Ok(WaitStatus::Exited(pid, code)) => (pid, serde_json::json!({ "code": code })),
                 Ok(WaitStatus::Signaled(pid, sig, _)) => {
                     (pid, serde_json::json!({ "signal": sig as i32 }))
@@ -236,6 +410,12 @@ impl Zygote {
                     return;
                 }
             };
+            if let (Some(b), Ok(a)) = (before, getrusage(UsageWho::RUSAGE_CHILDREN)) {
+                let us = |t: nix::sys::time::TimeVal| t.tv_sec() * 1_000_000 + t.tv_usec();
+                v["user_us"] = (us(a.user_time()) - us(b.user_time())).into();
+                v["sys_us"] = (us(a.system_time()) - us(b.system_time())).into();
+                v["maxrss_kb"] = a.max_rss().into();
+            }
             if let Some(k) = self.workers.iter().position(|w| w.pid == pid) {
                 let w = self.workers.swap_remove(k);
                 answer(&w.conn, v);
@@ -269,8 +449,32 @@ fn run_worker(args: &[String], cwd: &Path, sock: &Path, zygote: &Path) -> i32 {
     // zygote, which makes it too for the workers it forks afterwards.
     let zygote = zygote.to_path_buf();
     slean_lean::elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
-    slean_rt::startup::run_shell(args)
+    // spec 011 FR32: the file's header must hold every module whose initializers ran in the zygote
+    // (an import it made for another file): otherwise the file would see what they did to
+    // process-wide state (a package's `IO.Ref`s), and the worker ends at once for its shim to run
+    // it fresh. Once the header is covered, the shim needs no restart.
+    let sock = sock.to_path_buf();
+    slean_lean::elab::import::set_import_hook(Box::new(move |env| {
+        if slean_lean::compiler_ir::compiler::init_attr::foreign_inits_of(env).is_some() {
+            // At once (`IO.Process.forceExit`): the stream locks `exit`'s flush takes are held by
+            // the thread reading the worker's input, and nothing the worker wrote is owed to its
+            // client.
+            slean_rt::io::lean_io_force_exit(RUN_FRESH);
+        }
+        if let Ok(mut s) = UnixStream::connect(&sock) {
+            let _ = s.write_all(COVERED);
+        }
+    }));
+    slean_rt::startup::run_shell(&crate::proof_cache_flag(args.to_vec()))
 }
+
+/// The exit code of a worker whose header lacks a module whose initializers ran in the zygote
+/// (spec 011 FR32): its shim runs the worker fresh, its input so far replayed.
+const RUN_FRESH: u8 = 75;
+
+/// The tag of the connection a worker makes to its shim once its header holds every module whose
+/// initializers ran in the zygote: the shim forgets the input it kept for a restart.
+const COVERED: &[u8] = b"c";
 
 fn answer(mut conn: &UnixStream, v: serde_json::Value) {
     let _ = writeln!(conn, "{v}");
@@ -286,8 +490,8 @@ pub fn shim(args: &[String]) -> Option<i32> {
     shim_with(Path::new(&zygote), args)
 }
 
-/// [`shim`] with the zygote's socket `zygote`.
-fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
+/// [`shim`] with the zygote's socket `zygote` (a fork server's too, spec 042 FR4).
+pub fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
     let cwd = std::env::current_dir().ok()?;
     let sock = own_socket_path(zygote);
     let _ = std::fs::remove_file(&sock);
@@ -303,9 +507,66 @@ fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
     let mut control = BufReader::new(control);
     let mut line = String::new();
     control.read_line(&mut line).ok()?;
-    let first: serde_json::Value = serde_json::from_str(&line).ok()?;
+    let mut first: serde_json::Value = serde_json::from_str(&line).ok()?;
+    // spec 042 FR4: a fork server's pristine zygote sends the run to its header's import parent,
+    // and an import parent that can fork no more runs sends it back (a few hops at most).
+    for _ in 0..4 {
+        let Some(to) = first.get("redirect").and_then(|v| v.as_str()) else {
+            break;
+        };
+        let mut c = UnixStream::connect(to).ok()?;
+        writeln!(c, "{req}").ok()?;
+        control = BufReader::new(c);
+        line.clear();
+        control.read_line(&mut line).ok()?;
+        first = serde_json::from_str(&line).ok()?;
+    }
     first.get("pid")?.as_i64()?;
-    Some(relay(listener, control))
+    let (status, journal) = relay(listener, control);
+    // spec 011 FR32: a worker whose header the zygote's imports did not let it check ended before
+    // anything but its header's import: it runs again, fresh, on the input it had read.
+    match journal {
+        Some(input) if status == i32::from(RUN_FRESH) => Some(run_fresh(args, &input)),
+        _ => Some(status),
+    }
+}
+
+/// `lean <args>` as a process of its own (not forked from the zygote): `input` first on its
+/// standard input, then the shim's, and its standard output and error the shim's; its exit code.
+fn run_fresh(args: &[String], input: &[u8]) -> i32 {
+    use std::process::{Command, Stdio};
+    let Ok(exe) = std::env::current_exe() else {
+        return 1;
+    };
+    let mut cmd = Command::new(exe);
+    cmd.args(args).env_remove(ENV).stdin(Stdio::piped());
+    // spec 042 FR4: a fork server's run that runs fresh runs without the server.
+    if let Ok(tune) = std::env::var("SLEAN_TUNE") {
+        let kept: Vec<&str> = tune
+            .split(',')
+            .filter(|kv| !kv.starts_with("fork-server="))
+            .collect();
+        cmd.env("SLEAN_TUNE", kept.join(","));
+    }
+    let Ok(mut child) = cmd.spawn() else {
+        return 1;
+    };
+    let Some(mut stdin) = child.stdin.take() else {
+        return 1;
+    };
+    let input = input.to_vec();
+    // The worker's input: what the first one read, then the shim's own, until either ends.
+    std::thread::spawn(move || {
+        if stdin.write_all(&input).is_ok() {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut stdin);
+        }
+    });
+    match child.wait() {
+        Ok(st) => st.code().unwrap_or_else(|| {
+            128 + std::os::unix::process::ExitStatusExt::signal(&st).unwrap_or(9)
+        }),
+        Err(_) => 1,
+    }
 }
 
 /// The shim's socket: next to the zygote's, named after this process.
@@ -325,8 +586,10 @@ impl Drop for RemoveOnDrop {
 
 /// The shim's relay: its stdin to the worker's first connection, that connection to its stdout,
 /// the second to its stderr, until the zygote tells how the worker ended and both connections
-/// are drained; the worker's exit code (128 + its signal when killed).
-fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
+/// are drained; the worker's exit code (128 + its signal when killed), and the input the worker
+/// read, kept until the worker said its header was covered ([`COVERED`]).
+fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> (i32, Option<Vec<u8>>) {
+    let mut journal: Option<Vec<u8>> = Some(Vec::new());
     let mut io: Option<UnixStream> = None;
     let mut err: Option<UnixStream> = None;
     let mut stdin_open = true;
@@ -376,6 +639,7 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
                 match &tag {
                     b"o" => io = Some(s),
                     b"e" => err = Some(s),
+                    t if t == COVERED => journal = None,
                     _ => {}
                 }
             }
@@ -389,6 +653,16 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
                 }
                 Ok(_) => {
                     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) {
+                        if let Some(u) = v.get("user_us").and_then(|u| u.as_i64()) {
+                            let n = |k: &str| v.get(k).and_then(|x| x.as_i64()).unwrap_or(0);
+                            slean_base::logln!(
+                                "zygote",
+                                "worker used {:.3} s user, {:.3} s system, peak {} KB",
+                                u as f64 / 1e6,
+                                n("sys_us") as f64 / 1e6,
+                                n("maxrss_kb")
+                            );
+                        }
                         if let Some(c) = v.get("code").and_then(|c| c.as_i64()) {
                             status = Some(c as i32);
                         } else if let Some(s) = v.get("signal").and_then(|s| s.as_i64()) {
@@ -426,6 +700,9 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
                     let _ = s.shutdown(std::net::Shutdown::Write);
                 }
                 Ok(n) => {
+                    if let Some(j) = journal.as_mut() {
+                        j.extend_from_slice(&buf[..n]);
+                    }
                     if s.write_all(&buf[..n]).is_err() {
                         stdin_open = false;
                     }
@@ -433,7 +710,7 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
             }
         }
     }
-    status.unwrap_or(1)
+    (status.unwrap_or(1), journal)
 }
 
 #[cfg(test)]
@@ -512,4 +789,37 @@ pub(crate) fn preload(file: &Path) {
     // An import ends with initializers' execution off (`withImporting`): the workers forked
     // afterwards import with it on, as `lean` sets it up.
     slean_lean::data::util::importing_flag::enable_initializers_execution();
+}
+
+/// The local path of a `file://` URI (percent-escapes decoded), as the watchdog names a worker's
+/// file.
+/// The file a worker's last argument names: a language server worker's `file://` URI, or a
+/// fork server run's `.lean` path (spec 042 FR4) relative to its directory `cwd`.
+fn file_of_arg(arg: &str, cwd: &Path) -> Option<PathBuf> {
+    if arg.starts_with("file://") {
+        return file_of_uri(arg);
+    }
+    let path = cwd.join(arg);
+    (arg.ends_with(".lean") && path.is_file()).then_some(path)
+}
+
+fn file_of_uri(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    let bytes = rest.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(b) = u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).ok()?, 16)
+        {
+            out.push(b);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    let path = PathBuf::from(String::from_utf8(out).ok()?);
+    path.is_file().then_some(path)
 }

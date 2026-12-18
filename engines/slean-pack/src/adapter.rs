@@ -1150,6 +1150,47 @@ pub fn part_suffix(level: u8) -> Option<&'static str> {
     })
 }
 
+/// The names of every module of `pack` (components unescaped, joined by dots), in row order.
+pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
+    let modules = pack.modules()?;
+    let tt = TermTables::of(pack)?;
+    (0..modules.len())
+        .map(|row| dotted_name(&tt, modules.get(row)?.name))
+        .collect()
+}
+
+/// Name `id` of `tt`, its components unescaped and joined by dots.
+pub fn name_string(tt: &TermTables<'_>, id: u32) -> Result<String> {
+    dotted_name(tt, id)
+}
+
+fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
+    let mut comps = Vec::new();
+    let mut n = id;
+    let mut steps = 0u32;
+    loop {
+        match tt.name(n)?.view() {
+            slean_term::NameView::Anonymous => break,
+            slean_term::NameView::Str(p, s) => {
+                comps.push(tt.str(s.0)?.to_owned());
+                n = p.0;
+            }
+            slean_term::NameView::Num(p, k) => {
+                comps.push(k.to_string());
+                n = p.0;
+            }
+        }
+        steps += 1;
+        if steps > tt.n_names {
+            return Err(Error::Pack(PackError::Header(
+                "a cyclic module name".into(),
+            )));
+        }
+    }
+    comps.reverse();
+    Ok(comps.join("."))
+}
+
 /// A module pack's module: its name (components unescaped, joined by dots) and its content id
 /// (the pack's, first 16 bytes).
 pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
@@ -1197,4 +1238,163 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
         rows: bytes.len() as u64,
         bytes,
     }
+}
+
+/// A mapped pack file, as the pack's bytes.
+struct Mapped(slean_olean::archive::ReadOnlyMap);
+
+impl AsRef<[u8]> for Mapped {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+/// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
+fn open_mapped(path: &std::path::Path) -> Option<Pack> {
+    let raw = crate::install::raw_path(path).ok()?;
+    let map = slean_olean::archive::map_readonly(&raw)?;
+    Pack::open(std::sync::Arc::new(Mapped(map))).ok()
+}
+
+/// Whether module row `row` of `pack` is named `dotted` (its components joined by dots).
+fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> bool {
+    let Ok(r) = pack.modules().and_then(|m| m.get(row)) else {
+        return false;
+    };
+    let mut id = r.name;
+    for comp in dotted.rsplit('.') {
+        let Ok(n) = tt.name(id) else {
+            return false;
+        };
+        match n.view() {
+            slean_term::NameView::Str(p, s) if tt.str(s.0).is_ok_and(|s| s == comp) => id = p.0,
+            _ => return false,
+        }
+    }
+    tt.name(id)
+        .is_ok_and(|n| matches!(n.view(), slean_term::NameView::Anonymous))
+}
+
+/// spec 017 FR57: the bytes of the module part file at `path` (`X.olean`, `.olean.server`,
+/// `.olean.private`, `.ir.sig` or `.ir`; `X.slean` names its pack's `.olean`) as Lean writes them,
+/// when a pack holds it and the file system does not: the module's own module pack `X.slean`, else
+/// a package pack (a top-level `*.slean` whose header says so) of a directory above it holding the
+/// module by its name there, through the pack's INDEX. What a program compiled against slean's
+/// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
+/// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
+pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
+    let s = path.to_str()?;
+    let (stem, level) = if let Some(stem) = s.strip_suffix(".slean") {
+        (stem, 0u8)
+    } else {
+        [
+            ".olean",
+            ".olean.server",
+            ".olean.private",
+            ".ir.sig",
+            ".ir",
+        ]
+        .iter()
+        .zip(0u8..)
+        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
+    };
+    let part_of = |pack: &Pack, row: u32| -> Option<Vec<u8>> {
+        module_files_of(pack, row)
+            .ok()?
+            .into_iter()
+            .find(|(p, _)| p.level == level)
+            .map(|(_, bytes)| bytes)
+    };
+    let own = std::path::PathBuf::from(format!("{stem}.slean"));
+    if let Some(pack) = open_mapped(&own)
+        && pack.profile == Profile::Module as u8
+    {
+        return part_of(&pack, 0);
+    }
+    let stem = std::path::Path::new(stem);
+    for dir in stem.ancestors().skip(1) {
+        let Ok(rel) = stem.strip_prefix(dir) else {
+            continue;
+        };
+        let dotted: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
+        if dotted.is_empty() {
+            continue;
+        }
+        let dotted = dotted.join(".");
+        for (_, pack) in dir_packs(dir) {
+            if let Some(row) = module_row_in(&pack, &dotted) {
+                return part_of(&pack, row);
+            }
+        }
+    }
+    None
+}
+
+/// The row of the module named `dotted` in the package pack `pack`, through its INDEX.
+fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
+    let hash = dotted.split('.').fold(1723u64, |h, c| {
+        slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
+    });
+    let tt = TermTables::of(pack).ok()?;
+    let index = crate::index::Index::of(pack).ok()?;
+    index
+        .modules(hash)
+        .find(|&row| module_named(pack, &tt, row, dotted))
+}
+
+/// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
+/// package pack; a compact one through its raw copy), mapped, by path order: listed once a process
+/// for a while (a directory's listing is looked at again after a few seconds, a CDN install having
+/// added a pack since), each file mapped while its identity holds.
+fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
+    type Listing = (
+        std::time::Instant,
+        Vec<(std::path::PathBuf, std::sync::Arc<Pack>)>,
+    );
+    static DIRS: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, Listing>>> =
+        std::sync::Mutex::new(None);
+    const RECHECK: std::time::Duration = std::time::Duration::from_secs(5);
+    {
+        let dirs = DIRS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, v)) = dirs.as_ref().and_then(|d| d.get(dir))
+            && at.elapsed() < RECHECK
+        {
+            return v.clone();
+        }
+    }
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        let mut files: Vec<std::path::PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "slean") && p.is_file())
+            .collect();
+        files.sort();
+        for p in files {
+            let mut head = [0u8; 16];
+            let package = std::fs::File::open(&p)
+                .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+                .is_ok()
+                && crate::raw::is_pack(&head)
+                && head[12] == Profile::Package as u8;
+            if package && let Some(pack) = open_mapped(&p) {
+                out.push((p, std::sync::Arc::new(pack)));
+            }
+        }
+    }
+    DIRS.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(FxHashMap::default)
+        .insert(dir.to_path_buf(), (std::time::Instant::now(), out.clone()));
+    out
+}
+
+/// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
+/// package pack) that holds the module named `dotted`, if one does: where a CDN install put the
+/// modules of a package that Lake then finds built.
+pub fn package_pack_holding(dir: &std::path::Path, dotted: &str) -> Option<std::path::PathBuf> {
+    dir_packs(dir)
+        .into_iter()
+        .find(|(_, pack)| module_row_in(pack, dotted).is_some())
+        .map(|(p, _)| p)
 }

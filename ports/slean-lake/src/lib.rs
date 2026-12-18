@@ -12,6 +12,13 @@
 // functions the runtime calls (spec 010 FR20).
 #[cfg(test)]
 use slean_init as _;
+// The C entries slean-lean calls from crates above it (see the dev-dependencies).
+#[cfg(test)]
+use slean_cadical as _;
+#[cfg(test)]
+use slean_image as _;
+#[cfg(test)]
+use slean_ir_capi as _;
 
 #[cfg(test)]
 mod link_tests {

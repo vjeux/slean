@@ -6,7 +6,9 @@
 #[path = "../src/build/lake_workers.rs"]
 mod lake_workers;
 
-use lake_workers::{Answer, Kind, answer, count, request, slots_asked, threads, with_slot};
+use lake_workers::{
+    Answer, Kind, answer, count, covering_index, request, slots_asked, threads, with_slot,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -33,7 +35,22 @@ fn requests_and_answers_are_one_json_line_each() {
             exit: 1,
             stdout: 3,
             stderr: 0,
-            retire: false
+            retire: false,
+            inits: vec![]
+        })
+    );
+    // The modules whose initializers ran in the worker (spec 011 FR32).
+    assert_eq!(
+        answer(
+            r#"{"id": 7, "exit": 0, "stdout": 0, "stderr": 0, "inits": ["Mathlib.Data.Finset.Attr"]}"#,
+            7
+        ),
+        Some(Answer::Ran {
+            exit: 0,
+            stdout: 0,
+            stderr: 0,
+            retire: false,
+            inits: vec!["Mathlib.Data.Finset.Attr".to_string()]
         })
     );
     // A worker past its memory budget ends after its answer.
@@ -46,7 +63,8 @@ fn requests_and_answers_are_one_json_line_each() {
             exit: 0,
             stdout: 0,
             stderr: 0,
-            retire: true
+            retire: true,
+            inits: vec![]
         })
     );
     assert_eq!(
@@ -124,6 +142,31 @@ fn processes_run_in_count_slots_in_the_order_asked() {
     }
     assert_eq!(*order.lock().unwrap(), vec![0, 1, 2, 3, 4]);
     assert!(most.load(Ordering::SeqCst) <= n);
+}
+
+/// spec 031 FR66, spec 011 FR32: a module goes to an idle worker whose initialized modules its
+/// imports cover, the one holding the most; none covers a module that lacks one of each's; a module
+/// whose imports are unknown goes only to a worker where no initializer ran.
+#[test]
+fn a_module_goes_to_an_idle_worker_its_imports_cover() {
+    use std::collections::BTreeSet;
+    let set = |m: &[&str]| m.iter().map(|x| x.to_string()).collect::<BTreeSet<_>>();
+    let workers = [
+        set(&["Mathlib.Data.Finset.Attr"]),
+        set(&[]),
+        set(&["Mathlib.Data.Finset.Attr", "Mathlib.Tactic.Bound.Attribute"]),
+        set(&["Batteries.CodeAction.Attr"]),
+    ];
+    let module = set(&[
+        "Mathlib.Data.Finset.Attr",
+        "Mathlib.Tactic.Bound.Attribute",
+        "Mathlib.Order.Basic",
+    ]);
+    assert_eq!(covering_index(workers.iter(), Some(&module)), Some(2));
+    let small = set(&["Mathlib.Order.Basic"]);
+    assert_eq!(covering_index(workers.iter(), Some(&small)), Some(1));
+    assert_eq!(covering_index(workers.iter(), None), Some(1));
+    assert_eq!(covering_index(workers[2..].iter(), Some(&small)), None);
 }
 
 /// spec 031 FR66: a module's `lean` waits for no other kind of process: with every slot of the

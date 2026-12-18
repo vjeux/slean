@@ -566,8 +566,9 @@ pub fn set_imported_entries(
         let entries = e.snd().clone();
         // spec 017 FR27: an empty array leaves the slot's shared empty array (`replicate`'s), so that
         // reading the module's entries later (`[init]`'s scan of every module, also on an image
-        // hit) reads no object mapped from the module's file.
-        if entries.is_empty() {
+        // hit) reads no object mapped from the module's file; but one standing for a pack-held
+        // module's deferred entries (spec 017 FR59) is placed.
+        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -677,7 +678,7 @@ fn set_imported_entries_from(
             .get(entry_idx)
             .expect("an index of the extensions");
         let entries = e.snd().clone();
-        if entries.is_empty() {
+        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -1414,6 +1415,19 @@ impl Core<'_> {
                 .collect();
             slean_olean::prevalidate::submit(chains);
         }
+        // spec 017 FR28: on a cold region cache, the modules about to be read from their own
+        // `.slean` files (a toolchain whose library slean built) filled on workers ahead of this
+        // walk, which then maps them: it decoded them one after the other, 34 s for `import Lean`
+        // on a fresh cache where the next run took 0.54 s (and every `lake build` started on one
+        // waited for it: batteries 40 s where a warm cache took 15 s).
+        if slean_olean::prevalidate::filling() {
+            let fills: Vec<(String, String)> = imports
+                .iter()
+                .filter(|i| self.lookup(i.module()).is_none())
+                .filter_map(|i| crate::env::native_slean::own_slean_of(i.module()))
+                .collect();
+            slean_olean::prevalidate::submit_fills(fills);
+        }
         for i in imports.iter() {
             let needs_data = needs_data && (i.is_exported() || import_all);
             let import_all = level == OLeanLevel::Private as u8 || import_all && i.import_all();
@@ -1536,6 +1550,12 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
+    // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
+    // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
+    // the walk reads and reports itself.
+    let _ = crate::env::pack_read::preload_imports(
+        imports.iter().map(|i| i.module().clone()).collect(),
+    );
     let core = Core {
         global_level,
         arts: &arts,
@@ -1544,7 +1564,11 @@ pub fn import_modules_core(
         summaries: Default::default(),
         imports: Default::default(),
     };
-    core.go(imports, true, is_exported, true, false)?;
+    let walked = core.go(imports, true, is_exported, true, false);
+    // spec 017 FR28: the import is made: what the workers have not taken of the cold directories'
+    // other modules is no longer filled.
+    slean_olean::prevalidate::end_sweep();
+    walked?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     if (global_level as u8) < OLeanLevel::Private as u8 {
@@ -2575,6 +2599,9 @@ fn import_modules_body(
             false,
             &st_ref,
         )?;
+        // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
+        // and mappings), the parts built from them kept for later imports of the process.
+        crate::env::pack_read::release_open();
         let s = ImportState::from_obj(
             lean_types::externs::init::system::st::r_ref_get_(&st_ref).into_obj(),
         );

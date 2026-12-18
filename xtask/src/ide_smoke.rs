@@ -900,6 +900,48 @@ unsafe def main (args : List String) : IO Unit := do
   let data ← mkModuleData env
   IO.println s!\"{data.entries.filterMap fun (n, _) => if n == `orderA || n == `orderB then some n else none}\"
 ";
+/// A module whose `initialize` makes an `IO.Ref` (the covering rule's steps, spec 011 FR32).
+const REF_BASE: &str = "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n";
+
+/// A module whose `initialize` pushes to [`REF_BASE`]'s reference.
+const REF_DECL: &str = "import RefBase\n\ninitialize ref.modify (·.push 1)\n";
+
+/// A file importing [`REF_DECL`].
+const REF_M: &str = "import RefDecl\n\n#eval (1 : Nat)\n";
+
+/// A file importing only [`REF_BASE`]: an error when the reference holds what [`REF_DECL`] pushed.
+const REF_USE: &str = "import RefBase\n\n#eval show IO Unit from do\n  let xs ← ref.get\n  unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n";
+
+/// A module whose `initialize` registers a simp set (`register_simp_attr`), for a REPL session's
+/// scope (spec 011 FR32).
+const SIMP_ATTR_MODULE: &str = "import Lean\n\nregister_simp_attr smoke_simp\n";
+
+/// A REPL session importing [`SIMP_ATTR_MODULE`], then a header without it asking for its simp set.
+const SIMP_ATTR_SESSION: &str = "{\"cmd\": \"import SmokeSimpAttr\"}\n\n{\"cmd\": \"import Lean\\n#eval show Lean.MetaM Bool from do return (← Lean.Meta.getSimpExtension? `smoke_simp).isSome\"}\n\n";
+
+/// A REPL session of one command, the file `code`.
+fn repl_command(code: &str) -> String {
+    format!("{}\n\n", serde_json::json!({ "cmd": code }))
+}
+
+/// Stops the shared REPL servers started under `dir` (`slean repl --serve`, one per header), found
+/// by their command lines in /proc.
+fn stop_repl_servers(dir: &Path) {
+    let needle = dir.join("repl-server.sock").to_string_lossy().into_owned();
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return;
+    };
+    for p in procs.flatten() {
+        let Ok(pid) = p.file_name().to_string_lossy().parse::<i32>() else {
+            continue;
+        };
+        let cmdline = std::fs::read(p.path().join("cmdline")).unwrap_or_default();
+        let cmdline = String::from_utf8_lossy(&cmdline);
+        if cmdline.contains("--serve") && cmdline.contains(&needle) {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+    }
+}
 
 /// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
 /// [`FLAGGED_IMPORT`]'s modules.
@@ -1123,6 +1165,105 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
                 ));
             }
             Ok("the import's module data lists its extensions in its own modules' order".into())
+        },
+    );
+    // spec 011 FR32's covering rule, spec 042 FR2: the language server's worker for a file whose
+    // imports lack a module whose initializers ran in the zygote (for an earlier file's import, which
+    // the zygote made too) runs fresh. `UseRef` imports only `RefBase`, whose `initialize` makes an
+    // `IO.Ref`; after `MRef` (importing `RefDecl`, whose `initialize` pushes to it) was checked, it
+    // still finds it empty, as alone. Red first: "leaked: #[1]".
+    step(
+        &mut steps,
+        "env: a smaller closure in the language server",
+        || {
+            std::fs::write(dir.join("RefBase.lean"), REF_BASE).map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("RefDecl.lean"), REF_DECL).map_err(|e| e.to_string())?;
+            lean(&["-o", "out/RefBase.olean", "RefBase.lean"])?;
+            lean(&["-o", "out/RefDecl.olean", "RefDecl.lean"])?;
+            let env = [("LEAN_PATH".to_string(), out.to_string_lossy().into_owned())];
+            let log = dir.join("server-closures.log");
+            let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&log))?;
+            let mut diags: Vec<(Option<u64>, Value)> = Vec::new();
+            let r = (|| -> Result<Value, String> {
+                let root = format!("file://{}", dir.display());
+                let id = lsp.request(
+                    "initialize",
+                    json!({"processId": null, "rootUri": root, "capabilities": {}}),
+                )?;
+                answer(&mut lsp, id, "", Instant::now() + timeout, &mut diags)?;
+                lsp.notify("initialized", json!({}))?;
+                let mut check = |name: &str, text: &str| -> Result<Value, String> {
+                    let uri = format!("file://{}", dir.join(name).display());
+                    lsp.notify(
+                        "textDocument/didOpen",
+                        json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+                    )?;
+                    wait_version(&mut lsp, &uri, 1, timeout, &mut diags)
+                };
+                check("MRef.lean", REF_M)?;
+                // The zygote makes `MRef`'s import after its worker did.
+                std::thread::sleep(Duration::from_secs(3));
+                check("UseRef.lean", REF_USE)
+            })();
+            let _ = lsp.shutdown(Duration::from_secs(5));
+            let d = r?;
+            let (errors, _, _, _) = severities(&d);
+            if errors != 0 {
+                return Err(format!("UseRef.lean after MRef.lean: {d}"));
+            }
+            Ok("a file importing fewer modules than the zygote's checked fresh".into())
+        },
+    );
+    // spec 011 FR32: a REPL session's scope is the session, as in the reference REPL's one process:
+    // a later command's environment (importing `Lean` only) sees the simp set an earlier command's
+    // import registered (`register_simp_attr smoke_simp` in `SmokeSimpAttr`). Red first: `false`.
+    step(&mut steps, "env: a REPL session's earlier imports", || {
+        std::fs::write(dir.join("SmokeSimpAttr.lean"), SIMP_ATTR_MODULE)
+            .map_err(|e| e.to_string())?;
+        lean(&["-o", "out/SmokeSimpAttr.olean", "SmokeSimpAttr.lean"])?;
+        let env = [("LEAN_PATH".to_string(), out.to_string_lossy().into_owned())];
+        let text = repl_session(bin, dir, &env, SIMP_ATTR_SESSION)?;
+        if !text.contains("\"data\": \"true\"") {
+            return Err(format!("expected the simp set seen (`true`), got:\n{text}"));
+        }
+        Ok(
+            "a later header's environment sees what the session's earlier imports registered"
+                .into(),
+        )
+    });
+    // spec 011 FR32, spec 034 FR6: the sessions of a shared server (`SLEAN_REPL_SERVER`) see nothing
+    // of another header's session: after a session importing `RefDecl` (whose `initialize` pushes to
+    // `RefBase`'s `IO.Ref`), a session importing only `RefBase` finds it empty, as its own process
+    // does (one server per header). Red first: "leaked: #[1]".
+    step(
+        &mut steps,
+        "env: REPL server sessions of other headers",
+        || {
+            if !out.join("RefDecl.olean").exists() && !out.join("RefDecl.slean").exists() {
+                std::fs::write(dir.join("RefBase.lean"), REF_BASE).map_err(|e| e.to_string())?;
+                std::fs::write(dir.join("RefDecl.lean"), REF_DECL).map_err(|e| e.to_string())?;
+                lean(&["-o", "out/RefBase.olean", "RefBase.lean"])?;
+                lean(&["-o", "out/RefDecl.olean", "RefDecl.lean"])?;
+            }
+            let sock = dir.join("repl-server.sock");
+            let env = [
+                ("LEAN_PATH".to_string(), out.to_string_lossy().into_owned()),
+                (
+                    "SLEAN_REPL_SERVER".to_string(),
+                    sock.to_string_lossy().into_owned(),
+                ),
+            ];
+            let first = repl_session(bin, dir, &env, &repl_command(REF_M))?;
+            let second = repl_session(bin, dir, &env, &repl_command(REF_USE))?;
+            // The servers this step started (one per header), by the pid files their sockets' locks
+            // hold: stopped, as no later step talks to them.
+            stop_repl_servers(dir);
+            if second.contains("leaked") {
+                return Err(format!(
+                    "the second session saw the first's package state:\n{first}\n{second}"
+                ));
+            }
+            Ok("a session of another header served by a server of its own".into())
         },
     );
     // spec 011 FR32: `importModules` goes through the environment loader: an import again is the

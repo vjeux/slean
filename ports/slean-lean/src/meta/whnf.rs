@@ -2442,7 +2442,10 @@ pub mod exports {
             let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
             lean_obj::Obj::boxed(crate::data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
         });
-        if find_expr(is_dite.as_obj(), &e).get().is_none() {
+        if slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(is_dite.as_obj()), &e)
+            .get()
+            .is_none()
+        {
             let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
             super::no_dite_memo_insert(addr, e.clone(), hb);
             return Ok(e);
@@ -2460,11 +2463,6 @@ pub mod exports {
             _ => Ok(Step::Continue(None)),
         };
         core_transform(m, &e, &mut pre, &mut core_done)
-    }
-
-    lean_obj::import! {
-        /// `Expr.findImpl? p e` (`@[extern "lean_find_expr"]`): `p` and `e` borrowed.
-        fn find_expr(p: &lean_obj::Obj, e: &Expr) -> lean_types::Option<Expr> = "lean_find_expr";
     }
 
     /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.

@@ -27,6 +27,9 @@ mod build_cli;
 /// slean-lean's port at startup.
 mod cadical_search;
 mod export;
+/// spec 042 FR4: the per-user fork server of `lean FILE.lean` runs.
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod fork_server;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
@@ -128,6 +131,7 @@ pub fn library_setup() {
         slean_lean::env::native_slean::install_store_hook();
         slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
         slean_base::panic::install_hook();
+        slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
     });
 }
 
@@ -182,6 +186,8 @@ pub fn main() {
     // modules held natively as `lean` does.
     slean_lean::env::native_slean::install_store_hook();
     slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+    // a panic's backtrace frames demangled as stock's are (object.cpp's `print_backtrace`)
+    slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
     // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
     // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
     slean_ir::leanc::set_link_planner(slean_ir::exe_link::plan_leanc);
@@ -340,18 +346,18 @@ pub fn main() {
             std::process::exit(code);
         }
     }
-    // spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's
-    // `proof_cache`, on by default); Lean's own option parsing never sees it.
-    let args: Vec<std::ffi::OsString> = if args.iter().skip(1).any(|a| a == "--no-proof-cache") {
-        slean_lean::elab::proof_cache::disable();
-        let mut it = args.into_iter();
-        it.next()
-            .into_iter()
-            .chain(it.filter(|a| a != "--no-proof-cache"))
-            .collect()
-    } else {
-        args
-    };
+    // spec 042 FR4: a run of a file, forked from the fork server of its environment.
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    {
+        let rest: Vec<String> = args[1..]
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if let Some(code) = fork_server::client(&rest) {
+            std::process::exit(code);
+        }
+    }
+    let args = proof_cache_flag(args);
     // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
     crate::aot::load_from_env();
@@ -371,6 +377,19 @@ pub fn main() {
             "this build of slean {version} does not link Lean's frontend; build it with `cargo xtask stdlib` and SLEAN_INTERNAL_LINK_ARGS (see ports/slean-frontend/README.md)"
         )),
     }
+}
+
+/// spec 017 DEC-8: `--no-proof-cache` turns the proof-term cache off (slean-elab's `proof_cache`,
+/// on by default) and leaves the command line: Lean's own option parsing never sees it (in a run
+/// forked from the fork server too, spec 042 FR4).
+pub(crate) fn proof_cache_flag<S: AsRef<std::ffi::OsStr>>(args: Vec<S>) -> Vec<S> {
+    if !args.iter().any(|a| a.as_ref() == "--no-proof-cache") {
+        return args;
+    }
+    slean_lean::elab::proof_cache::disable();
+    args.into_iter()
+        .filter(|a| a.as_ref() != "--no-proof-cache")
+        .collect()
 }
 
 struct CheckArgs {

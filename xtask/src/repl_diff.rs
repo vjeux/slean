@@ -458,7 +458,6 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }
         Some("diff") => diff(&a, &out),
-        Some("bench") => crate::repl_bench::run(&a),
         Some("serve-mem") => crate::repl_serve_mem::run(&a),
         _ => Err(format!("usage:\n{USAGE}")),
     }

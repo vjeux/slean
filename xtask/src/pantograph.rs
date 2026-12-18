@@ -21,7 +21,7 @@ pub const USAGE: &str =
                [--modules M,M...] [--mode process|tactics] [--sessions N] [--timeout-ms T]
                [--tactics T;T;...] [--n N] [--out FILE] [--compare FILE]
       Pantograph's `repl` at PATH (built by the toolchain whose `lean` is in DIR, which it runs to
-      find its sysroot) on the proofs of FILE (JSON lines {id, code}, as `kimina files` writes),
+      find its sysroot) on the proofs of FILE (JSON lines {id, code}),
       N sessions at once (default 8), each importing the modules (default Mathlib,Aesop) once.
       `process` (default): `frontend.process` of each file without its imports; outcome valid,
       sorry or lean_error (an error message), with the messages. `tactics`: the theorem's goal
