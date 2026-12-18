@@ -920,7 +920,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     stamp("import orders", t1);
     // spec 002 FR29: the initializer chains the tables list skip the Init and Std modules that
     // have nothing to initialize (see `flatten_inits`).
-    let init_chains = InitChains::new(&env, &search_for_inits(sysroot))?;
+    let mut init_chains = InitChains::new(&env, &search_for_inits(sysroot))?;
     let rust_named = crate::glue_symbols::rust_referenced_symbols(&crate::util::repo_root());
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
@@ -1531,7 +1531,10 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             ))?;
         }
     }
-    // spec 002 FR29: the no-op initializers follow the tables' imports.
+    // spec 002 FR29: the no-op initializers follow the tables' imports, as just written.
+    if module_init {
+        init_chains.reread_tables();
+    }
     let noop = init_chains.noop_initializers();
     // spec 002 FR29: and every initializer the tables call is defined, by a row or a no-op.
     let missing = init_chains.uninitialized_imports(&noop);
@@ -2402,6 +2405,21 @@ struct InitChains {
         std::cell::RefCell<std::collections::HashMap<String, std::collections::BTreeSet<String>>>,
 }
 
+/// spec 016: the modules the crates' module-initializer tables swap.
+fn swapped_modules() -> std::collections::BTreeSet<String> {
+    let mut rust = std::collections::BTreeSet::new();
+    if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
+        for d in dirs.flatten() {
+            rust.extend(
+                crate::module_init::tables_of(&d.path())
+                    .into_iter()
+                    .map(|e| e.module),
+            );
+        }
+    }
+    rust
+}
+
 impl InitChains {
     fn new(env: &slean_ir::fileenv::FileEnv, search: &[PathBuf]) -> Result<Self, String> {
         use slean_ir::name::{IrPhases, module_init_fn_name};
@@ -2414,22 +2432,11 @@ impl InitChains {
             module_of_stem.insert(stem, m.name.to_string());
             imports.insert(m.name.to_string(), crate::ir_skeleton::import_order_of(m));
         }
-        let mut rust = std::collections::BTreeSet::new();
-        if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
-            for d in dirs.flatten() {
-                // spec 016: the modules a crate's module-initializer table swaps.
-                rust.extend(
-                    crate::module_init::tables_of(&d.path())
-                        .into_iter()
-                        .map(|e| e.module),
-                );
-            }
-        }
         let rust_read = rust_read_globals();
         let chains = InitChains {
             module_of_stem,
             imports,
-            rust,
+            rust: swapped_modules(),
             rust_read,
             search: search.to_vec(),
             work: Default::default(),
@@ -2439,6 +2446,14 @@ impl InitChains {
             chains.write_report(std::path::Path::new(&path));
         }
         Ok(chains)
+    }
+
+    /// The swapped modules read again from the tables, which `--module-init` writes before the
+    /// no-op list is computed: a module given its first row leaves the list in the same run.
+    fn reread_tables(&mut self) {
+        self.rust = swapped_modules();
+        self.work.borrow_mut().clear();
+        self.reach_memo.borrow_mut().clear();
     }
 
     /// Whether `module`'s compiled initializer has steps of its own (`init_schedule`); an
