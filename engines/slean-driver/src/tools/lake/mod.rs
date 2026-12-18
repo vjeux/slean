@@ -43,9 +43,6 @@ fn run(_args: Vec<CString>) -> i32 {
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> ! {
     slean_base::panic::install_hook();
-    // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
-    // any of Lean's initializers runs.
-    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     let os_to_cstring = |a: &std::ffi::OsStr| -> Result<CString, std::ffi::NulError> {
         #[cfg(unix)]
         {

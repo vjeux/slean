@@ -6,7 +6,6 @@
 //! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
 //! any crate of the binary can define.
 
-use slean_rt::lean::*;
 use std::ffi::{CString, c_void};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
@@ -202,39 +201,6 @@ macro_rules! module_init {
             }
         }
     };
-}
-
-/// The evaluator of a nullary declaration's IR body (slean-ir's interpreter), which a binary
-/// registers before Lean's initializers run: an `init!` step computes with it a constant of a
-/// module whose ported constants the compiled initializer would register (spec 002 FR5).
-static CONSTANT_EVALUATOR: OnceLock<fn(&str, &str) -> Result<usize, String>> = OnceLock::new();
-
-/// Registers the constant evaluator (the first registration wins).
-pub fn set_constant_evaluator(f: fn(&str, &str) -> Result<usize, String>) {
-    let _ = CONSTANT_EVALUATOR.set(f);
-}
-
-/// The value (owned) of the nullary declaration `decl` of `module`, computed from its IR by the
-/// registered evaluator (`init!`).
-pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
-    eval_constant_bits(module, decl) as usize as *mut lean_object
-}
-
-/// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
-pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
-    let Some(f) = CONSTANT_EVALUATOR.get() else {
-        eprintln!(
-            "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
-        );
-        std::process::abort();
-    };
-    match f(module, decl) {
-        Ok(p) => p as u64,
-        Err(e) => {
-            eprintln!("slean: init! of {module}: {decl}: {e}");
-            std::process::abort();
-        }
-    }
 }
 
 #[cfg(test)]

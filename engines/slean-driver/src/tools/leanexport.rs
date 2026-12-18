@@ -68,6 +68,5 @@ fn run() -> i32 {
 /// FR26).
 pub fn main() -> ! {
     slean_base::panic::install_hook();
-    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     slean_rt::io::process_exit(run());
 }

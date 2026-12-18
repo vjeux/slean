@@ -7,14 +7,14 @@
 //! Two kinds of sites:
 //! - direct calls of a by-name API in hand-written code: `dlsym`, `dlopen`, lean-obj's
 //!   `dynsym::{lookup, find, dlsym_addr}`, slean-leanobj's `port::{resolve,
-//!   register_init_constant, eval_constant, eval_constant_bits, local_symbols}`, slean-ir's
+//!   register_init_constant, local_symbols}`, slean-ir's
 //!   `lookup_symbol`, and the builtin attributes' registrations. A site whose name argument is a
 //!   literal is enumerated; one whose name is computed is listed apart, with its expression,
 //!   unless it is a reviewed site of [`DYNAMIC`] (the wrappers whose names come from their
 //!   callers, the IR interpreter and JIT, user dynlibs);
 //! - the names the glue passes to those APIs, read from the module-initializer tables (spec 016
 //!   FR67, [`scan_module_init`]): each init step's function and each builtin step's registration
-//!   (`resolve`), and each constant's declaration (`eval_constant`).
+//!   (`resolve`).
 //!
 //! The templates the APIs are called from in macros (lean-obj-macros' `export!`, slean-leanobj's
 //! `macro_rules!`) take their names from the invocations, enumerated as above.
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  byname-check [--root DIR] [--tsv FILE] [--dynamic FILE] [--check]
       Every run-time by-name lookup site in crates/ (dlsym, dlopen, lean_obj::dynsym, the port
-      machinery's resolve and eval_constant, the module tables' names, the IR interpreter's
+      machinery's resolve, the module tables' names, the IR interpreter's
       native lookups, the builtin registrations) with each name it can reach, as TSV
       rows crate<TAB>file:line<TAB>api<TAB>symbol (--tsv, default stdout); the sites whose names
       are computed, with their expressions (--dynamic, default stderr). --check: fail on a
@@ -63,8 +63,6 @@ const CALLS: &[(&str, usize)] = &[
     ("lookup_native", 0),
     ("port::resolve", 0),
     ("register_init_constant", 1),
-    ("eval_constant", 1),
-    ("eval_constant_bits", 1),
     ("local_symbols", 1),
 ];
 
@@ -771,9 +769,9 @@ fn push_site(
 }
 
 /// spec 016: the names a crate's module-initializer table hands to the by-name APIs: its init
-/// steps' functions (`resolve`), its builtin steps' registrations the registry lacks (`resolve`),
-/// and its constants' declarations (`eval_constant`). Its initializers, globals and boxed forms
-/// are linked statics, reached by no name.
+/// steps' functions (`resolve`) and its builtin steps' registrations the registry lacks
+/// (`resolve`). Its initializers, globals, boxed forms and constants (Rust values or boxed
+/// literals, spec 002 FR5) are linked statics, reached by no name.
 fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
     let Ok(entries) = crate::module_init::parse(text) else {
         return;
@@ -802,11 +800,6 @@ fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
                     item,
                     "builtin step (resolve: a registration the builtin registry lacks)",
                     sym,
-                ),
-                (Some("constant"), _, Some(d)) => push(
-                    item,
-                    "constant step (eval_constant: the declaration's IR, interpreted)",
-                    d.trim_matches('"'),
                 ),
                 _ => {}
             }
@@ -871,8 +864,8 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
     }
 
     /// spec 040 FR40: a module-initializer table's names are its init steps' functions and builtin
-    /// steps' registrations (`resolve`) and its constants' declarations (`eval_constant`); its
-    /// initializers, globals and boxed forms are linked statics, reached by no name.
+    /// steps' registrations (`resolve`); its initializers, globals, boxed forms and boxed-literal
+    /// constants are linked statics, reached by no name.
     #[test]
     fn module_init_names() {
         let text = r#"lean_obj::lean_module_init! {
@@ -880,7 +873,7 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
         imports ["Init.Prelude"];
         globals [l_Lean_M_glob];
         scalar_globals [l_Lean_M_sc: u8];
-        steps [init l_Lean_M_init -> l_Lean_M_ext, constant l_Lean_M_c "Lean.M.c", builtin l_reg "Lean.M.elab" TermElab];
+        steps [init l_Lean_M_init -> l_Lean_M_ext, constant l_Lean_M_c "Lean.M.c" box u32 3, builtin l_reg "Lean.M.elab" TermElab];
     }
 }
 "#;
@@ -889,7 +882,7 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
         let names: BTreeSet<&str> = rows.iter().map(|r| r.symbol.as_str()).collect();
         assert_eq!(
             names,
-            BTreeSet::from(["l_Lean_M_init", "Lean.M.c", "l_reg"]),
+            BTreeSet::from(["l_Lean_M_init", "l_reg"]),
             "{names:?}"
         );
     }

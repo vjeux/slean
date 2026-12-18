@@ -719,15 +719,9 @@ pub(crate) enum InitStep {
         decl: LitStr,
         kind: Ident,
     },
-    /// An eager constant: its Rust value if it is a `global` port, else computed by the
-    /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant), or
-    /// boxed natively from the integer literal its body boxes (`boxed`).
-    Constant {
-        sym: Ident,
-        decl: LitStr,
-        scalar: Option<CTy>,
-        boxed: Option<(CTy, LitInt)>,
-    },
+    /// An eager constant boxed natively from the integer literal its body boxes (`box T n`). A
+    /// computed constant has a Rust port instead (spec 002 FR5: no IR is evaluated at run time).
+    Constant { sym: Ident, boxed: (CTy, LitInt) },
     /// spec 002 FR5: a constant whose `#[lean_export]` defines its global, stored at its place
     /// in the schedule (it may read a global an init entry before it set).
     Exported { sym: Ident },
@@ -771,23 +765,17 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
         } else {
             kw(&inner, "constant")?;
             let sym: Ident = inner.parse()?;
-            let decl: LitStr = inner.parse()?;
-            let mut boxed = None;
-            let mut scalar = None;
+            let _decl: LitStr = inner.parse()?;
             // `box` is a reserved word: not an identifier.
-            if inner.peek(Token![box]) {
-                inner.parse::<Token![box]>()?;
-                let t = parse_cty(&inner)?;
-                boxed = Some((t, inner.parse::<LitInt>()?));
-            } else if inner.peek(Ident) {
-                scalar = Some(parse_cty(&inner)?);
+            if !inner.peek(Token![box]) {
+                return Err(inner.error(
+                    "a `constant` step is a boxed literal (`box T n`): a computed constant has a Rust port (spec 002 FR5)",
+                ));
             }
-            out.push(InitStep::Constant {
-                sym,
-                decl,
-                scalar,
-                boxed,
-            });
+            inner.parse::<Token![box]>()?;
+            let t = parse_cty(&inner)?;
+            let boxed = (t, inner.parse::<LitInt>()?);
+            out.push(InitStep::Constant { sym, boxed });
         }
         if inner.peek(Token![,]) {
             inner.parse::<Token![,]>()?;
@@ -1561,11 +1549,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         }
                     }
                 }
-                InitStep::Constant {
-                    sym,
-                    boxed: Some((c, n)),
-                    ..
-                } => {
+                InitStep::Constant { sym, boxed: (c, n) } => {
                     let t = c.tokens();
                     quote! {
                         let v = ::lean_obj::ffi::into_raw(
@@ -1575,29 +1559,6 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         #sym = v;
                     }
                 }
-                InitStep::Constant {
-                    sym,
-                    decl,
-                    scalar: Some(c),
-                    ..
-                } => {
-                    let t = c.tokens();
-                    let value = match c {
-                        CTy::F64 => quote!(f64::from_bits(bits)),
-                        CTy::F32 => quote!(f32::from_bits(bits as u32)),
-                        _ => quote!(bits as #t),
-                    };
-                    quote! {
-                        let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
-                        let v: #t = #value;
-                        #sym = v;
-                    }
-                }
-                InitStep::Constant { sym, decl, .. } => quote! {
-                    let v = ::slean_leanobj::port::eval_constant(MODULE, #decl);
-                    lean_mark_persistent(v);
-                    #sym = v;
-                },
             });
         }
         out.extend(quote!(None));
@@ -1926,38 +1887,28 @@ mod tests {
     }
 
     /// spec 002 FR5: `init_steps` parse, a `_boxed_const_` constant's `box T n` included (`box`
-    /// is a reserved word), and the boxed literal is built natively.
+    /// is a reserved word), and the boxed literal is built natively. Any other `constant` step
+    /// (a computed scalar or object, which would evaluate the IR at run time) is refused.
     #[test]
     fn init_steps_parse_boxed_literals() {
         use syn::parse::Parser as _;
         let steps = init_step_list
             .parse2(quote::quote!([
                 init l_f -> l_g,
-                constant l_c "M.c" box u32 125,
-                constant l_s "M.s" u8,
-                constant l_o "M.o"
+                constant l_c "M.c" box u32 125
             ]))
             .expect("init_steps parse");
         assert!(matches!(
             &steps[1],
-            InitStep::Constant { boxed: Some((CTy::U32, n)), .. } if n.base10_digits() == "125"
+            InitStep::Constant { boxed: (CTy::U32, n), .. } if n.base10_digits() == "125"
         ));
-        assert!(matches!(
-            &steps[2],
-            InitStep::Constant {
-                scalar: Some(CTy::U8),
-                boxed: None,
-                ..
-            }
-        ));
-        assert!(matches!(
-            &steps[3],
-            InitStep::Constant {
-                scalar: None,
-                boxed: None,
-                ..
-            }
-        ));
+        for computed in [
+            quote::quote!([constant l_s "M.s" u8]),
+            quote::quote!([constant l_o "M.o"]),
+        ] {
+            let err = init_step_list.parse2(computed).err().expect("refused");
+            assert!(err.to_string().contains("boxed literal"), "{err}");
+        }
     }
 
     /// spec 016: a `_redArg` form keeps only the cells of the slots it keeps and poisons the

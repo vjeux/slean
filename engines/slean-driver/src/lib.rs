@@ -128,7 +128,6 @@ pub fn library_setup() {
         slean_lean::env::native_slean::install_store_hook();
         slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
         slean_base::panic::install_hook();
-        slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     });
 }
 
@@ -187,9 +186,6 @@ pub fn main() {
     slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);
     run_as_tool();
     slean_base::panic::install_hook();
-    // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
-    // any of Lean's initializers runs.
-    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.

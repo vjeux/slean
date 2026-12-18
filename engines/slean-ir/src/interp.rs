@@ -2032,66 +2032,6 @@ impl Drop for Interp {
     }
 }
 
-/// `init!`'s constant evaluator (spec 002 FR5): the value (owned, as an address) of the nullary
-/// declaration `decl` of `module`, computed from its IR in the running toolchain's `.ir` files,
-/// for a module whose compiled initializer `init!` replaces. Binaries register it with
-/// `slean_leanobj::port::set_constant_evaluator` before Lean's initializers run.
-pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String> {
-    // Lean's initializers run before anything else binds the interpreter to the runtime.
-    abi::load_process()?;
-    // spec 002 FR5: the module's own import closure, loaded at its first interpreted constant,
-    // and one interpreter over it whose constant cache its steps share. A later module inside an
-    // already-loaded closure reuses that environment and interpreter. (One environment per package
-    // root made a single interpreted startup constant load all of `Lean`'s IR: 1.9 s, 1.1 GB.)
-    type Loaded = (std::rc::Rc<Interp>, std::collections::HashSet<String>);
-    thread_local! {
-        static INTERPS: std::cell::RefCell<Vec<Loaded>> = const { std::cell::RefCell::new(Vec::new()) };
-    }
-    let found = INTERPS.with(|v| {
-        v.borrow()
-            .iter()
-            .find(|(_, mods)| mods.contains(module))
-            .map(|(i, _)| i.clone())
-    });
-    let interp = match found {
-        Some(i) => i,
-        None => {
-            let env = crate::fileenv::FileEnv::open_modules(
-                &[Name::from_dotted(module)],
-                &[init_lib_dir()?],
-            )?;
-            let mods = env
-                .module_order
-                .iter()
-                .map(|(m, _)| m.to_string())
-                .collect();
-            // Registered, so that the closures its constants make (stub closures) find it.
-            let env: Arc<dyn Env> = env.into_env();
-            let i = std::rc::Rc::new(Interp::new(env));
-            INTERPS.with(|v| v.borrow_mut().push((i.clone(), mods)));
-            i
-        }
-    };
-    let f = intern(&Name::parse_escaped(decl));
-    let v = interp.catch(|| interp.eval_body(f))?;
-    Ok(v as usize)
-}
-
-/// The running toolchain's `lib/lean`: beside the executable (`<prefix>/bin/lean`), holding Lean's
-/// core as `.olean` files or as a store (a release built with `--core-store`, spec 035 FR8: no
-/// `.olean` in it), else `$LEAN_SYSROOT`'s (or the reference toolchain's).
-fn init_lib_dir() -> Result<std::path::PathBuf, String> {
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(prefix) = exe.parent().and_then(|b| b.parent())
-    {
-        let lib = prefix.join("lib").join("lean");
-        if lib.join("Init.olean").exists() || lib.join(slean_db::native::STORE_FILE).exists() {
-            return Ok(lib);
-        }
-    }
-    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
-}
-
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
 pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
