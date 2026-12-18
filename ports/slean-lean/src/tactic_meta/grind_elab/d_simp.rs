@@ -127,7 +127,16 @@ pub fn mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: &DSimpArgs) -> 
             b::dsimp_match_pap().into_obj(),
         ),
     );
-    let post = b::eval_ground_pap(lean_obj::Obj::boxed(255));
+    let post = b::eval_ground_pap({
+        use lean_types::lean::meta::sym::d_simp::eval_ground::{
+            EvalStepConfig, EvalStepConfigApi as _,
+        };
+        // v4.37's `{}`: two fields (maxExponent 255, maxShiftLeft 65536), no longer a bare Nat.
+        lean_obj::Value::into_obj(EvalStepConfig::mk(
+            lean_obj::Nat::small(255),
+            lean_obj::Nat::small(65536),
+        ))
+    });
     add_d_simp_args(t, DMethods::mk(pre, post.into_obj()), args)
 }
 

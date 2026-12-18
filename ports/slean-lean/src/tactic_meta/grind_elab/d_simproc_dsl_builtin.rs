@@ -98,7 +98,17 @@ fn unsupported<T>() -> Res<T> {
     red_arg_boxed
 )]
 pub fn elab_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
-    Ok(eval_ground_pap(Obj::boxed(255)).into_obj())
+    Ok(eval_ground_pap({
+        use lean_types::lean::meta::sym::d_simp::eval_ground::{
+            EvalStepConfig, EvalStepConfigApi as _,
+        };
+        // v4.37's `{}`: two fields (maxExponent 255, maxShiftLeft 65536), no longer a bare Nat.
+        lean_obj::Value::into_obj(EvalStepConfig::mk(
+            lean_obj::Nat::small(255),
+            lean_obj::Nat::small(65536),
+        ))
+    })
+    .into_obj())
 }
 
 /// `elabZetaDeltaAll`.
