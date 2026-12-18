@@ -847,7 +847,7 @@ fn start_server(args: &Args, dir: &str) -> Result<Server, String> {
         .current_dir(dir)
         .env("LEAN_SERVER_HOST", "127.0.0.1")
         .env("LEAN_SERVER_PORT", port.to_string())
-        .env("LEAN_SERVER_LEAN_VERSION", "v4.36.0")
+        .env("LEAN_SERVER_LEAN_VERSION", "v4.35.0")
         .env(
             "LEAN_SERVER_MAX_REPLS",
             args.value("max-repls").unwrap_or("16"),

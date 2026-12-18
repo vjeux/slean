@@ -910,7 +910,6 @@ Thread stack sizes, thread finalizers.
 | `Std.Internal.UV.TCP.Socket.listen` <sub>Std/Internal/UV/TCP.lean:89</sub> | `lean_uv_tcp_listen` | 495 | yes | Starts listening for incoming connections on a TCP socket. |
 | `Std.Internal.UV.TCP.Socket.accept` <sub>Std/Internal/UV/TCP.lean:95</sub> | `lean_uv_tcp_accept` | 563 | yes | Accepts an incoming connection on a listening TCP socket. |
 | `Std.Internal.UV.TCP.Socket.tryAccept` <sub>Std/Internal/UV/TCP.lean:101</sub> | `lean_uv_tcp_try_accept` | 621 | yes | Tries to accept an incoming connection on a listening TCP socket. |
-| `Std.Internal.UV.TCP.Socket.waitAcceptable` <sub>Std/Internal/UV/TCP.lean:109</sub> | `lean_uv_tcp_wait_acceptable` | 669 | yes | Returns an `IO.Promise` that resolves once `socket` has a connection that `tryAccept` returns without waiting. |
 | `Std.Internal.UV.TCP.Socket.cancelAccept` <sub>Std/Internal/UV/TCP.lean:115</sub> | `lean_uv_tcp_cancel_accept` | 705 | yes | Cancels the accept request of a socket. |
 | `Std.Internal.UV.TCP.Socket.shutdown` <sub>Std/Internal/UV/TCP.lean:123</sub> | `lean_uv_tcp_shutdown` | 736 | yes | Shuts down an incoming connection on a listening TCP socket. |
 | `Std.Internal.UV.TCP.Socket.getPeerName` <sub>Std/Internal/UV/TCP.lean:129</sub> | `lean_uv_tcp_getpeername` | 804 | yes | Gets the remote address of a connected TCP socket. |

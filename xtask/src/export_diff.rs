@@ -163,7 +163,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                .join(".elan/toolchains/leanprover--lean4---v4.36.0/bin/leanexport")
+                .join(".elan/toolchains/leanprover--lean4---v4.35.0/bin/leanexport")
         });
     let out = args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-export-diff-{}", std::process::id()))

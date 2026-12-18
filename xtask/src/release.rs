@@ -4325,7 +4325,7 @@ mod tests {
         assert!(yml.contains("SDKROOT=$(xcrun --show-sdk-path)"));
         assert!(yml.contains("if: runner.os != 'Windows' && env.PROFILE == 'pgo'"));
         assert!(yml.contains(
-            "if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'"
+            "if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.35.0'"
         ));
         assert!(yml.contains("mountpoint -q /mnt"));
         assert!(yml.contains("target/slean-release/slean-install-*"));

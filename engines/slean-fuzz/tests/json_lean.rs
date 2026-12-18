@@ -41,8 +41,8 @@ fn sysroot() -> Option<PathBuf> {
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.35.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.35.0");
         return None;
     }
     Some(root)

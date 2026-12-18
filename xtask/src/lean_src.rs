@@ -251,7 +251,7 @@ pub fn vendored() -> Result<PathBuf, String> {
     let digest = tree_digest(files_on_disk(&dir)?);
     if digest != STDLIB_DIGEST {
         return Err(format!(
-            "{}: not Lean v4.36.0's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
+            "{}: not Lean v4.35.0's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
             dir.display()
         ));
     }

@@ -561,7 +561,7 @@ fn scan_inputs(
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
     let source = serde_json::json!({
-        "lean": "v4.36.0",
+        "lean": "v4.35.0",
         "mathlib_commit": rev,
         "libraries": libraries,
         "command": format!("cargo xtask abi-gen {command} --mathlib <mathlib4 at mathlib_commit>"),

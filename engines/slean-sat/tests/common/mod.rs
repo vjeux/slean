@@ -29,9 +29,9 @@ pub fn lean() -> Option<OsString> {
         .output()
         .expect("run lean --version");
     let version = String::from_utf8_lossy(&out.stdout);
-    if !version.contains("version 4.36.0,") {
+    if !version.contains("version 4.35.0,") {
         eprintln!(
-            "skipped: {} is not Lean v4.36.0: {}",
+            "skipped: {} is not Lean v4.35.0: {}",
             lean.display(),
             version.trim()
         );

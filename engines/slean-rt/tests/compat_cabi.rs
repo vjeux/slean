@@ -10,7 +10,7 @@ extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_vo
 }
 
 #[test]
-fn runtime_version_consts_match_v4_36() {
+fn runtime_version_consts_match_v4_35() {
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_MAJOR, 4);
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_MINOR, 35);
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_PATCH, 0);
@@ -53,7 +53,7 @@ fn string_data_roundtrip_utf8() {
 }
 
 #[test]
-fn c_abi_string_shims_match_v4_36() {
+fn c_abi_string_shims_match_v4_35() {
     // v4.35.0: `lean_string_to_utf8` borrows `b_lean_obj_arg`, `lean_string_data` is exported,
     // and `lean_decode_lossy_utf8` replaces each invalid byte plus trailing continuation bytes
     // with one U+FFFD (`lean_mk_string_lossy_recover`).
@@ -90,7 +90,7 @@ fn c_abi_string_shims_match_v4_36() {
 }
 
 #[test]
-fn monad_options_adapter_matches_v4_36_layout() {
+fn monad_options_adapter_matches_v4_35_layout() {
     use lean_obj::Value as _;
     let a = LString::new("restricted").into_obj();
     let b = LString::new("unrestricted").into_obj();

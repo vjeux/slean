@@ -375,10 +375,10 @@ mod tests {
             .map(std::path::PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".elan")));
         let Some(bin) = home
-            .map(|h| h.join("toolchains/leanprover--lean4---v4.36.0/bin/cadical"))
+            .map(|h| h.join("toolchains/leanprover--lean4---v4.35.0/bin/cadical"))
             .filter(|b| b.exists())
         else {
-            eprintln!("no Lean v4.36.0 `cadical` in elan: skipped");
+            eprintln!("no Lean v4.35.0 `cadical` in elan: skipped");
             return;
         };
         let dir = std::env::temp_dir().join(format!("slean-cadical-diff-{}", std::process::id()));
