@@ -1107,141 +1107,39 @@ pub fn register_simple_scoped_env_extension_with_summaries(
     build: Obj,
     add_imported: Obj,
 ) -> Result<Obj, ScopedIoError> {
-    use lean_obj::Shared;
-    use lean_types::lean::environment::{
-        EnvExtensionApi as _, OLeanEntriesApi as _, PersistentEnvExtensionApi as _,
-    };
     use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi as _;
+    // Every closure is built as v4.37's compiled `_redArg` builds it: a closure over one of its
+    // lambdas (exported below), so that a compacted region (an `--incr-save` or
+    // `--incr-header-save` snapshot, an import image) can save it by symbol. A Rust closure's
+    // boxed state is an external object, which the compactor refuses, and both the descriptor and
+    // the summary extension are reachable from the environment.
     let summary_name = Name::str(descr.name().clone(), LString::new("moduleSummary"));
-    let import_globals = {
-        let summary_name = Shared::new(summary_name.clone());
-        let initial = Shared::new(descr.initial().clone());
-        let add_imported = Shared::new(add_imported);
-        crate::server::support::closure_fn(3, move |a| {
-            let mut a = a.into_iter();
-            let (entries, ctx, world) = (
-                LArray::<Obj>::from_obj(a.next().unwrap()),
-                a.next().unwrap(),
-                a.next().unwrap(),
-            );
-            // Looked up by name, as referencing the summary extension from here would create a
-            // cycle through its export function, which the compactor cannot save.
-            let exts = LArray::<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(
-                lean_obj::monad::LeanRef::new(
-                    crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
-                        .get()
-                        .clone(),
-                )
-                .expect("persistentEnvExtensionsRef: an IO.Ref")
-                .get(),
-            );
-            let Some(summary_ext) = exts
-                .iter()
-                .find(|e| {
-                    lean_types::externs::init::prelude::name_beq(e.name(), summary_name.get())
-                })
-                .cloned()
-            else {
-                let msg = format!(
-                    "summary extension '{}' is not registered",
-                    crate::data::panic::name_str(summary_name.get())
-                );
-                return lean_obj::closure::est_out(Err(
-                    lean_types::init::system::io_error::Error::user_error(LString::new(&msg))
-                        .into_obj(),
-                ));
-            };
-            // `(← read).env`: the import context's first field.
-            let env =
-                LeanEnvironment::from_obj(ctx.ctor().expect("an ImportM context").field(0).clone());
-            let mods: Vec<Obj> = entries
-                .iter()
-                .enumerate()
-                .map(|(i, a)| {
-                    let summary = crate::env::environment::get_module_entries(
-                        Inhabited::mk(Obj::boxed(0)),
-                        &summary_ext,
-                        &env,
-                        &Nat::small(i),
-                        lean_types::lean::environment::OLeanLevel::Exported,
-                    )
-                    .get(0)
-                    .cloned();
-                    lean_types::Prod::<LOption<Obj>, Obj>::new(
-                        LOption::from_option(summary),
-                        a.clone(),
-                    )
-                    .into_obj()
-                })
-                .collect();
-            Closure::cast_ref(add_imported.get()).apply4(
-                initial.get().clone(),
-                LArray::from_vec(mods).into_obj(),
-                ctx,
-                world,
-            )
-        })
-    };
+    let import_globals = with_summaries_import_globals_pap(
+        summary_name.clone().into_obj(),
+        add_imported,
+        descr.initial().clone(),
+    );
     let ext = Ext::from_obj(register_simple_scoped_env_extension(
         descr.with_import_globals(import_globals.into_obj()),
     )?);
     // The summary extension: its exported entries summarize the scoped extension's global ones.
-    let export_entries_ex = {
-        let (ext, build) = (Shared::new(ext.clone()), Shared::new(build));
-        crate::server::support::closure_fn(2, move |a| {
-            let env = LeanEnvironment::from_obj(a[0].clone());
-            let ext = ext.get();
-            let pext =
-                lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
-                    ext.ext().as_obj(),
-                );
-            let stack = Stack::from_obj(crate::env::environment::persistent_state_ref(
-                || default_stack().into_obj(),
-                pext,
-                &env,
-                pext.to_env_extension().async_mode(),
-                &Name::anonymous(),
-                false,
-            ));
-            let es = export_entries_fn(ext.descr().clone(), env.clone(), stack);
-            let summarize = |es: &LArray<Entry<Obj>>| -> LArray<Obj> {
-                let globals: Vec<Obj> = es
-                    .iter()
-                    .filter_map(|e| match e.view() {
-                        EntryView::Global { a0 } => Some(a0.clone()),
-                        _ => None,
-                    })
-                    .collect();
-                if globals.is_empty() {
-                    LArray::new()
-                } else {
-                    LArray::from_vec(vec![
-                        Closure::cast_ref(build.get())
-                            .apply2(env.clone().into_obj(), LArray::from_vec(globals).into_obj()),
-                    ])
-                }
-            };
-            OLeanEntries::<LArray<Obj>>::mk(
-                summarize(es.exported()),
-                summarize(es.server()),
-                summarize(es.r#private()),
-            )
-            .into_obj()
-        })
-    };
-    let pure_unit = |arity: usize| {
-        crate::server::support::closure_fn(arity, |_| lean_obj::closure::est_out(Ok(Obj::boxed(0))))
-    };
     let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
-        summary_name, // `mkInitial := pure ()`
-        pure_unit(1).into_obj(),
+        summary_name,
+        // `mkInitial := pure ()`
+        with_summaries_mk_initial_pap(Obj::boxed(0)).into_obj(),
         // `addImportedFn := fun _ => pure ()`
-        pure_unit(3).into_obj(),
+        with_summaries_add_imported_fn_pap(Obj::boxed(0)).into_obj(),
         // `addEntryFn := fun s _ => s`
-        crate::server::support::closure_fn(2, |a| a[0].clone()).into_obj(),
-        export_entries_ex.into_obj(),
+        with_summaries_add_entry_fn_pap().into_obj(),
+        // `exportEntriesFnEx`, over the extension, `getState`'s default and `build`
+        with_summaries_export_entries_ex_pap(
+            ext.clone().into_obj(),
+            default_stack().into_obj(),
+            build,
+        )
+        .into_obj(),
         // `statsFn`'s default, `fun _ => .nil`
-        crate::server::support::closure_fn(1, |_| Obj::boxed(0)).into_obj(),
+        with_summaries_stats_fn_pap().into_obj(),
         AsyncMode::main_only(),
         LOption::none(),
         false,
@@ -1250,7 +1148,7 @@ pub fn register_simple_scoped_env_extension_with_summaries(
     let descr = lean_types::lean::environment::PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
         // `exportEntriesFn`'s default when `exportEntriesFnEx` is given: `fun _ => #[]`
-        crate::server::support::closure_fn(1, |_| LArray::<Obj>::new().into_obj()).into_obj(),
+        with_summaries_export_entries_fn_pap().into_obj(),
     );
     // `σ := Unit`, whose `Inhabited` value is `()`.
     crate::env::environment::register_persistent_env_extension_unsafe(
@@ -1258,6 +1156,183 @@ pub fn register_simple_scoped_env_extension_with_summaries(
         descr,
     )?;
     Ok(ext.into_obj())
+}
+
+lean_obj::import! {
+    pap fn with_summaries_import_globals_pap(summary_name: Obj, add_imported: Obj, initial: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__3___boxed" / 6;
+    pap fn with_summaries_export_entries_ex_pap(ext: Obj, stack_default: Obj, build: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__5" / 5;
+    pap fn with_summaries_mk_initial_pap(unit: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__6___boxed" / 2;
+    pap fn with_summaries_add_imported_fn_pap(unit: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__7___boxed" / 4;
+    pap fn with_summaries_add_entry_fn_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__0" / 2;
+    pap fn with_summaries_stats_fn_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__1" / 1;
+    pap fn with_summaries_export_entries_fn_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtensionWithSummaries___redArg___lam__2" / 1;
+}
+
+/// `registerSimpleScopedEnvExtensionWithSummaries`' `importGlobals` (`_redArg._lam_3`): the
+/// summary extension looked up by name in `persistentEnvExtensionsRef` (referencing it would
+/// create a cycle through its export function, which the compactor cannot save), then
+/// `addImported descr.initial` of each module's entries with its summary (its exported entries'
+/// first, `none` without one).
+#[lean_obj::lean_export(
+    "Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_3",
+    world,
+    boxed
+)]
+pub fn with_summaries_import_globals(
+    summary_name: Name,
+    add_imported: Obj,
+    initial: Obj,
+    as_: LArray<Obj>,
+    ctx: &lean_types::lean::environment::Context,
+) -> Obj {
+    use lean_obj::closure::est_out;
+    use lean_types::lean::environment::{ContextApi as _, PersistentEnvExtensionApi as _};
+    let exts =
+        LArray::<lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(
+            lean_obj::monad::LeanRef::new(
+                crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+                    .get()
+                    .clone(),
+            )
+            .expect("persistentEnvExtensionsRef: an IO.Ref")
+            .get(),
+        );
+    let Some(summary_ext) = exts
+        .iter()
+        .find(|e| lean_types::externs::init::prelude::name_beq(e.name(), &summary_name))
+        .cloned()
+    else {
+        let msg = format!(
+            "summary extension '{}' is not registered",
+            crate::data::panic::name_str(&summary_name)
+        );
+        return est_out(Err(ScopedIoError::user_error(LString::new(&msg)).into_obj()));
+    };
+    let env = ctx.env();
+    let mods: Vec<Obj> = as_
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let summary = crate::env::environment::get_module_entries(
+                Inhabited::mk(Obj::boxed(0)),
+                &summary_ext,
+                env,
+                &Nat::small(i),
+                lean_types::lean::environment::OLeanLevel::Exported,
+            )
+            .get(0)
+            .cloned();
+            lean_types::Prod::<LOption<Obj>, Obj>::new(LOption::from_option(summary), a.clone())
+                .into_obj()
+        })
+        .collect();
+    // `addImported`'s `EST.Out`, as the compiled lambda returns it
+    closure(&add_imported).apply4(
+        initial,
+        LArray::from_vec(mods).into_obj(),
+        ctx.clone().into_obj(),
+        Obj::boxed(0),
+    )
+}
+
+/// The summary extension's `exportEntriesFnEx` (`_redArg._lam_5`): the scoped extension's
+/// exported entries at each level, their global ones summarized by `build` (`#[build env
+/// globals]`, or `#[]` without any).
+#[lean_obj::lean_export("Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_5")]
+pub fn with_summaries_export_entries_ex(
+    ext: Obj,
+    stack_default: Obj,
+    build: Obj,
+    env: LeanEnvironment,
+    _level: Obj,
+) -> Obj {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, OLeanEntriesApi as _, PersistentEnvExtensionApi as _,
+    };
+    let ext = Ext::from_obj(ext);
+    let pext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+        ext.ext().as_obj(),
+    );
+    let stack = Stack::from_obj(crate::env::environment::persistent_state_ref(
+        || stack_default.clone(),
+        pext,
+        &env,
+        pext.to_env_extension().async_mode(),
+        &Name::anonymous(),
+        false,
+    ));
+    let es = export_entries_fn(ext.descr().clone(), env.clone(), stack);
+    // `summarize` (`_lam_4`)
+    let summarize = |es: &LArray<Entry<Obj>>| -> LArray<Obj> {
+        let globals: Vec<Obj> = es
+            .iter()
+            .filter_map(|e| match e.view() {
+                EntryView::Global { a0 } => Some(a0.clone()),
+                _ => None,
+            })
+            .collect();
+        if globals.is_empty() {
+            LArray::new()
+        } else {
+            LArray::from_vec(vec![
+                closure(&build)
+                    .apply2(env.clone().into_obj(), LArray::from_vec(globals).into_obj()),
+            ])
+        }
+    };
+    OLeanEntries::<LArray<Obj>>::mk(
+        summarize(es.exported()),
+        summarize(es.server()),
+        summarize(es.r#private()),
+    )
+    .into_obj()
+}
+
+/// The summary extension's `mkInitial := pure ()` (`_redArg._lam_6`, over `()`).
+#[lean_obj::lean_export(
+    "Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_6",
+    world,
+    boxed
+)]
+pub fn with_summaries_mk_initial(unit: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(unit))
+}
+
+/// The summary extension's `addImportedFn := fun _ => pure ()` (`_redArg._lam_7`, over `()`).
+#[lean_obj::lean_export(
+    "Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_7",
+    world,
+    boxed
+)]
+pub fn with_summaries_add_imported_fn(unit: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(unit))
+}
+
+/// The summary extension's `addEntryFn := fun s _ => s` (`_redArg._lam_0`).
+#[lean_obj::lean_export("Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_0")]
+pub fn with_summaries_add_entry_fn(s: Obj, _e: Obj) -> Obj {
+    s
+}
+
+/// The summary extension's `statsFn`, its default `fun _ => .nil` (`_redArg._lam_1`).
+#[lean_obj::lean_export("Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_1")]
+pub fn with_summaries_stats_fn(_s: Obj) -> lean_types::init::data::format::basic::Format {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    Format::nil()
+}
+
+/// The summary extension's `exportEntriesFn`, `fun _ => #[]` when `exportEntriesFnEx` is given
+/// (`_redArg._lam_2`).
+#[lean_obj::lean_export("Lean.registerSimpleScopedEnvExtensionWithSummaries._redArg._lam_2")]
+pub fn with_summaries_export_entries_fn(_env: Obj) -> LArray<Obj> {
+    LArray::new()
 }
 
 // ----- `Descr`'s hand-written `Inhabited` instance (Lean source: src/Lean/ScopedEnvExtension.lean),
