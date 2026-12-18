@@ -10,8 +10,9 @@ pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
       spec 016: rewrites what the IR decides for the attributed crates (each named crate):
       their module-initializer tables (src/module_init.rs), their generated attributes' ABI
       arguments, and ports/slean-init/gen/noop-initializers.txt. `cargo xtask abi-verify`
-      checks the same, and lean-types' items against the IR, writing nothing; with
-      `--keep-going` it reports every group of mismatches before failing.
+      checks the same, and lean-types' items against the IR, writing nothing. With
+      `--keep-going`, either reports every group of mismatches before failing, and
+      --module-init writes the tables of every port the IR backs.
   abi-gen --stats TYPE... [--lean-version V]
       Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
       for --lean-version) and the Rust type of each field of the named types.
@@ -819,9 +820,10 @@ pub(crate) const DERIVED_SECTION: Section = Section {
 ///   arguments and [`NOOP_INITIALIZERS`].
 ///
 /// `--init-gaps` also prints, for each module whose compiled initializer runs, the computed
-/// constants that have no Rust behind them (spec 016's condition). `--keep-going` (with
-/// `--verify`) reports every import!'s and every crate's mismatches before failing, instead of
-/// stopping at the first group (a Lean version bump's whole worklist, spec 036 FR5).
+/// constants that have no Rust behind them (spec 016's condition). `--keep-going` reports every
+/// import!'s and every crate's mismatches before failing, instead of stopping at the first group
+/// (a Lean version bump's whole worklist, spec 036 FR5); with `--module-init` it also writes each
+/// crate's table from the ports the IR backs, the stale ones skipped and reported.
 fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write as _;
@@ -833,7 +835,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         .collect();
     let module_init = args.iter().any(|a| a == "--module-init");
     let mode = if module_init { "abi-gen" } else { "abi-verify" };
-    let keep_going = !module_init && args.iter().any(|a| a == "--keep-going");
+    // With `--module-init` too: the tables are written for every port the IR backs.
+    let keep_going = args.iter().any(|a| a == "--keep-going");
     if keep_going {
         *crate::lean_export::DEFERRED_FAILURES.lock().unwrap() = Some(Vec::new());
     }
@@ -1450,11 +1453,11 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 }
             }
             if !unported.is_empty() {
-                return Err(format!(
+                fail(format!(
                     "{mode}: {}: slean's Rust names compiler-made function(s) no port provides (spec 016: port each by hand, or call the public declaration): {}",
                     dir.display(),
                     unported.join(", ")
-                ));
+                ))?;
             }
             // spec 016: a pending #[lean_export] type-checks its own glue.
             for (module, ports) in &pending_by_module {
@@ -1473,7 +1476,9 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                     check.errors.len(),
                     check.errors.join("\n  ")
                 ))?;
-                return Ok(());
+                if !module_init {
+                    return Ok(());
+                }
             }
             if module_init {
                 crate::lean_export::set_attributes(&check.fixes)?;
