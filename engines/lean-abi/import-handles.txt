@@ -95,9 +95,10 @@ Lean.Meta.Sym.Arith.PolyM	PolyM	7	--r-c-c
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM	DefEqM	7	--r-c-c
 # `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
 Lean.Meta.Sym.Arith.NormM	NormM	8	-r-r-c-c
-# bv_decide's reflection monads (Lean v4.35.0: `M` stacked on SymM with 8 slots, `LemmaM` with 9 slots).
-Lean.Meta.Tactic.BVDecide.M	ReifyM	8	-r-r-c-c
-Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	9	r-r-r-c-c
+# bv_decide's reflection monads (Lean v4.33.1: `M := StateRefT State MetaM`, `LemmaM :=
+# StateRefT LemmaState M`): pointer-keyed caches, restored.
+Lean.Meta.Tactic.BVDecide.M	ReifyM	5	r-c-c
+Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	6	rr-c-c
 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM	PreProcessM	6	-c-c-c
 # `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).
 _private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.SimprocM	SimprocM	10	r--r-r-c-c

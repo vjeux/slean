@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's bv_decide reflection (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0):
+//! Port of Lean v4.33.1's bv_decide reflection (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0):
 //! `src/Lean/Meta/Tactic/BVDecide/Reflect/{ReifiedBVExpr, ReifiedBVPred, ReifiedBVLogical,
 //! ReifiedLemmas, SatAtBVLogical, Reify}.lean`, with `Reflect/Basic.lean`'s `evalsAtAtoms`
 //! caches and `LemmaM.with*Cache`.
@@ -13,15 +13,12 @@ use super::basic::{
 };
 use crate::core::rt::trace::MetaStack;
 use crate::sym::expr_match::safe::{app_of, spine};
-use crate::sym::lit_values::{get_bitvec_value, get_nat_value};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Hyp, HypApi};
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
     ReifiedBVExpr, ReifiedBVExprApi, ReifiedBVLogical, ReifiedBVLogicalApi, ReifiedBVPred,
     ReifiedBVPredApi, SatAtBVLogical, SatAtBVLogicalApi, StateApi,
@@ -32,7 +29,7 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVBinOp, BVBinPred, BVExpr, BVExprApi, BVPred, BVPredApi, BVUnOp, BVUnOpApi,
 };
-use lean_types::monad::{LemmaM, ReifyFamily, ReifyM, SymM};
+use lean_types::monad::{LemmaM, ReifyFamily, ReifyM};
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
 
@@ -165,15 +162,6 @@ fn le(e: &Expr, f: &Name, n: usize) -> Option<Vec<Expr>> {
     app_of(&h, &args, f, n).map(|a| a.to_vec())
 }
 
-/// The `SymM` layer of a `ReifyM` handle.
-fn sym<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut SymM<'a> {
-    super::basic::reify_sym(m)
-}
-
-fn share(m: &mut ReifyM<'_>, e: Expr) -> Res<Expr> {
-    crate::sym::sym_m::share(sym(m), e)
-}
-
 /// A do-block `match_expr e with`: `instantiateMVarsIfMVarApp e`.
 fn match_discr<'a, M: MetaStack<'a>>(m: &mut M, e: &Expr) -> Expr {
     use crate::meta::basic::MetaOps;
@@ -185,6 +173,19 @@ fn match_discr<'a, M: MetaStack<'a>>(m: &mut M, e: &Expr) -> Expr {
     } else {
         e.clone()
     }
+}
+
+/// `getNatValue? e` (Lean.Meta.LitValues, at `MetaM`).
+fn nat_value<'a, M: MetaStack<'a>>(m: &mut M, e: &Expr) -> Res<Option<Nat>> {
+    crate::meta::lit_values::get_nat_value_q(m.meta_m_mut(), e)
+}
+
+/// `instantiateMVars (← whnfR (← inferType e))`.
+fn whnf_r_type<'a, M: MetaStack<'a>>(m: &mut M, e: &Expr) -> Res<Expr> {
+    use crate::meta::basic::MetaOps;
+    let ty = crate::meta::imports::infer_type(m.meta_m_mut(), e.clone())?;
+    let ty = crate::meta::imports::whnf_r(m.meta_m_mut(), ty)?;
+    Ok(m.meta_m_mut().instantiate_mvars(ty))
 }
 
 fn opt(e: Option<Expr>) -> lean_types::Option<Expr> {
@@ -242,7 +243,7 @@ fn atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
 
 /// The `evalsAtAtoms` cache shared by the three reified kinds (Reflect/Basic.lean).
 fn evals_at_atoms(m: &mut ReifyM<'_>, original: &Expr, proof: &Obj) -> Res<Option<Expr>> {
-    let key = ExprPtr::mk(original.clone());
+    let key = original.clone();
     if let Some(hit) = m.with_state(|s| s.evals_at_cache().get(&key).cloned()) {
         return Ok(hit.get().cloned());
     }
@@ -280,7 +281,7 @@ pub fn bv_logical_evals_at_atoms(m: &mut ReifyM<'_>, r: &ReifiedBVLogical) -> Re
 /// `ReifiedBVExpr.mkEvalExpr w expr`: `BVExpr.eval atoms expr`.
 pub fn bv_expr_mk_eval_expr(m: &mut ReifyM<'_>, w: &Nat, expr: &Expr) -> Res<Expr> {
     let atoms = atoms_assignment_expr(m)?;
-    share(m, app(c(BVEXPR_EVAL.get()), &[&nat(w), &atoms, expr]))
+    Ok(app(c(BVEXPR_EVAL.get()), &[&nat(w), &atoms, expr]))
 }
 
 /// `ReifiedBVExpr.mkBVRefl w expr`.
@@ -296,15 +297,16 @@ pub fn mk_bv_refl(w: &Nat, expr: &Expr) -> Expr {
 }
 
 /// `ReifiedBVExpr.getNatOrBvValue? ty expr`.
-pub fn get_nat_or_bv_value_q(m: &mut ReifyM<'_>, ty: &Expr, expr: &Expr) -> Option<Nat> {
+pub fn get_nat_or_bv_value_q(m: &mut ReifyM<'_>, ty: &Expr, expr: &Expr) -> Res<Option<Nat>> {
     let t = match_discr(m, ty);
     if le(&t, P_NAT.get(), 0).is_some() {
-        return get_nat_value(expr);
+        return nat_value(m, expr);
     }
     if le(&t, BITVEC.get(), 1).is_some() {
-        return get_bitvec_value(expr).map(|v| v.val().to_fin().val().clone());
+        let v = crate::meta::lit_values::get_bit_vec_value_q(m.meta_m_mut(), expr)?;
+        return Ok(v.map(|(_, distance)| distance));
     }
-    None
+    Ok(None)
 }
 
 /// `toExpr (val : BitVec w)`.
@@ -316,14 +318,10 @@ fn bv_lit(w: &Nat, val: &lean_types::init::prelude::BitVec) -> Expr {
 }
 
 /// `ReifiedBVExpr.mkBVConst val`.
-pub fn mk_bv_const(
-    m: &mut ReifyM<'_>,
-    w: &Nat,
-    val: &lean_types::init::prelude::BitVec,
-) -> Res<ReifiedBVExpr> {
+pub fn mk_bv_const(w: &Nat, val: &lean_types::init::prelude::BitVec) -> Res<ReifiedBVExpr> {
     let bv_expr = BVExpr::r#const(w.clone(), val.clone());
-    let expr = share(m, app(c(BVEXPR_CONST.get()), &[&nat(w), &bv_lit(w, val)]))?;
-    let synthetic_orig = share(m, bv_lit(w, val))?;
+    let expr = app(c(BVEXPR_CONST.get()), &[&nat(w), &bv_lit(w, val)]);
+    let synthetic_orig = bv_lit(w, val);
     Ok(ReifiedBVExpr::mk(
         w.clone(),
         bv_expr,
@@ -337,7 +335,6 @@ pub fn mk_bv_const(
 
 /// `ReifiedBVPred.mkBinPred lhs rhs lhsExpr rhsExpr pred origExpr`.
 pub fn mk_bin_pred(
-    m: &mut ReifyM<'_>,
     lhs: &ReifiedBVExpr,
     rhs: &ReifiedBVExpr,
     lhs_expr: &Expr,
@@ -358,18 +355,15 @@ pub fn mk_bin_pred(
         pred,
         rhs.bv_expr().clone(),
     );
-    let expr = share(
-        m,
-        app(
-            c(BVPRED_BIN.get()),
-            &[
-                &nat(lhs.width()),
-                lhs.expr(),
-                &super::basic::to_expr_bv_bin_pred(pred),
-                rhs.expr(),
-            ],
-        ),
-    )?;
+    let expr = app(
+        c(BVPRED_BIN.get()),
+        &[
+            &nat(lhs.width()),
+            lhs.expr(),
+            &super::basic::to_expr_bv_bin_pred(pred),
+            rhs.expr(),
+        ],
+    );
     let (lhs2, rhs2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
     let congr_thm = congr_thm.clone();
     let proof = proof_closure(move |m| {
@@ -410,7 +404,6 @@ pub fn mk_bin_pred(
 
 /// `ReifiedBVPred.mkGetLsbD sub subExpr idx origExpr`.
 pub fn mk_get_lsb_d(
-    m: &mut ReifyM<'_>,
     sub: &ReifiedBVExpr,
     sub_expr: &Expr,
     idx: &Nat,
@@ -418,13 +411,10 @@ pub fn mk_get_lsb_d(
 ) -> Res<ReifiedBVPred> {
     let bv_pred = BVPred::get_lsb_d(sub.width().clone(), sub.bv_expr().clone(), idx.clone());
     let idx_expr = nat(idx);
-    let expr = share(
-        m,
-        app(
-            c(BVPRED_GETLSBD.get()),
-            &[&nat(sub.width()), sub.expr(), &idx_expr],
-        ),
-    )?;
+    let expr = app(
+        c(BVPRED_GETLSBD.get()),
+        &[&nat(sub.width()), sub.expr(), &idx_expr],
+    );
     let (sub2, se2, ie2) = (sub.clone(), sub_expr.clone(), idx_expr.clone());
     let proof = proof_closure(move |m| {
         let Some(sub_proof) = bv_expr_evals_at_atoms(m, &sub2)? else {
@@ -466,7 +456,7 @@ pub fn logical_mk_trans(x: &Expr, y: &Expr, z: &Expr, hxy: &Expr, hyz: &Expr) ->
 /// `ReifiedBVLogical.mkEvalExpr expr`: `BVLogicalExpr.eval atoms expr`.
 pub fn logical_mk_eval_expr(m: &mut ReifyM<'_>, expr: &Expr) -> Res<Expr> {
     let atoms = atoms_assignment_expr(m)?;
-    share(m, app(c(BVLOGICALEXPR_EVAL.get()), &[&atoms, expr]))
+    Ok(app(c(BVLOGICALEXPR_EVAL.get()), &[&atoms, expr]))
 }
 
 fn bool_lit(b: bool) -> Expr {
@@ -478,13 +468,10 @@ fn bool_lit(b: bool) -> Expr {
 }
 
 /// `ReifiedBVLogical.mkBoolConst val`.
-pub fn mk_bool_const(m: &mut ReifyM<'_>, val: bool) -> Res<ReifiedBVLogical> {
+pub fn mk_bool_const(val: bool) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::r#const(val);
-    let expr = share(
-        m,
-        app(c(BOOLEXPR_CONST.get()), &[&c(BVPRED.get()), &bool_lit(val)]),
-    )?;
-    let synthetic_orig = share(m, bool_lit(val))?;
+    let expr = app(c(BOOLEXPR_CONST.get()), &[&c(BVPRED.get()), &bool_lit(val)]);
+    let synthetic_orig = bool_lit(val);
     Ok(ReifiedBVLogical::mk(
         bool_expr,
         synthetic_orig,
@@ -495,7 +482,6 @@ pub fn mk_bool_const(m: &mut ReifyM<'_>, val: bool) -> Res<ReifiedBVLogical> {
 
 /// `ReifiedBVLogical.mkGate lhs rhs lhsExpr rhsExpr gate origExpr`.
 pub fn mk_gate(
-    m: &mut ReifyM<'_>,
     lhs: &ReifiedBVLogical,
     rhs: &ReifiedBVLogical,
     lhs_expr: &Expr,
@@ -511,18 +497,15 @@ pub fn mk_gate(
     }
     .clone();
     let bool_expr = Logic::gate(gate, lhs.bv_expr().clone(), rhs.bv_expr().clone());
-    let expr = share(
-        m,
-        app(
-            c(BOOLEXPR_GATE.get()),
-            &[
-                &c(BVPRED.get()),
-                &super::basic::to_expr_gate(gate),
-                lhs.expr(),
-                rhs.expr(),
-            ],
-        ),
-    )?;
+    let expr = app(
+        c(BOOLEXPR_GATE.get()),
+        &[
+            &c(BVPRED.get()),
+            &super::basic::to_expr_gate(gate),
+            lhs.expr(),
+            rhs.expr(),
+        ],
+    );
     let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
     let proof = proof_closure(move |m| {
         let lhs_eval = logical_mk_eval_expr(m, l2.expr())?;
@@ -548,17 +531,9 @@ pub fn mk_gate(
 }
 
 /// `ReifiedBVLogical.mkNot sub subExpr origExpr`.
-pub fn mk_not(
-    m: &mut ReifyM<'_>,
-    sub: &ReifiedBVLogical,
-    sub_expr: &Expr,
-    orig_expr: &Expr,
-) -> Res<ReifiedBVLogical> {
+pub fn mk_not(sub: &ReifiedBVLogical, sub_expr: &Expr, orig_expr: &Expr) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::not(sub.bv_expr().clone());
-    let expr = share(
-        m,
-        app(c(BOOLEXPR_NOT.get()), &[&c(BVPRED.get()), sub.expr()]),
-    )?;
+    let expr = app(c(BOOLEXPR_NOT.get()), &[&c(BVPRED.get()), sub.expr()]);
     let (s2, se2) = (sub.clone(), sub_expr.clone());
     let proof = proof_closure(move |m| {
         let Some(sub_proof) = bv_logical_evals_at_atoms(m, &s2)? else {
@@ -581,7 +556,6 @@ pub fn mk_not(
 /// `ReifiedBVLogical.mkIte discr lhs rhs discrExpr lhsExpr rhsExpr origExpr`.
 #[allow(clippy::too_many_arguments)]
 pub fn mk_ite(
-    m: &mut ReifyM<'_>,
     discr: &ReifiedBVLogical,
     lhs: &ReifiedBVLogical,
     rhs: &ReifiedBVLogical,
@@ -595,13 +569,10 @@ pub fn mk_ite(
         lhs.bv_expr().clone(),
         rhs.bv_expr().clone(),
     );
-    let expr = share(
-        m,
-        app(
-            c(BOOLEXPR_ITE.get()),
-            &[&c(BVPRED.get()), discr.expr(), lhs.expr(), rhs.expr()],
-        ),
-    )?;
+    let expr = app(
+        c(BOOLEXPR_ITE.get()),
+        &[&c(BVPRED.get()), discr.expr(), lhs.expr(), rhs.expr()],
+    );
     let (d2, l2, r2) = (discr.clone(), lhs.clone(), rhs.clone());
     let (de2, le2, re2) = (discr_expr.clone(), lhs_expr.clone(), rhs_expr.clone());
     let proof = proof_closure(move |m| {
@@ -636,15 +607,12 @@ pub fn mk_ite(
 }
 
 /// `ReifiedBVLogical.ofPred bvPred`.
-pub fn of_pred(m: &mut ReifyM<'_>, bv_pred: &ReifiedBVPred) -> Res<ReifiedBVLogical> {
+pub fn of_pred(bv_pred: &ReifiedBVPred) -> Res<ReifiedBVLogical> {
     let bool_expr = Logic::literal(bv_pred.bv_pred().clone());
-    let expr = share(
-        m,
-        app(
-            c(BOOLEXPR_LITERAL.get()),
-            &[&c(BVPRED.get()), bv_pred.expr()],
-        ),
-    )?;
+    let expr = app(
+        c(BOOLEXPR_LITERAL.get()),
+        &[&c(BVPRED.get()), bv_pred.expr()],
+    );
     let p2 = bv_pred.clone();
     let proof = proof_closure(move |m| bv_pred_evals_at_atoms(m, &p2));
     Ok(ReifiedBVLogical::mk(
@@ -726,8 +694,8 @@ fn mk_cond_lemma(
     .clone();
     // The left disjunct: `!discr` for the true branch, `discr` for the false one.
     let (left_expr, left) = if branch {
-        let not_discr_expr = share(m, Expr::app(c(BOOL_NOT.get()), discr_expr.clone()))?;
-        let not_discr = mk_not(m, discr, discr_expr, &not_discr_expr)?;
+        let not_discr_expr = Expr::app(c(BOOL_NOT.get()), discr_expr.clone());
+        let not_discr = mk_not(discr, discr_expr, &not_discr_expr)?;
         (not_discr_expr, not_discr)
     } else {
         (discr_expr.clone(), discr.clone())
@@ -737,9 +705,8 @@ fn mk_cond_lemma(
         BEQ_BEQ.get().clone(),
         LArray::from_vec(vec![atom_expr.clone(), res_expr.clone()]),
     )?;
-    let eq_bv_expr = share(m, beq)?;
+    let eq_bv_expr = beq;
     let Some(eq_bv_pred) = mk_bin_pred(
-        m,
         atom,
         res_val,
         atom_expr,
@@ -750,17 +717,9 @@ fn mk_cond_lemma(
     else {
         return Ok(None);
     };
-    let eq_bv = of_pred(m, &eq_bv_pred)?;
-    let or_expr = share(m, app(c(BOOL_OR.get()), &[&left_expr, &eq_bv_expr]))?;
-    let imp = mk_gate(
-        m,
-        &left,
-        &eq_bv,
-        &left_expr,
-        &eq_bv_expr,
-        Gate::Or,
-        &or_expr,
-    )?;
+    let eq_bv = of_pred(&eq_bv_pred)?;
+    let or_expr = app(c(BOOL_OR.get()), &[&left_expr, &eq_bv_expr]);
+    let imp = mk_gate(&left, &eq_bv, &left_expr, &eq_bv_expr, Gate::Or, &or_expr)?;
     let imp2 = imp.clone();
     let width = res_val.width().clone();
     let (de, le2, re2, lft, eqe) = (
@@ -790,9 +749,10 @@ fn mk_cond_lemma(
 
 // ----- SatAtBVLogical.lean
 
-/// `SatAtBVLogical.of hyp`: a hypothesis `t = true` as a satisfied reflected term.
-pub fn sat_of(m: &mut LemmaM<'_>, hyp: &Hyp) -> Res<Option<SatAtBVLogical>> {
-    let ty = match_discr(m, hyp.r#type());
+/// `SatAtBVLogical.of h`: a proof `h` of `t = true` as a satisfied reflected term.
+pub fn sat_of(m: &mut LemmaM<'_>, h: &Expr) -> Res<Option<SatAtBVLogical>> {
+    let ty = whnf_r_type(m, h)?;
+    let ty = match_discr(m, &ty);
     let Some(a) = le(&ty, P_EQ.get(), 3) else {
         return Ok(None);
     };
@@ -803,7 +763,7 @@ pub fn sat_of(m: &mut LemmaM<'_>, hyp: &Hyp) -> Res<Option<SatAtBVLogical>> {
     let Some(bv_logical) = logical_of(m, lhs_expr)? else {
         return Ok(None);
     };
-    let (bl, le2, value) = (bv_logical.clone(), lhs_expr.clone(), hyp.value().clone());
+    let (bl, le2, value) = (bv_logical.clone(), lhs_expr.clone(), h.clone());
     let proof = sat_closure(move |m| {
         let eval_logic = logical_mk_eval_expr(m, bl.expr())?;
         let eval_proof =
@@ -824,15 +784,12 @@ pub fn sat_of(m: &mut LemmaM<'_>, hyp: &Hyp) -> Res<Option<SatAtBVLogical>> {
 }
 
 /// `SatAtBVLogical.and x y`.
-pub fn sat_and(m: &mut ReifyM<'_>, x: &SatAtBVLogical, y: &SatAtBVLogical) -> Res<SatAtBVLogical> {
+pub fn sat_and(x: &SatAtBVLogical, y: &SatAtBVLogical) -> SatAtBVLogical {
     let bv_expr = Logic::gate(Gate::And, x.bv_expr().clone(), y.bv_expr().clone());
-    let expr = share(
-        m,
-        app(
-            c(BOOLEXPR_GATE.get()),
-            &[&c(BVPRED.get()), &c(GATE_AND.get()), x.expr(), y.expr()],
-        ),
-    )?;
+    let expr = app(
+        c(BOOLEXPR_GATE.get()),
+        &[&c(BVPRED.get()), &c(GATE_AND.get()), x.expr(), y.expr()],
+    );
     let (x2, y2) = (x.clone(), y.clone());
     let proof = sat_closure(move |m| {
         let atoms = atoms_assignment_expr(m)?;
@@ -843,7 +800,7 @@ pub fn sat_and(m: &mut ReifyM<'_>, x: &SatAtBVLogical, y: &SatAtBVLogical) -> Re
             &[x2.expr(), y2.expr(), &atoms, &xs, &ys],
         ))
     });
-    Ok(SatAtBVLogical::mk(bv_expr, proof, expr))
+    SatAtBVLogical::mk(bv_expr, proof, expr)
 }
 
 /// `SatAtBVLogical.proveFalse x h`.
@@ -853,10 +810,7 @@ pub fn prove_false(m: &mut ReifyM<'_>, x: &SatAtBVLogical, h: &Expr) -> Res<Expr
         return crate::meta::imports::throw_error_meta(m.meta_m_mut(), msg);
     }
     let atoms_list = atoms_assignment_expr(m)?;
-    let eval_expr = share(
-        m,
-        app(c(BVLOGICALEXPR_EVAL.get()), &[&atoms_list, x.expr()]),
-    )?;
+    let eval_expr = app(c(BVLOGICALEXPR_EVAL.get()), &[&atoms_list, x.expr()]);
     let sat = run_sat(m, x.sat_at_atoms())?;
     Ok(app(
         c(STD_TACTIC_BVDECIDE_REFLECT_BOOL_FALSE_OF_EQ_TRUE_OF_EQ_FALSE.get()),
@@ -878,7 +832,7 @@ fn check_system(m: &mut LemmaM<'_>) -> Res<()> {
 /// variable (whose proof holds definitionally).
 pub fn mk_atom(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res<ReifiedBVExpr> {
     let ident = lookup(m, e, width, synthetic)?;
-    let expr = share(m, app(c(BVEXPR_VAR.get()), &[&nat(width), &nat(&ident)]))?;
+    let expr = app(c(BVEXPR_VAR.get()), &[&nat(width), &nat(&ident)]);
     Ok(ReifiedBVExpr::mk(
         width.clone(),
         BVExpr::var(width.clone(), ident),
@@ -891,12 +845,12 @@ pub fn mk_atom(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Re
 /// `ReifiedBVExpr.bitVecAtom x synthetic`: `x` as an atom when its type is a fixed-width
 /// `BitVec`.
 pub fn bit_vec_atom(m: &mut ReifyM<'_>, x: &Expr, synthetic: bool) -> Res<Option<ReifiedBVExpr>> {
-    let ty = crate::sym::infer_type::infer_type(sym(m), x.clone())?;
-    let t = crate::sym::instantiate_mvars_s::instantiate_mvars_s(sym(m), ty)?;
+    let t = whnf_r_type(m, x)?;
+    let t = match_discr(m, &t);
     let Some(a) = le(&t, BITVEC.get(), 1) else {
         return Ok(None);
     };
-    let Some(width) = get_nat_value(&a[0]) else {
+    let Some(width) = nat_value(m, &a[0])? else {
         return Ok(None);
     };
     Ok(Some(mk_atom(m, x, &width, synthetic)?))
@@ -904,20 +858,18 @@ pub fn bit_vec_atom(m: &mut ReifyM<'_>, x: &Expr, synthetic: bool) -> Res<Option
 
 /// `ReifiedBVPred.boolAtom origExpr`: a Boolean atom `t` as `(BitVec.ofBool t).getLsbD 0`.
 pub fn pred_bool_atom(m: &mut ReifyM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVPred>> {
-    let ty = crate::sym::infer_type::infer_type(sym(m), orig_expr.clone())?;
+    let ty = crate::meta::imports::infer_type(m.meta_m_mut(), orig_expr.clone())?;
+    let ty = match_discr(m, &ty);
     if le(&ty, BOOL.get(), 0).is_none() {
         return Ok(None);
     }
-    let atom_expr = share(m, Expr::app(c(BITVEC_OF_BOOL.get()), orig_expr.clone()))?;
+    let atom_expr = Expr::app(c(BITVEC_OF_BOOL.get()), orig_expr.clone());
     let atom = mk_atom(m, &atom_expr, &Nat::small(1), false)?;
     let bv_pred = BVPred::get_lsb_d(Nat::small(1), atom.bv_expr().clone(), Nat::small(0));
-    let expr = share(
-        m,
-        app(
-            c(BVPRED_GETLSBD.get()),
-            &[&nat_u(1), atom.expr(), &nat_u(0)],
-        ),
-    )?;
+    let expr = app(
+        c(BVPRED_GETLSBD.get()),
+        &[&nat_u(1), atom.expr(), &nat_u(0)],
+    );
     let (a2, e2) = (atom.clone(), orig_expr.clone());
     let proof = proof_closure(move |m| {
         let atom_eval = bv_expr_mk_eval_expr(m, a2.width(), a2.expr())?;
@@ -941,7 +893,7 @@ pub fn logical_bool_atom(m: &mut ReifyM<'_>, t: &Expr) -> Res<Option<ReifiedBVLo
     let Some(pred) = pred_bool_atom(m, t)? else {
         return Ok(None);
     };
-    Ok(Some(of_pred(m, &pred)?))
+    Ok(Some(of_pred(&pred)?))
 }
 
 /// `ReifiedBVExpr.of origExpr`: reify a bitvector term, or abstract it as an atom.
@@ -1022,18 +974,15 @@ fn binary_reflection(
         op,
         rhs.bv_expr().clone(),
     );
-    let expr = share(
-        m.inner_mut(),
-        app(
-            c(BVEXPR_BIN.get()),
-            &[
-                &nat(lhs.width()),
-                lhs.expr(),
-                &super::basic::to_expr_bv_bin_op(op),
-                rhs.expr(),
-            ],
-        ),
-    )?;
+    let expr = app(
+        c(BVEXPR_BIN.get()),
+        &[
+            &nat(lhs.width()),
+            lhs.expr(),
+            &super::basic::to_expr_bv_bin_op(op),
+            rhs.expr(),
+        ],
+    );
     let congr = Expr::app(c(congr_thm), nat(lhs.width()));
     let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
     let proof = proof_closure(move |m| binary_congr_proof(m, &l2, &r2, &le2, &re2, &congr));
@@ -1057,17 +1006,14 @@ fn unary_reflection(
     let Some(inner) = expr_go_or_atom(m, inner_expr)? else {
         return Ok(None);
     };
-    let expr = share(
-        m.inner_mut(),
-        app(
-            c(BVEXPR_UN.get()),
-            &[
-                &nat(inner.width()),
-                &super::basic::to_expr_bv_un_op(&op),
-                inner.expr(),
-            ],
-        ),
-    )?;
+    let expr = app(
+        c(BVEXPR_UN.get()),
+        &[
+            &nat(inner.width()),
+            &super::basic::to_expr_bv_un_op(&op),
+            inner.expr(),
+        ],
+    );
     let bv_expr = BVExpr::un(inner.width().clone(), op, inner.bv_expr().clone());
     let congr = c(congr_thm);
     let (i2, ie2) = (inner.clone(), inner_expr.clone());
@@ -1099,17 +1045,14 @@ fn shift_const_like_reflection(
         shift_op(distance.clone()),
         inner.bv_expr().clone(),
     );
-    let expr = share(
-        m.inner_mut(),
-        app(
-            c(BVEXPR_UN.get()),
-            &[
-                &nat(inner.width()),
-                &Expr::app(c(shift_op_name), nat(distance)),
-                inner.expr(),
-            ],
-        ),
-    )?;
+    let expr = app(
+        c(BVEXPR_UN.get()),
+        &[
+            &nat(inner.width()),
+            &Expr::app(c(shift_op_name), nat(distance)),
+            inner.expr(),
+        ],
+    );
     let congr = Expr::app(c(congr_thm), nat(distance));
     let (i2, ie2) = (inner.clone(), inner_expr.clone());
     let proof = proof_closure(move |m| unary_congr_proof(m, &i2, &ie2, &congr));
@@ -1144,18 +1087,15 @@ fn shift_reflection(
         inner.bv_expr().clone(),
         distance.bv_expr().clone(),
     );
-    let expr = share(
-        m.inner_mut(),
-        app(
-            c(shift_op_name),
-            &[
-                &nat(inner.width()),
-                &nat(distance.width()),
-                inner.expr(),
-                distance.expr(),
-            ],
-        ),
-    )?;
+    let expr = app(
+        c(shift_op_name),
+        &[
+            &nat(inner.width()),
+            &nat(distance.width()),
+            inner.expr(),
+            distance.expr(),
+        ],
+    );
     let congr = app(c(congr_thm), &[&nat(inner.width()), &nat(distance.width())]);
     let (i2, d2, ie2, de2) = (
         inner.clone(),
@@ -1184,11 +1124,11 @@ fn shift_arm(
     orig_expr: &Expr,
 ) -> Res<Option<ReifiedBVExpr>> {
     let (alpha, beta, inner_expr, distance_expr) = (&a[0], &a[1], &a[4], &a[5]);
-    let distance = get_nat_or_bv_value_q(m.inner_mut(), beta, distance_expr);
+    let distance = get_nat_or_bv_value_q(m.inner_mut(), beta, distance_expr)?;
     let Some(w) = le(alpha, BITVEC.get(), 1) else {
         return Ok(None);
     };
-    if get_nat_value(&w[0]).is_some() && distance.is_some() {
+    if nat_value(m, &w[0])?.is_some() && distance.is_some() {
         let msg = crate::core::rt::message::of_str(
             "internal error: constant shift should have been eliminated.",
         );
@@ -1282,7 +1222,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
         );
     }
     if let Some(a) = le(&t, P_SSHIFT_RIGHT.get(), 3) {
-        let Some(distance) = get_nat_value(&a[2]) else {
+        let Some(distance) = nat_value(m, &a[2])? else {
             return Ok(None);
         };
         return shift_const_like_reflection(
@@ -1324,20 +1264,17 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
         );
         let w_expr = nat(&w);
         let refl = crate::meta::app_builder::exports::mk_eq_refl(m.meta_m_mut(), w_expr.clone())?;
-        let expr = share(
-            m.inner_mut(),
-            app(
-                c(BVEXPR_APPEND.get()),
-                &[
-                    &nat(lhs.width()),
-                    &nat(rhs.width()),
-                    &w_expr,
-                    lhs.expr(),
-                    rhs.expr(),
-                    &refl,
-                ],
-            ),
-        )?;
+        let expr = app(
+            c(BVEXPR_APPEND.get()),
+            &[
+                &nat(lhs.width()),
+                &nat(rhs.width()),
+                &w_expr,
+                lhs.expr(),
+                rhs.expr(),
+                &refl,
+            ],
+        );
         let (l2, r2, le2, re2) = (lhs.clone(), rhs.clone(), lhs_expr.clone(), rhs_expr.clone());
         let proof = proof_closure(move |m| {
             let lhs_eval = bv_expr_mk_eval_expr(m, l2.width(), l2.expr())?;
@@ -1382,7 +1319,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
         let Some(inner) = expr_go_or_atom(m, inner_expr)? else {
             return Ok(None);
         };
-        let Some(n) = get_nat_value(n_expr) else {
+        let Some(n) = nat_value(m, &n_expr)? else {
             return Ok(None);
         };
         let new_w = inner.width().mul(&n);
@@ -1395,19 +1332,16 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
         let new_w_expr = nat(&new_w);
         let refl =
             crate::meta::app_builder::exports::mk_eq_refl(m.meta_m_mut(), new_w_expr.clone())?;
-        let expr = share(
-            m.inner_mut(),
-            app(
-                c(BVEXPR_REPLICATE.get()),
-                &[
-                    &nat(inner.width()),
-                    &new_w_expr,
-                    &nat(&n),
-                    inner.expr(),
-                    &refl,
-                ],
-            ),
-        )?;
+        let expr = app(
+            c(BVEXPR_REPLICATE.get()),
+            &[
+                &nat(inner.width()),
+                &new_w_expr,
+                &nat(&n),
+                inner.expr(),
+                &refl,
+            ],
+        );
         let (i2, ie2, n2) = (inner.clone(), inner_expr.clone(), n.clone());
         let proof = proof_closure(move |m| {
             let inner_eval = bv_expr_mk_eval_expr(m, i2.width(), i2.expr())?;
@@ -1429,10 +1363,10 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
     }
     if let Some(a) = le(&t, P_EXTRACT_LSB_Q.get(), 4) {
         let (start_expr, len_expr, inner_expr) = (&a[1], &a[2], &a[3]);
-        let Some(start) = get_nat_value(start_expr) else {
+        let Some(start) = nat_value(m, &start_expr)? else {
             return Ok(None);
         };
-        let Some(len) = get_nat_value(len_expr) else {
+        let Some(len) = nat_value(m, &len_expr)? else {
             return Ok(None);
         };
         let Some(inner) = expr_go_or_atom(m, inner_expr)? else {
@@ -1444,13 +1378,10 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
             len.clone(),
             inner.bv_expr().clone(),
         );
-        let expr = share(
-            m.inner_mut(),
-            app(
-                c(BVEXPR_EXTRACT.get()),
-                &[&nat(inner.width()), start_expr, len_expr, inner.expr()],
-            ),
-        )?;
+        let expr = app(
+            c(BVEXPR_EXTRACT.get()),
+            &[&nat(inner.width()), start_expr, len_expr, inner.expr()],
+        );
         let (i2, ie2, se2, lne2) = (
             inner.clone(),
             inner_expr.clone(),
@@ -1499,7 +1430,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
     for (head, op, op_name, congr) in rotates {
         if let Some(a) = le(&t, head, 3) {
             // rotateReflection
-            let Some(distance) = get_nat_value(&a[2]) else {
+            let Some(distance) = nat_value(m, &a[2])? else {
                 return Ok(None);
             };
             return shift_const_like_reflection(m, &distance, &a[1], op, op_name, congr, orig_expr);
@@ -1551,10 +1482,11 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
 
 /// `ReifiedBVExpr.of.goBvLit x`.
 fn go_bv_lit(m: &mut ReifyM<'_>, x: &Expr) -> Res<Option<ReifiedBVExpr>> {
-    let Some(v) = get_bitvec_value(x) else {
+    let Some((n, v)) = crate::meta::lit_values::get_bit_vec_value_q(m.meta_m_mut(), x)? else {
         return bit_vec_atom(m, x, false);
     };
-    Ok(Some(mk_bv_const(m, v.n(), v.val())?))
+    let val = slean_init::core_data::init::prelude::bit_vec_of_nat(&n, &v);
+    Ok(Some(mk_bv_const(&n, &val)?))
 }
 
 /// `ReifiedBVPred.of origExpr`.
@@ -1582,16 +1514,10 @@ fn pred_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVPred>> {
         let Some(sub) = bv_expr_of(m, sub_expr)? else {
             return Ok(None);
         };
-        let Some(idx) = get_nat_value(idx_expr) else {
+        let Some(idx) = nat_value(m, &idx_expr)? else {
             return Ok(None);
         };
-        return Ok(Some(mk_get_lsb_d(
-            m.inner_mut(),
-            &sub,
-            sub_expr,
-            &idx,
-            orig_expr,
-        )?));
+        return Ok(Some(mk_get_lsb_d(&sub, sub_expr, &idx, orig_expr)?));
     }
     Ok(None)
 }
@@ -1610,15 +1536,7 @@ fn pred_binary_reflection(
     let Some(rhs) = bv_expr_of(m, rhs_expr)? else {
         return Ok(None);
     };
-    mk_bin_pred(
-        m.inner_mut(),
-        &lhs,
-        &rhs,
-        lhs_expr,
-        rhs_expr,
-        pred,
-        orig_expr,
-    )
+    mk_bin_pred(&lhs, &rhs, lhs_expr, rhs_expr, pred, orig_expr)
 }
 
 /// `ReifiedBVLogical.of origExpr`.
@@ -1639,17 +1557,17 @@ fn logical_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVLogic
     check_system(m)?;
     let t = match_discr(m, orig_expr);
     if le(&t, BOOL_TRUE.get(), 0).is_some() {
-        return Ok(Some(mk_bool_const(m.inner_mut(), true)?));
+        return Ok(Some(mk_bool_const(true)?));
     }
     if le(&t, P_BOOL_FALSE.get(), 0).is_some() {
-        return Ok(Some(mk_bool_const(m.inner_mut(), false)?));
+        return Ok(Some(mk_bool_const(false)?));
     }
     if let Some(a) = le(&t, BOOL_NOT.get(), 1) {
         let sub_expr = &a[0];
         let Some(sub) = logical_go_or_atom(m, sub_expr)? else {
             return Ok(None);
         };
-        return Ok(Some(mk_not(m.inner_mut(), &sub, sub_expr, orig_expr)?));
+        return Ok(Some(mk_not(&sub, sub_expr, orig_expr)?));
     }
     if let Some(a) = le(&t, P_BOOL_AND.get(), 2) {
         return gate_reflection(m, &a[0], &a[1], Gate::And, orig_expr);
@@ -1679,14 +1597,7 @@ fn logical_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVLogic
             return Ok(None);
         };
         return Ok(Some(mk_ite(
-            m.inner_mut(),
-            &discr,
-            &lhs,
-            &rhs,
-            discr_expr,
-            lhs_expr,
-            rhs_expr,
-            orig_expr,
+            &discr, &lhs, &rhs, discr_expr, lhs_expr, rhs_expr, orig_expr,
         )?));
     }
     go_pred(m, orig_expr)
@@ -1707,13 +1618,7 @@ fn gate_reflection(
         return Ok(None);
     };
     Ok(Some(mk_gate(
-        m.inner_mut(),
-        &lhs,
-        &rhs,
-        lhs_expr,
-        rhs_expr,
-        gate,
-        orig_expr,
+        &lhs, &rhs, lhs_expr, rhs_expr, gate, orig_expr,
     )?))
 }
 
@@ -1722,7 +1627,7 @@ fn go_pred(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVLogical>
     let Some(pred) = pred_of(m, orig_expr)? else {
         return Ok(None);
     };
-    Ok(Some(of_pred(m.inner_mut(), &pred)?))
+    Ok(Some(of_pred(&pred)?))
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -1816,23 +1721,28 @@ pub fn entry_pred_of(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<Reif
 }
 
 /// `ReifiedBVExpr.getNatOrBvValue? ty expr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?", boxed, red_arg(x0, x1, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn entry_get_nat_or_bv_value_q(
     m: &mut ReifyM<'_>,
     ty: Expr,
     expr: Expr,
 ) -> Res<lean_types::Option<Nat>> {
-    Ok(lopt(get_nat_or_bv_value_q(m, &ty, &expr)))
+    Ok(lopt(get_nat_or_bv_value_q(m, &ty, &expr)?))
 }
 
 /// `ReifiedBVExpr.mkBVConst val` (`val : BitVec w`).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
 pub fn entry_mk_bv_const(
-    m: &mut ReifyM<'_>,
+    _m: &mut ReifyM<'_>,
     w: Nat,
     val: lean_types::init::prelude::BitVec,
 ) -> Res<ReifiedBVExpr> {
-    mk_bv_const(m, &w, &val)
+    mk_bv_const(&w, &val)
 }
 
 /// `ReifiedBVExpr.mkBVRefl w expr`.
@@ -1848,9 +1758,9 @@ pub fn entry_bv_expr_mk_eval_expr(m: &mut ReifyM<'_>, w: Nat, expr: Expr) -> Res
 }
 
 /// `ReifiedBVPred.mkBinPred lhs rhs lhsExpr rhsExpr pred origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkBinPred", boxed, red_arg(x0, x1, x2, x3, x4, x5, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed, repr(x4 = u8))]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkBinPred", boxed, red_arg(x0, x1, x2, x3, x4, x5, void), red_arg_boxed, repr(x4 = u8))]
 pub fn entry_mk_bin_pred(
-    m: &mut ReifyM<'_>,
+    _m: &mut ReifyM<'_>,
     lhs: ReifiedBVExpr,
     rhs: ReifiedBVExpr,
     lhs_expr: Expr,
@@ -1859,26 +1769,36 @@ pub fn entry_mk_bin_pred(
     orig_expr: Expr,
 ) -> Res<lean_types::Option<ReifiedBVPred>> {
     Ok(lopt(mk_bin_pred(
-        m, &lhs, &rhs, &lhs_expr, &rhs_expr, pred, &orig_expr,
+        &lhs, &rhs, &lhs_expr, &rhs_expr, pred, &orig_expr,
     )?))
 }
 
 /// `ReifiedBVPred.mkGetLsbD sub subExpr idx origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkGetLsbD", boxed, red_arg(x0, x1, x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkGetLsbD",
+    boxed,
+    red_arg(x0, x1, x2, x3, void),
+    red_arg_boxed
+)]
 pub fn entry_mk_get_lsb_d(
-    m: &mut ReifyM<'_>,
+    _m: &mut ReifyM<'_>,
     sub: ReifiedBVExpr,
     sub_expr: Expr,
     idx: Nat,
     orig_expr: Expr,
 ) -> Res<ReifiedBVPred> {
-    mk_get_lsb_d(m, &sub, &sub_expr, &idx, &orig_expr)
+    mk_get_lsb_d(&sub, &sub_expr, &idx, &orig_expr)
 }
 
 /// `ReifiedBVLogical.mkBoolConst val`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_bool_const(m: &mut ReifyM<'_>, val: bool) -> Res<ReifiedBVLogical> {
-    mk_bool_const(m, val)
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn entry_mk_bool_const(_m: &mut ReifyM<'_>, val: bool) -> Res<ReifiedBVLogical> {
+    mk_bool_const(val)
 }
 
 /// `ReifiedBVLogical.mkEvalExpr expr`.
@@ -1888,9 +1808,9 @@ pub fn entry_logical_mk_eval_expr(m: &mut ReifyM<'_>, expr: Expr) -> Res<Expr> {
 }
 
 /// `ReifiedBVLogical.mkGate lhs rhs lhsExpr rhsExpr gate origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate", boxed, red_arg(x0, x1, x2, x3, x4, x5, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed, repr(x4 = u8))]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate", boxed, red_arg(x0, x1, x2, x3, x4, x5, void), red_arg_boxed, repr(x4 = u8))]
 pub fn entry_mk_gate(
-    m: &mut ReifyM<'_>,
+    _m: &mut ReifyM<'_>,
     lhs: ReifiedBVLogical,
     rhs: ReifiedBVLogical,
     lhs_expr: Expr,
@@ -1898,14 +1818,19 @@ pub fn entry_mk_gate(
     gate: Gate,
     orig_expr: Expr,
 ) -> Res<ReifiedBVLogical> {
-    mk_gate(m, &lhs, &rhs, &lhs_expr, &rhs_expr, gate, &orig_expr)
+    mk_gate(&lhs, &rhs, &lhs_expr, &rhs_expr, gate, &orig_expr)
 }
 
 /// `ReifiedBVLogical.mkIte discr lhs rhs discrExpr lhsExpr rhsExpr origExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte",
+    boxed,
+    red_arg(x0, x1, x2, x3, x4, x5, x6, void),
+    red_arg_boxed
+)]
 pub fn entry_mk_ite(
-    m: &mut ReifyM<'_>,
+    _m: &mut ReifyM<'_>,
     discr: ReifiedBVLogical,
     lhs: ReifiedBVLogical,
     rhs: ReifiedBVLogical,
@@ -1915,7 +1840,6 @@ pub fn entry_mk_ite(
     orig_expr: Expr,
 ) -> Res<ReifiedBVLogical> {
     mk_ite(
-        m,
         &discr,
         &lhs,
         &rhs,
@@ -1927,14 +1851,19 @@ pub fn entry_mk_ite(
 }
 
 /// `ReifiedBVLogical.mkNot sub subExpr origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot", boxed, red_arg(x0, x1, x2, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot",
+    boxed,
+    red_arg(x0, x1, x2, void),
+    red_arg_boxed
+)]
 pub fn entry_mk_not(
-    m: &mut ReifyM<'_>,
+    _m: &mut ReifyM<'_>,
     sub: ReifiedBVLogical,
     sub_expr: Expr,
     orig_expr: Expr,
 ) -> Res<ReifiedBVLogical> {
-    mk_not(m, &sub, &sub_expr, &orig_expr)
+    mk_not(&sub, &sub_expr, &orig_expr)
 }
 
 /// `ReifiedBVLogical.mkRefl expr`.
@@ -1950,14 +1879,19 @@ pub fn entry_logical_mk_trans(x: Expr, y: Expr, z: Expr, hxy: Expr, hyz: Expr) -
 }
 
 /// `ReifiedBVLogical.ofPred bvPred`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_of_pred(m: &mut ReifyM<'_>, p: ReifiedBVPred) -> Res<ReifiedBVLogical> {
-    of_pred(m, &p)
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn entry_of_pred(_m: &mut ReifyM<'_>, p: ReifiedBVPred) -> Res<ReifiedBVLogical> {
+    of_pred(&p)
 }
 
 /// `addCondLemmas discr atom lhs rhs discrExpr atomExpr lhsExpr rhsExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.addCondLemmas", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.addCondLemmas", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_add_cond_lemmas(
     m: &mut LemmaM<'_>,
     discr: ReifiedBVLogical,
@@ -1984,7 +1918,7 @@ pub fn entry_add_cond_lemmas(
 
 /// `addCondLemmas.mkCondTrueLemma discr atom lhs discrExpr atomExpr lhsExpr rhsExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_cond_true_lemma(
     m: &mut ReifyM<'_>,
     discr: ReifiedBVLogical,
@@ -2010,7 +1944,7 @@ pub fn entry_mk_cond_true_lemma(
 
 /// `addCondLemmas.mkCondFalseLemma discr atom rhs discrExpr atomExpr lhsExpr rhsExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_cond_false_lemma(
     m: &mut ReifyM<'_>,
     discr: ReifiedBVLogical,
@@ -2035,19 +1969,15 @@ pub fn entry_mk_cond_false_lemma(
 }
 
 /// `SatAtBVLogical.and x y`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_sat_and(
-    m: &mut ReifyM<'_>,
-    x: SatAtBVLogical,
-    y: SatAtBVLogical,
-) -> Res<SatAtBVLogical> {
-    sat_and(m, &x, &y)
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and")]
+pub fn entry_sat_and(x: SatAtBVLogical, y: SatAtBVLogical) -> SatAtBVLogical {
+    sat_and(&x, &y)
 }
 
-/// `SatAtBVLogical.of hyp`.
+/// `SatAtBVLogical.of h`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.SatAtBVLogical.of", boxed)]
-pub fn entry_sat_of(m: &mut LemmaM<'_>, hyp: Hyp) -> Res<lean_types::Option<SatAtBVLogical>> {
-    Ok(lopt(sat_of(m, &hyp)?))
+pub fn entry_sat_of(m: &mut LemmaM<'_>, h: Expr) -> Res<lean_types::Option<SatAtBVLogical>> {
+    Ok(lopt(sat_of(m, &h)?))
 }
 
 /// `SatAtBVLogical.proveFalse x h`.

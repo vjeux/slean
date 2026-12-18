@@ -2499,7 +2499,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::bv_decide::external::{"Lean.Meta.Tactic.BVDecide.External.SolverResult", "Lean.Meta.Tactic.BVDecide.External.TimedOut"} in "Lean.Meta.Tactic.BVDecide.External";
     derived ::lean_types::lean::meta::tactic::bv_decide::normalize::ac::{"Lean.Meta.Tactic.BVDecide.Normalize.Op"} in "Lean.Meta.Tactic.BVDecide.Normalize.AC";
     derived ::lean_types::lean::meta::tactic::bv_decide::normalize::basic::{"Lean.Meta.Tactic.BVDecide.Normalize.MatchKind"} in "Lean.Meta.Tactic.BVDecide.Normalize.Basic";
-    derived ::lean_types::lean::meta::tactic::bv_decide::reflect::basic::{"Lean.Meta.Tactic.BVDecide.Normalize.Hyp", "Lean.Meta.Tactic.BVDecide.Normalize.HypSource", "Lean.Meta.Tactic.BVDecide.Normalize.Target"} in "Lean.Meta.Tactic.BVDecide.Normalize.Basic";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{"Lean.Meta.Tactic.Cbv.CbvEvalEntry", "Lean.Meta.Tactic.Cbv.CbvEvalState"} in "Lean.Meta.Tactic.Cbv.CbvEvalExt";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_simproc::{"Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs", "Lean.Meta.Tactic.Cbv.CbvSimprocDecl", "Lean.Meta.Tactic.Cbv.CbvSimprocDeclExtState", "Lean.Meta.Tactic.Cbv.CbvSimprocOLeanEntry", "Lean.Meta.Tactic.Cbv.CbvSimprocPhase", "Lean.Meta.Tactic.Cbv.CbvSimprocs"} in "Lean.Meta.Tactic.Cbv.CbvSimproc";
     derived ::lean_types::lean::meta::tactic::cbv::theorems_lookup::{"Lean.Meta.Tactic.Cbv.CbvTheoremsLookupState"} in "Lean.Meta.Tactic.Cbv.TheoremsLookup";

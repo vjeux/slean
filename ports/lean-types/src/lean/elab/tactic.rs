@@ -10,7 +10,6 @@ pub mod auto_try;
 pub mod basic;
 pub mod bool_to_prop_simps;
 pub mod builtin_tactic;
-pub mod bv_decide;
 pub mod calc;
 pub mod cbv;
 pub mod cbv_simproc;

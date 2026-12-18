@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): reading a SAT assignment back as bitvector values of the atoms, and
 //! explaining a counterexample (uninterpreted symbols, unused relevant hypotheses).
 //!
@@ -9,12 +9,11 @@
 
 use crate::core::rt::message::{MessageData, of_str};
 use crate::meta::basic::MetaOps;
-use lean_obj::{HashEq, Int, LArray, Nat, Obj, Value};
+use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{BitVec, BitVecApi, Fin, FinApi, Name};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample;
-use lean_types::lean::meta::tactic::bv_decide::reflect::basic::Hyp;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -140,21 +139,6 @@ pub fn reconstruct_counter_example(
 
 // ----- DiagnosisM
 
-/// `Hashable Hyp` and `BEq Hyp`: by the hypothesis's type.
-struct HypOps;
-
-impl KeyOps for HypOps {
-    fn hash(&self, k: &Obj) -> u64 {
-        <lean_types::lean::expr::kinds::Expr as HashEq>::lean_hash(Hyp::cast_ref(k).r#type().obj())
-    }
-    fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        <lean_types::lean::expr::kinds::Expr as HashEq>::lean_beq(
-            Hyp::cast_ref(a).r#type().obj(),
-            Hyp::cast_ref(b).r#type().obj(),
-        )
-    }
-}
-
 /// The elements of a `Std.HashSet` in its `toList` order (its fold order).
 fn set_to_list(s: &Obj) -> Vec<Obj> {
     hraw::fold(s, Vec::new(), |mut v, k, _| {
@@ -166,7 +150,7 @@ fn set_to_list(s: &Obj) -> Vec<Obj> {
 /// `Diagnosis`.
 struct Diagnosis {
     uninterpreted_symbols: HashSet<Expr>,
-    unused_relevant_hypotheses: Obj,
+    unused_relevant_hypotheses: HashSet<FVarId>,
     derived_equations: Vec<(Expr, Expr)>,
 }
 
@@ -391,7 +375,7 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
 fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
     let mut d = Diagnosis {
         uninterpreted_symbols: HashSet::empty(),
-        unused_relevant_hypotheses: HashSet::<Expr>::empty().into_obj(),
+        unused_relevant_hypotheses: HashSet::empty(),
         derived_equations: Vec::new(),
     };
 
@@ -402,11 +386,10 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
             ExprView::Fvar { fvar_id } => {
                 // `checkRelevantHypsUsed fvarId`.
                 for hyp in set_to_list(cex.unused_hypotheses().obj()) {
-                    let h = Hyp::cast_ref(&hyp);
-                    if crate::data::vocab::expr2::contains_fvar(h.r#type(), fvar_id) {
-                        let s = std::mem::replace(&mut d.unused_relevant_hypotheses, Obj::boxed(0));
-                        d.unused_relevant_hypotheses =
-                            hraw::insert(&HypOps, s, hyp.clone(), Obj::boxed(0), false);
+                    let hyp = FVarId::cast_ref(&hyp).clone();
+                    let ty = crate::meta::meta_basic::exports::fvar_id_get_type(m, hyp.clone())?;
+                    if crate::data::vocab::expr2::contains_fvar(&ty, fvar_id) {
+                        d.unused_relevant_hypotheses = d.unused_relevant_hypotheses.insert(hyp);
                     }
                 }
             }
@@ -416,20 +399,19 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
     Ok(d)
 }
 
-/// An explainer's list: the header, then `m!"\n  - {item}"` per element (each item given its
-/// prefix, as the interpolation nests it).
-fn explain(
-    header: &str,
-    items: Vec<Box<dyn FnOnce(MessageData) -> MessageData + '_>>,
-) -> Option<MessageData> {
+/// An explainer's message: `m!"{header}{list}"`, the list `MessageData.ofList`'s (none when it is
+/// empty).
+fn explain(header: &str, items: Vec<Expr>) -> Option<MessageData> {
     if items.is_empty() {
         return None;
     }
-    let mut msg = of_str(header);
-    for i in items {
-        msg = MessageData::compose(msg, i(of_str("\n  - ")));
-    }
-    Some(msg)
+    let list = items.iter().rev().fold(lean_types::List::nil(), |l, e| {
+        lean_types::List::cons(crate::core::rt::message::of_expr(e), l)
+    });
+    Some(MessageData::compose(
+        of_str(header),
+        crate::core::rt::message::of_list(list),
+    ))
 }
 
 /// `explainCounterExampleQuality counterExample`: the counterexample's message, its
@@ -441,42 +423,22 @@ pub fn explain_counter_example_quality(
 ) -> Res<MessageData> {
     let goal = cex.goal().clone();
     let d = m.with_mvar_context(&goal, |m| diagnose(m, cex))?;
-    let of_expr = |e: &Expr| -> Box<dyn FnOnce(MessageData) -> MessageData + '_> {
-        let e = e.clone();
-        Box::new(move |pre| MessageData::compose(pre, crate::core::rt::message::of_expr(&e)))
-    };
     // `uninterpretedExplainer`, `unusedRelevantHypothesesExplainer`.
     let uninterpreted: Vec<Expr> = set_to_list(d.uninterpreted_symbols.obj())
         .iter()
         .map(|o| Expr::cast_ref(o).clone())
         .collect();
-    let hyps: Vec<Box<dyn FnOnce(MessageData) -> MessageData + '_>> =
-        set_to_list(&d.unused_relevant_hypotheses)
-            .iter()
-            .map(|o| -> Box<dyn FnOnce(MessageData) -> MessageData + '_> {
-                let h = Hyp::cast_ref(o).clone();
-                Box::new(move |pre| {
-                    let t = MessageData::compose(
-                        pre,
-                        crate::core::rt::message::of_expr(&h.r#type().clone()),
-                    );
-                    let v = MessageData::compose(t, of_str(" derived via "));
-                    MessageData::compose(
-                        v,
-                        crate::sym::bv_decide::reflect::basic::entry_hyp_source_msg(
-                            h.source().clone(),
-                        ),
-                    )
-                })
-            })
-            .collect();
+    let hyps: Vec<Expr> = set_to_list(d.unused_relevant_hypotheses.obj())
+        .iter()
+        .map(|o| Expr::fvar(FVarId::cast_ref(o).clone()))
+        .collect();
     let explanations: Vec<MessageData> = [
         explain(
-            "It abstracted the following unsupported expressions as opaque variables:",
-            uninterpreted.iter().map(of_expr).collect(),
+            "It abstracted the following unsupported expressions as opaque variables: ",
+            uninterpreted,
         ),
         explain(
-            "The following potentially relevant hypotheses could not be used:",
+            "The following potentially relevant hypotheses could not be used: ",
             hyps,
         ),
     ]

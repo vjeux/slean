@@ -1,10 +1,9 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/TacticContext.lean` (Copyright (c) 2024
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/BVDecide/TacticContext.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): the context of a `bv_decide` call (its auxiliary declaration
 //! names, the SAT solver, the LRAT proof path and the configuration).
 
 use crate::core::rt::message::MessageData;
-use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::Name;
+use lean_obj::{LString, Nat};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
@@ -96,13 +95,12 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
     }
 }
 
-/// `TacticContext.new lratPath config restrictedTypes`: fresh auxiliary names for the reflected
-/// expression, the certificate and the reflection proof, and the SAT solver to run.
+/// `TacticContext.new lratPath config`: fresh auxiliary names for the reflected expression, the
+/// certificate and the reflection proof, and the SAT solver to run.
 pub fn tactic_context_new(
     t: &mut TermM<'_>,
     lrat_path: FilePath,
     config: BVDecideConfig,
-    restricted_types: lean_types::Option<LArray<Name>>,
 ) -> Res<TacticContext> {
     use crate::core::rt::trace::MetaStack;
     let expr_def = crate::elab::term::term_elab_m::mk_aux_name(t, EXPR_DEF.get().clone())?;
@@ -129,19 +127,17 @@ pub fn tactic_context_new(
         solver,
         lrat_path,
         config,
-        restricted_types,
     ))
 }
 
-/// `TacticContext.new lratPath config restrictedTypes`.
+/// `TacticContext.new lratPath config`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.new", boxed)]
 pub fn entry_tactic_context_new(
     t: &mut TermM<'_>,
     lrat_path: FilePath,
     config: BVDecideConfig,
-    restricted_types: lean_types::Option<LArray<Name>>,
 ) -> Res<TacticContext> {
-    tactic_context_new(t, lrat_path, config, restricted_types)
+    tactic_context_new(t, lrat_path, config)
 }
 
 /// `TacticContext.new.determineSolver`.
