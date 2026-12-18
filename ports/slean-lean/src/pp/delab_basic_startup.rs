@@ -1,4 +1,4 @@
-//! Startup code of `Lean.PrettyPrinter.Delaborator.Basic` (Lean v4.36.0's
+//! Startup code of `Lean.PrettyPrinter.Delaborator.Basic` (Lean v4.37.0's
 //! `src/Lean/PrettyPrinter/Delaborator/Basic.lean`, Copyright Microsoft Corporation and Lean FRO,
 //! Apache 2.0): `delabFailureId`, the `delab` and `app_unexpander` attributes
 //! (`KeyedDeclsAttribute.init`, their `evalKey`s and the shared default `onAdded`) and the
@@ -24,16 +24,16 @@ fn name(parts: &[&str]) -> Name {
     lean_obj::Shared::new(crate::core::rt::names::name(parts)).into_inner()
 }
 
-// spec 036 FR4: <= v4.34 (hash 1489834770) and >= v4.37 renumbered these initFns' lambdas: held
-// there in ports-compat.txt, so these imports and initFns exist only on v4.35–v4.36.
-
+// The attributes' `onAdded` and `evalKey`s: the lambdas of the attributes' `initFn`s, named after
+// their macro scopes' hashes (v4.37's: 1967354858 for `delab`, 3808493988 for `app_unexpander`,
+// whose `onAdded` is `delab`'s).
 lean_obj::import! {
     pap fn delab_on_added_pap() -> Closure =
-        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 6;
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1967354858____hygCtx___hyg_2____boxed" / 6;
     pap fn delab_eval_key_pap() -> Closure =
-        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1967354858____hygCtx___hyg_2____boxed" / 5;
     pap fn app_unexpander_eval_key_pap() -> Closure =
-        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3808493988____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize delabFailureId : InternalExceptionId ← registerInternalExceptionId
@@ -74,9 +74,6 @@ fn keyed_attr(
     )
 }
 
-// spec 036 FR4: <= v4.34 and >= v4.37 renumbered these initFns' lambdas: held there, the compiled
-// initFns register the attributes.
-
 /// Registers a delaborator.
 ///
 /// `@[delab k]` registers a declaration of type `Lean.PrettyPrinter.Delaborator.Delab` for the
@@ -88,11 +85,11 @@ fn keyed_attr(
     decl = "Lean.PrettyPrinter.Delaborator.delabAttribute",
     lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:102",
     doc,
-    range = "102:0-130:3",
+    range = "102:0-133:3",
     selection = "112:26-112:40"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.1967354858._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -108,9 +105,6 @@ pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     )
 }
 
-// spec 036 FR4: <= v4.34 and >= v4.37 renumbered these initFns' lambdas: held there, the compiled
-// initFns register the attributes.
-
 /// Registers an unexpander for applications of a given constant.
 ///
 /// `@[app_unexpander c]` registers a `Lean.PrettyPrinter.Unexpander` for applications of the constant
@@ -123,13 +117,13 @@ pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
 /// syntax and don't have access to the expression tree.
 #[lean_obj::builtin_doc(
     decl = "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute",
-    lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:472",
+    lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:475",
     doc,
-    range = "472:0-494:3",
-    selection = "485:26-485:48"
+    range = "475:0-499:3",
+    selection = "488:26-488:48"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3808493988._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -152,7 +146,7 @@ pub fn init_fn_app_unexpander_attribute() -> Result<KeyedDeclsAttribute<Obj>, Io
 
 /// The attributes' `onAdded`, the `Def` default (`_lam_0`): `pure ()`.
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.1967354858._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -192,11 +186,12 @@ fn get_root(n: &Name) -> Name {
     }
 }
 
-/// `delabAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:118): the identifier's name; for an
-/// `app.c` key with info trees enabled, a completion info for `c` (the identifier without its `app`
-/// component) and, when `c` exists, its extra module use and a constant info.
+/// `delabAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:118): the identifier's name. For an
+/// `app.c` key: with info trees enabled, a completion info for `c` (the identifier without its
+/// `app` component) and, when `c` exists, its extra module use and a constant info; then, when `c`
+/// exists, `c` reported at that identifier if it is deprecated.
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.1967354858._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -208,8 +203,7 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
     let stx = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     let kind = slean_init::core_data::init::prelude::syntax_get_id(&stx);
     let app = name(&["app"]);
-    let enabled = m.with_state(|s| s.info_state().enabled());
-    if enabled && !is_atomic(&kind) && get_root(&kind) == app {
+    if !is_atomic(&kind) && get_root(&kind) == app {
         let c = slean_init::core_data::init::meta::defs::name_replace_prefix(
             kind.clone(),
             &app,
@@ -224,44 +218,52 @@ pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult
             slean_init::core_data::init::meta::defs::mk_ident_from(&null, c.clone(), true)
                 .raw()
                 .clone();
-        let info = CompletionInfo::id(
-            stx2.clone(),
-            c.clone(),
-            false,
-            crate::lean_globals::lean::local_context::EMPTY
-                .get()
-                .clone(),
-            lean_types::Option::none(),
-        );
-        crate::meta::info_core::push_info_leaf_core(m, Info::of_completion_info(info));
+        if m.with_state(|s| s.info_state().enabled()) {
+            let info = CompletionInfo::id(
+                stx2.clone(),
+                c.clone(),
+                false,
+                crate::lean_globals::lean::local_context::EMPTY
+                    .get()
+                    .clone(),
+                lean_types::Option::none(),
+            );
+            crate::meta::info_core::push_info_leaf_core(m, Info::of_completion_info(info));
+            let env = m.with_state(|s| s.env().clone());
+            if crate::env::environment::contains(env, c.clone(), true) {
+                crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &c, false)?;
+                crate::meta::info_core::add_const_info_core(m, &stx2, &c, None)?;
+            }
+        }
         let env = m.with_state(|s| s.env().clone());
         if crate::env::environment::contains(env, c.clone(), true) {
-            crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &c, false)?;
-            crate::meta::info_core::add_const_info_core(m, &stx2, &c, None)?;
+            crate::env::core_m_ops::check_deprecated_at(m, &stx2, &c)?;
         }
     }
     Ok(kind.into_obj())
 }
 
-/// `appUnexpanderAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:490): the constant the
-/// identifier resolves to (`realizeGlobalConstNoOverloadWithInfo`), its extra module use recorded.
+/// `appUnexpanderAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:493): the constant the
+/// identifier resolves to (`realizeGlobalConstNoOverloadWithInfo`), reported at the identifier if it
+/// is deprecated, its extra module use recorded.
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.3808493988._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
 pub fn app_unexpander_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
-    let id = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
+    let id_stx = crate::env::attributes::get_ident(m, Syntax::from_obj(stx))?;
     let id = crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
         m,
-        id,
+        id_stx.clone(),
         lean_types::Option::none(),
     )?;
+    crate::env::core_m_ops::check_deprecated_at(m, &id_stx, &id)?;
     crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &id, false)?;
     Ok(id.into_obj())
 }
 
-/// Basic.lean:544, `builtin_initialize registerTraceClass `PrettyPrinter.delab` (and `.input`):
+/// Basic.lean:549, `builtin_initialize registerTraceClass `PrettyPrinter.delab` (and `.input`):
 /// its `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.407216755._hygCtx._hyg.2",
