@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/IneqCnstr.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/IneqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): asserting linarith inequalities (stored as
 //! lower/upper bounds of their leading variable), and the propagation of decided `≤`/`<` atoms
 //! from ordered commutative rings, int modules and `Nat` modules.
@@ -325,9 +325,9 @@ pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
             } else {
                 return Ok(());
             };
-            // v4.37: also ignored without an ordered additive structure.
-            let no_order_add = s.ordered_add_inst_q().get().is_none();
-            if no_order_add || (strict && s.lawful_order_lt_inst_q().get().is_none()) {
+            if s.ordered_add_inst_q().get().is_none()
+                || (strict && s.lawful_order_lt_inst_q().get().is_none())
+            {
                 ignore(m, e.clone());
                 return Ok(());
             }

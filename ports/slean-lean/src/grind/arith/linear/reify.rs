@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
+//! Ports of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Internalize.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's
 //! reification of int-module terms as linear expressions (other terms become variables), and its
 //! internalization hook.
@@ -418,8 +418,6 @@ fn mark_var(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 /// looked through).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.markVars", boxed)]
 pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isIntValue a`/`isNatValue a` are `(getIntValue? a).isSome`/`(getNatValue? a).isSome`
-    // (no `if_ge_4_37!` needed).
     let (head, args) = spine(&e);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HADD.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
@@ -456,16 +454,12 @@ pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         let s = get_struct(m)?;
         if is_smul_int_inst(&s, &i)
-            && crate::meta::lit_values::exports::get_int_value_q(meta(m.inner_mut()), a.clone())?
-                .get()
-                .is_some()
+            && crate::meta::lit_values::is_int_value(meta(m.inner_mut()), &a)?
         {
             return mark_var(m, b);
         }
         if is_smul_nat_inst(&s, &i)
-            && crate::meta::lit_values::exports::get_nat_value_q(meta(m.inner_mut()), &a)?
-                .get()
-                .is_some()
+            && crate::meta::lit_values::is_nat_value(meta(m.inner_mut()), &a)?
         {
             return mark_var(m, b);
         }
