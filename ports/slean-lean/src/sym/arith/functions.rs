@@ -117,7 +117,6 @@ pub fn init_fn() -> Result<
     boxed
 )]
 pub fn init_fn_lam_0(initial: lean_obj::Obj) -> lean_obj::Obj {
-    use lean_obj::Value as _;
     let r = lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(initial);
     lean_obj::closure::est_out(Ok(LOption::some(r.as_obj().clone()).into_obj()))
 }

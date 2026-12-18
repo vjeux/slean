@@ -199,12 +199,8 @@ pub fn simp_arith(
     max_char: Option<Nat>,
     e: Expr,
 ) -> Res<SResult> {
-    if max_char.is_some() {
-        todo!(
-            "Sym.Simp.simpArith's maxChar?: Arith.normalize?'s maxChar? lands with the v4.37 Sym.Arith.Norm port"
-        )
-    }
-    let r = crate::sym::arith::norm::normalize_q(d, &e, &disch, lhs_only, distrib)?;
+    let r =
+        crate::sym::arith::norm::normalize_q(d, &e, &disch, lhs_only, distrib, max_char.as_ref())?;
     match r.view() {
         ResultView::Rfl {
             done: true,
@@ -274,8 +270,8 @@ pub fn entry_simp_arith(
 /// `simpNatSub distrib e`: the common part of the sides of a `Nat` subtraction cancelled
 /// (`Arith.cancelNatSub?`), its atoms simplified with `simp`; not final, so rewrite rules such as
 /// `Nat.sub_zero` see the result.
-pub fn simp_nat_sub(_d: &mut SimpM<'_>, _e: Expr, _distrib: bool) -> Res<SResult> {
-    todo!("Sym.Simp.simpNatSub: Arith.cancelNatSub? lands with the v4.37 Sym.Arith.Norm port")
+pub fn simp_nat_sub(d: &mut SimpM<'_>, e: Expr, distrib: bool) -> Res<SResult> {
+    crate::sym::arith::norm::cancel_nat_sub_q(d, &e, distrib)
 }
 
 /// `simpNatSub distrib e`.
