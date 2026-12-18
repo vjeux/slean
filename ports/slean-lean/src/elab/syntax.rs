@@ -413,6 +413,105 @@ pub fn resolve_syntax_kind(m: &mut CommandM<'_>, k: &Name) -> Result<Name, Excep
     }
 }
 
+/// `checkRuleAltKind cmdName k alt`: `alt` when its quotation pattern matches syntax of kind `k`;
+/// an ambiguous pattern narrowed to its interpretation of kind `k`; else an error naming the
+/// command `cmdName` (or an unsupported-syntax signal for a non-quotation pattern).
+pub fn check_rule_alt_kind(
+    m: &mut CommandM<'_>,
+    cmd_name: &str,
+    k: &Name,
+    alt: &Syntax,
+) -> Result<Syntax, Exception> {
+    // `(matchAltExpr| | $pats,* => $rhs)`
+    let a1 = arg(alt, 1);
+    if !(is_of_kind(alt, &name(&["Lean", "Parser", "Term", "matchAlt"])) && matches_null(&a1, 1)) {
+        return Err(crate::elab::exception::unsupported_syntax_exception());
+    }
+    let (pats, rhs) = (arg(&a1, 0), arg(alt, 3));
+    let pats_v = args(&pats);
+    let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
+    if !crate::data::vocab::syntax::is_quot(&pat) {
+        return Err(crate::elab::exception::unsupported_syntax_exception());
+    }
+    let quoted = crate::data::vocab::syntax::get_quot_content(pat.clone());
+    let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
+    if check_rule_kind(&k2, k) {
+        return Ok(alt.clone());
+    }
+    if k2 == name(&["choice"]) {
+        let found = args(&quoted).into_iter().find(|qa| {
+            check_rule_kind(
+                &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
+                k,
+            )
+        });
+        return match found {
+            None => {
+                let msg = md_cat(vec![
+                    md("invalid "),
+                    md(cmd_name),
+                    md(" alternative, expected syntax node kind `"),
+                    crate::data::vocab::message::message_of_name(k.clone()),
+                    md("`"),
+                ]);
+                throw_error_at_cmd(m, alt, msg)
+            }
+            Some(quoted) => {
+                let pat = crate::elab::quot::set_arg(pat, 1, quoted);
+                let mut ps = pats_v.clone();
+                if !ps.is_empty() {
+                    ps[0] = pat;
+                }
+                let q = crate::elab::macro_arg_util::command_quot(m);
+                Ok(q.node(
+                    name(&["Lean", "Parser", "Term", "matchAlt"]),
+                    vec![q.atom("|"), q.null(vec![q.null(ps)]), q.atom("=>"), rhs],
+                ))
+            }
+        };
+    }
+    let msg = md_cat(vec![
+        md("invalid "),
+        md(cmd_name),
+        md(" alternative, unexpected syntax node kind `"),
+        crate::data::vocab::message::message_of_name(k2),
+        md("`"),
+    ]);
+    throw_error_at_cmd(m, alt, msg)
+}
+
+/// `adaptRulesExpander exp stx`: like `adaptExpander`, for commands that define rules for a syntax
+/// kind (`macro_rules`, `elab_rules`): `exp` also returns that kind, if known. The expansion is
+/// elaborated as a command, recorded as a macro expansion; for a deprecated kind it does not
+/// report deprecated constants and syntax (they go away along with the rules).
+pub fn adapt_rules_expander(
+    m: &mut CommandM<'_>,
+    exp: impl FnOnce(&mut CommandM<'_>, &Syntax) -> Result<(Option<Name>, Syntax), Exception>,
+    stx: Syntax,
+) -> Result<(), Exception> {
+    let (k_q, stx2) = exp(m, &stx)?;
+    let elab_expansion =
+        move |m: &mut CommandM<'_>| -> Result<(), Exception> {
+            let k = lean_obj::closure::Closure::from_monadic_fn_with::<
+                lean_types::monad::CommandFamily,
+            >(vec![stx2.clone().into_obj()], 0, |m, caps, _| {
+                crate::elab::command::elab_command(m, Syntax::from_obj(caps[0].clone()))
+                    .map(|()| lean_obj::Obj::boxed(0))
+                    .map_err(|e| e.into_obj())
+            });
+            crate::elab::command::with_macro_expansion(m, stx, stx2, k.into_obj())?;
+            Ok(())
+        };
+    let env = cmd_env(m);
+    if !k_q
+        .as_ref()
+        .is_some_and(|k| crate::elab::deprecated_syntax::is_deprecated_syntax(env, k))
+    {
+        return elab_expansion(m);
+    }
+    crate::elab::command::without_check_deprecated(m, elab_expansion)
+}
+
 /// Port entries of the rule-kind helpers.
 pub mod kind_entries {
     use super::*;
@@ -455,6 +554,61 @@ pub mod kind_entries {
         };
         super::expand_no_kind_macro_rules_aux(m, &v, cmd_name.as_str(), &mut f)
             .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
+    }
+    /// `checkRuleAltKind cmdName k alt`.
+    #[lean_obj::lean_export("Lean.Elab.Command.checkRuleAltKind", boxed)]
+    pub fn check_rule_alt_kind(
+        m: &mut CommandM<'_>,
+        cmd_name: LString,
+        k: Name,
+        alt: lean_types::init::prelude::TSyntax,
+    ) -> Result<lean_types::init::prelude::TSyntax, Exception> {
+        super::check_rule_alt_kind(m, cmd_name.as_str(), &k, alt.raw())
+            .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
+    }
+    /// `adaptRulesExpander exp stx` (a `CommandElab` once `exp` is given).
+    #[lean_obj::lean_export("Lean.Elab.Command.adaptRulesExpander", boxed)]
+    pub fn adapt_rules_expander(
+        m: &mut CommandM<'_>,
+        exp: Obj,
+        stx: Syntax,
+    ) -> Result<(), Exception> {
+        super::adapt_rules_expander(
+            m,
+            |m, stx| {
+                use lean_types::ProdApi as _;
+                let r = lean_obj::closure::Closure::from_obj(exp)
+                    .call(m, vec![stx.clone().into_obj()])
+                    .map_err(Exception::from_obj)?;
+                let p = lean_types::Prod::<lean_types::Option<Name>, Syntax>::from_obj(r);
+                Ok((p.fst().get().cloned(), p.snd().clone()))
+            },
+            stx,
+        )
+    }
+    /// `getSyntaxDeprecation? attrs` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Syntax.0.Lean.Elab.Command.getSyntaxDeprecation?",
+        boxed
+    )]
+    pub fn get_syntax_deprecation_q(
+        m: &mut CommandM<'_>,
+        attrs: &LArray<lean_types::init::prelude::TSyntax>,
+    ) -> Result<
+        lean_types::Option<
+            lean_types::Prod<lean_types::Option<LString>, lean_types::Option<LString>>,
+        >,
+        Exception,
+    > {
+        let v: Vec<Syntax> = attrs.iter().map(|a| a.raw().clone()).collect();
+        Ok(lean_types::Option::from_option(
+            super::get_syntax_deprecation_q(m, &v)?.map(|(t, s)| {
+                lean_types::Prod::new(
+                    lean_types::Option::from_option(t),
+                    lean_types::Option::from_option(s),
+                )
+            }),
+        ))
     }
 }
 
@@ -1221,8 +1375,6 @@ pub fn to_parser_descr(
     stx: &Syntax,
     cat_name: &Name,
 ) -> Result<(Syntax, Option<Nat>), Exception> {
-    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
-    // compiled original.
     {
         use lean_types::lean::core_m::StateApi as _;
         let env = m.inner().inner().with_state(|s| s.env().clone());
@@ -1505,14 +1657,63 @@ fn quote_kind(n: &Name) -> Syntax {
     crate::elab::quot::quote_name(n)
 }
 
-/// `elabSyntax stx`: the parser declaration of a `syntax` command, elaborated; its node kind.
+/// `getSyntaxDeprecation? attrs` (private): the deprecation message and `since` clause of the
+/// `@[deprecated]` attribute in `attrs`, if any, which deprecates the syntax declared with them.
+pub fn get_syntax_deprecation_q(
+    m: &mut CommandM<'_>,
+    attrs: &[Syntax],
+) -> Result<Option<(Option<LString>, Option<LString>)>, Exception> {
+    let get_string = |s: Syntax| {
+        slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&s)
+            .get()
+            .cloned()
+            .unwrap_or_else(|| LString::new(""))
+    };
+    let deprecated = name(&["Lean", "deprecated"]);
+    for attr in attrs {
+        // `(attr| deprecated $[$id?]? $[$text?]? $[$_typeChanged?]? $[(since := $since?)]?)`
+        let a = arg(attr, 1);
+        if !is_of_kind(&a, &deprecated) {
+            continue;
+        }
+        use crate::elab::linter::deprecated_attr_lams::opt_arg;
+        let (Some(id_q), Some(text_q), Some(_), Some(since_q)) = (
+            opt_arg(&a, 1, 1, 0),
+            opt_arg(&a, 2, 1, 0),
+            opt_arg(&a, 3, 1, 0),
+            opt_arg(&a, 4, 5, 3),
+        ) else {
+            continue;
+        };
+        if let Some(id) = id_q {
+            return throw_error_at_cmd(
+                m,
+                &id,
+                md(
+                    "`[deprecated]` on syntax cannot specify a replacement declaration; describe the replacement in the deprecation message instead",
+                ),
+            );
+        }
+        return Ok(Some((text_q.map(get_string), since_q.map(get_string))));
+    }
+    Ok(None)
+}
+
+/// `elabSyntax stx`: the parser declaration of a `syntax` command, elaborated (and the syntax
+/// marked deprecated by a `@[deprecated]` attribute); its node kind.
 pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception> {
-    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
-    // compiled original.
     {
         let Some(sc) = match_syntax_cmd(stx) else {
             return Err(crate::elab::exception::unsupported_syntax_exception());
         };
+        let attr_elems: Vec<Syntax> = sc
+            .attrs
+            .clone()
+            .unwrap_or_default()
+            .into_iter()
+            .step_by(2)
+            .collect();
+        let deprecation_q = get_syntax_deprecation_q(m, &attr_elems)?;
         let local = is_local_attr_kind(&sc.attr_kind);
         crate::elab::macro_rules::cmd_with_exporting(m, !local, |m| {
             let cat_id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
@@ -1760,6 +1961,24 @@ pub fn elab_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> Result<Name, Exception
                 d.clone(),
                 es_imports::elab_command_pap(d).into_obj(),
             )?;
+            if let Some((text_q, since_q)) = deprecation_q {
+                use lean_types::lean::elab::deprecated_syntax::basic::{
+                    SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
+                };
+                let entry = SyntaxDeprecationEntry::mk(
+                    kind.clone(),
+                    lean_types::Option::from_option(text_q),
+                    lean_types::Option::from_option(since_q),
+                );
+                m.state().update(|s| {
+                    use lean_types::lean::elab::command::StateApi as _;
+                    let env = crate::elab::deprecated_syntax::add_deprecation_entry(
+                        s.env().clone(),
+                        entry,
+                    );
+                    s.with_env(env)
+                });
+            }
             Ok(kind)
         })
     }
@@ -2279,8 +2498,6 @@ pub fn elab_parser_name_q(
     m: &mut TermM<'_>,
     stx: &Syntax,
 ) -> Result<Option<lean_types::lean::parser::extension::ParserResolution>, Exception> {
-    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
-    // compiled original.
     {
         use lean_types::lean::core_m::StateApi as _;
         use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionView as V};
@@ -2335,6 +2552,16 @@ pub fn elab_parser_name_q(
                     }
                     crate::elab::term_ops::record_extra_mod_use_from_decl(m, parser.clone(), true)?;
                     add_term_info_const(m, stx, &parser)?;
+                    crate::elab::term::term_elab_m::with_ref(m, stx, |m| {
+                        use lean_types::lean::linter::deprecated::{
+                            DeprecationHint, DeprecationHintApi as _,
+                        };
+                        crate::elab::term::term_elab_m::check_deprecated_core(
+                            m,
+                            parser.clone(),
+                            DeprecationHint::ident(),
+                        )
+                    })?;
                     Ok(Some(n.clone()))
                 }
                 V::Alias { .. } => Ok(Some(n.clone())),

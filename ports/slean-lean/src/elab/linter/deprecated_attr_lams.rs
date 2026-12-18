@@ -75,7 +75,7 @@ fn cn(n: &lean_types::init::prelude::Name) -> lean_types::lean::message::Message
 /// An optional argument of the attribute's syntax: `none` for an empty node, its single argument
 /// for a null node of one argument (`n` for the `(since := …)` group, whose string is its fourth
 /// argument), else the syntax is invalid.
-fn opt_arg(
+pub(crate) fn opt_arg(
     stx: &lean_types::init::prelude::Syntax,
     i: usize,
     n: usize,

@@ -2018,10 +2018,203 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     Ok(())
 }
 
-// v4.37 reworked `deprecated_syntax` (replacements): `elabDeprecatedSyntax` is held there.
+/// `elabDeprecatedSyntaxReplacement kind alts` (private): the `Lean.Macro` definition (`public meta
+/// def`, under an `aux_def` name) computing the replacement of syntax of the deprecated kind `kind`
+/// from `deprecated_syntax`'s alternatives (a single identifier or `_` pattern, else quotation
+/// patterns as in `macro_rules`); its name.
+fn elab_deprecated_syntax_replacement(
+    m: &mut CommandM<'_>,
+    kind: &Name,
+    alts: &[Syntax],
+) -> CommandResult<Name> {
+    let r = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(
+        alts.to_vec(),
+    ));
+    with_ref_cmd(m, &r, |m| {
+        let term = |k: &str| crate::elab::options::name_of(&["Lean", "Parser", "Term", k]);
+        // `(matchAltExpr| | $pat:term => $rhs)`: the alternative's single pattern and its
+        // right-hand side
+        let single_pat = |alt: &Syntax| {
+            let a1 = arg(alt, 1);
+            let ok = slean_init::core_data::init::prelude::syntax_is_of_kind(
+                alt.clone(),
+                &term("matchAlt"),
+            ) && slean_init::core_data::init::prelude::syntax_matches_null(
+                a1.clone(),
+                &lean_obj::Nat::small(1),
+            ) && slean_init::core_data::init::prelude::syntax_matches_null(
+                arg(&a1, 0),
+                &lean_obj::Nat::small(1),
+            );
+            ok.then(|| (arg(&arg(&a1, 0), 0), arg(alt, 3)))
+        };
+        let catch_all_alt_q = match alts {
+            [alt] => single_pat(alt).filter(|(pat, _)| {
+                slean_init::core_data::init::prelude::syntax_is_ident(pat)
+                    || slean_init::core_data::init::prelude::syntax_is_of_kind(
+                        pat.clone(),
+                        &term("hole"),
+                    )
+            }),
+            _ => None,
+        };
+        let body = match catch_all_alt_q {
+            // `(fun $pat:term => $rhs)`
+            Some((pat, rhs)) => {
+                let q = crate::elab::macro_arg_util::command_quot(m);
+                q.node(
+                    term("fun"),
+                    vec![
+                        q.atom("fun"),
+                        q.node(
+                            term("basicFun"),
+                            vec![q.null(vec![pat]), q.null(vec![]), q.atom("=>"), rhs],
+                        ),
+                    ],
+                )
+            }
+            None => {
+                for alt in alts {
+                    if let Some((pat, _)) = single_pat(alt)
+                        && !crate::data::vocab::syntax::is_quot(&pat)
+                    {
+                        return crate::elab::syntax::throw_error_at_cmd(
+                            m,
+                            &pat,
+                            sm(
+                                "invalid deprecated_syntax alternative, expected a syntax quotation pattern or a single identifier or `_` pattern",
+                            ),
+                        );
+                    }
+                }
+                crate::elab::macro_rules::mk_macro_rules_fun(m, "deprecated_syntax", kind, alts)?
+            }
+        };
+        let id = crate::elab::aux_def::mk_aux_def_name(
+            m,
+            slean_init::core_data::init::prelude::name_append(
+                crate::elab::options::name_of(&["deprecatedSyntax"]),
+                kind.clone(),
+            ),
+        )?;
+        crate::elab::macro_rules::cmd_with_exporting(m, true, |m| {
+            use lean_types::init::prelude::{PreresolvedApi as _, TSyntaxApi as _};
+            // `(public meta def $(mkIdentFrom (← getRef) id):ident : Lean.Macro := $body)`
+            let r = crate::elab::command::get_ref(m)?;
+            let ident =
+                slean_init::core_data::init::meta::defs::mk_ident_from(&r, id.clone(), false)
+                    .raw()
+                    .clone();
+            let q = crate::elab::macro_arg_util::command_quot(m);
+            let cmd = |k: &str| crate::elab::options::name_of(&["Lean", "Parser", "Command", k]);
+            let macro_name = crate::elab::options::name_of(&["Lean", "Macro"]);
+            let macro_ty = q.ident_pre(
+                "Lean.Macro",
+                macro_name.clone(),
+                vec![
+                    lean_types::init::prelude::Preresolved::decl(
+                        macro_name.clone(),
+                        lean_types::List::nil(),
+                    ),
+                    lean_types::init::prelude::Preresolved::namespace(macro_name),
+                ],
+            );
+            let modifiers = q.node(
+                cmd("declModifiers"),
+                vec![
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.null(vec![q.node(cmd("public"), vec![q.atom("public")])]),
+                    q.null(vec![]),
+                    q.null(vec![q.node(cmd("meta"), vec![q.atom("meta")])]),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                ],
+            );
+            let definition = q.node(
+                cmd("definition"),
+                vec![
+                    q.atom("def"),
+                    q.node(cmd("declId"), vec![ident, q.null(vec![])]),
+                    q.node(
+                        cmd("optDeclSig"),
+                        vec![
+                            q.null(vec![]),
+                            q.null(vec![q.node(term("typeSpec"), vec![q.atom(":"), macro_ty])]),
+                        ],
+                    ),
+                    q.node(
+                        cmd("declValSimple"),
+                        vec![
+                            q.atom(":="),
+                            body,
+                            q.node(
+                                crate::elab::options::name_of(&[
+                                    "Lean",
+                                    "Parser",
+                                    "Termination",
+                                    "suffix",
+                                ]),
+                                vec![q.null(vec![]), q.null(vec![])],
+                            ),
+                            q.null(vec![]),
+                        ],
+                    ),
+                    q.null(vec![]),
+                ],
+            );
+            let decl = q.node(cmd("declaration"), vec![modifiers, definition]);
+            crate::elab::command::elab_command(m, decl)
+        })?;
+        let ns = get_scope(m)?.curr_namespace().clone();
+        let decl_name = slean_init::core_data::init::prelude::name_append(ns, id);
+        let env = m.with_state(|s| s.env().clone());
+        // Elaboration and compilation errors of the alternatives have already been reported
+        let Some(info) = crate::env::environment::find_q(env.clone(), decl_name.clone(), false)
+            .get()
+            .cloned()
+        else {
+            return crate::core::rt::monad_env::throw_abort_command();
+        };
+        let synthetic_sorry = crate::data::vocab::declaration::value_q(info.clone(), false)
+            .get()
+            .is_some_and(crate::data::util::sorry::has_synthetic_sorry);
+        if synthetic_sorry
+            || crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+                env.clone(),
+                decl_name.clone(),
+            )
+        {
+            return crate::core::rt::monad_env::throw_abort_command();
+        }
+        if crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, decl_name.clone())
+            .get()
+            .is_some()
+        {
+            return crate::elab::log::throw_error(
+                m,
+                sm("invalid deprecated_syntax alternatives, they must not use `sorry`"),
+            );
+        }
+        // Section variables used by the alternatives become parameters of the definition
+        use lean_types::lean::declaration::ConstantValApi as _;
+        if !crate::data::vocab::expr::is_const_of(
+            crate::data::vocab::declaration::to_constant_val(&info).r#type(),
+            &crate::elab::options::name_of(&["Lean", "Macro"]),
+        ) {
+            return crate::elab::log::throw_error(
+                m,
+                sm(
+                    "invalid deprecated_syntax alternatives, they must not refer to section variables",
+                ),
+            );
+        }
+        Ok(decl_name)
+    })
+}
 
-/// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
-/// kind's deprecation (warning when `since` is missing).
+/// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")? (=> alts)?`
+/// records the kind's deprecation (warning when `since` is missing) and its replacement, if any.
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.deprecatedSyntax",
     decl = "Lean.Elab.Command.elabDeprecatedSyntax",
@@ -2029,12 +2222,9 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedSyntax", boxed)]
 pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol,
-    // held on v4.37, so v4.37 runs its compiled original.
-    use lean_types::lean::elab::deprecated_syntax::{
+    use lean_types::lean::elab::deprecated_syntax::basic::{
         SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
     };
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let id = arg(&stx, 1);
     let ns = get_scope(m)?.curr_namespace().clone();
     let k = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_id(&id));
@@ -2056,7 +2246,15 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         str_lit(&arg(&a3, 3))
     };
     if since_q.get().is_none() {
-        let s = lean_obj::Shared::new(stx.clone());
+        let s = lean_obj::Shared::new(slean_init::core_data::init::prelude::mk_null_node(
+            lean_obj::LArray::from_vec(
+                slean_init::core_data::init::prelude::syntax_get_args(&stx)
+                    .iter()
+                    .take(4)
+                    .cloned()
+                    .collect(),
+            ),
+        ));
         let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
             crate::core::rt::compat::mk_since_hint(m, s.get().clone())
         })?;
@@ -2068,20 +2266,27 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         );
         crate::elab::log::log_warning(m, msg)?;
     }
-    let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
+    let a4 = arg(&stx, 4);
+    let replacement_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&a4) {
+        None
+    } else {
+        let alts: Vec<Syntax> =
+            slean_init::core_data::init::prelude::syntax_get_args(&arg(&arg(&a4, 0), 0))
+                .iter()
+                .cloned()
+                .collect();
+        Some(elab_deprecated_syntax_replacement(m, &kind, &alts)?)
+    };
+    let entry = SyntaxDeprecationEntry::mk(kind.clone(), text_q, since_q);
     m.state().update(move |s| {
-        let ext = <lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> as lean_obj::Value>::cast_ref(
-            crate::lean_globals::lean::elab::deprecated_syntax::DEPRECATED_SYNTAX_EXT.get(),
-        )
-        .clone();
-        let am = ext.to_env_extension().async_mode().clone();
-        let env = crate::env::environment::add_entry(
-            ext,
+        let env = crate::elab::deprecated_syntax::add_deprecation_entry(s.env().clone(), entry);
+        s.with_env(env)
+    });
+    m.state().update(move |s| {
+        let env = crate::elab::deprecated_syntax::add_replacement_entry(
             s.env().clone(),
-            entry.into_obj(),
-            &am,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            kind,
+            LOption::from_option(replacement_q),
         );
         s.with_env(env)
     });

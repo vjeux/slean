@@ -1,12 +1,12 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ElabRules.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/ElabRules.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `elab_rules`, which becomes an `aux_def` of the category's
 //! elaborator type (`elabElabRulesAux`) after its alternatives are grouped by kind.
 
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_arg_util::command_quot;
-use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
-use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
+use crate::elab::syntax::{expand_no_kind_macro_rules_aux, throw_error_at_cmd};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
@@ -22,11 +22,6 @@ lean_obj::import! {
     fn elab_syntax(m: &mut CommandM<'_>, stx: Syntax) -> Result<Name, Exception> = "l_Lean_Elab_Command_elabSyntax"(stx, m..2);
     /// `evalOptPrio prio?`, as a MacroM closure.
     pap fn eval_opt_prio_pap(prio: Obj) -> lean_obj::closure::Closure = "l_Lean_evalOptPrio___boxed" / 3;
-    /// `elabElabRules`' expander (`elabElabRules._lam_2`, this module's port below), as a closure
-    /// over its `$[…]?` default (`elabElabRules._lam_0`).
-    pap fn expander_pap(default: Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__2___boxed" / 5;
-    /// `elabElabRules._lam_0` (this module's port below), as a closure.
-    pap fn default_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_elabElabRules___lam__0___boxed" / 1;
 }
 
 fn term(k: &str) -> Name {
@@ -75,69 +70,17 @@ fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
     q.null(x.into_iter().collect())
 }
 
-/// `(matchAltExpr| | $pats,* => $rhs)`: the comma-separated patterns and the right-hand side.
-fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
-    let a1 = arg(alt, 1);
-    if is_of_kind(alt, &term("matchAlt")) && matches_null(&a1, 1) {
-        Some((arg(&a1, 0), arg(alt, 3)))
-    } else {
-        None
-    }
-}
-
-/// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s `mapM`).
+/// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s
+/// `alts.mapM (checkRuleAltKind "elab_rules" k)`).
 fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>> {
     let mut out = Vec::with_capacity(alts.len());
     for alt in alts {
-        let Some((pats, rhs)) = match_alt_parts(alt) else {
-            return unsupported();
-        };
-        let pats_v = args(&pats);
-        let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
-        if !crate::data::vocab::syntax::is_quot(&pat) {
-            return unsupported();
-        }
-        let quoted = crate::data::vocab::syntax::get_quot_content(pat.clone());
-        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
-        if check_rule_kind(&k2, k) {
-            out.push(alt.clone());
-        } else if k2 == name(&["choice"]) {
-            let found = args(&quoted).into_iter().find(|qa| {
-                check_rule_kind(
-                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
-                    k,
-                )
-            });
-            match found {
-                None => {
-                    let mm = msg(vec![
-                        s("invalid elab_rules alternative, expected syntax node kind `"),
-                        crate::data::vocab::message::message_of_name(k.clone()),
-                        s("`"),
-                    ]);
-                    return throw_error_at_cmd(m, alt, mm);
-                }
-                Some(qd) => {
-                    let pat = set_arg(pat, 1, qd);
-                    let mut ps = pats_v.clone();
-                    if !ps.is_empty() {
-                        ps[0] = pat;
-                    }
-                    let q = command_quot(m);
-                    out.push(q.node(
-                        term("matchAlt"),
-                        vec![q.atom("|"), q.null(vec![q.null(ps)]), q.atom("=>"), rhs],
-                    ));
-                }
-            }
-        } else {
-            let mm = msg(vec![
-                s("invalid elab_rules alternative, unexpected syntax node kind `"),
-                crate::data::vocab::message::message_of_name(k2),
-                s("`"),
-            ]);
-            return throw_error_at_cmd(m, alt, mm);
-        }
+        out.push(crate::elab::syntax::check_rule_alt_kind(
+            m,
+            "elab_rules",
+            k,
+            alt,
+        )?);
     }
     Ok(out)
 }
@@ -218,8 +161,6 @@ pub fn elab_elab_rules_aux(
     expty: Option<Syntax>,
     alts: &[Syntax],
 ) -> R<Syntax> {
-    // version-diff 4.36..4.37 (V4_37): v4.37 moves the alternatives check into checkRuleAltKind, with the
-    // same checks and messages.
     let alts = check_alts(m, k, alts)?;
     let cat_name = match (&cat, &expty) {
         (Some(c), _) => crate::elab::quot::get_id(c),
@@ -434,8 +375,9 @@ fn parts(stx: &Syntax) -> Option<Parts> {
 }
 
 /// `elabElabRules`' expander: an `elab_rules` command without a kind as one command per kind
-/// (`expandNoKindMacroRulesAux`), one with a kind as its `aux_def`.
-pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
+/// (`expandNoKindMacroRulesAux`), one with a kind as its `aux_def`; with the rules' syntax kind
+/// when it is known.
+pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<(Option<Name>, Syntax)> {
     let Some((doc, attrs, attr_kind, kind_opt, cat, expty, alts)) = parts(stx) else {
         return unsupported();
     };
@@ -484,7 +426,8 @@ pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                     ],
                 ))
             };
-        return expand_no_kind_macro_rules_aux(m, &alts, "elab_rules", &mut mk_cmd);
+        return expand_no_kind_macro_rules_aux(m, &alts, "elab_rules", &mut mk_cmd)
+            .map(|c| (None, c));
     }
     // `(kind := $kind)`
     if !(matches_null(&kind_opt, 5) && is_of_kind(&arg(&kind_opt, 3), &name(&["ident"]))) {
@@ -492,7 +435,8 @@ pub fn expand_elab_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
     }
     let kind = arg(&kind_opt, 3);
     let k = crate::elab::syntax::resolve_syntax_kind(m, &crate::elab::quot::get_id(&kind))?;
-    elab_elab_rules_aux(m, doc, attrs, &attr_kind, &k, cat, expty, &alts)
+    let c = elab_elab_rules_aux(m, doc, attrs, &attr_kind, &k, cat, expty, &alts)?;
+    Ok((Some(k), c))
 }
 
 /// Port entries of `elab_rules`.
@@ -530,7 +474,8 @@ pub mod entries {
         boxed
     )]
     pub fn lam_2(m: &mut CommandM<'_>, _default: Obj, stx: Obj) -> R<Obj> {
-        super::expand_elab_rules(m, &Syntax::from_obj(stx)).map(Value::into_obj)
+        let (k_q, c) = super::expand_elab_rules(m, &Syntax::from_obj(stx))?;
+        Ok(lean_types::Prod::new(lean_types::Option::from_option(k_q), c).into_obj())
     }
 
     /// `elabElabRules._lam_0`: the `$[…]?` default, `#[]`.
@@ -539,7 +484,7 @@ pub mod entries {
         LArray::new()
     }
 
-    /// `elabElabRules stx`: `adaptExpander` over the expander.
+    /// `elabElabRules stx`: `adaptRulesExpander` over the expander.
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.elab_rules",
         decl = "Lean.Elab.Command.elabElabRules",
@@ -549,8 +494,7 @@ pub mod entries {
     )]
     #[lean_obj::lean_export("Lean.Elab.Command.elabElabRules", boxed)]
     pub fn elab_elab_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-        let exp = expander_pap(default_pap().into_obj()).into_obj();
-        crate::elab::command::adapt_expander(m, exp, stx)
+        crate::elab::syntax::adapt_rules_expander(m, |m, stx| super::expand_elab_rules(m, stx), stx)
     }
 }
 

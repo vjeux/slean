@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/AuxDef.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/Lean/Elab/AuxDef.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `aux_def` command, a `meta def` under a generated unique name built from the
 //! suggested identifiers and the main module. Its syntax quotation is rebuilt node by node as the
 //! compiled quotation builds it (atoms and nodes at the command's synthetic position, the
@@ -57,9 +57,54 @@ fn optional_of_kind(stx: &Syntax, kind: &Name) -> Option<Option<Syntax>> {
     }
 }
 
+/// `mkAuxDefName suggestion`: the name of an auxiliary definition based on `suggestion`, as
+/// `aux_def` uses: public and relative to the current namespace.
+pub fn mk_aux_def_name(m: &mut CommandM<'_>, suggestion: Name) -> CommandResult<Name> {
+    let main_module = crate::elab::command::get_main_module(m)?;
+    let id = slean_init::core_data::init::prelude::name_append(
+        slean_init::core_data::init::prelude::name_append(
+            slean_init::core_data::init::prelude::name_append(
+                AUX_PREFIX.get().clone(),
+                main_module,
+            ),
+            UNDERSCORE.get().clone(),
+        ),
+        suggestion,
+    );
+    // `String.intercalate "_" <| id.components.map (·.toString (escape := false))`
+    let parts: Vec<String> = crate::data::data::name::components(id)
+        .iter()
+        .map(|c| {
+            slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), false)
+                .as_str()
+                .to_owned()
+        })
+        .collect();
+    let id = parts.join("_");
+    let ns = crate::elab::command::get_scope(m)?.curr_namespace().clone();
+    // We use a new generator here because we want more control over the name; the default would
+    // create a private name that then breaks the `def` declared with it.
+    let env = m.with_state(|s| {
+        use lean_types::lean::elab::command::StateApi;
+        s.env().clone()
+    });
+    let env = crate::env::environment::set_exporting(env, true);
+    let generated = crate::env::core_m_ops::mk_unique_name(
+        env,
+        crate::env::core_m::decl_name_gen_of_prefix(ns.clone()),
+        Name::str(Name::anonymous(), LString::new(&id)),
+    );
+    Ok(
+        slean_init::core_data::init::meta::defs::name_replace_prefix(
+            generated.fst().clone(),
+            &ns,
+            &Name::anonymous(),
+        ),
+    )
+}
+
 /// `elabAuxDef stx`.
 pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    // version-diff 4.36..4.37 (V4_37): v4.37 moves the name into mkAuxDefName, the same name.
     let unsupported = || Err(crate::elab::exception::unsupported_syntax_exception());
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), AUX_DEF.get()) {
         return unsupported();
@@ -85,43 +130,8 @@ pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         .fold(Name::anonymous(), |a, b| {
             slean_init::core_data::init::prelude::name_append(a, b)
         });
+    let id = mk_aux_def_name(m, id)?;
     let main_module = crate::elab::command::get_main_module(m)?;
-    let id = slean_init::core_data::init::prelude::name_append(
-        slean_init::core_data::init::prelude::name_append(
-            slean_init::core_data::init::prelude::name_append(
-                AUX_PREFIX.get().clone(),
-                main_module.clone(),
-            ),
-            UNDERSCORE.get().clone(),
-        ),
-        id,
-    );
-    // `String.intercalate "_" <| id.components.map (·.toString (escape := false))`
-    let parts: Vec<String> = crate::data::data::name::components(id)
-        .iter()
-        .map(|c| {
-            slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), false)
-                .as_str()
-                .to_owned()
-        })
-        .collect();
-    let id = parts.join("_");
-    let ns = crate::elab::command::get_scope(m)?.curr_namespace().clone();
-    let env = m.with_state(|s| {
-        use lean_types::lean::elab::command::StateApi;
-        s.env().clone()
-    });
-    let env = crate::env::environment::set_exporting(env, true);
-    let generated = crate::env::core_m_ops::mk_unique_name(
-        env,
-        crate::env::core_m::decl_name_gen_of_prefix(ns.clone()),
-        Name::str(Name::anonymous(), LString::new(&id)),
-    );
-    let id = slean_init::core_data::init::meta::defs::name_replace_prefix(
-        generated.fst().clone(),
-        &ns,
-        &Name::anonymous(),
-    );
     // The quotation, at the command's synthetic position.
     let r = crate::elab::command::get_ref(m)?;
     let scp = crate::elab::command::get_curr_macro_scope(m)?;
@@ -192,6 +202,12 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Elab.Command.elabAuxDef", boxed)]
     pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         super::elab_aux_def(m, stx)
+    }
+
+    /// `mkAuxDefName suggestion`.
+    #[lean_obj::lean_export("Lean.Elab.Command.mkAuxDefName", boxed)]
+    pub fn mk_aux_def_name(m: &mut CommandM<'_>, suggestion: Name) -> CommandResult<Name> {
+        super::mk_aux_def_name(m, suggestion)
     }
 }
 

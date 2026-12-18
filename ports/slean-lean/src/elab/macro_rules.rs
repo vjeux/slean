@@ -1,15 +1,15 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/MacroRules.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/MacroRules.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `macro_rules`, which becomes an `aux_def` of a `Macro`
 //! (`elabMacroRulesAux`) after its alternatives are grouped by kind.
 
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_arg_util::command_quot;
-use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
-use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
-use lean_obj::{LArray, LString, Obj, Value};
+use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
+use crate::elab::syntax::expand_no_kind_macro_rules_aux;
+use lean_obj::{LArray, LString, Obj};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
+use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
@@ -26,19 +26,6 @@ fn cmd(k: &str) -> Name {
 
 fn unsupported<T>() -> R<T> {
     Err(crate::elab::exception::unsupported_syntax_exception())
-}
-
-fn msg(
-    parts: Vec<lean_types::lean::message::MessageData>,
-) -> lean_types::lean::message::MessageData {
-    parts
-        .into_iter()
-        .reduce(lean_types::lean::message::MessageData::compose)
-        .unwrap()
-}
-
-fn s(t: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 /// `withRef ref x` at `CommandElabM`.
@@ -120,104 +107,24 @@ fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
     }
 }
 
-/// `elabMacroRulesAux doc? attrs? attrKind tk k alts`: the `aux_def macroRules` of a `Macro`
-/// over the alternatives (of kind `k`, choice patterns narrowed to it).
-pub fn elab_macro_rules_aux(
+/// `mkMacroRulesFun cmdName k alts`: a `Macro` running the right-hand side of the first
+/// alternative whose pattern matches (`Macro.Exception.unsupportedSyntax` when none does), the
+/// patterns checked to be quotations of syntax of kind `k` (`checkRuleAltKind`, naming the
+/// command `cmdName` in errors).
+pub fn mk_macro_rules_fun(
     m: &mut CommandM<'_>,
-    doc: Option<Syntax>,
-    attrs: Option<Vec<Syntax>>,
-    attr_kind: &Syntax,
-    tk: &Syntax,
+    cmd_name: &str,
     k: &Name,
     alts: &[Syntax],
 ) -> R<Syntax> {
-    // version-diff 4.36..4.37 (V4_37): v4.37 moves the alternatives check into mkMacroRulesFun and
-    // checkRuleAltKind, with the same checks, messages and syntax.
     let mut alts2 = Vec::with_capacity(alts.len());
     for alt in alts {
-        let Some((pats, rhs)) = match_alt_parts(alt) else {
-            return unsupported();
-        };
-        let pats_v = args(&pats);
-        let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
-        if !crate::data::vocab::syntax::is_quot(&pat) {
-            return unsupported();
-        }
-        let quoted = crate::data::vocab::syntax::get_quot_content(pat.clone());
-        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
-        if check_rule_kind(&k2, k) {
-            alts2.push(alt.clone());
-        } else if k2 == name(&["choice"]) {
-            let found = args(&quoted).into_iter().find(|qa| {
-                check_rule_kind(
-                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
-                    k,
-                )
-            });
-            match found {
-                None => {
-                    let mm = msg(vec![
-                        s("invalid macro_rules alternative, expected syntax node kind `"),
-                        crate::data::vocab::message::message_of_name(k.clone()),
-                        s("`"),
-                    ]);
-                    return throw_error_at_cmd(m, alt, mm);
-                }
-                Some(qd) => {
-                    let pat = set_arg(pat, 1, qd);
-                    let mut ps = pats_v.clone();
-                    if !ps.is_empty() {
-                        ps[0] = pat;
-                    }
-                    let q = command_quot(m);
-                    alts2.push(q.node(
-                        term("matchAlt"),
-                        vec![q.atom("|"), q.null(vec![q.null(ps)]), q.atom("=>"), rhs],
-                    ));
-                }
-            }
-        } else {
-            let mm = msg(vec![
-                s("invalid macro_rules alternative, unexpected syntax node kind `"),
-                crate::data::vocab::message::message_of_name(k2),
-                s("`"),
-            ]);
-            return throw_error_at_cmd(m, alt, mm);
-        }
+        alts2.push(crate::elab::syntax::check_rule_alt_kind(
+            m, cmd_name, k, alt,
+        )?);
     }
+    // `(fun $alts:matchAlt* | _ => no_error_if_unused% throw Lean.Macro.Exception.unsupportedSyntax)`
     let q = command_quot(m);
-    let attr = q.node(
-        term("attrInstance"),
-        vec![
-            attr_kind.clone(),
-            q.node(
-                name(&["Lean", "Parser", "Attr", "macro"]),
-                vec![
-                    q.atom("macro"),
-                    slean_init::core_data::init::meta::defs::mk_ident(k.clone())
-                        .raw()
-                        .clone(),
-                ],
-            ),
-        ],
-    );
-    let mut attr_list: Vec<Syntax> = match attrs {
-        Some(a) => a.into_iter().step_by(2).collect(),
-        None => Vec::new(),
-    };
-    attr_list.push(attr);
-    let vis = crate::elab::command::visibility_of_attr_kind(
-        lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
-    );
-    let q = command_quot(m);
-    let id = slean_init::core_data::init::meta::defs::mk_ident_from(tk, k.clone(), true)
-        .raw()
-        .clone();
-    let macro_ty = q.ident_pre(
-        "Macro",
-        name(&["Macro"]),
-        decl_and_ns(name(&["Lean", "Macro"])),
-    );
     let unsupported_id = {
         let n = name(&["Lean", "Macro", "Exception", "unsupportedSyntax"]);
         q.ident_pre(
@@ -251,12 +158,59 @@ pub fn elab_macro_rules_aux(
     );
     let mut all_alts = alts2;
     all_alts.push(catch_all);
-    let fun = q.node(
+    Ok(q.node(
         term("fun"),
         vec![
             q.atom("fun"),
             q.node(term("matchAlts"), vec![q.null(all_alts)]),
         ],
+    ))
+}
+
+/// `elabMacroRulesAux doc? attrs? attrKind tk k alts`: the `aux_def macroRules` of a `Macro`
+/// over the alternatives (`mkMacroRulesFun`).
+pub fn elab_macro_rules_aux(
+    m: &mut CommandM<'_>,
+    doc: Option<Syntax>,
+    attrs: Option<Vec<Syntax>>,
+    attr_kind: &Syntax,
+    tk: &Syntax,
+    k: &Name,
+    alts: &[Syntax],
+) -> R<Syntax> {
+    let body = mk_macro_rules_fun(m, "macro_rules", k, alts)?;
+    let q = command_quot(m);
+    let attr = q.node(
+        term("attrInstance"),
+        vec![
+            attr_kind.clone(),
+            q.node(
+                name(&["Lean", "Parser", "Attr", "macro"]),
+                vec![
+                    q.atom("macro"),
+                    slean_init::core_data::init::meta::defs::mk_ident(k.clone())
+                        .raw()
+                        .clone(),
+                ],
+            ),
+        ],
+    );
+    let mut attr_list: Vec<Syntax> = match attrs {
+        Some(a) => a.into_iter().step_by(2).collect(),
+        None => Vec::new(),
+    };
+    attr_list.push(attr);
+    let vis = crate::elab::command::visibility_of_attr_kind(
+        lean_types::init::prelude::TSyntax::from_obj(attr_kind.clone().into_obj()),
+    );
+    let q = command_quot(m);
+    let id = slean_init::core_data::init::meta::defs::mk_ident_from(tk, k.clone(), true)
+        .raw()
+        .clone();
+    let macro_ty = q.ident_pre(
+        "Macro",
+        name(&["Macro"]),
+        decl_and_ns(name(&["Lean", "Macro"])),
     );
     Ok(q.node(
         name(&["Lean", "Elab", "Command", "aux_def"]),
@@ -269,7 +223,7 @@ pub fn elab_macro_rules_aux(
             q.atom(":"),
             macro_ty,
             q.atom(":="),
-            fun,
+            body,
         ],
     ))
 }
@@ -304,8 +258,8 @@ fn header(stx: &Syntax) -> Option<(Option<Syntax>, Option<Vec<Syntax>>, Syntax, 
 }
 
 /// `elabMacroRules`' expander (`elabMacroRules._lam_1`): a `macro_rules` command as `aux_def`
-/// commands.
-pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
+/// commands, with the rules' syntax kind when it is known.
+pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<(Option<Name>, Syntax)> {
     let Some((doc, attrs, attr_kind, tk)) = header(stx) else {
         return unsupported();
     };
@@ -355,7 +309,7 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                         ],
                     ))
                 };
-            expand_no_kind_macro_rules_aux(m, &alts, "macro_rules", &mut mk_cmd)
+            expand_no_kind_macro_rules_aux(m, &alts, "macro_rules", &mut mk_cmd).map(|c| (None, c))
         });
     }
     let kind_ok = matches_null(&kind_opt, 5) && is_of_kind(&arg(&kind_opt, 3), &name(&["ident"]));
@@ -420,19 +374,34 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
                             ),
                         ],
                     );
-                    Ok(q.node(
-                        name(&["Lean", "Elab", "Command", "aux_def"]),
-                        vec![
-                            opt(&q, doc.clone()),
-                            q.null(vec![attributes(&q, attr_list)]),
-                            vis.raw().clone(),
-                            q.atom("aux_def"),
-                            q.null(vec![id, kind.clone()]),
-                            q.atom(":"),
-                            macro_ty,
-                            q.atom(":="),
-                            fun,
-                        ],
+                    // An invalid kind is reported by the `macro` attribute
+                    let k_q = lean_obj::except::try_catch(
+                        m,
+                        |m| {
+                            crate::elab::syntax::resolve_syntax_kind(
+                                m,
+                                &crate::elab::quot::get_id(&kind),
+                            )
+                            .map(Some)
+                        },
+                        |_, _| Ok(None),
+                    )?;
+                    Ok((
+                        k_q,
+                        q.node(
+                            name(&["Lean", "Elab", "Command", "aux_def"]),
+                            vec![
+                                opt(&q, doc.clone()),
+                                q.null(vec![attributes(&q, attr_list)]),
+                                vis.raw().clone(),
+                                q.atom("aux_def"),
+                                q.null(vec![id, kind.clone()]),
+                                q.atom(":"),
+                                macro_ty,
+                                q.atom(":="),
+                                fun,
+                            ],
+                        ),
                     ))
                 });
             }
@@ -447,7 +416,9 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<Syntax> {
         ]));
         cmd_with_ref(m, &r, |m| {
             let k = crate::elab::syntax::resolve_syntax_kind(m, &crate::elab::quot::get_id(&kind))?;
-            elab_macro_rules_aux(m, doc.clone(), attrs.clone(), &attr_kind, &tk, &k, &alts)
+            let c =
+                elab_macro_rules_aux(m, doc.clone(), attrs.clone(), &attr_kind, &tk, &k, &alts)?;
+            Ok((Some(k), c))
         })
     })
 }
@@ -482,11 +453,24 @@ pub mod entries {
         boxed
     )]
     pub fn lam_1(m: &mut CommandM<'_>, stx: Obj) -> R<Obj> {
-        super::expand_macro_rules(m, &Syntax::from_obj(stx)).map(Value::into_obj)
+        let (k_q, c) = super::expand_macro_rules(m, &Syntax::from_obj(stx))?;
+        Ok(lean_types::Prod::new(lean_types::Option::from_option(k_q), c).into_obj())
+    }
+    /// `mkMacroRulesFun cmdName k alts`.
+    #[lean_obj::lean_export("Lean.Elab.Command.mkMacroRulesFun", boxed)]
+    pub fn mk_macro_rules_fun(
+        m: &mut CommandM<'_>,
+        cmd_name: LString,
+        k: Name,
+        alts: LArray<lean_types::init::prelude::TSyntax>,
+    ) -> R<lean_types::init::prelude::TSyntax> {
+        let alts: Vec<Syntax> = alts.iter().map(|a| a.raw().clone()).collect();
+        super::mk_macro_rules_fun(m, cmd_name.as_str(), &k, &alts)
+            .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.into_obj()))
     }
 
-    /// `elabMacroRules` (`adaptExpander` over the expander): the expansion elaborated as a
-    /// command, recorded as a macro expansion.
+    /// `elabMacroRules` (`adaptRulesExpander` over the expander): the expansion elaborated as a
+    /// command, recorded as a macro expansion (without deprecation checks for a deprecated kind).
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.macro_rules",
         decl = "Lean.Elab.Command.elabMacroRules",
@@ -496,17 +480,10 @@ pub mod entries {
     )]
     #[lean_obj::lean_export("Lean.Elab.Command.elabMacroRules", boxed)]
     pub fn elab_macro_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-        let stx2 = super::expand_macro_rules(m, &stx)?;
-        let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
-            vec![stx2.clone().into_obj()],
-            0,
-            |m, caps, _| {
-                crate::elab::command::elab_command(m, Syntax::from_obj(caps[0].clone()))
-                    .map(|()| lean_obj::Obj::boxed(0))
-                    .map_err(|e| e.into_obj())
-            },
-        );
-        crate::elab::command::with_macro_expansion(m, stx, stx2, k.into_obj())?;
-        Ok(())
+        crate::elab::syntax::adapt_rules_expander(
+            m,
+            |m, stx| super::expand_macro_rules(m, stx),
+            stx,
+        )
     }
 }
