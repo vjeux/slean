@@ -41,14 +41,14 @@ engine-gated src/kernel/abstract.cpp
 engine-gated src/kernel/abstract.h
 differences-md src/kernel/declaration.cpp  # counts of 2^32 or more refused (DIFFERENCES.md)
 differences-md src/kernel/declaration.h  # counts of 2^32 or more refused (DIFFERENCES.md)
-gap-open src/kernel/environment.cpp  # matched at d2d621a99, not shown version-independent: re-check
-gap-open src/kernel/environment.h  # matched at d2d621a99, not shown version-independent: re-check
-gap-open src/kernel/expr.cpp  # matched at d2d621a99, not shown version-independent: re-check
+ported src/kernel/environment.cpp  # check_no_loose_bvars: the inductive check's loose bound variables (5000431e8), the type checker's message as before
+ported src/kernel/environment.h  # check_no_loose_bvars's declaration
+ported src/kernel/expr.cpp  # mkAppData through lean_uint32_mix_hash (6fe8cf115) and mkData's UInt32 hash; lift/lower/has_loose_bvar give the same results; counts past 2^32 refused (DIFFERENCES.md)
 engine-gated src/kernel/expr.h
 gap-open src/kernel/expr_eq_fn.cpp  # lean_expr_{eqv,equal}_budgeted exports, deleted by a0c3d8c63 (frontend)
 engine-gated src/kernel/for_each_fn.cpp
-gap-open src/kernel/inductive.cpp  # matched at d2d621a99, not shown version-independent: re-check
-gap-open src/kernel/inductive.h  # matched at d2d621a99, not shown version-independent: re-check
+differences-md src/kernel/inductive.cpp  # loose bound variables refused (5000431e8); its counts widened to size_t, which slean refuses past 2^32 (DIFFERENCES.md)
+ported src/kernel/inductive.h  # a proof major left as it is, eta only for large eliminators (5000431e8; a_proof_major_of_a_large_eliminating_structure_is_eta_expanded)
 engine-gated src/kernel/instantiate.cpp
 engine-gated src/kernel/instantiate.h
 engine-gated src/kernel/level.cpp
@@ -58,18 +58,18 @@ engine-gated src/kernel/ptr_pair_set.h
 engine-gated src/kernel/quot.h
 gap-open src/kernel/replace_fn.cpp  # lean_expr_instantiate_level_params export, deleted by a0c3d8c63 (frontend)
 engine-gated src/kernel/replace_fn.h
-gap-open src/kernel/trace.h  # matched at d2d621a99, not shown version-independent: re-check
-gap-open src/kernel/type_checker.cpp  # matched at d2d621a99, not shown version-independent: re-check
+engine-gated src/kernel/trace.h  # an unused private declaration removed
+differences-md src/kernel/type_checker.cpp  # proof irrelevance before whnf_core, eta against a partial constructor application (5000431e8; a_partially_applied_constructor_is_eta_expanded); projection indices past 2^32 refused (DIFFERENCES.md)
 engine-gated src/kernel/type_checker.h
 docs-ci-na src/lake/schemas/lakefile-toml-schema.json  # editor schema, not shipped in toolchains
 engine-gated src/lakefile.toml.in
 gap-open src/library/CMakeLists.txt  # matched at d2d621a99, not shown version-independent: re-check
 gap-open src/library/const_cache.cpp  # 5 imported-constant cache exports, deleted by a0c3d8c63 (frontend)
 engine-gated src/library/constructions/cases_on.cpp
-gap-open src/library/dynlib.cpp  # matched at d2d621a99, not shown version-independent: re-check
+gap-open src/library/dynlib.cpp  # the IR interpreter's reset_non_native_modules on loading a library (slean-ir's; no kernel change)
 engine-gated src/library/instantiate_mvars.cpp
 gap-open src/library/ir_interpreter.cpp  # not on main: lean_mark_non_native_module
-gap-open src/library/ir_interpreter.h  # matched at d2d621a99, not shown version-independent: re-check
+gap-open src/library/ir_interpreter.h  # reset_non_native_modules (slean-ir's; no kernel change)
 gap-open src/library/module.cpp  # region read error texts (olean/db)
 engine-gated src/library/print.cpp
 gap-open src/runtime/CMakeLists.txt  # matched at d2d621a99, not shown version-independent: re-check
