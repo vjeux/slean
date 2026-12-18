@@ -98,11 +98,11 @@ pub(crate) struct LeanTiers {
     /// The question's decoder, lent while the engine runs: an answer the cache holds is decoded
     /// with it.
     pub(crate) dec: Option<Dec>,
-    /// The last query the cache did not hold: its key, its raw cache key (where Meta could name
-    /// its variables) and its normalized cache key with the closure's variables, for its answer
+    /// The queries the cache did not hold whose searches run, innermost last (a query's search makes
+    /// queries of its own): each one's key, its raw cache key (where Meta could name its variables)
+    /// and its normalized cache key with the closure's variables, for its answer
     /// ([`SynthHost::lean_cache_add`]).
-    last: Option<(
-        ExprId,
+    missed: Missed<(
         Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
         Option<(
             lean_types::lean::meta::basic::SynthInstanceCacheKey,
@@ -1454,7 +1454,7 @@ impl LeanTiers {
             opts: m.options().clone(),
             base_key,
             dec: None,
-            last: None,
+            missed: Missed(Vec::new()),
             pending: Vec::new(),
             extra_reads: Vec::new(),
         })
@@ -1822,12 +1822,12 @@ fn lean_cache_find(
         {
             Some(e) => (e, true),
             None => {
-                l.last = Some((key, raw_key, cache_key.map(|k| (k, idx2fvar.clone()))));
+                l.missed
+                    .push(key, (raw_key, cache_key.map(|k| (k, idx2fvar.clone()))));
                 return None;
             }
         },
     };
-    l.last = None;
     // A normalized hit, re-instantiated, also goes under the raw key.
     if normalized && let (Some(rk), Some(xs)) = (&raw_key, &lean_idx2fvar) {
         let xs = lean_obj::LArray::from_vec(xs.clone());
@@ -1887,8 +1887,8 @@ fn lean_cache_find(
     ))
 }
 
-/// [`SynthHost::lean_cache_add`]: `cacheResult` for the answer `r` of the query
-/// [`lean_cache_find`] last missed, into the question's view of Meta's cache and its pending
+/// [`SynthHost::lean_cache_add`]: `cacheResult` for the answer `r` of the query `key`, which
+/// [`lean_cache_find`] missed, into the question's view of Meta's cache and its pending
 /// entries: under the raw key (where Meta can name the query's variables) and, abstracted over
 /// the closure, under the normalized key.
 fn lean_cache_add(
@@ -1899,12 +1899,14 @@ fn lean_cache_add(
 ) {
     use crate::meta::synth_instance::cache;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-    let Some((k, raw_key, norm)) = state(chk).lean.as_mut().and_then(|l| l.last.take()) else {
+    // The query's own miss: the innermost with its key (a search that failed left the misses of the
+    // queries it was making, which go with it).
+    let Some(l) = state(chk).lean.as_mut() else {
         return;
     };
-    if k != key {
+    let Some((raw_key, norm)) = l.missed.take(key) else {
         return;
-    }
+    };
     let kind = crate::meta::imports::PreprocessKind::NoMVars as u8;
     // `cacheValue? kind abstResult? result?`: a closed answer as itself.
     let value = |a: Option<lean_types::lean::meta::basic::AbstractMVarsResult>| {
@@ -2016,4 +2018,21 @@ fn deps_reads(extra: &mut Vec<Name>, deps: &lean_types::lean::core_m::RecordedDe
         reads |= Read::UnificationHints as u8;
     }
     reads
+}
+
+/// The queries missing from Meta's cache whose searches run, innermost last: a query's search makes
+/// queries of its own, each answered before the query that made it ([`LeanTiers::missed`]).
+struct Missed<T>(Vec<(ExprId, T)>);
+
+impl<T> Missed<T> {
+    fn push(&mut self, key: ExprId, miss: T) {
+        self.0.push((key, miss));
+    }
+
+    /// The miss of the query `key`, answered now: the innermost with its key. The misses after it
+    /// (queries of a search that failed, never answered) go with it.
+    fn take(&mut self, key: ExprId) -> Option<T> {
+        let at = self.0.iter().rposition(|m| m.0 == key)?;
+        self.0.drain(at..).next().map(|m| m.1)
+    }
 }
