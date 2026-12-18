@@ -1046,8 +1046,9 @@ pub(crate) fn shadow(
                 s.default_discharge = default_discharge;
                 s.well_behaved_discharge = well_behaved;
                 for (k, v, p, c) in cache {
+                    let key = slean_meta_arena::simp::eqv_key(chk, &mut s, k);
                     s.cache.insert(
-                        k,
+                        key,
                         slean_meta_arena::simp::Res {
                             expr: v,
                             proof: p,

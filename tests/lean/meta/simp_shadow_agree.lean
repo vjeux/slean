@@ -7,7 +7,8 @@ through applications (`congrArg`/`congrFun` and their fusions) and under `fun` (
 `funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
 structure projection of a constructor (`reduceProjFn?`), a `fun` of two binders applied
-(`reduceStep`'s `betaRev`: each argument to its own binder), a definition to unfold
+(`reduceStep`'s `betaRev`: each argument to its own binder), the cache found by a term under
+other binder names (`Expr.eqv` keys: the cached result keeps its own names), a definition to unfold
 (`unfoldDeclToUnfold?`: `unfoldDefinitionAny?`, a partial application left alone; smart
 unfolding's match at the call's reducible transparency, so `List.map f []` under a `@[simp] def`
 is rewritten by `List.map_nil` first), a
@@ -46,6 +47,14 @@ example (a : Nat) (h : a + a = 4) : dbl a = 4 := by simp only [dbl, h]
 example (f : Nat → Nat) : allPos (List.map f []) ↔ True := by simp
 
 example (a b : Nat) (h : a + 2 * b = 0) : (fun x y => x + 2 * y) a b = 0 := by simp only [h]
+
+example {m : Type → Type} [Monad m] [LawfulMonad m] (f : Nat → Nat → m Nat) (x : Nat)
+    (l : List Nat) (mb : m Nat)
+    (ih : ∀ mb : m Nat, (mb >>= fun b => List.foldlM f b l) =
+      List.foldl (fun mb a => mb >>= fun b => f b a) mb l) :
+    (mb >>= fun b => List.foldlM f b (x :: l)) =
+      List.foldl (fun mb a => mb >>= fun b => f b a) mb (x :: l) := by
+  simp only [List.foldlM, List.foldl, ← ih, bind_assoc]
 
 example (f : (Nat → Nat) → Nat) (h : dbl = fun n => 2 * n) : f dbl = f (fun n => 2 * n) := by
   simp only [h]

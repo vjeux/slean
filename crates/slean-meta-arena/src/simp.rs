@@ -225,7 +225,7 @@ pub struct Simp {
     pub meta_cfg: Config,
     /// `ctx.indexConfig` (`withSimpIndexConfig`).
     pub index_cfg: Config,
-    /// `Simp.State.cache`, in insertion order (the write-back files it as Lean's inserts).
+    /// `Simp.State.cache`, keyed by [`eqv_key`] (an `SExprMap`: `BEq Expr` is `Expr.eqv`).
     pub cache: FxHashMap<ExprId, Res>,
     /// The cache's keys in insertion order.
     pub cache_order: Vec<ExprId>,
@@ -233,6 +233,8 @@ pub struct Simp {
     pub num_steps: u64,
     /// The terms `dsimp` left as they are (`Simp.State.dsimpCache`, which maps them to themselves).
     dsimp_cache: FxHashSet<ExprId>,
+    /// [`eqv_key`]'s answers.
+    eqv_keys: FxHashMap<ExprId, ExprId>,
     /// The methods' discharger is `dischargeDefault?` (another one is never run natively).
     pub default_discharge: bool,
     /// `Methods.wellBehavedDischarge`: without it, `withNewLemmas` starts a fresh cache.
@@ -256,6 +258,7 @@ impl Simp {
             cache_order: Vec::new(),
             num_steps,
             dsimp_cache: FxHashSet::default(),
+            eqv_keys: FxHashMap::default(),
             default_discharge: true,
             well_behaved_discharge: true,
             depth: 0,
@@ -995,22 +998,70 @@ fn dsimp_no_rewrite<C: SimpHost>(
 }
 
 /// `cacheResult e cfg r`
-fn cache_result(s: &mut Simp, e: ExprId, r: Res) -> Res {
+fn cache_result<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, r: Res) -> Res {
     if s.cfg.memoize && r.cache {
-        if s.cache.insert(e, r).is_none() {
+        let k = eqv_key(chk, s, e);
+        if s.cache.insert(k, r).is_none() {
             s.cache_order.push(e);
         }
     }
     r
 }
 
+/// `e`'s key in Lean's `Expr`-keyed maps (`BEq Expr` is `Expr.eqv`, and `Expr.hash` reads no
+/// binder name): `e` with every binder anonymous and of default info, so a term found under other
+/// binder names finds the entry (and its result, with the names it was made with), as in Lean.
+pub fn eqv_key<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> ExprId {
+    if let Some(&k) = s.eqv_keys.get(&e) {
+        return k;
+    }
+    let k = match chk.st.expr_view(e) {
+        ExprView::App(..) => {
+            let (f, args) = spine(chk, e);
+            let f2 = eqv_key(chk, s, f);
+            let args2: Vec<ExprId> = args.iter().map(|&a| eqv_key(chk, s, a)).collect();
+            if f2 == f && args2 == args {
+                e
+            } else {
+                chk.st.mk_apps(f2, &args2)
+            }
+        }
+        ExprView::Lam(_, t, b, _) => {
+            let (t, b) = (eqv_key(chk, s, t), eqv_key(chk, s, b));
+            chk.st
+                .mk_lam(NameId::ANONYMOUS, t, b, slean_term::BinderInfo::Default)
+        }
+        ExprView::Pi(_, t, b, _) => {
+            let (t, b) = (eqv_key(chk, s, t), eqv_key(chk, s, b));
+            chk.st
+                .mk_pi(NameId::ANONYMOUS, t, b, slean_term::BinderInfo::Default)
+        }
+        ExprView::Let(_, t, v, b, nondep) => {
+            let (t, v, b) = (eqv_key(chk, s, t), eqv_key(chk, s, v), eqv_key(chk, s, b));
+            chk.st.mk_let(NameId::ANONYMOUS, t, v, b, nondep)
+        }
+        ExprView::MData(m, x) => {
+            let x2 = eqv_key(chk, s, x);
+            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
+        }
+        ExprView::Proj(n, i, x) => {
+            let x2 = eqv_key(chk, s, x);
+            if x2 == x { e } else { chk.st.mk_proj(n, i, x2) }
+        }
+        _ => e,
+    };
+    s.eqv_keys.insert(e, k);
+    k
+}
+
 /// `simpLoop e`
 fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     with_inc_rec_depth(chk, s, |chk, s| {
-        if s.cfg.memoize
-            && let Some(&r) = s.cache.get(&e)
-        {
-            return Ok(r);
+        if s.cfg.memoize {
+            let k = eqv_key(chk, s, e);
+            if let Some(&r) = s.cache.get(&k) {
+                return Ok(r);
+            }
         }
         if s.num_steps > s.cfg.max_steps {
             return decline("simp: maximum number of steps exceeded");
@@ -1018,11 +1069,11 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         C::simp_check_system(chk)?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
-            Step::Done(r) => Ok(cache_result(s, e, r)),
+            Step::Done(r) => Ok(cache_result(chk, s, e, r)),
             Step::Visit(r) => {
                 let r2 = simp_loop(chk, s, r.expr)?;
                 let r = res_trans(chk, r, r2)?;
-                Ok(cache_result(s, e, r))
+                Ok(cache_result(chk, s, e, r))
             }
             Step::Continue(None) => visit_pre_continue(chk, s, e, Res::of(e)),
             Step::Continue(Some(r)) => visit_pre_continue(chk, s, e, r),
@@ -1042,7 +1093,7 @@ fn visit_pre_continue<C: SimpHost>(
         let r = Res { expr: e_new, ..r };
         let r2 = simp_loop(chk, s, r.expr)?;
         let r = res_trans(chk, r, r2)?;
-        Ok(cache_result(s, e, r))
+        Ok(cache_result(chk, s, e, r))
     } else {
         let r2 = simp_step(chk, s, r.expr)?;
         let r = res_trans(chk, r, r2)?;
@@ -1055,7 +1106,7 @@ fn visit_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, r:
     match post(chk, s, r.expr)? {
         Step::Done(r2) => {
             let r = res_trans(chk, r, r2)?;
-            Ok(cache_result(s, e, r))
+            Ok(cache_result(chk, s, e, r))
         }
         Step::Continue(None) => visit_post_continue(chk, s, e, r),
         Step::Visit(r2) | Step::Continue(Some(r2)) => {
@@ -1076,7 +1127,7 @@ fn visit_post_continue<C: SimpHost>(
         let r2 = simp_loop(chk, s, r.expr)?;
         r = res_trans(chk, r, r2)?;
     }
-    Ok(cache_result(s, e, r))
+    Ok(cache_result(chk, s, e, r))
 }
 
 /// `simpStep e`
