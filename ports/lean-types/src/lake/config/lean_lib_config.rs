@@ -12,7 +12,6 @@ pub struct LeanLibConfig {
     lib_prefix_on_windows: bool,
     needs: lean_obj::LArray<crate::lake::build::key::BuildKey>,
     extra_dep_targets: lean_obj::LArray<crate::init::prelude::Name>,
-    precompile_library: bool,
     precompile_modules: bool,
     default_facets: lean_obj::LArray<crate::init::prelude::Name>,
     native_facets: lean_obj::Obj,

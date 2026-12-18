@@ -3,13 +3,12 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
-pub mod kinds {}
-
 pub mod action;
 pub mod comm_ring;
 pub mod dvd_cnstr;
 pub mod eq_cnstr;
 pub mod inv;
+pub mod kinds {}
 pub mod le_cnstr;
 pub mod mbtc;
 pub mod model;
@@ -19,6 +18,7 @@ pub mod proof;
 pub mod reorder_vars;
 pub mod search;
 pub mod search_m;
+pub mod to_int_info;
 pub mod types;
 pub mod util;
 pub mod var;

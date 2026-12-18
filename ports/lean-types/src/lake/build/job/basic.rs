@@ -24,13 +24,12 @@ pub enum JobAction {
 
 #[lean_obj::lean_struct("Lake.JobState")]
 #[derive(LeanInhabited)]
-#[lean(default = <JobState as JobStateApi>::mk(<crate::lake::util::log::Log as crate::lake::util::log::LogApi>::mk(lean_obj::LArray::from_vec(vec![])), crate::lake::build::job::basic::JobAction::Unknown, false, false, <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), lean_obj::Nat::from_u64(0)))]
+#[lean(default = <JobState as JobStateApi>::mk(<crate::lake::util::log::Log as crate::lake::util::log::LogApi>::mk(lean_obj::LArray::from_vec(vec![])), crate::lake::build::job::basic::JobAction::Unknown, false, <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), lean_obj::Nat::from_u64(0)))]
 pub struct JobState {
     log: crate::lake::util::log::Log,
     #[lean(scalar = u8)]
     action: JobAction,
     wants_rebuild: bool,
-    canceled: bool,
     trace: crate::lake::build::trace::BuildTrace,
     build_time: lean_obj::Nat,
 }

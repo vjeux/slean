@@ -19,7 +19,9 @@ use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::tactic::vc_gen::context::{BackwardRulesApi, ContextApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
+    BackwardRulesApi, ContextApi,
+};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::level::{Level, LevelApi};
 use lean_types::lean::local_context::LocalDeclView;
@@ -185,7 +187,7 @@ pub fn split_lattice_op_q(
     goal: &MVarId,
     rhs: &Expr,
 ) -> MetaResult<Option<List<MVarId>>> {
-    use lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOpApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOpApi;
     use slean_rt::containers::hash_map::HashMapExt;
     // Refold a meet upper adjoint to `F ⇨ Q` up front, so the dispatch takes the clean `⇨` path.
     let (goal, rhs) =

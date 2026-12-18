@@ -38,10 +38,10 @@ pub struct DoSpecAttrSpecTheorems {
     erased: lean_obj::Obj,
 }
 
-#[lean_obj::lean_enum("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof")]
+#[lean_obj::lean_enum("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecProof")]
 #[derive(LeanBEq, LeanInhabited)]
-#[lean(default = <VCGenSpecAttrSpecProof as VCGenSpecAttrSpecProofApi>::global(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
-pub enum VCGenSpecAttrSpecProof {
+#[lean(default = <InternalSpecAttrSpecProof as InternalSpecAttrSpecProofApi>::global(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+pub enum InternalSpecAttrSpecProof {
     Global {
         decl_name: crate::init::prelude::Name,
     },
@@ -55,18 +55,18 @@ pub enum VCGenSpecAttrSpecProof {
     },
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorem")]
 #[derive(LeanInhabited)]
-#[lean(default = <VCGenSpecAttrSpecTheorem as VCGenSpecAttrSpecTheoremApi>::mk(<crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <VCGenSpecAttrSpecProof as crate::derive::Inhabited>::default_value(), <SpecTheoremKind as crate::derive::Inhabited>::default_value(), false, lean_obj::Nat::from_u64(0)))]
-pub struct VCGenSpecAttrSpecTheorem {
+#[lean(default = <InternalSpecAttrSpecTheorem as InternalSpecAttrSpecTheoremApi>::mk(<crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <InternalSpecAttrSpecProof as crate::derive::Inhabited>::default_value(), <SpecTheoremKind as crate::derive::Inhabited>::default_value(), false, lean_obj::Nat::from_u64(0)))]
+pub struct InternalSpecAttrSpecTheorem {
     pattern: crate::lean::meta::sym::pattern::Pattern,
-    proof: VCGenSpecAttrSpecProof,
+    proof: InternalSpecAttrSpecProof,
     kind: SpecTheoremKind,
     conjunctive_pre: bool,
     priority: lean_obj::Nat,
 }
 
-#[lean_obj::lean_enum("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind")]
+#[lean_obj::lean_enum("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheoremKind")]
 #[derive(LeanInhabited)]
 #[lean(default = <SpecTheoremKind as SpecTheoremKindApi>::triple())]
 pub enum SpecTheoremKind {
@@ -74,11 +74,11 @@ pub enum SpecTheoremKind {
     Simp { eta_args: lean_obj::Nat },
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorems")]
 #[derive(LeanInhabited)]
-#[lean(default = <VCGenSpecAttrSpecTheorems as VCGenSpecAttrSpecTheoremsApi>::mk(<crate::lean::meta::discr_tree::types::DiscrTree<VCGenSpecAttrSpecTheorem> as crate::lean::meta::discr_tree::types::DiscrTreeApi<VCGenSpecAttrSpecTheorem>>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<VCGenSpecAttrSpecTheorem>>>>::null(); 32])))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
-pub struct VCGenSpecAttrSpecTheorems {
-    specs: crate::lean::meta::discr_tree::types::DiscrTree<VCGenSpecAttrSpecTheorem>,
+#[lean(default = <InternalSpecAttrSpecTheorems as InternalSpecAttrSpecTheoremsApi>::mk(<crate::lean::meta::discr_tree::types::DiscrTree<InternalSpecAttrSpecTheorem> as crate::lean::meta::discr_tree::types::DiscrTreeApi<InternalSpecAttrSpecTheorem>>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<InternalSpecAttrSpecTheorem>>>>::null(); 32])))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
+pub struct InternalSpecAttrSpecTheorems {
+    specs: crate::lean::meta::discr_tree::types::DiscrTree<InternalSpecAttrSpecTheorem>,
     erased: lean_obj::Obj,
 }
 
@@ -92,8 +92,8 @@ impl lean_obj::HashEq for kinds::DoSpecAttrSpecProof {
     }
 }
 
-/// `Hash`/`Eq` of [`VCGenSpecAttrSpecProof`] from Lean's instances (spec 016).
-impl lean_obj::HashEq for kinds::VCGenSpecAttrSpecProof {
+/// `Hash`/`Eq` of [`InternalSpecAttrSpecProof`] from Lean's instances (spec 016).
+impl lean_obj::HashEq for kinds::InternalSpecAttrSpecProof {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
         lean_glue::instances::l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0(o)
     }
@@ -107,8 +107,8 @@ pub mod kinds {
     pub struct DoSpecAttrSpecProof;
     pub struct DoSpecAttrSpecTheorem;
     pub struct DoSpecAttrSpecTheorems;
-    pub struct VCGenSpecAttrSpecProof;
-    pub struct VCGenSpecAttrSpecTheorem;
+    pub struct InternalSpecAttrSpecProof;
+    pub struct InternalSpecAttrSpecTheorem;
     pub struct SpecTheoremKind;
-    pub struct VCGenSpecAttrSpecTheorems;
+    pub struct InternalSpecAttrSpecTheorems;
 }

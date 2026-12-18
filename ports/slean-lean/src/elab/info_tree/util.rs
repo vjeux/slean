@@ -21,10 +21,10 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
     CompletionInfo, ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
 };
-use lean_types::lean::elab::info_tree::util::{GoalsAtResult, HoverableInfoPrio, InfoWithCtx};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::local_context::LocalContext;
+use lean_types::lean::server::info_utils::{GoalsAtResult, HoverableInfoPrio, InfoWithCtx};
 use lean_types::lean::syntax::Range;
 use lean_types::lean::util::pp_ext::FormatWithInfos;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;

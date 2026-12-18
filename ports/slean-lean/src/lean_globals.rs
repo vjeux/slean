@@ -1401,7 +1401,7 @@ pub mod lean {
                         /// `Lean.Elab.Tactic.Do.SpecAttr.mvcgenSimpExt`
                         pub static MVCGEN_SIMP_EXT: lean_obj::Obj = "l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt";
                         /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems`
-                        pub static SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS_: lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems> = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems";
+                        pub static SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS_: lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems> = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems";
                         /// `Lean.Elab.Tactic.Do.SpecAttr.specAttr`
                         pub static SPEC_ATTR_SPEC_ATTR: lean_obj::Obj = "l_Lean_Elab_Tactic_Do_SpecAttr_specAttr";
                         /// `Lean.Elab.Tactic.Do.SpecAttr.specInvariantAttr`
@@ -1447,13 +1447,13 @@ pub mod lean {
                 pub mod frame_proc {
                     lean_obj::global! {
                         /// `Lean.Elab.Tactic.VCGen.instInhabitedFrameProcs`
-                        pub static INST_INHABITED_FRAME_PROCS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs> = "l_Lean_Elab_Tactic_VCGen_instInhabitedFrameProcs";
+                        pub static INST_INHABITED_FRAME_PROCS: lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs> = "l_Lean_Elab_Tactic_VCGen_instInhabitedFrameProcs";
                     }
                 }
                 pub mod frame_proc_attr {
                     lean_obj::global! {
                         /// `Lean.Elab.Tactic.VCGen.frameProcExt`
-                        pub static FRAME_PROC_EXT: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::init::prelude::Name, lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc>, lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs> = "l_Lean_Elab_Tactic_VCGen_frameProcExt";
+                        pub static FRAME_PROC_EXT: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::init::prelude::Name, lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc>, lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs> = "l_Lean_Elab_Tactic_VCGen_frameProcExt";
                     }
                 }
             }

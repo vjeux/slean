@@ -22,7 +22,7 @@ pub enum BuildType {
 
 #[lean_obj::lean_struct("Lake.LeanConfig")]
 #[derive(LeanInhabited, LeanRepr)]
-#[lean(default = <LeanConfig as LeanConfigApi>::mk(crate::lake::config::lean_config::BuildType::Release, lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), crate::lake::config::lean_config::Backend::Default, <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), false, lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), false, false))]
+#[lean(default = <LeanConfig as LeanConfigApi>::mk(crate::lake::config::lean_config::BuildType::Release, lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), crate::lake::config::lean_config::Backend::Default, <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![])), false, false))]
 #[lean(reprfield = "buildType", get = build_type)]
 #[lean(reprfield = "leanOptions", get = lean_options)]
 #[lean(reprfield = "moreLeanArgs", get = more_lean_args)]
@@ -36,7 +36,6 @@ pub enum BuildType {
 #[lean(reprfield = "weakLinkArgs", get = weak_link_args)]
 #[lean(reprfield = "backend", get = backend)]
 #[lean(reprfield = "platformIndependent", get = platform_independent)]
-#[lean(reprfield = "precompileImports", get = precompile_imports)]
 #[lean(reprfield = "dynlibs", get = dynlibs, via = crate::lake::build::target::basic::TargetArrayRepr)]
 #[lean(reprfield = "plugins", get = plugins, via = crate::lake::build::target::basic::TargetArrayRepr)]
 #[lean(reprfield = "requiresModuleSystem", get = requires_module_system)]
@@ -57,7 +56,6 @@ pub struct LeanConfig {
     #[lean(scalar = u8)]
     backend: Backend,
     platform_independent: crate::Option<crate::Boxed<bool>>,
-    precompile_imports: bool,
     dynlibs: lean_obj::Obj,
     plugins: lean_obj::Obj,
     requires_module_system: bool,

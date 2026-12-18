@@ -20,8 +20,8 @@ use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, HeaderParsedSnapshot, HeaderProcessedSnapshot,
 };
-use lean_types::lean::language::lean::util::{Control, ControlView};
 use lean_types::lean::message::MessageLog;
+use lean_types::lean::server::requests::{Control, ControlView};
 use lean_types::lean::syntax::Range;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

@@ -1,8 +1,8 @@
-//! Lean module `Lean.Elab.Tactic.VCGen.Context`: its structures and inductive types as Rust items (spec 016):
+//! Lean module `Lean.Elab.Tactic.Do.Internal.VCGen.Context`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.BackwardRules")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.BackwardRules")]
 pub struct BackwardRules {
     triple_intro: crate::lean::meta::sym::apply::BackwardRule,
     state_arg_intro: crate::lean::meta::sym::apply::BackwardRule,
@@ -18,11 +18,12 @@ pub struct BackwardRules {
     forall_intro: crate::lean::meta::sym::apply::BackwardRule,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.Context")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.Context")]
 pub struct Context {
     backward_rules: BackwardRules,
-    frame_procs: crate::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
+    frame_procs: crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs,
     hyp_simp_methods: crate::Option<crate::lean::meta::sym::simp::simp_m::Methods>,
+    trivial: bool,
     #[lean("useJP")]
     use_jp: bool,
     error_on_missing_spec: bool,
@@ -36,13 +37,13 @@ pub struct Context {
     until_pat_q: crate::Option<crate::lean::meta::sym::pattern::Pattern>,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.FrameDB")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.FrameDB")]
 pub struct FrameDB {
     tree: crate::lean::meta::discr_tree::types::DiscrTree<lean_obj::Nat>,
     entries: lean_obj::LArray<FrameEntry>,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.FrameEntry")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.FrameEntry")]
 #[derive(LeanInhabited)]
 #[lean(default = <FrameEntry as FrameEntryApi>::mk(<crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::Option<crate::init::prelude::Name>>>::new(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), lean_obj::Nat::from_u64(0), false))]
 pub struct FrameEntry {
@@ -53,18 +54,18 @@ pub struct FrameEntry {
     retired: bool,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.Scope")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.Scope")]
 #[derive(LeanInhabited)]
-#[lean(default = <Scope as ScopeApi>::mk(<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as crate::derive::Inhabited>::default_value(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::Option<crate::lean::expr::FVarId> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0)))]
+#[lean(default = <Scope as ScopeApi>::mk(<crate::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems as crate::derive::Inhabited>::default_value(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::Option<crate::lean::expr::FVarId> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0)))]
 pub struct Scope {
-    specs: crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+    specs: crate::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems,
     jps: lean_obj::Obj,
     #[lean("lastLiftedPre?")]
     last_lifted_pre_q: crate::Option<crate::lean::expr::FVarId>,
     next_decl_idx: lean_obj::Nat,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.State")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.State")]
 pub struct State {
     spec_backward_rule_cache: crate::lean_std::data::hash_map::basic::HashMap<
         crate::Prod<
@@ -86,7 +87,7 @@ pub struct State {
     >,
     frame_backward_rule_cache: crate::lean_std::data::hash_map::basic::HashMap<
         crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-        crate::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
+        crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRule,
     >,
     #[lean("frameDB")]
     frame_db: FrameDB,

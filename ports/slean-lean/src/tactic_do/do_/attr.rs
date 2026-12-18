@@ -23,13 +23,13 @@ use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::declaration::ConstantValApi;
 use lean_types::lean::elab::tactic::r#do::attr::{
     DoSpecAttrSpecProof, DoSpecAttrSpecProofApi, DoSpecAttrSpecProofView, DoSpecAttrSpecTheorem,
-    DoSpecAttrSpecTheoremApi, SpecTheoremKind, SpecTheoremKindApi, VCGenSpecAttrSpecProof,
-    VCGenSpecAttrSpecProofApi, VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem,
-    VCGenSpecAttrSpecTheoremApi,
+    DoSpecAttrSpecTheoremApi, InternalSpecAttrSpecProof, InternalSpecAttrSpecProofApi,
+    InternalSpecAttrSpecProofView, InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi,
+    SpecTheoremKind, SpecTheoremKindApi,
 };
 use lean_types::lean::elab::tactic::r#do::attr::{
-    DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi, VCGenSpecAttrSpecTheorems,
-    VCGenSpecAttrSpecTheoremsApi,
+    DoSpecAttrSpecTheorems, DoSpecAttrSpecTheoremsApi, InternalSpecAttrSpecTheorems,
+    InternalSpecAttrSpecTheoremsApi,
 };
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, FVarIdApi};
 use lean_types::lean::level::{Level, LevelApi};
@@ -217,22 +217,22 @@ fn get_app_fn_prime(e: &Expr) -> Expr {
 // `Lean.Elab.Tactic.VCGen.SpecAttr`
 
 /// `SpecProof.key proof` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
-pub fn spec_proof_key(p: &VCGenSpecAttrSpecProof) -> Name {
+pub fn spec_proof_key(p: &InternalSpecAttrSpecProof) -> Name {
     match p.view() {
-        VCGenSpecAttrSpecProofView::Global { decl_name } => decl_name.clone(),
-        VCGenSpecAttrSpecProofView::Local { fvar_id } => fvar_id.name().clone(),
-        VCGenSpecAttrSpecProofView::Stx { id, .. } => id.clone(),
+        InternalSpecAttrSpecProofView::Global { decl_name } => decl_name.clone(),
+        InternalSpecAttrSpecProofView::Local { fvar_id } => fvar_id.name().clone(),
+        InternalSpecAttrSpecProofView::Stx { id, .. } => id.clone(),
         _ => unreachable!(),
     }
 }
 
 /// `SpecProof.ofOrigin o` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
-pub fn spec_proof_of_origin(o: &Origin) -> Option<VCGenSpecAttrSpecProof> {
+pub fn spec_proof_of_origin(o: &Origin) -> Option<InternalSpecAttrSpecProof> {
     match o.view() {
         OriginView::Decl { decl_name, .. } => {
-            Some(VCGenSpecAttrSpecProof::global(decl_name.clone()))
+            Some(InternalSpecAttrSpecProof::global(decl_name.clone()))
         }
-        OriginView::Fvar { fvar_id } => Some(VCGenSpecAttrSpecProof::local(fvar_id.clone())),
+        OriginView::Fvar { fvar_id } => Some(InternalSpecAttrSpecProof::local(fvar_id.clone())),
         _ => None,
     }
 }
@@ -240,14 +240,14 @@ pub fn spec_proof_of_origin(o: &Origin) -> Option<VCGenSpecAttrSpecProof> {
 /// `SpecProof.getProof proof` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
 pub fn spec_proof_get_proof(
     m: &mut MetaM<'_>,
-    p: &VCGenSpecAttrSpecProof,
+    p: &InternalSpecAttrSpecProof,
 ) -> MetaResult<(List<Name>, Expr)> {
     match p.view() {
-        VCGenSpecAttrSpecProofView::Stx { proof, .. } => Ok((List::nil(), proof.clone())),
-        VCGenSpecAttrSpecProofView::Local { fvar_id } => {
+        InternalSpecAttrSpecProofView::Stx { proof, .. } => Ok((List::nil(), proof.clone())),
+        InternalSpecAttrSpecProofView::Local { fvar_id } => {
             Ok((List::nil(), Expr::fvar(fvar_id.clone())))
         }
-        VCGenSpecAttrSpecProofView::Global { decl_name } => {
+        InternalSpecAttrSpecProofView::Global { decl_name } => {
             let info = async_constant_val(m, decl_name)?;
             let lps = info.level_params().clone();
             let e = mk_const_level_params(decl_name, &lps);
@@ -283,14 +283,14 @@ pub fn triple_to_wp_proof_q(
 /// `SpecProof.instantiate proof` (`Lean.Elab.Tactic.VCGen.SpecAttr`).
 pub fn spec_proof_instantiate(
     m: &mut MetaM<'_>,
-    p: &VCGenSpecAttrSpecProof,
+    p: &InternalSpecAttrSpecProof,
 ) -> MetaResult<Instantiated> {
     let prf = match p.view() {
-        VCGenSpecAttrSpecProofView::Global { decl_name } => {
+        InternalSpecAttrSpecProofView::Global { decl_name } => {
             calls::mk_const_with_fresh_mvar_levels(m, decl_name.clone())?
         }
-        VCGenSpecAttrSpecProofView::Local { fvar_id } => Expr::fvar(fvar_id.clone()),
-        VCGenSpecAttrSpecProofView::Stx { proof, .. } => proof.clone(),
+        InternalSpecAttrSpecProofView::Local { fvar_id } => Expr::fvar(fvar_id.clone()),
+        InternalSpecAttrSpecProofView::Stx { proof, .. } => proof.clone(),
         _ => unreachable!(),
     };
     instantiate_proof(m, prf)
@@ -465,9 +465,9 @@ pub fn mk_spec_pattern_from_expr(
 fn mk_spec_theorem(
     m: &mut MetaM<'_>,
     ty: &Expr,
-    proof: VCGenSpecAttrSpecProof,
+    proof: InternalSpecAttrSpecProof,
     prio: &Nat,
-) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let (level_params, expr) = spec_proof_get_proof(m, &proof)?;
     let ty = m.instantiate_mvars(ty.clone());
     let (binders, _, ty) = calls::forall_meta_telescope(m, ty)?;
@@ -479,7 +479,7 @@ fn mk_spec_theorem(
     }
     let pattern = mk_spec_pattern_from_expr(m, &expr, &level_params)?;
     let conjunctive_pre = is_conjunctive_in_posts(m, &ty, &binders)?;
-    Ok(Some(VCGenSpecAttrSpecTheorem::mk(
+    Ok(Some(InternalSpecAttrSpecTheorem::mk(
         pattern,
         proof,
         SpecTheoremKind::triple(),
@@ -493,13 +493,13 @@ pub fn mk_spec_theorem_from_const(
     m: &mut MetaM<'_>,
     decl_name: &Name,
     prio: &Nat,
-) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let info = async_constant_val(m, decl_name)?;
     let ty = info.r#type().clone();
     mk_spec_theorem(
         m,
         &ty,
-        VCGenSpecAttrSpecProof::global(decl_name.clone()),
+        InternalSpecAttrSpecProof::global(decl_name.clone()),
         prio,
     )
 }
@@ -509,7 +509,7 @@ pub fn mk_spec_theorem_from_local(
     m: &mut MetaM<'_>,
     fvar: &FVarId,
     prio: &Nat,
-) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let decl = crate::data::vocab::local_context::find_q(m.lctx().clone(), fvar.clone());
     let Some(decl) = decl.get().cloned() else {
         return throw_error(
@@ -522,7 +522,7 @@ pub fn mk_spec_theorem_from_local(
         );
     };
     let ty = crate::meta::basic::LocalDeclExt::type_(&decl).clone();
-    mk_spec_theorem(m, &ty, VCGenSpecAttrSpecProof::local(fvar.clone()), prio)
+    mk_spec_theorem(m, &ty, InternalSpecAttrSpecProof::local(fvar.clone()), prio)
 }
 
 /// `mkSpecTheoremFromStx ref proof prio`.
@@ -531,13 +531,13 @@ pub fn mk_spec_theorem_from_stx(
     r: &Syntax,
     proof: &Expr,
     prio: &Nat,
-) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let ty = m.infer_type(proof.clone())?;
     let id = m.mk_fresh_id();
     mk_spec_theorem(
         m,
         &ty,
-        VCGenSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
+        InternalSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
         prio,
     )
 }
@@ -613,7 +613,7 @@ pub fn mk_spec_theorem_from_simp_decl_q(
     m: &mut MetaM<'_>,
     decl_name: &Name,
     prio: &Nat,
-) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let (pattern, (eq_ty, rhs)) =
         crate::sym::pattern::mk_pattern_from_decl_with_key(m, decl_name, eq_key, false)?;
     // Skip no-op equations whose preprocessed LHS key is syntactically the RHS.
@@ -621,9 +621,9 @@ pub fn mk_spec_theorem_from_simp_decl_q(
         return Ok(None);
     }
     let (pattern, eta_args) = eta_expand_eq_pattern(&pattern, &eq_ty);
-    Ok(Some(VCGenSpecAttrSpecTheorem::mk(
+    Ok(Some(InternalSpecAttrSpecTheorem::mk(
         pattern,
-        VCGenSpecAttrSpecProof::global(decl_name.clone()),
+        InternalSpecAttrSpecProof::global(decl_name.clone()),
         SpecTheoremKind::simp(Nat::small(eta_args)),
         true,
         prio.clone(),
@@ -637,7 +637,7 @@ pub fn mk_spec_theorem_from_simp_expr_q(
     proof: &Expr,
     level_params: &List<Name>,
     prio: &Nat,
-) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let (pattern, (eq_ty, rhs)) =
         crate::sym::pattern::mk_pattern_from_expr_with_key(m, proof, level_params, eq_key, false)?;
     if calls::expr_eqv(pattern.pattern(), &rhs) {
@@ -645,9 +645,9 @@ pub fn mk_spec_theorem_from_simp_expr_q(
     }
     let (pattern, eta_args) = eta_expand_eq_pattern(&pattern, &eq_ty);
     let id = m.mk_fresh_id();
-    Ok(Some(VCGenSpecAttrSpecTheorem::mk(
+    Ok(Some(InternalSpecAttrSpecTheorem::mk(
         pattern,
-        VCGenSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
+        InternalSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
         SpecTheoremKind::simp(Nat::small(eta_args)),
         true,
         prio.clone(),
@@ -874,7 +874,7 @@ pub fn do_get_spec_theorems(
 pub fn spec_extension_get_theorems(
     c: &mut lean_types::monad::CoreM<'_>,
     ext: &lean_obj::Obj,
-) -> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
+) -> lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems {
     scoped_ext_get_state(
         c,
         crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_INST_INHABITED_SPEC_THEOREMS_.get(),
@@ -885,7 +885,7 @@ pub fn spec_extension_get_theorems(
 /// `getSpecTheorems` (`Lean.Elab.Tactic.VCGen.SpecAttr`): the `vcgen` `@[spec]` database.
 pub fn get_spec_theorems(
     c: &mut lean_types::monad::CoreM<'_>,
-) -> lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems {
+) -> lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems {
     spec_extension_get_theorems(
         c,
         crate::lean_globals::lean::elab::tactic::r#do::attr::SPEC_ATTR_SPEC_ATTR_.get(),
@@ -981,7 +981,7 @@ pub fn simp_spec_theorems(
     m: &mut MetaM<'_>,
     entries: &[lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry],
     prio: &Nat,
-) -> MetaResult<Vec<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Vec<InternalSpecAttrSpecTheorem>> {
     use lean_types::lean::meta::tactic::simp::simp_theorems::{
         OriginView, SimpEntryView, SimpTheoremApi,
     };
@@ -1092,15 +1092,15 @@ pub fn simp_spec_theorems(
 pub fn spec_erase_proofs(
     m: &mut MetaM<'_>,
     decl_name: &Name,
-) -> MetaResult<Vec<VCGenSpecAttrSpecProof>> {
+) -> MetaResult<Vec<InternalSpecAttrSpecProof>> {
     use lean_types::lean::environment::AsyncConstantInfoApi;
     if mk_spec_theorem_from_const(m, decl_name, &Nat::small(1000))?.is_some() {
-        return Ok(vec![VCGenSpecAttrSpecProof::global(decl_name.clone())]);
+        return Ok(vec![InternalSpecAttrSpecProof::global(decl_name.clone())]);
     }
     let async_info = async_const_info(m, decl_name)?;
     let info = crate::env::environment::aci_to_constant_val(async_info.clone());
     if calls::is_prop(m, info.r#type().clone())? {
-        return Ok(vec![VCGenSpecAttrSpecProof::global(decl_name.clone())]);
+        return Ok(vec![InternalSpecAttrSpecProof::global(decl_name.clone())]);
     }
     if matches!(
         async_info.kind(),
@@ -1334,21 +1334,21 @@ pub fn do_spec_proof_to_message_data(
 
 /// `toMessageData` of `SpecProof` (its `ToMessageData` instance).
 pub fn spec_proof_to_message_data(
-    p: &VCGenSpecAttrSpecProof,
+    p: &InternalSpecAttrSpecProof,
 ) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProofView;
+    use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecProofView;
     match p.view() {
-        VCGenSpecAttrSpecProofView::Global { decl_name } => crate::m!(
+        InternalSpecAttrSpecProofView::Global { decl_name } => crate::m!(
             "SpecProof.global ",
             crate::data::vocab::message::message_of_name(decl_name.clone())
         ),
-        VCGenSpecAttrSpecProofView::Local { fvar_id } => crate::m!(
+        InternalSpecAttrSpecProofView::Local { fvar_id } => crate::m!(
             "SpecProof.local ",
             crate::data::vocab::message_format::of_expr_port(crate::data::vocab::expr::mk_fvar(
                 fvar_id.clone()
             ))
         ),
-        VCGenSpecAttrSpecProofView::Stx { r#ref, proof, .. } => crate::m!(
+        InternalSpecAttrSpecProofView::Stx { r#ref, proof, .. } => crate::m!(
             "SpecProof.stx _ ",
             crate::data::vocab::message_format::of_syntax(r#ref.clone()),
             " ",
@@ -1429,11 +1429,11 @@ static INST_BEQ_SPEC_THEOREM_V: lean_obj::LeanLazy<lean_obj::Obj> =
 
 /// `instBEqSpecTheorem`'s `beq a b`: `a.proof == b.proof` (`SpecProof`'s derived `BEq`).
 pub fn spec_theorem_beq(
-    a: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
-    b: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
+    a: &lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
+    b: &lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
 ) -> bool {
-    use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheoremApi;
-    <lean_types::lean::elab::tactic::r#do::attr::kinds::VCGenSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(
+    use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheoremApi;
+    <lean_types::lean::elab::tactic::r#do::attr::kinds::InternalSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(
         a.proof().obj(),
         b.proof().obj(),
     )
@@ -1503,9 +1503,9 @@ pub fn do_spec_theorems_erase(
 /// proof already matching the pattern has (a pattern has no metavariables, so the empty
 /// `MetavarContext` suffices for the match).
 pub fn spec_theorems_insert(
-    d: VCGenSpecAttrSpecTheorems,
-    e: VCGenSpecAttrSpecTheorem,
-) -> VCGenSpecAttrSpecTheorems {
+    d: InternalSpecAttrSpecTheorems,
+    e: InternalSpecAttrSpecTheorem,
+) -> InternalSpecAttrSpecTheorems {
     use lean_types::lean::meta::sym::pattern::PatternApi;
     let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
         .get()
@@ -1513,11 +1513,11 @@ pub fn spec_theorems_insert(
         .clone();
     let specs_obj = DiscrTree::<lean_obj::Obj>::from_obj(d.specs().clone().into_obj());
     let matches = crate::sym::simp::discr_tree::get_match(&mctx, &specs_obj, e.pattern().pattern());
-    let proof_kind_beq = |a: &VCGenSpecAttrSpecProof, b: &VCGenSpecAttrSpecProof| {
-        <lean_types::lean::elab::tactic::r#do::attr::kinds::VCGenSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(a.obj(), b.obj())
+    let proof_kind_beq = |a: &InternalSpecAttrSpecProof, b: &InternalSpecAttrSpecProof| {
+        <lean_types::lean::elab::tactic::r#do::attr::kinds::InternalSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(a.obj(), b.obj())
     };
     let priority = matches.iter().fold(e.priority().clone(), |pr, s| {
-        let s = VCGenSpecAttrSpecTheorem::from_obj(s.clone());
+        let s = InternalSpecAttrSpecTheorem::from_obj(s.clone());
         if proof_kind_beq(s.proof(), e.proof()) {
             if s.priority() > &pr {
                 s.priority().clone()
@@ -1541,22 +1541,22 @@ pub fn spec_theorems_insert(
 
 /// `SpecTheorems.isErased d thmId`: `d.erased.contains thmId`.
 pub fn spec_theorems_is_erased(
-    d: &VCGenSpecAttrSpecTheorems,
-    thm_id: &VCGenSpecAttrSpecProof,
+    d: &InternalSpecAttrSpecTheorems,
+    thm_id: &InternalSpecAttrSpecProof,
 ) -> bool {
     use slean_rt::containers::phash_set::PersistentHashSetExt;
-    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<VCGenSpecAttrSpecProof>::from_obj(d.erased().clone())
+    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<InternalSpecAttrSpecProof>::from_obj(d.erased().clone())
         .contains(thm_id)
 }
 
 /// `SpecTheorems.erase d thmId`: `{ d with erased := d.erased.insert thmId }`.
 pub fn spec_theorems_erase(
-    d: VCGenSpecAttrSpecTheorems,
-    thm_id: VCGenSpecAttrSpecProof,
-) -> VCGenSpecAttrSpecTheorems {
+    d: InternalSpecAttrSpecTheorems,
+    thm_id: InternalSpecAttrSpecProof,
+) -> InternalSpecAttrSpecTheorems {
     use slean_rt::containers::phash_set::PersistentHashSetExt;
     let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-        VCGenSpecAttrSpecProof,
+        InternalSpecAttrSpecProof,
     >::from_obj(d.erased().clone())
     .insert(thm_id);
     d.with_erased(erased.into_obj())
@@ -1683,25 +1683,25 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.insert")]
     pub fn spec_theorems_insert(
-        d: VCGenSpecAttrSpecTheorems,
-        e: VCGenSpecAttrSpecTheorem,
-    ) -> VCGenSpecAttrSpecTheorems {
+        d: InternalSpecAttrSpecTheorems,
+        e: InternalSpecAttrSpecTheorem,
+    ) -> InternalSpecAttrSpecTheorems {
         super::spec_theorems_insert(d, e)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.isErased", boxed)]
     pub fn spec_theorems_is_erased(
-        d: &VCGenSpecAttrSpecTheorems,
-        thm_id: &VCGenSpecAttrSpecProof,
+        d: &InternalSpecAttrSpecTheorems,
+        thm_id: &InternalSpecAttrSpecProof,
     ) -> bool {
         super::spec_theorems_is_erased(d, thm_id)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.erase")]
     pub fn spec_theorems_erase(
-        d: VCGenSpecAttrSpecTheorems,
-        thm_id: VCGenSpecAttrSpecProof,
-    ) -> VCGenSpecAttrSpecTheorems {
+        d: InternalSpecAttrSpecTheorems,
+        thm_id: InternalSpecAttrSpecProof,
+    ) -> InternalSpecAttrSpecTheorems {
         super::spec_theorems_erase(d, thm_id)
     }
 
@@ -1714,7 +1714,7 @@ pub mod exports {
     /// `instToMessageDataSpecProof._lam_0`.
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instToMessageDataSpecProof._lam_0")]
     pub fn spec_proof_to_message_data(p: lean_obj::Obj) -> lean_obj::Obj {
-        super::spec_proof_to_message_data(&VCGenSpecAttrSpecProof::from_obj(p)).into_obj()
+        super::spec_proof_to_message_data(&InternalSpecAttrSpecProof::from_obj(p)).into_obj()
     }
 
     /// The legacy `instHashableSpecProof._lam_0`: `hash sp.key`.
@@ -1728,15 +1728,15 @@ pub mod exports {
     /// `instHashableSpecProof._lam_0`: `hash sp.key`.
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0", boxed)]
     pub fn spec_proof_hash(p: &lean_obj::Obj) -> u64 {
-        super::name_hash(&super::spec_proof_key(&VCGenSpecAttrSpecProof::from_obj(
-            p.clone(),
-        )))
+        super::name_hash(&super::spec_proof_key(
+            &InternalSpecAttrSpecProof::from_obj(p.clone()),
+        ))
     }
 
     /// `instBEqSpecTheorem._lam_0`: `a.proof == b.proof`.
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecTheorem._lam_0", boxed)]
     pub fn spec_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
-        use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem as T;
+        use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem as T;
         u8::from(super::spec_theorem_beq(
             &T::from_obj(a.clone()),
             &T::from_obj(b.clone()),
@@ -1782,7 +1782,7 @@ pub mod exports {
         c: &mut lean_types::monad::CoreM<'_>,
         ext: &lean_obj::Obj,
     ) -> Result<
-        lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+        lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems,
         lean_types::lean::exception::Exception,
     > {
         crate::tactic_do::util::init();
@@ -1793,7 +1793,7 @@ pub mod exports {
     pub fn get_spec_theorems(
         c: &mut lean_types::monad::CoreM<'_>,
     ) -> Result<
-        lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
+        lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorems,
         lean_types::lean::exception::Exception,
     > {
         crate::tactic_do::util::init();
@@ -1823,7 +1823,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         entries: &LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry>,
         prio: Nat,
-    ) -> MetaResult<LArray<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LArray<InternalSpecAttrSpecTheorem>> {
         crate::tactic_do::util::init();
         let entries: Vec<_> = entries.iter().cloned().collect();
         super::simp_spec_theorems(m, &entries, &prio).map(LArray::from_vec)
@@ -1833,7 +1833,7 @@ pub mod exports {
     pub fn spec_erase_proofs(
         m: &mut MetaM<'_>,
         decl_name: Name,
-    ) -> MetaResult<LArray<VCGenSpecAttrSpecProof>> {
+    ) -> MetaResult<LArray<InternalSpecAttrSpecProof>> {
         crate::tactic_do::util::init();
         super::spec_erase_proofs(m, &decl_name).map(LArray::from_vec)
     }
@@ -1969,28 +1969,28 @@ pub mod exports {
     pub fn mk_spec_theorem(
         m: &mut MetaM<'_>,
         ty: Expr,
-        proof: VCGenSpecAttrSpecProof,
+        proof: InternalSpecAttrSpecProof,
         prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(super::mk_spec_theorem(
             m, &ty, proof, &prio,
         )?))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.key", boxed)]
-    pub fn spec_proof_key(p: &VCGenSpecAttrSpecProof) -> Name {
+    pub fn spec_proof_key(p: &InternalSpecAttrSpecProof) -> Name {
         super::spec_proof_key(p)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.ofOrigin")]
-    pub fn spec_proof_of_origin(o: Origin) -> LOption<VCGenSpecAttrSpecProof> {
+    pub fn spec_proof_of_origin(o: Origin) -> LOption<InternalSpecAttrSpecProof> {
         LOption::from_option(super::spec_proof_of_origin(&o))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.getProof", boxed)]
     pub fn spec_proof_get_proof(
         m: &mut MetaM<'_>,
-        p: VCGenSpecAttrSpecProof,
+        p: InternalSpecAttrSpecProof,
     ) -> MetaResult<Prod<List<Name>, Expr>> {
         let (a, b) = super::spec_proof_get_proof(m, &p)?;
         Ok(Prod::new(a, b))
@@ -2010,7 +2010,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof.instantiate", boxed)]
     pub fn spec_proof_instantiate(
         m: &mut MetaM<'_>,
-        p: VCGenSpecAttrSpecProof,
+        p: InternalSpecAttrSpecProof,
     ) -> MetaResult<Prod<LArray<Expr>, Prod<LArray<Boxed<BinderInfo>>, Prod<Expr, Expr>>>> {
         Ok(inst(super::spec_proof_instantiate(m, &p)?))
     }
@@ -2046,7 +2046,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         decl_name: Name,
         prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(super::mk_spec_theorem_from_const(
             m, &decl_name, &prio,
         )?))
@@ -2057,7 +2057,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         fvar: FVarId,
         prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(super::mk_spec_theorem_from_local(
             m, &fvar, &prio,
         )?))
@@ -2069,7 +2069,7 @@ pub mod exports {
         r: Syntax,
         proof: Expr,
         prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(super::mk_spec_theorem_from_stx(
             m, &r, &proof, &prio,
         )?))
@@ -2080,7 +2080,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         decl_name: Name,
         prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(
             super::mk_spec_theorem_from_simp_decl_q(m, &decl_name, &prio)?,
         ))
@@ -2093,7 +2093,7 @@ pub mod exports {
         proof: Expr,
         level_params: List<Name>,
         prio: Nat,
-    ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(
             super::mk_spec_theorem_from_simp_expr_q(m, &r, &proof, &level_params, &prio)?,
         ))

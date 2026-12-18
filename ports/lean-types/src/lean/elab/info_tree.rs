@@ -9,4 +9,3 @@ pub mod basic;
 pub mod inlay_hints;
 pub mod main;
 pub mod types;
-pub mod util;

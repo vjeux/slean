@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Grind.Config")]
 #[derive(LeanBEq, LeanInhabited, LeanConfig)]
-#[lean(default = <crate::init::grind::config::Config as crate::init::grind::config::ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, true, true, false, true, true, true, true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
+#[lean(default = <crate::init::grind::config::Config as crate::init::grind::config::ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, true, true, false, true, true, true, true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
 #[lean(proj = "Lean.Grind.Config.trace", of = "trace")]
 #[lean(proj = "Lean.Grind.Config.markInstances", of = "markInstances")]
 #[lean(proj = "Lean.Grind.Config.lax", of = "lax")]
@@ -38,7 +38,6 @@
 #[lean(proj = "Lean.Grind.Config.linarith", of = "linarith")]
 #[lean(proj = "Lean.Grind.Config.lia", of = "lia")]
 #[lean(proj = "Lean.Grind.Config.liaSteps", of = "liaSteps")]
-#[lean(proj = "Lean.Grind.Config.hom", of = "hom")]
 #[lean(proj = "Lean.Grind.Config.ac", of = "ac")]
 #[lean(proj = "Lean.Grind.Config.acSteps", of = "acSteps")]
 #[lean(proj = "Lean.Grind.Config.exp", of = "exp")]
@@ -85,7 +84,6 @@
 #[lean(arg = linarith, ty = bool)]
 #[lean(arg = lia, ty = bool)]
 #[lean(arg = lia_steps, ty = lean_obj::Nat)]
-#[lean(arg = hom, ty = bool)]
 #[lean(arg = ac, ty = bool)]
 #[lean(arg = ac_steps, ty = lean_obj::Nat)]
 #[lean(arg = exp, ty = lean_obj::Nat)]
@@ -134,7 +132,6 @@ pub struct Config {
     linarith: bool,
     lia: bool,
     lia_steps: lean_obj::Nat,
-    hom: bool,
     ac: bool,
     ac_steps: lean_obj::Nat,
     exp: lean_obj::Nat,

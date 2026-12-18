@@ -293,7 +293,7 @@ pub mod popups {
     /// The `IO` part of `makePopup` (lifted into `RequestM`).
     pub(crate) fn make_popup_body(i: InfoWithCtx) -> Result<Obj, RequestError> {
         use lean_types::lean::elab::info_tree::types::InfoView;
-        use lean_types::lean::elab::info_tree::util::InfoWithCtxApi;
+        use lean_types::lean::server::info_utils::InfoWithCtxApi;
         let info = i.info().clone();
         let lctx = info_tree_util::lctx(&info);
         let info2 = Shared::new(info.clone());

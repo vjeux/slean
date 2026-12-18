@@ -294,8 +294,8 @@ pub type GrindM<'a> = ReaderLayer<
 
 pub type VCGenM<'a> = Layer<
     'a,
-    crate::lean::elab::tactic::vc_gen::context::Context,
-    crate::lean::elab::tactic::vc_gen::context::State,
+    crate::lean::elab::tactic::r#do::internal::vc_gen::context::Context,
+    crate::lean::elab::tactic::r#do::internal::vc_gen::context::State,
     GrindM<'a>,
 >;
 /// [`VCGenM`]'s family.

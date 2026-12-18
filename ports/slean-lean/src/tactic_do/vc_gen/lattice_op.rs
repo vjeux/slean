@@ -256,9 +256,9 @@ pub fn saturate_lattice_op(
 pub fn mk_lattice_op_rule(
     s: &mut lean_types::monad::SymM<'_>,
     rhs: &Expr,
-    op: &lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp,
+    op: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp,
 ) -> MetaResult<lean_types::lean::meta::sym::apply::BackwardRule> {
-    use lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOpApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOpApi;
     use lean_types::lean::meta::basic::AbstractMVarsResultApi;
     let builtin = builtin_lattice_ops();
     let mut rewrites: Vec<Name> = op.rewrites().iter().cloned().collect();
@@ -379,8 +379,10 @@ fn mk_lattice_op(
     rewrites: &[&str],
     terminal_q: Option<&str>,
     applies_q: lean_obj::Obj,
-) -> lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp {
-    use lean_types::lean::elab::tactic::vc_gen::lattice_op::{LatticeOp, LatticeOpApi};
+) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp {
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        LatticeOp, LatticeOpApi,
+    };
     let n = |s: &str| crate::tactic_do::util::make_name(s);
     LatticeOp::mk(
         n(head),
@@ -391,7 +393,7 @@ fn mk_lattice_op(
     )
 }
 
-type LOp = lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp;
+type LOp = lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp;
 
 static LATTICE_OP_MEET: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
@@ -569,7 +571,7 @@ pub fn builtin_lattice_ops() -> lean_obj::LArray<LOp> {
 static LATTICE_OPS_V: lean_obj::LeanLazy<
     lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp>,
 > = lean_obj::LeanLazy::new(|| {
-    use lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOpApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOpApi;
     use slean_rt::containers::hash_map::HashMapExt;
     let mut t = lean_types::lean_std::data::hash_map::basic::HashMap::empty();
     for s in builtin_lattice_ops().iter() {
@@ -644,7 +646,7 @@ pub mod exports {
     pub fn mk_lattice_op_rule(
         s: &mut lean_types::monad::SymM<'_>,
         rhs: Expr,
-        op: lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp,
+        op: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp,
     ) -> MetaResult<lean_types::lean::meta::sym::apply::BackwardRule> {
         crate::tactic_do::util::init();
         super::mk_lattice_op_rule(s, &rhs, &op)

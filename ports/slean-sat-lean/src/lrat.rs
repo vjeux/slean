@@ -13,11 +13,11 @@
 //! or RAT hint groups) is rejected too, where Lean's checker would allocate an assignment per atom
 //! (DIFFERENCES.md, spec 028 FR3); no compiled checker runs.
 
-use lean_obj::{Int as LInt, LArray, LByteArray, LString, Nat as LNat, Value};
+use lean_obj::{Int as LInt, LArray, LString, Nat as LNat, Value};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
 use lean_types::lean_std::tactic::bv_decide::lrat::actions::{Action, ActionView};
 use lean_types::prelude::*;
-use lean_types::{Boxed, Prod};
+use lean_types::{Boxed, List, Prod};
 use slean_sat::lrat::{Int, Nat, Problem, Unsupported};
 
 /// `Std.Tactic.BVDecide.LRAT.IntAction`.
@@ -38,18 +38,12 @@ fn int(i: &LInt) -> Int {
     }
 }
 
-/// The formula's clauses into `p` (before any proof step).
+/// The formula's clauses into `p` (before any proof step): a `CNF.Clause` is the list of its
+/// `(atom, polarity)` literals (src/Std/Sat/CNF/Basic.lean).
 fn encode_formula(cnf: &CNF<LNat>, p: &mut Problem) -> Result<(), Unsupported> {
     for c in cnf.clauses().iter() {
-        let view = c.view();
-        let pols = <LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
-        // `CNF.Clause` keeps one polarity per atom (`size_polarities`).
-        if pols.len() != view.atoms.len() {
-            return Err(Unsupported(
-                "a clause whose polarities do not match its atoms",
-            ));
-        }
-        p.push_formula_clause(view.atoms.iter().zip(pols).map(|(a, &b)| (nat(a), b == 1)))?;
+        let lits = <List<Prod<LNat, Boxed<bool>>> as Value>::cast_ref(c);
+        p.push_formula_clause(lits.iter().map(|l| (nat(l.fst()), l.snd().get())))?;
     }
     Ok(())
 }
@@ -131,15 +125,15 @@ pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lean_types::lean_std::sat::cnf::basic::{Clause, ClauseApi};
 
     fn cnf(clauses: &[&[(u64, bool)]]) -> CNF<LNat> {
         let clause = |lits: &[(u64, bool)]| {
-            let pols: Vec<u8> = lits.iter().map(|&(_, p)| u8::from(p)).collect();
-            Clause::mk(
-                LArray::from_vec(lits.iter().map(|&(a, _)| LNat::from_u64(a)).collect()),
-                lean_types::ByteArray::from_obj(LByteArray::from_slice(&pols).into_obj()),
+            List::from_vec(
+                lits.iter()
+                    .map(|&(a, b)| Prod::new(LNat::from_u64(a), Boxed::new(b)))
+                    .collect(),
             )
+            .into_obj()
         };
         CNF::mk(LArray::from_vec(
             clauses.iter().map(|c| clause(c)).collect(),

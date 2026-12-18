@@ -15,8 +15,8 @@ use crate::tactic_do_name;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
-    SpecTheoremKindView, VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem,
-    VCGenSpecAttrSpecTheoremApi, VCGenSpecAttrSpecTheorems, VCGenSpecAttrSpecTheoremsApi,
+    InternalSpecAttrSpecProofView, InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi,
+    InternalSpecAttrSpecTheorems, InternalSpecAttrSpecTheoremsApi, SpecTheoremKindView,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
@@ -42,7 +42,7 @@ pub fn pattern_share_common(s: &mut SymM<'_>, p: &Pattern) -> MetaResult<Pattern
 /// normalized to `pre ⊑ wp …`, a function-level equation applied to fresh arguments.
 pub fn spec_theorem_instantiate(
     m: &mut MetaM<'_>,
-    spec_thm: &VCGenSpecAttrSpecTheorem,
+    spec_thm: &InternalSpecAttrSpecTheorem,
 ) -> MetaResult<Instantiated> {
     let (xs, bs, prf, ty) = spec_proof_instantiate(m, spec_thm.proof())?;
     let eta_args = match spec_thm.kind().view() {
@@ -82,9 +82,9 @@ pub fn spec_theorem_instantiate(
 }
 
 /// `SpecTheorem.global? specThm`: the declaration of a global spec.
-pub fn spec_theorem_global_q(spec_thm: &VCGenSpecAttrSpecTheorem) -> Option<Name> {
+pub fn spec_theorem_global_q(spec_thm: &InternalSpecAttrSpecTheorem) -> Option<Name> {
     match spec_thm.proof().view() {
-        VCGenSpecAttrSpecProofView::Global { decl_name } => Some(decl_name.clone()),
+        InternalSpecAttrSpecProofView::Global { decl_name } => Some(decl_name.clone()),
         _ => None,
     }
 }
@@ -93,17 +93,17 @@ pub fn spec_theorem_global_q(spec_thm: &VCGenSpecAttrSpecTheorem) -> Option<Name
 /// erased, by descending priority.
 pub fn spec_theorems_find_specs(
     s: &mut SymM<'_>,
-    database: &VCGenSpecAttrSpecTheorems,
+    database: &InternalSpecAttrSpecTheorems,
     e: &Expr,
-) -> MetaResult<Vec<VCGenSpecAttrSpecTheorem>> {
+) -> MetaResult<Vec<InternalSpecAttrSpecTheorem>> {
     let e = meta_s(s).instantiate_mvars(e.clone());
     let e = share_common(s, e)?;
     let mctx = meta_s(s).mctx();
     let specs: DiscrTree<Obj> = DiscrTree::from_obj(database.specs().clone().into_obj());
     let candidates = crate::sym::simp::discr_tree::get_match(&mctx, &specs, &e);
-    let mut candidates: Vec<VCGenSpecAttrSpecTheorem> = candidates
+    let mut candidates: Vec<InternalSpecAttrSpecTheorem> = candidates
         .iter()
-        .map(|o| VCGenSpecAttrSpecTheorem::from_obj(o.clone()))
+        .map(|o| InternalSpecAttrSpecTheorem::from_obj(o.clone()))
         .filter(|spec| {
             !crate::tactic_do::do_::attr::spec_theorems_is_erased(database, spec.proof())
         })
@@ -119,9 +119,9 @@ pub fn spec_theorems_find_specs(
 /// lemmas and definitions to unfold); its erased lemmas join the database's erased proofs.
 pub fn add_simp_specs(
     m: &mut MetaM<'_>,
-    database: VCGenSpecAttrSpecTheorems,
+    database: InternalSpecAttrSpecTheorems,
     simp_thms: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-) -> MetaResult<VCGenSpecAttrSpecTheorems> {
+) -> MetaResult<InternalSpecAttrSpecTheorems> {
     use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
     use lean_types::lean::meta::tactic::simp::simp_theorems::{
         Origin, SimpEntry, SimpEntryApi, SimpTheorem, SimpTheoremApi, SimpTheoremsApi,
@@ -131,13 +131,16 @@ pub fn add_simp_specs(
     // Erased entries are still inserted into `specs` below; `findSpecs` filters them out at lookup
     // time.
     let simp_erased = PersistentHashSet::<Origin>::from_obj(simp_thms.erased().clone());
-    let erased = simp_erased.fold(
-        PersistentHashSet::<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof>::from_obj(database.erased().clone()),
-        |acc, o| match crate::tactic_do::do_::attr::spec_proof_of_origin(o) {
-            Some(p) => acc.insert(p),
-            None => acc,
-        },
-    );
+    let erased =
+        simp_erased.fold(
+            PersistentHashSet::<
+                lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecProof,
+            >::from_obj(database.erased().clone()),
+            |acc, o| match crate::tactic_do::do_::attr::spec_proof_of_origin(o) {
+                Some(p) => acc.insert(p),
+                None => acc,
+            },
+        );
     // Only post-rewrite simp lemmas become specs, so a `↓`-marked (pre-rewrite) argument is dropped.
     let pre = crate::meta::discr_tree_util::values(&DiscrTree::<Obj>::from_obj(
         simp_thms.pre().clone().into_obj(),
@@ -186,7 +189,7 @@ pub fn add_simp_specs(
         );
         specs = DiscrTree::from_obj(d.into_obj());
     }
-    Ok(VCGenSpecAttrSpecTheorems::mk(specs, erased.into_obj()))
+    Ok(InternalSpecAttrSpecTheorems::mk(specs, erased.into_obj()))
 }
 
 pub mod exports {
@@ -195,9 +198,9 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.addSimpSpecs", boxed)]
     pub fn add_simp_specs(
         m: &mut MetaM<'_>,
-        database: VCGenSpecAttrSpecTheorems,
+        database: InternalSpecAttrSpecTheorems,
         simp_thms: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-    ) -> MetaResult<VCGenSpecAttrSpecTheorems> {
+    ) -> MetaResult<InternalSpecAttrSpecTheorems> {
         crate::tactic_do::util::init();
         super::add_simp_specs(m, database, simp_thms)
     }
@@ -211,7 +214,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.instantiate", boxed)]
     pub fn spec_theorem_instantiate(
         m: &mut MetaM<'_>,
-        spec_thm: VCGenSpecAttrSpecTheorem,
+        spec_thm: InternalSpecAttrSpecTheorem,
     ) -> MetaResult<
         Prod<
             LArray<Expr>,
@@ -230,16 +233,16 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.global?")]
-    pub fn spec_theorem_global_q(spec_thm: VCGenSpecAttrSpecTheorem) -> LOption<Name> {
+    pub fn spec_theorem_global_q(spec_thm: InternalSpecAttrSpecTheorem) -> LOption<Name> {
         LOption::from_option(super::spec_theorem_global_q(&spec_thm))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.findSpecs", boxed)]
     pub fn spec_theorems_find_specs(
         s: &mut SymM<'_>,
-        database: &VCGenSpecAttrSpecTheorems,
+        database: &InternalSpecAttrSpecTheorems,
         e: Expr,
-    ) -> MetaResult<LArray<VCGenSpecAttrSpecTheorem>> {
+    ) -> MetaResult<LArray<InternalSpecAttrSpecTheorem>> {
         Ok(LArray::from_vec(super::spec_theorems_find_specs(
             s, database, &e,
         )?))

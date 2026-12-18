@@ -12,7 +12,7 @@ pub struct ByteIterator {
 
 #[lean_obj::lean_struct("String.Slice.PosIterator", trivial)]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = [&::lean_obj::Obj]))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [&::lean_obj::Obj]), no_red(Inhabited))]
 #[lean(default = <PosIterator as PosIteratorApi>::mk(<crate::init::data::string::defs::SlicePos as crate::init::data::string::defs::SlicePosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)))))]
 pub struct PosIterator {
     curr_pos: crate::init::data::string::defs::SlicePos,
@@ -20,7 +20,7 @@ pub struct PosIterator {
 
 #[lean_obj::lean_struct("String.Slice.RevPosIterator", trivial)]
 #[derive(LeanInhabited)]
-#[lean(no_inst(Inhabited), extra(Inhabited = [&::lean_obj::Obj]))]
+#[lean(no_inst(Inhabited), extra(Inhabited = [&::lean_obj::Obj]), no_red(Inhabited))]
 #[lean(default = <RevPosIterator as RevPosIteratorApi>::mk(<crate::init::data::string::defs::SlicePos as crate::init::data::string::defs::SlicePosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)))))]
 pub struct RevPosIterator {
     curr_pos: crate::init::data::string::defs::SlicePos,

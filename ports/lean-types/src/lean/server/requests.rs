@@ -77,8 +77,16 @@ pub struct StatefulRequestHandler {
     completeness: RequestHandlerCompleteness,
 }
 
+#[lean_obj::lean_enum("Lean.Language.SnapshotTree.foldSnaps.Control")]
+#[lean(borrowed(Elim))]
+pub enum Control {
+    Done,
+    Proceed { fold_children: bool },
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    pub struct Control;
     pub struct LspResponse<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RequestContext;
     pub struct RequestError;

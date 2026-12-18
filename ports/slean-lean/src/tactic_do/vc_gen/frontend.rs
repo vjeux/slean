@@ -702,8 +702,8 @@ pub fn mk_context(
     ignore_star_arg: bool,
 ) -> Result<
     (
-        lean_types::lean::elab::tactic::vc_gen::context::Context,
-        lean_types::lean::elab::tactic::vc_gen::context::Scope,
+        lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Context,
+        lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
     ),
     lean_types::lean::exception::Exception,
 > {
@@ -712,18 +712,20 @@ pub fn mk_context(
     use lean_types::ProdApi;
     use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
     use lean_types::lean::elab::tactic::r#do::attr::{
-        VCGenSpecAttrSpecProof, VCGenSpecAttrSpecProofApi, VCGenSpecAttrSpecTheorem,
-        VCGenSpecAttrSpecTheoremApi, VCGenSpecAttrSpecTheorems,
+        InternalSpecAttrSpecProof, InternalSpecAttrSpecProofApi, InternalSpecAttrSpecTheorem,
+        InternalSpecAttrSpecTheoremApi, InternalSpecAttrSpecTheorems,
     };
-    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
-    use lean_types::lean::elab::tactic::vc_gen::context::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
         Context as VContext, ContextApi as VContextApi, Scope, ScopeApi,
     };
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcs, FrameProcsApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        FrameProcs, FrameProcsApi,
+    };
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
     use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi, SimpTheorem};
     use lean_types::lean::meta::tactic::simp::types::ContextApi as SimpContextApi;
     use slean_rt::containers::hash_map::HashMapExt;
-    let mut spec_thms: VCGenSpecAttrSpecTheorems =
+    let mut spec_thms: InternalSpecAttrSpecTheorems =
         crate::tactic_do::do_::attr::get_spec_theorems(m.inner_mut().inner_mut());
     let mut simp_stuff: Vec<Syntax> = Vec::new();
     let mut simp_term_thms: Vec<SimpTheorem> = Vec::new();
@@ -741,7 +743,7 @@ pub fn mk_context(
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
         if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_V.get()) {
             let before = spec_thms.clone();
-            let r: lean_types::Prod<VCGenSpecAttrSpecTheorems, lean_types::Boxed<bool>> =
+            let r: lean_types::Prod<InternalSpecAttrSpecTheorems, lean_types::Boxed<bool>> =
                 lean_obj::except::try_catch(
                     m,
                     |m| {
@@ -832,7 +834,7 @@ pub fn mk_context(
             match resolved.get().map(|e| e.view()) {
                 Some(ExprView::Const { decl_name, .. }) => {
                     let decl_name = decl_name.clone();
-                    let r: lean_types::Option<VCGenSpecAttrSpecTheorem> =
+                    let r: lean_types::Option<InternalSpecAttrSpecTheorem> =
                         lean_obj::except::try_catch(
                             m,
                             |m| {
@@ -855,7 +857,7 @@ pub fn mk_context(
                 }
                 Some(ExprView::Fvar { fvar_id }) => {
                     let fvar_id = fvar_id.clone();
-                    let r: lean_types::Option<VCGenSpecAttrSpecTheorem> =
+                    let r: lean_types::Option<InternalSpecAttrSpecTheorem> =
                         lean_obj::except::try_catch(
                             m,
                             |m| {
@@ -965,11 +967,11 @@ pub fn mk_context(
         for fvar in fvars.iter() {
             if crate::tactic_do::do_::attr::spec_theorems_is_erased(
                 &spec_thms,
-                &VCGenSpecAttrSpecProof::local(fvar.clone()),
+                &InternalSpecAttrSpecProof::local(fvar.clone()),
             ) {
                 continue;
             }
-            let r: lean_types::Option<VCGenSpecAttrSpecTheorem> = lean_obj::except::try_catch(
+            let r: lean_types::Option<InternalSpecAttrSpecTheorem> = lean_obj::except::try_catch(
                 m,
                 |m| {
                     crate::tactic_do::do_::attr::mk_spec_theorem_from_local(
@@ -1075,7 +1077,7 @@ pub fn elab_frame_db(
     prog_ty: &Expr,
     alts: &[lean_types::init::prelude::Syntax],
 ) -> Result<
-    lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB,
     lean_types::lean::exception::Exception,
 > {
     use lean_obj::Value;
@@ -1087,7 +1089,7 @@ pub fn elab_frame_db(
             .map_err(Value::into_obj)
     });
     let r = with_pattern_elab(m, k)?;
-    Ok(<lean_types::lean::elab::tactic::vc_gen::context::FrameDB as Value>::from_obj(r))
+    Ok(<lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB as Value>::from_obj(r))
 }
 
 /// The body of `elabFrameDB` (under `withPatternElab`).
@@ -1096,14 +1098,14 @@ fn elab_frame_db_body(
     prog_ty: &Expr,
     alts: &[lean_types::init::prelude::Syntax],
 ) -> Result<
-    lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB,
     lean_types::lean::exception::Exception,
 > {
     use crate::core::rt::trace::trace;
     use crate::m;
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax};
     use lean_types::lean::core_m::ContextApi as CoreContextApi;
-    use lean_types::lean::elab::tactic::vc_gen::context::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
         FrameDB, FrameDBApi, FrameEntry, FrameEntryApi,
     };
     use lean_types::lean::meta::sym::pattern::PatternApi;
@@ -1227,12 +1229,14 @@ pub fn parse_args(
     stx: &lean_types::init::prelude::Syntax,
     goal: &lean_types::lean::expr::MVarId,
 ) -> Result<
-    lean_types::lean::elab::tactic::vc_gen::frontend::ParsedArgs,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::frontend::ParsedArgs,
     lean_types::lean::exception::Exception,
 > {
     use crate::m;
-    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi as VCGenContextApi;
-    use lean_types::lean::elab::tactic::vc_gen::frontend::{ParsedArgs, ParsedArgsApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::ContextApi as VCGenContextApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frontend::{
+        ParsedArgs, ParsedArgsApi,
+    };
     use lean_types::lean_std::tactic::r#do::syntax::{Config, ConfigApi};
     use slean_rt::containers::hash_map::HashMapExt;
     let mctx = m
@@ -1278,7 +1282,7 @@ pub fn parse_args(
             };
             let a4 = crate::tactic_do::util::arg(stx, 4);
             let frame_db = if slean_init::core_data::init::meta::defs::syntax_is_none(&a4) {
-                use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
+                use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{FrameDB, FrameDBApi};
                 FrameDB::mk(
                     ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty()),
                     lean_obj::LArray::new(),
@@ -1327,10 +1331,10 @@ pub fn eval_sym_vcgen(
     use crate::m;
     use lean_obj::Value;
     use lean_obj::closure::Closure;
-    use lean_types::lean::elab::tactic::vc_gen::driver::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::driver::{
         Result as DriverResult, ResultApi as DriverResultApi,
     };
-    use lean_types::lean::elab::tactic::vc_gen::frontend::ParsedArgsApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frontend::ParsedArgsApi;
     use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi};
     use lean_types::lean_std::tactic::r#do::syntax::ConfigApi;
     use lean_types::monad::GrindFamily;
@@ -1776,8 +1780,8 @@ pub mod exports {
         ignore_star_arg: bool,
     ) -> Result<
         lean_types::Prod<
-            lean_types::lean::elab::tactic::vc_gen::context::Context,
-            lean_types::lean::elab::tactic::vc_gen::context::Scope,
+            lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Context,
+            lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
         >,
         lean_types::lean::exception::Exception,
     > {
@@ -1796,7 +1800,7 @@ pub mod exports {
         prog_ty: Expr,
         alts: lean_obj::LArray<lean_types::init::prelude::Syntax>,
     ) -> Result<
-        lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+        lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB,
         lean_types::lean::exception::Exception,
     > {
         crate::tactic_do::util::init();
@@ -1847,7 +1851,7 @@ pub mod exports {
         stx: lean_types::init::prelude::Syntax,
         goal: lean_types::lean::expr::MVarId,
     ) -> Result<
-        lean_types::lean::elab::tactic::vc_gen::frontend::ParsedArgs,
+        lean_types::lean::elab::tactic::r#do::internal::vc_gen::frontend::ParsedArgs,
         lean_types::lean::exception::Exception,
     > {
         crate::tactic_do::util::init();
@@ -2038,17 +2042,17 @@ fn insert_pattern_nat(
 /// `getFrameProcs`: `frameProcExt.getState (← getEnv)`.
 fn get_frame_procs(
     m: &mut lean_types::monad::TermM<'_>,
-) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
+) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
-    let ext = crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
+    let ext = crate::lean_globals::lean::elab::tactic::r#do::internal::vc_gen::frame_proc_attr::FRAME_PROC_EXT
         .get()
         .clone();
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let env = m.inner().inner().env();
     crate::core::rt::compat::scoped_ext_get_state(
-        crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS
+        crate::lean_globals::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::INST_INHABITED_FRAME_PROCS
             .get(),
         &ext,
         env,

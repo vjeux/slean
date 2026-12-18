@@ -62,4 +62,3 @@ pub mod symm;
 pub mod tree_tac_attr;
 pub mod r#try;
 pub mod unfold;
-pub mod vc_gen;

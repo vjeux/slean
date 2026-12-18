@@ -1,8 +1,8 @@
-//! Lean module `Lean.Elab.Tactic.VCGen.Driver`: its structures and inductive types as Rust items (spec 016):
+//! Lean module `Lean.Elab.Tactic.Do.Internal.VCGen.Driver`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.Result")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.Result")]
 pub struct Result {
     invariants: lean_obj::LArray<crate::lean::expr::MVarId>,
     vcs: lean_obj::LArray<crate::lean::meta::tactic::grind::types::Goal>,

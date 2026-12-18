@@ -13,9 +13,7 @@
 pub struct GetGoToLocationParams {
     #[lean(scalar = u8)]
     kind: crate::lean::server::go_to::GoToKind,
-    info: crate::lean::server::rpc::basic::WithRpcRef<
-        crate::lean::elab::info_tree::util::InfoWithCtx,
-    >,
+    info: crate::lean::server::rpc::basic::WithRpcRef<crate::lean::server::info_utils::InfoWithCtx>,
 }
 
 #[lean_obj::lean_struct("Lean.Widget.GetInteractiveDiagnosticsParams", trivial)]

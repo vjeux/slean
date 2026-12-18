@@ -17,19 +17,6 @@ pub struct Suggestion {
     flag: crate::Option<lean_obj::LString>,
 }
 
-#[lean_obj::lean_enum(
-    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind"
-)]
-#[derive(LeanInhabited)]
-#[lean(inst(Inhabited = "Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind"))]
-#[lean(default = crate::lean::library_suggestions::basic::ArgKind::InstImplicit)]
-pub enum ArgKind {
-    InstImplicit,
-    Proof,
-    Value,
-    Unknown,
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Config;

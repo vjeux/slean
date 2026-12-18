@@ -9,9 +9,9 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::do_::attr::mk_spec_theorem_from_local;
 use lean_obj::Nat;
-use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem;
+use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem;
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{Scope, ScopeApi, StateApi};
 use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi, FuelView};
-use lean_types::lean::elab::tactic::vc_gen::context::{Scope, ScopeApi, StateApi};
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::monad::VCGenM;
@@ -41,9 +41,11 @@ crate::tactic_do_name! {
 /// `mkBackwardRules`: the backward rules `solve` uses, built from their lemmas.
 pub fn mk_backward_rules(
     m: &mut lean_types::monad::MetaM<'_>,
-) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::context::BackwardRules> {
+) -> MetaResult<lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::BackwardRules> {
     use super::rule_construction::mk_backward_rule_from_decl as r;
-    use lean_types::lean::elab::tactic::vc_gen::context::{BackwardRules, BackwardRulesApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
+        BackwardRules, BackwardRulesApi,
+    };
     let triple_intro = r(m, TRIPLE_INTRO.get())?;
     let state_arg_intro = r(m, LE_OF_FORALL_LE.get())?;
     let prop_pre_intro = r(m, LE_OF_IMP_TOP_LE.get())?;
@@ -73,7 +75,7 @@ pub fn mk_backward_rules(
 }
 
 /// `Scope.insertSpec s thm`.
-pub fn scope_insert_spec(s: &Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
+pub fn scope_insert_spec(s: &Scope, thm: InternalSpecAttrSpecTheorem) -> Scope {
     let specs = crate::tactic_do::do_::attr::spec_theorems_insert(s.specs().clone(), thm);
     s.clone().with_specs(specs)
 }
@@ -182,9 +184,9 @@ pub fn scope_known_jp_q(
 }
 
 static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
-    lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB,
 > = lean_obj::LeanLazy::new(|| {
-    use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{FrameDB, FrameDBApi};
     FrameDB::mk(
         ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty()),
         lean_obj::LArray::new(),
@@ -196,7 +198,8 @@ static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
     "Lean.Elab.Tactic.VCGen.instInhabitedFrameDB",
     module = "Lean.Elab.Tactic.VCGen.Context"
 )]
-pub fn inst_inhabited_frame_db() -> lean_types::lean::elab::tactic::vc_gen::context::FrameDB {
+pub fn inst_inhabited_frame_db()
+-> lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB {
     INST_INHABITED_FRAME_DB_V.get().clone()
 }
 
@@ -224,7 +227,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.insertSpec")]
-    pub fn scope_insert_spec(s: Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
+    pub fn scope_insert_spec(s: Scope, thm: InternalSpecAttrSpecTheorem) -> Scope {
         super::scope_insert_spec(&s, thm)
     }
 
@@ -241,7 +244,8 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRules", boxed)]
     pub fn mk_backward_rules(
         m: &mut lean_types::monad::MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::context::BackwardRules> {
+    ) -> MetaResult<lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::BackwardRules>
+    {
         super::mk_backward_rules(m)
     }
 

@@ -68,11 +68,10 @@ pub struct MonadInfo {
 
 #[lean_obj::lean_struct("Lean.Elab.Do.MutVar")]
 #[derive(LeanInhabited)]
-#[lean(default = <MutVar as MutVarApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), false))]
+#[lean(default = <MutVar as MutVarApi>::mk(<crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value()))]
 pub struct MutVar {
     ident: crate::init::prelude::TSyntax,
     base_id: crate::lean::expr::FVarId,
-    erased: bool,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Do.ReturnCont")]

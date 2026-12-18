@@ -43,7 +43,6 @@ pub struct PackageConfig {
     allow_import_all: bool,
     #[lean("builtinLint?")]
     builtin_lint_q: crate::Option<crate::Boxed<bool>>,
-    checks: lean_obj::LArray<crate::init::prelude::Name>,
     fixed_toolchain: bool,
 }
 

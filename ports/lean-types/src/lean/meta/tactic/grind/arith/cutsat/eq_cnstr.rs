@@ -18,6 +18,7 @@ pub enum SupportedTermKind {
     ToNat,
     NatCast,
     Neg,
+    ToInt,
     FinVal,
     FinMk,
 }

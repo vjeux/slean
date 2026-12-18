@@ -9,8 +9,8 @@ use super::handles::{grind_v, meta_v, sym_v};
 use super::util::cleanup_vc;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use lean_types::lean::elab::tactic::vc_gen::context::{Scope, StateApi};
-use lean_types::lean::elab::tactic::vc_gen::solve::SolveResultView;
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{Scope, StateApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::SolveResultView;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi, GoalStateApi};
 use lean_types::lean::metavar_context::MetavarKind;
@@ -49,7 +49,7 @@ pub fn handle_invariant_subgoals(
     v: &mut VCGenM<'_>,
     subgoals: &[MVarId],
 ) -> MetaResult<Vec<MVarId>> {
-    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::ContextApi;
     use slean_rt::containers::hash_set::HashSetExt;
     let env = crate::meta::basic::MetaOps::env(meta_v(v));
     let mut others = Vec::new();
@@ -134,19 +134,19 @@ fn sym_simp_state_empty() -> lean_types::lean::meta::sym::simp::simp_m::State {
 pub fn run(
     g: &mut lean_types::monad::GrindM<'_>,
     goal: &Goal,
-    ctx: &lean_types::lean::elab::tactic::vc_gen::context::Context,
+    ctx: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Context,
     scope: &Scope,
     step_limit_q: Option<&lean_obj::Nat>,
-    frame_db: &lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
-) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::driver::Result> {
+    frame_db: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB,
+) -> MetaResult<lean_types::lean::elab::tactic::r#do::internal::vc_gen::driver::Result> {
     use lean_obj::monad::MonadHandle as _;
-    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi};
-    use lean_types::lean::elab::tactic::vc_gen::context::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
         FrameDBApi, FrameEntryApi, State as VState,
     };
-    use lean_types::lean::elab::tactic::vc_gen::driver::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::driver::{
         Result as DriverResult, ResultApi as DriverResultApi,
     };
+    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi};
     use lean_types::lean::meta::sym::sym_m::{
         ConfigApi as SymConfigApi, ContextApi as SymContextApi,
     };
@@ -419,11 +419,11 @@ pub mod exports {
     pub fn run(
         g: &mut lean_types::monad::GrindM<'_>,
         goal: Goal,
-        ctx: lean_types::lean::elab::tactic::vc_gen::context::Context,
+        ctx: lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Context,
         scope: Scope,
         step_limit_q: lean_types::Option<lean_obj::Nat>,
-        frame_db: lean_types::lean::elab::tactic::vc_gen::context::FrameDB,
-    ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::driver::Result> {
+        frame_db: lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB,
+    ) -> MetaResult<lean_types::lean::elab::tactic::r#do::internal::vc_gen::driver::Result> {
         crate::tactic_do::util::init();
         super::run(g, &goal, &ctx, &scope, step_limit_q.get(), &frame_db)
     }

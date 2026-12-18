@@ -16,11 +16,10 @@ pub struct Dependency {
 
 #[lean_obj::lean_enum("Lake.DependencySrc")]
 #[derive(LeanRepr, LeanInhabited)]
-#[lean(default = <DependencySrc as DependencySrcApi>::path(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), false))]
+#[lean(default = <DependencySrc as DependencySrcApi>::path(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value()))]
 pub enum DependencySrc {
     Path {
         dir: crate::init::system::file_path::FilePath,
-        copy: bool,
     },
     Git {
         url: lean_obj::LString,

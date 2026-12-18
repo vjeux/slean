@@ -61,7 +61,7 @@ pub struct InductiveElabStep3 {
 
 #[lean_obj::lean_struct("Lean.Elab.Command.InductiveView")]
 #[derive(LeanInhabited)]
-#[lean(default = <InductiveView as InductiveViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), false, false, false, <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <lean_obj::LArray<CtorView>>::new(), <lean_obj::LArray<ComputedFieldView>>::new(), <lean_obj::LArray<crate::lean::elab::deriving::basic::DerivingClassView>>::new(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), false, <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none()))]
+#[lean(default = <InductiveView as InductiveViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::lean::elab::decl_modifiers::Modifiers as crate::derive::Inhabited>::default_value(), false, false, false, <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <lean_obj::LArray<CtorView>>::new(), <lean_obj::LArray<ComputedFieldView>>::new(), <lean_obj::LArray<crate::lean::elab::deriving::basic::DerivingClassView>>::new(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none(), false))]
 pub struct InductiveView {
     r#ref: crate::init::prelude::Syntax,
     decl_id: crate::init::prelude::Syntax,
@@ -81,8 +81,6 @@ pub struct InductiveView {
     #[lean("docString?")]
     doc_string_q: crate::Option<crate::init::prelude::TSyntax>,
     is_coinductive: bool,
-    #[lean("monotonicity?")]
-    monotonicity_q: crate::Option<crate::init::prelude::TSyntax>,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Command.PreElabHeaderResult")]

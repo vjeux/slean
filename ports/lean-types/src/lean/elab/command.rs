@@ -62,11 +62,6 @@ pub struct State {
         crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
     >,
     prev_linter_states: crate::Option<crate::Task<lean_obj::LArray<lean_obj::Obj>>>,
-    code_quality_entry_tasks: lean_obj::LArray<
-        crate::Task<
-            lean_obj::LArray<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
-        >,
-    >,
 }
 
 #[lean_obj::lean_struct(

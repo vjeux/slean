@@ -27,11 +27,10 @@ pub struct PackageEntry {
 
 #[lean_obj::lean_enum("Lake.PackageEntrySrc")]
 #[derive(LeanInhabited)]
-#[lean(default = <PackageEntrySrc as PackageEntrySrcApi>::path(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), false))]
+#[lean(default = <PackageEntrySrc as PackageEntrySrcApi>::path(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value()))]
 pub enum PackageEntrySrc {
     Path {
         dir: crate::init::system::file_path::FilePath,
-        copy: bool,
     },
     Git {
         url: lean_obj::LString,

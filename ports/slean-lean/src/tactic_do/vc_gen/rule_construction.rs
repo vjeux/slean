@@ -19,11 +19,11 @@ use crate::tactic_do::util::{
 use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem;
-use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
+use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem;
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
     FrameBackwardRule, FrameBackwardRuleApi, FrameProc, FrameProcApi,
 };
-use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::lean::meta::basic::{AbstractMVarsResult, AbstractMVarsResultApi};
 use lean_types::lean::meta::sym::apply::{BackwardRule, BackwardRuleApi};
@@ -426,7 +426,7 @@ pub fn eq_spec_to_wp_q(
 /// the goal's `wp` application, `none` when its lattice or `WP` instance does not fit.
 pub fn try_mk_backward_rule_from_spec(
     m: &mut MetaM<'_>,
-    spec_thm: &VCGenSpecAttrSpecTheorem,
+    spec_thm: &InternalSpecAttrSpecTheorem,
     info: &WPApp,
     state_arg_names: &[Name],
 ) -> MetaResult<Option<BackwardRule>> {
@@ -986,7 +986,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.tryMkBackwardRuleFromSpec", boxed)]
     pub fn try_mk_backward_rule_from_spec(
         m: &mut MetaM<'_>,
-        spec_thm: VCGenSpecAttrSpecTheorem,
+        spec_thm: InternalSpecAttrSpecTheorem,
         info: &WPApp,
         state_arg_names: LArray<Name>,
     ) -> MetaResult<LOption<BackwardRule>> {

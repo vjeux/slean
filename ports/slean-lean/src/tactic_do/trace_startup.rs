@@ -161,7 +161,7 @@ pub fn frame_proc_ext_lam_2(s: Obj, e: Obj) -> Obj {
     use lean_types::ProdApi as _;
     let fp = lean_types::Prod::<Obj, Obj>::from_obj(e).snd().clone();
     crate::tactic_do::vc_gen::frame_proc::frame_procs_insert(
-        lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs::from_obj(s),
+        lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs::from_obj(s),
         lean_obj::Value::from_obj(fp),
     )
     .into_obj()

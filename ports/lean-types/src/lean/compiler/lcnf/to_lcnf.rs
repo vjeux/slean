@@ -2,7 +2,7 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.CacheKey")]
+#[lean_obj::lean_struct("Lean.Compiler.LCNF.ToLCNF.CacheKey")]
 #[derive(LeanBEq, LeanHashable)]
 pub struct CacheKey {
     expr: crate::lean::expr::Expr,
@@ -11,13 +11,13 @@ pub struct CacheKey {
     ignore_noncomputable: bool,
 }
 
-#[lean_obj::lean_struct("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Context")]
+#[lean_obj::lean_struct("Lean.Compiler.LCNF.ToLCNF.Context")]
 pub struct Context {
     ignore_noncomputable: bool,
     expected_type: crate::Option<crate::lean::expr::Expr>,
 }
 
-#[lean_obj::lean_enum("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element")]
+#[lean_obj::lean_enum("Lean.Compiler.LCNF.ToLCNF.Element")]
 #[derive(LeanInhabited)]
 #[lean(inst(Inhabited = "Lean.Compiler.LCNF.ToLCNF.instInhabitedElement"))]
 #[lean(default = <Element as ElementApi>::jp(<crate::lean::compiler::lcnf::basic::FunDecl as crate::lean::compiler::lcnf::basic::FunDeclApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Param>>::new(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::compiler::lcnf::basic::Code as crate::lean::compiler::lcnf::basic::CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Arg>>::new()))))]
@@ -40,7 +40,7 @@ pub enum Element {
     },
 }
 
-#[lean_obj::lean_struct("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.State")]
+#[lean_obj::lean_struct("Lean.Compiler.LCNF.ToLCNF.State")]
 pub struct State {
     lctx: crate::lean::local_context::LocalContext,
     cache: lean_obj::Obj,

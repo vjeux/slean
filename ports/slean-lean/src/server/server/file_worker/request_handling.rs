@@ -517,12 +517,12 @@ pub mod handlers {
     pub(crate) use lean_types::lean::data::lsp::basic_aux::Position as LspPosition;
     pub(crate) use lean_types::lean::data::position::FileMap;
     pub(crate) use lean_types::lean::elab::info_tree::types::{ContextInfo, Info, InfoTree};
-    pub(crate) use lean_types::lean::elab::info_tree::util::{InfoWithCtx, InfoWithCtxApi};
     pub(crate) use lean_types::lean::environment::LeanEnvironment;
     pub(crate) use lean_types::lean::exception::Exception;
     pub(crate) use lean_types::lean::server::file_worker::utils::{
         EditableDocument, EditableDocumentApi, EditableDocumentCoreApi,
     };
+    pub(crate) use lean_types::lean::server::info_utils::{InfoWithCtx, InfoWithCtxApi};
     pub(crate) use lean_types::lean::server::requests::{
         RequestContext, RequestContextApi, RequestError,
     };
@@ -710,7 +710,6 @@ pub mod handlers {
     pub(crate) use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi, ContextInfoApi,
     };
-    pub(crate) use lean_types::lean::elab::info_tree::util::{GoalsAtResult, GoalsAtResultApi};
     pub(crate) use lean_types::lean::expr::Expr;
     pub(crate) use lean_types::lean::language::basic::{
         SnapshotApi as LangSnapshotApi, SnapshotTask, SnapshotTaskApi, SnapshotTree,
@@ -719,11 +718,12 @@ pub mod handlers {
     pub(crate) use lean_types::lean::language::lean::types::{
         CommandParsedSnapshot, CommandParsedSnapshotApi,
     };
-    pub(crate) use lean_types::lean::language::lean::util::{
-        Control as FoldControl, ControlApi as FoldControlApi,
-    };
     pub(crate) use lean_types::lean::server::file_worker::signature_help::{
         CandidateKind, SearchControl,
+    };
+    pub(crate) use lean_types::lean::server::info_utils::{GoalsAtResult, GoalsAtResultApi};
+    pub(crate) use lean_types::lean::server::requests::{
+        Control as FoldControl, ControlApi as FoldControlApi,
     };
     pub(crate) use lean_types::lean::server::server_task::ServerTaskApi;
     pub(crate) use lean_types::lean::widget::interactive_goal::{

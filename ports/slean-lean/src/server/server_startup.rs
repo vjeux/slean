@@ -1123,12 +1123,12 @@ pub fn go_to_location_lam_1(kind: u8, i: Obj, rc: &Obj) -> Obj {
     use lean_types::BoxedApi as _;
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::info_tree::types::{InfoView, TermInfoApi as _};
-    use lean_types::lean::elab::info_tree::util::{InfoWithCtx, InfoWithCtxApi as _};
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::server::file_worker::utils::{
         EditableDocumentApi as _, EditableDocumentCoreApi as _,
     };
     use lean_types::lean::server::go_to::{GoToContext, GoToContextApi as _, GoToKind};
+    use lean_types::lean::server::info_utils::{InfoWithCtx, InfoWithCtxApi as _};
     use lean_types::lean::server::requests::{RequestContext, RequestContextApi as _};
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let io_err =

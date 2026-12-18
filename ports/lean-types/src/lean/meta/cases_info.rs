@@ -21,7 +21,6 @@ pub struct CasesInfo {
     ind_name: crate::init::prelude::Name,
     arity: lean_obj::Nat,
     discr_pos: lean_obj::Nat,
-    motive_pos: lean_obj::Nat,
     alts_range: crate::init::data::range::polymorphic::p_range::Rco<lean_obj::Nat>,
     alt_num_params: lean_obj::LArray<CasesAltInfo>,
 }

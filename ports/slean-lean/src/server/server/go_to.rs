@@ -23,12 +23,12 @@ use lean_types::lean::elab::info_tree::types::{
     CommandInfo, ContextInfo, DelabTermInfo, ErrorNameInfo, FieldInfo, Info, InfoTree, InfoView,
     OptionInfo, TermInfo,
 };
-use lean_types::lean::elab::info_tree::util::InfoWithCtx;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::proj_fns::ProjectionFunctionInfo;
 use lean_types::lean::server::go_to::{GoToContext, GoToKind};
+use lean_types::lean::server::info_utils::InfoWithCtx;
 use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::monad::{GoToM, MetaM};
 use lean_types::prelude::*;

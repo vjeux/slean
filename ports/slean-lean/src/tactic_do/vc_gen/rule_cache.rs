@@ -11,15 +11,15 @@ use lean_obj::Nat;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
-    VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
+    InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi,
 };
-use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoView};
-use lean_types::lean::elab::tactic::vc_gen::context::StateApi;
-use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::StateApi;
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
     FrameBackwardRule, FrameBackwardRuleApi, FrameProc,
 };
-use lean_types::lean::elab::tactic::vc_gen::lattice_op::{LatticeOp, LatticeOpApi};
-use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{LatticeOp, LatticeOpApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoView};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::lean::meta::sym::apply::BackwardRule;
@@ -52,7 +52,7 @@ fn wp_key(info: &WPApp) -> Prod<ExprPtr, Nat> {
 /// when the spec does not give a rule.
 pub fn mk_backward_rule_from_spec_cached(
     v: &mut VCGenM<'_>,
-    spec_thm: &VCGenSpecAttrSpecTheorem,
+    spec_thm: &InternalSpecAttrSpecTheorem,
     info: &WPApp,
 ) -> MetaResult<Option<BackwardRule>> {
     let key = Prod::new(
@@ -180,7 +180,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRuleFromSpecCached", boxed)]
     pub fn mk_backward_rule_from_spec_cached(
         v: &mut VCGenM<'_>,
-        spec_thm: VCGenSpecAttrSpecTheorem,
+        spec_thm: InternalSpecAttrSpecTheorem,
         info: WPApp,
     ) -> MetaResult<LOption<BackwardRule>> {
         crate::tactic_do::util::init();

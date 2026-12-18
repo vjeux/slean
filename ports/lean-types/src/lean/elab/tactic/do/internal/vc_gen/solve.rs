@@ -1,11 +1,11 @@
-//! Lean module `Lean.Elab.Tactic.VCGen.Solve`: its structures and inductive types as Rust items (spec 016):
+//! Lean module `Lean.Elab.Tactic.Do.Internal.VCGen.Solve`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Lean.Elab.Tactic.VCGen.SolveResult")]
+#[lean_obj::lean_enum("Lean.Elab.Tactic.Do.Internal.VCGen.SolveResult")]
 pub enum SolveResult {
     Goals {
-        scope: crate::lean::elab::tactic::vc_gen::context::Scope,
+        scope: crate::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
         subgoals: crate::List<crate::lean::expr::MVarId>,
     },
     Stop {
@@ -13,7 +13,7 @@ pub enum SolveResult {
     },
 }
 
-#[lean_obj::lean_enum("Lean.Elab.Tactic.VCGen.SolveResult.StopReason")]
+#[lean_obj::lean_enum("Lean.Elab.Tactic.Do.Internal.VCGen.SolveResult.StopReason")]
 pub enum StopReason {
     OutOfFuel,
     UntilPatternMatched {
@@ -29,7 +29,7 @@ pub enum StopReason {
     NoSpecFound {
         e: crate::lean::expr::Expr,
         monad: crate::lean::expr::Expr,
-        thms: lean_obj::LArray<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem>,
+        thms: lean_obj::LArray<crate::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem>,
     },
 }
 

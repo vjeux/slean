@@ -1,4 +1,4 @@
-//! Lean module `Lean.Elab.Tactic.VCGen.Entails`: its structures and inductive types as Rust items (spec 016):
+//! Lean module `Lean.Elab.Tactic.Do.Internal.VCGen.Reduce`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 

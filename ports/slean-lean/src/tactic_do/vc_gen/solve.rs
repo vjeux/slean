@@ -34,15 +34,15 @@ use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
-    VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
+    InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi,
 };
-use lean_types::lean::elab::tactic::vc_gen::context::{
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
     BackwardRulesApi, ContextApi, Scope, ScopeApi,
 };
-use lean_types::lean::elab::tactic::vc_gen::solve::{
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::{
     SolveResult, SolveResultApi, StopReason, StopReasonApi,
 };
-use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::apply::ApplyResultView;
@@ -806,7 +806,7 @@ pub fn stop_or_error_on_missing_spec(
     v: &mut VCGenM<'_>,
     prog: &Expr,
     monad: &Expr,
-    thms: &[VCGenSpecAttrSpecTheorem],
+    thms: &[InternalSpecAttrSpecTheorem],
 ) -> MetaResult<SolveResult> {
     if !v.ctx().error_on_missing_spec() {
         return Ok(SolveResult::stop(StopReason::no_spec_found(
@@ -1097,15 +1097,15 @@ pub fn commit_frame_rule(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
     info: &WPApp,
-    fp: &lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+    fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
 ) -> MetaResult<(
     Expr,
-    lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRule,
     Vec<MVarId>,
     Expr,
 )> {
     use crate::data::vocab::message_format::indent_expr_port;
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRuleApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRuleApi;
     let frule = super::rule_cache::mk_frame_backward_rule_cached(v, &fp.clone(), &info.clone())?;
     let ty = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
     let copy = crate::tactic::calls::mk_fresh_expr_mvar(
@@ -1165,12 +1165,14 @@ pub fn apply_spec_to_footprint(
     split_lattice_op_q: &lean_obj::Obj,
 ) -> MetaResult<
     Option<(
-        lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameGoal,
+        lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameGoal,
         Vec<MVarId>,
     )>,
 > {
     use crate::data::vocab::message_format::indent_expr_port;
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameGoal, FrameGoalApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        FrameGoal, FrameGoalApi,
+    };
     let s = g.inner_mut().inner_mut();
     let fp_ty = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(le));
     let fp = crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar(
@@ -1341,10 +1343,10 @@ pub fn with_let_decls_dnd(
 pub fn elab_frame(
     v: &mut VCGenM<'_>,
     resource_ty: &Expr,
-    entry: &lean_types::lean::elab::tactic::vc_gen::context::FrameEntry,
+    entry: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameEntry,
     res: &lean_types::lean::meta::sym::pattern::MatchUnifyResult,
 ) -> MetaResult<Expr> {
-    use lean_types::lean::elab::tactic::vc_gen::context::FrameEntryApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameEntryApi;
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use lean_types::lean::meta::sym::pattern::MatchUnifyResultApi;
     let mut decls = Vec::new();
@@ -1398,14 +1400,14 @@ crate::tactic_do_name! {
 /// frame elaborated at the resource type of `fp`'s operator; the alternative is retired.
 pub fn match_frame_q(
     v: &mut VCGenM<'_>,
-    fp: &lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+    fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
     info: &WPApp,
 ) -> MetaResult<Option<Expr>> {
     use crate::data::vocab::message_format::indent_expr_port;
-    use lean_types::lean::elab::tactic::vc_gen::context::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
         FrameDBApi, FrameEntry, FrameEntryApi, StateApi as VStateApi,
     };
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcApi;
     let db = v.state().frame_db().clone();
     if db.entries().is_empty() {
         return Ok(None);
@@ -1485,7 +1487,7 @@ pub fn wp_simp_state_args_q(
 ) -> MetaResult<Option<Vec<MVarId>>> {
     use lean_obj::Value;
     use lean_types::ProdApi;
-    use lean_types::lean::elab::tactic::vc_gen::context::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
         ContextApi as VContextApi, StateApi as VStateApi,
     };
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
@@ -1589,7 +1591,7 @@ fn exprs_msg(es: &LArray<Expr>) -> lean_types::lean::message::MessageData {
 
 /// `toMessageData proof` for a spec proof.
 fn spec_proof_msg(
-    proof: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+    proof: &lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecProof,
 ) -> lean_types::lean::message::MessageData {
     crate::tactic_do::do_::attr::spec_proof_to_message_data(proof)
 }
@@ -1599,17 +1601,17 @@ fn spec_proof_msg(
 /// the frame rule at the weakest footprint on `commit`); `none` when no rule fits or applies.
 pub fn apply_spec(
     v: &mut VCGenM<'_>,
-    scope: &lean_types::lean::elab::tactic::vc_gen::context::Scope,
+    scope: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
     goal: &MVarId,
     info: &WPApp,
-    thm: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
-    fp: &lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+    thm: &lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
+    fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
     provided_frame_q: Option<&Expr>,
 ) -> MetaResult<Option<SolveResult>> {
     use crate::data::vocab::message_format::indent_expr_port;
     use lean_obj::Value;
-    use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheoremApi;
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
+    use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheoremApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
         FrameBackwardRuleApi, FrameDecision, FrameDecisionView, FrameGoalApi, FrameInferenceInfo,
         FrameInferenceInfoApi, FrameProcApi, FrameSplit, FrameSplitApi,
     };
@@ -1761,13 +1763,15 @@ pub fn apply_spec(
 /// to the spec-ready program; the missing-spec outcome when none does.
 pub fn apply_specs(
     v: &mut VCGenM<'_>,
-    scope: &lean_types::lean::elab::tactic::vc_gen::context::Scope,
+    scope: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
     goal: &MVarId,
     info: &WPApp,
 ) -> MetaResult<SolveResult> {
-    use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheoremApi;
-    use lean_types::lean::elab::tactic::vc_gen::context::{ContextApi as VContextApi, ScopeApi};
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcsApi;
+    use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheoremApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
+        ContextApi as VContextApi, ScopeApi,
+    };
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcsApi;
     use slean_rt::containers::hash_map::HashMapExt;
     with_mvar_context_v(v, goal, |v| {
         let prog = super::wp_app::prog(info);
@@ -1829,16 +1833,16 @@ pub mod exports {
         v: &mut VCGenM<'_>,
         goal: MVarId,
         info: WPApp,
-        fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+        fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
     ) -> MetaResult<
         lean_types::Prod<
             Expr,
             lean_types::Prod<
-                lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
+                lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRule,
                 lean_types::Prod<LArray<MVarId>, Expr>,
             >,
         >,
-    > {
+    >{
         use lean_types::ProdApi;
         crate::tactic_do::util::init();
         let (copy, frule, goals, w) = super::commit_frame_rule(v, &goal, &info, &fp)?;
@@ -1865,7 +1869,7 @@ pub mod exports {
     ) -> MetaResult<
         LOption<
             lean_types::Prod<
-                lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameGoal,
+                lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameGoal,
                 List<MVarId>,
             >,
         >,
@@ -1926,7 +1930,7 @@ pub mod exports {
     pub fn elab_frame(
         v: &mut VCGenM<'_>,
         resource_ty: Expr,
-        entry: lean_types::lean::elab::tactic::vc_gen::context::FrameEntry,
+        entry: lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameEntry,
         res: lean_types::lean::meta::sym::pattern::MatchUnifyResult,
     ) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
@@ -1936,7 +1940,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.matchFrame?", boxed)]
     pub fn match_frame_q(
         v: &mut VCGenM<'_>,
-        fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+        fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
         info: WPApp,
     ) -> MetaResult<LOption<Expr>> {
         crate::tactic_do::util::init();
@@ -1957,11 +1961,11 @@ pub mod exports {
     )]
     pub fn apply_spec(
         v: &mut VCGenM<'_>,
-        scope: lean_types::lean::elab::tactic::vc_gen::context::Scope,
+        scope: lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
         goal: MVarId,
         info: WPApp,
-        thm: lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem,
-        fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+        thm: lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
+        fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
         provided_frame_q: LOption<Expr>,
     ) -> MetaResult<LOption<SolveResult>> {
         crate::tactic_do::util::init();
@@ -1975,7 +1979,7 @@ pub mod exports {
     )]
     pub fn apply_specs(
         v: &mut VCGenM<'_>,
-        scope: lean_types::lean::elab::tactic::vc_gen::context::Scope,
+        scope: lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
         goal: MVarId,
         info: WPApp,
     ) -> MetaResult<SolveResult> {
@@ -2315,9 +2319,9 @@ pub mod exports {
         v: &mut VCGenM<'_>,
         prog: Expr,
         monad: Expr,
-        thms: LArray<VCGenSpecAttrSpecTheorem>,
+        thms: LArray<InternalSpecAttrSpecTheorem>,
     ) -> MetaResult<SolveResult> {
-        let thms: Vec<VCGenSpecAttrSpecTheorem> = thms.iter().cloned().collect();
+        let thms: Vec<InternalSpecAttrSpecTheorem> = thms.iter().cloned().collect();
         super::stop_or_error_on_missing_spec(v, &prog, &monad, &thms)
     }
 

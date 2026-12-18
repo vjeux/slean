@@ -2,12 +2,6 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId")]
-pub enum DSimpCacheId {
-    Rewrite,
-    Reduction,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.Hyp")]
 #[derive(LeanInhabited)]
 #[lean(default = <Hyp as HypApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <HypSource as crate::derive::Inhabited>::default_value()))]
@@ -49,14 +43,6 @@ pub enum MatchKind {
     },
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.Mode")]
-pub enum Mode {
-    Solve {
-        restricted_types: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,
-    },
-    Push,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.Pass")]
 pub struct Pass {
     name: crate::init::prelude::Name,
@@ -70,22 +56,18 @@ pub struct Pass {
 )]
 pub struct PreProcessContext {
     config: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
-    mode: Mode,
+    restricted_types: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState")]
 pub struct PreProcessState {
-    caches: crate::lean::meta::tactic::grind::bv_decide::types::Caches,
+    rewrite_simp_cache: lean_obj::Obj,
+    rewrite_d_simp_cache: lean_obj::Obj,
+    ac_cache: lean_obj::Obj,
     type_analysis: TypeAnalysis,
     target: Target,
     hypotheses: lean_obj::LArray<Hyp>,
     did_change: bool,
-}
-
-#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId")]
-pub enum SimpCacheId {
-    Rewrite,
-    Ac,
 }
 
 #[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.Target")]
@@ -138,7 +120,6 @@ pub mod kinds {
     pub struct Hyp;
     pub struct HypSource;
     pub struct MatchKind;
-    pub struct Mode;
     pub struct Pass;
     pub struct PreProcessContext;
     pub struct PreProcessState;

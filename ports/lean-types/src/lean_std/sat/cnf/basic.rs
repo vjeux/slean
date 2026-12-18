@@ -4,13 +4,7 @@
 
 #[lean_obj::lean_struct("Std.Sat.CNF", trivial)]
 pub struct CNF<T0> {
-    clauses: lean_obj::LArray<Clause<T0>>,
-}
-
-#[lean_obj::lean_struct("Std.Sat.CNF.Clause")]
-pub struct Clause<T0> {
-    atoms: lean_obj::LArray<T0>,
-    polarities: crate::ByteArray,
+    clauses: lean_obj::LArray<lean_obj::Obj>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

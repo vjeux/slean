@@ -12,9 +12,6 @@ pub enum SplitInfo {
     Dite {
         e: crate::lean::expr::Expr,
     },
-    Cond {
-        e: crate::lean::expr::Expr,
-    },
     Matcher {
         matcher_app: crate::lean::meta::r#match::matcher_app::basic::MatcherApp,
     },

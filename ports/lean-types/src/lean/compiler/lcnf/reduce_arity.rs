@@ -18,7 +18,6 @@ pub struct ReduceArityContext {
     decl_name: crate::init::prelude::Name,
     aux_decl_name: crate::init::prelude::Name,
     param_mask: lean_obj::LArray<crate::Boxed<bool>>,
-    all_unused: bool,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

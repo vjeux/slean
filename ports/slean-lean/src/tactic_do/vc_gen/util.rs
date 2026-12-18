@@ -19,7 +19,9 @@ use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::tactic::vc_gen::context::{BackwardRulesApi, ContextApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
+    BackwardRulesApi, ContextApi,
+};
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
 use lean_types::lean::meta::sym::apply::{
     ApplyResult, ApplyResultView, BackwardRule, BackwardRuleApi,
@@ -399,7 +401,7 @@ pub fn simp_goal_telescope(
 ) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
     use lean_obj::Value;
     use lean_types::ProdApi;
-    use lean_types::lean::elab::tactic::vc_gen::context::StateApi as VStateApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::StateApi as VStateApi;
     use lean_types::lean::meta::sym::simp::goal::{SimpGoalResult, SimpGoalResultApi};
     use lean_types::lean::meta::sym::simp::simp_m::{MethodsApi, Result as SResult};
     let Some(methods) = v.ctx().hyp_simp_methods().get().cloned() else {

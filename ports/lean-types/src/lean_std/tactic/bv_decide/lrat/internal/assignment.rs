@@ -2,18 +2,18 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Std.Tactic.BVDecide.LRAT.Internal.AssignValue")]
-#[lean(skip(Elim))]
-pub enum AssignValue {
+#[lean_obj::lean_enum("Std.Tactic.BVDecide.LRAT.Internal.Assignment")]
+#[derive(LeanInhabited, LeanDecidableEq, LeanBEq)]
+#[lean(
+    skip(Elim),
+    decl(DecidableEq = "Std.Tactic.BVDecide.LRAT.Internal.instDecidableEqAssignment")
+)]
+#[lean(default = crate::lean_std::tactic::bv_decide::lrat::internal::assignment::Assignment::Pos)]
+pub enum Assignment {
+    Pos,
+    Neg,
+    Both,
     Unassigned,
-    True,
-    False,
-}
-
-#[lean_obj::lean_struct("Std.Tactic.BVDecide.LRAT.Internal.Assignment", trivial)]
-pub struct Assignment {
-    assign:
-        crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::Boxed<AssignValue>>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

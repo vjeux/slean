@@ -2368,7 +2368,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::compiler::lcnf::spec_info::{"Lean.Compiler.LCNF.SpecEntry", "Lean.Compiler.LCNF.SpecParamInfo", "Lean.Compiler.LCNF.SpecState"} in "Lean.Compiler.LCNF.SpecInfo";
     derived ::lean_types::lean::compiler::lcnf::specialize::{"Lean.Compiler.LCNF.Specialize.CacheEntry"} in "Lean.Compiler.LCNF.Specialize";
     derived ::lean_types::lean::compiler::lcnf::to_impure_type::{"Lean.Compiler.LCNF.CtorFieldInfo", "Lean.Compiler.LCNF.CtorLayout"} in "Lean.Compiler.LCNF.ToImpureType";
-    derived ::lean_types::lean::compiler::lcnf::to_lcnf::{"_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.CacheKey", "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element"} in "Lean.Compiler.LCNF.ToLCNF";
+    derived ::lean_types::lean::compiler::lcnf::to_lcnf::{"Lean.Compiler.LCNF.ToLCNF.CacheKey", "Lean.Compiler.LCNF.ToLCNF.Element"} in "Lean.Compiler.LCNF.ToLCNF";
     derived ::lean_types::lean::compiler::specialize::{"Lean.Compiler.SpecializeAttributeKind"} in "Lean.Compiler.Specialize";
     derived ::lean_types::lean::core_m::{"Lean.Core.Cache", "Lean.DeclNameGenerator"} in "Lean.CoreM";
     derived ::lean_types::lean::data::assoc_list::{"Lean.AssocList"} in "Lean.Data.AssocList";
@@ -2431,7 +2431,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::guard_msgs::{"Lean.Elab.Tactic.GuardMsgs.FilterSpec", "Lean.Elab.Tactic.GuardMsgs.MessageOrdering", "Lean.Elab.Tactic.GuardMsgs.WhitespaceMode"} in "Lean.Elab.GuardMsgs";
     derived ::lean_types::lean::elab::info_tree::inlay_hints::{"Lean.Elab.InlayHintKind", "Lean.Elab.InlayHintLabel", "Lean.Elab.InlayHintTextEdit"} in "Lean.Elab.InfoTree.InlayHints";
     derived ::lean_types::lean::elab::info_tree::types::{"Lean.Elab.CommandInfo", "Lean.Elab.CompletionInfo", "Lean.Elab.DocElabKind", "Lean.Elab.ElabInfo", "Lean.Elab.FieldInfo", "Lean.Elab.Info", "Lean.Elab.InfoState", "Lean.Elab.InfoTree", "Lean.Elab.MacroExpansionInfo", "Lean.Elab.PartialContextInfo", "Lean.Elab.PartialTermInfo", "Lean.Elab.TacticInfo", "Lean.Elab.TermInfo"} in "Lean.Elab.InfoTree.Types";
-    derived ::lean_types::lean::elab::info_tree::util::{"Lean.Elab.HoverableInfoPrio"} in "Lean.Elab.InfoTree.Util";
     derived ::lean_types::lean::elab::match_alt_view::{"Lean.Elab.Term.MatchAltView"} in "Lean.Elab.MatchAltView";
     derived ::lean_types::lean::elab::mutual_def::{"Lean.Elab.DefViewElabHeader"} in "Lean.Elab.MutualDef";
     derived ::lean_types::lean::elab::mutual_inductive::{"Lean.Elab.Command.CtorView", "Lean.Elab.Command.ElabHeaderResult", "Lean.Elab.Command.InductiveView", "Lean.Elab.Command.PreElabHeaderResult"} in "Lean.Elab.MutualInductive";
@@ -2462,7 +2461,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::tactic::induction::{"Lean.Elab.Tactic.ElimApp.Alt"} in "Lean.Elab.Tactic.Induction";
     derived ::lean_types::lean::elab::tactic::location::{"Lean.Elab.Tactic.Location"} in "Lean.Elab.Tactic.Location";
     derived ::lean_types::lean::elab::tactic::omega::core::{"Lean.Elab.Tactic.Omega.Problem.FourierMotzkinData"} in "Lean.Elab.Tactic.Omega.Core";
-    derived ::lean_types::lean::elab::tactic::r#do::attr::{"Lean.Elab.Tactic.Do.SpecAttr.SpecProof", "Lean.Elab.Tactic.Do.SpecAttr.SpecTheorem", "Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems", "Lean.Elab.Tactic.VCGen.SpecAttr.SpecProof", "Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem", "Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheoremKind", "Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems"} in "Lean.Elab.Tactic.Do.Attr";
+    derived ::lean_types::lean::elab::tactic::r#do::attr::{"Lean.Elab.Tactic.Do.SpecAttr.SpecProof", "Lean.Elab.Tactic.Do.SpecAttr.SpecTheorem", "Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems", "Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecProof", "Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorem", "Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheoremKind", "Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorems"} in "Lean.Elab.Tactic.Do.Attr";
     derived ::lean_types::lean::elab::tactic::r#do::let_elim::{"Lean.Elab.Tactic.Do.Uses"} in "Lean.Elab.Tactic.Do.LetElim";
     derived ::lean_types::lean::elab::tactic::r#do::proof_mode::focus::{"Lean.Elab.Tactic.Do.ProofMode.FocusResult"} in "Lean.Elab.Tactic.Do.ProofMode.Focus";
     derived ::lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{"Lean.Elab.Tactic.Do.ProofMode.MGoal"} in "Lean.Elab.Tactic.Do.ProofMode.MGoal";
@@ -2472,9 +2471,8 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::tactic::r#try::{"Lean.Elab.Tactic.Try.TrySuggestionEntry"} in "Lean.Elab.Tactic.Try";
     derived ::lean_types::lean::elab::tactic::r_cases::{"Lean.Elab.Tactic.RCases.RCasesPatt"} in "Lean.Elab.Tactic.RCases";
     derived ::lean_types::lean::elab::tactic::simp::{"Lean.Elab.Tactic.ElabSimpArgResult", "Lean.Elab.Tactic.ResolveSimpIdResult", "Lean.Elab.Tactic.Simp.DischargeWrapper", "Lean.Elab.Tactic.SimpKind"} in "Lean.Elab.Tactic.Simp";
-    derived ::lean_types::lean::elab::tactic::vc_gen::context::{"Lean.Elab.Tactic.VCGen.FrameEntry", "Lean.Elab.Tactic.VCGen.Scope"} in "Lean.Elab.Tactic.VCGen.Context";
-    derived ::lean_types::lean::elab::tactic::vc_gen::frame_proc::{"Lean.Elab.Tactic.VCGen.FrameDecision"} in "Lean.Elab.Tactic.VCGen.FrameProc";
-    derived ::lean_types::lean::elab::tactic::vc_gen::solve::{"Lean.Elab.Tactic.VCGen.SolveResult", "Lean.Elab.Tactic.VCGen.SolveResult.StopReason"} in "Lean.Elab.Tactic.VCGen.Solve";
+    derived ::lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{"Lean.Elab.Tactic.Do.Internal.FrameEntry", "Lean.Elab.Tactic.Do.Internal.VCGen.Scope"} in "Lean.Elab.Tactic.Do.Internal.VCGen.Context";
+    derived ::lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::{"Lean.Elab.Tactic.Do.Internal.VCGen.SolveResult", "Lean.Elab.Tactic.Do.Internal.VCGen.SolveResult.StopReason"} in "Lean.Elab.Tactic.Do.Internal.VCGen.Solve";
     derived ::lean_types::lean::elab::term::term_elab_m::{"Lean.Elab.Tactic.State", "Lean.Elab.Term.LVal", "Lean.Elab.Term.LetRecToLift", "Lean.Elab.Term.LevelMVarErrorInfo", "Lean.Elab.Term.MVarErrorInfo", "Lean.Elab.Term.MVarErrorKind", "Lean.Elab.Term.State", "Lean.Elab.Term.SyntheticMVarDecl", "Lean.Elab.Term.SyntheticMVarKind", "Lean.Elab.Term.TacticMVarKind", "Lean.Elab.Term.UseImplicitLambdaResult"} in "Lean.Elab.Term.TermElabM";
     derived ::lean_types::lean::elab::where_finally::{"Lean.Elab.WhereFinallyView"} in "Lean.Elab.WhereFinally";
     derived ::lean_types::lean::environment::{"Lean.AsyncBranch", "Lean.AsyncConstantInfo", "Lean.ConstantKind", "Lean.EffectiveImport", "Lean.EnvExtension.AsyncMode", "Lean.Environment.Visibility", "Lean.ImportState", "Lean.Kernel.Diagnostics", "Lean.Kernel.Exception", "Lean.ModuleData", "Lean.OLeanLevel", "_private.Lean.Environment.0.Lean.AsyncConsts", "_private.Lean.Environment.0.Lean.Environment.RealizeConstKey"} in "Lean.Environment";
@@ -2486,9 +2484,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::internal_exception_id::{"Lean.InternalExceptionId"} in "Lean.InternalExceptionId";
     derived ::lean_types::lean::keyed_decls_attribute::{"Lean.KeyedDeclsAttribute.OLeanEntry"} in "Lean.KeyedDeclsAttribute";
     derived ::lean_types::lean::language::basic::{"Lean.Language.Snapshot.Diagnostics", "Lean.Language.SnapshotTask.ReportingRange", "Lean.Language.SnapshotTree"} in "Lean.Language.Basic";
-    derived ::lean_types::lean::language::lean::util::{"Lean.Language.SnapshotTree.foldSnaps.Control"} in "Lean.Language.Lean.Util";
     derived ::lean_types::lean::level::{"Lean.Level.PP.Result", "Lean.LevelMVarId"} in "Lean.Level";
-    derived ::lean_types::lean::library_suggestions::basic::{"_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind"} in "Lean.LibrarySuggestions.Basic";
     derived ::lean_types::lean::linter::code_quality::basic::{"Lean.Linter.CodeQuality.Entry", "Lean.Linter.CodeQuality.Source", "Lean.Linter.CodeQuality.Value"} in "Lean.Linter.CodeQuality.Basic";
     derived ::lean_types::lean::linter::deprecated::{"Lean.Linter.DeprecationEntry"} in "Lean.Linter.Deprecated";
     derived ::lean_types::lean::linter::init::{"Lean.Linter.LinterSetsState"} in "Lean.Linter.Init";
@@ -2548,7 +2544,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::aux_lemma::{"Lean.Meta.AuxLemmaKey", "Lean.Meta.AuxLemmas"} in "Lean.Meta.Tactic.AuxLemma";
     derived ::lean_types::lean::meta::tactic::bv_decide::external::{"Lean.Meta.Tactic.BVDecide.External.SolverResult", "Lean.Meta.Tactic.BVDecide.External.TimedOut"} in "Lean.Meta.Tactic.BVDecide.External";
     derived ::lean_types::lean::meta::tactic::bv_decide::normalize::ac::{"Lean.Meta.Tactic.BVDecide.Normalize.Op"} in "Lean.Meta.Tactic.BVDecide.Normalize.AC";
-    derived ::lean_types::lean::meta::tactic::bv_decide::normalize::basic::{"Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId", "Lean.Meta.Tactic.BVDecide.Normalize.Hyp", "Lean.Meta.Tactic.BVDecide.Normalize.HypSource", "Lean.Meta.Tactic.BVDecide.Normalize.MatchKind", "Lean.Meta.Tactic.BVDecide.Normalize.Mode", "Lean.Meta.Tactic.BVDecide.Normalize.SimpCacheId", "Lean.Meta.Tactic.BVDecide.Normalize.Target"} in "Lean.Meta.Tactic.BVDecide.Normalize.Basic";
+    derived ::lean_types::lean::meta::tactic::bv_decide::normalize::basic::{"Lean.Meta.Tactic.BVDecide.Normalize.Hyp", "Lean.Meta.Tactic.BVDecide.Normalize.HypSource", "Lean.Meta.Tactic.BVDecide.Normalize.MatchKind", "Lean.Meta.Tactic.BVDecide.Normalize.Target"} in "Lean.Meta.Tactic.BVDecide.Normalize.Basic";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{"Lean.Meta.Tactic.Cbv.CbvEvalEntry", "Lean.Meta.Tactic.Cbv.CbvEvalState"} in "Lean.Meta.Tactic.Cbv.CbvEvalExt";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_simproc::{"Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs", "Lean.Meta.Tactic.Cbv.CbvSimprocDecl", "Lean.Meta.Tactic.Cbv.CbvSimprocDeclExtState", "Lean.Meta.Tactic.Cbv.CbvSimprocOLeanEntry", "Lean.Meta.Tactic.Cbv.CbvSimprocPhase", "Lean.Meta.Tactic.Cbv.CbvSimprocs"} in "Lean.Meta.Tactic.Cbv.CbvSimproc";
     derived ::lean_types::lean::meta::tactic::cbv::theorems_lookup::{"Lean.Meta.Tactic.Cbv.CbvTheoremsLookupState"} in "Lean.Meta.Tactic.Cbv.TheoremsLookup";
@@ -2580,7 +2576,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::grind::filter::{"Lean.Meta.Grind.Filter"} in "Lean.Meta.Tactic.Grind.Filter";
     derived ::lean_types::lean::meta::tactic::grind::homo::{"Lean.Meta.Grind.HomoPredTheorem"} in "Lean.Meta.Tactic.Grind.Homo";
     derived ::lean_types::lean::meta::tactic::grind::intro::{"_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult"} in "Lean.Meta.Tactic.Grind.Intro";
-    derived ::lean_types::lean::meta::tactic::grind::mark_nested_subsingletons::{"_private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.ProofOrDecidableResult", "_private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.QuickResult"} in "Lean.Meta.Tactic.Grind.MarkNestedSubsingletons";
     derived ::lean_types::lean::meta::tactic::grind::mbtc::{"_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.Key"} in "Lean.Meta.Tactic.Grind.MBTC";
     derived ::lean_types::lean::meta::tactic::grind::order::types::{"Lean.Meta.Grind.Order.CnstrKind", "Lean.Meta.Grind.Order.ProofInfo", "Lean.Meta.Grind.Order.State", "Lean.Meta.Grind.Order.Struct", "Lean.Meta.Grind.Order.TermMapEntry", "Lean.Meta.Grind.Order.ToPropagate", "Lean.Meta.Grind.Order.Weight"} in "Lean.Meta.Tactic.Grind.Order.Types";
     derived ::lean_types::lean::meta::tactic::grind::pp::{"_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result"} in "Lean.Meta.Tactic.Grind.PP";
@@ -2634,10 +2629,11 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::server::file_worker::signature_help::{"Lean.Server.FileWorker.SignatureHelp.CandidateKind", "Lean.Server.FileWorker.SignatureHelp.SearchControl"} in "Lean.Server.FileWorker.SignatureHelp";
     derived ::lean_types::lean::server::file_worker::widget_requests::{"Lean.Widget.GetGoToLocationParams", "Lean.Widget.GetInteractiveDiagnosticsParams", "Lean.Widget.HighlightMatchesParams", "Lean.Widget.HighlightedMsgEmbed", "Lean.Widget.HighlightedSubexprInfo", "Lean.Widget.InfoPopup", "Lean.Widget.MsgToInteractive"} in "Lean.Server.FileWorker.WidgetRequests";
     derived ::lean_types::lean::server::go_to::{"Lean.Server.GoToKind"} in "Lean.Server.GoTo";
+    derived ::lean_types::lean::server::info_utils::{"Lean.Elab.HoverableInfoPrio"} in "Lean.Server.InfoUtils";
     derived ::lean_types::lean::server::logging::{"Lean.Server.Logging.MessageMethod", "_private.Lean.Server.Logging.0.Lean.Server.Logging.LogEntry"} in "Lean.Server.Logging";
     derived ::lean_types::lean::server::protocol_overview::{"_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.MessageOverview", "_private.Lean.Server.ProtocolOverview.0.Lean.Server.Overview.ProtocolExtensionKind"} in "Lean.Server.ProtocolOverview";
     derived ::lean_types::lean::server::references::{"Lean.Server.Ilean", "Lean.Server.ModuleImport", "Lean.Server.References"} in "Lean.Server.References";
-    derived ::lean_types::lean::server::requests::{"Lean.Server.RequestError", "Lean.Server.RequestHandlerCompleteness", "Lean.Server.ServerRequestResponse"} in "Lean.Server.Requests";
+    derived ::lean_types::lean::server::requests::{"Lean.Language.SnapshotTree.foldSnaps.Control", "Lean.Server.RequestError", "Lean.Server.RequestHandlerCompleteness", "Lean.Server.ServerRequestResponse"} in "Lean.Server.Requests";
     derived ::lean_types::lean::server::rpc::basic::{"Lean.Lsp.RpcWireFormat"} in "Lean.Server.Rpc.Basic";
     derived ::lean_types::lean::server::test::runner::{"Lean.Server.Test.Runner.Client.GetGoToLocationParams", "Lean.Server.Test.Runner.Client.HighlightMatchesParams", "Lean.Server.Test.Runner.Client.HighlightedMsgEmbed", "Lean.Server.Test.Runner.Client.HighlightedSubexprInfo", "Lean.Server.Test.Runner.Client.Hyp", "Lean.Server.Test.Runner.Client.InfoPopup", "Lean.Server.Test.Runner.Client.InteractiveGoal", "Lean.Server.Test.Runner.Client.InteractiveGoalCore", "Lean.Server.Test.Runner.Client.InteractiveGoals", "Lean.Server.Test.Runner.Client.InteractiveTermGoal", "Lean.Server.Test.Runner.Client.MsgEmbed", "Lean.Server.Test.Runner.Client.StrictOrLazy", "Lean.Server.Test.Runner.Client.SubexprInfo", "Lean.Server.Test.Runner.Client.WidgetInstance"} in "Lean.Server.Test.Runner";
     derived ::lean_types::lean::server::utils::{"Lean.Server.DocumentMeta"} in "Lean.Server.Utils";

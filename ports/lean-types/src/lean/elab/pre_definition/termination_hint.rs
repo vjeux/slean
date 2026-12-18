@@ -43,7 +43,7 @@ pub struct TerminationBy {
 
 #[lean_obj::lean_struct("Lean.Elab.TerminationHints")]
 #[derive(LeanInhabited)]
-#[lean(default = <TerminationHints as TerminationHintsApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<TerminationBy> as crate::OptionApi<_>>::none(), <crate::Option<PartialFixpoint> as crate::OptionApi<_>>::none(), <crate::Option<DecreasingBy> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0), true))]
+#[lean(default = <TerminationHints as TerminationHintsApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<TerminationBy> as crate::OptionApi<_>>::none(), <crate::Option<PartialFixpoint> as crate::OptionApi<_>>::none(), <crate::Option<DecreasingBy> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0)))]
 pub struct TerminationHints {
     r#ref: crate::init::prelude::Syntax,
     #[lean("terminationBy??")]
@@ -55,7 +55,6 @@ pub struct TerminationHints {
     #[lean("decreasingBy?")]
     decreasing_by_q: crate::Option<DecreasingBy>,
     extra_params: lean_obj::Nat,
-    warn_if_redundant: bool,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

@@ -8,6 +8,7 @@ pub mod kinds {}
 pub mod attr;
 pub mod conjunctive_pre;
 pub mod contract;
+pub mod internal;
 pub mod let_elim;
 pub mod proof_mode;
 pub mod spec;

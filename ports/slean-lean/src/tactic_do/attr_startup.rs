@@ -105,7 +105,8 @@ fn empty_set() -> Obj {
 )]
 pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
     use lean_types::lean::elab::tactic::r#do::attr::{
-        VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheorems, VCGenSpecAttrSpecTheoremsApi as _,
+        InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheorems,
+        InternalSpecAttrSpecTheoremsApi as _,
     };
     // VCGen's `mkSpecExt`: `{ name := `internalSpecMap, initial := {}, addEntry := fun d e =>
     // d.insert e }`.
@@ -113,12 +114,12 @@ pub fn init_fn_vcgen_spec_ext() -> Result<Obj, IoError> {
         name_of(&["internalSpecMap"]),
         |d, e| {
             crate::tactic_do::do_::attr::spec_theorems_insert(
-                VCGenSpecAttrSpecTheorems::from_obj(d),
-                VCGenSpecAttrSpecTheorem::from_obj(e),
+                InternalSpecAttrSpecTheorems::from_obj(d),
+                InternalSpecAttrSpecTheorem::from_obj(e),
             )
             .into_obj()
         },
-        VCGenSpecAttrSpecTheorems::mk(empty_tree(), empty_set()).into_obj(),
+        InternalSpecAttrSpecTheorems::mk(empty_tree(), empty_set()).into_obj(),
         |s| s,
         crate::meta::startup::export_uniform,
     )

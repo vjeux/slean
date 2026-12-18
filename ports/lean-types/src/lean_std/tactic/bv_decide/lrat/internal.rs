@@ -11,5 +11,6 @@ pub mod basic;
 pub mod checker;
 pub mod delete;
 pub mod empty;
+pub mod lrat_checker;
 pub mod rat;
 pub mod rup;

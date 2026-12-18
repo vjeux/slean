@@ -10,7 +10,7 @@ use crate::meta::imports::MetaResult;
 use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::Option as LOption;
-use lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp;
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::WPApp;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -28,28 +28,30 @@ pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
 
 /// `FrameProcs.insert s fp`: `fp` registered for its program monad.
 pub fn frame_procs_insert(
-    s: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
-    fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
-) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcApi, FrameProcsApi};
+    s: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs,
+    fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
+) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs {
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        FrameProcApi, FrameProcsApi,
+    };
     use slean_rt::containers::hash_map::HashMapExt;
     let by_prog = s.by_prog().clone().insert(fp.prog().clone(), fp);
-    lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs::mk(by_prog)
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs::mk(by_prog)
 }
 
 /// `FrameDecision.ofFrame i frame`: commit to `frame`, the whole precondition as the footprint,
 /// the split VC discharged through `FrameGoal.splitLatticeOp?`.
 pub fn frame_decision_of_frame(
-    i: &lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
+    i: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameInferenceInfo,
     frame: &Expr,
-) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameDecision {
+) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameDecision {
     use crate::m;
     use lean_obj::Value;
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
         FrameDecision, FrameDecisionApi, FrameGoal, FrameGoalApi, FrameInferenceInfoApi,
         FrameSplit, FrameSplitApi,
     };
-    use lean_types::lean::elab::tactic::vc_gen::wp_app::WPAppApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::WPAppApi;
     let excess = i.unframed_app().excess_args().clone();
     let (i, frame) = (i.clone(), frame.clone());
     let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::GrindFamily>(
@@ -137,9 +139,9 @@ pub fn frame_decision_of_frame(
 
 /// `defaultFrameInferenceProc i`: commit to the frame a `frames` clause pinned; decline otherwise.
 pub fn default_frame_inference_proc(
-    i: &lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
-) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameDecision {
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{
+    i: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameInferenceInfo,
+) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameDecision {
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
         FrameDecision, FrameDecisionApi, FrameInferenceInfoApi,
     };
     match i.provided_frame_q().get() {
@@ -162,10 +164,12 @@ lean_obj::import! {
 }
 
 static MEET_FRAME_PROC_V: lean_obj::LeanLazy<
-    lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
 > = lean_obj::LeanLazy::new(|| {
     use lean_obj::Value;
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProc, FrameProcApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        FrameProc, FrameProcApi,
+    };
     FrameProc::mk(
         MEET_HEAD.get().clone(),
         MEET_HEAD.get().clone(),
@@ -180,14 +184,17 @@ static MEET_FRAME_PROC_V: lean_obj::LeanLazy<
     "Lean.Elab.Tactic.VCGen.meetFrameProc",
     module = "Lean.Elab.Tactic.VCGen.FrameProc"
 )]
-pub fn meet_frame_proc() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc {
+pub fn meet_frame_proc()
+-> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc {
     MEET_FRAME_PROC_V.get().clone()
 }
 
 static INST_INHABITED_FRAME_PROCS_V: lean_obj::LeanLazy<
-    lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
+    lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs,
 > = lean_obj::LeanLazy::new(|| {
-    use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcs, FrameProcsApi};
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        FrameProcs, FrameProcsApi,
+    };
     // `{}`: the empty map's layout does not depend on its key type.
     let m: lean_types::lean_std::data::hash_map::basic::HashMap<
         lean_types::init::prelude::Name,
@@ -201,8 +208,8 @@ static INST_INHABITED_FRAME_PROCS_V: lean_obj::LeanLazy<
     "Lean.Elab.Tactic.VCGen.instInhabitedFrameProcs",
     module = "Lean.Elab.Tactic.VCGen.FrameProc"
 )]
-pub fn inst_inhabited_frame_procs() -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs
-{
+pub fn inst_inhabited_frame_procs()
+-> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs {
     INST_INHABITED_FRAME_PROCS_V.get().clone()
 }
 
@@ -225,18 +232,18 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameProcs.insert")]
     pub fn frame_procs_insert(
-        s: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
-        fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
-    ) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
+        s: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs,
+        fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
+    ) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs {
         crate::tactic_do::util::init();
         super::frame_procs_insert(s, fp)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameDecision.ofFrame")]
     pub fn frame_decision_of_frame(
-        i: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
+        i: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameInferenceInfo,
         frame: Expr,
-    ) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameDecision {
+    ) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameDecision {
         crate::tactic_do::util::init();
         super::frame_decision_of_frame(&i, &frame)
     }
@@ -249,8 +256,9 @@ pub mod exports {
     )]
     pub fn default_frame_inference_proc(
         _g: &mut lean_types::monad::GrindM<'_>,
-        i: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
-    ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameDecision> {
+        i: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameInferenceInfo,
+    ) -> MetaResult<lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameDecision>
+    {
         crate::tactic_do::util::init();
         Ok(super::default_frame_inference_proc(&i))
     }

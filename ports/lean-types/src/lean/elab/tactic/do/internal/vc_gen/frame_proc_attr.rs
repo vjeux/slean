@@ -1,4 +1,4 @@
-//! Lean module `Lean.Elab.Tactic.VCGen.RuleCache`: its structures and inductive types as Rust items (spec 016):
+//! Lean module `Lean.Elab.Tactic.Do.Internal.VCGen.FrameProcAttr`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 

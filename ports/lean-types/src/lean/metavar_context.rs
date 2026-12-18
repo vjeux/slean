@@ -60,10 +60,6 @@ pub struct MetavarContext {
         crate::lean::expr::MVarId,
         DelayedMetavarAssignment,
     >,
-    instance_typed_m_vars: crate::lean::data::persistent_hash_map::PersistentHashMap<
-        crate::lean::expr::MVarId,
-        lean_obj::Obj,
-    >,
 }
 
 #[lean_obj::lean_struct("Lean.MetavarContext.MkBinding.Context")]

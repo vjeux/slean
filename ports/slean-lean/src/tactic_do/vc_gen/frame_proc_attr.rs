@@ -10,7 +10,7 @@ use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi as IoErrorApi};
 use lean_types::lean::attributes::AttributeKind;
-use lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc;
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc;
 use lean_types::lean::environment::{Context as ImportContext, ContextApi as ImportContextApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
@@ -109,7 +109,7 @@ pub fn add_frame_proc_attr(
     };
     // `frameProcExt.add (declName, fp) kind`: `modifyEnv (·.addCore …)` at the current namespace.
     let ns = core_ctx.to_cold().curr_namespace().clone();
-    let ext = crate::lean_globals::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
+    let ext = crate::lean_globals::lean::elab::tactic::r#do::internal::vc_gen::frame_proc_attr::FRAME_PROC_EXT
         .get()
         .clone();
     let entry = Prod::new(decl_name.clone(), fp);

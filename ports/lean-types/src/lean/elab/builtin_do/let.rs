@@ -7,7 +7,6 @@ pub enum LetOrReassign {
     Let {
         #[lean("mutTk?")]
         mut_tk_q: crate::Option<crate::init::prelude::Syntax>,
-        erased: bool,
     },
     Have,
     Reassign,
