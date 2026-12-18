@@ -348,8 +348,6 @@ pub mod lean {
             pub static MAX_HEARTBEATS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_maxHeartbeats";
             /// `Lean.internal.cmdlineSnapshots`
             pub static CMDLINE_SNAPSHOTS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_internal_cmdlineSnapshots";
-            /// `Lean.instInhabitedRecordedDeps.default`
-            pub static INST_INHABITED_RECORDED_DEPS_DEFAULT: lean_types::lean::core_m::RecordedDeps = "l_Lean_instInhabitedRecordedDeps_default";
         }
     }
     pub mod data {
@@ -1524,8 +1522,6 @@ pub mod lean {
             pub static INST_INHABITED_IMPORT_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::environment::ImportState> = "l_Lean_instInhabitedImportState";
             /// `Lean.instInhabitedImportState.default`
             pub static INST_INHABITED_IMPORT_STATE_DEFAULT: lean_types::lean::environment::ImportState = "l_Lean_instInhabitedImportState_default";
-            /// `Lean.instInhabitedDeclChangeLog.default`
-            pub static INST_INHABITED_DECL_CHANGE_LOG_DEFAULT: lean_types::lean::environment::DeclChangeLog = "l_Lean_instInhabitedDeclChangeLog_default";
             /// `Lean.defHeightOverrideExt`
             pub static DEF_HEIGHT_OVERRIDE_EXT: lean_types::lean::environment::EnvExtension<lean_obj::Obj> = "l_Lean_defHeightOverrideExt";
             /// `Lean.persistentEnvExtensionsRef`

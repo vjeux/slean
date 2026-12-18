@@ -123,7 +123,6 @@ pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanE
     let mode = e.to_env_extension().async_mode().clone();
 
     {
-        use lean_types::lean::environment::WriteLogApi;
         crate::env::environment::add_entry(
             ::lean_obj::retype(e),
             env,

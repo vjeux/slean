@@ -34,14 +34,6 @@ pub enum ConstantKind {
     Recursor,
 }
 
-#[lean_obj::lean_struct("Lean.DeclChangeLog")]
-#[derive(LeanInhabited)]
-#[lean(default = <DeclChangeLog as DeclChangeLogApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil()))]
-pub struct DeclChangeLog {
-    size: lean_obj::Nat,
-    entries: crate::List<crate::init::prelude::Name>,
-}
-
 #[lean_obj::lean_struct("Lean.EffectiveImport")]
 #[derive(LeanInhabited)]
 #[lean(default = <EffectiveImport as EffectiveImportApi>::mk(<crate::lean::setup::Import as crate::derive::Inhabited>::default_value(), <crate::lean::setup::IRPhases as crate::derive::Inhabited>::default_value(), false))]
@@ -76,15 +68,6 @@ pub enum AsyncMode {
         #[lean(scalar = u8)]
         branch: AsyncBranch,
     },
-}
-
-#[lean_obj::lean_enum("Lean.EnvExtension.WriteLog")]
-pub enum WriteLog {
-    Missing,
-    Decl {
-        decl_name: crate::init::prelude::Name,
-    },
-    Unlogged,
 }
 
 #[lean_obj::lean_struct(
@@ -425,11 +408,9 @@ pub struct VisibilityMap<T0> {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AsyncConstantInfo;
-    pub struct DeclChangeLog;
     pub struct EffectiveImport;
     pub struct EnvExtension<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct AsyncMode;
-    pub struct WriteLog;
     pub struct LeanEnvironment;
     pub struct AddConstAsyncResult;
     pub struct PromiseCheckedResult;

@@ -63,14 +63,6 @@ pub struct PreprocessResult {
     kind: PreprocessKind,
 }
 
-#[lean_obj::lean_struct("_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.Context")]
-pub struct SynthNormContext {
-    norm_type: crate::lean::expr::Expr,
-    canon_local_insts: lean_obj::LArray<crate::lean::metavar_context::LocalInstance>,
-    fvar_types: lean_obj::LArray<crate::lean::expr::Expr>,
-    idx2fvar: lean_obj::LArray<crate::lean::expr::Expr>,
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Answer;
@@ -79,5 +71,4 @@ pub mod kinds {
     pub struct Instance;
     pub struct Waiter;
     pub struct PreprocessResult;
-    pub struct SynthNormContext;
 }

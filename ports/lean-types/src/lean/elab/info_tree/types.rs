@@ -7,14 +7,6 @@ pub struct ChoiceInfo {
     to_elab_info: ElabInfo,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.ChoiceResolutionInfo")]
-#[derive(LeanInhabited)]
-#[lean(default = <ChoiceResolutionInfo as ChoiceResolutionInfoApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), lean_obj::Nat::from_u64(0)))]
-pub struct ChoiceResolutionInfo {
-    stx: crate::init::prelude::Syntax,
-    chosen_alt_idx: lean_obj::Nat,
-}
-
 #[lean_obj::lean_struct("Lean.Elab.CommandContextInfo")]
 pub struct CommandContextInfo {
     env: crate::lean::environment::LeanEnvironment,
@@ -347,7 +339,6 @@ pub struct UserWidgetInfo {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ChoiceInfo;
-    pub struct ChoiceResolutionInfo;
     pub struct CommandContextInfo;
     pub struct CommandInfo;
     pub struct CompletionInfo;

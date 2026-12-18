@@ -142,18 +142,6 @@ pub struct MonadMCtx<T0> {
     modify_m_ctx: lean_obj::Obj,
 }
 
-#[lean_obj::lean_struct(
-    "Lean.SynthNormMemoSlot",
-    ctor = "_private.Lean.MetavarContext.0.Lean.SynthNormMemoSlot.mk",
-    trivial
-)]
-#[derive(LeanInhabited)]
-#[lean(default = <SynthNormMemoSlot as SynthNormMemoSlotApi>::mk(<crate::Option<crate::init::core::NonScalar> as crate::OptionApi<_>>::none()))]
-pub struct SynthNormMemoSlot {
-    #[lean("raw?")]
-    raw_q: crate::Option<crate::init::core::NonScalar>,
-}
-
 /// `Hash`/`Eq` of [`LocalInstance`] from Lean's instances (spec 016).
 impl lean_obj::HashEq for kinds::LocalInstance {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
@@ -178,5 +166,4 @@ pub mod kinds {
     pub struct UnivMVarParamResult;
     pub struct MetavarDecl;
     pub struct MonadMCtx<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct SynthNormMemoSlot;
 }

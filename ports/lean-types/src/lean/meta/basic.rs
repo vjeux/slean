@@ -244,47 +244,11 @@ pub struct State {
     diag: Diagnostics,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.SynthInstanceCacheEntry")]
-pub struct SynthInstanceCacheEntry {
-    deps: crate::lean::core_m::RecordedDeps,
-    #[lean("result?")]
-    result_q: crate::Option<AbstractMVarsResult>,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.SynthInstanceCacheKey")]
 pub struct SynthInstanceCacheKey {
     local_insts: lean_obj::LArray<crate::lean::metavar_context::LocalInstance>,
     r#type: crate::lean::expr::Expr,
     synth_pending_depth: lean_obj::Nat,
-}
-
-#[lean_obj::lean_struct("Lean.Meta.SynthNormClosure")]
-pub struct SynthNormClosure {
-    fvar_set: crate::lean::data::persistent_hash_set::PersistentHashSet<crate::lean::expr::FVarId>,
-    idx2fvar: lean_obj::LArray<crate::lean::expr::Expr>,
-    types: lean_obj::LArray<crate::lean::expr::Expr>,
-}
-
-#[lean_obj::lean_struct("Lean.Meta.SynthNormClosureMemo")]
-pub struct SynthNormClosureMemo {
-    local_insts: lean_obj::LArray<crate::lean::metavar_context::LocalInstance>,
-    decls: lean_obj::LArray<crate::lean::local_context::LocalDecl>,
-    #[lean("closure?")]
-    closure_q: crate::Option<SynthNormClosure>,
-    #[lean("stuckType?")]
-    stuck_type_q: crate::Option<crate::lean::expr::Expr>,
-}
-
-#[lean_obj::lean_struct("_private.Lean.Meta.Basic.0.Lean.Meta.PersistentSynthInstanceCache")]
-#[derive(LeanInhabited)]
-#[lean(inst(Inhabited = "Lean.Meta.instInhabitedPersistentSynthInstanceCache"))]
-#[lean(default = <PersistentSynthInstanceCache as PersistentSynthInstanceCacheApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean::data::persistent_hash_map::PersistentHashMap<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>>>::mk(<crate::lean::data::persistent_hash_map::Node<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>> as crate::lean::data::persistent_hash_map::NodeApi<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>, crate::lean::data::persistent_hash_map::Node<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>>> as crate::lean::data::persistent_hash_map::EntryApi<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>, crate::lean::data::persistent_hash_map::Node<SynthInstanceCacheKey, crate::List<SynthInstanceCacheEntry>>>>::null(); 32])))))]
-pub struct PersistentSynthInstanceCache {
-    r#gen: lean_obj::Nat,
-    entries: crate::lean::data::persistent_hash_map::PersistentHashMap<
-        SynthInstanceCacheKey,
-        crate::List<SynthInstanceCacheEntry>,
-    >,
 }
 
 #[lean_obj::lean_struct("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")]
@@ -345,11 +309,7 @@ pub mod kinds {
     pub struct PostponedEntry;
     pub struct SavedState;
     pub struct State;
-    pub struct SynthInstanceCacheEntry;
     pub struct SynthInstanceCacheKey;
-    pub struct SynthNormClosure;
-    pub struct SynthNormClosureMemo;
-    pub struct PersistentSynthInstanceCache;
     pub struct RealizeConstantResult;
     pub struct RealizeValueResult;
 }

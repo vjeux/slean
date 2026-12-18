@@ -82,18 +82,6 @@ pub struct MonadDeclNameGenerator<T0> {
 /// `Lean.OptionFlags`, represented by its field `bits`.
 pub type OptionFlags = u16;
 
-#[lean_obj::lean_struct("Lean.RecordedDeps")]
-#[derive(LeanInhabited)]
-#[lean(default = <RecordedDeps as RecordedDepsApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean::data::options::Options as crate::lean::data::options::OptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), false), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
-pub struct RecordedDeps {
-    options: lean_obj::LArray<crate::init::prelude::Name>,
-    base: crate::lean::data::options::Options,
-    ext_gens: lean_obj::LArray<crate::Prod<lean_obj::Nat, lean_obj::Nat>>,
-    base_tracked_gen: lean_obj::Nat,
-    base_change_log_pos: lean_obj::Nat,
-    base_const_gen: lean_obj::Nat,
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Cache;
@@ -103,5 +91,4 @@ pub mod kinds {
     pub struct State;
     pub struct DeclNameGenerator;
     pub struct MonadDeclNameGenerator<T0>(core::marker::PhantomData<fn() -> (T0,)>);
-    pub struct RecordedDeps;
 }

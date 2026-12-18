@@ -2,25 +2,6 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.Arith.CommRing.CommRingState")]
-#[derive(LeanInhabited)]
-#[lean(default = <CommRingState as CommRingStateApi>::mk(<RingState as crate::derive::Inhabited>::default_value(), lean_obj::Value::into_obj(<crate::lean::data::persistent_array::PersistentArray<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayApi<lean_obj::Obj>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayNodeApi<lean_obj::Obj>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>::new()), <lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as crate::lean_std::data::tree_set::basic::TreeSetApi<EqCnstr>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<EqCnstr, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<EqCnstr, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<EqCnstr, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<EqCnstr, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<EqCnstr, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<EqCnstr, lean_obj::Obj>>::leaf()))), <crate::List<EqCnstr> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean::data::persistent_array::PersistentArray<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayApi<lean_obj::Obj>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayNodeApi<lean_obj::Obj>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>::new()), <lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))), false, lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), lean_obj::Nat::from_u64(0), <crate::Option<EqCnstr> as crate::OptionApi<_>>::none(), false))]
-pub struct CommRingState {
-    to_ring_state: RingState,
-    denote_entries: lean_obj::Obj,
-    next_id: lean_obj::Nat,
-    steps: lean_obj::Nat,
-    queue: crate::lean_std::data::tree_set::basic::TreeSet<EqCnstr>,
-    basis: crate::List<EqCnstr>,
-    diseqs: lean_obj::Obj,
-    recheck: bool,
-    inv_set: lean_obj::Obj,
-    pow_identity_var_count: lean_obj::Nat,
-    #[lean("numEq0?")]
-    num_eq0_q: crate::Option<EqCnstr>,
-    num_eq0_updated: bool,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.CommRing.DiseqCnstr")]
 pub struct DiseqCnstr {
     lhs: crate::lean::expr::Expr,
@@ -133,24 +114,6 @@ pub enum PolyDerivation {
         d: PolyDerivation,
         c: EqCnstr,
     },
-}
-
-#[lean_obj::lean_struct("Lean.Meta.Grind.Arith.CommRing.RingState")]
-#[derive(LeanInhabited)]
-#[lean(default = <RingState as RingStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_array::PersistentArray<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayApi<lean_obj::Obj>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayNodeApi<lean_obj::Obj>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>::new()), <lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
-pub struct RingState {
-    vars: lean_obj::Obj,
-    var_map: lean_obj::Obj,
-    denote: lean_obj::Obj,
-}
-
-#[lean_obj::lean_struct("Lean.Meta.Grind.Arith.CommRing.SemiringState")]
-#[derive(LeanInhabited)]
-#[lean(default = <SemiringState as SemiringStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32]))), lean_obj::Value::into_obj(<crate::lean::data::persistent_array::PersistentArray<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayApi<lean_obj::Obj>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj> as crate::lean::data::persistent_array::PersistentArrayNodeApi<lean_obj::Obj>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>>::new()), <lean_obj::LArray<lean_obj::Obj>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
-pub struct SemiringState {
-    denote: lean_obj::Obj,
-    vars: lean_obj::Obj,
-    var_map: lean_obj::Obj,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.CommRing.State")]
@@ -282,12 +245,9 @@ pub mod kinds {
     pub struct CommRing;
     pub struct Semiring;
     pub struct Ring;
-    pub struct CommRingState;
     pub struct DiseqCnstr;
     pub struct EqCnstr;
     pub struct EqCnstrProof;
     pub struct PolyDerivation;
-    pub struct RingState;
-    pub struct SemiringState;
     pub struct State;
 }

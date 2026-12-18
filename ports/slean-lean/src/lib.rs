@@ -223,10 +223,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.EnvExtension.AsyncMode.local.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.EnvExtension.AsyncMode.mainOnly.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.EnvExtension.AsyncMode.sync.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.EnvExtension.WriteLog.ctorElim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.EnvExtension.WriteLog.decl.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.EnvExtension.WriteLog.missing.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.EnvExtension.WriteLog.unlogged.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Environment.Visibility.ctorElim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Environment.Visibility.private.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Environment.Visibility.public.elim._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
@@ -678,9 +674,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.TraceResult.success.elim._redArg" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.NameMap.instRepr" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.NameMap.instRepr._redArg" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Doc.Parser.ListStyle.ctorElim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
-    unreferenced "Lean.Doc.Parser.ListStyle.ordered.elim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
-    unreferenced "Lean.Doc.Parser.ListStyle.unordered.elim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Doc.Parser.OrderedListType.ctorElim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Doc.Parser.OrderedListType.numDot.elim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Doc.Parser.OrderedListType.parenAfter.elim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
@@ -1702,9 +1695,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.addVersoModDocStringCore._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations";
     unreferenced "Lean.validateDocComment" = "oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations";
     unreferenced "Lean.validateDocComment._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations";
-    unreferenced "Lean.VersoDocstringMarkup.ctorElim._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations";
-    unreferenced "Lean.VersoDocstringMarkup.document.elim._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations";
-    unreferenced "Lean.VersoDocstringMarkup.parseFailure.elim._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations";
     unreferenced "Lean.addDocStringCore'._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations";
     unreferenced "Lean.addDocStringCore._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations";
     unreferenced "Lean.addInheritedDocString._redArg" = "oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations";
@@ -2431,7 +2421,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::compiler::lcnf::to_impure_type::{"Lean.Compiler.LCNF.CtorFieldInfo", "Lean.Compiler.LCNF.CtorLayout"} in "Lean.Compiler.LCNF.ToImpureType";
     derived ::lean_types::lean::compiler::lcnf::to_lcnf::{"_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.CacheKey", "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element"} in "Lean.Compiler.LCNF.ToLCNF";
     derived ::lean_types::lean::compiler::specialize::{"Lean.Compiler.SpecializeAttributeKind"} in "Lean.Compiler.Specialize";
-    derived ::lean_types::lean::core_m::{"Lean.Core.Cache", "Lean.DeclNameGenerator", "Lean.RecordedDeps"} in "Lean.CoreM";
+    derived ::lean_types::lean::core_m::{"Lean.Core.Cache", "Lean.DeclNameGenerator"} in "Lean.CoreM";
     derived ::lean_types::lean::data::assoc_list::{"Lean.AssocList"} in "Lean.Data.AssocList";
     derived ::lean_types::lean::data::declaration_range::{"Lean.DeclarationLocation", "Lean.DeclarationRange", "Lean.DeclarationRanges"} in "Lean.Data.DeclarationRange";
     derived ::lean_types::lean::data::fuzzy_matching::{"Lean.FuzzyMatching.CharRole", "Lean.FuzzyMatching.CharType"} in "Lean.Data.FuzzyMatching";
@@ -2467,12 +2457,10 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::data::trie::{"Lean.Data.Trie"} in "Lean.Data.Trie";
     derived ::lean_types::lean::declaration::{"Lean.AxiomVal", "Lean.ConstantInfo", "Lean.ConstantVal", "Lean.Constructor", "Lean.ConstructorVal", "Lean.Declaration", "Lean.DefinitionSafety", "Lean.DefinitionVal", "Lean.InductiveType", "Lean.InductiveVal", "Lean.OpaqueVal", "Lean.QuotKind", "Lean.QuotVal", "Lean.RecursorRule", "Lean.RecursorVal", "Lean.ReducibilityHints", "Lean.TheoremVal"} in "Lean.Declaration";
     derived ::lean_types::lean::deprecated_module::{"Lean.DeprecatedModuleEntry"} in "Lean.DeprecatedModule";
-    derived ::lean_types::lean::doc_string::add::{"Lean.VersoDocstringMarkup"} in "Lean.DocString.Add";
     derived ::lean_types::lean::doc_string::deferred_check::{"Lean.Doc.DeferredCheckSite"} in "Lean.DocString.DeferredCheck";
     derived ::lean_types::lean::doc_string::extension::{"Lean.ElabBlock", "Lean.ElabInline", "Lean.VersoDocString", "Lean.VersoModuleDocs", "Lean.VersoModuleDocs.Snippet"} in "Lean.DocString.Extension";
-    derived ::lean_types::lean::doc_string::formatter::{"_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind"} in "Lean.DocString.Formatter";
     derived ::lean_types::lean::doc_string::markdown::{"Lean.Doc.MarkdownM.InlineCtx", "Lean.Doc.MdRendererState"} in "Lean.DocString.Markdown";
-    derived ::lean_types::lean::doc_string::parser::{"Lean.Doc.Parser.BlockCtxt", "Lean.Doc.Parser.ListStyle", "Lean.Doc.Parser.OrderedListType", "Lean.Doc.Parser.UnorderedListType"} in "Lean.DocString.Parser";
+    derived ::lean_types::lean::doc_string::parser::{"Lean.Doc.Parser.BlockCtxt", "Lean.Doc.Parser.OrderedListType", "Lean.Doc.Parser.UnorderedListType"} in "Lean.DocString.Parser";
     derived ::lean_types::lean::doc_string::types::{"Lean.Doc.Block", "Lean.Doc.DescItem", "Lean.Doc.Inline", "Lean.Doc.ListItem", "Lean.Doc.MathMode", "Lean.Doc.Part"} in "Lean.DocString.Types";
     derived ::lean_types::lean::doc_string::view::{"Lean.Doc.ArgValView", "Lean.Doc.ArgView", "Lean.Doc.BlockView", "Lean.Doc.InlineView", "Lean.Doc.LinkTargetView", "Lean.Doc.ParaView", "Lean.Doc.TextView"} in "Lean.DocString.View";
     derived ::lean_types::lean::elab::app::{"Lean.Elab.Term.ElabElimInfo", "Lean.Elab.Term.LValResolution"} in "Lean.Elab.App";
@@ -2541,7 +2529,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::tactic::vc_gen::solve::{"Lean.Elab.Tactic.VCGen.SolveResult", "Lean.Elab.Tactic.VCGen.SolveResult.StopReason"} in "Lean.Elab.Tactic.VCGen.Solve";
     derived ::lean_types::lean::elab::term::term_elab_m::{"Lean.Elab.Tactic.State", "Lean.Elab.Term.LVal", "Lean.Elab.Term.LetRecToLift", "Lean.Elab.Term.LevelMVarErrorInfo", "Lean.Elab.Term.MVarErrorInfo", "Lean.Elab.Term.MVarErrorKind", "Lean.Elab.Term.State", "Lean.Elab.Term.SyntheticMVarDecl", "Lean.Elab.Term.SyntheticMVarKind", "Lean.Elab.Term.TacticMVarKind", "Lean.Elab.Term.UseImplicitLambdaResult"} in "Lean.Elab.Term.TermElabM";
     derived ::lean_types::lean::elab::where_finally::{"Lean.Elab.WhereFinallyView"} in "Lean.Elab.WhereFinally";
-    derived ::lean_types::lean::environment::{"Lean.AsyncBranch", "Lean.AsyncConstantInfo", "Lean.ConstantKind", "Lean.DeclChangeLog", "Lean.EffectiveImport", "Lean.EnvExtension.AsyncMode", "Lean.EnvExtension.WriteLog", "Lean.Environment.Visibility", "Lean.ImportState", "Lean.Kernel.Diagnostics", "Lean.Kernel.Exception", "Lean.ModuleData", "Lean.OLeanLevel", "_private.Lean.Environment.0.Lean.AsyncConsts", "_private.Lean.Environment.0.Lean.Environment.RealizeConstKey"} in "Lean.Environment";
+    derived ::lean_types::lean::environment::{"Lean.AsyncBranch", "Lean.AsyncConstantInfo", "Lean.ConstantKind", "Lean.EffectiveImport", "Lean.EnvExtension.AsyncMode", "Lean.Environment.Visibility", "Lean.ImportState", "Lean.Kernel.Diagnostics", "Lean.Kernel.Exception", "Lean.ModuleData", "Lean.OLeanLevel", "_private.Lean.Environment.0.Lean.AsyncConsts", "_private.Lean.Environment.0.Lean.Environment.RealizeConstKey"} in "Lean.Environment";
     derived ::lean_types::lean::error_explanation::{"Lean.ErrorExplanation.Metadata"} in "Lean.ErrorExplanation";
     derived ::lean_types::lean::exception::{"Lean.Exception"} in "Lean.Exception";
     derived ::lean_types::lean::expr::{"Lean.BinderInfo", "Lean.ExprStructEq", "Lean.FVarId", "Lean.Literal", "Lean.MVarId"} in "Lean.Expr";
@@ -2671,7 +2659,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::try_this::{"Lean.Meta.Tactic.TryThis.Suggestion", "Lean.Meta.Tactic.TryThis.SuggestionText"} in "Lean.Meta.TryThis";
     derived ::lean_types::lean::meta::unification_hint::{"Lean.Meta.UnificationHintEntry", "Lean.Meta.UnificationHints"} in "Lean.Meta.UnificationHint";
     derived ::lean_types::lean::meta::whnf::{"Lean.Meta.ReduceMatcherResult"} in "Lean.Meta.WHNF";
-    derived ::lean_types::lean::metavar_context::{"Lean.LevelMetavarDecl", "Lean.LocalInstance", "Lean.MetavarDecl", "Lean.MetavarKind", "Lean.SynthNormMemoSlot"} in "Lean.MetavarContext";
+    derived ::lean_types::lean::metavar_context::{"Lean.LevelMetavarDecl", "Lean.LocalInstance", "Lean.MetavarDecl", "Lean.MetavarKind"} in "Lean.MetavarContext";
     derived ::lean_types::lean::parser::basic::{"Lean.Parser.LeadingIdentBehavior", "Lean.Parser.OrElseOnAntiquotBehavior", "Lean.Parser.ParserCategory", "Lean.Parser.RecoveryContext"} in "Lean.Parser.Basic";
     derived ::lean_types::lean::parser::extension::{"Lean.Parser.AliasValue", "Lean.Parser.ParserExtension.Entry", "Lean.Parser.ParserExtension.OLeanEntry", "Lean.Parser.ParserExtension.State", "Lean.Parser.ParserResolution"} in "Lean.Parser.Extension";
     derived ::lean_types::lean::parser::module::{"Lean.Parser.ModuleParserState"} in "Lean.Parser.Module";

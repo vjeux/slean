@@ -22,19 +22,6 @@ pub struct InlineCtxt {
     in_link: bool,
 }
 
-#[lean_obj::lean_enum("Lean.Doc.Parser.ListStyle")]
-#[lean(borrowed(Elim))]
-pub enum ListStyle {
-    Ordered {
-        #[lean(scalar = u8)]
-        r#type: OrderedListType,
-    },
-    Unordered {
-        #[lean(scalar = u8)]
-        r#type: UnorderedListType,
-    },
-}
-
 #[lean_obj::lean_enum("Lean.Doc.Parser.OrderedListType")]
 #[derive(LeanBEq, LeanRepr)]
 pub enum OrderedListType {
@@ -65,5 +52,4 @@ pub mod kinds {
     pub struct InList;
     pub struct BlockCtxt;
     pub struct InlineCtxt;
-    pub struct ListStyle;
 }

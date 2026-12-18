@@ -7,7 +7,6 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::Name;
 use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
