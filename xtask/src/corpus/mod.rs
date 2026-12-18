@@ -1,6 +1,7 @@
 //! `cargo xtask corpus` (spec 040): real-world Lean packages built end to end by the reference
-//! Lean v4.36.0 and by slean's toolchain from the same prepared tree, compared by exit code,
-//! messages and every file each build writes, with each side's wall time and peak memory.
+//! Lean (the branch's release) and by slean's toolchain from the same prepared tree, compared by
+//! exit code, messages and every file each build writes, with each side's wall time and peak
+//! memory.
 //!
 //! Tiers are manifests under `corpus/` ([`manifest::TIERS`]); `--manifest` names any other. A
 //! package is fetched at its pinned commit and prepared once with the reference's Lake
@@ -34,10 +35,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const USAGE: &str =
-    "  corpus [run] [--tier smoke|reservoir|mega | --manifest FILE] [--slean DIR] [--filter S]...
-      Build real-world Lake packages end to end with the reference Lean v4.36.0 and with slean's
-      toolchain from the same prepared tree (spec 040); compare exit codes, messages and every
-      file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
+    "  corpus [run] [--tier smoke | --manifest FILE] [--slean DIR] [--filter S]...
+      Build real-world Lake packages end to end with the reference Lean (the branch's release)
+      and with slean's toolchain from the same prepared tree (spec 040); compare exit codes,
+      messages and every file each build writes, with wall time and peak RSS; write
+      <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
       `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list, and
       `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command.
@@ -51,7 +53,7 @@ const RESULT_VERSION: u64 = 5;
 #[derive(Parser)]
 #[command(
     name = "cargo xtask corpus",
-    about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 040)"
+    about = "Build real-world Lake packages with the reference Lean (the branch's release) and with slean, and compare (spec 040)"
 )]
 struct CorpusArgs {
     /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
@@ -127,7 +129,7 @@ struct CorpusArgs {
     /// Extra environment of slean's builds (`K=V`).
     #[arg(long)]
     slean_env: Vec<String>,
-    /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
+    /// The reference toolchain directory (default: elan's copy of the branch's release).
     #[arg(long)]
     reference: Option<PathBuf>,
     /// `report`: the verdicts again from the recorded runs with the current comparison rules
@@ -217,7 +219,7 @@ struct CorpusArgs {
     /// `import`: only packages verified on v4.36.0.
     #[arg(long)]
     verified_only: bool,
-    /// `import`: only packages whose lean-toolchain is exactly leanprover/lean4:v4.36.0.
+    /// `import`: only packages whose lean-toolchain is exactly the branch's release.
     #[arg(long)]
     exact_toolchain: bool,
     /// `import`: only packages from this source (github, reservoir).
@@ -821,9 +823,9 @@ fn run_package(
     }
     if let Some(r) = &prepared.mathlib_retargeted_from {
         res.notes.push(format!(
-            "the workspace pins Mathlib {}; both sides build with Mathlib v4.36.0 ({}) and its cache",
+            "the workspace pins Mathlib {}; both sides build with the release's Mathlib ({}) and its cache",
             &r[..12.min(r.len())],
-            &prepare::MATHLIB_V436[..12]
+            &prepare::MATHLIB_RELEASE[..12]
         ));
     }
     if a.prepare_only {
@@ -1213,7 +1215,7 @@ mod args_tests {
     use clap::Parser;
 
     /// spec 040 FR80: `--allow-other-reference` lets a run take another Lean version's stock
-    /// toolchain as its reference; without it the reference must be v4.36.0.
+    /// toolchain as its reference; without it the reference must be the branch's release.
     #[test]
     fn other_lean_versions_need_allow_other_reference() {
         let parse = |extra: &[&str]| {

@@ -1,0 +1,19 @@
+{
+  "description": "Smoke tier of Lean v4.37.0: the release's flagship packages (spec 036 FR5 item 4), pinned at commits that target Lean v4.37.0. leanprover/cslib at its v4.37.0 toolchain bump, on Mathlib's v4.37.0 tag.",
+  "toolchain": "leanprover/lean4:v4.37.0",
+  "packages": [
+    {
+      "name": "leanprover/cslib",
+      "url": "https://github.com/leanprover/cslib",
+      "rev": "563b555c8d96cd552e9943adf7bf560801c12603",
+      "category": "verification",
+      "targets": [
+        "Cslib",
+        "CslibTests"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.37.0",
+      "mathlib": "b19a33db3379b26e9dd8e640ee93c4f0548fca0a",
+      "notes": "chore: bump toolchain to v4.37.0 (#1353); its lake-manifest.json locks Mathlib's v4.37.0 tag, so it builds on that tag's cache. Stock Lean v4.37.0 builds both targets (`lake build`: 6951 jobs; `lake test`: CslibTests, 19225 jobs)"
+    }
+  ]
+}

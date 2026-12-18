@@ -4,17 +4,13 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// The tiers and their manifests, relative to the repository root.
-pub const TIERS: &[(&str, &str)] = &[
-    ("smoke", "corpus/v4.36-tier1.json"),
-    ("reservoir", "corpus/v4.36-reservoir.json"),
-    ("mega", "corpus/v4.36-mega.json"),
-    ("law", "corpus/v4.36-law.json"),
-    ("pl-verif", "corpus/v4.36-pl-verif.json"),
-];
+/// The tiers of the branch's release and their manifests, relative to the repository root. The
+/// other Lean versions' manifests under `corpus/` (`v4.36-*`, `v4.35-tier1`, …) pin packages
+/// for their own releases: `--manifest` names them.
+pub const TIERS: &[(&str, &str)] = &[("smoke", "corpus/v4.37-tier1.json")];
 
-/// The toolchain every manifest targets: the reference's (spec 001).
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
+/// The toolchain every tier targets: the reference's, the branch's release (spec 001).
+pub const TOOLCHAIN: &str = slean_base::lean_release::TOOLCHAIN;
 
 /// Public code hosts a manifest may name (FR1: no other hostnames in the repository).
 const PUBLIC_HOSTS: &[&str] = &["github.com", "gitlab.com", "codeberg.org", "git.sr.ht"];
@@ -54,7 +50,8 @@ pub struct Package {
     /// Extra environment of both sides' builds (`K=V`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub env: Vec<String>,
-    /// The repository's own `lean-toolchain` (both sides build with v4.36.0 whatever it says).
+    /// The repository's own `lean-toolchain` (both sides build with the branch's release
+    /// whatever it says).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned_toolchain: Option<String>,
     /// The Mathlib revision the package's `lake-manifest.json` locks, as recorded (FR13).
@@ -343,11 +340,11 @@ mod tests {
     fn import_keeps_verified_pinned_entries() {
         let h = format!(
             r#"[
-            {{"fullName":"x/a","url":"https://github.com/x/a","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0","source":"reservoir","v436_verified":true}},
-            {{"fullName":"x/a","url":"https://github.com/x/a/","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0","source":"github","v436_verified":true}},
-            {{"fullName":"x/b","url":"https://github.com/x/b","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0-rc2","source":"reservoir","v436_verified":true}},
-            {{"fullName":"x/c","url":"https://github.com/x/c","rev":"{REV}","toolchain":"leanprover/lean4:v4.36.0","source":"reservoir","v436_verified":false}},
-            {{"fullName":"x/d","url":"https://github.com/x/d","rev":null,"toolchain":"leanprover/lean4:v4.36.0","v436_verified":true}}
+            {{"fullName":"x/a","url":"https://github.com/x/a","rev":"{REV}","toolchain":"{TOOLCHAIN}","source":"reservoir","v436_verified":true}},
+            {{"fullName":"x/a","url":"https://github.com/x/a/","rev":"{REV}","toolchain":"{TOOLCHAIN}","source":"github","v436_verified":true}},
+            {{"fullName":"x/b","url":"https://github.com/x/b","rev":"{REV}","toolchain":"{TOOLCHAIN}-rc2","source":"reservoir","v436_verified":true}},
+            {{"fullName":"x/c","url":"https://github.com/x/c","rev":"{REV}","toolchain":"{TOOLCHAIN}","source":"reservoir","v436_verified":false}},
+            {{"fullName":"x/d","url":"https://github.com/x/d","rev":null,"toolchain":"{TOOLCHAIN}","v436_verified":true}}
         ]"#
         );
         let all = import(

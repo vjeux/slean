@@ -167,10 +167,12 @@ pub struct Prepared {
     pub mathlib_cache: bool,
     /// Files of slice modules removed.
     pub removed: usize,
-    /// The workspace's own `lean-toolchain` (both sides build with v4.36.0 whatever it says).
+    /// The workspace's own `lean-toolchain` (both sides build with the branch's release whatever
+    /// it says).
     #[serde(default)]
     pub lean_toolchain: String,
-    /// The Mathlib revision the workspace pinned when it was moved to Mathlib v4.36.0 (FR12).
+    /// The Mathlib revision the workspace pinned when it was moved to the release's Mathlib
+    /// (FR84).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mathlib_retargeted_from: Option<String>,
 }
@@ -209,12 +211,13 @@ pub fn needs_mathlib_cache(ws: &Path) -> bool {
             .is_some_and(|a| a.iter().any(|p| p["name"].as_str() == Some("mathlib")))
 }
 
-/// Mathlib's v4.36.0 tag, the revision whose cache Lean v4.36.0 builds can use.
-pub const MATHLIB_V436: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
+/// Mathlib's tag of the branch's release (the oracle's `mathlib` corpus revision), whose cache the
+/// release's builds can use.
+pub const MATHLIB_RELEASE: &str = slean_oracle::corpora::mathlib::REV;
 
 /// The `lean-toolchain` line of the reference toolchain's version (`leanprover/lean4:v4.37.0-rc2`
-/// from `Lean (version 4.37.0-rc2, …)`), v4.36.0's when its version cannot be read (FR20: runs
-/// with another Lean version's reference and slean).
+/// from `Lean (version 4.37.0-rc2, …)`), the branch's release's when its version cannot be read
+/// (FR80: runs with another Lean version's reference and slean).
 pub fn reference_toolchain(reference: &Reference) -> String {
     reference
         .version
@@ -237,10 +240,10 @@ pub fn mathlib_pin(ws: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Moves a workspace to Mathlib v4.36.0 (FR12): every entry of its `lake-manifest.json` that
-/// Mathlib v4.36.0's manifest (`reference`) also lists, Mathlib's own included, takes that
-/// manifest's revision, and the dependencies it lists that the workspace's lacks are added as
-/// inherited entries. The workspace's own sources are untouched.
+/// Moves a workspace to the release's Mathlib (FR84): every entry of its `lake-manifest.json`
+/// that the release Mathlib's manifest (`reference`) also lists, Mathlib's own included, takes
+/// that manifest's revision, and the dependencies it lists that the workspace's lacks are added
+/// as inherited entries. The workspace's own sources are untouched.
 pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
     let path = ws.join("lake-manifest.json");
     let read = |p: &Path| -> Result<serde_json::Value, String> {
@@ -256,7 +259,7 @@ pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
     for p in pkgs.iter_mut() {
         let name = p["name"].as_str().unwrap_or("").to_string();
         if name == "mathlib" {
-            p["rev"] = serde_json::Value::String(MATHLIB_V436.into());
+            p["rev"] = serde_json::Value::String(MATHLIB_RELEASE.into());
         } else if let Some(t) = theirs.iter().find(|t| t["name"].as_str() == Some(&name)) {
             p["rev"] = t["rev"].clone();
         }
@@ -382,12 +385,12 @@ pub fn prepare(
 ) -> Result<Prepared, String> {
     let src = fetch(pkg, cache, logs)?;
     let key = pkg.key();
-    // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
-    // toolchain both sides build with, where another revision's would rebuild Mathlib. A run with
-    // another reference version (FR20) keeps the workspace's own Mathlib.
+    // A workspace on another Mathlib is moved to the release's Mathlib (FR84): its cache matches
+    // the toolchain both sides build with, where another revision's would rebuild Mathlib. A run
+    // with another reference version (FR80) keeps the workspace's own Mathlib.
     let toolchain = reference_toolchain(reference);
     let retarget = mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or("")))
-        .filter(|r| r != MATHLIB_V436 && toolchain == super::manifest::TOOLCHAIN);
+        .filter(|r| r != MATHLIB_RELEASE && toolchain == super::manifest::TOOLCHAIN);
     let base = cache.join("base").join(&key);
     let marker = cache.join("base").join(format!("{key}.prepared.json"));
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
@@ -399,7 +402,7 @@ pub fn prepare(
         .str(&pkg.rebuild.join("\n"))
         .str(&pkg.env.join("\n"));
     if let Some(r) = &retarget {
-        k.str("retarget-mathlib").str(r).str(MATHLIB_V436);
+        k.str("retarget-mathlib").str(r).str(MATHLIB_RELEASE);
     }
     let want = k.finish().hex();
     if base.is_dir()
@@ -425,7 +428,7 @@ pub fn prepare(
         let mathlib = Package {
             name: "leanprover-community/mathlib4".into(),
             url: "https://github.com/leanprover-community/mathlib4".into(),
-            rev: MATHLIB_V436.into(),
+            rev: MATHLIB_RELEASE.into(),
             ..Default::default()
         };
         let reference_manifest = fetch(&mathlib, cache, logs)?.join("lake-manifest.json");
@@ -1056,11 +1059,11 @@ mod tests {
 mod retarget_tests {
     use super::*;
 
-    /// spec 040 FR84: a workspace on another Mathlib takes Mathlib v4.36.0's revisions for
+    /// spec 040 FR84: a workspace on another Mathlib takes the release Mathlib's revisions for
     /// Mathlib and every dependency Mathlib's manifest lists, gains the ones it lacks, and keeps
     /// its other dependencies.
     #[test]
-    fn mathlib_retargeting_takes_the_v436_manifest_revisions() {
+    fn mathlib_retargeting_takes_the_release_manifest_revisions() {
         let d = std::env::temp_dir().join(format!("slean-retarget-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
@@ -1081,7 +1084,7 @@ mod retarget_tests {
         .unwrap();
         assert_eq!(mathlib_pin(&d).as_deref(), Some("old"));
         retarget_mathlib(&d, &d.join("ref.json")).unwrap();
-        assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_V436));
+        assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_RELEASE));
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(d.join("lake-manifest.json")).unwrap())
                 .unwrap();
@@ -1138,7 +1141,8 @@ mod cache_home_tests {
 #[cfg(test)]
 mod reference_toolchain_tests {
     /// spec 040 FR80: a run's Lean version is its reference's: `lean-toolchain` lines come from
-    /// `lean --version`, and only a v4.36.0 run moves workspaces to Mathlib v4.36.0.
+    /// `lean --version`, and only a run of the branch's release moves workspaces to the
+    /// release's Mathlib.
     #[test]
     fn runs_take_the_reference_toolchain_version() {
         let r = |v: &str| slean_oracle::toolchain::Reference {
@@ -1152,8 +1156,12 @@ mod reference_toolchain_tests {
             )),
             "leanprover/lean4:v4.37.0-rc2"
         );
+        let release = format!(
+            "Lean (version {}, x86_64-unknown-linux-gnu)",
+            slean_base::lean_release::VERSION
+        );
         assert_eq!(
-            super::reference_toolchain(&r("Lean (version 4.36.0, x86_64-unknown-linux-gnu)")),
+            super::reference_toolchain(&r(&release)),
             crate::corpus::manifest::TOOLCHAIN
         );
         assert_eq!(
