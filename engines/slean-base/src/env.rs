@@ -86,6 +86,10 @@ pub const USER_VARS: &[Entry] = &[
 /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
 pub const INTERNAL_VARS: &[Entry] = &[
     e(
+        "SLEAN_INTERNAL_INCR_PUBLISH",
+        "`<file>:<slot>`: set by Lake on its background `--incr-save` (spec 043 FR8): once the snapshot is saved, `lean` writes `<slot>` to `<file>` (through a renamed temporary file), naming it the module's current snapshot.",
+    ),
+    e(
         "SLEAN_INTERNAL_WORKER_ZYGOTE",
         "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
     ),

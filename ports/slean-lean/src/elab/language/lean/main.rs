@@ -584,7 +584,8 @@ pub fn process_do_elab(
     let snap_q = if bool_option(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
-    ) {
+    ) || crate::reuse::batch::minimal_snapshots()
+    {
         LOption::none()
     } else {
         LOption::some(snap.clone())
@@ -1108,7 +1109,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     let cmdline_snapshots = bool_option(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
-    );
+    ) || crate::reuse::batch::minimal_snapshots();
     let is_terminal = crate::parser::safe::entries2::is_terminal_command(a.stx.clone());
     let (stx2, parser_state2) = if cmdline_snapshots && !is_terminal {
         (
@@ -1206,10 +1207,11 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         ctx,
     );
     let mut reported_cmd_state = cmd_state.clone();
-    let cmdline = bool_option(
+    let cmdline = (bool_option(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
-    ) && !is_terminal;
+    ) || crate::reuse::batch::minimal_snapshots())
+        && !is_terminal;
     if cmdline {
         // discard all metadata apart from the environment; see `internal.cmdlineSnapshots`
         reported_cmd_state = crate::elab::command::mk_state(

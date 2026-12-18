@@ -631,17 +631,18 @@ fn bool_option(
 /// spec 043 FR2: the info trees of a run that saves or loads a snapshot (`--incr-save`,
 /// `--incr-load`), for its `.ilean`, as a run without either reports them. Such a run keeps full
 /// snapshots (`internal.cmdlineSnapshots` off, which the commands a loaded snapshot gives keep in
-/// their options), so each
-/// command's own elaborator also reported its tactic blocks' info trees, without the context of the
-/// declaration holding them; their references come first in the snapshot tree and
-/// `dedupReferences` keeps the first of equal ones, so the `.ilean`'s usages lost the name of their
-/// declaration (stock Lean's `--incr-load` too). The command's whole info tree, which holds those
-/// trees with their context, is the one a run without the snapshot reports: the elaborator's own
-/// snapshots are left out, as that run, which makes none, leaves them.
+/// their options), so each command's own elaborator also reported its tactic blocks' info trees,
+/// without the context of the declaration holding them; their references come first in the
+/// snapshot tree and `dedupReferences` keeps the first of equal ones, so the `.ilean`'s usages lost
+/// the name of their declaration (stock Lean's `--incr-load` too). The command's whole info tree,
+/// which holds those trees with their context, is the one a run without the snapshot reports: the
+/// elaborator's own snapshots are left out, as that run, which makes none, leaves them. The trees
+/// come in two parts: those of the commands before `split` (all of them, without one) and those of
+/// the commands from it on.
 #[allow(clippy::type_complexity)]
 fn ilean_info_trees(
     snap: &HeaderParsedSnapshot,
-    split: Option<usize>,
+    split: Option<&CommandParsedSnapshot>,
 ) -> (
     Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
     Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
@@ -659,19 +660,18 @@ fn ilean_info_trees(
     let Some(parsed) = snap.result_q().get() else {
         return (before, after);
     };
-    let mut start = parsed.parser_state().pos().byte_idx().to_u64().unwrap_or(0) as usize;
     let processed = parsed.processed_snap().task().get().clone();
     push(&mut before, processed.to_snapshot());
     let Some(hps) = processed.result_q().get() else {
         return (before, after);
     };
     let mut cmd = hps.first_cmd_snap().task().get().clone();
+    // The commands from the first spliced one on (by identity: the commands this run elaborated
+    // keep no position when their snapshots are minimal).
+    let mut spliced = false;
     loop {
-        let out = if split.is_some_and(|at| start >= at) {
-            &mut after
-        } else {
-            &mut before
-        };
+        spliced |= split.is_some_and(|first| first.as_obj().ptr_eq(cmd.as_obj()));
+        let out = if spliced { &mut after } else { &mut before };
         push(out, cmd.to_snapshot());
         let e = cmd.elab_snap();
         push(out, e.to_snapshot());
@@ -681,7 +681,6 @@ fn ilean_info_trees(
         {
             push(out, s);
         }
-        start = cmd.parser_state().pos().byte_idx().to_u64().unwrap_or(0) as usize;
         let next = cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone());
         match next {
             Some(n) => cmd = n,
@@ -877,9 +876,10 @@ pub fn run_frontend(
         incr_save_file_name_q.get().is_none(),
     );
     // spec 043 FR4: a run saving or loading a snapshot records every command's reads.
-    if incr_save_file_name_q.get().is_some() || incr_load_file_name_q.get().is_some() {
-        crate::reuse::batch::begin_recording();
-    }
+    // spec 043 FR1: a cut-off of this run's own (a Lake worker runs several modules' `lean`).
+    crate::reuse::batch::reset(
+        incr_save_file_name_q.get().is_some() || incr_load_file_name_q.get().is_some(),
+    );
     let input_text = input.as_str().to_string();
     let start_time = {
         let n = lean_types::externs::init::system::io::mono_nanos_now();
@@ -961,6 +961,7 @@ pub fn run_frontend(
             }
             // spec 043 FR1: the cut-off after the edit, with the recordings beside the snapshot.
             crate::reuse::batch::arm(&snap, &input_text, ilean_file_name_q.get().is_some());
+            crate::reuse::batch::set_minimal_snapshots(incr_save_file_name_q.get().is_none());
             LOption::some(snap)
         }
         None => LOption::none(),
@@ -1101,6 +1102,17 @@ pub fn run_frontend(
         ));
         let recordings = crate::reuse::batch::encode(&input_text, &snap);
         save_snap(incr_file, snap.clone(), recordings)?;
+        // spec 043 FR8: Lake's background save names the snapshot it wrote as the current one
+        // (`SLEAN_INTERNAL_INCR_PUBLISH=<pointer file>:<slot>`), now that it is whole.
+        if let Some(v) = std::env::var_os("SLEAN_INTERNAL_INCR_PUBLISH") {
+            let v = v.to_string_lossy();
+            if let Some((pointer, slot)) = v.rsplit_once(':') {
+                let tmp = format!("{pointer}.tmp.{}", std::process::id());
+                if std::fs::write(&tmp, slot).is_ok() {
+                    let _ = std::fs::rename(&tmp, pointer);
+                }
+            }
+        }
     }
     // save header-only snapshot (skips elaborated command bodies)
     if let Some(incr_file) = incr_header_save_file_name_q.get() {
@@ -1175,7 +1187,7 @@ pub fn run_frontend(
         let shift = crate::reuse::batch::ilean_shift();
         let (trees, later_trees) =
             if incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some() {
-                ilean_info_trees(&snap, shift.as_ref().map(|s| s.0))
+                ilean_info_trees(&snap, shift.as_ref().map(|s| &s.0))
             } else {
                 let all = crate::elab::language::basic::get_all(snaps.clone())
                     .iter()

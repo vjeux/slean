@@ -443,8 +443,8 @@ pub fn compile_lean_module(
             serde_json::from_str::<serde_json::Value>(text.as_str())
                 .ok()
                 .and_then(|v| Some(v.get("importArts")?.as_object()?.keys().cloned().collect()));
-        // spec 043 FR8: the module's elaboration snapshot, loaded when the last build of the same
-        // text's imports saved one, saved again for the next.
+        // spec 043 FR8: the module's elaboration snapshot, loaded when one saved after the last
+        // build with the same imports is there.
         // Built before: its build trace is there (Lake rewrites it once this build succeeds).
         let rebuilt = art(1).is_some_and(|o| {
             std::path::Path::new(&s(&o))
@@ -452,17 +452,13 @@ pub fn compile_lean_module(
                 .exists()
         });
         let incr = incr_snapshot_dir(&s(&lean), &s(&lean_file), text.as_str(), rebuilt);
-        if let Some(dir) = &incr {
-            let snap = dir.join("snap.incr");
-            let complete = ["", ".deps", ".seal"].iter().all(|ext| {
-                let mut p = snap.clone().into_os_string();
-                p.push(ext);
-                std::path::Path::new(&p).exists()
-            });
-            if complete {
-                args.push(format!("--incr-load={}", snap.display()));
-            }
-            args.push(format!("--incr-save={}", snap.display()));
+        // The foreground build only loads (the save, about 40% of a module's elaboration, runs
+        // in the background after it, `refresh_incr_snapshot`).
+        if let Some(dir) = &incr
+            && !refresh_running(dir)
+            && let Some(snap) = current_incr_snapshot(dir)
+        {
+            args.push(format!("--incr-load={}", snap.display()));
         }
         args.push("--setup".to_string());
         args.push(s(&setup_file));
@@ -497,7 +493,15 @@ pub fn compile_lean_module(
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.
-            let out = match worker_output(&s(&lean), &args, &env, closure.as_ref()) {
+            // spec 043 FR8: a run that loads a snapshot takes its imports from it, not from a
+            // worker's (a worker's would be loaded again beside them).
+            let loads = args.iter().any(|a| a.starts_with("--incr-load="));
+            let worker = if loads {
+                None
+            } else {
+                worker_output(&s(&lean), &args, &env, closure.as_ref())
+            };
+            let out = match worker {
                 Some(out) => {
                     log.push(
                         crate::util::elog::TRACE,
@@ -564,11 +568,94 @@ pub fn compile_lean_module(
         if let Some(f) = &natives_file {
             let _ = std::fs::remove_file(f);
         }
-        if let Some(dir) = &incr {
+        if let Some(dir) = &incr
+            && ran.is_ok()
+            && natives_file.is_none()
+        {
+            refresh_incr_snapshot(
+                dir,
+                &s(&lean),
+                &s(&lean_file),
+                &s(&setup_file),
+                &search_path(&lean_path),
+            );
             trim_incr_snapshots(dir);
         }
         ran
     })
+}
+
+/// spec 043 FR8: the module's current snapshot in `dir`: the slot (`a` or `b`) its `current` file
+/// names, when that slot's three files are all there.
+fn current_incr_snapshot(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    let slot = std::fs::read_to_string(dir.join("current")).ok()?;
+    let slot = slot.trim();
+    if slot != "a" && slot != "b" {
+        return None;
+    }
+    let snap = dir.join(format!("{slot}.incr"));
+    let complete = ["", ".deps", ".seal"].iter().all(|ext| {
+        let mut p = snap.clone().into_os_string();
+        p.push(ext);
+        std::path::Path::new(&p).exists()
+    });
+    complete.then_some(snap)
+}
+
+/// Whether the background save Lake last started for `dir` still runs (its process, by the id it
+/// left, is a `lean` saving there; where `/proc` cannot tell, it is taken as done).
+fn refresh_running(dir: &std::path::Path) -> bool {
+    let Ok(pid) = std::fs::read_to_string(dir.join("refresh.pid")) else {
+        return false;
+    };
+    let Ok(cmdline) = std::fs::read(format!("/proc/{}/cmdline", pid.trim())) else {
+        return false;
+    };
+    let needle = format!("--incr-save={}", dir.display());
+    String::from_utf8_lossy(&cmdline)
+        .split('\0')
+        .any(|a| a.starts_with(&needle))
+}
+
+/// spec 043 FR8: starts, detached, a `lean` that elaborates the module's text as it is now and
+/// saves its snapshot into the slot `current` does not name, then names that slot current
+/// (`SLEAN_INTERNAL_INCR_PUBLISH`): the next build loads a snapshot of the last text built, never
+/// one being written. None while the last one still runs (its snapshot is of an older text, which
+/// the next build's edit is computed against).
+fn refresh_incr_snapshot(
+    dir: &std::path::Path,
+    lean: &str,
+    lean_file: &str,
+    setup_file: &str,
+    lean_path: &str,
+) {
+    if refresh_running(dir) {
+        return;
+    }
+    let current = std::fs::read_to_string(dir.join("current")).unwrap_or_default();
+    let slot = if current.trim() == "a" { "b" } else { "a" };
+    let snap = dir.join(format!("{slot}.incr"));
+    let mut cmd = std::process::Command::new(lean);
+    cmd.arg(lean_file)
+        .arg("--setup")
+        .arg(setup_file)
+        .arg(format!("--incr-save={}", snap.display()))
+        .env("LEAN_PATH", lean_path)
+        .env(
+            "SLEAN_INTERNAL_INCR_PUBLISH",
+            format!("{}:{slot}", dir.join("current").display()),
+        )
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        cmd.process_group(0);
+    }
+    if let Ok(child) = cmd.spawn() {
+        let _ = std::fs::write(dir.join("refresh.pid"), child.id().to_string());
+    }
 }
 
 /// spec 043 FR8: the cache directory of the elaboration snapshot of the module `lean_file`

@@ -44,6 +44,8 @@ fn log(what: &str) {
 pub fn begin_recording() {
     static ON: AtomicBool = AtomicBool::new(false);
     if ON.swap(true, Ordering::Relaxed) {
+        // The hooks stay installed; a run after one that stopped collecting collects again.
+        slean_record::collect_commands(true);
         return;
     }
     let (capture, enter, exit, release) = slean_record::task_context_hooks();
@@ -54,6 +56,23 @@ pub fn begin_recording() {
         release,
     });
     slean_record::collect_commands(true);
+}
+
+/// spec 043 FR1: forgets a previous run's cut-off in this process (a Lake worker runs several
+/// modules' `lean` in one, spec 031 FR66): its armed state, its loaded recordings, its stash of
+/// collected commands and its minimal snapshots, and stops collecting commands unless `record`
+/// (this run saves or loads a snapshot, [`begin_recording`]).
+pub fn reset(record: bool) {
+    *ARMED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    STASH.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    drop(slean_record::take_collected());
+    set_minimal_snapshots(false);
+    if record {
+        begin_recording();
+    } else {
+        slean_record::collect_commands(false);
+    }
 }
 
 /// The commands collected and not claimed yet.
@@ -191,6 +210,24 @@ pub fn unwrap_root(root: Obj) -> Obj {
     }
 }
 
+/// spec 043 FR8: whether the commands this run elaborates keep minimal snapshots
+/// (`internal.cmdlineSnapshots`) though the loaded snapshot's commands, which keep full ones, say
+/// otherwise in their options: a run that loads a snapshot and saves none elaborates as a run
+/// without either, whose speed it then has (full snapshots keep every tactic block's own snapshot,
+/// info tree and state).
+static MINIMAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Sets [`minimal_snapshots`]: a run that loads a snapshot and saves none.
+pub fn set_minimal_snapshots(on: bool) {
+    MINIMAL.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// spec 043 FR8: whether this run's commands keep minimal snapshots whatever their options say
+/// ([`set_minimal_snapshots`]).
+pub fn minimal_snapshots() -> bool {
+    MINIMAL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The recordings of the snapshot `--incr-load` read ([`unwrap_root`]).
 static LOADED: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
@@ -237,6 +274,8 @@ struct Armed {
     ilean: bool,
     /// The declarations the spliced commands added, when a `.ilean` reads their moved ranges.
     later_decls: HashSet<String>,
+    /// The first of the spliced commands, as the run's chain holds it.
+    spliced_head: Option<Shared<CommandParsedSnapshot>>,
 }
 
 static ARMED: Mutex<Option<Armed>> = Mutex::new(None);
@@ -284,6 +323,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
         spliced: false,
         ilean,
         later_decls: HashSet::new(),
+        spliced_head: None,
     });
 }
 
@@ -302,6 +342,7 @@ pub fn try_splice(pos: usize, cmd_state: &CmdState) -> Option<CommandParsedSnaps
         Ok((s, later_decls)) => {
             a.spliced = true;
             a.later_decls = later_decls;
+            a.spliced_head = Some(Shared::new(s.clone()));
             Some(s)
         }
         Err(why) => {
@@ -562,7 +603,8 @@ fn splice(
 /// spec 043 FR2: for the `.ilean` of a run that spliced later commands whose bytes the edit moved:
 /// the byte of the new text where they start, the loaded text, which their info trees' positions
 /// are in, the lines they moved by, and the declarations they added.
-pub fn ilean_shift() -> Option<(usize, String, i64, HashSet<String>, u64)> {
+#[allow(clippy::type_complexity)]
+pub fn ilean_shift() -> Option<(CommandParsedSnapshot, String, i64, HashSet<String>, u64)> {
     let armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
     let a = armed.as_ref()?;
     let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
@@ -577,7 +619,7 @@ pub fn ilean_shift() -> Option<(usize, String, i64, HashSet<String>, u64)> {
         .filter(|&&b| b == b'\n')
         .count() as u64;
     Some((
-        a.cut,
+        a.spliced_head.as_ref()?.get().clone(),
         a.old_text.clone(),
         dl,
         a.later_decls.clone(),
