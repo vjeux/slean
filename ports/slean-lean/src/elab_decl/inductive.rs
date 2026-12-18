@@ -535,8 +535,6 @@ pub fn inductive_syntax_to_view(
             m.inner_mut().inner_mut(),
             arg(&decl, 6),
         )?;
-        // `monotonicity_by` arrived in v4.35 (Lean/Elab/Inductive.lean).
-
         let monotonicity_q =
             match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&decl, 7))
                 .get()

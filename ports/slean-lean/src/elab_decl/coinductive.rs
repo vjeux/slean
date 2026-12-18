@@ -814,8 +814,6 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
 /// environment), then their unfolding lemmas, constructors and `casesOn`.
 #[lean_obj::lean_export("Lean.Elab.Command.elabCoinductive", boxed)]
 pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) -> R<()> {
-    // version-diff 4.34..4.35 (V4_35): the `monotonicity_by` term (from v4.35) is passed by its partial
-    // fixpoint hint (`if_else_ge_4_35!`).
     use lean_types::lean::elab::pre_definition::basic::PreDefinition;
     {
         let d = data.clone();
@@ -968,7 +966,6 @@ fn mk_coinductive_pre_def(
         d.monotonicity_q().clone(),
         fixpoint_type,
     ));
-    // `warnIfRedundant` arrived in v4.35 (Lean/Elab/PreDefinition/TerminationHint.lean)
     let termination = TerminationHints::mk(
         r.clone(),
         LOption::none(),

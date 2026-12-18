@@ -3237,7 +3237,6 @@ pub fn structure_syntax_to_view(
                 (&Syntax::missing()).clone(),
             )?;
         }
-        // `monotonicity?` arrived in v4.35 (Lean/Elab/MutualInductive.lean)
         let iv = <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
             stx.clone(),
             decl_id,
@@ -4292,8 +4291,6 @@ pub fn with_fields(
     k: Obj,
     s: StructState,
 ) -> StructR<Obj> {
-    // version-diff 4.34..4.35 (V4_35): the field binder term info and the auto-param message typo are gated
-    // (`if_ge_4_35!`, `if_else_ge_4_35!`) where they occur below.
     let kk: StructK<Obj> =
         std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
             let r = Closure::from_obj(k.clone())
@@ -4418,8 +4415,6 @@ fn with_fields_step(
                     lean_types::Option::none(),
                 );
                 let s = add_field_info(m, info, s)?.snd().clone();
-                // v4.35 added the field's binder term info (Lean/Elab/Structure.lean)
-
                 crate::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     v2.name_id().clone(),
@@ -5047,8 +5042,6 @@ lean_obj::import! {
     module = "Lean.Elab.Structure"
 )]
 pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
-    // version-diff 4.34..4.35 (V4_35): the fields docstrings and term info leave `withoutExporting` out
-    // before v4.35 (`if_else_ge_4_35!` in the field loops).
     use lean_types::lean::elab::mutual_inductive::{InductiveElabDescr, InductiveElabDescrApi};
     InductiveElabDescr::mk(struct_descr_mk_inductive_view_pap().into_obj())
 }
@@ -5465,8 +5458,8 @@ fn structure_finalize(
         add_parent_instances(m.inner_mut(), parent_infos)?;
     }
     for field in view.fields().iter() {
-        // v4.34 adds field docstrings and term info without `withoutExporting (when := isPrivateName
-        // field.declName)` (Lean/Elab/Structure.lean)
+        // The field's docstring and term info, `withoutExporting (when := isPrivateName
+        // field.declName)` (Lean/Elab/Structure.lean).
         let private = crate::core::private_name::is_private_name(field.decl_name());
         let f2 = field.clone();
         term::without_exporting_when(m, private, move |m| {

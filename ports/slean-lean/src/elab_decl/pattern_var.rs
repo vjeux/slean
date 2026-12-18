@@ -589,8 +589,6 @@ fn set_arg(stx: Syntax, i: u64, a: Syntax) -> Syntax {
 /// pattern elaborator expects (holes as inaccessible terms, constructor applications completed).
 #[lean_obj::lean_export("Lean.Elab.Term.CollectPatternVars.collect", monad = CollectPatternVarsM, boxed)]
 pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    // version-diff 4.35..4.36 (V4_36): a `choice` node with a `structInst` alternative, see
-    // collect_choice (`if_else_ge_4_36!`).
     use crate::core::rt::CoreOps;
     use lean_types::lean::core_m::{
         ColdApi, ContextApi as CoreContextApi, StateApi as CoreStateApi,
@@ -765,8 +763,6 @@ fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             s.with_choice_resolutions(crs)
         });
 
-        // version-diff 4.35..4.36 (V4_36): before v4.36 the `choice` node keeps only its
-        // `structInst` alternative, collected as the one alternative of a `choice` node.
         return collect(m, args[idx].clone());
     }
     let state_saved = m.get_state();

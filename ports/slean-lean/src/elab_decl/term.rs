@@ -487,8 +487,6 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi};
     use slean_rt::containers::phash_map::PersistentHashMapExt;
     let zero = || lean_obj::Nat::from_u64(0);
-    // v4.36 alone has the `synthNormMemo` slot; v4.37 dropped it.
-
     MetavarContext::mk(
         zero(),
         zero(),

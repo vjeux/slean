@@ -2033,8 +2033,6 @@ pub fn inductive_view_to_coinductive_elab(
     use lean_types::lean::elab::coinductive::{CoinductiveElabData, CoinductiveElabDataApi};
     use lean_types::lean::elab::mutual_inductive::{CtorViewApi, InductiveElabStep1Api};
     let v = e.view_();
-    // `monotonicity?` arrived in v4.35 (Lean/Elab/MutualInductive.lean).
-
     CoinductiveElabData::mk(
         v.decl_id().clone(),
         v.decl_name().clone(),
@@ -2536,9 +2534,7 @@ pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<(
     let has_nat = has(NAT_NAME.get());
     for n in decl_names.iter() {
         let mm = m.inner_mut();
-        // v4.35 builds `casesOn` first so `mkRecOn` can reuse it; v4.34 builds `recOn` first
-        // (Lean/Elab/MutualInductive.lean).
-
+        // `casesOn` first, so that `mkRecOn` can reuse it (Lean/Elab/MutualInductive.lean).
         if has_unit {
             crate::meta_match::constructions::cases_on::exports::mk_cases_on(mm, n.clone())?;
         }
@@ -4632,8 +4628,6 @@ pub fn elab_inductives(
             Ok(unit())
         })?;
     } else {
-        // v4.35 added `monotonicity_by` and this check (Lean/Elab/MutualInductive.lean).
-
         for e in elabs.iter() {
             if let Some(proof) = e.view_().monotonicity_q().get() {
                 let msg = text(

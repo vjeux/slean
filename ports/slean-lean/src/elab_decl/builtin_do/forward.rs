@@ -94,12 +94,10 @@ pub fn try_elab_forward_app_q(
         crate::elab_decl::do_::infer_control_info::of_seq(dm::term(m), fwd_arg.body().clone())?;
     let forwarder = crate::elab_decl::do_::control::effect_forwarder_of_cont(m, &body_info, dec)?;
     // `controlAtTermElabM fun runInBase => do …`
-    // version-diff 4.34..4.35 (V4_35): v4.34 elaborates the binders as written, with no expected
-    // type: no slot type and no check for patterns.
     let raw_binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
-    let (binders, slot_type_q) = if true {
+    let (binders, slot_type_q) = {
         // The binders take their types from the wrapper's body slot.
         let ty = crate::meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
         let slot_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;
@@ -135,8 +133,6 @@ pub fn try_elab_forward_app_q(
             binders.clone(),
             LOption::some(::lean_obj::retype(slot_type)),
         )
-    } else {
-        (raw_binders, LOption::none())
     };
     let ctx = dm::ctx(m).clone();
     let (fw, body) = (forwarder.clone(), fwd_arg.body().clone());
