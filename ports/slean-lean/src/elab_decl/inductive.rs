@@ -9,7 +9,9 @@ use crate::elab_decl::term;
 use crate::elab_decl::util::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::OptionApi as _;
 use lean_types::init::prelude::Name;
+use lean_types::lean::elab::attributes::AttributeApi as _;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
@@ -447,10 +449,11 @@ pub fn inductive_syntax_to_view(
     let modifiers = if is_class {
         crate::elab::decl_modifiers::modifiers_add_first_attr(
             modifiers,
-            lean_types::compat::attribute_mk(
+            lean_types::lean::elab::attributes::Attribute::mk(
                 lean_types::lean::attributes::AttributeKind::Global,
                 CLASS_ATTR_NAME.get().clone(),
                 lean_types::init::prelude::Syntax::missing(),
+                lean_types::Option::none(),
             ),
         )
     } else {

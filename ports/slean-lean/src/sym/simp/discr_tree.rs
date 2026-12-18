@@ -6,11 +6,11 @@
 //! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
+use crate::meta::discr_tree::types::TrieCase;
 use crate::sym::eta::eta_reduce;
 use crate::sym::offset::{is_offset2, is_quasi_offset};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::Prod;
-use lean_types::compat::CompatTrieView;
 use lean_types::init::prelude::{BEq, Name};
 use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -252,27 +252,29 @@ fn push_args_todo(todo: &mut Vec<Expr>, mut e: &Expr) {
 
 /// `Trie.nodeValues`.
 fn node_values(c: &Trie<Obj>) -> Vec<Obj> {
-    match lean_types::compat::discr_trie_view(&lean_types::compat::discr_trie_force(c)) {
-        CompatTrieView::Node { vs, .. } => vs.iter().cloned().collect(),
+    match crate::meta::discr_tree::types::discr_trie_view(
+        &crate::meta::discr_tree::types::discr_trie_force(c),
+    ) {
+        TrieCase::Node { vs, .. } => vs.iter().cloned().collect(),
         _ => Vec::new(),
     }
 }
 
 /// `Trie.hasChildren` of a forced trie.
 fn has_children(c: &Trie<Obj>) -> bool {
-    match lean_types::compat::discr_trie_view(c) {
-        CompatTrieView::Node { children, .. } => !children.is_empty(),
+    match crate::meta::discr_tree::types::discr_trie_view(c) {
+        TrieCase::Node { children, .. } => !children.is_empty(),
         _ => true,
     }
 }
 
 /// `Trie.starChild?` of a forced trie: the child for `Key.star`, the minimal key.
 fn star_child(c: &Trie<Obj>) -> Option<Trie<Obj>> {
-    match lean_types::compat::discr_trie_view(c) {
-        CompatTrieView::Chain { key, child } => {
+    match crate::meta::discr_tree::types::discr_trie_view(c) {
+        TrieCase::Chain { key, child } => {
             matches!(key.view(), KeyView::Star).then(|| child.clone())
         }
-        CompatTrieView::Node { children, .. } => children
+        TrieCase::Node { children, .. } => children
             .get(0)
             .filter(|first| matches!(first.fst().view(), KeyView::Star))
             .map(|first| first.snd().clone()),
@@ -282,9 +284,9 @@ fn star_child(c: &Trie<Obj>) -> Option<Trie<Obj>> {
 
 /// `Trie.findChild? k` of a forced trie.
 fn find_child(c: &Trie<Obj>, k: &Key) -> Option<Trie<Obj>> {
-    match lean_types::compat::discr_trie_view(c) {
-        CompatTrieView::Chain { key, child } => (key == k).then(|| child.clone()),
-        CompatTrieView::Node { children, .. } => find_key(children, k).map(|c| c.snd().clone()),
+    match crate::meta::discr_tree::types::discr_trie_view(c) {
+        TrieCase::Chain { key, child } => (key == k).then(|| child.clone()),
+        TrieCase::Node { children, .. } => find_key(children, k).map(|c| c.snd().clone()),
         _ => None,
     }
 }
@@ -326,13 +328,13 @@ fn get_match_loop(
     c: &Trie<Obj>,
     mut result: Vec<Obj>,
 ) -> Vec<Obj> {
-    if let CompatTrieView::Suffix { keys, i, v } = lean_types::compat::discr_trie_view(c) {
+    if let TrieCase::Suffix { keys, i, v } = crate::meta::discr_tree::types::discr_trie_view(c) {
         if matches_suffix(mctx, todo, keys, i) {
             result.push(v.clone());
         }
         return result;
     }
-    let c = lean_types::compat::discr_trie_force(c);
+    let c = crate::meta::discr_tree::types::discr_trie_force(c);
     let Some(e) = todo.pop() else {
         result.extend(node_values(&c));
         return result;

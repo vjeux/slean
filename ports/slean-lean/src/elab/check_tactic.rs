@@ -8,6 +8,7 @@ use lean_obj::LeanLazy;
 use lean_types::init::prelude::{
     Context, Exception as MacroException, ExceptionApi, Name, Result as EResult, State, Syntax,
 };
+use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
 
 static CHECK_SIMP: LeanLazy<Name> = LeanLazy::new(|| name(&["Lean", "Parser", "checkSimp"]));
 static CHECK_SIMP_FAILURE: LeanLazy<Name> =
@@ -186,7 +187,7 @@ fn run_term_elab_m(
 
 /// `{}` as a `Term.State`.
 fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
-    lean_types::compat::term_state_mk(
+    lean_types::lean::elab::term::term_elab_m::TermState::mk(
         lean_types::List::nil(),
         lean_obj::Obj::boxed(1),
         lean_types::List::nil(),
@@ -194,6 +195,7 @@ fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState 
         lean_types::List::nil(),
         lean_obj::Obj::boxed(1),
         lean_types::List::nil(),
+        lean_obj::Obj::boxed(1),
     )
 }
 

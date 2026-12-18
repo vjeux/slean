@@ -57,7 +57,7 @@ fn mk_aux_decl_core(
         DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
     };
     // `withOptions`: inside a recording computation, `reportViolation` keeps the options.
-    let recording = lean_types::compat::core_ctx_is_recording_deps(c.ctx());
+    let recording = lean_types::lean::core_m::ContextApi::is_recording_deps(c.ctx());
     c.with_options_unrestricted(
         |opts| {
             if recording {

@@ -10,6 +10,7 @@ use lean_types::containers::ListApi as _;
 use lean_types::init::prelude::{Name, NameApi as _, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::AttributeApplicationTime;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprApi as _;
 use lean_types::monad::CoreM;
@@ -494,7 +495,7 @@ pub fn deprecated_arg_add(
             entry,
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(Obj::boxed(0))

@@ -15,6 +15,7 @@ use crate::sym::elab::pre_definition::util::{NatExt, Res, c, get_bang, throw};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
+use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::monad::{MetaM, TermM};
@@ -1013,7 +1014,7 @@ pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> 
 /// false`; the other fields their declared defaults, Lean/Elab/Term/TermElabM.lean).
 fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context {
     let forbidden = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,
@@ -1031,7 +1032,6 @@ fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context 
         lean_types::Option::none(),
         true,
         false,
-        true,
         LArray::new(),
     )
 }

@@ -9,6 +9,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use lean_obj::{Nat, Value};
+use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
@@ -698,7 +699,12 @@ pub fn get_theorems(
             let header = crate::env::environment::header(&env);
             let mod_name = mod_idx
                 .to_small()
-                .map(|i| lean_types::compat::env_header_module_name(&header, i))
+                .map(|i| {
+                    lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_else(lean_types::init::prelude::Name::anonymous)
+                })
                 .unwrap_or_else(Name::anonymous);
             if prefixes
                 .iter()

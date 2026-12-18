@@ -781,10 +781,11 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
 /// {name := `elab_as_elim}]`.
 fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
     let attr = |n: &str| {
-        lean_types::compat::attribute_mk(
+        lean_types::lean::elab::attributes::Attribute::mk(
             lean_types::lean::attributes::AttributeKind::Global,
             name_of(n),
             Syntax::missing(),
+            lean_types::Option::none(),
         )
     };
     let attrs = LArray::from_vec(vec![attr("cases_eliminator"), attr("elab_as_elim")]);

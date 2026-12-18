@@ -7,6 +7,7 @@ use crate::core::rt::names::name;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
@@ -734,7 +735,7 @@ fn run_body(
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             )
         });
     };

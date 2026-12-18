@@ -68,7 +68,7 @@ pub fn alias_extension_lam_0(r: &Obj) -> Obj {
 pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
-    let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         sh(crate::core::rt::names::name(&[
             "Lean",
             "Parser",

@@ -118,7 +118,7 @@ lean_obj::import! {
 /// other fields their defaults (`finalizeImport := id`, every `.olean` level exporting the entry,
 /// no `entryDecl?`, `trackGen`/`logWrites` false).
 fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Result<Obj, IoError> {
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         doc_name(name),
         add_entry.into_obj(),
         initial,

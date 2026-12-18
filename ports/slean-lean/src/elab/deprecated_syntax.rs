@@ -19,6 +19,7 @@ use lean_types::lean::elab::deprecated_syntax::basic::{
 };
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
 use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
@@ -222,7 +223,7 @@ fn add_ext_entry(ext: &Obj, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
         b,
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 

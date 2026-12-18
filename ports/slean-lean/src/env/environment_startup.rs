@@ -6,6 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::environment::EnvironmentHeaderApi as _;
 
 // register_builtin_option debug.skipKernelTC
 crate::builtin_options! {
@@ -107,7 +108,7 @@ pub fn dho_mk_initial_l(init: Obj) -> Obj {
 pub fn kernel_environment_header_default() -> lean_types::lean::environment::EnvironmentHeader {
     use lean_types::init::prelude::NameApi as _;
 
-    lean_types::compat::env_header_mk(
+    lean_types::lean::environment::EnvironmentHeader::mk(
         0,
         lean_types::init::prelude::Name::anonymous(),
         false,

@@ -159,7 +159,7 @@ pub fn get_rintros(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
 )]
 pub fn init_fn_rintro_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     let initial: Obj = crate::meta::discr_tree::basic::empty().into_obj();
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "VCGen", "rintroExt"]),
         rintro_ext_add_entry().into_obj(),
         initial,

@@ -5,6 +5,7 @@
 use lean_obj::{LArray, LString, Nat};
 use lean_types::OptionApi;
 use lean_types::init::prelude::Name;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvironmentHeaderApi, LeanEnvironment, ModuleData, ModuleDataApi,
 };
@@ -22,10 +23,12 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
     let mut result: Vec<Name> = Vec::new();
     let header = crate::env::environment::header(env);
     let mod_data: Vec<ModuleData> = header.module_data().iter().cloned().collect();
-    let mod_names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
-        .iter()
-        .cloned()
-        .collect();
+    let mod_names: Vec<Name> =
+        lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
+            .iter()
+            .cloned()
+            .collect();
     if let Some(idx) = crate::env::environment::get_module_idx_q(env, &imported).get() {
         let mut target = imported.clone();
         let start = idx.to_u64().map(|i| i as usize + 1).unwrap_or(usize::MAX);
@@ -52,10 +55,12 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
 #[lean_obj::lean_export("Lean.Elab.Command.importPathMessage", boxed)]
 pub fn import_path_message(env: &LeanEnvironment, idx: &Nat) -> MessageData {
     let header = crate::env::environment::header(env);
-    let mod_names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
-        .iter()
-        .cloned()
-        .collect();
+    let mod_names: Vec<Name> =
+        lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
+            .iter()
+            .cloned()
+            .collect();
     let text =
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let of_name = |n: Name| crate::data::vocab::message::message_of_name(n);
@@ -158,7 +163,7 @@ pub fn add_assert_exists_entry(
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
         s.with_env(env)
     });

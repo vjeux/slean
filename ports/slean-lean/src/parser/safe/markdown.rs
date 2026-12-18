@@ -514,6 +514,7 @@ pub mod render {
     use lean_types::Prod;
     use lean_types::init::prelude::Name;
     use lean_types::init::system::io_error::Error as IoError;
+    use lean_types::lean::core_m::RecordedDepsApi as _;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::doc_string::markdown::{
         InlineCtx, InlineCtxApi, MarkdownBlock, MarkdownBlockApi as _, MarkdownInline,
@@ -628,7 +629,7 @@ pub mod render {
         use lean_types::lean::core_m::{Cache, DeclNameGenerator};
         use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
         use slean_rt::containers::{HashSetExt as _, PersistentHashMapExt as _};
-        let cold = lean_types::compat::core_cold_mk(
+        let cold = lean_types::lean::core_m::Cold::mk(
             LString::new("<docstring>"),
             crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP
                 .get()
@@ -648,15 +649,16 @@ pub mod render {
             lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
         );
         let _flags = crate::core::rt::imports::option_flags_of_options(&options);
-        let ctx = lean_types::compat::core_ctx_mk(
+        let ctx = lean_types::lean::core_m::Context::mk(
             cold,
             Nat::small(0),
             lean_types::init::prelude::Syntax::missing(),
             crate::env::core_m::option_flags_of_options(&options),
             false,
+            lean_types::lean::core_m::DeprecationCheck::All,
             false,
         );
-        let recorded_deps = lean_types::compat::recorded_deps_mk(
+        let recorded_deps = lean_types::lean::core_m::RecordedDeps::mk(
             LArray::new(),
             crate::lean_globals::lean::data::options::EMPTY
                 .get()
@@ -665,9 +667,11 @@ pub mod render {
             Nat::small(0),
             Nat::small(0),
             Nat::small(0),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
         )
         .into_obj();
-        let s = lean_types::compat::core_state_mk(
+        let s = lean_types::lean::core_m::State::mk(
             env,
             slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
                 .get()
@@ -682,7 +686,7 @@ pub mod render {
                 ::lean_obj::retype(crate::data::data::persistent_array::empty()),
             ),
             Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
-            recorded_deps,
+            lean_obj::Value::from_obj(recorded_deps),
             crate::lean_globals::lean::message::EMPTY.get().clone(),
             lean_types::lean::elab::info_tree::types::InfoState::mk(
                 true,
@@ -1603,6 +1607,7 @@ pub mod instance_entries {
 pub mod startup {
     use lean_obj::{LArray, Obj, Value};
     use lean_types::init::prelude::Name;
+    use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
     type IoError = lean_types::init::system::io_error::Error;
 
@@ -1702,18 +1707,19 @@ pub mod startup {
         use lean_types::{Option as LOption, OptionApi as _};
         let empty = slean_rt::containers::tree_map::raw::empty();
         let dflt = Obj::new_ctor(0, [empty.clone(), empty.clone()], 0).finish();
-        let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
-            crate::core::rt::names::name(name),
-            mk_initial(dflt).into_obj(),
-            add_imported(empty).into_obj(),
-            add_entry().into_obj(),
-            export_entries_ex().into_obj(),
-            stats().into_obj(),
-            AsyncMode::main_only(),
-            LOption::none(),
-            false,
-            false,
-        );
+        let core =
+            lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+                crate::core::rt::names::name(name),
+                mk_initial(dflt).into_obj(),
+                add_imported(empty).into_obj(),
+                add_entry().into_obj(),
+                export_entries_ex().into_obj(),
+                stats().into_obj(),
+                AsyncMode::main_only(),
+                LOption::none(),
+                false,
+                false,
+            );
         let descr =
             PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries().into_obj());
         register_persistent_env_extension_red_arg(

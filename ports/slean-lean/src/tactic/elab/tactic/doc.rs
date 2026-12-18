@@ -12,6 +12,7 @@ use lean_obj::{LArray, Obj};
 use lean_obj::{LString, LeanStatic, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::environment::PersistentEnvExtension;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -97,7 +98,7 @@ fn add_entry<A: Value, B: Value, S: Value>(
             b,
             &mode,
             crate::tactic::names::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         ))
     });
 }

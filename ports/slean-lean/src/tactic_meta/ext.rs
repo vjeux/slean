@@ -5,6 +5,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtension, EnvExtensionApi, LeanEnvironment, PersistentEnvExtensionApi,
 };
@@ -41,7 +42,7 @@ pub fn env_ext_modify_state<S: Value>(
         &mode,
         anonymous(),
         true,
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 

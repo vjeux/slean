@@ -10,6 +10,8 @@ use lean_types::lean::attributes::{
     EnumAttributes, EnumAttributesApi, ParametricAttribute, ParametricAttributeApi, TagAttribute,
     TagAttributeApi,
 };
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
@@ -91,7 +93,9 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
             // spec 031 FR99: a read of the key `decl` only (whether the local state holds it), as
             // `TagDeclarationExtension.isTagged` records its reads (slean-env's env_extension).
             if slean_record::active() {
-                let name = lean_types::compat::env_ext_name(ext.to_env_extension());
+                let name =
+                    lean_types::lean::environment::EnvExtensionApi::name(ext.to_env_extension())
+                        .clone();
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
             }
             let s = slean_record::unrecorded(|| local_state(inst(), ext, env, decl));
@@ -234,7 +238,9 @@ pub fn get_value(
         None => {
             // spec 031 FR99: a read of the key `decl` only, as `TagAttribute.hasTag` records it.
             if slean_record::active() {
-                let name = lean_types::compat::env_ext_name(ext.to_env_extension());
+                let name =
+                    lean_types::lean::environment::EnvExtensionApi::name(ext.to_env_extension())
+                        .clone();
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), decl);
             }
             let s = slean_record::unrecorded(|| local_state(state_inst(), ext, env, decl));
@@ -607,7 +613,7 @@ pub fn update_env_attributes_impl(
         ext.clone(),
         env,
         s.into_obj(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     ))
 }
 
@@ -695,7 +701,9 @@ pub fn enum_set_value(
         // spec 031 FR99: a read of the key `decl` only (whether it has a value already).
         if slean_record::active() {
             slean_record::keyed::read(
-                slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(&ee)),
+                slean_record::keyed::ext_fp(
+                    &lean_types::lean::environment::EnvExtensionApi::name(&ee).clone(),
+                ),
                 &decl,
             );
         }
@@ -711,7 +719,7 @@ pub fn enum_set_value(
     if let Some(why) = refusal {
         let msg = format!(
             "Internal error calling `{}.setValue` for `{}`: {why}",
-            name_str(&lean_types::compat::env_ext_name(&ee)),
+            name_str(&lean_types::lean::environment::EnvExtensionApi::name(&ee).clone()),
             name_str(&decl)
         );
         return LExcept::error(lean_obj::LString::new(&msg));
@@ -723,7 +731,7 @@ pub fn enum_set_value(
         entry,
         &mode,
         decl,
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     );
     LExcept::ok(env)
 }
@@ -769,7 +777,7 @@ pub fn set_param_from_ext(
         entry,
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     );
     LExcept::ok(env)
 }
@@ -1078,7 +1086,7 @@ pub fn tag_attribute_set_tag_entry(
         decl.clone().into_obj(),
         &mode,
         decl.clone(),
-        lean_types::compat::write_log_decl(decl.clone()),
+        lean_types::lean::environment::WriteLog::decl(decl.clone()),
     )
 }
 
@@ -1234,7 +1242,7 @@ pub fn rta_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_decl(decl.clone()),
+            lean_types::lean::environment::WriteLog::decl(decl.clone()),
         );
         s.with_env(env).with_cache(Cache::mk(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1285,7 +1293,7 @@ pub fn register_tag_attribute(
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
     };
     let empty = || TagSet::empty().into_obj();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         r#ref.clone(),
         rta_mk_initial_lam_pap(empty()).into_obj(),
         rta_add_imported_lam_pap(empty()).into_obj(),
@@ -1456,7 +1464,7 @@ pub fn register_parametric_attribute_ext(
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
     };
     let empty = || RPAE_EMPTY_STATE.get().clone();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         r#ref,
         rpae_mk_initial_lam_pap(empty()).into_obj(),
         rpae_add_imported_lam_pap(empty()).into_obj(),
@@ -1532,7 +1540,7 @@ pub fn rpafe_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_decl(decl.clone()),
+            lean_types::lean::environment::WriteLog::decl(decl.clone()),
         );
         s.with_env(e).with_cache(empty_cache())
     });
@@ -1777,7 +1785,7 @@ pub fn rea_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
         s.with_env(e).with_cache(Cache::mk(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1826,7 +1834,7 @@ pub fn register_enum_attributes(
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
     };
     let empty = || ParamMap::empty().into_obj();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         r#ref.clone(),
         rta_mk_initial_lam_pap(empty()).into_obj(),
         rea_add_imported_lam_pap(empty()).into_obj(),
@@ -2021,7 +2029,7 @@ pub fn register_attribute_of_builder(
         lean_types::Prod::<Obj, Obj>::new(entry.into_obj(), attr.into_obj()).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     ))
 }
 

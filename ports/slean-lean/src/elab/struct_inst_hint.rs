@@ -465,7 +465,8 @@ fn map_fields(
             Some(v) => {
                 let val = <lean_types::lean::expr::Expr as Value>::from_obj(v.field(0).clone());
                 // `withOptions (pp.mvars.set · false)` (a violation report when recording deps).
-                let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
+                let recording =
+                    lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().ctx());
                 let stx = crate::meta::synth_instance::with_options_unrestricted_meta(
                     m,
                     move |opts| {

@@ -156,7 +156,7 @@ fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Ob
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
         add_entry,
         slean_rt::containers::hash_map::raw::empty(8),

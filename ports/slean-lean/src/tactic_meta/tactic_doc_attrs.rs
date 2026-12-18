@@ -11,6 +11,7 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::{CoreFamily, CoreM};
@@ -97,7 +98,7 @@ fn add_entry(c: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
             entry,
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
 }

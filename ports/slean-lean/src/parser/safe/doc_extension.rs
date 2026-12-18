@@ -126,6 +126,7 @@ pub mod rest {
     use lean_types::lean::doc_string::extension::{ElabBlock, ElabInline};
     use lean_types::lean::doc_string::types::{Block, Part, PartApi};
     use lean_types::lean::environment::LeanEnvironment;
+    use lean_types::lean::environment::WriteLogApi as _;
     use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
     use slean_rt::containers::persistent_array::PersistentArrayExt;
 
@@ -489,7 +490,7 @@ pub mod rest {
             doc.into_obj(),
             &am,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     }
 
@@ -695,7 +696,7 @@ pub mod rest {
                 snippet.into_obj(),
                 &am,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             ))
         } else {
             let n = super::terminal_nesting(&docs)
@@ -785,6 +786,7 @@ pub mod writers {
     use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Name, NameApi};
     use lean_types::lean::doc_string::extension::VersoDocString;
     use lean_types::lean::env_extension::{MapDeclarationExtension, MapDeclarationExtensionApi};
+    use lean_types::lean::environment::WriteLogApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi, LeanEnvironment, MonadEnv, MonadEnvApi,
     };
@@ -883,7 +885,7 @@ pub mod writers {
             &AsyncMode::main_only(),
             Name::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     }
 

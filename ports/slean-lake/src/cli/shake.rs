@@ -416,7 +416,8 @@ impl State {
     /// `{ env }`: the state's defaults over an environment.
     pub fn new(env: LeanEnvironment, indirect_mod_uses: Obj) -> State {
         let header = slean_lean::env::environment::header(&env);
-        let mod_names = lean_types::compat::env_header_module_names(&header)
+        let mod_names = lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
             .iter()
             .cloned()
             .collect();

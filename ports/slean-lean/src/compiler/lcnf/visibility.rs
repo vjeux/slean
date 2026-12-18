@@ -9,6 +9,7 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
+use lean_types::init::prelude::NameApi as _;
 use lean_types::lean::compiler::lcnf::basic::SignatureApi as _;
 use lean_types::lean::compiler::lcnf::basic::{
     CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValueView, FunDeclApi as _,
@@ -169,7 +170,12 @@ fn module_name(env: &LeanEnvironment, mod_idx: &Nat) -> Name {
     let header = crate::env::environment::header(env);
     mod_idx
         .to_small()
-        .map(|i| lean_types::compat::env_header_module_name(&header, i))
+        .map(|i| {
+            lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+                .get(i)
+                .cloned()
+                .unwrap_or_else(lean_types::init::prelude::Name::anonymous)
+        })
         .unwrap_or_else(Name::anonymous)
 }
 

@@ -357,7 +357,7 @@ pub fn changes(
         if same_forced(&fop, &fnp) && same_forced(&foc, &fnc) {
             continue;
         }
-        let ext_n = lean_types::compat::env_ext_name(ext);
+        let ext_n = lean_types::lean::environment::EnvExtensionApi::name(ext).clone();
         let ext_fp = keyed::ext_fp(&ext_n);
         let ext_name = name_str(&ext_n);
         // Every later command is parsed with the parser the edit leaves, outside its recording.

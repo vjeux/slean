@@ -10,6 +10,7 @@
 //! finalizer on its outcome.
 
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::core_m::RecordedDepsApi as _;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{
     CompletionInfo, ElabInfo, Info, InfoState, InfoTree, MacroExpansionInfo, PartialContextInfo,
@@ -1702,7 +1703,7 @@ pub fn context_info_run_core_m(
             &Nat::from_u64(8),
         ),
     );
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::new("<InfoTree>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -1720,18 +1721,19 @@ pub fn context_info_run_core_m(
         lean_types::Option::none(),
         inherited,
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::from_u64(0),
         lean_types::init::prelude::Syntax::missing(),
         crate::env::core_m::option_flags_of_options(&empty_opts),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
     let recorded_deps: lean_obj::Obj = {
-        lean_types::compat::recorded_deps_mk(
+        lean_types::lean::core_m::RecordedDeps::mk(
             lean_obj::LArray::new(),
             crate::lean_globals::lean::data::options::EMPTY
                 .get()
@@ -1740,29 +1742,20 @@ pub fn context_info_run_core_m(
             Nat::from_u64(0),
             Nat::from_u64(0),
             Nat::from_u64(0),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
         )
         .into_obj()
     };
-    let st = lean_types::compat::core_state_mk(
-        env,
-        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)),
-        cci.ngen().clone(),
-        lean_types::lean::core_m::DeclNameGenerator::mk(Name::anonymous(), Nat::from_u64(1), lean_types::List::nil()),
-        <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
+    let st = lean_types::lean::core_m::State::mk(env, slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)), cci.ngen().clone(), lean_types::lean::core_m::DeclNameGenerator::mk(Name::anonymous(), Nat::from_u64(1), lean_types::List::nil()), <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
             0,
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        recorded_deps,
-        crate::lean_globals::lean::message::EMPTY.get().clone(),
-        <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
+        ), lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()), lean_obj::Value::from_obj(recorded_deps), crate::lean_globals::lean::message::EMPTY.get().clone(), <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_obj::LArray::new(),
-    );
+        ), lean_obj::LArray::new());
     // `withOptions (fun _ => info.options) x`; the function is applied before `x` runs.
     let opts = cci.options().clone();
     let f = lean_obj::closure::Closure::from_fn_local(1, move |_| opts.clone().into_obj());

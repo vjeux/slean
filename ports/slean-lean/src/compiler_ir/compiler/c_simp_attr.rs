@@ -326,7 +326,7 @@ pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         .get()
         .clone()
         .into_obj();
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Compiler", "CSimp", "ext"]),
         add_entry.into_obj(),
         initial,

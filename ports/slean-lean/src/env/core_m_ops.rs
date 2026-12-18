@@ -102,7 +102,7 @@ pub fn context_set_options(
 ) -> Context {
     let flags = crate::env::core_m::option_flags_of_options(&options);
     let cold: Cold = ctx.to_cold().clone().with_options(options);
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
+    lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 // ----- CoreM -----
@@ -524,7 +524,9 @@ pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreRe
 /// `isDiagnosticsEnabled`: the `diag` bit of the context's option flags.
 #[lean_obj::lean_export("Lean.isDiagnosticsEnabled", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn is_diagnostics_enabled(m: &mut CoreM<'_>) -> CoreResult<bool> {
-    Ok(lean_types::compat::core_ctx_is_diag(m.ctx()))
+    Ok(lean_types::lean::core_m::ContextApi::option_flags(m.ctx())
+        & crate::core::rt::core_m::OPTION_FLAG_DIAG
+        != 0)
 }
 
 /// `Core.withFreshMacroScope x`: `x` under the next macro scope.
@@ -551,7 +553,7 @@ pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
 /// computation.
 #[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM.checkedOptions", boxed)]
 pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
-    if lean_types::compat::core_ctx_is_recording_deps(ctx) {
+    if lean_types::lean::core_m::ContextApi::is_recording_deps(ctx) {
         return core_panic(
             ctx.to_cold().options().clone(),
             "Lean.Core.instMonadOptionsCoreM.checkedOptions",
@@ -692,7 +694,7 @@ pub fn with_restore_or_save_full(
     use lean_types::lean::core_m::{SavedState, SavedStateApi};
     use lean_types::{Prod, ProdApi};
     if let Some(p) = reusable.get() {
-        if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
+        if lean_types::lean::core_m::ContextApi::is_recording_deps(m.ctx()) {
             return core_assert_failed(
                 "Lean.Core.withRestoreOrSaveFull",
                 559,
@@ -967,7 +969,7 @@ fn wa_lam_1_core(
     let inherited =
         st_ref_get_c(crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
     let flags = crate::env::core_m::option_flags_of_options(&opts);
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::from_obj(file_name),
         lean_types::lean::data::position::FileMap::from_obj(file_map),
         opts,
@@ -981,15 +983,16 @@ fn wa_lam_1_core(
         lean_types::Option::from_obj(cancel_tk),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::from_obj(rec_depth),
         lean_types::init::prelude::Syntax::from_obj(r#ref),
         flags,
         suppress != 0,
+        lean_types::lean::core_m::DeprecationCheck::All,
         recording != 0,
     );
-    let ctx = lean_types::compat::core_ctx_with_check_deprecated(
+    let ctx = lean_types::lean::core_m::ContextApi::with_check_deprecated(
         ctx,
         lean_types::lean::core_m::DeprecationCheck::from_repr(check_deprecated),
     );
@@ -1040,7 +1043,7 @@ pub fn wrap_async(
     let (child_dngen, parent_dngen) = (p.fst().clone(), p.snd().clone());
     m.state()
         .update(|s| s.with_aux_decl_n_gen(parent_dngen.clone()));
-    if lean_types::compat::core_ctx_is_recording_deps(m.ctx()) {
+    if lean_types::lean::core_m::ContextApi::is_recording_deps(m.ctx()) {
         // the forked action's final state, and with it its recorded dependencies, is discarded
         return core_assert_failed(
             "Lean.Core.wrapAsync",
@@ -1639,7 +1642,7 @@ pub fn import_m_run_core_m(
         .get()
         .clone()
         .into_obj();
-    let state = lean_types::compat::core_state_mk(
+    let state = lean_types::lean::core_m::State::mk(
         ictx.env().clone(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1652,7 +1655,7 @@ pub fn import_m_run_core_m(
         crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        recorded_deps,
+        lean_obj::Value::from_obj(recorded_deps),
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
@@ -1680,7 +1683,7 @@ pub fn import_m_run_core_m(
     core_sync_diag(&st, flags);
     // `withOptions (fun _ => ctx.opts)`
     let opts = ictx.opts().clone();
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         S_IMPORT_M.get().clone(),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -1699,12 +1702,13 @@ pub fn import_m_run_core_m(
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
     let flags = crate::env::core_m::option_flags_of_options(&opts);
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
         flags,
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     );
     core_sync_diag(&st, flags);

@@ -187,16 +187,17 @@ pub fn mk_extension(name: Name) -> Result<Obj, lean_types::init::system::io_erro
     // (`addImportedGlobals (pure initial) (fun _ a => pure a) addImportedEntry`): closures over
     // compiled code, which a compacted snapshot (`--incr-header-save`) can hold where a Rust
     // closure is an external object it refuses.
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Entry, ExtensionState>(
-        name,
-        add_entry_closure().into_obj(),
-        empty_extension_state(),
-        finalize_import_closure().into_obj(),
-        export_entry_closure().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
-    );
+    let descr =
+        crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Entry, ExtensionState>(
+            name,
+            add_entry_closure().into_obj(),
+            empty_extension_state(),
+            finalize_import_closure().into_obj(),
+            export_entry_closure().into_obj(),
+            false,
+            false,
+            lean_types::Option::none(),
+        );
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
     )

@@ -2,6 +2,7 @@
 //! `register_builtin_option`s' `initFn`s and `builtinLinterSetsRef`'s. Ported by compiler-ir for
 //! elaborator core (the coordinator's startup work).
 
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 crate::builtin_options! {
     namespace "Lean.Linter";
     #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3413348210._hygCtx._hyg.4", io, boxed)] init_fn_linter_all = "linter.all": Bool = false, "enable all linters";
@@ -224,7 +225,7 @@ pub fn init_fn_linter_sets_ext() -> Result<
     let r = crate::elab::linter::init::BUILTIN_LINTER_SETS_REF
         .get()
         .clone();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         crate::core::rt::names::name(&["Lean", "Linter", "linterSetsExt"]),
         linter_sets_mk_initial_pap(r.clone()).into_obj(),
         linter_sets_add_imported_pap(r).into_obj(),

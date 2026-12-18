@@ -7,6 +7,8 @@ use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _, Syntax};
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::{List, Prod, ProdApi as _};
 
@@ -502,7 +504,7 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
     let builtin_ref = crate::elab::linter::unused_variables::BUILTIN_IGNORE_FNS_REF
         .get()
         .clone();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         IGNORE_FNS_EXT.get().clone(),
         ext_mk_initial(builtin_ref.clone()).into_obj(),
         ext_add_imported_fn(builtin_ref).into_obj(),
@@ -802,7 +804,7 @@ pub fn attr_add(
             entry.into_obj(),
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(Obj::boxed(0))

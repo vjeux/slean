@@ -4,6 +4,8 @@
 
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 
 /// `src/Lean/Server/Rpc/Deriving.lean`'s `initialize registerDerivingHandler ``RpcEncodable
 /// deriveInstance; registerTraceClass `Elab.Deriving.RpcEncodable`: its `initFn` (the handler the
@@ -58,7 +60,7 @@ pub fn init_fn_module_registry() -> Result<Obj, IoError> {
 
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         lean_obj::Shared::new(crate::data::data::options::private_name(
             "Lean.Widget.UserWidget",
             "Lean.Widget.moduleRegistry",
@@ -140,7 +142,7 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
 
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::data::data::options::private_name(
             "Lean.Widget.UserWidget",
             "Lean.Widget.panelWidgetsExt",
@@ -1464,7 +1466,7 @@ pub fn widget_module_add_body(
             entry,
             &async_mode,
             lean_types::init::prelude::Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
         crate::meta::imports::meta_modify_env(m, |_| env);
     }

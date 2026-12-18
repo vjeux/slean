@@ -7,6 +7,7 @@ use lean_obj::{LArray, Obj, Shared, Value as _};
 use lean_types::containers::ListApi as _;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::{List, Prod, ProdApi as _};
 
 crate::static_name! {
@@ -62,7 +63,7 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
             .get()
             .clone(),
     );
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         PASS_MANAGER_EXT.get().clone(),
         mk_initial(initial.clone().into_obj()).into_obj(),
         add_imported_fn(List::<Obj>::nil().into_obj()).into_obj(),

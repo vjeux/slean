@@ -6,6 +6,7 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
 use lean_types::lean::class::{ClassEntry, ClassEntryApi, ClassState, ClassStateApi};
 use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
@@ -243,6 +244,6 @@ pub fn add_class(
         entry.into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_decl(cls_name),
+        lean_types::lean::environment::WriteLog::decl(cls_name),
     ))
 }

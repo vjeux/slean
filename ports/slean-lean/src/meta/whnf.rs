@@ -2443,9 +2443,7 @@ pub mod exports {
                 ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
                     let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
                     let v = crate::env::environment::instantiate_value_level_params_bang(
-                        info,
-                        us,
-                        true,
+                        info, us, true,
                     );
                     lean_types::Option::some(v).into_obj()
                 }

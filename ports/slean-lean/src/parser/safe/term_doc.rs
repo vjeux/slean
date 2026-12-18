@@ -6,6 +6,7 @@
 use lean_obj::LString;
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::parser::term::doc::RecommendedSpelling;
 use lean_types::prelude::*;
 
@@ -133,7 +134,7 @@ pub fn add_recommended_spelling(
         rec.clone(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     );
     let ext = crate::lean_globals::lean::parser::term::doc::RECOMMENDED_SPELLING_BY_NAME_EXT
         .get()
@@ -145,6 +146,6 @@ pub fn add_recommended_spelling(
         lean_types::Prod::new(rec, names),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }

@@ -621,7 +621,8 @@ pub(crate) fn with_saved_context_r<T>(
         .clone()
         .with_options(options)
         .with_open_decls(saved_ctx.open_decls().clone());
-    let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
+    let core =
+        lean_types::lean::core_m::ContextApi::with_option_flags(core.with_to_cold(cold), flags);
     // v4.37 also restores Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `withSavedContext`).
     let core = core.with_check_deprecated(saved_ctx.check_deprecated());
     let level_names = saved_ctx.level_names().clone();
@@ -4247,7 +4248,7 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
     let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
     // `{}` for a `NameMap`: the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, a boxed scalar).
     let empty_map = || Obj::boxed(1);
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         LOption::none(),
         lean_types::List::nil(),
         true,
@@ -4265,7 +4266,6 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
         LOption::none(),
         true,
         false,
-        true,
         LArray::new(),
     )
 }
@@ -7568,7 +7568,7 @@ pub fn with_restore_or_save_full<A: Clone>(
         let (a, core_saved) = match &reusable {
             Some((val, state)) => {
                 use lean_types::init::prelude::InhabitedApi as _;
-                if lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx()) {
+                if lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().inner().ctx()) {
                     let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
                         LString::new(

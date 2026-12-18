@@ -9,7 +9,9 @@
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
+use lean_types::lean::elab::command::ContextApi as _;
 use lean_types::lean::elab::frontend::{IncrementalState, State};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot, HeaderProcessedSnapshot,
@@ -852,7 +854,7 @@ pub fn run_frontend(
             &async_mode,
             Name::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
     }
     // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.
@@ -1071,7 +1073,7 @@ fn run_command_elab<R>(
     use lean_types::lean::parser::types::InputContextApi as _;
     let ictx = m.ctx().input_ctx().clone();
     let s = m.get_state();
-    let cmd_ctx = lean_types::compat::command_context_mk(
+    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         Nat::small(0),
@@ -1085,6 +1087,7 @@ fn run_command_elab<R>(
         LOption::none(),
         LOption::none(),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
     );
     let (r, s_new) = lean_obj::monad::Layer::run_io(&cmd_ctx, s.command_state().clone(), x);
     // `EIO.toIO'`, the exception an `IO` error: Lean catches every exception here.

@@ -11,6 +11,7 @@ use lean_types::lean::declaration::{
     DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _, TheoremVal,
     TheoremValApi as _,
 };
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{EnvExtensionApi as _, LeanEnvironmentApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -94,14 +95,17 @@ pub fn mk_aux_lemma(
         } else {
             vec![&key]
         };
-        let ext_fp = slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(
-            &lean_types::lean::environment::EnvExtension::<Obj>::from_obj(
-                crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
-                    .get()
-                    .clone()
-                    .into_obj(),
-            ),
-        ));
+        let ext_fp = slean_record::keyed::ext_fp(
+            &lean_types::lean::environment::EnvExtensionApi::name(
+                &lean_types::lean::environment::EnvExtension::<Obj>::from_obj(
+                    crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+            )
+            .clone(),
+        );
         let keyed = looked_up
             .iter()
             .all(|k| slean_record::keyed::read_obj(ext_fp, k.as_obj()));
@@ -188,7 +192,7 @@ pub fn mk_aux_lemma(
             &async_mode,
             Name::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     m.state().update(|ms| {

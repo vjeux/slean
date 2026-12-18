@@ -1505,7 +1505,7 @@ pub fn with_restore_or_save_full<R: Clone>(
             // Core
             let (a, core_saved) = match &reusable {
                 Some((val, state)) => {
-                    if lean_types::compat::core_ctx_is_recording_deps(core(t).ctx()) {
+                    if lean_types::lean::core_m::ContextApi::is_recording_deps(core(t).ctx()) {
                         calls::lean_panic("assertion violation: !(← read).isRecordingDeps");
                     }
                     let saved: CoreSavedState = state.term().meta().core().clone();
@@ -1675,7 +1675,7 @@ fn with_options_ctx(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = c.ctx().clone();
     let current = ctx.to_cold().options().clone();
-    let options = if lean_types::compat::core_ctx_is_recording_deps(&ctx) {
+    let options = if lean_types::lean::core_m::ContextApi::is_recording_deps(&ctx) {
         calls::lean_panic(
             "`withOptions` called inside a computation recording its dependencies; a transformer may derive a recorded option's value from the ambient options, which the dependency log does not capture. Use `Lean.withSetOption` for a value independent of the ambient options",
         );
@@ -1695,7 +1695,7 @@ fn with_options_ctx(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
+    lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it

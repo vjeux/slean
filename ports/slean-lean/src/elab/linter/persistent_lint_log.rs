@@ -6,7 +6,10 @@
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
+use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
 use lean_types::lean::linter::persistent_lint_log::LintEntry;
 // Code-quality entries are new in v4.35.
@@ -33,7 +36,8 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
     // The state's `Inhabited` instance, as compiled `getAllLints` passes it: `#[]`.
     let inst = || Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());
     let mut out = Vec::new();
-    for (i, m) in lean_types::compat::env_header_module_names(&header)
+    for (i, m) in lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+        .clone()
         .iter()
         .enumerate()
     {
@@ -125,7 +129,7 @@ pub fn record_lints(
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             );
         }
     }
@@ -156,7 +160,7 @@ pub fn log_code_quality_entry(
             caps[0].clone(),
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
         .into_obj()
     });
@@ -239,7 +243,7 @@ fn log_ext_descr(
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         Format::nil().into_obj()
     });
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         decl_name,
         mk_initial.into_obj(),
         add_imported.into_obj(),

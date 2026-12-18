@@ -135,12 +135,10 @@ pub fn register_ordered_tag_attribute(
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     use lean_types::lean::attributes::{AttributeImpl, AttributeImplCore};
-    use lean_types::lean::environment::{
-        AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrCore,
-    };
+    use lean_types::lean::environment::{AsyncMode, PersistentEnvExtensionDescr};
     use lean_types::prelude::*;
     let empty = || LArray::<Obj>::new().into_obj();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         r#ref.clone(),
         rota_lam_6_pap(empty()).into_obj(),
         rota_lam_5_pap(empty()).into_obj(),

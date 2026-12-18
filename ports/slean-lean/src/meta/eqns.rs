@@ -509,7 +509,7 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
             ext.async_mode(),
             Name::anonymous(),
             true,
-            lean_types::compat::write_log_unlogged(),
+            lean_types::lean::environment::WriteLog::unlogged(),
         )
     });
 }
@@ -557,7 +557,7 @@ fn with_options_meta<T>(
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
+    if lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().ctx()) {
         return crate::meta::synth_instance::with_options_unrestricted_meta(
             m,
             crate::env::globals::core_report_violation,

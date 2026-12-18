@@ -10,6 +10,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compiler::lcnf::main::{
     PostponedCompileDecls, PostponedCompileDeclsApi as _,
 };
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 
 crate::static_name! {
     POSTPONED_COMPILE_DECLS_EXT = "Lean.Compiler.LCNF.postponedCompileDeclsExt";
@@ -66,7 +67,7 @@ pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
         replay_filter().into_obj(),
         add_entry_fn().into_obj(),
     );
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         POSTPONED_COMPILE_DECLS_EXT.get().clone(),
         add_entry_fn().into_obj(),
         add_imported_fn().into_obj(),

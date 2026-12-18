@@ -9,6 +9,7 @@
 
 #[allow(unused_imports)]
 use crate::meta::startup::*;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Check"];
     namespace ["Lean", "Meta"];
@@ -1053,7 +1054,10 @@ pub fn init_fn_instance_extension()
     use lean_types::OptionApi as _;
     use lean_types::lean::meta::instances::Instances;
     use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi as _;
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, Instances>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<
+        lean_obj::Obj,
+        Instances,
+    >(
         crate::core::rt::names::name(&["Lean", "Meta", "instanceExtension"]),
         instance_add_entry_pap().into_obj(),
         empty_instances(),
@@ -1301,7 +1305,7 @@ pub fn init_fn_default_instance_extension()
         OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
             .into_obj()
     });
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::mk(
         crate::core::rt::names::name(&["Lean", "Meta", "defaultInstanceExtension"]),
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),

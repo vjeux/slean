@@ -146,7 +146,10 @@ pub fn register_simple_scoped_env_extension_ex(
         let e = it.next().expect("the entry");
         export_entry(env, e)
     });
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, lean_obj::Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(
         name,
         add.into_obj(),
         initial,

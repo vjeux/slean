@@ -12,6 +12,8 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
 use lean_types::lean::doc_string::extension::{ElabInline, ElabInlineApi};
 use lean_types::lean::doc_string::types::InlineApi;
+use lean_types::lean::elab::command::ContextApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{CoreM, DocM, TermM};
@@ -400,7 +402,8 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
     if checked {
         let env = ds::get_env(m);
         let header = crate::env::environment::header(&env);
-        let module_names = lean_types::compat::env_header_module_names(&header);
+        let module_names =
+            lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header).clone();
         if x != crate::env::environment::main_module(&env) && !module_names.iter().any(|y| *y == x)
         {
             let ss = similar_names_r(&x, &module_names);
@@ -673,7 +676,8 @@ pub fn suggest_module_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     let header = crate::env::environment::header(&env);
     let s = crate::parser::safe::doc_syntax::entries::get_verso_code(&code);
     Ok(
-        if lean_types::compat::env_header_module_names(&header)
+        if lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
             .iter()
             .any(|n| ds::name_to_string(n).as_str() == s.as_str())
         {
@@ -3506,7 +3510,7 @@ pub fn lean(
                 (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
             }
         };
-    let cctx = lean_types::compat::command_context_mk(
+    let cctx = lean_types::lean::elab::command::Context::mk(
         file_name,
         text.clone(),
         Nat::small(0),
@@ -3520,6 +3524,7 @@ pub fn lean(
         LOption::none(),
         LOption::none(),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
     );
     let scopes = ds::get_state(m).scopes().clone();
     let ((cmds, cmd_state), trees) = with_highlighting_info_trees(m, |m| {
@@ -3687,7 +3692,7 @@ pub fn lean(
                 &am,
                 Name::anonymous(),
                 true,
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             );
             ds::set_env(m, env);
         }

@@ -6,6 +6,7 @@
 
 #[allow(unused_imports)]
 use crate::meta::startup::*;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "FunInd"];
@@ -610,11 +611,11 @@ pub fn init_fn_cbv_simproc_decl_ext()
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         Format::nil().into_obj()
     });
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<
         lean_obj::Obj,
         lean_obj::Obj,
         lean_obj::Obj,
-    >(
+    >::mk(
         crate::core::rt::names::name(&["Lean", "Meta", "Tactic", "Cbv", "cbvSimprocDeclExt"]),
         mk_initial.into_obj(),
         add_imported.into_obj(),
@@ -714,19 +715,22 @@ pub fn init_fn_cbv_simproc_extension()
         let a = args.pop().expect("two arguments");
         export_uniform(lean_obj::Obj::boxed(0), a)
     });
-    let descr =
-        lean_types::compat::scoped_env_ext_descr_mk::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>(
-            crate::core::rt::names::name(&["cbvSimprocExt"]),
-            mk_initial.into_obj(),
-            of_olean.into_obj(),
-            to_olean.into_obj(),
-            add_entry.into_obj(),
-            finalize.into_obj(),
-            export.into_obj(),
-            false,
-            false,
-            <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-        );
+    let descr = crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >(
+        crate::core::rt::names::name(&["cbvSimprocExt"]),
+        mk_initial.into_obj(),
+        of_olean.into_obj(),
+        to_olean.into_obj(),
+        add_entry.into_obj(),
+        finalize.into_obj(),
+        export.into_obj(),
+        false,
+        false,
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+    );
     crate::env::scoped_env_extension::register_scoped_env_extension_unsafe(lean_obj::retype(
         lean_obj::Shared::new(descr).into_inner(),
     ))

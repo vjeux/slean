@@ -4,6 +4,8 @@
 
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
@@ -104,7 +106,7 @@ pub fn register_module_env_extension_red_arg(
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
         PersistentEnvExtensionDescrApi as _,
     };
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name,
         mk_initial.clone(),
         module_ext_add_imported(mk_initial).into_obj(),
@@ -244,7 +246,7 @@ pub fn environment_set_module_package(
         ext().clone(),
         env,
         pkg_q.into_obj(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 

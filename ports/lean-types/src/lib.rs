@@ -17,7 +17,6 @@
 extern crate self as lean_types;
 
 // spec 016: the macros the crates' generated derived functions expand from (exported).
-pub mod compat;
 pub mod computed;
 pub mod containers;
 pub mod derive;

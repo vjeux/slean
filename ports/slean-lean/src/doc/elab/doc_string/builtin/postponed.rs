@@ -94,7 +94,8 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
     let ext = deferred_check_ext();
     let mut out = Vec::new();
     let header = crate::env::environment::header(&env);
-    let module_names = lean_types::compat::env_header_module_names(&header);
+    let module_names =
+        lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header).clone();
     for (i, m) in module_names.iter().enumerate() {
         if in_package_of(&in_package, m) {
             let inh = Inhabited::<LArray<DeferredCheck>>::from_obj(
@@ -171,7 +172,10 @@ pub fn run(
     .get();
     let header = crate::env::environment::header(&env);
     let mut module_names = slean_rt::containers::tree_map::raw::empty();
-    for n in lean_types::compat::env_header_module_names(&header).iter() {
+    for n in lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+        .clone()
+        .iter()
+    {
         module_names = slean_rt::containers::tree_map::raw::insert(
             &cmp,
             module_names,

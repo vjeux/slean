@@ -10,6 +10,8 @@ use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Shared, Value as _};
 use lean_types::init::prelude::{Inhabited, Name, NameApi as _, Syntax, SyntaxView};
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     AsyncMode, AsyncModeApi as _, EnvExtensionApi as _, LeanEnvironment, OLeanEntries,
     OLeanEntriesApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
@@ -166,7 +168,7 @@ pub fn add_imported(empty: Obj, _arrays: &Obj, _ctx: &Obj) -> Obj {
 fn register(ext_name: Name, add_entry: Closure) -> Result<Ext, IoError> {
     // `{}`: an empty tree map, a leaf.
     let empty = Table::empty().into_obj();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         ext_name,
         mk_initial_pap(empty.clone()).into_obj(),
         add_imported_pap(empty).into_obj(),
@@ -402,7 +404,7 @@ pub fn add(
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             )
         });
     }

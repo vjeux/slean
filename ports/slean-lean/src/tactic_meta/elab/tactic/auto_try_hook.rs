@@ -7,6 +7,10 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, PosRawApi, Syntax};
+use lean_types::lean::core_m::ColdApi as _;
+use lean_types::lean::core_m::ContextApi as _;
+use lean_types::lean::core_m::RecordedDepsApi as _;
+use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::position::{FileMap, PositionApi};
 use lean_types::lean::elab::command::Linter;
@@ -14,6 +18,7 @@ use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::elab::tactic::auto_try::{
     Candidate, CandidateApi, TriggerKind, TriggerKindView,
 };
+use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
@@ -227,7 +232,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             &Nat::from_u64(8),
         ),
     );
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         cmd_ctx.file_name().clone(),
         cmd_ctx.file_map().clone(),
         empty_opts.clone(),
@@ -243,57 +248,38 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         cmd_ctx.cancel_tk_q().clone(),
         inherited,
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::from_u64(0),
         Syntax::missing(),
         crate::env::core_m::option_flags_of_options(&empty_opts),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let st = lean_types::compat::core_state_mk(
-        env,
-        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+    let st = lean_types::lean::core_m::State::mk(env, slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
-            .add(&Nat::from_u64(1)),
-        <lean_types::init::meta_types::NameGenerator as lean_types::init::meta_types::NameGeneratorApi>::mk(
+            .add(&Nat::from_u64(1)), <lean_types::init::meta_types::NameGenerator as lean_types::init::meta_types::NameGeneratorApi>::mk(
             Name::str(Name::anonymous(), LString::new("_uniq")),
             Nat::from_u64(1),
-        ),
-        lean_types::lean::core_m::DeclNameGenerator::mk(
+        ), lean_types::lean::core_m::DeclNameGenerator::mk(
             Name::anonymous(),
             Nat::from_u64(1),
             List::nil(),
-        ),
-        <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
+        ), <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
             0,
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-
-            lean_types::compat::recorded_deps_mk(
-                LArray::new(),
-                crate::lean_globals::lean::data::options::EMPTY
+        ), lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()), lean_obj::Value::from_obj(lean_types::lean::core_m::RecordedDeps::mk(LArray::new(), crate::lean_globals::lean::data::options::EMPTY
                     .get()
-                    .clone(),
-                LArray::new(),
-                Nat::from_u64(0),
-                Nat::from_u64(0),
-                Nat::from_u64(0),
-            )
-            .into_obj()
-        ,
-        crate::lean_globals::lean::message::EMPTY.get().clone(),
-        <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
+                    .clone(), LArray::new(), Nat::from_u64(0), Nat::from_u64(0), Nat::from_u64(0), lean_obj::LArray::new(), lean_obj::LArray::new())
+            .into_obj()), crate::lean_globals::lean::message::EMPTY.get().clone(), <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        LArray::new(),
-    );
+        ), LArray::new());
     // `Prod.fst <$> x.run { lctx } { mctx }`.
     let meta_ctx = {
         use lean_types::lean::meta::basic::ContextApi as _;
@@ -966,7 +952,7 @@ fn with_mvar_context_term<T>(
 fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         List::nil(),
         true,
@@ -985,7 +971,6 @@ fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context 
         lean_types::Option::none(),
         true,
         false,
-        true,
         LArray::new(),
     )
 }

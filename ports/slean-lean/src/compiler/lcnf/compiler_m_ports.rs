@@ -1544,7 +1544,7 @@ pub mod m_entries {
         let ext = EnvExtension::<Obj>::from_obj(ext.into_obj());
         let f = cache_insert_lam_0_pap(a, beq.into_obj(), hash.into_obj(), b).into_obj();
         m.modify_env(|env| {
-            let env = if lean_types::compat::env_ext_log_writes(&ext) {
+            let env = if lean_types::lean::environment::EnvExtensionApi::log_writes(&ext) {
                 crate::env::environment::panic_unlogged_write(ext.clone(), &env)
             } else {
                 env

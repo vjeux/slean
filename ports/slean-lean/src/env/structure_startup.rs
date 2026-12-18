@@ -7,6 +7,7 @@ use lean_obj::{LArray, LeanLazy, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
 use lean_types::lean::structure::{StructureInfo, StructureInfoApi as _};
 use lean_types::prelude::*;
@@ -71,7 +72,7 @@ pub fn init_fn_structure_ext() -> Result<Obj, IoError> {
         ))
     };
     let zero = Obj::boxed(0);
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name,
         shared(se_mk_initial_pap(init.clone())).into_obj(),
         shared(se_add_imported_pap(init.clone())).into_obj(),

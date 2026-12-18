@@ -6,6 +6,7 @@ use crate::core::rt::names::hygienic_private_name;
 use crate::core::rt::trace::register_trace_classes;
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 
 /// `src/Lean/Elab/App.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
 #[lean_obj::lean_export(
@@ -579,7 +580,7 @@ pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `{}`: `Std.TreeMap`'s leaf.
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         lean_obj::Shared::new(crate::core::rt::names::name(&[
             "Lean",
             "Elab",
@@ -934,7 +935,7 @@ pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
 
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         lean_obj::Shared::new(crate::core::rt::names::name(&[
             "Lean",
             "Elab",

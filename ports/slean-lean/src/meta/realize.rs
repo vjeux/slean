@@ -178,7 +178,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         .get()
         .default()
         .clone();
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         file_name,
         file_map,
         opts.clone(),
@@ -197,12 +197,13 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
             lean_types::lean_std::data::hash_set::basic::HashSet::empty()
         },
     );
-    lean_types::compat::core_ctx_mk(
+    lean_types::lean::core_m::Context::mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
         crate::env::core_m::option_flags_of_options(&opts),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     )
 }
@@ -436,7 +437,7 @@ fn core_state_of(
         .get()
         .clone()
         .into_obj();
-    lean_types::compat::core_state_mk(
+    lean_types::lean::core_m::State::mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -452,7 +453,7 @@ fn core_state_of(
         crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        recorded_deps,
+        lean_obj::Value::from_obj(recorded_deps),
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()

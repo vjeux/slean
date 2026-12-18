@@ -2461,7 +2461,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     let env = m.with_state(|s| s.env().clone());
     let mut parts: Vec<String> = vec!["Deprecated modules\n".to_string()];
     let header = crate::env::environment::header(&env);
-    let names = lean_types::compat::env_header_module_names(&header);
+    let names = lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header).clone();
     for (idx, mod_name) in names.iter().enumerate() {
         let i = Nat::from_u64(idx as u64);
         if let Some(entry) =

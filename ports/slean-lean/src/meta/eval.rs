@@ -30,7 +30,7 @@ fn with_bool_option<T>(
     v: bool,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
+    let recording = lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().ctx());
     let name = name.clone();
     crate::meta::synth_instance::with_options_unrestricted_meta(
         m,

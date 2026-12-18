@@ -269,7 +269,7 @@ pub(crate) fn core_run<R>(
     f: impl for<'b> FnOnce(&mut CoreM<'b>) -> R,
 ) -> (R, lean_types::lean::core_m::State) {
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _, State};
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         LString::new(file_name),
         slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -296,12 +296,13 @@ pub(crate) fn core_run<R>(
         ),
     );
     let flags = slean_lean::env::core_m::option_flags_of_options(opts);
-    let ctx: Context = lean_types::compat::core_ctx_mk(
+    let ctx: Context = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::from_u64(0),
         lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
         flags,
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     );
     let state = crate::leanir::exts::core_state_of_env(env);

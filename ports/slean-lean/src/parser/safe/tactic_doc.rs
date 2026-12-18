@@ -561,6 +561,7 @@ pub mod startup {
     use lean_obj::{LArray, Obj, Value};
     use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, Name};
+    use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use lean_types::prelude::*;
@@ -606,18 +607,19 @@ pub mod startup {
             use lean_types::init::data::format::basic::{Format, FormatApi as _};
             Format::nil().into_obj()
         });
-        let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
-            name(&["Lean", "Parser", "Tactic", "Doc", ext_name]),
-            mk_initial.into_obj(),
-            add_imported.into_obj(),
-            add_entry_fn.into_obj(),
-            export_ex.into_obj(),
-            stats.into_obj(),
-            AsyncMode::main_only(),
-            lean_types::Option::none(),
-            false,
-            false,
-        );
+        let core =
+            lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+                name(&["Lean", "Parser", "Tactic", "Doc", ext_name]),
+                mk_initial.into_obj(),
+                add_imported.into_obj(),
+                add_entry_fn.into_obj(),
+                export_ex.into_obj(),
+                stats.into_obj(),
+                AsyncMode::main_only(),
+                lean_types::Option::none(),
+                false,
+                false,
+            );
         let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_fn.into_obj());
         crate::env::environment::register_persistent_env_extension_unsafe(
             &Inhabited::<Obj>::from_obj(Map::empty().into_obj()),

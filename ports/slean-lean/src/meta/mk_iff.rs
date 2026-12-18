@@ -915,7 +915,7 @@ fn constructor_bang_stx(info: SourceInfo) -> Syntax {
 pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         List::nil(),
         true,
@@ -934,7 +934,6 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
         lean_types::Option::none(),
         true,
         false,
-        true,
         LArray::new(),
     )
 }

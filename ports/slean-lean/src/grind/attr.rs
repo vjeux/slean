@@ -887,7 +887,10 @@ lean_obj::import! {
 )]
 pub fn init_fn_norm_sym_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let initial: NormSymTheorems = lean_types::derive::Inhabited::default_value();
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, NormSymTheorems>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<
+        lean_obj::Obj,
+        NormSymTheorems,
+    >(
         crate::core::rt::names::name(&["Lean", "Meta", "Grind", "normSymExt"]),
         norm_sym_add_entry_pap().into_obj(),
         initial,

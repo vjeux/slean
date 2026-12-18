@@ -8,13 +8,12 @@
 
 #[allow(unused_imports)]
 use crate::core::rt::views::*;
+use crate::meta::discr_tree::types::{
+    TrieCase as TrieView, discr_trie_chain, discr_trie_force, discr_trie_node, discr_trie_view,
+};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
-use lean_types::compat::{
-    CompatTrieView as TrieView, discr_trie_chain, discr_trie_force, discr_trie_node,
-    discr_trie_view,
-};
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, Trie};
 use slean_rt::containers::PersistentHashMapExt as _;
 

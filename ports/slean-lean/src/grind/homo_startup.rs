@@ -38,7 +38,7 @@ pub fn init_fn_homo_ext() -> IoResult<Obj> {
 /// no `entryDecl?`, `trackGen`/`logWrites` false, and `addImportedEntry`/`importGlobals` from
 /// `addEntry`).
 fn register(ext: &str, add_entry: Closure, initial: Obj) -> IoResult<Obj> {
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["Lean", "Meta", "Grind", ext]),
         add_entry.into_obj(),
         initial,

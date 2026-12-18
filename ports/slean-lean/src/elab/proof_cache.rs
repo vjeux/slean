@@ -34,6 +34,7 @@ use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::InfoTree;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{
     BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi, LiteralView,
@@ -2698,7 +2699,7 @@ fn changed_extensions(
     let name_of = |i: usize| {
         exts.iter()
             .find(|e| e.idx().to_u64() == Some(i as u64))
-            .map(|e| name_string(&lean_types::compat::env_ext_name(e)))
+            .map(|e| name_string(&lean_types::lean::environment::EnvExtensionApi::name(e).clone()))
             .unwrap_or_else(|| format!("#{i}"))
     };
     let mut out = Vec::new();
@@ -4189,7 +4190,7 @@ fn add_mod_use(core: &mut lean_types::monad::CoreM<'_>, module: &Name, exported:
         ExtraModUse::mk(module.clone(), exported, meta).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     );
     core.modify_env(|_| env);
 }
@@ -4244,7 +4245,8 @@ fn aux_lemmas_ext() -> Option<lean_types::lean::environment::EnvExtension<Obj>> 
     static AT: OnceLock<Option<usize>> = OnceLock::new();
     let at = (*AT.get_or_init(|| {
         exts()?.iter().position(|e| {
-            name_string(&lean_types::compat::env_ext_name(e)) == "Lean.Meta.auxLemmasExt"
+            name_string(&lean_types::lean::environment::EnvExtensionApi::name(e).clone())
+                == "Lean.Meta.auxLemmasExt"
         })
     }))?;
     exts()?.get(at).cloned()
@@ -4380,7 +4382,7 @@ fn replay_thm_side(
             &mode,
             Name::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
         core.modify_env(|_| env);
     }

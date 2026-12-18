@@ -8,6 +8,7 @@
 
 #[allow(unused_imports)]
 use crate::meta::startup::*;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Constructions", "BRecOn"];
     namespace ["Lean"];
@@ -611,7 +612,7 @@ pub fn init_fn_matcher_extension()
         OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
             .into_obj()
     });
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::mk(
         crate::core::rt::names::name(&["Lean", "Meta", "Match", "Extension", "extension"]),
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),

@@ -45,7 +45,12 @@ static EXAMPLE: LeanLazy<Name> =
 
 /// `{ name := n }`: an attribute with the default kind and syntax.
 fn attr(n: &Name) -> Attribute {
-    lean_types::compat::attribute_mk(AttributeKind::Global, n.clone(), Syntax::missing())
+    lean_types::lean::elab::attributes::Attribute::mk(
+        AttributeKind::Global,
+        n.clone(),
+        Syntax::missing(),
+        lean_types::Option::none(),
+    )
 }
 
 /// `DefKind.isTheorem`.
@@ -484,7 +489,12 @@ pub fn mk_def_view_of_instance(
     );
     let modifiers = crate::elab::decl_modifiers::modifiers_add_attr(
         modifiers,
-        lean_types::compat::attribute_mk(attr_kind, INSTANCE.get().clone(), attr_stx),
+        lean_types::lean::elab::attributes::Attribute::mk(
+            attr_kind,
+            INSTANCE.get().clone(),
+            attr_stx,
+            lean_types::Option::none(),
+        ),
     );
     let sig = expand_decl_sig(&arg(stx, 4));
     let (binders, ty) = (sig.fst().clone(), sig.snd().clone());

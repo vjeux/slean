@@ -18,6 +18,7 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key};
@@ -285,7 +286,7 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
             &mode,
             crate::tactic_meta::ext::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(())

@@ -15,6 +15,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::doc_string::add::{VersoDocResult, VersoDocResultApi};
+use lean_types::lean::environment::WriteLogApi as _;
 
 use lean_types::lean::doc_string::add::{
     VersoDocstringMarkup, VersoDocstringMarkupApi, VersoDocstringMarkupView, VersoDocstringView,
@@ -856,7 +857,7 @@ fn add_deferred_check(
         c,
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -1003,7 +1004,7 @@ pub fn remove_doc_string_core_term(
             &AsyncMode::main_only(),
             lean_types::init::prelude::Name::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(())

@@ -51,7 +51,7 @@ fn ext_name() -> Name {
 )]
 pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
     let initial = ::lean_types::lean::meta::tactic::grind::extension::lean_meta_grind_inst_inhabited_symbol_priorities_default::<crate::data::derive_rt::Rt>();
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         ext_name(),
         add_entry_pap().into_obj(),
         initial.into_obj(),

@@ -9,13 +9,15 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::compat::{CompatWriteLog, write_log_decl};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{AsyncMode, LeanEnvironment, OLeanEntries};
+use lean_types::lean::scoped_env_extension::StateApi as _;
 use lean_types::lean::scoped_env_extension::{
     Entry, EntryView, ScopedEntries, ScopedEnvExtension, ScopedEnvExtensionDescr, State, StateStack,
 };
@@ -220,7 +222,7 @@ fn modify_scopes(
         &AsyncMode::local(),
         Name::anonymous(),
         record,
-        lean_types::compat::write_log_unlogged(),
+        lean_types::lean::environment::WriteLog::unlogged(),
     )
 }
 
@@ -321,10 +323,10 @@ pub fn set_delimits_local(ext: Ext, env: LeanEnvironment, depth: Nat) -> LeanEnv
 }
 
 /// `ScopedEnvExtension.writeLog ext b`.
-fn write_log(ext: &Ext, b: &Obj) -> CompatWriteLog {
+fn write_log(ext: &Ext, b: &Obj) -> lean_types::lean::environment::WriteLog {
     let _ = (ext, b);
 
-    write_log_decl(match ext.descr().entry_decl_q().get() {
+    lean_types::lean::environment::WriteLog::decl(match ext.descr().entry_decl_q().get() {
         Some(decl) => Name::from_obj(closure(decl).apply1(b.clone())),
         None => Name::anonymous(),
     })
@@ -598,7 +600,7 @@ pub fn modify_state(ext: Ext, env: LeanEnvironment, f: Obj) -> LeanEnvironment {
         &mode,
         Name::anonymous(),
         true,
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -635,7 +637,8 @@ pub fn force_lazy_states(s: Obj) -> Obj {
 /// `addImportedGlobals mkInitial ofOLeanEntry addImportedEntry as`: the global entries of the
 /// imported modules, given in module order, added one by one (each through `ofOLeanEntry` in
 /// `ImportM`) to `mkInitial`'s state; `Descr.importGlobals`' default. A closure over this entry
-/// is what descriptors hold (`lean_types::compat`), which a compacted region can save.
+/// is what descriptors hold ([`simple_scoped_env_ext_descr_mk`], [`scoped_env_ext_descr_mk`]), which a
+/// compacted region can save.
 #[lean_obj::lean_export("Lean.ScopedEnvExtension.addImportedGlobals", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, x5, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn add_imported_globals(
     mk_initial: Obj,
@@ -764,7 +767,7 @@ fn add_imported_eager(
         }
     }
     let s = closure(descr.finalize_import()).apply1(s);
-    let state = lean_types::compat::scoped_state_mk(
+    let state = lean_types::lean::scoped_env_extension::State::mk(
         s,
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         true,
@@ -858,7 +861,7 @@ pub fn add_imported_continued(
             }
         }
         let s = closure(descr.finalize_import()).apply1(s.clone());
-        let state = lean_types::compat::scoped_state_mk(
+        let state = lean_types::lean::scoped_env_extension::State::mk(
             s,
             lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
             true,
@@ -885,7 +888,7 @@ pub fn mk_initial(descr: Descr) -> Result<Stack, ScopedIoError> {
         Closure::cast_ref(descr.mk_initial()).apply1(Obj::boxed(0)),
     )
     .map_err(ScopedIoError::from_obj)?;
-    let scope = lean_types::compat::scoped_state_mk(
+    let scope = lean_types::lean::scoped_env_extension::State::mk(
         st,
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         true,
@@ -963,7 +966,7 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
     let d = || descr.clone().into_obj();
     let b = || Obj::boxed(0);
     let (track_gen, log_writes) = (descr.track_gen(), descr.log_writes());
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         descr.name().clone(),
         scoped_mk_initial_pap(b(), b(), b(), d()).into_obj(),
         scoped_add_imported_fn_pap(b(), b(), b(), d()).into_obj(),
@@ -1229,9 +1232,8 @@ pub fn register_simple_scoped_env_extension_with_summaries(
     let pure_unit = |arity: usize| {
         crate::server::support::closure_fn(arity, |_| lean_obj::closure::est_out(Ok(Obj::boxed(0))))
     };
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
-        summary_name,
-        // `mkInitial := pure ()`
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        summary_name, // `mkInitial := pure ()`
         pure_unit(1).into_obj(),
         // `addImportedFn := fun _ => pure ()`
         pure_unit(3).into_obj(),
@@ -1315,7 +1317,7 @@ pub fn inst_inhabited_descr(d: Obj) -> Descr {
     let err = slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR
         .get()
         .clone();
-    lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
+    crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         Name::anonymous(),
         ied_eio_default_pap(Obj::boxed(0), Obj::boxed(0), err.into_obj()).into_obj(),
         ied_lam_0_pap().into_obj(),
@@ -1500,3 +1502,116 @@ pub fn init_fn_scoped_env_extensions_ref()
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "scoped_env_extension/derived.rs"]
 pub mod derived;
+
+/// `{ … : SimpleScopedEnvExtension.Descr }` with its default `importGlobals`, `addImportedGlobals
+/// (pure initial) (fun _ a => pure a) addImportedEntry` (src/Lean/ScopedEnvExtension.lean), built as
+/// compiled Lean builds it ([`default_import_globals`]).
+#[allow(clippy::too_many_arguments)]
+pub fn simple_scoped_env_ext_descr_mk<T0: Value, T1: Value>(
+    name: Name,
+    add_entry: Obj,
+    initial: T1,
+    finalize_import: Obj,
+    export_entry_q: Obj,
+    track_gen: bool,
+    log_writes: bool,
+    entry_decl_q: lean_types::Option<Obj>,
+) -> lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<T0, T1> {
+    use lean_types::lean::scoped_env_extension::{
+        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
+    };
+    let add_imported_entry = add_entry.clone();
+    let import_globals = default_import_globals(
+        simple_mk_initial_pap(initial.clone().into_obj()).into_obj(),
+        simple_of_olean_entry_pap().into_obj(),
+        add_imported_entry.clone(),
+    );
+    SimpleScopedEnvExtensionDescr::mk(
+        name,
+        add_entry,
+        add_imported_entry,
+        initial,
+        finalize_import,
+        export_entry_q,
+        track_gen,
+        log_writes,
+        entry_decl_q,
+        import_globals,
+    )
+}
+
+/// `{ … : ScopedEnvExtension.Descr }` with its default `importGlobals`, `addImportedGlobals
+/// mkInitial ofOLeanEntry addImportedEntry` ([`default_import_globals`]).
+#[allow(clippy::too_many_arguments)]
+pub fn scoped_env_ext_descr_mk<T0: Value, T1: Value, T2: Value>(
+    name: Name,
+    mk_initial: Obj,
+    of_o_lean_entry: Obj,
+    to_o_lean_entry: Obj,
+    add_entry: Obj,
+    finalize_import: Obj,
+    export_entry_q: Obj,
+    track_gen: bool,
+    log_writes: bool,
+    entry_decl_q: lean_types::Option<Obj>,
+) -> lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescr<T0, T1, T2> {
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
+    };
+    let add_imported_entry = add_entry.clone();
+    let import_globals = default_import_globals(
+        mk_initial.clone(),
+        of_o_lean_entry.clone(),
+        add_imported_entry.clone(),
+    );
+    ScopedEnvExtensionDescr::mk(
+        name,
+        mk_initial,
+        of_o_lean_entry,
+        to_o_lean_entry,
+        add_entry,
+        add_imported_entry,
+        finalize_import,
+        export_entry_q,
+        track_gen,
+        log_writes,
+        entry_decl_q,
+        import_globals,
+    )
+}
+
+lean_obj::import! {
+    /// `pure initial : IO σ`, the `mkInitial` of `registerSimpleScopedEnvExtension` (its `_lam_2`).
+    pap fn simple_mk_initial_pap(initial: Obj) -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__2___boxed" / 2;
+    /// `fun _ a => pure a : σ → α → ImportM α`, the `ofOLeanEntry` of
+    /// `registerSimpleScopedEnvExtension` (its `_lam_1`).
+    pap fn simple_of_olean_entry_pap() -> Closure =
+        "l_Lean_registerSimpleScopedEnvExtension___redArg___lam__1___boxed" / 4;
+    pap fn add_imported_globals_pap(
+        sigma: Obj,
+        alpha: Obj,
+        beta: Obj,
+        mk_initial: Obj,
+        of_o_lean_entry: Obj,
+        add_imported_entry: Obj,
+    ) -> Closure = "l_Lean_ScopedEnvExtension_addImportedGlobals___boxed" / 9;
+}
+
+/// A descriptor's default `importGlobals`, `addImportedGlobals mkInitial ofOLeanEntry
+/// addImportedEntry` (src/Lean/ScopedEnvExtension.lean), built as compiled Lean builds it: the
+/// compiled `addImportedGlobals` applied to its three erased types and those three fields. A
+/// closure over compiled code is what a compacted region (an `--incr-save` snapshot, an import
+/// image) can hold, where a Rust closure's boxed state is an external object it refuses: the
+/// descriptor lives in the environment's extensions, which every snapshot reaches.
+fn default_import_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entry: Obj) -> Obj {
+    add_imported_globals_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        mk_initial,
+        of_o_lean_entry,
+        add_imported_entry,
+    )
+    .into_obj()
+}

@@ -203,8 +203,8 @@ fn take2(o: Obj) -> (Obj, Obj) {
 /// back), as compiled code reuses the matched constructor's memory (`reset`/`reuse`); a shared one
 /// is copied first (`make_mut`).
 fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
-    use lean_types::compat::{
-        CompatTrieView as TrieView, discr_trie_force, discr_trie_node, discr_trie_view,
+    use crate::meta::discr_tree::types::{
+        TrieCase as TrieView, discr_trie_force, discr_trie_node, discr_trie_view,
     };
     // v4.37's lazily merged module roots (`Trie.lazy`) are forced first; an expanded trie is
     // already a chain or a node and stays as it is.
@@ -391,7 +391,7 @@ pub fn module_roots_of(beq: &ValueBeq, entries: &[(LArray<Key>, Obj)]) -> LArray
         last.into_iter()
             .map(|(k, _)| {
                 let t = root.find(&k).cloned().unwrap_or_else(|| {
-                    lean_types::compat::discr_trie_node(LArray::new(), LArray::new())
+                    crate::meta::discr_tree::types::discr_trie_node(LArray::new(), LArray::new())
                 });
                 Child::new(k, t)
             })
@@ -426,16 +426,16 @@ fn group_by_key(ts: &[LArray<Child>]) -> Vec<(Key, Vec<Trie<Obj>>)> {
 /// `Trie.unfold t`: the values and children of `t`, the first key of a `suffix` unfolded. A `lazy`
 /// node is unreachable: the merged tries come from module roots.
 fn unfold(t: &Trie<Obj>) -> (LArray<Obj>, LArray<Child>) {
-    use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
-    if matches!(discr_trie_view(t), CompatTrieView::Lazy { .. }) {
+    use crate::meta::discr_tree::types::{TrieCase, discr_trie_force, discr_trie_view};
+    if matches!(discr_trie_view(t), TrieCase::Lazy { .. }) {
         unreachable!("Lean.Meta.DiscrTree.Trie.unfold: a lazy node");
     }
     match discr_trie_view(discr_trie_force(t).as_ref()) {
-        CompatTrieView::Chain { key, child } => (
+        TrieCase::Chain { key, child } => (
             LArray::new(),
             LArray::from_vec(vec![Child::new(key.clone(), child.clone())]),
         ),
-        CompatTrieView::Node { vs, children } => (vs.clone(), children.clone()),
+        TrieCase::Node { vs, children } => (vs.clone(), children.clone()),
         _ => unreachable!("a forced trie is a chain or a node"),
     }
 }
@@ -474,9 +474,9 @@ fn merge_tries(beq: &ValueBeq, ts: &[Trie<Obj>]) -> Trie<Obj> {
     if vs.is_empty() && cs.len() == 1 {
         use lean_types::ProdApi as _;
         let c = &cs[0];
-        lean_types::compat::discr_trie_chain(c.fst().clone(), c.snd().clone())
+        crate::meta::discr_tree::types::discr_trie_chain(c.fst().clone(), c.snd().clone())
     } else {
-        lean_types::compat::discr_trie_node(vs, LArray::from_vec(cs))
+        crate::meta::discr_tree::types::discr_trie_node(vs, LArray::from_vec(cs))
     }
 }
 
@@ -512,15 +512,15 @@ pub fn of_module_roots(beq: &ValueBeq, mods: &[LArray<Child>]) -> DiscrTree<Obj>
 
 /// `getEntriesWithKeysAux keys i t`.
 fn get_entries_with_keys_aux(keys: &LArray<Key>, i: usize, t: &Trie<Obj>) -> LArray<Obj> {
+    use crate::meta::discr_tree::types::{TrieCase, discr_trie_force, discr_trie_view};
     use lean_types::ProdApi as _;
-    use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
     let forced = discr_trie_force(t);
     match discr_trie_view(forced.as_ref()) {
-        CompatTrieView::Chain { key, child } => match keys.get(i) {
+        TrieCase::Chain { key, child } => match keys.get(i) {
             Some(k) if key_beq(k, key) => get_entries_with_keys_aux(keys, i + 1, child),
             _ => LArray::new(),
         },
-        CompatTrieView::Node { vs, children } => match keys.get(i) {
+        TrieCase::Node { vs, children } => match keys.get(i) {
             Some(k) => {
                 // `cs.binSearch (k, default) (fun a b => a.1 < b.1)`
                 let (mut lo, mut hi) = (0usize, children.len());
@@ -710,13 +710,16 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
         Value::from_obj(
-            lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new()).into_obj(),
+            crate::meta::discr_tree::types::discr_trie_node::<Obj>(LArray::new(), LArray::new())
+                .into_obj(),
         )
     }
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
-        use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+        use crate::meta::discr_tree::types::{
+            TrieCase as TrieView, discr_trie_force, discr_trie_view,
+        };
         use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
         let text = |s: &str| Format::text(lean_obj::LString::new(s));
         let group = |f: Format| Format::group(f, FlattenBehavior::AllOrNone);
@@ -855,7 +858,7 @@ pub mod exports {
     /// `Trie.force t`.
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.force", erased = [0], red_arg(x1))]
     pub fn trie_force(t: Trie<Obj>) -> Trie<Obj> {
-        match lean_types::compat::discr_trie_force(&t) {
+        match crate::meta::discr_tree::types::discr_trie_force(&t) {
             std::borrow::Cow::Borrowed(_) => t,
             std::borrow::Cow::Owned(forced) => forced,
         }
@@ -869,10 +872,10 @@ pub mod exports {
         red_arg_boxed
     )]
     pub fn trie_is_forced(t: &Trie<Obj>) -> bool {
-        use lean_types::compat::{CompatTrieView, discr_trie_view};
+        use crate::meta::discr_tree::types::{TrieCase, discr_trie_view};
         matches!(
             discr_trie_view(t),
-            CompatTrieView::Chain { .. } | CompatTrieView::Node { .. }
+            TrieCase::Chain { .. } | TrieCase::Node { .. }
         )
     }
     /// `instInhabitedForced`: `⟨.node #[] #[], rfl⟩` (a subtype, so the trie itself).
@@ -883,7 +886,7 @@ pub mod exports {
         red_arg_boxed
     )]
     pub fn inst_inhabited_forced() -> Trie<Obj> {
-        lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new())
+        crate::meta::discr_tree::types::discr_trie_node::<Obj>(LArray::new(), LArray::new())
     }
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn empty() -> DiscrTree<Obj> {

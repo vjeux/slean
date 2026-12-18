@@ -277,7 +277,9 @@ pub mod hover {
     ) -> Obj {
         use crate::data::monad::Dict;
         let d = Dict::new(&inst_monad);
-        let get_opts = lean_types::compat::monad_options_get_unrestricted(&inst_opts).clone();
+        let get_opts =
+            lean_types::lean::data::options::MonadOptionsApi::get_options_unrestricted(&inst_opts)
+                .clone();
         let caps = vec![d.inst(), get_opts, msg.into_obj()];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env: lean_types::lean::environment::LeanEnvironment =
@@ -318,7 +320,8 @@ pub mod hover {
             d.inst(),
             inst_mctx.get_m_ctx().clone(),
             inst_lctx.get_l_ctx().clone(),
-            lean_types::compat::monad_options_get_unrestricted(&inst_opts).clone(),
+            lean_types::lean::data::options::MonadOptionsApi::get_options_unrestricted(&inst_opts)
+                .clone(),
             msg.into_obj(),
         ];
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {

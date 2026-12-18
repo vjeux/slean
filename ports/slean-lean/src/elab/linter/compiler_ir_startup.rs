@@ -6,6 +6,7 @@
 
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
 /// `src/Lean/Linter/DocsOnAlt.lean`'s `builtin_initialize addLinter docsOnAlt`: its `initFn`, the
 /// linter as its closed term builds it (`run` the pap of the ported `docsOnAlt._lam_3` over the
@@ -68,7 +69,7 @@ pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
     let r = crate::elab::linter::missing_docs::BUILTIN_HANDLERS_REF
         .get()
         .clone();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         crate::core::rt::names::name(&["Lean", "Linter", "MissingDocs", "missingDocsExt"]),
         md_mk_initial(r.clone()).into_obj(),
         md_add_imported(r).into_obj(),

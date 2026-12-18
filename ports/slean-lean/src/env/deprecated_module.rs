@@ -3,6 +3,7 @@
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::deprecated_module::{DeprecatedModuleEntry, DeprecatedModuleEntryApi};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, ModuleDataApi};
 use lean_types::lean::setup::ImportApi;
 use lean_types::prelude::*;
@@ -110,6 +111,6 @@ pub fn set_deprecated_module(
         &mode,
         lean_types::init::prelude::Name::anonymous(),
         true,
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }

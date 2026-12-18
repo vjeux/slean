@@ -8,6 +8,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
@@ -72,7 +74,7 @@ fn register_simple(
     inhabited: Obj,
 ) -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         ext_name,
         add_entry.into_obj(),
         add_imported.into_obj(),
@@ -344,7 +346,7 @@ fn add_entry(
         decl_name.clone().into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 

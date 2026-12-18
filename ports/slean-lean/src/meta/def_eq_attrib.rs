@@ -36,7 +36,7 @@ fn with_options<T>(
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> MetaResult<T> {
-    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
+    if lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().ctx()) {
         return crate::meta::synth_instance::with_options_unrestricted_meta(
             m,
             crate::env::globals::core_report_violation,

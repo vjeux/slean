@@ -7,6 +7,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
 /// `registerPersistentEnvExtension descr` with the given callbacks (`asyncMode := .mainOnly`, no
 /// `replay?`), the state's default `default`.
@@ -26,7 +27,7 @@ fn register(
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
         PersistentEnvExtensionDescrApi as _,
     };
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         crate::core::rt::names::name(name),
         mk_initial.into_obj(),
         add_imported.into_obj(),

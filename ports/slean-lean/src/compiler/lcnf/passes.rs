@@ -8,11 +8,13 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use lean_types::init::prelude::NameApi as _;
 use lean_types::lean::compiler::lcnf::basic::{Decl, Purity};
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi, PassManager, PassManagerApi};
 use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
 use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CompilerM, CoreM};
@@ -478,7 +480,7 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
             entry.into_obj(),
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(())
@@ -554,7 +556,10 @@ fn mk_unknown_identifier_message_core(
         Some(idx) => {
             let header = crate::env::environment::header(&env);
             let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
-            let module = lean_types::compat::env_header_module_name(&header, i);
+            let module = lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+                .get(i)
+                .cloned()
+                .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
             if crate::core::private_name::is_private_name(decl_hint) {
                 crate::m!(
                     "A private declaration `",

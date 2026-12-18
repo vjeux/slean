@@ -3,6 +3,7 @@
 
 use lean_obj::Obj;
 use lean_types::init::prelude::{Context, State, Syntax};
+use lean_types::lean::elab::attributes::AttributeApi as _;
 use lean_types::{BoxedApi as _, OptionApi as _};
 
 type MacroResult<T> =
@@ -210,7 +211,12 @@ pub fn elab_attr<H: crate::elab::util::MacroLiftM>(
         }
         m.macro_record_extra_mod_use(impl_ref)?;
     }
-    Ok(lean_types::compat::attribute_mk(attr_kind, attr_name, attr))
+    Ok(lean_types::lean::elab::attributes::Attribute::mk(
+        attr_kind,
+        attr_name,
+        attr,
+        lean_types::Option::none(),
+    ))
 }
 
 /// `elabAttrs attrInstances` (Lean/Elab/Attributes.lean) at `CommandElabM`: each instance

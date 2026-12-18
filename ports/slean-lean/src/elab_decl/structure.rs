@@ -14,6 +14,7 @@ use lean_obj::Value;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::attributes::AttributeApi as _;
 use lean_types::lean::elab::decl_modifiers::{Modifiers, ModifiersApi};
 use lean_types::lean::elab::mutual_inductive::{CtorView, InductiveViewApi};
 use lean_types::lean::elab::structure::{
@@ -3116,10 +3117,11 @@ pub fn structure_syntax_to_view(
     let modifiers = if is_class {
         crate::elab::decl_modifiers::modifiers_add_first_attr(
             modifiers,
-            lean_types::compat::attribute_mk(
+            lean_types::lean::elab::attributes::Attribute::mk(
                 lean_types::lean::attributes::AttributeKind::Global,
                 CLASS_ATTR.get().clone(),
                 Syntax::missing(),
+                lean_types::Option::none(),
             ),
         )
     } else {

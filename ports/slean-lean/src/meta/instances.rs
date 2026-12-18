@@ -897,7 +897,7 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             lean_obj::Value::into_obj(entry),
             &am,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
         crate::meta::imports::meta_modify_env(m, |_| env);
         Ok(())

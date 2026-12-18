@@ -2,6 +2,7 @@
 //! registers the option and returns it; `ref := decl_name%`, the option's constant in its
 //! namespace). Ported by compiler-ir for the modules' owners (the coordinator's startup work).
 
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 // src/Lean/Elab/DocString/Builtin/Postponed.lean
 crate::builtin_options! {
     namespace "Lean";
@@ -76,11 +77,11 @@ pub fn init_fn_deferred_check_ext() -> Result<
     };
     use lean_types::{Option as LOption, OptionApi as _};
     let empty = || lean_obj::LArray::<lean_obj::Obj>::new().into_obj();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<
         lean_obj::Obj,
         lean_obj::Obj,
         lean_obj::Obj,
-    >(
+    >::mk(
         crate::core::rt::names::name(&["Lean", "Doc", "deferredCheckExt"]),
         deferred_check_ext_mk_initial(empty()).into_obj(),
         deferred_check_ext_add_imported(empty()).into_obj(),

@@ -8,6 +8,7 @@ use crate::compiler_ir::compiler::ir::compiler_m::add_decl_to_env;
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic as ir;
+use lean_types::lean::compiler::ir::basic::DeclInfoApi as _;
 use lean_types::lean::compiler::ir::basic::{
     AltApi as _, ArgApi as _, CtorInfoApi as _, DeclApi as _, ExprApi as _, FnBodyApi as _,
     JoinPointIdApi as _, LitValApi as _, ParamApi as _, VarIdApi as _,
@@ -436,7 +437,11 @@ fn lower_decl(m: &mut CoreM<'_>, b: &mut Builder, d: &Decl) -> Res<Option<ir::De
                 params,
                 result_type,
                 body,
-                lean_types::compat::ir_decl_info_mk(LOption::none(), max_jp, max_var),
+                lean_types::lean::compiler::ir::basic::DeclInfo::mk(
+                    LOption::none(),
+                    max_jp,
+                    max_var,
+                ),
             )))
         }
         DeclValueView::Extern { extern_attr_data } => {

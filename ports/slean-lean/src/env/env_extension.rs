@@ -9,9 +9,10 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::compat::{env_ext_name, write_log_decl};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::env_extension::MapDeclarationExtension;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     AsyncMode, LeanEnvironment, OLeanLevel, PersistentEnvExtension,
 };
@@ -33,7 +34,9 @@ fn simple(ext: &Obj) -> &Simple {
 
 /// The recording key of a persistent extension (its `EnvExtension`'s name).
 fn ext_fp<A: Value, B: Value, S: Value>(ext: &PersistentEnvExtension<A, B, S>) -> slean_record::Fp {
-    slean_record::keyed::ext_fp(&env_ext_name(ext.to_env_extension()))
+    slean_record::keyed::ext_fp(
+        &lean_types::lean::environment::EnvExtensionApi::name(ext.to_env_extension()).clone(),
+    )
 }
 /// A keyed read of `ext` at `decl`. The extension's fingerprint (a blake3 hash of its name) is
 /// computed only while a frame records: computed on every call it was 1% of core/simp in plain
@@ -260,7 +263,7 @@ fn modify_pair(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironmen
         &mode,
         Name::anonymous(),
         true,
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -354,7 +357,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
             decl.clone().into_obj(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_decl(decl),
+            lean_types::lean::environment::WriteLog::decl(decl),
         )
     })
 }
@@ -461,7 +464,7 @@ pub fn map_insert(
             ::lean_obj::retype(entry),
             &mode,
             decl.clone(),
-            write_log_decl(decl),
+            lean_types::lean::environment::WriteLog::decl(decl),
         )
     })
 }
@@ -752,7 +755,7 @@ pub fn register_simple_persistent_env_extension(
         Some(r) => lean_types::Option::some(rspe_replay_lam_pap(r.clone()).into_obj()),
     };
     let log_writes = descr.log_writes();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         descr.name().clone(),
         mk_initial.into_obj(),
         rspe_add_imported_lam_pap(descr.add_imported_fn().clone(), nil).into_obj(),
@@ -837,7 +840,7 @@ pub fn mk_tag_declaration_extension(
         mtde_not_contains_lam_pap().into_obj(),
         name_set_insert_pap().into_obj(),
     );
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         name,
         name_set_insert_pap().into_obj(),
         mtde_add_imported_lam_pap().into_obj(),
@@ -954,7 +957,7 @@ pub fn mk_map_declaration_extension(
     };
     use slean_rt::containers::TreeMapExt;
     let empty = || DeclMap::empty().into_obj();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name,
         mmde_mk_initial_lam_pap(empty()).into_obj(),
         mmde_add_imported_lam_pap(empty()).into_obj(),

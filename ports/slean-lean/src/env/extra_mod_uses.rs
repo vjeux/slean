@@ -6,6 +6,7 @@
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{LeanEnvironment, OLeanLevel, PersistentEnvExtension};
 
 fn module_entries(ext: &Obj, env: &LeanEnvironment, idx: &Nat) -> LArray<Obj> {
@@ -64,12 +65,7 @@ pub fn is_extra_rev_mod_use(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::environment::{
-    AsyncMode,
-    AsyncModeApi,
-    EffectiveImportApi,
-    EnvironmentHeaderApi,
-    LeanEnvironmentApi,
-    // WriteLog omitted on <= v4.35; callers use lean_types::compat::write_log_missing().
+    AsyncMode, AsyncModeApi, EffectiveImportApi, EnvironmentHeaderApi, LeanEnvironmentApi,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi};
@@ -234,7 +230,7 @@ pub fn record_extra_mod_use_core_in(
                 entry.clone().into_obj(),
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             )
         };
         if key.is_some() {
@@ -258,8 +254,9 @@ fn use_key(ext: &Obj, entry: &ExtraModUse) -> Option<(slean_record::Fp, slean_re
     }
     use lean_types::lean::environment::PersistentEnvExtensionApi;
     let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
-    let ext_fp =
-        slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(pext.to_env_extension()));
+    let ext_fp = slean_record::keyed::ext_fp(
+        &lean_types::lean::environment::EnvExtensionApi::name(pext.to_env_extension()).clone(),
+    );
     let use_fp = lean_obj::graph::Walk::new(1_000)
         .in_memory()
         .fingerprint(entry.as_obj())?;
@@ -378,7 +375,7 @@ fn modify_env_add_entry(c: &[Obj], ext: Obj, entry: Obj) -> Obj {
             caps[1].clone(),
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
         .into_obj()
     });
@@ -740,7 +737,7 @@ pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanE
                 entry.clone(),
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             );
         }
     }

@@ -116,7 +116,7 @@ pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
 
-    let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "VCGen", "frameProcExt"]),
         frame_proc_mk_initial(slean_rt::containers::hash_map::raw::empty(8)).into_obj(),
         frame_proc_of_olean_entry().into_obj(),

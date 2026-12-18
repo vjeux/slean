@@ -5,12 +5,14 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::compat::{CompatWriteLog, env_ext_name};
+use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{
     ConstantInfo, ConstantInfoView, ConstantVal, ConstantValApi, DefinitionSafety, DefinitionValApi,
 };
+use lean_types::lean::environment::EnvExtensionApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     AsyncBranch, AsyncConst, AsyncConstApi, AsyncConstantInfo, AsyncConstantInfoApi, AsyncConsts,
     AsyncConstsApi, AsyncContextApi, AsyncMode, AsyncModeView, ConstantKind, Diagnostics,
@@ -29,7 +31,7 @@ use slean_rt::containers::const_map::ConstMapExt;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
 
-type ConstMap = lean_types::compat::KernelConstants;
+type ConstMap = lean_types::lean::const_map::ConstMap;
 use lean_types::prelude::*;
 use slean_record::{ConstPart, Fp, keyed};
 use std::cell::Cell;
@@ -45,7 +47,7 @@ fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
         static KEYS: std::cell::RefCell<Vec<Option<(Name, Fp)>>> =
             const { std::cell::RefCell::new(Vec::new()) };
     }
-    let name = env_ext_name(ext);
+    let name = lean_types::lean::environment::EnvExtensionApi::name(ext).clone();
     let Some(idx) = ext.idx().to_small().filter(|&i| i < 1 << 16) else {
         return keyed::ext_fp(&name);
     };
@@ -584,7 +586,7 @@ pub fn add_entry(
     b: Obj,
     async_mode: &AsyncMode,
     async_decl: Name,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         let fp = ext_key(ext.to_env_extension());
@@ -1522,7 +1524,7 @@ pub fn imports(env: &LeanEnvironment) -> LArray<Import> {
 /// `Environment.allImportedModuleNames env`.
 #[lean_obj::lean_export("Lean.Environment.allImportedModuleNames", boxed)]
 pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
-    lean_types::compat::env_header_module_names(header_ref(env))
+    lean_types::lean::environment::EnvironmentHeaderApi::module_names(header_ref(env)).clone()
 }
 
 /// `header.moduleNames` on <= v4.35, where it is not a field but `header.modules.map (·.module)`:
@@ -1545,7 +1547,8 @@ fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
         {
             return names.clone();
         }
-        let names = lean_types::compat::env_header_module_names(header);
+        let names =
+            lean_types::lean::environment::EnvironmentHeaderApi::module_names(header).clone();
         let old = kept.replace((header.as_obj().clone(), names.clone()));
         drop(kept);
         drop(old);
@@ -2158,7 +2161,7 @@ pub fn env_ext_modify_state(
     async_mode: &AsyncMode,
     async_decl: Name,
     bump_gen: bool,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     let _ = &log;
     let env = {
@@ -2190,7 +2193,7 @@ pub fn env_ext_set_state(
     env: LeanEnvironment,
     s: Obj,
     async_mode: &AsyncMode,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     let f = ees_lam_0_pap(s).into_obj();
     env_ext_modify_state(ext, env, f, async_mode, Name::anonymous(), true, log)
@@ -2301,7 +2304,7 @@ pub fn persistent_modify_state(
     async_mode: &AsyncMode,
     async_decl: Name,
     bump_gen: bool,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     let g = pems_lam_0_pap(f).into_obj();
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
@@ -2313,7 +2316,7 @@ pub fn persistent_set_state(
     ext: PersistentEnvExtension<Obj, Obj, Obj>,
     env: LeanEnvironment,
     s: Obj,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     let g = pess_lam_0_pap(s).into_obj();
     let mode = ext.to_env_extension().async_mode().clone();
@@ -2694,7 +2697,7 @@ fn register_env_extension_at(
         lean_types::Option::none()
     };
     let again = again.map(|(i, _)| i);
-    let ext = lean_types::compat::env_ext_mk(
+    let ext = lean_types::lean::environment::EnvExtension::mk(
         idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
     );
     // safety: `EnvExtensionState` is opaque, so we can upcast to it
@@ -3674,7 +3677,7 @@ pub fn set_def_height_override(
         &mode,
         Name::anonymous(),
         true,
-        lean_types::compat::write_log_decl(decl_name),
+        lean_types::lean::environment::WriteLog::decl(decl_name),
     )
 }
 
@@ -4304,7 +4307,7 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
             .get()
             .clone()
             .into_obj();
-    lean_types::compat::lean_env_mk(
+    lean_types::lean::environment::LeanEnvironment::mk(
         VisibilityMap::mk(env.clone(), env),
         exts,
         Task::from_obj(checked.into_obj()),
@@ -4317,7 +4320,7 @@ pub fn of_kernel_env(env: KernelEnvironment) -> LeanEnvironment {
         false,
         false,
         LOption::none(),
-        decl_change_log,
+        lean_obj::Value::from_obj(decl_change_log),
         Nat::small(0),
         PersistentHashMap::<Name, Nat>::empty().into_obj(),
         Nat::small(0),
@@ -4337,7 +4340,7 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
         ));
     }
     let exts = env_ext_mk_initial_ext_states()?;
-    let header = lean_types::compat::env_header_mk(
+    let header = lean_types::lean::environment::EnvironmentHeader::mk(
         trust_level,
         Name::anonymous(),
         false,
@@ -4352,7 +4355,7 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
     // `SMap.empty.switch` up to v4.36, v4.37's `{}` (`ConstMap`).
     let constants = slean_rt::containers::const_map::empty();
     let ext_gens = crate::env::environment::ensure_gens_array_size_port(LArray::new());
-    let kenv = lean_types::compat::kernel_env_mk(
+    let kenv = lean_types::lean::environment::KernelEnvironment::mk(
         constants,
         false,
         Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
@@ -5832,7 +5835,7 @@ pub fn env_ext_modify_state_export(
     async_mode: &AsyncMode,
     async_decl: Name,
     bump_gen: bool,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     let f = if scoped_lazy(ext.idx()) {
         forcing(f, forced_slot)
@@ -5872,7 +5875,7 @@ pub fn persistent_modify_state_export(
     async_mode: &AsyncMode,
     async_decl: Name,
     bump_gen: bool,
-    log: CompatWriteLog,
+    log: lean_types::lean::environment::WriteLog,
 ) -> LeanEnvironment {
     let f = if scoped_lazy(ext.to_env_extension().idx()) {
         forcing(f, crate::env::scoped_env_extension::force_lazy_states)
@@ -6183,9 +6186,12 @@ pub fn kernel_is_def_eq_guarded(
 
 /// `toString n` of an extension's name, for the panic messages below.
 pub(crate) fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(env_ext_name(ext), true)
-        .as_str()
-        .to_string()
+    slean_init::core_data::init::data::to_string::name::name_to_string(
+        lean_types::lean::environment::EnvExtensionApi::name(ext).clone(),
+        true,
+    )
+    .as_str()
+    .to_string()
 }
 
 /// `panicUnrecordedRead ext` (private): the panic about a read of `ext` that

@@ -1559,7 +1559,8 @@ pub fn with_options_unrestricted_meta<R>(
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
+    let cctx =
+        lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags);
     m.with_inner(|c| c.rebind(&cctx), |m| k(m))
 }
 

@@ -446,9 +446,9 @@ pub fn inst_monad_options_of_monad_lift(
     let restricted = l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone());
     let unrestricted = l.apply2(
         lean_obj::Obj::boxed(0),
-        lean_types::compat::monad_options_get_unrestricted(&opts).clone(),
+        lean_types::lean::data::options::MonadOptionsApi::get_options_unrestricted(&opts).clone(),
     );
-    lean_types::compat::monad_options_mk(restricted, unrestricted)
+    lean_types::lean::data::options::MonadOptions::<lean_obj::Obj>::mk(restricted, unrestricted)
 }
 
 lean_obj::import! {

@@ -8,6 +8,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 
@@ -69,7 +71,7 @@ pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         sh(crate::core::rt::names::name(&[
             "Lean",
             "Doc",
@@ -253,7 +255,7 @@ pub fn deferred_doc_check_attr_add(
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(Obj::boxed(0))

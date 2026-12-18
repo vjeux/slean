@@ -2108,7 +2108,10 @@ pub mod exports {
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
                 .get()
                 .clone();
-        let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, SimpTheorems>(
+        let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<
+            lean_obj::Obj,
+            SimpTheorems,
+        >(
             name,
             add_simp_entry_pap().into_obj(),
             initial,

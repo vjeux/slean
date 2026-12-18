@@ -9,6 +9,7 @@ use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{Decl, Purity, Signature};
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{self as environment, LeanEnvironment};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{CompilerM, CoreM};
@@ -37,7 +38,9 @@ fn persistent_fp(ext: &Obj) -> Fp {
     let ext = ext
         .downcast::<environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
         .expect("a DeclExt or SigExt is a PersistentEnvExtension");
-    keyed::ext_fp(&lean_types::compat::env_ext_name(ext.to_env_extension()))
+    keyed::ext_fp(
+        &lean_types::lean::environment::EnvExtensionApi::name(ext.to_env_extension()).clone(),
+    )
 }
 
 /// `impureExt`'s recording key: the name of the `EnvExtension` it is.
@@ -47,7 +50,7 @@ fn impure_fp() -> Fp {
         .as_obj()
         .downcast::<environment::kinds::EnvExtension<Obj>>()
         .expect("impureExt is an EnvExtension");
-    keyed::ext_fp(&lean_types::compat::env_ext_name(&ext))
+    keyed::ext_fp(&lean_types::lean::environment::EnvExtensionApi::name(ext).clone())
 }
 
 /// Whether `findExtEntry?` (Basic.lean) read the local state to find `decl_name`: the declaration
@@ -489,7 +492,7 @@ fn add_entry(ext: &Obj, env: LeanEnvironment, entry: Obj) -> LeanEnvironment {
         entry,
         &async_mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -542,7 +545,7 @@ fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment 
                 &async_mode,
                 Name::anonymous(),
                 true,
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             );
             add_entry(
                 crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT

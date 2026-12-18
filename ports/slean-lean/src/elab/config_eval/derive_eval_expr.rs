@@ -6,6 +6,7 @@
 use super::basic::{throw_unsupported_expr, with_whnf};
 use crate::core::rt::names::name as nm;
 use lean_obj::{LString, Obj, Value};
+use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -441,10 +442,10 @@ fn meta_eval_instance_cmd(
         .get()
         .map(|idx| {
             let header = crate::env::environment::header(&env);
-            lean_types::compat::env_header_module_name(
-                &header,
-                idx.to_small().unwrap_or(usize::MAX),
-            )
+            lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+                .get(idx.to_small().unwrap_or(usize::MAX))
+                .cloned()
+                .unwrap_or_else(lean_types::init::prelude::Name::anonymous)
         });
     let type_id = Syntax::from_obj(
         slean_init::core_data::init::meta::defs::mk_c_ident_from(

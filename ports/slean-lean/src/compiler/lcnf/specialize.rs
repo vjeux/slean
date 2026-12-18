@@ -23,6 +23,7 @@ use lean_types::lean::compiler::lcnf::basic::{
 };
 use lean_types::lean::compiler::lcnf::simp::config::Config;
 use lean_types::lean::compiler::lcnf::spec_info::{SpecEntry, SpecParamInfo, SpecParamInfoView};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::lean::level::Level;
@@ -863,7 +864,7 @@ impl Spec {
                                 entry,
                                 &async_mode,
                                 Name::anonymous(),
-                                lean_types::compat::write_log_missing(),
+                                lean_types::lean::environment::WriteLog::missing(),
                             )
                         });
                     }
@@ -1097,7 +1098,7 @@ pub fn cache_spec(
             entry,
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
 }
@@ -1337,16 +1338,17 @@ pub mod spec_cache_ext_startup {
                     Name::str(p, LString::new(s))
                 })
         };
-        let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
-            name,
-            add_entry_fn.into_obj(),
-            add_imported_fn.into_obj(),
-            to_array_fn.into_obj(),
-            lean_types::Option::some(export_ex.into_obj()),
-            AsyncMode::sync(),
-            lean_types::Option::some(replay.into_obj()),
-            false,
-        );
+        let descr =
+            lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+                name,
+                add_entry_fn.into_obj(),
+                add_imported_fn.into_obj(),
+                to_array_fn.into_obj(),
+                lean_types::Option::some(export_ex.into_obj()),
+                AsyncMode::sync(),
+                lean_types::Option::some(replay.into_obj()),
+                false,
+            );
         // `Inhabited Cache`: `{}`.
         ::lean_obj::retype_result(
             crate::env::env_extension::register_simple_persistent_env_extension(

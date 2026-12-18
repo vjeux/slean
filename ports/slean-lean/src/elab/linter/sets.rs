@@ -10,6 +10,7 @@ use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _};
 use lean_types::lean::data::options::{
     Option as LeanOption, OptionApi as _, OptionDecl, OptionDeclApi as _,
 };
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi as _, LeanEnvironment, MonadEnv, MonadEnvApi as _, PersistentEnvExtension,
     PersistentEnvExtensionApi as _,
@@ -51,7 +52,7 @@ fn add_linter_set_entry(
         entry,
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 

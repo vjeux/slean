@@ -11,6 +11,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compiler::lcnf::basic::Purity;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
 crate::static_name! {
     BASE_EXT = "Lean.Compiler.LCNF.baseExt";
@@ -362,7 +363,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     });
     let stats = stats_fn_pap(Obj::boxed(purity), Obj::boxed(0));
     let replay = replay_fn_pap(Obj::boxed(0), Obj::boxed(code as usize));
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name,
         mk_initial.into_obj(),
         add_imported.into_obj(),

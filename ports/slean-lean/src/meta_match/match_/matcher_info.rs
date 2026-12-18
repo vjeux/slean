@@ -8,6 +8,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::LeanEnvironment as Environment;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::r#match::matcher_info::{
     AltParamInfoApi, DiscrInfo, DiscrInfoApi, Entry, EntryApi, MatcherInfo, MatcherInfoApi,
@@ -186,7 +187,7 @@ pub fn extension_add_matcher_info(
         Entry::mk(matcher_name.clone(), info),
         &async_mode,
         matcher_name.clone(),
-        lean_types::compat::write_log_decl(matcher_name.clone()),
+        lean_types::lean::environment::WriteLog::decl(matcher_name.clone()),
     )
 }
 

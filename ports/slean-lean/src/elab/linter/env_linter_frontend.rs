@@ -67,10 +67,12 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
     let header = crate::env::environment::header(&env);
-    let modules: Vec<bool> = lean_types::compat::env_header_module_names(&header)
-        .iter()
-        .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
-        .collect();
+    let modules: Vec<bool> =
+        lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
+            .iter()
+            .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
+            .collect();
     let consts = crate::env::environment::constants(env);
     // `env.constants.map₁.foldlEntriesM (init := decls) fun decls declName (_, modIdx) =>
     // if modules[modIdx]! then decls.push declName else decls`.
@@ -842,6 +844,7 @@ pub mod basic_startup {
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Obj, Value};
     use lean_types::init::prelude::{Inhabited, Name};
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::prelude::*;
     use slean_rt::containers::TreeMapExt as _;
 
@@ -898,16 +901,17 @@ pub mod basic_startup {
             .fold(Name::anonymous(), |p, s| {
                 Name::str(p, lean_obj::LString::new(s))
             });
-        let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
-            name,
-            add_entry_fn.into_obj(),
-            add_imported_fn.into_obj(),
-            to_array_fn.into_obj(),
-            lean_types::Option::none(),
-            AsyncMode::main_only(),
-            lean_types::Option::none(),
-            false,
-        );
+        let descr =
+            lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+                name,
+                add_entry_fn.into_obj(),
+                add_imported_fn.into_obj(),
+                to_array_fn.into_obj(),
+                lean_types::Option::none(),
+                AsyncMode::main_only(),
+                lean_types::Option::none(),
+                false,
+            );
         // `Inhabited (NameMap Name)`: `{}`.
         crate::env::env_extension::register_simple_persistent_env_extension(
             &Inhabited::<Obj>::from_obj(NameMap::empty().into_obj()),
@@ -919,6 +923,7 @@ pub mod basic_startup {
 /// The `builtin_env_linter` attribute (`builtin_initialize registerBuiltinAttribute { name :=
 /// `builtin_env_linter, … }` in `Lean.Linter.EnvLinter.Basic`).
 pub mod builtin_env_linter_attr {
+    use lean_types::lean::environment::WriteLogApi as _;
     use slean_rt::containers::TreeMapExt as _;
 
     use crate::core::rt::trace::TraceM as _;
@@ -1180,7 +1185,7 @@ pub mod builtin_env_linter_attr {
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             )
         });
         Ok(())

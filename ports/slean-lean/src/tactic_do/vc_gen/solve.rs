@@ -43,6 +43,7 @@ use lean_types::lean::elab::tactic::vc_gen::solve::{
     SolveResult, SolveResultApi, StopReason, StopReasonApi,
 };
 use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::apply::ApplyResultView;
@@ -1348,7 +1349,7 @@ pub fn apply_spec_to_footprint(
 
 /// `Term.State`'s `{}`.
 pub fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState {
-    lean_types::compat::term_state_mk(
+    lean_types::lean::elab::term::term_elab_m::TermState::mk(
         List::nil(),
         lean_obj::Obj::boxed(1),
         List::nil(),
@@ -1356,6 +1357,7 @@ pub fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermSt
         List::nil(),
         lean_obj::Obj::boxed(1),
         List::nil(),
+        lean_obj::Obj::boxed(1),
     )
 }
 

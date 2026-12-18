@@ -11,7 +11,7 @@ use crate::meta::imports::MetaResult;
 use slean_rt::containers::PersistentHashMapExt;
 // `discr_trie_force`: v4.37's lazily merged module roots (`Trie.lazy`) are forced before a view.
 use crate::core::rt::views::*;
-use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+use crate::meta::discr_tree::types::{TrieCase as TrieView, discr_trie_force, discr_trie_view};
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};

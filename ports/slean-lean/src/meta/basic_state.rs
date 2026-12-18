@@ -413,7 +413,7 @@ pub fn with_restore_or_save_full(
     let (a, core) = match reusable {
         Some((val, state)) => {
             use lean_types::init::prelude::InhabitedApi as _;
-            if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
+            if lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().ctx()) {
                 let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     lean_obj::LString::new(

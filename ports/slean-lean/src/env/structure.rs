@@ -11,6 +11,7 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstructorVal, ConstructorValApi, InductiveValApi,
 };
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
@@ -573,7 +574,7 @@ pub fn register_structure(
         info.into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_decl(name),
+        lean_types::lean::environment::WriteLog::decl(name),
     )
 }
 
@@ -1006,7 +1007,7 @@ pub mod set_parents {
             let env_ext = pext.to_env_extension().clone();
             let add_entry = pext.add_entry_fn().clone();
             let mode = env_ext.async_mode().clone();
-            let log = lean_types::compat::env_ext_log_writes(&env_ext);
+            let log = lean_types::lean::environment::EnvExtensionApi::log_writes(&env_ext);
             let st = crate::env::environment::persistent_get_state(
                 Inhabited::<Obj>::from_obj(inh),
                 pext,

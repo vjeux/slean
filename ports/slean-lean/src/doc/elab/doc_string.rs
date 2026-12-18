@@ -160,7 +160,7 @@ pub fn get_ref(m: &DocM<'_>) -> Syntax {
 /// lifted context, which panics while dependencies are recorded).
 pub fn get_options(m: &DocM<'_>) -> lean_types::lean::data::options::Options {
     let opts = m.inner().inner().with_state(|s| s.options().clone());
-    if lean_types::compat::core_ctx_is_recording_deps(core(m).ctx()) {
+    if lean_types::lean::core_m::ContextApi::is_recording_deps(core(m).ctx()) {
         let ctx = crate::env::core_m_ops::context_set_options(core(m).ctx().clone(), opts);
         return crate::env::core_m_ops::checked_options(&ctx);
     }
@@ -4977,7 +4977,7 @@ pub(crate) fn smap_find_const(
     n: &Name,
 ) -> LOption<lean_types::lean::declaration::ConstantInfo> {
     use slean_rt::containers::const_map::ConstMapExt as _;
-    let m = lean_types::compat::KernelConstants::cast_ref(consts);
+    let m = lean_types::lean::const_map::ConstMap::cast_ref(consts);
     LOption::from_option(m.find(n).cloned())
 }
 
@@ -4987,7 +4987,7 @@ pub(crate) fn smap_const_list(
     consts: &Obj,
 ) -> lean_types::List<lean_types::Prod<Name, lean_types::lean::declaration::ConstantInfo>> {
     use slean_rt::containers::const_map::ConstMapExt as _;
-    let m = lean_types::compat::KernelConstants::cast_ref(consts);
+    let m = lean_types::lean::const_map::ConstMap::cast_ref(consts);
     m.fold(lean_types::List::nil(), |l, k, v| {
         lean_types::List::cons(lean_types::Prod::new(k.clone(), v.clone()), l)
     })

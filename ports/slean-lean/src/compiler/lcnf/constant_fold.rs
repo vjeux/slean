@@ -14,6 +14,7 @@ use lean_types::lean::compiler::lcnf::basic::{
     Arg, ArgView, CodeDecl, LetDecl, LetDeclApi as _, LetValue, LetValueView, LitValue,
     LitValueView, Purity,
 };
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::level::Level;
@@ -3088,7 +3089,7 @@ pub fn register_folder_entry(
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(())

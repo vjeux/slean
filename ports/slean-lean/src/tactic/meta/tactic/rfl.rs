@@ -354,7 +354,7 @@ pub mod startup {
             .fold(lean_types::init::prelude::Name::anonymous(), |p, s| {
                 lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
             });
-        let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+        let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
             name,
             add_entry.into_obj(),
             crate::meta::discr_tree::basic::exports::empty().into_obj(),

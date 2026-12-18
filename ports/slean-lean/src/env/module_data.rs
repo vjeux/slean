@@ -8,12 +8,14 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::OptionApi as _;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::const_trie::ImportedConsts;
 use lean_types::lean::declaration::{ConstantInfo, ConstantValApi};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     AsyncMode, AsyncModeView, EnvExtensionApi, EnvironmentHeaderApi, KernelEnvironmentApi,
     LeanEnvironment, ModuleData, ModuleDataApi, OLeanEntries, OLeanEntriesApi, OLeanLevel,
@@ -165,7 +167,7 @@ pub fn mk_module_data(
         const_names = const_names.push(to_constant_val(c).name().clone());
     }
     let header = crate::env::environment::header_ref(&env);
-    Ok(lean_types::compat::module_data_mk(
+    Ok(lean_types::lean::environment::ModuleData::mk(
         header.is_module(),
         header.imports().clone(),
         const_names,
@@ -182,6 +184,8 @@ pub fn mk_module_data(
             false,
         ),
         entries,
+        lean_types::Option::none(),
+        lean_types::Option::none(),
     ))
 }
 
@@ -190,7 +194,7 @@ pub fn mk_module_data(
 pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
     let env = &env;
     let header = crate::env::environment::header_ref(env);
-    lean_types::compat::module_data_mk(
+    lean_types::lean::environment::ModuleData::mk(
         header.is_module(),
         header.imports().clone(),
         LArray::new(),
@@ -201,6 +205,8 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
             true,
         ),
         crate::compiler_ir::compiler::ir::compiler_m::export_ir_entries(env.clone()),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
     )
 }
 
@@ -2235,7 +2241,7 @@ fn assemble_import(
         regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
     }
     let header = |regions: LArray<CompactedRegion>| {
-        lean_types::compat::env_header_mk(
+        lean_types::lean::environment::EnvironmentHeader::mk(
             trust_level,
             Name::anonymous(),
             is_module,
@@ -2250,7 +2256,7 @@ fn assemble_import(
     };
     let ext_gens = crate::env::environment::ensure_gens_array_size_port(LArray::new());
     let base = |constants, exts: LArray<Obj>, ir_exts: LArray<Obj>, regions| {
-        lean_types::compat::kernel_env_mk(
+        lean_types::lean::environment::KernelEnvironment::mk(
             constants,
             !imports.is_empty(),
             Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
@@ -2700,7 +2706,7 @@ fn finalize_loop(
             env,
             slot,
             &AsyncMode::sync(),
-            lean_types::compat::write_log_unlogged(),
+            lean_types::lean::environment::WriteLog::unlogged(),
         );
         if descr.name() == &init_attr {
             // `[init]` attributes run once `regularInitAttr`'s entries are set, before later

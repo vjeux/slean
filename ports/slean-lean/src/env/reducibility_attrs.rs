@@ -10,6 +10,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Monad, Name};
 use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel, PersistentEnvExtension,
     PersistentEnvExtensionApi,
@@ -172,7 +173,9 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
             let cmode = core.to_env_extension().async_mode().clone();
             // spec 031 FR99: a read of the key `n` only (the local state is a map by name).
             if slean_record::active() {
-                let name = lean_types::compat::env_ext_name(core.to_env_extension());
+                let name =
+                    lean_types::lean::environment::EnvExtensionApi::name(core.to_env_extension())
+                        .clone();
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), n);
             }
             let s = slean_record::unrecorded(|| {
@@ -222,7 +225,7 @@ fn set_status_global(env: LeanEnvironment, n: Name, s: ReducibilityStatus) -> Le
             entry,
             &mode,
             n.clone(),
-            lean_types::compat::write_log_decl(n),
+            lean_types::lean::environment::WriteLog::decl(n),
         )
     }
 }
@@ -410,10 +413,12 @@ pub mod handler {
                     ]),
                     Some(idx) => {
                         let i = idx.to_small().unwrap_or(usize::MAX);
-                        let md = lean_types::compat::env_header_module_name(
+                        let md = lean_types::lean::environment::EnvironmentHeaderApi::module_names(
                             &crate::env::environment::header(&env),
-                            i,
-                        );
+                        )
+                        .get(i)
+                        .cloned()
+                        .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
                         let md = crate::data::vocab::message::message_of_name(md);
                         if crate::core::private_name::is_private_name(&n) {
                             cat(vec![

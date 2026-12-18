@@ -1522,7 +1522,7 @@ pub mod entries {
             Prod::new(fid, v),
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     }
 

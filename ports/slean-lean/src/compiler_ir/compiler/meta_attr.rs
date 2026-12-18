@@ -6,6 +6,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
 };
@@ -107,7 +109,7 @@ pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
         decl_name.into_obj(),
         &async_mode_of(ext_obj),
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -219,7 +221,7 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         decl_meta_ext_lam_2().into_obj(),
         name_set_insert().into_obj(),
     );
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Name, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Name, Obj>::mk(
         PRIVATE_DECL_META_EXT.get().clone(),
         // `addEntryFn := fun s n => s.insert n`
         name_set_insert().into_obj(),

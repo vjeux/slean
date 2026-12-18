@@ -10,6 +10,8 @@ use crate::core::rt::names::name;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::parser_compiler::{Context as PCtx, ContextApi as _};
@@ -535,16 +537,17 @@ pub fn register_combinator_attribute(
     };
     // `{}`: the empty `NameMap Name`
     let empty = Obj::boxed(1);
-    let ext_descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
-        r#ref.clone(),
-        combinator_add_entry().into_obj(),
-        combinator_add_imported(empty.clone()).into_obj(),
-        combinator_to_array().into_obj(),
-        lean_types::Option::none(),
-        AsyncMode::main_only(),
-        lean_types::Option::none(),
-        false,
-    );
+    let ext_descr =
+        lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+            r#ref.clone(),
+            combinator_add_entry().into_obj(),
+            combinator_add_imported(empty.clone()).into_obj(),
+            combinator_to_array().into_obj(),
+            lean_types::Option::none(),
+            AsyncMode::main_only(),
+            lean_types::Option::none(),
+            false,
+        );
     let ext = crate::env::env_extension::register_simple_persistent_env_extension(
         &lean_obj::retype(Inhabited::mk(empty)),
         lean_obj::retype(ext_descr),
@@ -615,7 +618,7 @@ pub fn combinator_attribute_set_decl_for(
         Prod::<Name, Name>::new(parser_decl, decl).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -808,7 +811,7 @@ pub fn register_combinator_attribute_lam_4(
         entry,
         &async_mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     );
     m.modify_env(|_| env);
     Ok(Obj::boxed(0))

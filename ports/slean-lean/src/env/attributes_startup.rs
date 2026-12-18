@@ -5,6 +5,7 @@
 
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::prelude::*;
 
 lean_obj::import! {
@@ -73,7 +74,7 @@ pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
     };
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         lean_obj::Shared::new(crate::core::rt::names::name(&[
             "Lean",
             "attributeExtension",

@@ -9,6 +9,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
+use lean_types::init::prelude::NameApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::library_suggestions::basic::ArgKind;
@@ -1087,7 +1088,8 @@ pub fn elab_set_library_suggestions(
     let env = m.with_state(|s| s.env().clone());
     let basic = qn(&["Lean", "LibrarySuggestions", "Basic"]);
     let header = crate::env::environment::header(&env);
-    let imported = lean_types::compat::env_header_module_names(&header)
+    let imported = lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+        .clone()
         .iter()
         .any(|n| n == &basic);
     if !imported {

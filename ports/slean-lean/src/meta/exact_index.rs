@@ -309,7 +309,9 @@ pub fn for_import(
     header.is_module().hash(&mut h);
     if !hash_obj(
         &mut h,
-        lean_types::compat::env_header_module_names(&header).as_obj(),
+        lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
+            .as_obj(),
     ) {
         return None;
     }
@@ -770,10 +772,12 @@ pub fn slices_for_import(
     }
     max_rec_depth.to_u64().hash(&mut base);
     hash_file(&mut base, std::env::current_exe().ok()?)?;
-    let names: Vec<Name> = lean_types::compat::env_header_module_names(&header)
-        .iter()
-        .cloned()
-        .collect();
+    let names: Vec<Name> =
+        lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+            .clone()
+            .iter()
+            .cloned()
+            .collect();
     let n = names.len();
     let mut by_name: std::collections::HashMap<Name, usize> =
         std::collections::HashMap::with_capacity(n);

@@ -9,6 +9,7 @@ use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
 use lean_types::lean::reducibility_attrs::ReducibilityStatus;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -85,14 +86,14 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
         PersistentEnvExtensionDescrApi as _,
     };
     let init = CORE_EMPTY.get().clone();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name(&["reducibilityCore"]),
         shared(rce_mk_initial_pap(init.clone())).into_obj(),
         shared(rce_add_imported_pap(init.clone())).into_obj(),
         shared(rce_add_entry_pap()).into_obj(),
         shared(rce_export_entries_ex_pap()).into_obj(),
         shared(rce_stats_pap()).into_obj(),
-        // v4.36 keeps the state on the main environment; up to v4.35 on the asynchronous one.
+        // The state is kept on the main environment.
         shared(AsyncMode::r#async(
             lean_types::lean::environment::AsyncBranch::MainEnv,
         )),
@@ -243,7 +244,7 @@ pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
     let entry_decl = Closure::from_fn(1, |args| {
         rxe_entry_decl(&args.into_iter().next().expect("the entry"))
     });
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["reducibilityExtra"]),
         shared(add_entry.into_obj()),
         shared(SMap::<Name, Obj>::empty().into_obj()),

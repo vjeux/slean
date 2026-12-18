@@ -4631,7 +4631,7 @@ pub fn with_options<T>(
         .clone()
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let core2 = lean_types::compat::core_ctx_with_option_flags(
+    let core2 = lean_types::lean::core_m::ContextApi::with_option_flags(
         crate::core::rt::core_m::copy_of(core_ctx).with_to_cold(cold),
         flags,
     );

@@ -4,6 +4,7 @@
 //! `.ir.sig`) and writes its C code.
 
 use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::OptionApi as _;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
@@ -86,13 +87,15 @@ pub fn mk_ir_data(env: &Environment) -> IoResult<ModuleData> {
         lean_types::lean::environment::OLeanLevel::from_repr(OLEAN_PRIVATE),
         true,
     );
-    Ok(lean_types::compat::module_data_mk(
+    Ok(lean_types::lean::environment::ModuleData::mk(
         header.is_module(),
         header.imports().clone(),
         LArray::from_vec(Vec::new()),
         LArray::from_vec(Vec::new()),
         extra,
         LArray::from_vec(entries),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
     ))
 }
 

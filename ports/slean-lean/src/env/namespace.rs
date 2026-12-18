@@ -5,6 +5,7 @@ use lean_obj::{LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::iterators::basic::Iter;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi, Visibility,
 };
@@ -92,6 +93,6 @@ pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
         n.into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }

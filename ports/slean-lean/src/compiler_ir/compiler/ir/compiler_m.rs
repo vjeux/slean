@@ -16,6 +16,8 @@ use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryView};
 use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, OLeanEntries, OLeanEntriesApi, OLeanLevel,
     PersistentEnvExtension, PersistentEnvExtensionApi,
@@ -484,7 +486,7 @@ pub fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
         decl.into_obj(),
         &async_mode(dext),
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -615,7 +617,7 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         decl_map_ext_lam_2().into_obj(),
         decl_map_ext_lam_4().into_obj(),
     );
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Decl, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Decl, Obj>::mk(
         LEAN_IR_DECL_MAP_EXT.get().clone(),
         decl_map_ext_lam_4().into_obj(),
         decl_map_ext_lam_3().into_obj(),

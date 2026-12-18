@@ -11,6 +11,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compiler::lcnf::simp::constant_fold::{
     FolderEntry, FolderEntryApi as _, FolderOleanEntry, FolderOleanEntryApi as _,
 };
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::{List, Prod, ProdApi as _};
 use slean_rt::containers::smap::SMapExt as _;
 
@@ -74,7 +75,7 @@ pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
     let nil = List::<Obj>::nil().into_obj();
     // `mkInitial := return ([], builtinFolders)`
     let initial = Prod::<Obj, Obj>::new(nil.clone(), builtin_folders());
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         FOLDER_EXT.get().clone(),
         mk_initial(initial.clone().into_obj()).into_obj(),
         add_imported_fn(builtin_folders(), nil).into_obj(),

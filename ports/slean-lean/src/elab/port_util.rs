@@ -7,6 +7,7 @@ use crate::core::rt::CoreOps;
 use crate::core::rt::trace::TraceM;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Syntax;
+use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
@@ -278,7 +279,8 @@ pub(crate) fn with_options_t<T>(
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     use crate::core::rt::CoreOps;
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx());
+    let recording =
+        lean_types::lean::core_m::ContextApi::is_recording_deps(m.inner().inner().ctx());
     let f: Box<
         dyn FnOnce(
             lean_types::lean::data::options::Options,
@@ -301,7 +303,7 @@ pub(crate) fn with_options_t<T>(
 pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,
@@ -321,7 +323,6 @@ pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_
         lean_types::Option::none(),
         true,
         false,
-        true,
         lean_obj::LArray::new(),
     )
 }

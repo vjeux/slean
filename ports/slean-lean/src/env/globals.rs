@@ -9,6 +9,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{
     PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SubstringRaw, SubstringRawApi, Syntax, SyntaxApi,
 };
+use lean_types::lean::data::options::MonadOptionsApi as _;
 use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::prelude::*;
 
@@ -415,7 +416,7 @@ pub fn core_inst_monad_env_core_m() -> Obj {
 /// getOptionsUnrestricted := return (← read).options`.
 #[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_options_core_m() -> Obj {
-    lean_types::compat::monad_options_mk(
+    lean_types::lean::data::options::MonadOptions::<lean_obj::Obj>::mk(
         core_options_get_options_pap().into_obj(),
         core_options_get_options_unrestricted_pap().into_obj(),
     )
@@ -840,7 +841,10 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
         .clone()
         .with_options(options)
         .with_max_rec_depth(max_rec);
-    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.clone().with_to_cold(cold), flags);
+    let ctx = lean_types::lean::core_m::ContextApi::with_option_flags(
+        ctx.clone().with_to_cold(cold),
+        flags,
+    );
     core_run_with(x, ctx.into_obj(), st)
 }
 
@@ -848,7 +852,7 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
 /// `reportViolation`; then `withOptionsUnrestricted f x`.
 #[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM._lam_0", erased = [0], world, boxed)]
 pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
-    let f = if lean_types::compat::core_ctx_is_recording_deps(core_ctx(ctx)) {
+    let f = if lean_types::lean::core_m::ContextApi::is_recording_deps(core_ctx(ctx)) {
         REPORT_VIOLATION.get().clone()
     } else {
         f

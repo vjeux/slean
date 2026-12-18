@@ -5,8 +5,8 @@
 
 use crate::containers::phash_map::PersistentHashMapExt;
 use lean_obj::Value;
-use lean_types::compat::KernelConstants;
 use lean_types::init::prelude::Name;
+use lean_types::lean::const_map::ConstMap;
 use lean_types::lean::const_map::ConstMapApi as _;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::ConstantInfo;
@@ -39,7 +39,7 @@ pub trait ConstMapExt: Sized {
     fn fold<S>(&self, init: S, f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S;
 }
 
-impl ConstMapExt for KernelConstants {
+impl ConstMapExt for ConstMap {
     fn imported_obj(&self) -> &lean_obj::Obj {
         self.map1().as_obj()
     }
@@ -71,8 +71,8 @@ impl ConstMapExt for KernelConstants {
 
 /// `{}`: an empty constant map, `{ map₁ := .empty, map₂ := {} }`, where `ImportedConsts.empty` is
 /// `{ cache? := none, tree := .merged .anonymous none #[] }`.
-pub fn empty() -> KernelConstants {
-    KernelConstants::mk(
+pub fn empty() -> ConstMap {
+    ConstMap::mk(
         Value::from_obj(empty_imported_obj()),
         PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
     )
@@ -96,7 +96,7 @@ pub fn empty_imported_obj() -> lean_obj::Obj {
 
 /// The kernel environment's empty module index of imported constants: `importedExtraConsts :=
 /// .empty` (`ImportedConsts Unit`).
-pub fn empty_const_mod_idx() -> lean_types::compat::KernelConstModIdx {
+pub fn empty_const_mod_idx() -> lean_types::lean::const_trie::ImportedConsts<lean_obj::Obj> {
     Value::from_obj(empty_imported_obj())
 }
 

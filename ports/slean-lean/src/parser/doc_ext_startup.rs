@@ -8,6 +8,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 
 fn sh<T: lean_obj::Value>(v: T) -> T {
     lean_obj::Shared::new(v).into_inner()
@@ -139,7 +140,7 @@ fn module_doc_ext(
     use lean_types::OptionApi as _;
 
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         sh(name),
         sh(add_entry.into_obj()),
         sh(add_imported.into_obj()),

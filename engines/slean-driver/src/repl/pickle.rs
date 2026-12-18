@@ -12,6 +12,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::core_m::RecordedDepsApi as _;
 use lean_types::lean::data::open_decl::OpenDeclView;
 use lean_types::lean::declaration::{
     ConstantInfo, ConstantInfoView, DefinitionSafety, DefinitionValApi as _,
@@ -299,7 +300,7 @@ fn core_state_with(
         dng,
         trace,
         cache,
-        lean_types::compat::recorded_deps_mk(
+        lean_types::lean::core_m::RecordedDeps::mk(
             LArray::new(),
             slean_lean::lean_globals::lean::data::options::EMPTY
                 .get()
@@ -308,6 +309,8 @@ fn core_state_with(
             Nat::small(0),
             Nat::small(0),
             Nat::small(0),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
         ),
         messages,
         info,

@@ -51,7 +51,7 @@ pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
 
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "Try", "trySuggestionExtension"]),
         try_suggestion_add_entry().into_obj(),
         lean_obj::LArray::<Obj>::from_vec(Vec::new()).into_obj(),

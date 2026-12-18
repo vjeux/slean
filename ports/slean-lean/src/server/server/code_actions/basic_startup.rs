@@ -9,6 +9,8 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::AttributeKind;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CoreM;
@@ -58,7 +60,7 @@ pub fn init_fn_code_action_provider_ext() -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
 
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         name(&["Lean", "Server", "codeActionProviderExt"]),
         name_set_insert_pap().into_obj(),
         provider_ext_add_imported_pap().into_obj(),
@@ -254,7 +256,7 @@ pub fn provider_attr_add_l(
             decl.into_obj(),
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
         crate::core::rt::core_m::CoreOps::modify_env(m, |_| env);
     }

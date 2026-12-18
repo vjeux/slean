@@ -73,7 +73,9 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
 fn state_at(env: &LeanEnvironment, decl_name: &Name) -> SimpleGroundExtState {
     if slean_record::active() {
         slean_record::keyed::read(
-            slean_record::keyed::ext_fp(&lean_types::compat::env_ext_name(ext())),
+            slean_record::keyed::ext_fp(
+                &lean_types::lean::environment::EnvExtensionApi::name(ext()).clone(),
+            ),
             decl_name,
         );
     }

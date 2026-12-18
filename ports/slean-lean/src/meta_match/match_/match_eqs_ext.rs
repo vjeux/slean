@@ -94,7 +94,7 @@ pub mod exports {
                 &mode,
                 crate::meta_match::names::anonymous(),
                 true,
-                lean_types::compat::write_log_unlogged(),
+                lean_types::lean::environment::WriteLog::unlogged(),
             )
         });
         Ok(())

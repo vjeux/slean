@@ -72,7 +72,7 @@ pub fn mk_label_ext(name: Name) -> Result<Obj, IoError> {
     let export_entry = Closure::from_fn(2, |args| {
         label_ext_export_entry(args.into_iter().nth(1).expect("the entry"))
     });
-    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
         add_entry.into_obj(),
         LArray::<Obj>::new().into_obj(),

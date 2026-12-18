@@ -6,6 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     EnvExtensionApi, EnvironmentHeaderApi as _, LeanEnvironmentApi as _,
 };
@@ -226,7 +227,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
                 &mode,
                 crate::meta_match::names::anonymous(),
                 true,
-                lean_types::compat::write_log_unlogged(),
+                lean_types::lean::environment::WriteLog::unlogged(),
             )
         });
     }

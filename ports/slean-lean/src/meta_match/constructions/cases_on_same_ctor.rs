@@ -5,6 +5,7 @@
 use super::*;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::expr::{BinderInfo, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::r#match::matcher_info::{
@@ -132,7 +133,7 @@ pub fn set_tag(
             d.clone(),
             &mode,
             d,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(())

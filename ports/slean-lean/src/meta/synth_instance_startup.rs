@@ -6,6 +6,7 @@
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::options::Option as LeanOption;
+use lean_types::lean::meta::basic::ConfigApi as _;
 
 /// The option's name and its `decl_name%`, in `namespace Lean.Meta`.
 fn option(
@@ -149,7 +150,7 @@ pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
     use lean_types::lean::meta::basic::{Config, ProjReductionKind};
     static C: lean_obj::LeanLazy<Config> = lean_obj::LeanLazy::new(|| {
-        lean_types::compat::meta_config_mk(
+        lean_types::lean::meta::basic::Config::mk(
             true,  // foApprox
             true,  // ctxApprox
             false, // quasiPatternApprox
@@ -170,6 +171,7 @@ pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
             true,  // zetaUnused
             true,  // zetaHave
             false, // canUnfoldPredicateConfig := .default
+            true,  // stringLitToCtor
         )
     });
     C.get().clone()

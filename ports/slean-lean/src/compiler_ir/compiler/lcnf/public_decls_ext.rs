@@ -137,7 +137,7 @@ pub fn env_ext_modify_state(
     e: &EnvExtension<Obj>,
     f: Closure,
 ) -> LeanEnvironment {
-    let env = if lean_types::compat::env_ext_log_writes(e) {
+    let env = if lean_types::lean::environment::EnvExtensionApi::log_writes(e) {
         crate::env::environment::panic_unlogged_write(e.clone(), &env)
     } else {
         env

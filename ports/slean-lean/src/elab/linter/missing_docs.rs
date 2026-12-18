@@ -10,6 +10,7 @@ use crate::core::rt::names::name;
 use crate::elab::linter::rt_helpers::log_lint;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -1156,6 +1157,6 @@ pub fn add_handler(
         lean_obj::Value::into_obj(entry),
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }

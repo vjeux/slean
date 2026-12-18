@@ -3,6 +3,7 @@
 //! exports in <= v4.35, `lean_get_max_ctor_fields`, and runtime version constants.
 
 use lean_obj::{LByteArray, LString};
+use lean_types::lean::data::options::MonadOptionsApi as _;
 
 #[unsafe(no_mangle)]
 extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_void {
@@ -56,7 +57,9 @@ fn monad_options_adapter_matches_v4_36_layout() {
     use lean_obj::Value as _;
     let a = LString::new("restricted").into_obj();
     let b = LString::new("unrestricted").into_obj();
-    let inst = lean_types::compat::monad_options_mk(a, b);
-    let got = LString::cast_ref(lean_types::compat::monad_options_get_unrestricted(&inst));
+    let inst = lean_types::lean::data::options::MonadOptions::<lean_obj::Obj>::mk(a, b);
+    let got = LString::cast_ref(
+        lean_types::lean::data::options::MonadOptionsApi::get_options_unrestricted(&inst),
+    );
     assert_eq!(got.as_str(), "unrestricted");
 }

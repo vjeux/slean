@@ -7,6 +7,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::extern_attr::ExternAttrData;
+use lean_types::lean::compiler::ir::basic::DeclInfoApi as _;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltApi, AltView, Arg, ArgView, CtorInfo, CtorInfoApi, CtorInfoView, Decl, DeclApi,
     DeclInfo, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType, IRTypeApi,
@@ -475,7 +476,11 @@ pub fn decl_is_extern(d: &Decl) -> bool {
 pub fn decl_get_info(d: &Decl) -> DeclInfo {
     match d.view() {
         DeclView::Fdecl { info, .. } => info.clone(),
-        _ => lean_types::compat::ir_decl_info_mk(LOption::none(), Nat::small(0), Nat::small(0)),
+        _ => lean_types::lean::compiler::ir::basic::DeclInfo::mk(
+            LOption::none(),
+            Nat::small(0),
+            Nat::small(0),
+        ),
     }
 }
 
@@ -509,7 +514,11 @@ pub fn mk_dummy_extern_decl(f: Name, xs: LArray<Param>, ty: IRType) -> Decl {
         xs,
         ty,
         FnBody::unreachable(),
-        lean_types::compat::ir_decl_info_mk(LOption::none(), Nat::small(0), Nat::small(0)),
+        lean_types::lean::compiler::ir::basic::DeclInfo::mk(
+            LOption::none(),
+            Nat::small(0),
+            Nat::small(0),
+        ),
     )
 }
 

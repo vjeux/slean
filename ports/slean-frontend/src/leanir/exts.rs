@@ -3,6 +3,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::environment::{
     AsyncMode, AsyncModeApi as _, EnvExtension, LeanEnvironment as Environment,
     PersistentEnvExtension,
@@ -173,7 +174,7 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
             d.clone().into_obj(),
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         );
     }
     for d in &decls {

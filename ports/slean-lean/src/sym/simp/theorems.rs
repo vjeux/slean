@@ -701,7 +701,7 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
             crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
                 .get()
                 .clone();
-        let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
+        let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
             name,
             insert_pap().into_obj(),
             initial.into_obj(),

@@ -237,7 +237,7 @@ pub fn init_fn_package_check_ext()
         .fold(Name::anonymous(), |p, s| {
             Name::str(p, lean_obj::LString::new(s))
         });
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         name,
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),
@@ -262,6 +262,7 @@ pub mod package_code_quality_check_attr {
     use crate::elab::linter::env_linter_frontend::builtin_env_linter_attr::{
         ci_type, run_meta, throw_core,
     };
+    use lean_types::lean::environment::WriteLogApi as _;
 
     use lean_obj::{LString, Obj, Value};
     use lean_types::init::prelude::Name;
@@ -356,7 +357,7 @@ pub mod package_code_quality_check_attr {
                 decl.into_obj(),
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             )
         });
         Ok(())

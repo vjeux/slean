@@ -490,7 +490,7 @@ pub fn elab_register_error_explanation(
                 entry.clone(),
                 &lean_types::lean::environment::AsyncMode::from_obj(async_mode.clone()),
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
+                lean_types::lean::environment::WriteLog::missing(),
             );
             s.with_env(env)
         });

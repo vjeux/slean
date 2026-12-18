@@ -10,6 +10,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, InductiveValApi};
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment, LeanEnvironmentApi};
 use lean_types::lean::util::collect_axioms::{
     ExportedAxiomsState, ExportedAxiomsStateApi, State, StateApi,
@@ -347,7 +348,7 @@ pub fn init_fn_exported_axioms_ext() -> Result<
         lean_obj::LString::new("exportedAxiomsExt"),
     );
     let name = lean_obj::Shared::new(name).into_inner();
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name,
         eae_mk_initial_pap(default.clone()).into_obj(),
         eae_add_imported_pap().into_obj(),

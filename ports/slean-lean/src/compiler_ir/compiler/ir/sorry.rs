@@ -148,7 +148,7 @@ pub fn update_sorry_dep(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<LArray<De
                         xs.clone(),
                         r#type.clone(),
                         body.clone(),
-                        lean_types::compat::ir_decl_info_with_sorry_dep_q(
+                        lean_types::lean::compiler::ir::basic::DeclInfoApi::with_sorry_dep_q(
                             info.clone(),
                             LOption::some(g.clone()),
                         ),

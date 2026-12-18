@@ -9,6 +9,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compiler::lcnf::spec_info::{
     SpecEntry, SpecEntryApi as _, SpecState, SpecStateApi as _,
 };
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 
 type SpecMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, SpecEntry>;
@@ -54,7 +55,7 @@ pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
         replay_filter().into_obj(),
         add_entry_fn().into_obj(),
     );
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         SPEC_EXTENSION.get().clone(),
         add_entry_fn().into_obj(),
         add_imported_fn().into_obj(),

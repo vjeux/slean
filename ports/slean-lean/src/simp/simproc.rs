@@ -945,7 +945,7 @@ pub fn register_simproc(
             &mode,
             Name::anonymous(),
             true,
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
     Ok(())
@@ -1446,7 +1446,7 @@ lean_obj::import! {
 /// set `ref?` holds (or empty).
 #[lean_obj::lean_export("Lean.Meta.Simp.mkSimprocExt", io, boxed)]
 pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<SimprocExtension> {
-    let descr = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
+    let descr = crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         name,
         mk_simproc_ext_lam_4_pap(ref_q.into_obj()).into_obj(),
         mk_simproc_ext_lam_3_pap().into_obj(),

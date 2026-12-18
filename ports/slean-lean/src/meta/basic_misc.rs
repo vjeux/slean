@@ -10,6 +10,8 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
+use lean_types::lean::core_m::RecordedDepsApi as _;
+use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal, InductiveValApi as _};
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalDecl;
@@ -500,7 +502,7 @@ pub fn pp_context_run_core_m(
         >(lean_types::init::system::st::Ref::cast_ref(
             crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
         )));
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::new("<PrettyPrinter>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -518,18 +520,19 @@ pub fn pp_context_run_core_m(
         lean_types::Option::none(),
         inherited,
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         lean_obj::Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
         crate::env::core_m::option_flags_of_options(&opts),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
     let recorded_deps = {
-        lean_types::compat::recorded_deps_mk(
+        lean_types::lean::core_m::RecordedDeps::mk(
             lean_obj::LArray::new(),
             crate::lean_globals::lean::data::options::EMPTY
                 .get()
@@ -538,38 +541,29 @@ pub fn pp_context_run_core_m(
             lean_obj::Nat::small(0),
             lean_obj::Nat::small(0),
             lean_obj::Nat::small(0),
+            lean_obj::LArray::new(),
+            lean_obj::LArray::new(),
         )
         .into_obj()
     };
-    let st = lean_types::compat::core_state_mk(
-        pp.env().clone(),
-        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+    let st = lean_types::lean::core_m::State::mk(pp.env().clone(), slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
-            .add(&lean_obj::Nat::small(1)),
-        lean_types::init::meta_types::NameGenerator::mk(
+            .add(&lean_obj::Nat::small(1)), lean_types::init::meta_types::NameGenerator::mk(
             Name::str(Name::anonymous(), lean_obj::LString::new("_pp_uniq")),
             lean_obj::Nat::small(1),
-        ),
-        lean_types::lean::core_m::DeclNameGenerator::mk(
+        ), lean_types::lean::core_m::DeclNameGenerator::mk(
             Name::anonymous(),
             lean_obj::Nat::small(1),
             lean_types::List::nil(),
-        ),
-        <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
+        ), <lean_types::lean::util::trace::TraceState as lean_types::lean::util::trace::TraceStateApi>::mk(
             0,
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        recorded_deps,
-        crate::lean_globals::lean::message::EMPTY.get().clone(),
-        <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
+        ), lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()), lean_obj::Value::from_obj(recorded_deps), crate::lean_globals::lean::message::EMPTY.get().clone(), <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        lean_obj::LArray::new(),
-    );
+        ), lean_obj::LArray::new());
     let r = core_m_to_io(x, ctx.into_obj(), st.into_obj())?;
     // `(a, s)`: the result.
     Ok(

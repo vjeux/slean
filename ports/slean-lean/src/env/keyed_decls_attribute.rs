@@ -635,7 +635,7 @@ pub fn init(
     use lean_types::lean::keyed_decls_attribute::{DefApi, KeyedDeclsAttributeApi};
     let after_compilation = || AttributeApplicationTime::AfterCompilation;
     let table_ref = st_mk_ref_k(Table::empty().into_obj());
-    let d = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
+    let d = crate::env::scoped_env_extension::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         attr_decl_name.clone(),
         kda_mk_initial_lam_pap(table_ref.clone()).into_obj(),
         kda_of_olean_entry_lam_pap(df.clone().into_obj()).into_obj(),

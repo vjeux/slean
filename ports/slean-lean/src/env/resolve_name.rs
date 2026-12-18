@@ -5,6 +5,8 @@
 
 use crate::env::env_extension::{is_tagged, simple_state_ref};
 use crate::env::environment::{contains, contains_off_branch, contains_on_branch};
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 
 use crate::data::data::name::{is_atomic, is_prefix_of};
 use lean_obj::closure::Closure;
@@ -714,7 +716,7 @@ pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
         lean_types::Prod::new(a, e).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
+        lean_types::lean::environment::WriteLog::missing(),
     )
 }
 
@@ -2885,7 +2887,7 @@ pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_err
     use lean_types::{OptionApi as _, init::prelude::InhabitedApi as _};
     let name = lean_obj::Shared::new(crate::core::rt::names::name(&["Lean", "aliasExtension"]))
         .into_inner();
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         name,
         alias_add_entry_pap().into_obj(),
         alias_add_imported_pap().into_obj(),

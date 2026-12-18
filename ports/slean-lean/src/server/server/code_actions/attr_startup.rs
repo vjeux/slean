@@ -9,6 +9,8 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::AttributeKind;
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::server::code_actions::attr::{
     CommandCodeActionEntry, CommandCodeActionEntryApi as _, CommandCodeActions,
@@ -122,7 +124,7 @@ fn register_ext(
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
         PersistentEnvExtensionDescrApi as _,
     };
-    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+    let core = lean_types::lean::environment::PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
         name(&["Lean", "CodeAction", ext_name]),
         mk_initial.into_obj(),
         add_imported.into_obj(),
@@ -465,7 +467,7 @@ fn add_entry(m: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
             entry,
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
+            lean_types::lean::environment::WriteLog::missing(),
         )
     });
 }

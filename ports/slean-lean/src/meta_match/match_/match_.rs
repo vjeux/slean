@@ -23,6 +23,7 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
 };
+use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, Literal, MVarId};
 use lean_types::lean::level::Level;
@@ -2188,7 +2189,7 @@ pub fn mk_matcher_aux_definition(
                             &mode,
                             crate::meta_match::names::anonymous(),
                             true,
-                            lean_types::compat::write_log_missing(),
+                            lean_types::lean::environment::WriteLog::missing(),
                         )
                     });
                     let (n, mi) = (name.clone(), mi.clone());

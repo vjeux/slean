@@ -7,6 +7,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Shared, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 use lean_types::{Prod, ProdApi as _};
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 
@@ -61,7 +62,7 @@ pub fn init_fn_function_summaries_ext() -> Result<Obj, IoError> {
         replay_filter().into_obj(),
         add_entry_fn().into_obj(),
     );
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = lean_types::lean::env_extension::SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         FUNCTION_SUMMARIES_EXT.get().clone(),
         add_entry_fn().into_obj(),
         add_imported_fn().into_obj(),

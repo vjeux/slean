@@ -8,8 +8,8 @@
 
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
+use lean_types::init::prelude::NameApi as _;
 use lean_types::lean::environment::LeanEnvironment;
-use lean_types::prelude::*;
 
 /// `isGrindAnnotatedModule env modIdx`: the module was marked `grind_annotated`.
 #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.isGrindAnnotatedModule", boxed)]
@@ -24,7 +24,12 @@ pub fn is_grind_annotated_module(env: LeanEnvironment, mod_idx: &Nat) -> bool {
     let header = crate::env::environment::header(&env);
     let module_name = mod_idx
         .to_small()
-        .map(|i| lean_types::compat::env_header_module_name(&header, i))
+        .map(|i| {
+            lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+                .get(i)
+                .cloned()
+                .unwrap_or_else(lean_types::init::prelude::Name::anonymous)
+        })
         .unwrap_or_else(Name::anonymous);
     crate::tactic_meta::grind_elab::lint::name_set_contains(&state, &module_name)
 }

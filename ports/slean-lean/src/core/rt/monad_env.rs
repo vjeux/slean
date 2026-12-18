@@ -11,6 +11,7 @@
 use super::core_m::CoreResult;
 use super::trace::TraceM;
 use lean_obj::LString;
+use lean_types::init::prelude::NameApi as _;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::{ContextApi, StateApi};
 use lean_types::lean::declaration::ConstantInfo;
@@ -84,7 +85,10 @@ pub fn mk_unknown_identifier_message_core(
             let header = crate::env::environment::header(env);
             let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
             // `env.header.moduleNames[idx]!`
-            let m = lean_types::compat::env_header_module_name(&header, i);
+            let m = lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
+                .get(i)
+                .cloned()
+                .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
             let mod_msg = crate::data::vocab::message::message_of_name(m);
             if crate::core::private_name::is_private_name(hint) {
                 comp(
