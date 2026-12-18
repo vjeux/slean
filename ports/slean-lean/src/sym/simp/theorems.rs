@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewrite theorems for `Sym.simp`, built from declarations
 //! and terms (`mkTheoremFromDecl`, `mkTheoremFromExpr`: the equation, its pattern, whether it
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.
@@ -16,11 +16,8 @@ use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::level::Level;
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
-use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
-use lean_types::lean::metavar_context::MetavarContext;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
@@ -58,25 +55,22 @@ fn theorem_pairs_of(
     )
 }
 
-/// `thms.getMatch mctx e`.
+/// `thms.getMatch e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.getMatch", boxed)]
-pub fn theorems_get_match(thms: &Theorems, mctx: &MetavarContext, e: &Expr) -> LArray<Theorem> {
+pub fn theorems_get_match(thms: &Theorems, e: &Expr) -> LArray<Theorem> {
     theorems_of(crate::sym::simp::discr_tree::get_match(
-        mctx,
         &erase(thms.thms()),
         e,
     ))
 }
 
-/// `thms.getMatchWithExtra mctx e`.
+/// `thms.getMatchWithExtra e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.getMatchWithExtra", boxed)]
 pub fn theorems_get_match_with_extra(
     thms: &Theorems,
-    mctx: &MetavarContext,
     e: &Expr,
 ) -> LArray<lean_types::Prod<Theorem, Nat>> {
     theorem_pairs_of(crate::sym::simp::discr_tree::get_match_with_extra(
-        mctx,
         &erase(thms.thms()),
         e,
     ))
@@ -214,10 +208,10 @@ fn select_eq_key(m: &mut MetaM<'_>, ty: &Expr) -> Res<(Expr, (Expr, EqAdaptation
     ))
 }
 
-/// `wrapProof pattern expr adaptation` (private): the proof of the equation.
+/// `wrapProof numVars expr adaptation` (private): the proof of the equation.
 fn wrap_proof(
     m: &mut MetaM<'_>,
-    pattern: &Pattern,
+    num_vars: usize,
     expr: Expr,
     adaptation: EqAdaptation,
 ) -> Res<Expr> {
@@ -227,30 +221,14 @@ fn wrap_proof(
         EqAdaptation::Iff => PROPEXT.get(),
         EqAdaptation::EqTrue => EQ_TRUE.get(),
     };
-    wrap_inner(m, pattern, expr, wrap)
+    wrap_inner(m, num_vars, expr, wrap)
 }
 
-/// `wrapProof.wrapInner pattern expr wrap`: `wrap` applied under the pattern variables.
-fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> Res<Expr> {
-    let expr = match expr.view() {
-        ExprView::Const { decl_name, us } if us.iter().next().is_none() => {
-            let ls: Vec<Level> = pattern
-                .level_params()
-                .iter()
-                .map(|p| Level::param(p.clone()))
-                .collect();
-            let mut l = lean_types::List::nil();
-            for u in ls.into_iter().rev() {
-                l = lean_types::List::cons(u, l);
-            }
-            Expr::r#const(decl_name.clone(), l)
-        }
-        _ => expr.clone(),
-    };
+/// `wrapProof.wrapInner numVars expr wrap`: `wrap` applied under the first `numVars` binders.
+fn wrap_inner(m: &mut MetaM<'_>, num_vars: usize, expr: Expr, wrap: &Name) -> Res<Expr> {
     let ty = crate::meta::imports::infer_type(m, expr.clone())?;
-    let n = pattern.var_types().len();
     let wrap = wrap.clone();
-    m.forall_telescope_aux_aux(false, Some(n), ty, false, false, |m, xs, _| {
+    m.forall_telescope_aux_aux(false, Some(num_vars), ty, false, false, |m, xs, _| {
         let xs_l = LArray::from_vec(xs.to_vec());
         let h = crate::meta::imports::mk_app_n(expr, &xs_l);
         let w = crate::meta::app_builder::exports::mk_app_m(m, wrap, LArray::from_vec(vec![h]))?;
@@ -267,46 +245,29 @@ fn wrap_inner(m: &mut MetaM<'_>, pattern: &Pattern, expr: Expr, wrap: &Name) -> 
     })
 }
 
-/// `mkRhsVarMask numVars rhs` (private): bit `i` set iff pattern variable `i` occurs in `rhs`.
-fn mk_rhs_var_mask(num_vars: usize, rhs: &Expr) -> Nat {
-    let mut mask = Nat::small(0);
-    for i in (0..num_vars).rev() {
-        mask = mask.mul(&Nat::small(2));
-        if slean_leanobj::loose_bvars::has_loose_bvar_at(
-            rhs,
-            &Nat::from_u64((num_vars - 1 - i) as u64),
-        ) {
-            mask = mask.add(&Nat::small(1));
-        }
-    }
-    mask
-}
-
 /// `mkTheoremFromDecl declName`: the rewrite theorem of the declaration.
 pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem> {
     let (pattern, (rhs, adaptation)) =
         mk_pattern_from_decl_with_key(m, decl_name, select_eq_key, true)?;
+    let n = pattern.var_types().len();
     let expr = wrap_proof(
         m,
-        &pattern,
+        n,
         Expr::r#const(decl_name.clone(), lean_types::List::nil()),
         adaptation,
     )?;
-    let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
-    let mask = mk_rhs_var_mask(n, &rhs);
-    Ok(Theorem::mk(expr, pattern, rhs, perm, mask))
+    Ok(Theorem::mk(expr, pattern, rhs, perm))
 }
 
 /// `mkTheoremFromExpr e`: the rewrite theorem of the proof `e`.
 pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
     let (pattern, (rhs, adaptation)) =
         mk_pattern_from_expr_with_key(m, e, &lean_types::List::nil(), select_eq_key, true)?;
-    let expr = wrap_proof(m, &pattern, e.clone(), adaptation)?;
     let n = pattern.var_types().len();
+    let expr = wrap_proof(m, n, e.clone(), adaptation)?;
     let perm = is_perm(n, pattern.pattern(), &rhs);
-    let mask = mk_rhs_var_mask(n, &rhs);
-    Ok(Theorem::mk(expr, pattern, rhs, perm, mask))
+    Ok(Theorem::mk(expr, pattern, rhs, perm))
 }
 
 // ----- C entries (the compiled signatures' argument forms)

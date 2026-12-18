@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Canon.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Canon.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the type-directed canonicalizer (`Sym.canon`): types and instances
 //! normalized, instances re-synthesized, targeted reductions (projections, `match`/`ite`/`cond`,
 //! `Nat` arithmetic) applied.
@@ -35,11 +35,6 @@ name! {
     OF_NAT = "OfNat.ofNat",
     NAT = "Nat",
     INT = "Int",
-    BITVEC = "BitVec",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    BITVEC_OF_NAT_LT = "BitVec.ofNatLT",
-    FIN = "Fin",
-    FIN_OF_NAT = "Fin.ofNat",
     TRUE = "True",
     FALSE = "False",
     EQ = "Eq",
@@ -352,9 +347,6 @@ fn canon_inst_core(s: &mut SymM<'_>, e: &Expr, ty: &Expr, report: bool) -> Res<E
 /// `canon.canonInst' e report`: an instance re-synthesized, without the cache.
 fn canon_inst_prime(s: &mut SymM<'_>, it: bool, e: &Expr, report: bool) -> Res<Expr> {
     let ty = crate::meta::imports::infer_type(meta(s), e.clone())?;
-    if !it && crate::meta::infer_type::is_prop(meta(s), &ty)? {
-        return Ok(e.clone());
-    }
     let ty2 = canon_inside_type_prime(s, it, &ty)?;
     canon_inst_core(s, e, &ty2, report)
 }
@@ -760,9 +752,6 @@ fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
         return canon_cond(s, it, &f, &alpha, &c, &a, &b);
     }
     let f = e.get_app_fn().clone();
-    if matches!(f.view(), ExprView::Lam { .. }) && it {
-        return canon(s, it, &crate::data::vocab::expr2::head_beta(e.clone()));
-    }
     let ExprView::Const { decl_name, .. } = f.view() else {
         return canon_app_and_post(s, it, e);
     };

@@ -98,9 +98,8 @@ pub fn spec_theorems_find_specs(
 ) -> MetaResult<Vec<InternalSpecAttrSpecTheorem>> {
     let e = meta_s(s).instantiate_mvars(e.clone());
     let e = share_common(s, e)?;
-    let mctx = meta_s(s).mctx();
     let specs: DiscrTree<Obj> = DiscrTree::from_obj(database.specs().clone().into_obj());
-    let candidates = crate::sym::simp::discr_tree::get_match(&mctx, &specs, &e);
+    let candidates = crate::sym::simp::discr_tree::get_match(&specs, &e);
     let mut candidates: Vec<InternalSpecAttrSpecTheorem> = candidates
         .iter()
         .map(|o| InternalSpecAttrSpecTheorem::from_obj(o.clone()))

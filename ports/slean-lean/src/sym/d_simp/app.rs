@@ -1,6 +1,6 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/App.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/DSimp/App.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on the arguments of an application, skipping proofs
-//! and (unless configured) instances, as `ProofInstInfo` marks them.
+//! and instances, as `ProofInstInfo` marks them.
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
@@ -8,7 +8,7 @@
 use crate::core::rt::views::ExprExt;
 use crate::sym::alpha_share_builder::update_app_s;
 #[allow(unused_imports)]
-use crate::sym::d_simp::d_simp_m::{Res, dsimp, get_config, sym};
+use crate::sym::d_simp::d_simp_m::{Res, dsimp, sym};
 use crate::sym::proof_inst_info::get_proof_inst_info_of_expr_q;
 use lean_obj::LArray;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -50,11 +50,9 @@ fn go(
     };
     let (f, a) = (f.clone(), a.clone());
     let fr = go(d, args_info, i - 1, &f)?;
-    // `Config.instances` exists from v4.34 (DSimp is held on v4.33, spec 036).
-    let simp_in_instances = get_config(d)?.instances();
     let skip = match args_info {
         Some(ai) => match ai.get(i - 1) {
-            Some(info) => info.is_proof() || (info.is_instance() && !simp_in_instances),
+            Some(info) => info.is_proof() || info.is_instance(),
             None => false,
         },
         None => false,

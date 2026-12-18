@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Simp/Attr.lean` (Copyright (c) 2026 Amazon.com,
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Simp/Attr.lean` (Copyright (c) 2026 Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): adding declarations to a `Sym.simp` theorem set, and
 //! reading the default set.
 //!
@@ -37,10 +37,10 @@ pub fn add_sym_simp_theorem(
 }
 
 /// "Cannot add `attrName` attribute to `declName`: {why}".
-fn cannot_add(m: &mut MetaM<'_>, attr_name: &str, decl_name: &Name, why: &str) -> Res<()> {
+fn cannot_add(m: &mut MetaM<'_>, attr_name: &Name, decl_name: &Name, why: &str) -> Res<()> {
     let msg = crate::m!(
         "Cannot add `",
-        attr_name.to_string(),
+        crate::data::vocab::message::message_of_name(attr_name.clone()),
         "` attribute to `",
         crate::core::rt::message::MessageData::from_obj(
             crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false)
@@ -52,16 +52,14 @@ fn cannot_add(m: &mut MetaM<'_>, attr_name: &str, decl_name: &Name, why: &str) -
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
-/// `addSymSimpDecl ext attrName declName attrKind validate`: a proposition added to `ext` as a
-/// rewrite theorem, a definition's equation theorems otherwise, each checked by `validate` first;
-/// `attrName` names the attribute in the errors.
-pub fn add_sym_simp_decl(
+/// `mkSymSimpAttr`'s `add`'s `go`: a proposition added to `ext` as a rewrite theorem, a
+/// definition's equation theorems otherwise; `attrName` names the attribute in the errors.
+fn add_decl(
     m: &mut MetaM<'_>,
     ext: &Obj,
-    attr_name: &str,
+    attr_name: &Name,
     decl_name: &Name,
     attr_kind: u8,
-    validate: &lean_obj::closure::Closure,
 ) -> Res<()> {
     use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
     let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
@@ -93,9 +91,6 @@ pub fn add_sym_simp_decl(
         );
     };
     for name in &names {
-        validate
-            .call(m, vec![name.clone().into_obj()])
-            .map_err(Exception::from_obj)?;
         add_sym_simp_theorem(m, ext, name, attr_kind)?;
     }
     Ok(())
@@ -121,42 +116,16 @@ pub fn entry_add_sym_simp_theorem(
     add_sym_simp_theorem(m, &ext, &decl_name, attr_kind as u8)
 }
 
-/// `addSymSimpDecl ext attrName declName attrKind validate`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.addSymSimpDecl", boxed, repr(x3 = u8))]
-pub fn entry_add_sym_simp_decl(
-    m: &mut MetaM<'_>,
-    ext: Obj,
-    attr_name: lean_obj::LString,
-    decl_name: Name,
-    attr_kind: lean_types::lean::attributes::AttributeKind,
-    validate: Obj,
-) -> Res<()> {
-    let validate = lean_obj::closure::Closure::from_obj(validate);
-    add_sym_simp_decl(
-        m,
-        &ext,
-        attr_name.as_str(),
-        &decl_name,
-        attr_kind as u8,
-        &validate,
-    )
-}
-
 // ----- `mkSymSimpAttr`: the attribute of a theorem set (its implementation built from closures
 // of exported functions).
 
 lean_obj::import! {
     /// `mkSymSimpAttr._lam_0`: the attribute's `erase`.
     pap fn erase_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__0___boxed" / 4;
-    /// `mkSymSimpAttr._lam_1`: `addSymSimpDecl`'s default `validate` (`fun _ => pure ()`).
-    pap fn validate_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed" / 6;
-}
-// spec 036 FR4: `mkSymSimpAttr._lam_2` was added in v4.34 (`slean-sym` exports 0 modules on <= v4.35).
-
-lean_obj::import! {
-    /// `mkSymSimpAttr._lam_2`: the attribute's `add`.
-    pap fn add_pap(x: Obj, attr_name: Obj, ext: Obj, validate: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed" / 10;
+    /// `mkSymSimpAttr._lam_1`: the attribute's `add` (an empty `Std.DTreeMap`, `ext` and
+    /// `attrName` captured).
+    pap fn add_pap(leaf: Obj, ext: Obj, attr_name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__1___boxed" / 9;
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
@@ -194,48 +163,25 @@ pub fn entry_mk_sym_simp_attr_lam_0(
     Err(Exception::error(r, msg))
 }
 
-/// `mkSymSimpAttr._lam_1 _`: `pure ()`.
+/// `mkSymSimpAttr._lam_1 declName _ attrKind`: `discard <| go.run {} {}`.
 #[lean_obj::lean_export(
     "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_1",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
-pub fn entry_mk_sym_simp_attr_lam_1(_m: &mut MetaM<'_>, _decl_name: &Obj) -> Res<Obj> {
-    Ok(Obj::boxed(0))
-}
-
-/// `mkSymSimpAttr._lam_2 declName _ attrKind`: `discard <| (addSymSimpDecl ext (toString
-/// attrName) declName attrKind).run {} {}`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Sym.Simp.mkSymSimpAttr._lam_2",
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn entry_mk_sym_simp_attr_lam_2(
+pub fn entry_mk_sym_simp_attr_lam_1(
     core: &mut crate::core::rt::core_m::CoreM<'_>,
-    _x: Obj,
-    attr_name: Obj,
+    _leaf: Obj,
     ext: Obj,
-    validate: Obj,
+    attr_name: Obj,
     decl_name: Obj,
     _stx: &Obj,
     attr_kind: u8,
 ) -> Res<Obj> {
-    let validate = lean_obj::closure::Closure::from_obj(validate);
     let decl_name: Name = Value::from_obj(decl_name);
-    let attr_name = slean_init::core_data::init::data::to_string::name::name_to_string(
-        Value::from_obj(attr_name),
-        true,
-    );
+    let attr_name: Name = Value::from_obj(attr_name);
     run_meta(core, |m| {
-        add_sym_simp_decl(
-            m,
-            &ext,
-            attr_name.as_str(),
-            &decl_name,
-            attr_kind,
-            &validate,
-        )
+        add_decl(m, &ext, &attr_name, &decl_name, attr_kind)
     })?;
     Ok(Obj::boxed(0))
 }
@@ -260,13 +206,8 @@ pub fn mk_sym_simp_attr(
     )
     .u8(0, 1)
     .finish();
-    let add = add_pap(
-        Obj::boxed(1),
-        attr_name.into_obj(),
-        ext,
-        validate_pap().into_obj(),
-    )
-    .into_obj();
+    // `Std.DTreeMap.Internal.Impl.leaf`.
+    let add = add_pap(Obj::boxed(1), ext, attr_name.into_obj()).into_obj();
     let attr = Obj::new_ctor(0, [core, add, erase_pap().into_obj()], 0).finish();
     crate::env::attributes::register_builtin_attribute(Value::from_obj(attr))
 }

@@ -110,7 +110,7 @@ pub fn entry_goal_apply(s: &mut SymM<'_>, goal: Goal, rule: BackwardRule) -> Res
 
 // ----- GrindM, SimpM and MetaM goal operations
 
-use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::sym::grind::{GrindResult, SimpGoalResult};
 use lean_types::lean::meta::sym::simp::simp_m::{Config as SimpConfig, Methods as SimpMethods};
 use lean_types::monad::{GrindM, MetaM};
@@ -118,18 +118,6 @@ use lean_types::monad::{GrindM, MetaM};
 /// The `SymM` layer of a `GrindM` handle.
 fn grind_sym<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut SymM<'a> {
     g.inner_mut().inner_mut()
-}
-
-/// `instantiateMVars e` in `MetaM` (Lean/MetavarContext.lean), the metavariable context updated.
-fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
-    if !(e.has_expr_mvar() || e.has_level_mvar()) {
-        return e;
-    }
-    let mctx = m.with_state(|st| st.mctx().clone());
-    let r = crate::data::vocab::metavar_context::instantiate::instantiate_mvars_core(mctx, e);
-    let (e, mctx) = (r.fst().clone(), r.snd().clone());
-    m.state().update(|st| st.with_mctx(mctx));
-    e
 }
 
 /// `mkGoal mvarId`: a grind goal for `mvarId` after `Sym`'s preprocessing.

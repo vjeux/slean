@@ -1,7 +1,7 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/DSimp/EvalGround.lean` (Copyright Amazon.com,
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/DSimp/EvalGround.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): `dsimp`'s evaluation of ground terms of the builtin
-//! types (`Nat`, `Int`, `Rat`, `Fin n`, `BitVec n`, the fixed-width integers, `Bool`), one
-//! operation on literal arguments at a time.
+//! types (`Nat`, `Int`, `Rat`, `Fin n`, `BitVec n`, the fixed-width integers), one operation on
+//! literal arguments at a time.
 //!
 //! The values and their operations follow the compiled code exactly: the fixed-width integers'
 //! operations are lean.h's (`lean_uint8_div`, `lean_int8_shift_right`, ...), the others call
@@ -15,7 +15,7 @@ use crate::sym::d_simp::d_simp_m::{Res, sym};
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::lit_values::{
-    get_bitvec_value, get_bool_value, get_fin_value, get_int_value, get_nat_value, get_rat_value,
+    get_bitvec_value, get_fin_value, get_int_value, get_nat_value, get_rat_value,
 };
 use crate::sym::sym_m::share;
 use lean_obj::{Int, Nat};
@@ -94,57 +94,6 @@ name! {
     INT_BMOD = "Int.bmod",
     BEQ = "BEq.beq",
     BNE = "bne",
-    BOOL_AND = "Bool.and",
-    BOOL_OR = "Bool.or",
-    BOOL_NOT = "Bool.not",
-    HAPPEND = "HAppend.hAppend",
-    GET_ELEM = "GetElem.getElem",
-    BV_APPEND = "BitVec.append",
-    BV_SHIFT_LEFT = "BitVec.shiftLeft",
-    BV_USHIFT_RIGHT = "BitVec.ushiftRight",
-    BV_SSHIFT_RIGHT = "BitVec.sshiftRight",
-    BV_SSHIFT_RIGHT_PRIME = "BitVec.sshiftRight'",
-    BV_ROTATE_LEFT = "BitVec.rotateLeft",
-    BV_ROTATE_RIGHT = "BitVec.rotateRight",
-    BV_UDIV = "BitVec.udiv",
-    BV_UMOD = "BitVec.umod",
-    BV_SDIV = "BitVec.sdiv",
-    BV_SMOD = "BitVec.smod",
-    BV_SREM = "BitVec.srem",
-    BV_SMT_UDIV = "BitVec.smtUDiv",
-    BV_SMT_SDIV = "BitVec.smtSDiv",
-    BV_ABS = "BitVec.abs",
-    BV_CLZ = "BitVec.clz",
-    BV_CPOP = "BitVec.cpop",
-    BV_ULT = "BitVec.ult",
-    BV_ULE = "BitVec.ule",
-    BV_SLT = "BitVec.slt",
-    BV_SLE = "BitVec.sle",
-    BV_GET_LSB_D = "BitVec.getLsbD",
-    BV_GET_MSB_D = "BitVec.getMsbD",
-    BV_SET_WIDTH = "BitVec.setWidth",
-    BV_ZERO_EXTEND = "BitVec.zeroExtend",
-    BV_SIGN_EXTEND = "BitVec.signExtend",
-    BV_SET_WIDTH_PRIME = "BitVec.setWidth'",
-    BV_CAST = "BitVec.cast",
-    BV_SHIFT_LEFT_ZERO_EXTEND = "BitVec.shiftLeftZeroExtend",
-    BV_EXTRACT_LSB_PRIME = "BitVec.extractLsb'",
-    BV_REPLICATE = "BitVec.replicate",
-    BV_ALL_ONES = "BitVec.allOnes",
-    BV_TO_NAT = "BitVec.toNat",
-    BV_OF_NAT_CLAMP = "BitVec.ofNatClamp",
-    BV_TO_INT = "BitVec.toInt",
-    BV_OF_INT = "BitVec.ofInt",
-    BV_TO_FIN = "BitVec.toFin",
-    BV_OF_FIN = "BitVec.ofFin",
-    INT8_TO_BITVEC = "Int8.toBitVec",
-    INT16_TO_BITVEC = "Int16.toBitVec",
-    INT32_TO_BITVEC = "Int32.toBitVec",
-    INT64_TO_BITVEC = "Int64.toBitVec",
-    UINT8_TO_BITVEC = "UInt8.toBitVec",
-    UINT16_TO_BITVEC = "UInt16.toBitVec",
-    UINT32_TO_BITVEC = "UInt32.toBitVec",
-    UINT64_TO_BITVEC = "UInt64.toBitVec",
 }
 
 // ----- Values of the builtin types (`get…Value?`, their operations, `ToExpr`)
@@ -152,7 +101,6 @@ name! {
 /// A builtin type of a `match_expr α` (`Fin _` and `BitVec _` up to their argument).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Ty {
-    Bool,
     Nat,
     Int,
     Rat,
@@ -186,8 +134,6 @@ pub(crate) fn ty_of(alpha: &Expr) -> Option<Ty> {
         Ty::Fin
     } else if n == BITVEC.get() && k == 1 {
         Ty::BitVec
-    } else if n == BOOL.get() && k == 0 {
-        Ty::Bool
     } else if n == UINT8.get() && k == 0 {
         Ty::U8
     } else if n == UINT16.get() && k == 0 {
@@ -233,12 +179,6 @@ pub(crate) enum Val {
 
 /// The low `bits` bits of `n` (`UIntN.ofNat`).
 
-/// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.34+'s compiled function; v4.33 has no
-/// `BitVec.ofNatClamp`, and DSimp is held there, spec 036).
-pub(crate) fn of_nat_clamp_compat(w: &Nat, a: &Nat) -> lean_types::init::prelude::BitVec {
-    bva::of_nat_clamp(w, a)
-}
-
 fn nat_bits(n: &Nat, bits: u32) -> u64 {
     if let Some(v) = n.to_u64() {
         return if bits == 64 {
@@ -270,7 +210,6 @@ fn int_bits(i: &Int, bits: u32) -> u64 {
 /// `get…Value? e` for the type `ty`.
 pub(crate) fn get_val(ty: Ty, e: &Expr) -> Option<Val> {
     Some(match ty {
-        Ty::Bool => Val::Bool(get_bool_value(e)?),
         Ty::Nat => Val::Nat(get_nat_value(e)?),
         Ty::Int => Val::Int(get_int_value(e)?),
         Ty::Rat => Val::Rat(get_rat_value(e)?),
@@ -590,15 +529,6 @@ fn nat_shiftr(a: &Nat, s: &Nat) -> Nat {
     Nat::from_limbs(&v)
 }
 
-/// `BitVec.clz x`: v4.37's compiled form is `BitVec.clzFast` (`clz` is noncomputable there, `@[csimp]
-/// clz_eq_clzFast`): `w` on zero, else `w` minus the bit length of `x.toNat`.
-pub(crate) fn bv_clz(
-    w: &Nat,
-    x: &lean_types::init::prelude::BitVec,
-) -> lean_types::init::prelude::BitVec {
-    slean_init::arith::init::data::bit_vec::basic::clz(w, x)
-}
-
 /// `Nat.shiftLeft a s` (`@[extern "lean_nat_shiftl"]`: the runtime's).
 fn nat_shiftl(a: &Nat, s: &Nat) -> Nat {
     a.shiftl(s)
@@ -770,12 +700,6 @@ pub(crate) fn bin_op(op: BinOp, a: &Val, b: &Val) -> Option<Val> {
         (Val::I16(a), Val::I16(b)) => Val::I16(sint_op!(op, *a, *b, i16, 16)),
         (Val::I32(a), Val::I32(b)) => Val::I32(sint_op!(op, *a, *b, i32, 32)),
         (Val::I64(a), Val::I64(b)) => Val::I64(sint_op!(op, *a, *b, i64, 64)),
-        (Val::Bool(a), Val::Bool(b)) => Val::Bool(match op {
-            And => *a && *b,
-            Or => *a || *b,
-            Xor => *a ^ *b,
-            _ => return None,
-        }),
         _ => return None,
     })
 }
@@ -839,7 +763,6 @@ pub(crate) fn pow_nat(a: &Val, k: &Nat) -> Option<Val> {
 /// `a == b` on two values of the same builtin type.
 pub(crate) fn beq(a: &Val, b: &Val) -> Option<bool> {
     Some(match (a, b) {
-        (Val::Bool(a), Val::Bool(b)) => a == b,
         (Val::Nat(a), Val::Nat(b)) => a == b,
         (Val::Int(a), Val::Int(b)) => a == b,
         (Val::Rat(a), Val::Rat(b)) => a.num() == b.num() && a.den() == b.den(),
@@ -863,22 +786,6 @@ pub(crate) fn beq(a: &Val, b: &Val) -> Option<bool> {
         (Val::I16(a), Val::I16(b)) => a == b,
         (Val::I32(a), Val::I32(b)) => a == b,
         (Val::I64(a), Val::I64(b)) => a == b,
-        _ => return None,
-    })
-}
-
-/// The natural number of a fixed-width unsigned value, or the two's complement bits of a
-/// signed one (`toBitVec`).
-fn fixed_bits(v: &Val) -> Option<(u32, u64)> {
-    Some(match v {
-        Val::U8(a) => (8, *a as u64),
-        Val::U16(a) => (16, *a as u64),
-        Val::U32(a) => (32, *a as u64),
-        Val::U64(a) => (64, *a),
-        Val::I8(a) => (8, *a as u8 as u64),
-        Val::I16(a) => (16, *a as u16 as u64),
-        Val::I32(a) => (32, *a as u32 as u64),
-        Val::I64(a) => (64, *a as u64),
         _ => return None,
     })
 }
@@ -944,7 +851,7 @@ const MOD_TYS: &[Ty] = &[Nat, Int, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32,
 const BITWISE_TYS: &[Ty] = &[Nat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
 /// The types of `declare_eval_bin_bool_pred` (`==`, `!=`).
 const PRED_TYS: &[Ty] = &[
-    Bool, Nat, Int, Rat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64,
+    Nat, Int, Rat, Fin, BitVec, U8, U16, U32, U64, I8, I16, I32, I64,
 ];
 
 /// `evalAdd α a b`.
@@ -997,19 +904,6 @@ fn eval_unary(
         Some(r) => step(d, &r),
         None => Ok(rfl()),
     }
-}
-
-/// `evalBinBool op a b`: `op` on two `Bool` literals.
-fn eval_bin_bool(d: &mut DSimpM<'_>, op: BinOp, a: &Expr, b: &Expr) -> Res<DResult> {
-    eval_bin(d, &[Bool], &c0(BOOL.get()), op, a, b)
-}
-
-/// `evalUnaryBool op a`: `op` on a `Bool` literal.
-fn eval_unary_bool(d: &mut DSimpM<'_>, op: fn(bool) -> bool, a: &Expr) -> Res<DResult> {
-    let Some(b) = get_bool_value(a) else {
-        return Ok(rfl());
-    };
-    step(d, &Val::Bool(op(b)))
 }
 
 /// `evalNeg α a`.
@@ -1110,16 +1004,11 @@ pub fn eval_pow(
 pub fn eval_shift(
     d: &mut DSimpM<'_>,
     left: bool,
-    max_shift: &Nat,
     alpha: &Expr,
     beta: &Expr,
     a: &Expr,
     b: &Expr,
 ) -> Res<DResult> {
-    // v4.37 leaves an unsafe left shift of literals unevaluated (spec 036 FR4).
-    if left && !safe_shift_left_lits(max_shift, alpha, beta, a, b) {
-        return Ok(rfl());
-    }
     let op = if left {
         BinOp::ShiftLeft
     } else {
@@ -1234,7 +1123,7 @@ fn eval_bin_int(d: &mut DSimpM<'_>, a: &Expr, b: &Expr, op: fn(Int, Int) -> Int)
 }
 
 /// `evalBEq α a b` / `evalBNe α a b`, through `evalBinBoolPred` and its instances:
-/// `evalBinBoolPredBool`, `evalBinBoolPredNat`, `evalBinBoolPredInt`, `evalBinBoolPredRat`,
+/// `evalBinBoolPredNat`, `evalBinBoolPredInt`, `evalBinBoolPredRat`,
 /// `evalBinBoolPredUInt8`, `evalBinBoolPredUInt16`, `evalBinBoolPredUInt32`,
 /// `evalBinBoolPredUInt64`, `evalBinBoolPredInt8`, `evalBinBoolPredInt16`,
 /// `evalBinBoolPredInt32`, `evalBinBoolPredInt64` and `evalBinBoolPredFin` (same sizes only).
@@ -1264,370 +1153,9 @@ pub fn eval_bne(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
     eval_beq_core(d, alpha, a, b, true)
 }
 
-/// `isSafeBitVecWidth w` (Lean/Util/SafeExponentiation.lean, v4.37): `w < UInt32.size`. v4.36 has no
-/// such guard (spec 036 FR4).
-fn safe_width(w: &Nat) -> bool {
-    {
-        let _ = w;
-        true
-    }
-}
-
-/// `isSafeShiftLeft a n maxShift` (v4.37): `a == 0 || (n ≤ maxShift && n < UInt32.size)`; v4.36 has
-/// no such guard (spec 036 FR4).
-fn safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
-    {
-        let _ = (a, n, max_shift);
-        true
-    }
-}
-
-/// `isSafeShiftLeftLits maxShiftLeft α β a b` (v4.37): `false` when `a <<< b` on literals is not safe
-/// to evaluate; only shift amounts not bounded by a machine word are checked.
-fn safe_shift_left_lits(max_shift: &Nat, alpha: &Expr, beta: &Expr, a: &Expr, b: &Expr) -> bool {
-    let amount: Option<Nat> = match ty_of(beta) {
-        Some(Nat) => get_nat_value(b),
-        Some(Fin) => get_fin_value(b).map(|v| v.val().val().clone()),
-        Some(BitVec) => get_bitvec_value(b).map(|v| v.val().to_fin().val().clone()),
-        _ => None,
-    };
-    let Some(amount) = amount else {
-        return true;
-    };
-    let value: Option<Nat> = match ty_of(alpha) {
-        Some(Nat) => get_nat_value(a),
-        Some(Int) => get_int_value(a).map(|v| v.nat_abs()),
-        Some(Fin) => get_fin_value(a).map(|v| v.val().val().clone()),
-        Some(BitVec) => get_bitvec_value(a).map(|v| v.val().to_fin().val().clone()),
-        _ => None,
-    };
-    let Some(value) = value else {
-        return true;
-    };
-    safe_shift_left(&value, &amount, max_shift)
-}
-/// A `BitVec` literal's width and value.
-fn bitvec_lit(e: &Expr) -> Option<(Nat, BitVec)> {
-    let v = get_bitvec_value(e)?;
-    Some((v.n().clone(), v.val().clone()))
-}
-
-/// `evalBinBitVec' op a b`: a binary `BitVec` operation on literals of the same width.
-fn eval_bin_bitvec(
-    d: &mut DSimpM<'_>,
-    a: &Expr,
-    b: &Expr,
-    op: fn(&Nat, &BitVec, &BitVec) -> BitVec,
-) -> Res<DResult> {
-    let (Some((n, va)), Some((m, vb))) = (bitvec_lit(a), bitvec_lit(b)) else {
-        return Ok(rfl());
-    };
-    if n != m {
-        return Ok(rfl());
-    }
-    let r = op(&n, &va, &vb);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBinBoolPredBitVec op a b`.
-fn eval_pred_bitvec(
-    d: &mut DSimpM<'_>,
-    a: &Expr,
-    b: &Expr,
-    op: fn(&Nat, &BitVec, &BitVec) -> bool,
-) -> Res<DResult> {
-    let (Some((n, va)), Some((m, vb))) = (bitvec_lit(a), bitvec_lit(b)) else {
-        return Ok(rfl());
-    };
-    if n != m {
-        return Ok(rfl());
-    }
-    step(d, &Val::Bool(op(&n, &va, &vb)))
-}
-
-/// `evalBitVecNatBitVec op a i`.
-fn eval_bitvec_nat_bitvec(
-    d: &mut DSimpM<'_>,
-    a: &Expr,
-    i: &Expr,
-    op: fn(&Nat, &BitVec, &Nat) -> BitVec,
-) -> Res<DResult> {
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    let Some(i) = get_nat_value(i) else {
-        return Ok(rfl());
-    };
-    let r = op(&n, &va, &i);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBitVecNatBool op a i`.
-fn eval_bitvec_nat_bool(
-    d: &mut DSimpM<'_>,
-    a: &Expr,
-    i: &Expr,
-    op: fn(&Nat, &BitVec, &Nat) -> bool,
-) -> Res<DResult> {
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    let Some(i) = get_nat_value(i) else {
-        return Ok(rfl());
-    };
-    step(d, &Val::Bool(op(&n, &va, &i)))
-}
-
-/// `evalUnaryBitVec' op a`.
-fn eval_unary_bitvec(
-    d: &mut DSimpM<'_>,
-    a: &Expr,
-    op: fn(&Nat, &BitVec) -> BitVec,
-) -> Res<DResult> {
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    let r = op(&n, &va);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBitVecExtend op v a`: a width change to `v`.
-fn eval_bitvec_extend(
-    d: &mut DSimpM<'_>,
-    v: &Expr,
-    a: &Expr,
-    op: fn(&Nat, &Nat, &BitVec) -> BitVec,
-) -> Res<DResult> {
-    let Some(v) = get_nat_value(v) else {
-        return Ok(rfl());
-    };
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&v) {
-        return Ok(rfl());
-    }
-    let r = op(&n, &v, &va);
-    step(d, &Val::BitVec(v, bvn(r)))
-}
-
-/// `evalBitVecAppend a b`.
-pub fn eval_bitvec_append(d: &mut DSimpM<'_>, a: &Expr, b: &Expr) -> Res<DResult> {
-    let (Some((n, va)), Some((m, vb))) = (bitvec_lit(a), bitvec_lit(b)) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n.add(&m)) {
-        return Ok(rfl());
-    }
-    let r = bv::append(&n, &m, &va, &vb);
-    step(d, &Val::BitVec(n.add(&m), bvn(r)))
-}
-
-/// `evalBitVecCast m a`.
-pub fn eval_bitvec_cast(d: &mut DSimpM<'_>, m: &Expr, a: &Expr) -> Res<DResult> {
-    let Some(m) = get_nat_value(m) else {
-        return Ok(rfl());
-    };
-    let Some((_, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&m) {
-        return Ok(rfl());
-    }
-    let r = slean_init::core_data::init::prelude::bit_vec_of_nat(&m, va.to_fin().val());
-    step(d, &Val::BitVec(m, bvn(r)))
-}
-
-/// `evalBitVecShiftLeftZeroExtend a m`.
-pub fn eval_bitvec_shift_left_zero_extend(
-    d: &mut DSimpM<'_>,
-    max_shift: &Nat,
-    a: &Expr,
-    m: &Expr,
-) -> Res<DResult> {
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    let Some(m) = get_nat_value(m) else {
-        return Ok(rfl());
-    };
-    if !safe_shift_left(va.to_fin().val(), &m, max_shift) || !safe_width(&n.add(&m)) {
-        return Ok(rfl());
-    }
-    let r = bv::shift_left_zero_extend(&n, &va, &m);
-    step(d, &Val::BitVec(n.add(&m), bvn(r)))
-}
-
-/// `evalBitVecExtractLsb' start len a`.
-pub fn eval_bitvec_extract_lsb_prime(
-    d: &mut DSimpM<'_>,
-    start: &Expr,
-    len: &Expr,
-    a: &Expr,
-) -> Res<DResult> {
-    let Some(start) = get_nat_value(start) else {
-        return Ok(rfl());
-    };
-    let Some(len) = get_nat_value(len) else {
-        return Ok(rfl());
-    };
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&len) {
-        return Ok(rfl());
-    }
-    let r = bv::extract_lsb_prime(&n, &start, &len, &va);
-    step(d, &Val::BitVec(len, bvn(r)))
-}
-
-/// `evalBitVecReplicate i a`.
-pub fn eval_bitvec_replicate(d: &mut DSimpM<'_>, i: &Expr, a: &Expr) -> Res<DResult> {
-    let Some(i) = get_nat_value(i) else {
-        return Ok(rfl());
-    };
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n.mul(&i)) {
-        return Ok(rfl());
-    }
-    let r = bv::replicate(&n, &i, &va);
-    step(d, &Val::BitVec(n.mul(&i), bvn(r)))
-}
-
-/// `evalBitVecAllOnes n`.
-pub fn eval_bitvec_all_ones(d: &mut DSimpM<'_>, n: &Expr) -> Res<DResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n) {
-        return Ok(rfl());
-    }
-    let r = bv::all_ones(&n);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBitVecToNat a`.
-pub fn eval_bitvec_to_nat(d: &mut DSimpM<'_>, a: &Expr) -> Res<DResult> {
-    let Some((_, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    step(d, &Val::Nat(bvn(va)))
-}
-
-/// `evalBitVecToInt a`.
-pub fn eval_bitvec_to_int(d: &mut DSimpM<'_>, a: &Expr) -> Res<DResult> {
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    step(d, &Val::Int(bv::to_int(&n, va)))
-}
-
-/// `evalBitVecOfInt n i`.
-pub fn eval_bitvec_of_int(d: &mut DSimpM<'_>, n: &Expr, i: &Expr) -> Res<DResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    let Some(i) = get_int_value(i) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n) {
-        return Ok(rfl());
-    }
-    let r = bv::of_int(&n, &i);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBitVecToFin a`.
-pub fn eval_bitvec_to_fin(d: &mut DSimpM<'_>, a: &Expr) -> Res<DResult> {
-    let Some((n, va)) = bitvec_lit(a) else {
-        return Ok(rfl());
-    };
-    let size = slean_rt::nat::pow(&Nat::small(2), &n);
-    step(d, &Val::Fin(size, bvn(va)))
-}
-
-/// `evalBitVecOfFin n a`.
-pub fn eval_bitvec_of_fin(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_fin_value(a) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n) {
-        return Ok(rfl());
-    }
-    let r = slean_init::core_data::init::prelude::bit_vec_of_nat(&n, a.val().val());
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBitVecOfNat n a`: `BitVec.ofNat n a` for a width that evaluates to a numeral but is not
-/// one.
-pub fn eval_bitvec_of_nat(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult> {
-    let Some(a) = get_nat_value(a) else {
-        return Ok(rfl());
-    };
-    if get_nat_value(n).is_some() {
-        return Ok(rfl());
-    }
-    let Some(n) =
-        crate::meta::offset::exports::eval_nat(crate::sym::d_simp::d_simp_m::meta(d), n.clone())?
-            .get()
-            .cloned()
-    else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n) {
-        return Ok(rfl());
-    }
-    let r = slean_init::core_data::init::prelude::bit_vec_of_nat(&n, &a);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `evalBitVecOfNatClamp n a`.
-pub fn eval_bitvec_of_nat_clamp(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult> {
-    let Some(n) = get_nat_value(n) else {
-        return Ok(rfl());
-    };
-    let Some(a) = get_nat_value(a) else {
-        return Ok(rfl());
-    };
-    if !safe_width(&n) {
-        return Ok(rfl());
-    }
-    let r = of_nat_clamp_compat(&n, &a);
-    step(d, &Val::BitVec(n, bvn(r)))
-}
-
-/// `eval…ToBitVec a` for a fixed-width integer literal of type `ty`.
-pub(crate) fn eval_fixed_to_bitvec(d: &mut DSimpM<'_>, ty: Ty, a: &Expr) -> Res<DResult> {
-    let Some(v) = get_val(ty, a) else {
-        return Ok(rfl());
-    };
-    let Some((bits, x)) = fixed_bits(&v) else {
-        return Ok(rfl());
-    };
-    step(
-        d,
-        &Val::BitVec(Nat::from_u64(bits as u64), Nat::from_u64(x)),
-    )
-}
-
 /// `EvalStepConfig.maxExponent` (`255` by default).
 fn max_exponent(config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig) -> Nat {
     config.max_exponent().clone()
-}
-
-/// `EvalStepConfig.maxShiftLeft` (v4.37, `65536` by default; unused on v4.36).
-fn max_shift_left(
-    config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
-) -> Nat {
-    {
-        let _ = config;
-        Nat::small(65536)
-    }
 }
 
 /// The `n`th argument of an application of `name` to `arity` arguments (`match_expr`).
@@ -1661,12 +1189,11 @@ pub fn eval_ground(
     on!(HAND, 6, |x| eval_and(d, &x[0], &x[4], &x[5]));
     on!(HXOR, 6, |x| eval_xor(d, &x[0], &x[4], &x[5]));
     on!(HOR, 6, |x| eval_or(d, &x[0], &x[4], &x[5]));
-    let ms = max_shift_left(config);
     on!(HSHIFT_LEFT, 6, |x| eval_shift(
-        d, true, &ms, &x[0], &x[1], &x[4], &x[5]
+        d, true, &x[0], &x[1], &x[4], &x[5]
     ));
     on!(HSHIFT_RIGHT, 6, |x| eval_shift(
-        d, false, &ms, &x[0], &x[1], &x[4], &x[5]
+        d, false, &x[0], &x[1], &x[4], &x[5]
     ));
     on!(INV_INV, 3, |x| eval_inv(d, &x[0], &x[2]));
     on!(NEG_NEG, 3, |x| {
@@ -1701,163 +1228,6 @@ pub fn eval_ground(
     on!(INT_BMOD, 2, |x| eval_int_bmod(d, &x[0], &x[1]));
     on!(BEQ, 4, |x| eval_beq(d, &x[0], &x[2], &x[3]));
     on!(BNE, 4, |x| eval_bne(d, &x[0], &x[2], &x[3]));
-    on!(BOOL_AND, 2, |x| eval_bin_bool(d, BinOp::And, &x[0], &x[1]));
-    on!(BOOL_OR, 2, |x| eval_bin_bool(d, BinOp::Or, &x[0], &x[1]));
-    on!(BOOL_NOT, 1, |x| eval_unary_bool(d, |b| !b, &x[0]));
-    on!(HAPPEND, 6, |x| {
-        if ty_of(&x[0]) == Some(BitVec) {
-            eval_bitvec_append(d, &x[4], &x[5])
-        } else {
-            Ok(rfl())
-        }
-    });
-    on!(GET_ELEM, 8, |x| {
-        if ty_of(&x[0]) == Some(BitVec) {
-            eval_bitvec_nat_bool(d, &x[5], &x[6], bv::get_lsb_d)
-        } else {
-            Ok(rfl())
-        }
-    });
-    on!(BV_APPEND, 4, |x| eval_bitvec_append(d, &x[2], &x[3]));
-    on!(BV_SHIFT_LEFT, 3, |x| {
-        // v4.37's `evalBitVecShiftLeft`: the shift checked by `isSafeShiftLeft` (spec 036 FR4).
-        if let (Some((_, va)), Some(i)) = (bitvec_lit(&x[1]), get_nat_value(&x[2])) {
-            if !safe_shift_left(va.to_fin().val(), &i, &ms) {
-                return Ok(rfl());
-            }
-        }
-        eval_bitvec_nat_bitvec(d, &x[1], &x[2], bv::shift_left)
-    });
-    on!(BV_USHIFT_RIGHT, 3, |x| eval_bitvec_nat_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        bv::ushift_right
-    ));
-    on!(BV_SSHIFT_RIGHT, 3, |x| eval_bitvec_nat_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        |n, a, i| { bv::sshift_right(n, a.clone(), i) }
-    ));
-    on!(BV_SSHIFT_RIGHT_PRIME, 4, |x| eval_bin_bitvec(
-        d,
-        &x[2],
-        &x[3],
-        |n, a, b| { bv::sshift_right_prime(n, n, a.clone(), b) }
-    ));
-    on!(BV_ROTATE_LEFT, 3, |x| eval_bitvec_nat_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        bv::rotate_left
-    ));
-    on!(BV_ROTATE_RIGHT, 3, |x| eval_bitvec_nat_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        bv::rotate_right
-    ));
-    on!(BV_UDIV, 3, |x| eval_bin_bitvec(d, &x[1], &x[2], bv::udiv));
-    on!(BV_UMOD, 3, |x| eval_bin_bitvec(d, &x[1], &x[2], bv::umod));
-    on!(BV_SDIV, 3, |x| eval_bin_bitvec(d, &x[1], &x[2], bv::sdiv));
-    on!(BV_SMOD, 3, |x| eval_bin_bitvec(d, &x[1], &x[2], bv::smod));
-    on!(BV_SREM, 3, |x| eval_bin_bitvec(d, &x[1], &x[2], bv::srem));
-    on!(BV_SMT_UDIV, 3, |x| eval_bin_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        bv::smt_u_div
-    ));
-    on!(BV_SMT_SDIV, 3, |x| eval_bin_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        bv::smt_s_div
-    ));
-    on!(BV_ABS, 2, |x| eval_unary_bitvec(d, &x[1], bv::abs));
-    on!(BV_CLZ, 2, |x| eval_unary_bitvec(d, &x[1], bv_clz));
-    on!(BV_CPOP, 2, |x| eval_unary_bitvec(
-        d,
-        &x[1],
-        |n, a| bv::cpop(n.clone(), a)
-    ));
-    on!(BV_ULT, 3, |x| eval_pred_bitvec(d, &x[1], &x[2], bv::ult));
-    on!(BV_ULE, 3, |x| eval_pred_bitvec(d, &x[1], &x[2], bv::ule));
-    on!(BV_SLT, 3, |x| eval_pred_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        |n, a, b| bv::slt(n, a.clone(), b.clone())
-    ));
-    on!(BV_SLE, 3, |x| eval_pred_bitvec(
-        d,
-        &x[1],
-        &x[2],
-        |n, a, b| bv::sle(n, a.clone(), b.clone())
-    ));
-    on!(BV_GET_LSB_D, 3, |x| eval_bitvec_nat_bool(
-        d,
-        &x[1],
-        &x[2],
-        bv::get_lsb_d
-    ));
-    on!(BV_GET_MSB_D, 3, |x| eval_bitvec_nat_bool(
-        d,
-        &x[1],
-        &x[2],
-        bv::get_msb_d
-    ));
-    on!(BV_SET_WIDTH, 3, |x| eval_bitvec_extend(
-        d,
-        &x[1],
-        &x[2],
-        bv::set_width
-    ));
-    on!(BV_ZERO_EXTEND, 3, |x| eval_bitvec_extend(
-        d,
-        &x[1],
-        &x[2],
-        bv::zero_extend
-    ));
-    on!(BV_SIGN_EXTEND, 3, |x| eval_bitvec_extend(
-        d,
-        &x[1],
-        &x[2],
-        |w, v, a| { bv::sign_extend(w, v, a.clone()) }
-    ));
-    on!(BV_SET_WIDTH_PRIME, 4, |x| eval_bitvec_extend(
-        d,
-        &x[1],
-        &x[3],
-        bv::set_width
-    ));
-    on!(BV_CAST, 4, |x| eval_bitvec_cast(d, &x[1], &x[3]));
-    on!(BV_SHIFT_LEFT_ZERO_EXTEND, 3, |x| {
-        eval_bitvec_shift_left_zero_extend(d, &ms, &x[1], &x[2])
-    });
-    on!(BV_EXTRACT_LSB_PRIME, 4, |x| eval_bitvec_extract_lsb_prime(
-        d, &x[1], &x[2], &x[3]
-    ));
-    on!(BV_REPLICATE, 3, |x| eval_bitvec_replicate(d, &x[1], &x[2]));
-    on!(BV_ALL_ONES, 1, |x| eval_bitvec_all_ones(d, &x[0]));
-    on!(BV_TO_NAT, 2, |x| eval_bitvec_to_nat(d, &x[1]));
-    on!(BITVEC_OF_NAT, 2, |x| eval_bitvec_of_nat(d, &x[0], &x[1]));
-    on!(BV_OF_NAT_CLAMP, 2, |x| eval_bitvec_of_nat_clamp(
-        d, &x[0], &x[1]
-    ));
-    on!(BV_TO_INT, 2, |x| eval_bitvec_to_int(d, &x[1]));
-    on!(BV_OF_INT, 2, |x| eval_bitvec_of_int(d, &x[0], &x[1]));
-    on!(BV_TO_FIN, 2, |x| eval_bitvec_to_fin(d, &x[1]));
-    on!(BV_OF_FIN, 2, |x| eval_bitvec_of_fin(d, &x[0], &x[1]));
-    on!(INT8_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, I8, &x[0]));
-    on!(INT16_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, I16, &x[0]));
-    on!(INT32_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, I32, &x[0]));
-    on!(INT64_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, I64, &x[0]));
-    on!(UINT8_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, U8, &x[0]));
-    on!(UINT16_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, U16, &x[0]));
-    on!(UINT32_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, U32, &x[0]));
-    on!(UINT64_TO_BITVEC, 1, |x| eval_fixed_to_bitvec(d, U64, &x[0]));
     Ok(rfl())
 }
 
@@ -1895,14 +1265,6 @@ macro_rules! entry2 {
         #[doc = concat!("`", stringify!($f), " a b`.")]
         $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: Expr, b: Expr) -> Res<DResult> {
             $f(d, &a, &b)
-        }
-    };
-}
-macro_rules! entry1 {
-    ($(#[$name_lean:meta])* $name:ident, $f:ident) => {
-        #[doc = concat!("`", stringify!($f), " a`.")]
-        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: Expr) -> Res<DResult> {
-            $f(d, &a)
         }
     };
 }
@@ -1981,72 +1343,6 @@ entry2!(
     entry_eval_int_bdiv,
     eval_int_bdiv
 );
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAppend", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_append,
-    eval_bitvec_append
-);
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecCast", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_cast,
-    eval_bitvec_cast
-);
-/// `evalBitVecShiftLeftZeroExtend a m` (v4.36's entry; v4.37's takes `maxShiftLeft` first and is
-/// held there).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_bitvec_shift_left_zero_extend(
-    d: &mut DSimpM<'_>,
-    a: Expr,
-    m: Expr,
-) -> Res<DResult> {
-    eval_bitvec_shift_left_zero_extend(d, &Nat::small(65536), &a, &m)
-}
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_replicate,
-    eval_bitvec_replicate
-);
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfInt", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_of_int,
-    eval_bitvec_of_int
-);
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfFin", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_of_fin,
-    eval_bitvec_of_fin
-);
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_of_nat,
-    eval_bitvec_of_nat
-);
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNatClamp", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_of_nat_clamp,
-    eval_bitvec_of_nat_clamp
-);
-entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAllOnes", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_all_ones,
-    eval_bitvec_all_ones
-);
-entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToNat", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_to_nat,
-    eval_bitvec_to_nat
-);
-entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToInt", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_to_int,
-    eval_bitvec_to_int
-);
-entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToFin", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_to_fin,
-    eval_bitvec_to_fin
-);
-
 /// `evalDiv e α a b`.
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", boxed, red_arg(x0 borrowed, x1, x2, x3, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_div(d: &mut DSimpM<'_>, e: &Expr, alpha: Expr, a: Expr, b: Expr) -> Res<DResult> {
@@ -2076,66 +1372,5 @@ pub fn entry_eval_shift(
     a: Expr,
     b: Expr,
 ) -> Res<DResult> {
-    // v4.36's entry: no shift bound (v4.37's `evalShift` takes `maxShiftLeft` and is held there).
-    eval_shift(d, left, &Nat::small(65536), &alpha, &beta, &a, &b)
+    eval_shift(d, left, &alpha, &beta, &a, &b)
 }
-
-/// `evalBitVecExtractLsb' start len a`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb'", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_bitvec_extract_lsb_prime(
-    d: &mut DSimpM<'_>,
-    start: Expr,
-    len: Expr,
-    a: Expr,
-) -> Res<DResult> {
-    eval_bitvec_extract_lsb_prime(d, &start, &len, &a)
-}
-
-macro_rules! entry_to_bitvec {
-    ($(#[$name_lean:meta])* $name:ident, $ty:expr) => {
-        #[doc = concat!("`eval", stringify!($ty), "ToBitVec a`.")]
-        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: Expr) -> Res<DResult> {
-            eval_fixed_to_bitvec(d, $ty, &a)
-        }
-    };
-}
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt8ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_int8_to_bitvec,
-    I8
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt16ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_int16_to_bitvec,
-    I16
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt32ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_int32_to_bitvec,
-    I32
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt64ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_int64_to_bitvec,
-    I64
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt8ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_uint8_to_bitvec,
-    U8
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt16ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_uint16_to_bitvec,
-    U16
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt32ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_uint32_to_bitvec,
-    U32
-);
-entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt64ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    entry_eval_uint64_to_bitvec,
-    U64
-);

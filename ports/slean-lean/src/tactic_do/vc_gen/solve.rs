@@ -1193,9 +1193,7 @@ pub fn match_frame_q(
         return Ok(None);
     }
     let prog = super::wp_app::prog(info);
-    let mctx = meta_v(v).mctx().clone();
     let idxs = lean_obj::retype::<_, LArray<Nat>>(crate::sym::simp::discr_tree::get_match(
-        &mctx,
         lean_obj::retype_ref(db.tree()),
         &prog,
     ));

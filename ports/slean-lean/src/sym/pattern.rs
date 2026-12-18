@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): matching and unifying patterns (`Pattern.match?`,
 //! `Pattern.unify?`), and the structural definitional equality `isDefEqS` with Miller pattern
 //! unification.
@@ -23,7 +23,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::instantiate_mvars_s::instantiate_mvars_s;
 use crate::sym::instantiate_s::{instantiate_rev_beta_s, instantiate_rev_s};
 use crate::sym::max_fvar::get_max_fvar;
-use crate::sym::offset::{is_nat_value, is_offset_opt, is_offset_opt2, to_offset};
+use crate::sym::offset::{is_offset_opt, is_offset_opt2, to_offset};
 use crate::sym::sym_m::{
     is_def_eq_i, lean_panic, share, share_common, share_common_without_checks_fresh, throw_error,
 };
@@ -148,7 +148,6 @@ struct Unify<'p> {
     pattern: &'p Pattern,
     unify: bool,
     zeta_delta: bool,
-    mvar_counter_saved: Nat,
     e_assignment: Vec<Option<Expr>>,
     u_assignment: Vec<Option<Level>>,
     e_pending: Vec<(Expr, Expr)>,
@@ -439,25 +438,12 @@ fn is_assigned_mvar(s: &mut SymM<'_>, e: &Expr) -> bool {
     }
 }
 
-/// `isQuasiOffsetCnstr p e`: `p` is `t + k` with pattern variables in `k`, and `e` a numeral or
-/// an offset.
-fn is_quasi_offset_cnstr(p: &Expr, e: &Expr) -> bool {
-    let (f, args) = spine(p);
-    match app_of(&f, &args, HADD.get(), 6) {
-        Some([_, _, _, _, _, k]) => {
-            crate::data::vocab::expr::has_loose_bvars(k)
-                && (is_nat_value(e).is_some() || is_offset_opt(e).is_some())
-        }
-        _ => false,
-    }
-}
-
 /// `process p e`: phase 1, structural matching of the pattern subterm `p` against `e`.
 fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
     if crate::sym::expr_ptr::is_same_expr(p, e) {
         return Ok(true);
     }
-    let e2 = consume_m_data(&eta_reduce(e));
+    let e2 = eta_reduce(e);
     if !crate::sym::expr_ptr::is_same_expr(e, &e2) {
         return process(s, u, p, &e2);
     }
@@ -672,9 +658,6 @@ fn process_app(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<b
             Ok(true)
         } else if let Some(p2) = is_offset_opt2(decl_name, p) {
             process_offset(s, u, &p2, &to_offset(e))
-        } else if is_quasi_offset_cnstr(p, e) {
-            u.e_pending.push((p.clone(), e.clone()));
-            Ok(true)
         } else if let Some(e2) = is_offset_opt(e) {
             process_offset(s, u, &to_offset(p), &e2)
         } else {
@@ -699,8 +682,7 @@ fn process_app_with_info(
             process(s, u, p, e)
         };
     };
-    let e2 = consume_m_data(e);
-    let ExprView::App { r#fn: fe, arg: ae } = e2.view() else {
+    let ExprView::App { r#fn: fe, arg: ae } = e.view() else {
         return check_let_var(s, u, p, e);
     };
     if !process_app_with_info(s, u, fp, fe, i.saturating_sub(1), info)? {
@@ -737,8 +719,7 @@ fn process_app_default(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) 
             process(s, u, p, e)
         };
     };
-    let e2 = consume_m_data(e);
-    let ExprView::App { r#fn: fe, arg: ae } = e2.view() else {
+    let ExprView::App { r#fn: fe, arg: ae } = e.view() else {
         return check_let_var(s, u, p, e);
     };
     if !process_app_default(s, u, fp, fe)? {
@@ -1204,81 +1185,6 @@ fn is_def_eq_app(s: &mut SymM<'_>, d: &DefEq, t_fn: &Expr, t: &Expr, v: &Expr) -
     is_def_eq_app_with_info(s, d, t, v, num_args.saturating_sub(1), &info)
 }
 
-/// `toLBoolM x`.
-fn to_lbool(b: bool) -> LBool {
-    if b { LBool::True } else { LBool::False }
-}
-
-/// `isDefEqOffset t s`: `Nat` numerals and offsets, `undef` when neither side is one.
-fn is_def_eq_offset(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<LBool> {
-    let add_parts = |e: &Expr| -> Option<(Expr, Nat)> {
-        match is_offset_opt(e)?.view() {
-            OffsetView::Add { e, k } => Some((e.clone(), k.clone())),
-            _ => None,
-        }
-    };
-    match (is_nat_value(t), is_nat_value(v)) {
-        (Some(v1), Some(v2)) => Ok(to_lbool(v1 == v2)),
-        (Some(v1), None) => {
-            let Some((s2, k2)) = add_parts(v) else {
-                return Ok(LBool::Undef);
-            };
-            if k2 <= v1 {
-                let lit = share(s, crate::data::vocab::expr::mk_nat_lit(v1.sub(&k2)))?;
-                Ok(to_lbool(is_def_eq_main(s, d, &lit, &s2)?))
-            } else {
-                Ok(LBool::False)
-            }
-        }
-        (None, Some(v2)) => {
-            let Some((t2, k1)) = add_parts(t) else {
-                return Ok(LBool::Undef);
-            };
-            if k1 <= v2 {
-                let lit = share(s, crate::data::vocab::expr::mk_nat_lit(v2.sub(&k1)))?;
-                Ok(to_lbool(is_def_eq_main(s, d, &t2, &lit)?))
-            } else {
-                Ok(LBool::False)
-            }
-        }
-        (None, None) => {
-            let Some((t2, k1)) = add_parts(t) else {
-                return Ok(LBool::Undef);
-            };
-            let Some((s2, k2)) = add_parts(v) else {
-                return Ok(LBool::Undef);
-            };
-            if k1 == k2 {
-                Ok(to_lbool(is_def_eq_main(s, d, &t2, &s2)?))
-            } else if k1 < k2 {
-                if k1.is_zero() {
-                    return Ok(LBool::Undef);
-                }
-                let r = share(
-                    s,
-                    crate::data::vocab::expr3::mk_nat_add(
-                        s2,
-                        crate::data::vocab::expr::mk_nat_lit(k2.sub(&k1)),
-                    ),
-                )?;
-                Ok(to_lbool(is_def_eq_main(s, d, &t2, &r)?))
-            } else {
-                if k2.is_zero() {
-                    return Ok(LBool::Undef);
-                }
-                let l = share(
-                    s,
-                    crate::data::vocab::expr3::mk_nat_add(
-                        t2,
-                        crate::data::vocab::expr::mk_nat_lit(k1.sub(&k2)),
-                    ),
-                )?;
-                Ok(to_lbool(is_def_eq_main(s, d, &l, &s2)?))
-            }
-        }
-    }
-}
-
 /// `isDefEqMain t s` (`isDefEqMainImpl`, the `lean_sym_def_eq` export). Its `whenUndefDo`
 /// chains are the matches on each `LBool` check (deciding unless `undef`).
 fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> {
@@ -1381,11 +1287,6 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
                 LBool::Undef => {}
             }
             match try_assign_miller_pattern(s, d, &s_fn, v, t)? {
-                LBool::True => return Ok(true),
-                LBool::False => return Ok(false),
-                LBool::Undef => {}
-            }
-            match is_def_eq_offset(s, d, t, v)? {
                 LBool::True => return Ok(true),
                 LBool::False => return Ok(false),
                 LBool::Undef => {}
@@ -1639,14 +1540,10 @@ fn process_pending_expr(
     let mvars_new = if u.unify {
         Vec::new()
     } else {
-        let mctx = meta(s).mctx();
         u.args
             .iter()
             .filter_map(|a| match a.view() {
-                ExprView::Mvar { mvar_id } => match mctx.decls().find(mvar_id) {
-                    Some(decl) if *decl.index() >= u.mvar_counter_saved => Some(mvar_id.clone()),
-                    _ => None,
-                },
+                ExprView::Mvar { mvar_id } => Some(mvar_id.clone()),
                 _ => None,
             })
             .collect()
@@ -1691,12 +1588,10 @@ fn main(
     zeta_delta: bool,
 ) -> Res<Option<MatchUnifyResult>> {
     // `UnifyM.run`.
-    let mvar_counter_saved = meta(s).mctx().mvar_counter().clone();
     let mut u = Unify {
         pattern: p,
         unify,
         zeta_delta,
-        mvar_counter_saved,
         e_assignment: vec![None; p.var_types().len()],
         u_assignment: vec![None; p.level_params().iter().count()],
         e_pending: Vec::new(),
@@ -1771,16 +1666,6 @@ fn mvar_id_bang(e: &Expr) -> MVarId {
 /// `e.isApp`.
 fn is_app(e: &Expr) -> bool {
     matches!(e.view(), ExprView::App { .. })
-}
-
-/// `e.consumeMData`.
-fn consume_m_data(e: &Expr) -> Expr {
-    let mut e = e.clone();
-    while let ExprView::Mdata { expr, .. } = e.view() {
-        let b = expr.clone();
-        e = b;
-    }
-    e
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -1874,7 +1759,7 @@ pub fn preprocess_decl_pattern(
             .collect(),
     );
     let ty = crate::meta::imports::instantiate_type_level_params(m, cv, us)?;
-    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
+    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only)?;
     let ty = crate::sym::util::entry_normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
@@ -1896,7 +1781,7 @@ pub fn preprocess_expr_pattern(
             .collect(),
     );
     let ty = crate::meta::imports::expr_instantiate_level_params(&ty, level_params0, &us);
-    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
+    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only)?;
     let ty = crate::sym::util::entry_normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }

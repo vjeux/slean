@@ -1500,12 +1500,8 @@ pub fn spec_theorems_insert(
     e: InternalSpecAttrSpecTheorem,
 ) -> InternalSpecAttrSpecTheorems {
     use lean_types::lean::meta::sym::pattern::PatternApi;
-    let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-        .get()
-        .default()
-        .clone();
     let specs_obj = DiscrTree::<lean_obj::Obj>::from_obj(d.specs().clone().into_obj());
-    let matches = crate::sym::simp::discr_tree::get_match(&mctx, &specs_obj, e.pattern().pattern());
+    let matches = crate::sym::simp::discr_tree::get_match(&specs_obj, e.pattern().pattern());
     let proof_kind_beq = |a: &InternalSpecAttrSpecProof, b: &InternalSpecAttrSpecProof| {
         <lean_types::lean::elab::tactic::r#do::attr::kinds::InternalSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(a.obj(), b.obj())
     };

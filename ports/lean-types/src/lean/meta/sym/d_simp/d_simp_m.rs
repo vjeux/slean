@@ -2,12 +2,11 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.Meta.Sym.DSimp.Config")]
+#[lean_obj::lean_struct("Lean.Meta.Sym.DSimp.Config", trivial)]
 #[derive(LeanInhabited)]
-#[lean(default = <Config as ConfigApi>::mk(lean_obj::Nat::from_u64(100000), false))]
+#[lean(default = <Config as ConfigApi>::mk(lean_obj::Nat::from_u64(100000)))]
 pub struct Config {
     max_steps: lean_obj::Nat,
-    instances: bool,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Sym.DSimp.Context", trivial)]

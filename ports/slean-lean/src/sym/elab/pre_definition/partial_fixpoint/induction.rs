@@ -1013,8 +1013,6 @@ crate::name! {
     LFP_LE_OF_LE_MONOTONE = "Lean.Order.lfp_le_of_le_monotone",
     FIX_INDUCT_THM = "Lean.Order.fix_induct",
     ADMISSIBLE = "Lean.Order.admissible",
-    OR_NAME = "Or",
-    AND_NAME = "And",
     X_NAME = "x",
     APPROX_NAME = "approx",
     IH_NAME = "ih",

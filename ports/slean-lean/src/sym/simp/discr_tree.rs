@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/DiscrTree.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Simp/DiscrTree.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): discrimination tree keys of `Sym` patterns (proof and instance
 //! arguments and offset terms become wildcards) and retrieval that sees through assigned
 //! metavariables.
@@ -16,7 +16,6 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
-use lean_types::lean::metavar_context::MetavarContext;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
@@ -182,46 +181,15 @@ fn find_key<'a>(cs: &'a LArray<Prod<Key, Trie<Obj>>>, k: &Key) -> Option<&'a Pro
     None
 }
 
-/// `getKey e`: the key of `e`'s head, looking through annotations.
+/// `getKey e`: the key of `e`'s head.
 fn get_key(e: &Expr) -> Key {
-    let mut f = e;
-    let mut n = 0usize;
-    loop {
-        match f.view() {
-            ExprView::App { r#fn, .. } => {
-                n += 1;
-                f = r#fn;
-            }
-            ExprView::Mdata { expr, .. } => f = expr,
-            _ => break,
-        }
-    }
-    match f.view() {
+    let n = get_app_num_args(e);
+    match get_app_fn(e).view() {
         ExprView::Lit { a0 } => Key::lit(a0.clone()),
         ExprView::Const { decl_name, .. } => Key::r#const(decl_name.clone(), Nat::small(n)),
         ExprView::Fvar { fvar_id } => Key::fvar(fvar_id.clone(), Nat::small(n)),
         ExprView::ForallE { .. } => Key::arrow(),
         _ => Key::other(),
-    }
-}
-
-/// `resolveAssignedMVars mctx e`: an assigned metavariable at the head replaced by its value,
-/// beta-reduced, repeatedly.
-fn resolve_assigned_mvars(mctx: &MetavarContext, e: Expr) -> Expr {
-    let mut e = e;
-    loop {
-        if !e.has_expr_mvar() {
-            return e;
-        }
-        let ExprView::Mvar { mvar_id } = get_app_fn(&e).view() else {
-            return e;
-        };
-        let v = crate::data::vocab::metavar_context::get_expr_assignment_core_q(mctx, mvar_id);
-        let Some(v) = v.get() else {
-            return e;
-        };
-        let args = crate::data::vocab::expr::get_app_rev_args(e.clone());
-        e = crate::data::vocab::expr2::beta_rev(v.clone(), &args, false, false);
     }
 }
 
@@ -240,19 +208,13 @@ fn push_args_todo(todo: &mut Vec<Expr>, mut e: &Expr) {
                 todo.push(binder_type.clone());
                 return;
             }
-            ExprView::Mdata { expr, .. } => e = expr,
             _ => return,
         }
     }
 }
 
-/// `getMatchLoop mctx todo c result`.
-fn get_match_loop(
-    mctx: &MetavarContext,
-    mut todo: Vec<Expr>,
-    c: &Trie<Obj>,
-    mut result: Vec<Obj>,
-) -> Vec<Obj> {
+/// `getMatchLoop todo c result`.
+fn get_match_loop(mut todo: Vec<Expr>, c: &Trie<Obj>, mut result: Vec<Obj>) -> Vec<Obj> {
     use lean_types::lean::meta::discr_tree::types::TrieApi;
     let (vs, cs) = (c.vs(), c.children());
     if todo.is_empty() {
@@ -263,54 +225,54 @@ fn get_match_loop(
         return result;
     };
     let e = todo.pop().expect("todo is not empty");
-    let e = resolve_assigned_mvars(mctx, eta_reduce(&e));
+    let e = eta_reduce(&e);
     // `Key.star` is the minimal key.
     if cs.len() == 1 {
         // Only one child node.
         if matches!(first.fst().view(), KeyView::Star) {
-            return get_match_loop(mctx, todo, first.snd(), result);
+            return get_match_loop(todo, first.snd(), result);
         }
         if *first.fst() == get_key(&e) {
             push_args_todo(&mut todo, &e);
-            return get_match_loop(mctx, todo, first.snd(), result);
+            return get_match_loop(todo, first.snd(), result);
         }
         return result;
     }
     // The `Key.star` edge is always visited: `todo` is not used linearly when there are both a
     // `Key.star` edge and an edge for `e`'s key.
     if matches!(first.fst().view(), KeyView::Star) {
-        result = get_match_loop(mctx, todo.clone(), first.snd(), result);
+        result = get_match_loop(todo.clone(), first.snd(), result);
     }
     match find_key(cs, &get_key(&e)) {
         None => result,
         Some(c) => {
             push_args_todo(&mut todo, &e);
-            get_match_loop(mctx, todo, c.snd(), result)
+            get_match_loop(todo, c.snd(), result)
         }
     }
 }
 
-fn get_match_vec(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> Vec<Obj> {
+fn get_match_vec(d: &DiscrTree<Obj>, e: &Expr) -> Vec<Obj> {
     use lean_types::lean::meta::discr_tree::types::TrieApi;
     let result = match d.root().find(&Key::star()) {
         None => Vec::new(),
         Some(c) => c.vs().iter().cloned().collect(),
     };
-    let e = resolve_assigned_mvars(mctx, eta_reduce(e));
+    let e = eta_reduce(e);
     match d.root().find(&get_key(&e)) {
         None => result,
         Some(c) => {
             let mut todo = Vec::new();
             push_args_todo(&mut todo, &e);
-            get_match_loop(mctx, todo, c, result)
+            get_match_loop(todo, c, result)
         }
     }
 }
 
-/// `getMatch mctx d e`: the values of every pattern matching `e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.getMatch", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
-pub fn get_match(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> LArray<Obj> {
-    LArray::from_vec(get_match_vec(mctx, d, e))
+/// `getMatch d e`: the values of every pattern matching `e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getMatch", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
+pub fn get_match(d: &DiscrTree<Obj>, e: &Expr) -> LArray<Obj> {
+    LArray::from_vec(get_match_vec(d, e))
 }
 
 /// `getMatchWithExtra.mayMatchPrefix k`.
@@ -340,17 +302,12 @@ fn app_fn(e: &Expr) -> &Expr {
     }
 }
 
-/// `getMatchWithExtra mctx d e`: the values of the patterns matching a prefix of `e`'s
+/// `getMatchWithExtra d e`: the values of the patterns matching a prefix of `e`'s
 /// application, with the number of extra arguments.
-#[lean_obj::lean_export("Lean.Meta.Sym.getMatchWithExtra", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
-pub fn get_match_with_extra(
-    mctx: &MetavarContext,
-    d: &DiscrTree<Obj>,
-    e: &Expr,
-) -> LArray<Prod<Obj, Nat>> {
-    let e = resolve_assigned_mvars(mctx, eta_reduce(e));
-    let e = crate::data::vocab::expr::consume_mdata(&e);
-    let mut result: Vec<Prod<Obj, Nat>> = get_match_vec(mctx, d, &e)
+#[lean_obj::lean_export("Lean.Meta.Sym.getMatchWithExtra", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
+pub fn get_match_with_extra(d: &DiscrTree<Obj>, e: &Expr) -> LArray<Prod<Obj, Nat>> {
+    let e = eta_reduce(e);
+    let mut result: Vec<Prod<Obj, Nat>> = get_match_vec(d, &e)
         .into_iter()
         .map(|v| Prod::new(v, Nat::small(0)))
         .collect();
@@ -362,15 +319,14 @@ pub fn get_match_with_extra(
     let mut extra = 1usize;
     loop {
         result.extend(
-            get_match_vec(mctx, d, &e)
+            get_match_vec(d, &e)
                 .into_iter()
                 .map(|v| Prod::new(v, Nat::small(extra))),
         );
-        let c = crate::data::vocab::expr::consume_mdata(&e);
-        if !matches!(c.view(), ExprView::App { .. }) {
+        if !matches!(e.view(), ExprView::App { .. }) {
             return LArray::from_vec(result);
         }
-        e = app_fn(&c).clone();
+        e = app_fn(&e).clone();
         extra += 1;
     }
 }

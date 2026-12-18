@@ -232,7 +232,7 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
         ),
     );
     let simp_methods = Methods::mk(control_pre(), post);
-    let dsimp_config = DConfig::mk(cfg.max_steps().clone(), true);
+    let dsimp_config = DConfig::mk(cfg.max_steps().clone());
     let dsimp_pre = Closure::from_monadic_fn::<DSimpFamily>(1, |d, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         dsimp_and_then(d, &DSIMP_PRE, e)

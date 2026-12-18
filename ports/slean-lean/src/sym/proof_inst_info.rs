@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): which arguments of a function are proofs or instances
 //! (`ProofInstInfo`), for constants, cached in `Sym.State`, and the preprocessing of types for
 //! pattern matching (`preprocessType`).
@@ -40,16 +40,14 @@ fn app_of_arity<'e>(e: &'e Expr, c: &Name, n: usize) -> Option<(&'e Expr, Vec<Ex
     }
 }
 
-/// `preprocessType type zetaReduceLHSOnly zetaDelta`: the type with reducible constants
-/// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff`
-/// under the binders, when `zetaReduceLHSOnly`) and eta-reduced.
+/// `preprocessType type zetaReduceLHSOnly`: the type with reducible constants unfolded,
+/// beta-reduced, zeta-reduced with `zetaReduce`'s defaults (zeta-delta included; only the
+/// left-hand side of an equation or `Iff` under the binders, when `zetaReduceLHSOnly`) and
+/// eta-reduced.
 #[lean_obj::lean_export("Lean.Meta.Sym.preprocessType", boxed)]
-pub fn preprocess_type(
-    m: &mut MetaM<'_>,
-    ty: Expr,
-    zeta_reduce_lhs_only: bool,
-    zeta_delta: bool,
-) -> Res<Expr> {
+pub fn preprocess_type(m: &mut MetaM<'_>, ty: Expr, zeta_reduce_lhs_only: bool) -> Res<Expr> {
+    // `zetaReduce e`: `zetaDelta := true`.
+    let zeta_delta = true;
     let ty = crate::sym::sym_m::entry_unfold_reducible(m, ty)?;
     let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
     let ty = if zeta_reduce_lhs_only {
@@ -143,12 +141,7 @@ pub fn mk_proof_inst_arg_info_q(m: &mut MetaM<'_>, xs: &[Expr]) -> Res<LOption<P
 #[lean_obj::lean_export("Lean.Meta.Sym.mkProofInstInfo?", boxed)]
 pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<ProofInstInfo>> {
     let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-    let ty = preprocess_type(
-        m,
-        crate::data::vocab::declaration::ci_type(&info),
-        false,
-        false,
-    )?;
+    let ty = preprocess_type(m, crate::data::vocab::declaration::ci_type(&info), false)?;
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))
 }
 
