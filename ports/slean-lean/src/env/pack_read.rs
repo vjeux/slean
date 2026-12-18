@@ -323,6 +323,38 @@ impl AsRef<[u8]> for Mapped {
     }
 }
 
+/// The mapping of the pack file at `path`, shared by the threads that open it while one holds it
+/// (each mapping's pages count in the process's resident memory: the zygote's 8 build threads
+/// mapping Mathlib's package pack each peaked at 32.8 GB resident, 9.0 GB once they ended); a file
+/// replaced since it was mapped (another inode, size or time) is mapped again.
+fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
+    use std::os::unix::fs::MetadataExt as _;
+    type Maps = HashMap<PathBuf, ((u64, u64, u64, i64, i64), std::sync::Weak<Mapped>)>;
+    static MAPS: std::sync::Mutex<Option<Maps>> = std::sync::Mutex::new(None);
+    let meta = std::fs::metadata(path).map_err(|e| fail(path, &e))?;
+    let identity = (
+        meta.dev(),
+        meta.ino(),
+        meta.len(),
+        meta.mtime(),
+        meta.mtime_nsec(),
+    );
+    let mut maps = MAPS.lock().unwrap_or_else(|e| e.into_inner());
+    let maps = maps.get_or_insert_with(HashMap::new);
+    if let Some((held, m)) = maps.get(path)
+        && *held == identity
+        && let Some(m) = m.upgrade()
+    {
+        return Ok(m);
+    }
+    maps.retain(|_, (_, m)| m.strong_count() > 0);
+    let map =
+        slean_olean::archive::map_readonly(path).ok_or_else(|| fail(path, &"cannot be mapped"))?;
+    let m = Arc::new(Mapped(map));
+    maps.insert(path.to_path_buf(), (identity, Arc::downgrade(&m)));
+    Ok(m)
+}
+
 fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
     crate::env::module_data::user_error(&format!("failed to read '{}': {e}", path.display()))
 }
@@ -349,9 +381,7 @@ impl PackMat {
     /// The pack at `path`, mapped read-only (a pack is written under a temporary name and
     /// renamed into place, never modified under its readers), nothing built yet.
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
-        let map = slean_olean::archive::map_readonly(path)
-            .ok_or_else(|| fail(path, &"cannot be mapped"))?;
-        let pack = Pack::open(Arc::new(Mapped(map))).map_err(|e| fail(path, &e))?;
+        let pack = Pack::open(mapping(path)?).map_err(|e| fail(path, &e))?;
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
         let [n_strs, _, n_nats, _, _] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
@@ -499,6 +529,9 @@ pub fn package_packs(dir: &Path) -> Vec<PathBuf> {
         return v;
     }
     let mut out = Vec::new();
+    // A directory one of whose packs could not be made raw is listed again next time (a long-lived
+    // process, a fork server or Lake, keeps no listing a passing failure made).
+    let mut failed = false;
     if let Ok(rd) = std::fs::read_dir(dir) {
         let mut files: Vec<PathBuf> = rd
             .flatten()
@@ -512,12 +545,17 @@ pub fn package_packs(dir: &Path) -> Vec<PathBuf> {
                 // raw once, where it is or in the cache, and read from there.
                 match slean_pack::install::raw_path(&f) {
                     Ok(raw) => out.push(raw),
-                    Err(e) => eprintln!("slean: {e}"),
+                    Err(e) => {
+                        failed = true;
+                        eprintln!("slean: {e}");
+                    }
                 }
             }
         }
     }
-    FOUND.with(|f| f.borrow_mut().insert(dir.to_path_buf(), out.clone()));
+    if !failed {
+        FOUND.with(|f| f.borrow_mut().insert(dir.to_path_buf(), out.clone()));
+    }
     out
 }
 
@@ -1379,11 +1417,20 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
     )?;
     crate::data::util::path::init_search_path_internal()?;
     use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
-    let mut todo: Vec<Name> = header
-        .imports()
-        .iter()
-        .map(|i| i.module().clone())
-        .collect();
+    preload_imports(
+        header
+            .imports()
+            .iter()
+            .map(|i| i.module().clone())
+            .collect(),
+    )
+}
+
+/// spec 042 FR3, spec 017 FR58: [`preload_file`] of the modules `imports` (and `Init`), the
+/// search path already set: the parts of their closure's modules a pack holds, built ahead (a
+/// large closure on threads sharing each pack's memo) and kept for the import that reads them.
+pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
+    let mut todo = imports;
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
     // is read by the worker itself.

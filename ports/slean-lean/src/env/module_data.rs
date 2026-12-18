@@ -1515,6 +1515,12 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
+    // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
+    // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
+    // the walk reads and reports itself.
+    let _ = crate::env::pack_read::preload_imports(
+        imports.iter().map(|i| i.module().clone()).collect(),
+    );
     let core = Core {
         global_level,
         arts: &arts,
