@@ -1,6 +1,7 @@
 //! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Hyp.lean` (Copyright (c) 2026
 //! Lean FRO, LLC, Apache 2.0): the hypotheses the `bv_normalize` pipeline operates on, their
-//! sources and instances (`HypSource`'s `deriving` instances are lean-derive's).
+//! sources and instances (the derived ones hand-written here: lean-types leaves out their
+//! functions).
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -81,6 +82,48 @@ lean_obj::import! {
     /// `instToMessageDataHyp._lam_0`.
     pap fn to_message_data_hyp_pap() -> Closure =
         "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp___lam__0" / 1;
+    /// `instBEqHypSource.beq`.
+    pap fn beq_hyp_source_pap() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed" / 2;
+    /// `instHashableHypSource.hash`.
+    pap fn hash_hyp_source_pap() -> Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed" / 1;
+}
+
+/// `instBEqHypSource.beq a b` (derived): the same constructor with equal fields.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq", boxed)]
+pub fn beq_hyp_source(a: &HypSource, b: &HypSource) -> bool {
+    lean_types::derive::BEq::beq(a, b)
+}
+
+/// `instHashableHypSource.hash s` (derived): the constructor's index mixed with its fields'
+/// hashes.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash",
+    boxed
+)]
+pub fn hash_hyp_source(s: &HypSource) -> u64 {
+    lean_types::derive::Hashable::hash(s)
+}
+
+/// The derived instances that are constants, built on first use and kept persistent.
+pub mod lean_consts {
+    use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypSource};
+
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource", module = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp")] pub c_l_lean_meta_tactic_bvdecide_normalize_instbeqhypsource "Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource" = {
+        lean_obj::Value::into_obj(super::beq_hyp_source_pap())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource", module = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp")] pub c_l_lean_meta_tactic_bvdecide_normalize_insthashablehypsource "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource" = {
+        lean_obj::Value::into_obj(super::hash_hyp_source_pap())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default", module = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp")] pub c_l_lean_meta_tactic_bvdecide_normalize_instinhabitedhypsource_default "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default" = {
+        lean_obj::Value::into_obj(<HypSource as lean_types::derive::Inhabited>::default_value())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource", module = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp")] pub c_l_lean_meta_tactic_bvdecide_normalize_instinhabitedhypsource "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource" = { c_l_lean_meta_tactic_bvdecide_normalize_instinhabitedhypsource_default() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default", module = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp")] pub c_l_lean_meta_tactic_bvdecide_normalize_instinhabitedhyp_default "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp.default" = {
+        lean_obj::Value::into_obj(<Hyp as lean_types::derive::Inhabited>::default_value())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp", module = "Lean.Meta.Tactic.BVDecide.Normalize.Hyp")] pub c_l_lean_meta_tactic_bvdecide_normalize_instinhabitedhyp "Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHyp" = { c_l_lean_meta_tactic_bvdecide_normalize_instinhabitedhyp_default() } }
 }
 
 /// `instance : ToMessageData HypSource`.
