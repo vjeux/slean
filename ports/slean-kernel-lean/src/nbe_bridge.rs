@@ -435,6 +435,12 @@ fn rejection(
     lean: Option<Box<crate::exception::KernelError>>,
 ) -> Box<crate::exception::KernelError> {
     use crate::exception::KernelError as K;
+    // Lean's `other` holds no term (its numeral refusals): the elaborator reports it beside an
+    // earlier error's sorry (Lean v4.37's tests/elab/bitvec_huge_width).
+    let lean = match lean {
+        Some(ex) if matches!(*ex, K::Other(_)) => return ex,
+        lean => lean,
+    };
     match synthetic_sorry(env, d) {
         Some(s) if matches!(decl_kind(d), DeclKind::Definition | DeclKind::Theorem) => {
             K::definition_type_mismatch(env, d.obj(), s.obj())

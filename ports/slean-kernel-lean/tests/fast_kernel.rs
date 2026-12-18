@@ -1081,7 +1081,8 @@ fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
 /// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own
 /// rejection) is rejected with an exception that holds that `sorry`, as Lean's does, so the
 /// elaborator leaves the error out: Lean's output (Lean's tests/elab/issue14484), not the fast
-/// kernel's message for `fromOpq` and `fromOpqThm`, which both kernels reject.
+/// kernel's message for `fromOpq` and `fromOpqThm`, which both kernels reject. A numeral refusal (Lean's `other`, which holds no
+/// term) is reported beside an earlier error's `sorry`, as Lean reports it (`refusedBesideSorry`).
 #[test]
 fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
     let Some(lean) = lean() else {
@@ -1101,6 +1102,10 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
     let text = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     assert_eq!(verdicts(&nbe), verdicts(&expected(SORRY)), "{nbe}");
+    assert!(
+        nbe.contains("(kernel) the kernel refused to evaluate `Nat.pow`"),
+        "{nbe}"
+    );
     for name in ["fromOpq", "fromOpqThm"] {
         assert!(
             text.contains(&format!("slean-kernel: {name} fast=reject")),
