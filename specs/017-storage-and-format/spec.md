@@ -199,7 +199,7 @@ Lean's own object graph (absolute `lean_object*` pointers, a fixed ABI) can ther
 - **Three rules hold the whole safety model:**
   1. a reference is a row index, checked where it is read;
   2. rows are written children first, so a reference within a table always points to an earlier row;
-  3. a layered pack's rows are numbered after its bases' rows.
+  3. a pack is self-contained: it has no bases, and no reference leaves it (`Pack::open` refuses a pack that names any; decision 4 below was dropped).
 - **Content id:** BLAKE3 over the structural bytes in canonical order, so it is the same in every encoding. A module pack's exported level is a byte prefix with its own id, which is what Lake rebuilds on under the module system.
 - **Stock `.olean`** is an adapter at the edge only. It is read with every address turned into a checked offset and converted to a module pack. It is written only under `SLEAN_OLEAN=1`, for stock Lean and the oracle.
 - **The `.slean` extension stays (DEC-6):** the pack takes it over from the value store.
@@ -208,7 +208,7 @@ Lean's own object graph (absolute `lean_object*` pointers, a fixed ABI) can ther
 1. **Adopt the slean pack** (typed fixed-width id tables, zero raw pointers on disk) as slean's one format.
 2. **The Lean core ships compact** in the release archive and is unpacked once, on first use, into the toolchain's own directory. There is one raw copy per installed toolchain, and none per HOME.
 3. **Startup snapshots** of the extension states for the standard closures (Init, Lean, Lake, Mathlib) ship inside the package packs, as data only (closures are refused). Other closures compute their states at import.
-4. **Package packs are layered** on their dependencies' packs by content id: one id space for the arena, and the core stored once.
+4. **Package packs are layered** on their dependencies' packs by content id: one id space for the arena, and the core stored once. **Dropped on measurement, Dec 17** (perf-db, perf-kernel): the core and every package of Mathlib v4.36.0 merged into one package pack (11,726 module packs, 5,647 MB) make 4,077 MB raw and 534.6 MB compact; as separate packs (the core's 1,003.7 MB and the packages' 3,108.5 MB) they make 4,112 MB and about 530 MB. What packages share with the core and with each other is 35 MB (0.85%), which does not pay for base resolution in every reader and in the compact unpack's derived pass, and no reader needs objects shared across packs (the materializer builds a module's objects from its own pack's rows). Each package is one self-contained package pack.
 
 **Rejected alternatives:**
 - **A relative-offset object archive (rkyv-style):** it has no global id space for the arena, deduplicates poorly, and every typed view would have to defend against hostile offset graphs.
