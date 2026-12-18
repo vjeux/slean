@@ -1,2 +1,5 @@
 fast_kernel_sorry.lean:7:0: error: (kernel) declaration has free variables 'opq', expression: 
   other.7
+fast_kernel_sorry.lean:17:3: warning: exponent 4294967296 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold
+fast_kernel_sorry.lean:17:17: error(lean.unknownIdentifier): Unknown identifier `noSuchLemma`
+fast_kernel_sorry.lean:16:8: error: (kernel) the kernel refused to evaluate `Nat.pow` because its second argument does not fit in a 32-bit unsigned integer
