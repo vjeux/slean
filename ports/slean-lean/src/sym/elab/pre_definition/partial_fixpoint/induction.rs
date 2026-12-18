@@ -1,15 +1,15 @@
-//! Port of `mkAdmAnd`, `mkAdmProj`, `CCPOProdProjs`, `unfoldPredRel`, `numberNames`,
-//! `mkIsMeetProof` and `mkOptionAdm` from Lean v4.35.0's
-//! `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean` (Copyright (c) 2024 Lean FRO,
-//! LLC, Apache 2.0): building blocks of the fixpoint induction principles. `deriveInduction`,
-//! `derivePartialCorrectness` and the reserved-name predicates stay compiled.
+//! Port of Lean v4.34.1's `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean`
+//! (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0): the fixpoint induction principles
+//! (`deriveInduction`, `derivePartialCorrectness`), their building blocks (`mkAdmAnd`,
+//! `mkAdmProj`, `CCPOProdProjs`, `unfoldPredRel`, `numberNames`, `mkOptionAdm`) and the
+//! reserved-name predicates.
 
 use crate::core::rt::message::{indent_expr, of_expr, of_str};
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{
     mk_app_n, mk_forall_fvars, mk_lambda_fvars,
 };
-use crate::sym::elab::pre_definition::util::{Res, c, get_bang, throw};
+use crate::sym::elab::pre_definition::util::{Res, c, throw};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -21,11 +21,6 @@ crate::name! {
     INST_CCPO_PPROD = "Lean.Order.instCCPOPProd",
     ADM_PPROD_FST = "Lean.Order.admissible_pprod_fst",
     ADM_PPROD_SND = "Lean.Order.admissible_pprod_snd",
-    IS_MEET = "Lean.Order.is_meet",
-    IS_MEET_PI = "Lean.Order.is_meet_pi",
-    IS_MEET_PPROD = "Lean.Order.is_meet_pprod",
-    IS_MEET_OR = "Lean.Order.ReverseImplicationOrder.is_meet_or",
-    IS_MEET_AND = "Lean.Order.ImplicationOrder.is_meet_and",
     OPT_ADM_EQ_SOME = "Lean.Order.Option.admissible_eq_some",
     ADM_PI = "Lean.Order.admissible_pi",
     ADM_PI_APPLY = "Lean.Order.admissible_pi_apply",
@@ -196,135 +191,6 @@ pub fn number_names(n: &Nat, base: &str) -> LArray<Name> {
     )
 }
 
-/// `mkIsMeetProof predTypes predVars wComponents fInsts fixpointTypes`: `is_meet x y w` in the
-/// packed lattice, from the components' meet characterizations.
-pub fn mk_is_meet_proof(
-    m: &mut MetaM<'_>,
-    pred_types: &[Expr],
-    pred_vars: &[Expr],
-    w_components: &[Expr],
-    f_insts: &[Expr],
-    fixpoint_types: &[u8],
-) -> Res<Expr> {
-    let not_meet = |m: &mut MetaM<'_>, ty: &Expr| -> Res<Expr> {
-        throw(
-            m,
-            c(
-                of_str("mkIsMeetProof: unexpected proof type"),
-                indent_expr(ty),
-            ),
-        )
-    };
-    let mut component_proofs: Vec<Expr> = Vec::with_capacity(pred_types.len());
-    for (i, pred_type) in pred_types.iter().enumerate() {
-        let coind = match fixpoint_types.get(i) {
-            Some(t) => *t == 1,
-            None => {
-                crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                false
-            }
-        };
-        let pv = get_bang(pred_vars, i);
-        let fi = get_bang(f_insts, i);
-        let p = m.forall_telescope_reducing(pred_type.clone(), false, false, |m, ts, _| {
-            let leaf = if coind {
-                IS_MEET_OR.get()
-            } else {
-                IS_MEET_AND.get()
-            };
-            let ts_arr = LArray::from_vec(ts.to_vec());
-            let mut proof = Expr::app(
-                Expr::app(
-                    Expr::r#const(leaf.clone(), lean_types::List::nil()),
-                    mk_app_n(pv.clone(), ts),
-                ),
-                crate::data::vocab::expr2::beta(fi.clone(), ts_arr),
-            );
-            for t in ts.iter().rev() {
-                let ty = m.infer_type(proof.clone())?;
-                let Some(a) = crate::meta::expr_match::safe::app_args(&ty, IS_MEET.get(), 5) else {
-                    return not_meet(m, &ty);
-                };
-                let tt = m.infer_type(t.clone())?;
-                let one = std::slice::from_ref(t);
-                let sigma = mk_lambda_fvars(m, one, a[0].clone())?;
-                let inst = mk_lambda_fvars(m, one, a[1].clone())?;
-                let aa = mk_lambda_fvars(m, one, a[2].clone())?;
-                let bb = mk_lambda_fvars(m, one, a[3].clone())?;
-                let ww = mk_lambda_fvars(m, one, a[4].clone())?;
-                let pf = mk_lambda_fvars(m, one, proof.clone())?;
-                proof = app_opt(
-                    m,
-                    IS_MEET_PI.get(),
-                    vec![
-                        Some(tt),
-                        Some(sigma),
-                        Some(inst),
-                        Some(aa),
-                        Some(bb),
-                        Some(ww),
-                        Some(pf),
-                    ],
-                )?;
-            }
-            Ok(proof)
-        })?;
-        component_proofs.push(p);
-    }
-    let mut proof = match component_proofs.last() {
-        Some(p) => p.clone(),
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            crate::sym::elab::pre_definition::util::expr_default()
-        }
-    };
-    let n = pred_types.len();
-    for j in (0..n.saturating_sub(1)).rev() {
-        let ty2 = m.infer_type(proof.clone())?;
-        let Some(a2) = crate::meta::expr_match::safe::app_args(&ty2, IS_MEET.get(), 5) else {
-            return not_meet(m, &ty2);
-        };
-        let cj = get_bang(&component_proofs, j);
-        let ty1 = m.infer_type(cj.clone())?;
-        let Some(a1) = crate::meta::expr_match::safe::app_args(&ty1, IS_MEET.get(), 5) else {
-            return not_meet(m, &ty1);
-        };
-        let tail =
-            |xs: &[Expr]| LArray::from_vec(xs.get(j..).map(|s| s.to_vec()).unwrap_or_default());
-        let sub_x = crate::meta::prod_n::exports::mk(
-            m,
-            lean_types::lean::level::Level::zero(),
-            tail(pred_vars),
-        )?;
-        let sub_y = crate::meta::prod_n::exports::mk(
-            m,
-            lean_types::lean::level::Level::zero(),
-            tail(f_insts),
-        )?;
-        let sub_w = crate::meta::prod_n::exports::mk(
-            m,
-            lean_types::lean::level::Level::zero(),
-            tail(w_components),
-        )?;
-        proof = app_opt(
-            m,
-            IS_MEET_PPROD.get(),
-            vec![
-                Some(a1[0].clone()),
-                Some(a2[0].clone()),
-                Some(a1[1].clone()),
-                Some(a2[1].clone()),
-                Some(sub_x),
-                Some(sub_y),
-                Some(sub_w),
-                Some(cj),
-                Some(proof),
-            ],
-        )?;
-    }
-    Ok(proof)
-}
-
 /// `mkOptionAdm motive`: `admissible (fun f => ∀ x y r, f x y = r → motive x y r)`.
 pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
     let ty = m.infer_type(motive.clone())?;
@@ -422,35 +288,6 @@ pub fn entry_number_names(n: Nat, base: lean_obj::LString) -> LArray<Name> {
     number_names(&n, base.as_str())
 }
 
-/// `mkIsMeetProof predTypes predVars wComponents fInsts fixpointTypes`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkIsMeetProof",
-    boxed
-)]
-pub fn entry_mk_is_meet_proof(
-    m: &mut MetaM<'_>,
-    pred_types: LArray<Expr>,
-    pred_vars: LArray<Expr>,
-    w_components: LArray<Expr>,
-    f_insts: LArray<Expr>,
-    fixpoint_types: LArray<
-        lean_types::Boxed<
-            lean_types::lean::elab::pre_definition::termination_hint::PartialFixpointType,
-        >,
-    >,
-) -> Res<Expr> {
-    let v = |a: &LArray<Expr>| -> Vec<Expr> { a.iter().cloned().collect() };
-    let fts: Vec<u8> = fixpoint_types.iter().map(|t| t.get() as u8).collect();
-    mk_is_meet_proof(
-        m,
-        &v(&pred_types),
-        &v(&pred_vars),
-        &v(&w_components),
-        &v(&f_insts),
-        &fts,
-    )
-}
-
 /// `mkOptionAdm motive`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkOptionAdm",
@@ -464,19 +301,15 @@ crate::name! {
     FIXPOINT_INDUCT = "fixpoint_induct",
     INDUCT = "induct",
     COINDUCT = "coinduct",
-    STRONG_INDUCT = "strong_induct",
-    STRONG_COINDUCT = "strong_coinduct",
     MUTUAL_FIXPOINT_INDUCT = "mutual_fixpoint_induct",
     MUTUAL_INDUCT = "mutual_induct",
-    STRONG_MUTUAL_INDUCT = "strong_mutual_induct",
 }
 
-/// `getInductionPrinciplePostfix name isMutual strong`: the suffix of the induction principle.
+/// `getInductionPrinciplePostfix name isMutual`: the suffix of the induction principle.
 pub fn get_induction_principle_postfix(
     m: &mut MetaM<'_>,
     name: &Name,
     is_mutual: bool,
-    strong: bool,
 ) -> Res<Name> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
@@ -510,29 +343,18 @@ pub fn get_induction_principle_postfix(
         );
     };
     // `PartialFixpointType`: 0 = partialFixpoint, 1 = coinductiveFixpoint, 2 = inductiveFixpoint.
-    let n = match (ty, is_mutual, strong) {
-        (0, _, true) => {
-            return throw(
-                m,
-                of_str(
-                    "There is no strong induction principle for functions defined by partial_fixpoint",
-                ),
-            );
-        }
-        (0, false, false) => FIXPOINT_INDUCT.get(),
-        (2, false, false) => INDUCT.get(),
-        (1, false, false) => COINDUCT.get(),
-        (2, false, true) => STRONG_INDUCT.get(),
-        (1, false, true) => STRONG_COINDUCT.get(),
-        (0, true, false) => MUTUAL_FIXPOINT_INDUCT.get(),
-        (_, true, false) => MUTUAL_INDUCT.get(),
-        (_, true, true) => STRONG_MUTUAL_INDUCT.get(),
+    let n = match (ty, is_mutual) {
+        (0, false) => FIXPOINT_INDUCT.get(),
+        (2, false) => INDUCT.get(),
+        (1, false) => COINDUCT.get(),
+        (0, true) => MUTUAL_FIXPOINT_INDUCT.get(),
+        (_, true) => MUTUAL_INDUCT.get(),
         _ => unreachable!("PartialFixpointType has three constructors"),
     };
     Ok(n.clone())
 }
 
-/// `getInductionPrinciplePostfix name isMutual strong`.
+/// `getInductionPrinciplePostfix name isMutual`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.getInductionPrinciplePostfix",
     boxed
@@ -541,9 +363,8 @@ pub fn entry_get_induction_principle_postfix(
     m: &mut MetaM<'_>,
     name: Name,
     is_mutual: bool,
-    strong: bool,
 ) -> Res<Name> {
-    get_induction_principle_postfix(m, &name, is_mutual, strong)
+    get_induction_principle_postfix(m, &name, is_mutual)
 }
 
 /// `eqnInfo.fixpointType[idx]!` (`PartialFixpointType`: 0 = partial, 1 = coinductive, 2 = inductive).
@@ -597,11 +418,9 @@ pub fn is_induct_name(env: &lean_types::lean::environment::LeanEnvironment, name
          f: &dyn Fn(u8) -> bool| { info.fixpoint_type().iter().all(|b| f(b.get() as u8)) };
     match s.as_str() {
         "fixpoint_induct" => find().is_some_and(|i| all(&i, &|t| t == 0)),
-        "coinduct" | "strong_coinduct" => {
-            find().is_some_and(|i| fixpoint_type_at(&i, idx_of(&i)) == 1)
-        }
-        "induct" | "strong_induct" => find().is_some_and(|i| fixpoint_type_at(&i, idx_of(&i)) == 2),
-        "mutual_induct" | "strong_mutual_induct" => find().is_some_and(|i| {
+        "coinduct" => find().is_some_and(|i| fixpoint_type_at(&i, idx_of(&i)) == 1),
+        "induct" => find().is_some_and(|i| fixpoint_type_at(&i, idx_of(&i)) == 2),
+        "mutual_induct" => find().is_some_and(|i| {
             first_decl_name(&i).key_eq(p)
                 && i.decl_names().len() > 1
                 && all(&i, &|t| t == 1 || t == 2)
@@ -947,7 +766,7 @@ fn derive_partial_correctness_act(
         slean_init::core_data::init::prelude::name_append(name.clone(), suffix.clone());
     let env = m.inner().env();
     if !crate::env::environment::contains(env, fixpoint_induct_thm.clone(), true) {
-        call_derive_induction(m, name.clone(), is_conclusion_mutual, false)?;
+        derive_induction(m, name.clone(), is_conclusion_mutual)?;
     }
     let msg = of_str("Cannot derive partial correctness theorem (please report this issue)");
     match derive_partial_correctness_body(m, name, induct_name, &fixpoint_induct_thm) {
@@ -1191,7 +1010,6 @@ fn with_local_decls_d<T>(
 crate::name! {
     TRACE_PF = "Elab.definition.partialFixpoint",
     LFP_MONOTONE = "Lean.Order.lfp_monotone",
-    LFP_LE_OF_LE_MEET_MONOTONE = "Lean.Order.lfp_le_of_le_meet_monotone",
     LFP_LE_OF_LE_MONOTONE = "Lean.Order.lfp_le_of_le_monotone",
     FIX_INDUCT_THM = "Lean.Order.fix_induct",
     ADMISSIBLE = "Lean.Order.admissible",
@@ -1287,33 +1105,20 @@ fn at<T: Clone>(xs: &[T], i: usize, d: impl FnOnce() -> T) -> T {
     }
 }
 
-/// Call `deriveInduction`, delegating to v4.33/v4.34's compiled original where it is held
-/// (spec 036 FR4). Kept outside `derive_induction` so `byname-check` does not see a self-delegation
-/// on the default v4.36 build.
-pub(crate) fn call_derive_induction(
-    m: &mut MetaM<'_>,
-    name: Name,
-    is_mutual: bool,
-    strong: bool,
-) -> Res<()> {
-    derive_induction(m, name, is_mutual, strong)
-}
-
-/// `deriveInduction name isMutual strong`: the (strong, mutual) fixpoint induction principle of a
+/// `deriveInduction name isMutual`: the (mutual) fixpoint induction principle of a
 /// `partial_fixpoint`, `inductive_fixpoint` or `coinductive_fixpoint` definition, realized.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.deriveInduction",
     boxed
 )]
-pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: bool) -> Res<()> {
+pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool) -> Res<()> {
     use lean_obj::Value;
-    let post_fix = get_induction_principle_postfix(m, &name, is_mutual, strong)?;
+    let post_fix = get_induction_principle_postfix(m, &name, is_mutual)?;
     let induct_name = slean_init::core_data::init::prelude::name_append(name.clone(), post_fix);
     // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
     let caps = vec![
         name.clone().into_obj(),
         lean_obj::Obj::boxed(is_mutual as usize),
-        lean_obj::Obj::boxed(strong as usize),
         induct_name.clone().into_obj(),
     ];
     let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
@@ -1322,8 +1127,7 @@ pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: 
         |m, caps, _| {
             let name = Name::cast_ref(&caps[0]).clone();
             let is_mutual = caps[1].unbox() == Some(1);
-            let strong = caps[2].unbox() == Some(1);
-            let induct_name = Name::cast_ref(&caps[3]).clone();
+            let induct_name = Name::cast_ref(&caps[2]).clone();
             let n2 = induct_name.clone();
             crate::core::rt::trace::trace(m, TRACE_PF.get(), || {
                 c(
@@ -1334,7 +1138,7 @@ pub fn derive_induction(m: &mut MetaM<'_>, name: Name, is_mutual: bool, strong: 
             .map_err(|e| e.into_obj())?;
             let msg =
                 of_str("Cannot derive fixpoint induction principle (please report this issue)");
-            derive_induction_body(m, &name, is_mutual, strong, &induct_name)
+            derive_induction_body(m, &name, is_mutual, &induct_name)
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|ex| {
                     crate::sym::elab::pre_definition::util::prepend_error(ex, msg).into_obj()
@@ -1349,7 +1153,6 @@ fn derive_induction_body(
     m: &mut MetaM<'_>,
     name: &Name,
     is_mutual: bool,
-    strong: bool,
     induct_name: &Name,
 ) -> Res<()> {
     use crate::core::rt::core_m::CoreOps;
@@ -1378,14 +1181,6 @@ fn derive_induction_body(
         .map(|b| b.get() as u8)
         .collect();
     let all_lattice = fts.iter().all(|t| *t == 1 || *t == 2);
-    if strong && !all_lattice {
-        return throw(
-            m,
-            of_str(
-                "strong induction principles are only supported for inductive_fixpoint and coinductive_fixpoint",
-            ),
-        );
-    }
     let mut infos = Vec::new();
     for n in eqn_info.decl_names().iter() {
         infos.push(def_info(m, n)?);
@@ -1509,20 +1304,69 @@ fn derive_induction_body(
             };
             let (alpha, inst_cl, big_f, hmono) =
                 (a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone());
+            let e = crate::meta::app_builder::exports::mk_app_opt_m(
+                m,
+                LFP_LE_OF_LE_MONOTONE.get().clone(),
+                LArray::from_vec(
+                    [alpha.clone(), inst_cl, big_f, hmono]
+                        .into_iter()
+                        .map(lean_types::Option::some)
+                        .collect(),
+                ),
+            )?;
             let f_insts = f_insts(m)?;
             let packed_conclusion =
-                crate::meta::prod_n::exports::mk(m, lvl1(), LArray::from_vec(f_insts.clone()))?;
-            let pred_types: Vec<Expr> =
-                crate::meta::prod_n::exports::unpack(m, alpha.clone(), nat(n_infos))?
-                    .iter()
-                    .cloned()
-                    .collect();
-            let pred_names: Vec<Name> = number_names(&nat(n_infos), "pred")
+                crate::meta::prod_n::exports::mk(m, lvl1(), LArray::from_vec(f_insts))?;
+            let e_typ = m.infer_type(e.clone())?;
+            let e_typ = m.forall_telescope(e_typ, false, |m, args_, body| {
+                let (h, args) = crate::sym::expr_match::safe::spine(&body);
+                let Some(a) =
+                    crate::sym::expr_match::safe::app_of(&h, &args, PARTIAL_ORDER_REL.get(), 4)
+                        .map(|a| a.to_vec())
+                else {
+                    return throw(
+                        m,
+                        c(
+                            c(of_str("Unexpected function type "), of_expr(&body)),
+                            of_str(", not an application of PartialOrder.rel"),
+                        ),
+                    );
+                };
+                let new_body = crate::meta::app_builder::exports::mk_app_opt_m(
+                    m,
+                    PARTIAL_ORDER_REL.get().clone(),
+                    LArray::from_vec(
+                        [
+                            a[0].clone(),
+                            a[1].clone(),
+                            packed_conclusion.clone(),
+                            a[3].clone(),
+                        ]
+                        .into_iter()
+                        .map(lean_types::Option::some)
+                        .collect(),
+                    ),
+                )?;
+                let unfolded = unfold_pred_rel_mutual(m, &eqn_info, &new_body, false)?;
+                let new_body = crate::meta::prod_n::exports::pack(m, lvl0(), unfolded)?;
+                mk_forall_fvars(m, args_, new_body)
+            })?;
+            let e = crate::meta::app_builder::exports::mk_expected_type_hint(m, e, e_typ.clone())?;
+            let motives = m.forall_telescope(e_typ, false, |m, args_, _| {
+                let a1 = at(args_, 1, sort0);
+                let a1_ty = m.infer_type(a1)?;
+                let motives = unfold_pred_rel_mutual(m, &eqn_info, &a1_ty, true)?;
+                let a0 = at(args_, 0, sort0);
+                let mut out = Vec::with_capacity(motives.len());
+                for x in motives.iter() {
+                    out.push(mk_forall_fvars(m, &[a0.clone()], x.clone())?);
+                }
+                Ok(out)
+            })?;
+            let pred_types = crate::meta::prod_n::exports::unpack(m, alpha, nat(n_infos))?;
+            let predicates: Vec<(Name, Expr)> = number_names(&nat(n_infos), "pred")
                 .iter()
                 .cloned()
-                .collect();
-            let predicates: Vec<(Name, Expr)> = pred_names
-                .into_iter()
                 .zip(pred_types.iter().cloned())
                 .collect();
             with_local_decls_d(m, &predicates, 0, Vec::new(), &mut |m, pred_vars| {
@@ -1531,257 +1375,42 @@ fn derive_induction_body(
                     lvl0(),
                     LArray::from_vec(pred_vars.to_vec()),
                 )?;
-                if strong {
-                    let mut w_components = Vec::with_capacity(pred_types.len());
-                    for (i, pred_type) in pred_types.iter().enumerate() {
-                        let w = m.forall_telescope_reducing(
-                            pred_type.clone(),
-                            false,
-                            false,
-                            |m, ts, _| {
-                                let conn = if at(&fts, i, || 0) == 1 {
-                                    OR_NAME.get()
-                                } else {
-                                    AND_NAME.get()
-                                };
-                                let pv = at(pred_vars, i, sort0);
-                                let fi = at(&f_insts, i, sort0);
-                                let body = mk_app_n(
-                                    crate::data::vocab::expr::mk_const(
-                                        conn.clone(),
-                                        lean_types::List::nil(),
-                                    ),
-                                    &[
-                                        mk_app_n(pv, ts),
-                                        crate::data::vocab::expr2::beta(
-                                            fi,
-                                            LArray::from_vec(ts.to_vec()),
-                                        ),
-                                    ],
-                                );
-                                mk_lambda_fvars(m, ts, body)
-                            },
-                        )?;
-                        w_components.push(w);
-                    }
-                    let w_packed = crate::meta::prod_n::exports::mk(
+                let mut instantiated = Vec::with_capacity(motives.len());
+                for mt in motives.iter() {
+                    instantiated.push(crate::meta::basic_misc::exports::instantiate_forall(
+                        m,
+                        mt.clone(),
+                        &LArray::from_vec(vec![pred_var.clone()]),
+                    )?);
+                }
+                let mut new_motives = Vec::with_capacity(instantiated.len());
+                for nm in instantiated {
+                    new_motives.push(crate::meta::prod_n::exports::reduce_projs(m, nm)?);
+                }
+                let hyps: Vec<(Name, Expr)> = number_names(&nat(n_infos), "hyp")
+                    .iter()
+                    .cloned()
+                    .zip(new_motives)
+                    .collect();
+                with_local_decls_d(m, &hyps, 0, Vec::new(), &mut |m, motive_vars| {
+                    let e = mk_app_n(e.clone(), &[pred_var.clone()]);
+                    let e_typ = m.infer_type(e.clone())?;
+                    let e_typ = crate::meta::prod_n::exports::reduce_projs(m, e_typ)?;
+                    let e = crate::meta::app_builder::exports::mk_expected_type_hint(m, e, e_typ)?;
+                    let packed_premise = crate::meta::prod_n::exports::mk(
                         m,
                         lvl0(),
-                        LArray::from_vec(w_components.clone()),
+                        LArray::from_vec(motive_vars.to_vec()),
                     )?;
-                    let hw =
-                        mk_is_meet_proof(m, &pred_types, pred_vars, &w_components, &f_insts, &fts)?;
-                    let e = crate::meta::app_builder::exports::mk_app_opt_m(
-                        m,
-                        LFP_LE_OF_LE_MEET_MONOTONE.get().clone(),
-                        LArray::from_vec(
-                            [
-                                alpha.clone(),
-                                inst_cl.clone(),
-                                big_f.clone(),
-                                hmono.clone(),
-                                pred_var.clone(),
-                                w_packed,
-                            ]
-                            .into_iter()
-                            .map(lean_types::Option::some)
-                            .collect(),
-                        ),
-                    )?;
-                    let e = mk_app_n(e, &[hw]);
-                    let e_ty = m.infer_type(e.clone())?;
-                    let ExprView::ForallE {
-                        binder_type: premise_type,
-                        ..
-                    } = e_ty.view()
-                    else {
-                        return throw(m, of_str("Unexpected type of strong induction principle"));
-                    };
-                    let premise_type = premise_type.clone();
-                    let premises = unfold_pred_rel_mutual(m, &eqn_info, &premise_type, true)?;
-                    let mut premises2 = Vec::with_capacity(premises.len());
-                    for p in premises.iter() {
-                        let p = crate::meta::prod_n::exports::reduce_projs(m, p.clone())?;
-                        premises2.push(crate::meta::transform::exports::beta_reduce(
-                            m.inner_mut(),
-                            p,
-                        )?);
-                    }
-                    let hyp_names: Vec<Name> =
-                        number_names(&nat(n_infos), "hyp").iter().cloned().collect();
-                    let hyps: Vec<(Name, Expr)> = hyp_names.into_iter().zip(premises2).collect();
-                    with_local_decls_d(m, &hyps, 0, Vec::new(), &mut |m, motive_vars| {
-                        let packed_hyp = crate::meta::prod_n::exports::mk(
-                            m,
-                            lvl0(),
-                            LArray::from_vec(motive_vars.to_vec()),
-                        )?;
-                        let e = mk_app_n(e.clone(), &[packed_hyp]);
-                        let concl_type = m.infer_type(e.clone())?;
-                        let (h, args) = crate::sym::expr_match::safe::spine(&concl_type);
-                        let Some(a) = crate::sym::expr_match::safe::app_of(
-                            &h,
-                            &args,
-                            PARTIAL_ORDER_REL.get(),
-                            4,
-                        )
-                        .map(|a| a.to_vec()) else {
-                            return throw(
-                                m,
-                                c(
-                                    c(of_str("Unexpected conclusion "), of_expr(&concl_type)),
-                                    of_str(", not an application of PartialOrder.rel"),
-                                ),
-                            );
-                        };
-                        let new_concl = crate::meta::app_builder::exports::mk_app_opt_m(
-                            m,
-                            PARTIAL_ORDER_REL.get().clone(),
-                            LArray::from_vec(
-                                [
-                                    a[0].clone(),
-                                    a[1].clone(),
-                                    packed_conclusion.clone(),
-                                    a[3].clone(),
-                                ]
-                                .into_iter()
-                                .map(lean_types::Option::some)
-                                .collect(),
-                            ),
-                        )?;
-                        let unfolded = unfold_pred_rel_mutual(m, &eqn_info, &new_concl, false)?;
-                        let mut unfolded2 = Vec::with_capacity(unfolded.len());
-                        for u in unfolded.iter() {
-                            unfolded2.push(crate::meta::transform::exports::beta_reduce(
-                                m.inner_mut(),
-                                u.clone(),
-                            )?);
-                        }
-                        let packed = crate::meta::prod_n::exports::pack(
-                            m,
-                            lvl0(),
-                            LArray::from_vec(unfolded2),
-                        )?;
-                        let concl_type = crate::meta::prod_n::exports::reduce_projs(m, packed)?;
-                        let e = crate::meta::app_builder::exports::mk_expected_type_hint(
-                            m, e, concl_type,
-                        )?;
-                        let e = project(m, e)?;
-                        fin(
-                            m,
-                            e,
-                            &[motive_vars, pred_vars],
-                            "Complete body of strong fixpoint induction principle:",
-                        )
-                    })
-                } else {
-                    let e = crate::meta::app_builder::exports::mk_app_opt_m(
-                        m,
-                        LFP_LE_OF_LE_MONOTONE.get().clone(),
-                        LArray::from_vec(
-                            [alpha.clone(), inst_cl.clone(), big_f.clone(), hmono.clone()]
-                                .into_iter()
-                                .map(lean_types::Option::some)
-                                .collect(),
-                        ),
-                    )?;
-                    let e_typ = m.infer_type(e.clone())?;
-                    let e_typ = m.forall_telescope(e_typ, false, |m, args_, body| {
-                        let (h, args) = crate::sym::expr_match::safe::spine(&body);
-                        let Some(a) = crate::sym::expr_match::safe::app_of(
-                            &h,
-                            &args,
-                            PARTIAL_ORDER_REL.get(),
-                            4,
-                        )
-                        .map(|a| a.to_vec()) else {
-                            return throw(
-                                m,
-                                c(
-                                    c(of_str("Unexpected function type "), of_expr(&body)),
-                                    of_str(", not an application of PartialOrder.rel"),
-                                ),
-                            );
-                        };
-                        let new_body = crate::meta::app_builder::exports::mk_app_opt_m(
-                            m,
-                            PARTIAL_ORDER_REL.get().clone(),
-                            LArray::from_vec(
-                                [
-                                    a[0].clone(),
-                                    a[1].clone(),
-                                    packed_conclusion.clone(),
-                                    a[3].clone(),
-                                ]
-                                .into_iter()
-                                .map(lean_types::Option::some)
-                                .collect(),
-                            ),
-                        )?;
-                        let unfolded = unfold_pred_rel_mutual(m, &eqn_info, &new_body, false)?;
-                        let mut unfolded2 = Vec::with_capacity(unfolded.len());
-                        for u in unfolded.iter() {
-                            unfolded2.push(crate::meta::transform::exports::beta_reduce(
-                                m.inner_mut(),
-                                u.clone(),
-                            )?);
-                        }
-                        let new_body = crate::meta::prod_n::exports::pack(
-                            m,
-                            lvl0(),
-                            LArray::from_vec(unfolded2),
-                        )?;
-                        mk_forall_fvars(m, args_, new_body)
-                    })?;
-                    let e = crate::meta::app_builder::exports::mk_expected_type_hint(
+                    let e = mk_app_n(e, &[packed_premise]);
+                    let e = project(m, e)?;
+                    fin(
                         m,
                         e,
-                        e_typ.clone(),
-                    )?;
-                    let motives = m.forall_telescope(e_typ.clone(), false, |m, args_, _| {
-                        let a1 = at(args_, 1, sort0);
-                        let a1_ty = m.infer_type(a1)?;
-                        let motives = unfold_pred_rel_mutual(m, &eqn_info, &a1_ty, true)?;
-                        let a0 = at(args_, 0, sort0);
-                        let mut out = Vec::with_capacity(motives.len());
-                        for x in motives.iter() {
-                            out.push(mk_forall_fvars(m, &[a0.clone()], x.clone())?);
-                        }
-                        Ok(out)
-                    })?;
-                    let mut new_motives = Vec::with_capacity(motives.len());
-                    for mt in motives.iter() {
-                        let nm = crate::meta::basic_misc::exports::instantiate_forall(
-                            m,
-                            mt.clone(),
-                            &LArray::from_vec(vec![pred_var.clone()]),
-                        )?;
-                        new_motives.push(crate::meta::prod_n::exports::reduce_projs(m, nm)?);
-                    }
-                    let hyp_names: Vec<Name> =
-                        number_names(&nat(n_infos), "hyp").iter().cloned().collect();
-                    let hyps: Vec<(Name, Expr)> = hyp_names.into_iter().zip(new_motives).collect();
-                    with_local_decls_d(m, &hyps, 0, Vec::new(), &mut |m, motive_vars| {
-                        let e = mk_app_n(e.clone(), &[pred_var.clone()]);
-                        let e_typ = m.infer_type(e.clone())?;
-                        let e_typ = crate::meta::prod_n::exports::reduce_projs(m, e_typ)?;
-                        let e =
-                            crate::meta::app_builder::exports::mk_expected_type_hint(m, e, e_typ)?;
-                        let packed_premise = crate::meta::prod_n::exports::mk(
-                            m,
-                            lvl0(),
-                            LArray::from_vec(motive_vars.to_vec()),
-                        )?;
-                        let e = mk_app_n(e, &[packed_premise]);
-                        let e = project(m, e)?;
-                        fin(
-                            m,
-                            e,
-                            &[motive_vars, pred_vars],
-                            "Complete body of fixpoint induction principle:",
-                        )
-                    })
-                }
+                        &[motive_vars, pred_vars],
+                        "Complete body of fixpoint induction principle:",
+                    )
+                })
             })
         } else {
             let Some(fix_app) =

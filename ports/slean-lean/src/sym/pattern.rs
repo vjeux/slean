@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): matching and unifying patterns (`Pattern.match?`,
 //! `Pattern.unify?`), and the structural definitional equality `isDefEqS` with Miller pattern
 //! unification.
@@ -2209,7 +2209,7 @@ pub fn mk_eq_pattern_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<(Patt
                 Some([_, lhs, rhs]) => Ok((lhs.clone(), rhs.clone())),
                 _ => {
                     let msg = crate::m!(
-                        "conclusion is not an equality",
+                        "conclusion is not a equality",
                         crate::core::rt::message::indent_expr(ty)
                     );
                     crate::meta::imports::throw_error_meta(m, msg)

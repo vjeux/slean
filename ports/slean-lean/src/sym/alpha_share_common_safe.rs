@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/AlphaShareCommon.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/AlphaShareCommon.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): hash-consing up to alpha-equivalence (`shareCommonAlpha`,
 //! `shareCommonAlphaInc`), with `AlphaKey`'s hash and equality on the children's pointers.
 //!
@@ -20,7 +20,6 @@ use slean_rt::containers::{HashMapExt, Key, PersistentHashSetExt};
 crate::name! {
     EQ_MATCH = "Lean.Grind.EqMatch",
     MATCH_COND = "Lean.Grind.MatchCond",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
 }
 
 type Cache = HashMap<ExprPtr, Expr>;
@@ -66,20 +65,7 @@ pub fn hash_child(e: &Expr) -> u64 {
 pub fn alpha_hash(e: &Expr) -> u64 {
     match e.view() {
         ExprView::App { r#fn, arg } => mix_hash(hash_child(r#fn), hash_child(arg)),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            nondep,
-            ..
-        } => mix_hash(
-            if nondep { 17 } else { 19 },
-            // v4.37 also hashes the type (AlphaShareCommon.lean, spec 036 FR4).
-            {
-                let _ = r#type;
-                mix_hash(hash_child(value), hash_child(body))
-            },
-        ),
+        ExprView::LetE { value, body, .. } => mix_hash(hash_child(value), hash_child(body)),
         ExprView::ForallE {
             binder_type, body, ..
         }
@@ -117,27 +103,16 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
         (ExprView::App { .. }, _) => false,
         (
             ExprView::LetE {
-                r#type: t1,
                 value: v1,
                 body: b1,
-                nondep: n1,
                 ..
             },
             ExprView::LetE {
-                r#type: t2,
                 value: v2,
                 body: b2,
-                nondep: n2,
                 ..
             },
-        ) => {
-            // v4.37 also compares the types (AlphaShareCommon.lean, spec 036 FR4).
-            let same_type = {
-                let _ = (t1, t2);
-                true
-            };
-            n1 == n2 && same_type && is_same_expr(v1, v2) && is_same_expr(b1, b2)
-        }
+        ) => is_same_expr(v1, v2) && is_same_expr(b1, b2),
         (ExprView::LetE { .. }, _) => false,
         (
             ExprView::ForallE {
@@ -195,9 +170,7 @@ pub fn alpha_eq(e1: &Expr, e2: &Expr) -> bool {
 /// `isGrindGadget declName`: the grind gadgets `unfoldReducible` keeps.
 #[lean_obj::lean_export("Lean.Meta.Sym.isGrindGadget", boxed)]
 pub fn is_grind_gadget(decl_name: &Name) -> bool {
-    decl_name.key_eq(EQ_MATCH.get())
-        || decl_name.key_eq(MATCH_COND.get())
-        || decl_name.key_eq(NESTED_DECIDABLE.get())
+    decl_name.key_eq(EQ_MATCH.get()) || decl_name.key_eq(MATCH_COND.get())
 }
 
 /// `isUnfoldReducibleCandidate env declName`: a reducible constant, not a gadget nor a

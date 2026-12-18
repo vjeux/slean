@@ -1,4 +1,4 @@
-//! Port of `partialFixpoint` from Lean v4.35.0's
+//! Port of `partialFixpoint` from Lean v4.34.1's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Main.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the driver of `partial_fixpoint`, `inductive_fixpoint` and
 //! `coinductive_fixpoint` definitions. Its helpers `replaceRecApps`, `unReplaceRecApps` and
@@ -254,7 +254,7 @@ fn fixpoint_inst(m: &mut MetaM<'_>, pre_def: &PreDefinition, hint: &PartialFixpo
                 if !crate::data::vocab::expr::is_prop(&e) {
                     return throw_meta(
                         m,
-                        text(&format!("`{which}` can only be used to define predicates")),
+                        text(&format!("`{which}` can be only used to define predicates")),
                     );
                 }
                 mk_inst_pi_of_insts_forall(
@@ -630,11 +630,7 @@ fn partial_fixpoint_body(
                     })();
                     meta_set_env(mm, |_| saved);
                     let body2 = r?;
-                    mk_lambda_fvars_default(
-                        mm,
-                        &LArray::from_vec(vec![f]),
-                        crate::data::vocab::expr2::head_beta(body2),
-                    )
+                    mk_lambda_fvars_default(mm, &LArray::from_vec(vec![f]), body2)
                 },
             )?;
             fs.push(fv);

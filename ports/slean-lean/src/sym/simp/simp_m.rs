@@ -550,9 +550,8 @@ pub fn entry_with_fresh_transient_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> 
 }
 
 /// `instance : Inhabited (SimpM α) where default := throwError "<default>"`
-/// (`Lean/Meta/Sym/Simp/SimpM.lean`), its `_redArg` (the type erased): the action that throws it.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedSimpM._redArg", world, boxed)]
-pub fn inst_inhabited_simp_m_red_arg() -> lean_obj::Obj {
+/// (`Lean/Meta/Sym/Simp/SimpM.lean`): the action that throws it.
+fn inst_inhabited_simp_m_default() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(vec![], 0, |d, _, _| {
         crate::sym::sym_m::throw_error::<lean_obj::Obj>(
             d.inner_mut().inner_mut(),
@@ -568,7 +567,7 @@ pub fn inst_inhabited_simp_m_red_arg() -> lean_obj::Obj {
 /// `instInhabitedSimpM α`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.instInhabitedSimpM", erased = [0])]
 pub fn inst_inhabited_simp_m() -> lean_obj::Obj {
-    inst_inhabited_simp_m_red_arg()
+    inst_inhabited_simp_m_default()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

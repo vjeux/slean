@@ -1,7 +1,7 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Canon.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Canon.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the type-directed canonicalizer (`Sym.canon`): types and instances
 //! normalized, instances re-synthesized, targeted reductions (projections, `match`/`ite`/`cond`,
-//! `Nat` arithmetic, numerals of wrapping types) applied.
+//! `Nat` arithmetic) applied.
 //!
 //! `CanonM`'s context is one `Bool` (`insideType`), passed here as a plain argument: every
 //! `CanonM` function is ported and none escapes (PORT-DESIGN: data that never escapes). Safe
@@ -9,7 +9,6 @@
 //! generated (by its `#[lean_export]` attributes).
 
 use crate::name;
-use crate::sym::arith::eval_num::{eval_nat_q, is_offset_q};
 use crate::sym::eta::eta_reduce;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
@@ -98,84 +97,6 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
         return Ok(Some(args));
     }
     Ok(None)
-}
-
-/// `normNumLit? e`: a numeral of a wrapping type in its canonical `OfNat.ofNat` form.
-pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
-    let (f, args) = spine(e);
-    if app_of(&f, &args, BITVEC_OF_NAT.get(), 2).is_some() {
-        return bit_vec_of_nat_form(m, e);
-    }
-    if app_of(&f, &args, BITVEC_OF_NAT_LT.get(), 3).is_some() {
-        return bit_vec_of_nat_form(m, e);
-    }
-    if let Some([n, _, a]) = app_of(&f, &args, FIN_OF_NAT.get(), 3) {
-        let Some(n) = crate::meta::lit_values::exports::get_nat_value_q(m, n)?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        let Some(a) = crate::meta::lit_values::exports::get_nat_value_q(m, a)?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        if n.is_zero() {
-            return Ok(None);
-        }
-        let ty = Expr::app(
-            mk_const0(FIN.get()),
-            crate::data::vocab::expr::mk_nat_lit(n.clone()),
-        );
-        return Ok(Some(crate::meta::app_builder::exports::mk_numeral(
-            m,
-            ty,
-            a.modulo(&n),
-        )?));
-    }
-    if let Some([alpha, n, _]) = app_of(&f, &args, OF_NAT.get(), 3) {
-        let Some(md) = crate::meta::lit_values::exports::get_lit_value_modulus_q(m, alpha.clone())?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        let Some(v) = crate::meta::lit_values::exports::get_nat_value_q(m, n)?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        if md.is_zero() || v < md {
-            return Ok(None);
-        }
-        return Ok(Some(crate::meta::app_builder::exports::mk_numeral(
-            m,
-            alpha.clone(),
-            v.modulo(&md),
-        )?));
-    }
-    Ok(None)
-}
-
-/// `normNumLit?.bitVecOfNatForm e`.
-fn bit_vec_of_nat_form(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
-    let r = crate::meta::lit_values::exports::get_bit_vec_value_q_e(m, e.clone())?;
-    let Some(sig) = r.get() else {
-        return Ok(None);
-    };
-    let w = sig.fst().clone();
-    // A `BitVec w` is its `Nat` at run time.
-    let v = Nat::from_obj(sig.snd().clone());
-    let ty = Expr::app(
-        mk_const0(BITVEC.get()),
-        crate::data::vocab::expr::mk_nat_lit(w),
-    );
-    Ok(Some(crate::meta::app_builder::exports::mk_numeral(
-        m, ty, v,
-    )?))
 }
 
 /// `mkConst n` (no universe levels).
@@ -311,18 +232,6 @@ pub fn should_canon(
         Ok(ShouldCanonResult::CanonType)
     } else {
         Ok(ShouldCanonResult::Visit)
-    }
-}
-
-/// `mkOffset e offset`.
-fn mk_offset(e: Expr, offset: &Nat) -> Expr {
-    if offset.is_zero() {
-        e
-    } else {
-        crate::data::vocab::expr3::mk_nat_add(
-            e,
-            crate::data::vocab::expr::mk_nat_lit(offset.clone()),
-        )
     }
 }
 
@@ -789,13 +698,14 @@ fn canon_cond(
     }
 }
 
-/// `canon.postReduce e`.
-fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
+/// `canon.postReduce e`: `Nat` arithmetic evaluated (`evalNat`) or put in offset form
+/// (`isOffset?`, `mkOffset`), a structure projection of a constructor reduced.
+fn post_reduce(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if is_nat_arith_app(&e) {
-        if let Some(v) = eval_nat_q(s, &e)? {
+        if let Some(v) = crate::meta::offset::eval_nat(meta(s), &e)? {
             return Ok(crate::data::vocab::expr::mk_nat_lit(v));
-        } else if let Some((t, k)) = is_offset_q(s, &e)? {
-            return Ok(mk_offset(t, &k));
+        } else if let Some((t, k)) = crate::meta::offset::is_offset_q(meta(s), &e)? {
+            return crate::meta::offset::mk_offset(meta(s), t, k);
         } else {
             return Ok(e);
         }
@@ -804,16 +714,6 @@ fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(e);
     };
-    if decl_name == BITVEC_OF_NAT.get()
-        || decl_name == BITVEC_OF_NAT_LT.get()
-        || decl_name == FIN_OF_NAT.get()
-        || decl_name == OF_NAT.get()
-    {
-        return match norm_num_lit_q(meta(s), &e)? {
-            Some(e2) => canon(s, it, &e2),
-            None => Ok(e),
-        };
-    }
     let env = meta(s).inner().env();
     if let Some(info) = crate::core::proj_fns::get_projection_fn_info_q(env, decl_name.clone())
         .get()
@@ -827,7 +727,7 @@ fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
 /// `canon.canonAppAndPost e`.
 fn canon_app_and_post(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
     let e = canon_app_default(s, it, e)?;
-    post_reduce(s, it, e)
+    post_reduce(s, e)
 }
 
 /// `canon.canonMatch e`.
@@ -952,12 +852,6 @@ pub fn entry_is_support(
 /// `e.isConstOf n`.
 fn is_const_of(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
-}
-
-/// `normNumLit? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Canon.normNumLit?", boxed)]
-pub fn entry_norm_num_lit_q(m: &mut MetaM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    norm_num_lit_q(m, &e).map(LOption::from_option)
 }
 
 /// `normOfNatArgs? args`.

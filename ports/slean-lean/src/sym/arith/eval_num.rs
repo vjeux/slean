@@ -1,7 +1,7 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/EvalNum.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Arith/EvalNum.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): evaluating the simple `Nat` and `Int` expressions of type
-//! classes (`evalNat?`, `evalInt?`) and splitting `Nat` offsets (`isOffset?`), with the
-//! structural instance tests (`Sym.Canon` has already run).
+//! classes (`evalNat?`, `evalInt?`), with the structural instance tests (`Sym.Canon` has already
+//! run).
 //!
 //! Safe code over lean-types handles; its C entries
 //! are generated (by its `#[lean_export]` attributes).
@@ -12,7 +12,6 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::lit_values::{get_int_value, get_nat_value};
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
-use lean_types::ProdApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::SymM;
@@ -291,32 +290,6 @@ pub fn eval_int_q(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Int>> {
     eval_int_core(s, e)
 }
 
-/// `getOffset e` (private): `e` as `s + k`, at worst `(e, 0)`.
-fn get_offset(s: &mut SymM<'_>, e: &Expr) -> Res<(Expr, Nat)> {
-    Ok(is_offset_q(s, e)?.unwrap_or_else(|| (e.clone(), Nat::small(0))))
-}
-
-/// `isOffset? e`: `e` as `s + k` when it is `Nat.succ` or a `Nat` addition of a numeral.
-pub fn is_offset_q(s: &mut SymM<'_>, e: &Expr) -> Res<Option<(Expr, Nat)>> {
-    let (f, args) = spine(e);
-    if let Some([a]) = app_of(&f, &args, NAT_SUCC.get(), 1) {
-        let (t, k) = get_offset(s, a)?;
-        return Ok(Some((t, k.add(&Nat::small(1)))));
-    }
-    if let Some([_, _, _, i, a, b]) = app_of(&f, &args, HADD.get(), 6) {
-        guard!(
-            s,
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_add_nat,
-            i
-        );
-        // `add a b`.
-        let v = opt!(eval_nat_q(s, b));
-        let (t, k) = get_offset(s, a)?;
-        return Ok(Some((t, k.add(&v))));
-    }
-    Ok(None)
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `checkExp k` (`OptionT SymM Unit`).
@@ -339,14 +312,6 @@ pub fn entry_eval_int_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Int>> {
     eval_int_q(s, &e).map(LOption::from_option)
 }
 
-/// `isOffset? e` (`OptionT SymM (Expr × Nat)`).
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.isOffset?", boxed)]
-pub fn entry_is_offset_q(s: &mut SymM<'_>, e: Expr) -> Res<LOption<lean_types::Prod<Expr, Nat>>> {
-    Ok(LOption::from_option(
-        is_offset_q(s, &e)?.map(|(t, k)| lean_types::Prod::new(t, k)),
-    ))
-}
-
 /// `evalNatCore e` (private, `OptionT SymM Nat`).
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.evalNatCore",
@@ -363,14 +328,4 @@ pub fn entry_eval_nat_core(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Nat>> {
 )]
 pub fn entry_eval_int_core(s: &mut SymM<'_>, e: Expr) -> Res<LOption<Int>> {
     eval_int_core(s, &e).map(LOption::from_option)
-}
-
-/// `getOffset e` (private): `e` and its offset, `(e, 0)` when it is not an offset.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.EvalNum.0.Lean.Meta.Sym.Arith.getOffset",
-    boxed
-)]
-pub fn entry_get_offset(s: &mut SymM<'_>, e: Expr) -> Res<lean_types::Prod<Expr, Nat>> {
-    let (t, k) = get_offset(s, &e)?;
-    Ok(lean_types::Prod::new(t, k))
 }

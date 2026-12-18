@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Simp/Theorems.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewrite theorems for `Sym.simp`, built from declarations
 //! and terms (`mkTheoremFromDecl`, `mkTheoremFromExpr`: the equation, its pattern, whether it
 //! is a permutation, the right-hand side's variables), and their discrimination-tree lookups.
@@ -179,31 +179,39 @@ enum EqAdaptation {
     EqTrue,
 }
 
-/// `selectEqKey type` (private): the sides of the equation a theorem of type `type` proves.
-fn select_eq_key(ty: &Expr) -> (Expr, (Expr, EqAdaptation)) {
+/// `selectEqKey type` (private): the sides of the equation a theorem of type `type` proves; an
+/// error when the conclusion of a theorem that is no `=`, `¬` or `↔` is not a proposition.
+fn select_eq_key(m: &mut MetaM<'_>, ty: &Expr) -> Res<(Expr, (Expr, EqAdaptation))> {
     let (f, args) = spine(ty);
     if let Some([_, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
-        return (lhs.clone(), (rhs.clone(), EqAdaptation::Eq));
+        return Ok((lhs.clone(), (rhs.clone(), EqAdaptation::Eq)));
     }
     if let Some([p]) = app_of(&f, &args, NOT.get(), 1) {
-        return (
+        return Ok((
             p.clone(),
             (
                 Expr::r#const(FALSE.get().clone(), lean_types::List::nil()),
                 EqAdaptation::EqFalse,
             ),
-        );
+        ));
     }
     if let Some([lhs, rhs]) = app_of(&f, &args, IFF.get(), 2) {
-        return (lhs.clone(), (rhs.clone(), EqAdaptation::Iff));
+        return Ok((lhs.clone(), (rhs.clone(), EqAdaptation::Iff)));
     }
-    (
+    if !crate::meta::infer_type::exports::is_prop(m, ty.clone())? {
+        let msg = crate::m!(
+            "cannot use as a simp theorem, conclusion is not a proposition",
+            crate::core::rt::message::indent_expr(ty)
+        );
+        return crate::meta::imports::throw_error_meta(m, msg);
+    }
+    Ok((
         ty.clone(),
         (
             Expr::r#const(TRUE.get().clone(), lean_types::List::nil()),
             EqAdaptation::EqTrue,
         ),
-    )
+    ))
 }
 
 /// `wrapProof pattern expr adaptation` (private): the proof of the equation.
@@ -274,44 +282,10 @@ fn mk_rhs_var_mask(num_vars: usize, rhs: &Expr) -> Nat {
     mask
 }
 
-/// `ensurePropType type declName?` (private): an error unless `type` is a proposition.
-fn ensure_prop_type(m: &mut MetaM<'_>, ty: &Expr, decl_name: Option<&Name>) -> Res<()> {
-    if !crate::meta::infer_type::exports::is_prop(m, ty.clone())? {
-        let decl = match decl_name {
-            Some(n) => crate::m!(
-                " `",
-                crate::core::rt::message::MessageData::from_obj(
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false)
-                        .into_obj()
-                ),
-                "`"
-            ),
-            None => crate::m!(""),
-        };
-        let msg = crate::m!(
-            "cannot use",
-            decl,
-            " as a simp theorem, its type is not a proposition",
-            crate::core::rt::message::indent_expr(ty)
-        );
-        return crate::meta::imports::throw_error_meta(m, msg);
-    }
-    Ok(())
-}
-
 /// `mkTheoremFromDecl declName`: the rewrite theorem of the declaration.
 pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem> {
-    let env = m.inner().env();
-    let info = match crate::meta::imports::environment_find_q(&env, decl_name) {
-        Some(info) => info,
-        None => return crate::meta::imports::throw_unknown_constant(m, decl_name.clone()),
-    };
-    let ty = crate::data::vocab::declaration::to_constant_val(&info)
-        .r#type()
-        .clone();
-    ensure_prop_type(m, &ty, Some(decl_name))?;
     let (pattern, (rhs, adaptation)) =
-        mk_pattern_from_decl_with_key(m, decl_name, |_m, t| Ok(select_eq_key(t)), true)?;
+        mk_pattern_from_decl_with_key(m, decl_name, select_eq_key, true)?;
     let expr = wrap_proof(
         m,
         &pattern,
@@ -326,15 +300,8 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
 
 /// `mkTheoremFromExpr e`: the rewrite theorem of the proof `e`.
 pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
-    let ty = crate::meta::imports::infer_type(m, e.clone())?;
-    ensure_prop_type(m, &ty, None)?;
-    let (pattern, (rhs, adaptation)) = mk_pattern_from_expr_with_key(
-        m,
-        e,
-        &lean_types::List::nil(),
-        |_m, t| Ok(select_eq_key(t)),
-        true,
-    )?;
+    let (pattern, (rhs, adaptation)) =
+        mk_pattern_from_expr_with_key(m, e, &lean_types::List::nil(), select_eq_key, true)?;
     let expr = wrap_proof(m, &pattern, e.clone(), adaptation)?;
     let n = pattern.var_types().len();
     let perm = is_perm(n, pattern.pattern(), &rhs);
@@ -392,7 +359,7 @@ pub fn inst_beq_theorem() -> lean_obj::Obj {
     lean_obj::Value::into_obj(beq_theorem_pap())
 }
 
-// ----- `Theorems.insert`, `getSimpTheoremNames`, `mkTheoremsFromDecl` and the extension's reads.
+// ----- `Theorems.insert` and the extension's reads.
 
 /// `thms.insert thm`: `insertPattern` with the `BEq Theorem` instance.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.insert")]
@@ -403,59 +370,6 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
     let d =
         crate::sym::simp::discr_tree::insert_pattern(inst, erase(thms.thms()), p, thm.into_obj());
     Theorems::mk(DiscrTree::from_obj(d.into_obj()))
-}
-
-/// "cannot use `declName` as a simp theorem, {why}".
-fn cannot_use(decl_name: &Name, why: &str) -> crate::core::rt::message::MessageData {
-    crate::m!(
-        "cannot use `",
-        crate::core::rt::message::MessageData::from_obj(
-            crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false)
-                .into_obj()
-        ),
-        "` as a simp theorem, ",
-        why
-    )
-}
-
-/// `getSimpTheoremNames declName`: the theorems `declName` contributes as a `Sym.simp` theorem.
-/// A proposition contributes itself; a definition its equational theorems.
-pub fn get_simp_theorem_names(m: &mut MetaM<'_>, decl_name: &Name) -> Res<LArray<Name>> {
-    use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
-    let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
-    let ty = info.sig().get().r#type().clone();
-    if crate::meta::infer_type::exports::is_prop(m, ty)? {
-        return Ok(LArray::from_vec(vec![decl_name.clone()]));
-    }
-    if info.kind() != ConstantKind::Defn {
-        let msg = cannot_use(
-            decl_name,
-            "it is not a proposition nor a definition with equational theorems",
-        );
-        return crate::meta::imports::throw_error_meta(m, msg);
-    }
-    if crate::simp::simp_theorems::exports::ignore_equations(m.inner_mut(), decl_name.clone())? {
-        let msg = cannot_use(
-            decl_name,
-            "it is a reducible definition or a projection, and `Sym.simp` does not support unfolding them",
-        );
-        return crate::meta::imports::throw_error_meta(m, msg);
-    }
-    let Some(eqns) = crate::meta::eqns::get_eqns_for_q(m, decl_name)? else {
-        let msg = cannot_use(decl_name, "it does not have equational theorems");
-        return crate::meta::imports::throw_error_meta(m, msg);
-    };
-    Ok(LArray::from_vec(eqns))
-}
-
-/// `mkTheoremsFromDecl declName`: the `Theorem`s of `getSimpTheoremNames declName`.
-pub fn mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<LArray<Theorem>> {
-    let names = get_simp_theorem_names(m, decl_name)?;
-    let mut thms = Vec::with_capacity(names.len());
-    for n in names.iter() {
-        thms.push(mk_theorem_from_decl(m, n)?);
-    }
-    Ok(LArray::from_vec(thms))
 }
 
 /// `ext.getTheorems`: the extension's theorems in the current environment.
@@ -510,18 +424,6 @@ pub fn get_sym_simp_extension_q(
     let name = scoped.ext().name().clone();
     crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &name, true)?;
     Ok(Some(ext))
-}
-
-/// `getSimpTheoremNames declName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.getSimpTheoremNames", boxed)]
-pub fn entry_get_simp_theorem_names(m: &mut MetaM<'_>, decl_name: Name) -> Res<LArray<Name>> {
-    get_simp_theorem_names(m, &decl_name)
-}
-
-/// `mkTheoremsFromDecl declName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremsFromDecl", boxed)]
-pub fn entry_mk_theorems_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<LArray<Theorem>> {
-    mk_theorems_from_decl(m, &decl_name)
 }
 
 /// `getSymSimpExtension? attrName`.

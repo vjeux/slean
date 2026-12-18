@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/EvalGround.lean` (Copyright Amazon.com,
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/DSimp/EvalGround.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): `dsimp`'s evaluation of ground terms of the builtin
 //! types (`Nat`, `Int`, `Rat`, `Fin n`, `BitVec n`, the fixed-width integers, `Bool`), one
 //! operation on literal arguments at a time.
@@ -85,7 +85,6 @@ name! {
     COMPLEMENT = "Complement.complement",
     NAT_GCD = "Nat.gcd",
     NAT_SUCC = "Nat.succ",
-    NAT_LOG2 = "Nat.log2",
     INT_GCD = "Int.gcd",
     INT_TDIV = "Int.tdiv",
     INT_FDIV = "Int.fdiv",
@@ -1058,20 +1057,6 @@ pub fn eval_xor(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
     eval_bin(d, BITWISE_TYS, alpha, BinOp::Xor, a, b)
 }
 
-/// `evalLog2 a maxExponent`.
-pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResult> {
-    let Some(n) = get_nat_value(a) else {
-        return Ok(rfl());
-    };
-    if n > slean_rt::nat::pow(&Nat::small(2), max_exponent) {
-        return Ok(rfl());
-    }
-    step(
-        d,
-        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
-    )
-}
-
 /// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),
 /// `evalPowInt` for an `Int` one (a `Rat` base), both only up to `maxExponent`.
 pub fn eval_pow(
@@ -1701,7 +1686,6 @@ pub fn eval_ground(
         };
         step(d, &Val::Nat(a.add(&Nat::small(1))))
     });
-    on!(NAT_LOG2, 1, |x| eval_log2(d, &x[0], &mx));
     on!(INT_GCD, 2, |x| eval_int_gcd(d, &x[0], &x[1]));
     on!(INT_TDIV, 2, |x| eval_bin_int(d, &x[0], &x[1], |a, b| a
         .div(&b)));
@@ -2094,12 +2078,6 @@ pub fn entry_eval_shift(
 ) -> Res<DResult> {
     // v4.36's entry: no shift bound (v4.37's `evalShift` takes `maxShiftLeft` and is held there).
     eval_shift(d, left, &Nat::small(65536), &alpha, &beta, &a, &b)
-}
-
-/// `evalLog2 a maxExponent`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_log2(d: &mut DSimpM<'_>, a: Expr, max_exponent: &Nat) -> Res<DResult> {
-    eval_log2(d, &a, max_exponent)
 }
 
 /// `evalBitVecExtractLsb' start len a`.

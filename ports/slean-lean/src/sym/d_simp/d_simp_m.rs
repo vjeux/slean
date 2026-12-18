@@ -341,9 +341,8 @@ pub fn entry_sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Conf
 }
 
 /// `instance : Inhabited (DSimpM α) where default := throwError "<default>"`
-/// (`Lean/Meta/Sym/DSimp/DSimpM.lean`), its `_redArg` (the type erased): the action that throws it.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instInhabitedDSimpM._redArg", world, boxed)]
-pub fn inst_inhabited_d_simp_m_red_arg() -> lean_obj::Obj {
+/// (`Lean/Meta/Sym/DSimp/DSimpM.lean`): the action that throws it.
+fn inst_inhabited_d_simp_m_default() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(vec![], 0, |d, _, _| {
         crate::sym::sym_m::throw_error::<lean_obj::Obj>(
             d.inner_mut().inner_mut(),
@@ -359,7 +358,7 @@ pub fn inst_inhabited_d_simp_m_red_arg() -> lean_obj::Obj {
 /// `instInhabitedDSimpM α`.
 #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instInhabitedDSimpM", erased = [0])]
 pub fn inst_inhabited_d_simp_m() -> lean_obj::Obj {
-    inst_inhabited_d_simp_m_red_arg()
+    inst_inhabited_d_simp_m_default()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

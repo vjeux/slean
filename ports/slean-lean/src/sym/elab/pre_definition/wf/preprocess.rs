@@ -1,5 +1,5 @@
 //! Port of `isWfParam?`, `mkWfParam`, `anyLetValueIsWfParam`, `numLetsWithValueNotIsWfParam`
-//! and `processParamLet` from Lean v4.35.0's `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`
+//! and `processParamLet` from Lean v4.34.1's `src/Lean/Elab/PreDefinition/WF/Preprocess.lean`
 //! (Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the `wfParam` markers of well-founded
 //! preprocessing, and `preprocess`. The simprocs' registrations and `nonPropHaveToLet` stay
 //! compiled.
@@ -404,8 +404,8 @@ pub fn preprocess(
     )
 }
 
-/// The simprocs of well-founded preprocessing (`builtin_dsimproc_decl`s, which `preprocess` adds
-/// to its `SimprocsArray`), at Meta's `SimpM`.
+/// The simprocs of well-founded preprocessing (`builtin_dsimproc`s, in the default `simp` set;
+/// `preprocess` adds them to its `SimprocsArray`), at Meta's `SimpM`.
 pub mod simprocs {
     use super::*;
     use crate::sym::elab::pre_definition::structural::b_rec_on::{
@@ -426,8 +426,7 @@ pub mod simprocs {
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Elab.WF.paramProj",
         lean_src = "Lean/Elab/PreDefinition/WF/Preprocess.lean:96",
-        keys = "*",
-        sets = ""
+        keys = "*"
     )]
     #[lean_obj::lean_export("Lean.Elab.WF.paramProj", boxed)]
     pub fn param_proj(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
@@ -455,8 +454,7 @@ pub mod simprocs {
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Elab.WF.paramMatcher",
         lean_src = "Lean/Elab/PreDefinition/WF/Preprocess.lean:108",
-        keys = "*",
-        sets = ""
+        keys = "*"
     )]
     #[lean_obj::lean_export("Lean.Elab.WF.paramMatcher", boxed)]
     pub fn param_matcher(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
@@ -504,8 +502,7 @@ pub mod simprocs {
     #[lean_obj::builtin_dsimproc(
         decl = "Lean.Elab.WF.paramLet",
         lean_src = "Lean/Elab/PreDefinition/WF/Preprocess.lean:155",
-        keys = "*",
-        sets = ""
+        keys = "*"
     )]
     #[lean_obj::lean_export("Lean.Elab.WF.paramLet", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn param_let(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {

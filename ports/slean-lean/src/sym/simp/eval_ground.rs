@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/EvalGround.lean` (Copyright Amazon.com,
+//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Simp/EvalGround.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): `Sym.simp`'s evaluation of ground terms of the builtin
 //! types, with `Eq.refl` proofs and the `Lean.Sym.*_eq_true/false` lemmas for predicates.
 //!
@@ -245,20 +245,6 @@ fn eval_neg(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
 fn eval_complement(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr) -> Res<SResult> {
     let tys = [Int, BitVec, U8, U16, U32, U64, I8, I16, I32, I64];
     eval_unary(d, &tys, alpha, a, complement)
-}
-
-/// `evalLog2 a maxExponent`: only below `2 ^ maxExponent`.
-fn eval_log2(d: &mut SimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<SResult> {
-    let Some(n) = get_nat_value(a) else {
-        return Ok(rfl());
-    };
-    if n > slean_rt::nat::pow(&Nat::small(2), max_exponent) {
-        return Ok(rfl());
-    }
-    step_val(
-        d,
-        &Val::Nat(slean_init::arith::init::data::nat::log2::log2(&n)),
-    )
 }
 
 /// `evalIntGcd a b`.
@@ -1097,7 +1083,6 @@ pub fn eval_ground(d: &mut SimpM<'_>, max_exponent: &Nat, e: Expr) -> Res<SResul
             };
             r!(step_val(d, &Val::Nat(a.add(&Nat::small(1)))))
         }
-        ("Nat.log2", 1) => r!(eval_log2(d, &x[0], max_exponent)),
         ("Int.gcd", 2) => r!(eval_int_gcd(d, &x[0], &x[1])),
         ("Int.tdiv" | "Int.fdiv" | "Int.tmod" | "Int.fmod", 2) => {
             let (Some(a), Some(b)) = (get_int_value(&x[0]), get_int_value(&x[1])) else {

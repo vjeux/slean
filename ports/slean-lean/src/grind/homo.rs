@@ -442,6 +442,7 @@ pub fn add_homo_attr(
         crate::lean_globals::lean::meta::tactic::grind::homo::HOMO_EXT
             .get()
             .clone(),
+        lean_obj::LString::new("grind hom"),
         decl_name,
         lean_types::lean::attributes::AttributeKind::from_repr(attr_kind as u8),
         validate.into_obj(),
