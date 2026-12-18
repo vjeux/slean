@@ -16,6 +16,8 @@ pub mod goal;
 pub mod have;
 pub mod lambda;
 pub mod main;
+pub mod nnf;
+pub mod prenex;
 pub mod reduce;
 pub mod result;
 pub mod rewrite;

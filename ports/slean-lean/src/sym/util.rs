@@ -328,3 +328,71 @@ pub fn normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Ex
 pub fn entry_normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     normalize_levels(c, e)
 }
+
+// ----- v4.37's propositional builders (`mkNotS`, `mkAndS`, `mkOrS`, `mkExistsS`), maximally shared.
+
+fn sym_const(s: &mut SymM<'_>, n: &str, us: Vec<lean_types::lean::level::Level>) -> Res<Expr> {
+    crate::sym::alpha_share_builder::mk_const_s(
+        s,
+        crate::sym::names::make(n),
+        lean_types::List::from_vec(us),
+    )
+}
+
+/// `mkNotS p`: `¬p`.
+pub fn mk_not_s(s: &mut SymM<'_>, p: Expr) -> Res<Expr> {
+    let c = sym_const(s, "Not", vec![])?;
+    crate::sym::alpha_share_builder::mk_app_s(s, c, p)
+}
+
+/// `mkAndS p q`: `p ∧ q`.
+pub fn mk_and_s(s: &mut SymM<'_>, p: Expr, q: Expr) -> Res<Expr> {
+    let c = sym_const(s, "And", vec![])?;
+    crate::sym::alpha_share_builder::mk_apps_s(s, c, &[p, q])
+}
+
+/// `mkOrS p q`: `p ∨ q`.
+pub fn mk_or_s(s: &mut SymM<'_>, p: Expr, q: Expr) -> Res<Expr> {
+    let c = sym_const(s, "Or", vec![])?;
+    crate::sym::alpha_share_builder::mk_apps_s(s, c, &[p, q])
+}
+
+/// `mkExistsS u α p`: `∃ x : α, p x`.
+pub fn mk_exists_s(
+    s: &mut SymM<'_>,
+    u: lean_types::lean::level::Level,
+    alpha: Expr,
+    p: Expr,
+) -> Res<Expr> {
+    let c = sym_const(s, "Exists", vec![u])?;
+    crate::sym::alpha_share_builder::mk_apps_s(s, c, &[alpha, p])
+}
+
+/// `mkNotS p`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkNotS", boxed)]
+pub fn entry_mk_not_s(s: &mut SymM<'_>, p: Expr) -> Res<Expr> {
+    mk_not_s(s, p)
+}
+
+/// `mkAndS p q`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkAndS", boxed)]
+pub fn entry_mk_and_s(s: &mut SymM<'_>, p: Expr, q: Expr) -> Res<Expr> {
+    mk_and_s(s, p, q)
+}
+
+/// `mkOrS p q`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkOrS", boxed)]
+pub fn entry_mk_or_s(s: &mut SymM<'_>, p: Expr, q: Expr) -> Res<Expr> {
+    mk_or_s(s, p, q)
+}
+
+/// `mkExistsS u α p`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkExistsS", boxed)]
+pub fn entry_mk_exists_s(
+    s: &mut SymM<'_>,
+    u: lean_types::lean::level::Level,
+    alpha: Expr,
+    p: Expr,
+) -> Res<Expr> {
+    mk_exists_s(s, u, alpha, p)
+}

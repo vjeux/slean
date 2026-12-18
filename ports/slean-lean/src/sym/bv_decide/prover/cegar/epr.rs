@@ -994,7 +994,7 @@ lean_obj::import! {
     /// `throwError m!"Squeezing EPR proofs has not been implemented yet."`, the closure
     /// `checkEpr` gives the EPR instances as their proofs.
     pap fn squeeze_error_pap(ty: Obj, msg: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_throwError___at___Lean_Meta_Tactic_BVDecide_Cegar_checkEpr_spec__0___boxed" / 7;
+        "l_Lean_throwError___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkEpr_spec__0___boxed" / 7;
 }
 
 /// `throwError msg` in `MetaM`, as `checkEpr`'s proof closures specialize it.
