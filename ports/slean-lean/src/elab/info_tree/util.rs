@@ -143,7 +143,7 @@ fn deepest_nodes_with(
 
 /// `InfoTree.foldInfo.go` with a Rust function: `f ctx info a` at each node with a context,
 /// pre-order, the children folded left to right with the node's updated context.
-fn fold_info_with<A>(
+pub(crate) fn fold_info_with<A>(
     f: &mut impl FnMut(&ContextInfo, &InfoTree, &Info, A) -> A,
     ctx: LOption<ContextInfo>,
     a: A,

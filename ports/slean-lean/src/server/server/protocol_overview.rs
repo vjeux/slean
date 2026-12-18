@@ -200,7 +200,12 @@ static ENTRIES: &[E] = &[
     E::Request {
         method: "textDocument/foldingRange",
         direction: 0,
-        kinds: &[K::ExtendedResponseType(&[&["Lean", "Lsp", "FoldingRange", "kind?"]])],
+        kinds: &[K::ExtendedResponseType(&[&[
+            "Lean",
+            "Lsp",
+            "FoldingRange",
+            "kind?",
+        ]])],
         description: "Emitted in VS Code when a file is first opened or when it is changed. In addition to the standard folding range kinds, the language server uses the kind `proof` for the values of declarations whose types are propositions, for example the proofs of theorems.",
     },
     E::Request {

@@ -9,9 +9,12 @@ use lean_obj::{LArray, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::data::lsp::language_features::{FoldingRange, FoldingRangeKind};
 use lean_types::lean::data::position::FileMap;
+use lean_types::lean::language::lean::types::{
+    CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot, HeaderProcessedSnapshot,
+};
 use lean_types::lean::server::requests::{RequestContext, RequestError};
 use lean_types::prelude::*;
-use lean_types::{Boxed, List, Option as LOption, Prod};
+use lean_types::{Boxed, List, Option as LOption, Prod, Task};
 
 type Ranges = LArray<FoldingRange>;
 type StOut = Result<Prod<Obj, Ranges>, RequestError>;
@@ -354,39 +357,221 @@ pub fn handle_folding_range_add_ranges_pop_ranges(
     st_out(v)
 }
 
+/// `handleFoldingRange.mapCmdSnapsFrom f acc cmdParsed`: `acc` with `f` on `cmdParsed` and on every
+/// later command's snapshot, waiting for each (`Task.bind (sync := true)`).
+fn map_cmd_snaps_from(
+    f: fn(&CommandParsedSnapshot) -> Task<Obj>,
+    acc: LArray<Obj>,
+    cmd: CommandParsedSnapshot,
+) -> Task<Obj> {
+    use crate::server::server::server_task::{PRIO_DEFAULT, task_bind};
+    let (acc, next) = (Shared::new(acc), Shared::new(cmd.next_cmd_snap_q().clone()));
+    let k = support::closure_fn(1, move |args| {
+        let acc = acc.get().clone().push(args[0].clone());
+        match next.get().get() {
+            Some(next) => {
+                let acc = Shared::new(acc);
+                let k = support::closure_fn(1, move |args| {
+                    map_cmd_snaps_from(
+                        f,
+                        acc.get().clone(),
+                        CommandParsedSnapshot::from_obj(args[0].clone()),
+                    )
+                    .into_obj()
+                });
+                task_bind(
+                    Task::from_obj(next.task().clone().into_obj()),
+                    k.into_obj(),
+                    PRIO_DEFAULT,
+                    true,
+                )
+                .into_obj()
+            }
+            None => Task::pure(acc.into_obj()).into_obj(),
+        }
+    });
+    task_bind(f(&cmd), k.into_obj(), PRIO_DEFAULT, true)
+}
+
+/// `handleFoldingRange.mapCmdSnaps initSnap f`: `f` on the snapshot of every command, once the
+/// header is processed (no commands without a successful header).
+fn map_cmd_snaps(
+    init_snap: &HeaderParsedSnapshot,
+    f: fn(&CommandParsedSnapshot) -> Task<Obj>,
+) -> Task<Obj> {
+    use crate::server::server::server_task::{PRIO_DEFAULT, task_bind};
+    let Some(header_parsed) = init_snap.result_q().get() else {
+        return Task::pure(LArray::<Obj>::new().into_obj());
+    };
+    let k = support::closure_fn(1, move |args| {
+        let header_processed = HeaderProcessedSnapshot::from_obj(args[0].clone());
+        let Some(header_success) = header_processed.result_q().get() else {
+            return Task::pure(LArray::<Obj>::new().into_obj()).into_obj();
+        };
+        let k = support::closure_fn(1, move |args| {
+            map_cmd_snaps_from(
+                f,
+                LArray::new(),
+                CommandParsedSnapshot::from_obj(args[0].clone()),
+            )
+            .into_obj()
+        });
+        task_bind(
+            Task::from_obj(header_success.first_cmd_snap().task().clone().into_obj()),
+            k.into_obj(),
+            PRIO_DEFAULT,
+            true,
+        )
+        .into_obj()
+    });
+    task_bind(
+        Task::from_obj(header_parsed.processed_snap().task().clone().into_obj()),
+        k.into_obj(),
+        PRIO_DEFAULT,
+        true,
+    )
+}
+
+/// `handleFoldingRange.waitCmdStxs initSnap`: the syntax of the header and of all commands.
+fn wait_cmd_stxs(init_snap: &HeaderParsedSnapshot) -> Task<Obj> {
+    use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
+    let header = Shared::new(init_snap.stx().clone());
+    let prepend = support::closure_fn(1, move |args| {
+        let mut v = vec![header.get().clone()];
+        v.extend(LArray::<Syntax>::cast_ref(&args[0]).iter().cloned());
+        LArray::from_vec(v).into_obj()
+    });
+    task_map(
+        prepend.into_obj(),
+        map_cmd_snaps(init_snap, |cmd| Task::pure(cmd.stx().clone().into_obj())),
+        PRIO_DEFAULT,
+        true,
+    )
+}
+
+/// `handleFoldingRange.waitPartialInfoTrees initSnap`: the info trees of all commands, partial:
+/// their holes for asynchronous elaboration (of proofs, say) are not waited for, and the
+/// `DeclValueInfo` nodes are outside them.
+fn wait_partial_info_trees(init_snap: &HeaderParsedSnapshot) -> Task<Obj> {
+    map_cmd_snaps(init_snap, |cmd| {
+        use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
+        use lean_types::lean::elab::command::StateApi as _;
+        use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
+        let trees = support::closure_fn(1, |args| {
+            CommandResultSnapshot::from_obj(args[0].clone())
+                .cmd_state()
+                .info_state()
+                .trees()
+                .clone()
+                .into_obj()
+        });
+        task_map(
+            trees.into_obj(),
+            Task::from_obj(cmd.elab_snap().result_snap().task().clone().into_obj()),
+            PRIO_DEFAULT,
+            true,
+        )
+    })
+}
+
+/// `handleFoldingRange.addProofRanges text tree`: a `proof` range from the end of each proved
+/// declaration's header to the end of its value (a `DeclValueInfo` with `isProof`), so that folding
+/// hides the whole proof, even one starting on a new line.
+fn add_proof_ranges(
+    text: &FileMap,
+    tree: &lean_types::lean::elab::info_tree::types::InfoTree,
+    st: &mut Vec<FoldingRange>,
+) {
+    use lean_types::lean::elab::info_tree::types::{CustomInfoApi as _, InfoView};
+    use lean_types::lean::elab::term::term_elab_m::{DeclValueInfo, DeclValueInfoApi as _};
+    let type_name = slean_init::system::init::dynamic::type_name_mk(&support::name(&[
+        "Lean",
+        "Elab",
+        "Term",
+        "DeclValueInfo",
+    ]));
+    crate::elab::info_tree::util::fold_info_with(
+        &mut |_, _, info, ()| {
+            let InfoView::OfCustomInfo { i } = info.view() else {
+                return;
+            };
+            let Some(v) = slean_init::system::init::dynamic::get_q_impl(i.value(), &type_name)
+                .get()
+                .cloned()
+            else {
+                return;
+            };
+            let v = DeclValueInfo::from_obj(v);
+            if v.is_proof() {
+                add_range_rs(
+                    text,
+                    FoldingRangeKind::Proof,
+                    &slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
+                        v.header_ref(),
+                        true,
+                    ),
+                    &slean_init::core_data::init::prelude::syntax_get_tail_pos_q(i.stx(), true),
+                    st,
+                );
+            }
+        },
+        LOption::none(),
+        (),
+        tree,
+    );
+}
+
 /// `Lean.Server.FileWorker.handleFoldingRange _` (RequestM): the folding ranges of the whole
-/// file, once it is elaborated.
+/// file, once the syntax of every command is known: regions, comments and imports from the syntax,
+/// and `proof` ranges from the commands' partial info trees. VS Code keeps one of several folding
+/// ranges with the same start line, so a proof's range replaces its declaration's region.
 #[lean_obj::lean_export("Lean.Server.FileWorker.handleFoldingRange", io, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn handle_folding_range(
     _p: &lean_types::lean::data::lsp::language_features::FoldingRangeParams,
     rc: &RequestContext,
 ) -> Result<Obj, RequestError> {
-    // version-diff 4.36..4.37 (V4_37): v4.37 adds proof folding ranges. ports-compat holds this
-    // port there, and the request table registers the C symbol (`rh_handlers::handle_folding_range`
-    // in server_startup.rs), so v4.37 runs its own compiled code.
+    use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi as _};
     let doc = rc.doc().clone();
-    let t = crate::server::server::async_list::wait_all(
-        lean_types::lean::server::async_list::AsyncList::<Obj, Obj>::from_obj(
-            doc.to_editable_document_core()
-                .cmd_snaps()
-                .clone()
-                .into_obj(),
-        ),
-    );
-    let text = Shared::new(doc.to_editable_document_core().meta().text().clone());
-    let f = crate::server::support::closure_fn(3, move |args| {
+    let core = doc.to_editable_document_core();
+    let init_snap = Shared::new(core.init_snap().clone());
+    let text = Shared::new(core.meta().text().clone());
+    let stxs = ServerTask::mk(wait_cmd_stxs(init_snap.get()));
+    let f = support::closure_fn(3, move |args| {
         let mut a = args.into_iter();
-        let pair = Prod::<List<lean_types::lean::server::snapshots::Snapshot>, Obj>::from_obj(
-            a.next().unwrap(),
-        );
+        let stxs: Vec<Syntax> = LArray::<Syntax>::from_obj(a.next().unwrap())
+            .iter()
+            .cloned()
+            .collect();
         let rc = RequestContext::from_obj(a.next().unwrap());
-        let stxs: Vec<Syntax> = pair.view().0.iter().map(|s| s.stx().clone()).collect();
-        let mut v = Vec::new();
-        let r = add_ranges_rs(text.get(), Vec::new(), &stxs, &mut v, &rc)
-            .map(|()| LArray::from_vec(v).into_obj());
+        let text = text.get();
+        let r = (|| -> Result<Obj, RequestError> {
+            let mut ranges = Vec::new();
+            add_ranges_rs(text, Vec::new(), &stxs, &mut ranges, &rc)?;
+            let trees =
+                LArray::<
+                    lean_types::lean::data::persistent_array::PersistentArray<
+                        lean_types::lean::elab::info_tree::types::InfoTree,
+                    >,
+                >::from_obj(wait_partial_info_trees(init_snap.get()).get().clone());
+            let mut proof_ranges = Vec::new();
+            for cmd_trees in trees.iter() {
+                use slean_rt::containers::persistent_array::PersistentArrayExt as _;
+                request_m_check_cancelled(&rc)?;
+                cmd_trees.foldl((), |(), tree| {
+                    add_proof_ranges(text, tree, &mut proof_ranges)
+                });
+            }
+            let proof_start_lines: Vec<Nat> = proof_ranges
+                .iter()
+                .map(|r| r.start_line().clone())
+                .collect();
+            ranges.retain(|r| !proof_start_lines.contains(r.start_line()));
+            ranges.extend(proof_ranges);
+            Ok(LArray::from_vec(ranges).into_obj())
+        })();
         est_out(r.map_err(Value::into_obj))
     });
-    request_m_map_task_costly(t, f.into_obj(), rc)
+    request_m_map_task_costly(stxs, f.into_obj(), rc)
 }
 
 /// `Lean.Server.FileWorker.handleDocumentColor _`: no colors (overriding VS Code's own picker).
