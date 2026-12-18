@@ -627,7 +627,43 @@ impl Memo {
             self.keep.push(lean_obj::Shared::new(o.clone()));
         }
     }
+
+    /// An empty memo for a scratch decode ([`Dec::scratch`]: a constant's load, a value, the
+    /// declaration's own terms), with the room the thread's last one grew ([`SCRATCH_MEMO`]): each
+    /// such decode has a memo of its own, its entries gone with it, and a new table regrown entry
+    /// by entry for each constant cost more than the decode's own inserts.
+    fn scratch() -> Memo {
+        SCRATCH_MEMO.with(|m| std::mem::take(&mut *m.borrow_mut()))
+    }
+
+    /// Gives a scratch decode's memo back to [`SCRATCH_MEMO`], emptied; one grown past
+    /// [`SCRATCH_ROOM`] entries is dropped instead (a large constant's room is not kept).
+    fn give_back(mut self) {
+        let room = self
+            .names
+            .capacity()
+            .max(self.levels.capacity())
+            .max(self.exprs.capacity());
+        if room > SCRATCH_ROOM {
+            return;
+        }
+        self.names.clear();
+        self.levels.clear();
+        self.exprs.clear();
+        self.fvars.clear();
+        self.mdata = None;
+        self.keep.clear();
+        SCRATCH_MEMO.with(|m| *m.borrow_mut() = self);
+    }
 }
+
+thread_local! {
+    /// The last scratch decode's memo, emptied ([`Memo::scratch`]).
+    static SCRATCH_MEMO: std::cell::RefCell<Memo> = std::cell::RefCell::new(Memo::default());
+}
+
+/// The most entries a table of a memo kept for the next scratch decode has room for.
+const SCRATCH_ROOM: usize = 1 << 16;
 
 struct Dec<'s, B: TermsMut> {
     b: &'s mut B,
@@ -1326,12 +1362,14 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             return Ok(Some(c.clone()));
         }
         // A memo of this load's own: the overlay's ids may not outlive the session.
-        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
         dec.scratch = true;
         dec.values = false;
         dec.kvt = Some(self.kvt);
         let c = dec.constant(&ci);
-        if let Some(why) = dec.unsupported {
+        let unsupported = dec.unsupported;
+        std::mem::take(&mut dec.m).give_back();
+        if let Some(why) = unsupported {
             return Err(why.into());
         }
         if local_const {
@@ -1373,11 +1411,13 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(value) = info_value(&ci) else {
             return Err("a value of a constant without one".into());
         };
-        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
         let e = dec.expr(value);
-        if let Some(why) = dec.unsupported {
+        let unsupported = dec.unsupported;
+        std::mem::take(&mut dec.m).give_back();
+        if let Some(why) = unsupported {
             return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
@@ -1971,13 +2011,14 @@ fn decode_own_into(
     local: &mut slean_term::Local<'_>,
     depth: &std::cell::Cell<usize>,
 ) -> (Vec<ExportDecl>, Option<slean_kernel::inductive::IndDecl>) {
-    let mut dec = Dec::new(local, Memo::default(), theorems);
+    let mut dec = Dec::new(local, Memo::scratch(), theorems);
     dec.scratch = true;
     let r = decode_own(d, &mut dec);
     depth.set(depth.get().max(dec.max_depth));
     if let Some(why) = dec.unsupported {
         UNSUPPORTED.with(|c| c.set(Some(why)));
     }
+    std::mem::take(&mut dec.m).give_back();
     r
 }
 
@@ -2818,7 +2859,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
             let decode = |local: &mut slean_term::Local<'_>| {
-                let mut dec = Dec::new(local, Memo::default(), theorems);
+                let mut dec = Dec::new(local, Memo::scratch(), theorems);
                 dec.scratch = true;
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                 let (_, ind) = decode_own(d, &mut dec);
@@ -2827,6 +2868,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
                 kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                std::mem::take(&mut dec.m).give_back();
                 ind.expect("an inductive block")
             };
             let r = if kind == DeclKind::Quot {
@@ -3362,6 +3404,24 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR19: a scratch decode's memo starts empty, with the room the thread's last one
+    /// grew; one grown past `SCRATCH_ROOM` entries is not kept.
+    #[test]
+    fn a_scratch_memo_starts_empty_with_the_last_ones_room() {
+        let mut m = Memo::scratch();
+        for a in 0..1000 {
+            m.names.insert(a, NameId::ANONYMOUS);
+        }
+        let room = m.names.capacity();
+        m.give_back();
+        let m = Memo::scratch();
+        assert!(m.names.is_empty() && m.names.capacity() >= room);
+        let mut big = Memo::default();
+        big.names.reserve(SCRATCH_ROOM + 1);
+        big.give_back();
+        assert!(Memo::scratch().names.capacity() <= SCRATCH_ROOM);
+    }
 
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
     /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep
