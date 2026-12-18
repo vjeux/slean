@@ -28,11 +28,14 @@ Lean.Expr.cleanupAnnotations  # re-ported in 120bb10af (structural, no per-step 
 Lean.Expr.consumeTypeAnnotations  # re-ported in 120bb10af (structural, no per-step Expr.eqv)
 Lean.Expr.hash  # computes as before: `e.data.hash.toUInt64` is the UInt32 hash zero-extended, as `c.toUInt32.toUInt64` was
 Lean.Expr.instantiateLevelParams  # computes as before: instantiateLevelParamsImpl (lean_expr_instantiate_level_params) is instantiateLevelParamsCore over getParamSubst, natively
+Lean.IR.checkDecl  # computes as v4.37: the Rust checks against one name index of the declarations (DeclIndex, the first of a name kept), as checkDeclWithMap over mkDeclMap does
+Lean.IR.checkDecls  # computes as v4.37: one DeclIndex for all of them, as v4.37's one mkDeclMap
 Lean.Json.Parser.any  # re-ported in ab78e34ce
 Lean.Json.Parser.anyCore  # re-ported in ab78e34ce
 Lean.Json.Parser.arrayCore  # re-ported in ab78e34ce
 Lean.Json.Parser.objectCore  # re-ported in ab78e34ce
 Lean.JsonNumber.toString  # re-ported in ab78e34ce
+Lean.Literal.hash  # re-ported in 96bfc98ff (Literal.natHash: a literal past 2^64 hashes all its bits)
 Lean.Name.append  # computes as before: its changed helper is List.append, made noncomputable with the same result
 Lean.Name.hasNum  # re-ported in b5d178c45 (moved to Init.Meta.Defs, same cases)
 Lean.Name.hash  # computes as before: mixHash is unchanged; 4.37 adds mixHash32 next to it
@@ -44,6 +47,7 @@ Lean.checkExponent  # re-ported in ab78e34ce
 Lean.deprecated  # computes as before: only its doc comment changed
 Lean.expandMacros  # computes as before: only its doc comment changed
 Lean.instAppendName  # computes as before: Name.append is unchanged (its List.append helper has the same result)
+Lean.instReprData_1  # computes as before: its `_lam_0` prints Data's 32-bit hash and fields from v4.37's layout (inst_lambdas.rs), the values 4.36 printed too
 Lean.isPrivateName  # re-ported in ab78e34ce (private iff a num component closes a private prefix)
 Lean.isPrivatePrefix  # computes as before: only its doc comment and `@[inline]` changed
 Lean.mkPrivateNameCore  # re-ported in ab78e34ce (appendCore)
