@@ -75,9 +75,9 @@ fn key_string(s: LString) -> LString {
 }
 
 /// `Lake.CachePlatform.length`.
-#[lean_obj::lean_export("Lake.CachePlatform.length", boxed)]
-pub fn platform_length(k: &Obj) -> Nat {
-    char_count(LString::cast_ref(k))
+#[lean_obj::lean_export("Lake.CachePlatform.length")]
+pub fn platform_length(k: Obj) -> Nat {
+    char_count(LString::cast_ref(&k))
 }
 
 /// `Lake.CachePlatform.toString`.
@@ -93,9 +93,9 @@ pub fn toolchain_of_string(s: LString) -> Obj {
 }
 
 /// `Lake.CacheToolchain.length`.
-#[lean_obj::lean_export("Lake.CacheToolchain.length", boxed)]
-pub fn toolchain_length(k: &Obj) -> Nat {
-    char_count(LString::cast_ref(k))
+#[lean_obj::lean_export("Lake.CacheToolchain.length")]
+pub fn toolchain_length(k: Obj) -> Nat {
+    char_count(LString::cast_ref(&k))
 }
 
 /// `Lake.CacheToolchain.toString`.
@@ -666,15 +666,16 @@ pub fn s3_revision_url(
     rev: &LString,
     s: Obj,
     scope: Obj,
-    platform: &Obj,
+    platform: Obj,
     toolchain: &Obj,
 ) -> LString {
-    LString::new(&s3_revision(rev.as_str(), &s, &scope, platform, toolchain))
+    LString::new(&s3_revision(rev.as_str(), &s, &scope, &platform, toolchain))
 }
 
 /// `Lake.CacheService.revisionUrl rev service scope platform toolchain`.
 #[lean_obj::lean_export("Lake.CacheService.revisionUrl", boxed)]
-pub fn revision_url(rev: &LString, s: Obj, scope: Obj, platform: &Obj, toolchain: &Obj) -> LString {
+pub fn revision_url(rev: &LString, s: Obj, scope: Obj, platform: Obj, toolchain: Obj) -> LString {
+    let (platform, toolchain) = (&platform, &toolchain);
     if !cache_service_is_reservoir(&s) {
         return LString::new(&s3_revision(rev.as_str(), &s, &scope, platform, toolchain));
     }
@@ -1308,7 +1309,7 @@ fn collect_go(log: &mut ELog, mut acc: LArray<Obj>, o: &Obj) -> LArray<Obj> {
         }
         3 => {
             let p = FilePath::mk(LString::cast_ref(c.field(0)).clone());
-            match crate::config::artifact::of_file_path_q(&p).view() {
+            match crate::config::artifact::of_file_path_q(p.clone()).view() {
                 ExceptView::Ok { a0 } => acc.push(a0.clone()),
                 ExceptView::Error { a0 } => {
                     log.push(
@@ -2531,11 +2532,12 @@ pub fn download_revision_outputs_q(
     service: Obj,
     local_scope: LString,
     remote_scope: Obj,
-    platform: &Obj,
-    toolchain: &Obj,
+    platform: Obj,
+    toolchain: Obj,
     force: bool,
     logger: &Obj,
 ) -> Result<LOption<CacheMap>, Obj> {
+    let (platform, toolchain) = (&platform, &toolchain);
     let lg = Logger(logger);
     let pi = cache_platform_is_none(platform);
     let r = (|| {
@@ -2551,8 +2553,8 @@ pub fn download_revision_outputs_q(
             &rev,
             service.clone(),
             remote_scope.clone(),
-            platform,
-            toolchain,
+            platform.clone(),
+            toolchain.clone(),
         );
         lg.info(&format!(
             "{}: downloading build outputs for revision {}\n  local path: {}\n  remote URL: {}",
@@ -2604,7 +2606,7 @@ pub fn upload_revision_outputs(
     outputs: FilePath,
     service: Obj,
     scope: Obj,
-    platform: &Obj,
+    platform: Obj,
     toolchain: &Obj,
     logger: &Obj,
 ) -> Result<Obj, Obj> {

@@ -50,8 +50,8 @@ pub fn rel_path(d: &Obj) -> FilePath {
 }
 
 /// `Lake.ArtifactDescr.ofFilePath?`: `hash` or `hash.ext`, the hash being 16 hex digits.
-#[lean_obj::lean_export("Lake.ArtifactDescr.ofFilePath?", boxed)]
-pub fn of_file_path_q(path: &FilePath) -> Except<LString, Obj> {
+#[lean_obj::lean_export("Lake.ArtifactDescr.ofFilePath?")]
+pub fn of_file_path_q(path: FilePath) -> Except<LString, Obj> {
     let s = path.to_string().as_str();
     let (hash, ext) = match s.find('.') {
         None => (s, ""),
@@ -109,7 +109,7 @@ pub fn artifact_descr_from_json_q(
     j: lean_types::lean::data::json::basic::Json,
 ) -> Except<LString, Obj> {
     match j.obj().ctor() {
-        Some(c) if c.tag() == 3 => of_file_path_q(FilePath::cast_ref(c.field(0))),
+        Some(c) if c.tag() == 3 => of_file_path_q(FilePath::cast_ref(c.field(0)).clone()),
         _ => Except::error(LString::new(
             "artifact in unexpected JSON format: String expected",
         )),

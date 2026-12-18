@@ -2295,7 +2295,7 @@ pub fn resolve_module_outputs(
             let p = lean_types::init::system::file_path::FilePath::mk(
                 LString::cast_ref(dc.field(0)).clone(),
             );
-            return match crate::config::artifact::of_file_path_q(&p).view() {
+            return match crate::config::artifact::of_file_path_q(p.clone()).view() {
                 lean_types::init::prelude::ExceptView::Ok { a0 } => {
                     let art = crate::build::common::resolve_artifact_in(
                         &mut jm,
