@@ -35,6 +35,7 @@ pub mod aot;
 mod escape;
 mod inline;
 mod ops;
+mod perf_map;
 pub mod seal;
 pub mod shim;
 mod stack_alloc;
@@ -717,6 +718,9 @@ enum Backend {
             usize,
             cranelift_codegen::isa::unwind::winx64::UnwindInfo,
         )>,
+        /// spec 015 FR35 (`SLEAN_DEBUG=perf-map`): the functions defined whose perf map entries
+        /// wait for their address: each one's code size and name.
+        perf: Vec<(FuncId, usize, String)>,
     },
     /// Into an object file, for a shared library loaded later ([`aot`]).
     Aot(Box<aot::Unit>),
@@ -1062,6 +1066,7 @@ impl Jit {
                 module: Box::new(module),
                 handle,
                 unwind: Vec::new(),
+                perf: Vec::new(),
             },
             fctx: FunctionBuilderContext::new(),
             env,
@@ -1490,6 +1495,13 @@ impl Jit {
             .map_err(|e| format!("{name}: {e:?}"))?;
         self.record_unwind(func, &ctx)
             .map_err(|e| format!("{name}: {e}"))?;
+        if perf_map::enabled() {
+            let tier = if self.counts_runs { 1 } else { 2 };
+            let size = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
+            if let Backend::Jit { perf, .. } = &mut self.backend {
+                perf.push((func, size, format!("[jit{tier}] {name}")));
+            }
+        }
         self.m().clear_context(&mut ctx);
         self.ctx = ctx;
         self.fctx = fctx;
@@ -1533,11 +1545,27 @@ impl Jit {
     }
 
     /// Registers the unwind information of the functions finalized since the last call with the
-    /// system unwinder (`__register_frame` on Unix; `RtlAddFunctionTable` on Windows x64).
+    /// system unwinder (`__register_frame` on Unix; `RtlAddFunctionTable` on Windows x64), and
+    /// lists them in perf's map under `SLEAN_DEBUG=perf-map` (spec 015 FR35).
     fn register_unwind_info(&mut self) -> Result<(), String> {
-        let Backend::Jit { module, unwind, .. } = &mut self.backend else {
+        let Backend::Jit {
+            module,
+            unwind,
+            perf,
+            ..
+        } = &mut self.backend
+        else {
             return Ok(());
         };
+        if !perf.is_empty() {
+            let entries: Vec<_> = perf
+                .drain(..)
+                .map(|(func, size, name)| {
+                    (module.get_finalized_function(func) as usize, size, name)
+                })
+                .collect();
+            perf_map::record(&entries);
+        }
         if unwind.is_empty() {
             return Ok(());
         }

@@ -554,6 +554,13 @@ pub fn find_all_with_ext(
                 held.push(format!("{dir}/{}.olean", rel.join("/")));
             }
         }
+        // spec 017 FR54: the modules of the directory's package packs (`lib/lean/core.slean`).
+        if native {
+            let dir = p.to_string().as_str().to_owned();
+            for rel in crate::env::pack_read::package_modules(std::path::Path::new(&dir)) {
+                held.push(format!("{dir}/{rel}.olean"));
+            }
+        }
         // `walkDir`'s default `enter := fun _ => pure true`, an `IO` closure (`EST.Out`)
         let enter = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, _| {
             lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
@@ -565,7 +572,12 @@ pub fn find_all_with_ext(
                 paths.push(f.clone());
             } else if native && e.get().is_some_and(|e| e.as_str() == "slean") {
                 let s = f.to_string().as_str().to_owned();
+                // A store or a package pack holds modules, listed above; it is none itself (a package
+                // pack is a top-level file of its search-path directory: only those are opened).
+                let file = std::path::Path::new(&s);
+                let top = file.parent() == Some(std::path::Path::new(p.to_string().as_str()));
                 if !s.ends_with("/.store.slean")
+                    && !(top && crate::env::pack_read::is_package_pack(file))
                     && let Some(stem) = s.strip_suffix(".slean")
                 {
                     held.push(format!("{stem}.olean"));

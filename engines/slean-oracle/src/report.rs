@@ -222,14 +222,20 @@ impl Report {
     /// The items that did not pass (failed, declined, timed out or errored): what `--strict`
     /// refuses (spec 040 FR20), as `id (mode): status`. A standing decline (spec 004 FR2,
     /// [`crate::gate::STANDING_DECLINES`]: declined by design) is not among them (Dec 16: the
-    /// proof-cache check's strict run of the Lake tests failed on the two by-design declines).
+    /// proof-cache check's strict run of the Lake tests failed on the two by-design declines), nor
+    /// is spec 001 FR5's heartbeat deferral (an item on the tracked list whose difference involves
+    /// heartbeats or a timeout, [`crate::deferred`]: Dec 17, a promotion of native engines that
+    /// charge other heartbeats turned try_heartbeats' deferral into a strict failure).
     pub fn not_passing(&self) -> Vec<String> {
         self.results
             .iter()
             .filter(|r| !matches!(r.status, Status::Pass | Status::NotRun))
             .filter(|r| {
                 !(r.status == Status::Declined
-                    && crate::gate::STANDING_DECLINES.contains(&r.id.as_str()))
+                    && (crate::gate::STANDING_DECLINES.contains(&r.id.as_str())
+                        || r.decline_reason
+                            .as_deref()
+                            .is_some_and(|w| w.starts_with(crate::deferred::REASON))))
             })
             .map(|r| format!("{} ({}): {}", r.id, r.mode.name(), r.status.name()))
             .collect()
@@ -316,5 +322,18 @@ mod tests {
             r.strict_verdict().is_err(),
             "a standing decline's item failing"
         );
+        // spec 001 FR5: a tracked heartbeat deferral is no failure either; a decline for another
+        // reason is, and so is the listed item failing outright (positive controls).
+        let declined = |why: &str| {
+            let mut d = item("tests/elab/try_heartbeats.lean", Status::Declined);
+            d.decline_reason = Some(why.to_string());
+            d
+        };
+        r.results[1] = declined("deferred: heartbeat (native engines charge fewer)");
+        assert!(r.strict_verdict().is_ok(), "a heartbeat deferral");
+        r.results[1] = declined("deferred: kernel heartbeat (spec 040 FR45)");
+        assert!(r.strict_verdict().is_err(), "another deferral");
+        r.results[1] = item("tests/elab/try_heartbeats.lean", Status::Fail);
+        assert!(r.strict_verdict().is_err(), "the listed item failing");
     }
 }

@@ -206,25 +206,40 @@ macro_rules! zst_trampolines {
 }
 
 /// Whether `fun` is one of the trampolines of zero-sized closures' Lean closures, whose first
-/// fixed argument is then their entry's address ([`crate::graph`]'s digests read it as code).
-pub(crate) fn is_unboxed_trampoline(fun: usize) -> bool {
-    [
-        zst1 as *const () as usize,
-        zst2 as *const () as usize,
-        zst3 as *const () as usize,
-        zst4 as *const () as usize,
-        zst5 as *const () as usize,
-        zst6 as *const () as usize,
-        zst7 as *const () as usize,
-        zst8 as *const () as usize,
-        zst9 as *const () as usize,
-        zst10 as *const () as usize,
-        zst11 as *const () as usize,
-        zst12 as *const () as usize,
-        zst13 as *const () as usize,
-        zst14 as *const () as usize,
-    ]
-    .contains(&fun)
+/// fixed argument is then their entry's address ([`crate::graph`]'s digests read it as code, and
+/// slean-olean-abi's reader moves it with the closure's code when relocating a snapshot). The
+/// reader asks it of every closure of every region it relocates (an import image's, at each
+/// start): the addresses are taken once, sorted, and an address outside their range is answered
+/// with two comparisons (the oracle, Dec 18: an array of fourteen addresses built at each call
+/// cost 13 M instructions of every `lean` start).
+pub fn is_unboxed_trampoline(fun: usize) -> bool {
+    let (sorted, lo, hi) = unboxed_trampolines();
+    fun >= *lo && fun <= *hi && sorted.binary_search(&fun).is_ok()
+}
+
+/// The trampolines' addresses, sorted, with the lowest and the highest.
+fn unboxed_trampolines() -> &'static ([usize; 14], usize, usize) {
+    static T: OnceLock<([usize; 14], usize, usize)> = OnceLock::new();
+    T.get_or_init(|| {
+        let mut a = [
+            zst1 as *const () as usize,
+            zst2 as *const () as usize,
+            zst3 as *const () as usize,
+            zst4 as *const () as usize,
+            zst5 as *const () as usize,
+            zst6 as *const () as usize,
+            zst7 as *const () as usize,
+            zst8 as *const () as usize,
+            zst9 as *const () as usize,
+            zst10 as *const () as usize,
+            zst11 as *const () as usize,
+            zst12 as *const () as usize,
+            zst13 as *const () as usize,
+            zst14 as *const () as usize,
+        ];
+        a.sort_unstable();
+        (a, a[0], a[13])
+    })
 }
 
 zst_trampolines! {
@@ -764,4 +779,24 @@ fn monadic_args(mut own: Vec<Obj>, arity: usize, n: usize, scalars: u64) -> Mona
 #[inline(never)]
 fn pap_misuse(what: &str, n: usize) -> ! {
     panic!("pap: {what} ({n})")
+}
+
+#[cfg(test)]
+mod trampoline_tests {
+    /// spec 017 FR22: every trampoline of zero-sized closures is told as one, the addresses next
+    /// to their range and other code are not (the range check that answers most closures of a
+    /// relocated region with two comparisons).
+    #[test]
+    fn trampolines_are_told_apart_from_other_code() {
+        let (sorted, lo, hi) = super::unboxed_trampolines();
+        for f in sorted {
+            assert!(super::is_unboxed_trampoline(*f));
+        }
+        assert!(!super::is_unboxed_trampoline(lo - 1));
+        assert!(!super::is_unboxed_trampoline(hi + 1));
+        assert!(!super::is_unboxed_trampoline(
+            super::is_unboxed_trampoline as *const () as usize
+        ));
+        assert!(!super::is_unboxed_trampoline(0));
+    }
 }

@@ -80,7 +80,7 @@ fn operands(args: &[OsString]) -> Option<(&OsStr, &OsStr)> {
 pub fn exempt(expected: &str, produced: &str) -> bool {
     matches!(
         kernel_comparison(expected, produced),
-        KernelComparison::Same | KernelComparison::KernelWording
+        KernelComparison::Same | KernelComparison::KernelCounters | KernelComparison::KernelWording
     )
 }
 

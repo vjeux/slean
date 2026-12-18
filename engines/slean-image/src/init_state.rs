@@ -138,7 +138,52 @@ pub fn end() -> Result<Summary, String> {
 /// environment, built by the import, holds no object older than the recording an image could not
 /// hold: the image saves it anyway, as its root).
 pub fn end_skipping(skip: &[Obj]) -> Result<Summary, String> {
-    end_with(&lean_obj::dynsym::object_slots(), skip)
+    #[cfg(target_os = "linux")]
+    {
+        end_with(&lean_obj::dynsym::object_slots(), skip)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let slots = own_slots();
+        let slots: Vec<(&[u8], usize, usize)> = slots
+            .iter()
+            .map(|(n, a, w)| (n.as_bytes(), *a, *w))
+            .collect();
+        end_with(&slots, skip)
+    }
+}
+
+/// spec 011 FR34: the exported data symbols named `l_…` of slean's own image that can be 8-byte
+/// slots (8-aligned in a writable data section), each with its address and the word it holds now:
+/// on macOS from the images' Mach-O symbol tables (their `__DATA` segment's symbols), on Windows
+/// from the in-process symbol table (its entries in a writable data section). Linux reads its
+/// ELF table's 8-byte objects instead (`dynsym::object_slots`).
+#[cfg(not(target_os = "linux"))]
+fn own_slots() -> Vec<(String, usize, usize)> {
+    #[cfg(target_os = "macos")]
+    let candidates: Vec<(String, usize)> = crate::macho_table()
+        .data
+        .iter()
+        .map(|(a, n)| (n.clone(), *a as usize))
+        .collect();
+    #[cfg(windows)]
+    let candidates: Vec<(String, usize)> = lean_obj::dynsym::own_symbols()
+        .iter()
+        .filter(|(_, n, data)| *data && n.starts_with("l_"))
+        .map(|(a, n, _)| (n.clone(), *a))
+        .collect();
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let candidates: Vec<(String, usize)> = Vec::new();
+    candidates
+        .into_iter()
+        .filter(|(_, a)| a % 8 == 0)
+        .map(|(n, a)| {
+            // SAFETY: `a` is an 8-aligned address in a data section of an image the process keeps
+            // loaded (the executable's, or a library's it read the table of), whose page is mapped
+            let w = unsafe { lean_obj::dynsym::slot_word(a) };
+            (n, a, w)
+        })
+        .collect()
 }
 
 /// [`end_skipping`], the exported 8-byte slots given (name, address).
@@ -869,7 +914,17 @@ pub(crate) fn set_loaded(state: Option<Obj>) {
 /// or why the initializers must run (the image holds no state, or a cell or value cannot be
 /// restored). Everything is checked before anything is written: a refusal changes nothing.
 pub fn restore() -> Result<Summary, String> {
-    restore_with(&|sym| lean_obj::dynsym::lookup(sym.as_bytes()))
+    // spec 011 FR34: without the ELF table (macOS, Windows), a global's slot by `dlsym`'s lookup
+    // (on Windows, slean's in-process symbol table's)
+    if lean_obj::dynsym::has_table() {
+        restore_with(&|sym| lean_obj::dynsym::lookup(sym.as_bytes()))
+    } else {
+        restore_with(&|sym| {
+            let c = std::ffi::CString::new(sym).ok()?;
+            let a = lean_obj::dynsym::dlsym_addr(&c);
+            (a != 0).then_some(a)
+        })
+    }
 }
 
 /// spec 011 FR19: the `[init]` declarations whose values the restored state left out (they held an

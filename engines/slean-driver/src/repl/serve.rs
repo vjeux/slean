@@ -9,8 +9,13 @@
 //! found.
 //!
 //! Each session runs on a task of the server's process (spec 034 FR13), its header imported
-//! through the process's environment loader (spec 011 FR32): the sessions share the imports, each
-//! environment seeing what its own imports registered.
+//! through the process's environment loader (spec 011 FR32): the sessions share the imports.
+//!
+//! Sessions of different headers do not share a process (spec 011 FR32: a session sees what its
+//! own imports' initializers did, as its own process would): a client first asks the server for
+//! the server of its session's header (`\u{1}lineage KEY`, the header's key), which the server
+//! starts as a child of its own at [`lineage_socket`] and answers with (`\u{1}at PATH`); the client
+//! then holds its session there.
 
 use super::pipeline::{self, Out};
 use super::{State, Uncaught};
@@ -57,14 +62,102 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
         std::fs::write(path, format!("{addr}\n")).map_err(|e| err(&e))?;
         l
     };
+    let base = path.to_path_buf();
     for conn in listener.incoming() {
         match conn {
-            Ok(stream) => spawn_session(stream, Vec::new()),
+            Ok(stream) => {
+                let base = base.clone();
+                // The connection's first line, on a thread of its own: a request for a header's
+                // server is answered there; a session goes on on a task of this process.
+                std::thread::spawn(move || route(stream, &base));
+            }
             Err(e) => eprintln!("slean repl --serve: {e}"),
         }
     }
     drop(lock);
     Ok(())
+}
+
+/// The prefix of a client's request for the server of its session's header (its key).
+pub const LINEAGE: &str = "lineage ";
+
+/// The prefix of the server's answer to [`LINEAGE`]: the socket of that header's server.
+pub const AT: &str = "at ";
+
+/// A connection's first line: a request for the server of a header ([`LINEAGE`]), answered with
+/// its socket, started as a child of this process when none answers there ([`AT`]); or a session's
+/// first line, the session then run here ([`spawn_session`]).
+fn route(mut stream: ReplStream, base: &Path) {
+    use std::io::{Read as _, Write as _};
+    let mut first = Vec::new();
+    let mut byte = [0u8; 1];
+    while first.last() != Some(&b'\n') {
+        match stream.read(&mut byte) {
+            Ok(1) => first.push(byte[0]),
+            _ => break,
+        }
+    }
+    let line = String::from_utf8_lossy(&first).into_owned();
+    let Some(key) = line
+        .strip_prefix(END_MARK)
+        .and_then(|l| l.strip_prefix(LINEAGE))
+        .map(|k| k.trim_end_matches('\n'))
+    else {
+        spawn_session(stream, first);
+        return;
+    };
+    let answer = match lineage_server(base, key) {
+        Ok(sock) => format!("{END_MARK}{AT}{}\n", sock.display()),
+        Err(e) => format!("{END_MARK}exit 1 {}\n", serde_json::Value::String(e)),
+    };
+    let _ = stream.write_all(answer.as_bytes());
+}
+
+/// The socket of the server of the header `key`, next to this server's `base`: one per header
+/// (FNV-1a of the key, stable across processes).
+fn lineage_socket(base: &Path, key: &str) -> std::path::PathBuf {
+    let h = key.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+    });
+    let mut s = base.as_os_str().to_owned();
+    s.push(format!(".{h:016x}.sock"));
+    std::path::PathBuf::from(s)
+}
+
+/// The server of the header `key` ([`lineage_socket`]), started as a child of this process
+/// (`slean repl --serve`, its messages in its socket's `.log`) unless one answers there; its socket
+/// once it accepts connections.
+fn lineage_server(base: &Path, key: &str) -> Result<std::path::PathBuf, String> {
+    static STARTING: Mutex<()> = Mutex::new(());
+    let sock = lineage_socket(base, key);
+    let _one = STARTING.lock().unwrap_or_else(|e| e.into_inner());
+    if super::supervise::connect_repl(&sock).is_ok() {
+        return Ok(sock);
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(sock.with_extension("log"))
+        .map_err(|e| format!("{}.log: {e}", sock.display()))?;
+    std::process::Command::new(exe)
+        .args(["repl", "--serve"])
+        .arg(&sock)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(log)
+        .spawn()
+        .map_err(|e| format!("starting the server of a header at {}: {e}", sock.display()))?;
+    let started = std::time::Instant::now();
+    loop {
+        match super::supervise::connect_repl(&sock) {
+            Ok(_) => return Ok(sock),
+            Err(e) if started.elapsed() > std::time::Duration::from_secs(60) => {
+                return Err(format!("the server of a header at {}: {e}", sock.display()));
+            }
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    }
 }
 
 /// One client's session on its own task of this process: [`run_session`] on its connection,

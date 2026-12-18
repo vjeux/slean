@@ -4400,3 +4400,30 @@ fn from_utf8_lossy_replaces_each_failure_and_its_continuations_once() {
     assert_eq!(lossy(&[0x61, 0xE2, 0x88]), "a\u{FFFD}");
     assert_eq!(lossy(b""), "");
 }
+
+/// spec 001 FR1: `lean_list_to_array` and `lean_array_to_list_impl` (the `@[export]`s of
+/// `List.toArrayImpl` and `Array.toListImpl`, which stock's object.cpp calls for `Array.mk` and the
+/// `Array.toList` projection, the element type erased, and a program linked against slean's
+/// `libleanshared` may name): defined, consuming their argument, the elements in order.
+#[test]
+fn list_array_conversions_are_exported() {
+    use lean_obj::{LArray, Obj};
+    use lean_types::{List, ListApi as _};
+    lean_obj::import! {
+        fn to_array(erased: Obj, xs: List<Obj>) -> LArray<Obj> = "lean_list_to_array";
+        fn to_list(erased: Obj, xs: LArray<Obj>) -> List<Obj> = "lean_array_to_list_impl";
+    }
+    let elems = || (1..=3u64).map(|i| Nat::from_u64(i).into_obj());
+    let list = List::from_vec(elems().collect());
+    let arr = to_array(Obj::boxed(0), list);
+    let small = |o: &Obj| o.unbox();
+    assert_eq!(
+        arr.iter().map(small).collect::<Vec<_>>(),
+        [Some(1), Some(2), Some(3)]
+    );
+    let back = to_list(Obj::boxed(0), arr);
+    assert_eq!(
+        back.iter().map(small).collect::<Vec<_>>(),
+        [Some(1), Some(2), Some(3)]
+    );
+}

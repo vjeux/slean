@@ -777,7 +777,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     let lean_opts = crate::data::data::options::merge_by(
         merge_lam_0_pap().into_obj(),
         opts.lean_opts().clone(),
-        sh::get_option_overrides(unit()),
+        get_option_overrides(unit()),
     );
     let opts = opts.with_lean_opts(lean_opts);
     if opts.print_prefix() {
@@ -1089,9 +1089,6 @@ mod sh {
     /// `_private.Lean.Shell.0.Lean.Internal.enableDebug`
     #[slot]
     pub fn enable_debug(tag0: &lean_obj::LString) -> lean_obj::Obj = "lean_internal_enable_debug";
-    /// `_private.Lean.Shell.0.Lean.Internal.getOptionOverrides`
-    #[slot]
-    pub fn get_option_overrides(x0: lean_obj::Obj) -> lean_types::lean::data::options::Options = "lean_internal_get_option_overrides";
     }
     lean_obj::global! {
         /// `_private.Lean.Shell.0.Lean.maxMemory`
@@ -1200,8 +1197,26 @@ lean_obj::import! {
     fn internal_get_default_max_memory(u: Obj) -> Nat = "lean_internal_get_default_max_memory";
     /// `Internal.getDefaultMaxHeartbeat ()` (Shell.lean:74).
     fn internal_get_default_max_heartbeat(u: Obj) -> Nat = "lean_internal_get_default_max_heartbeat";
-    /// `Internal.getDefaultVerbose ()` (Shell.lean:82).
-    fn internal_get_default_verbose(u: Obj) -> bool = "lean_internal_get_default_verbose";
+}
+
+// ----- `src/util/options.cpp` and `src/stdlib_flags.h`, which Lean implements in C++ from
+// CMake-substituted files: the default verbosity and the option overrides of the release. -----
+
+lean_obj::export! {
+    native fn lean_internal_get_default_verbose(u: Obj) -> bool = crate::meta_match::shell::internal_get_default_verbose;
+    native fn lean_internal_get_option_overrides(u: Obj) -> lean_types::lean::data::options::Options = crate::meta_match::shell::get_option_overrides;
+}
+
+/// `Lean.Internal.getDefaultVerbose ()` (Shell.lean:82, `lean_internal_get_default_verbose`):
+/// `LEAN_DEFAULT_VERBOSE`, true in the release.
+pub fn internal_get_default_verbose(_unit: Obj) -> bool {
+    true
+}
+
+/// `Lean.Internal.getOptionOverrides ()` (Shell.lean, `lean_internal_get_option_overrides`):
+/// `stdlib_flags.h`'s overrides, none outside stage 0.
+pub fn get_option_overrides(_unit: Obj) -> lean_types::lean::data::options::Options {
+    crate::data::data::options::empty()
 }
 
 /// `builtin_initialize maxMemory : Lean.Option Nat ← Lean.Option.register `max_memory {defValue

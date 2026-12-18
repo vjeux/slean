@@ -29,6 +29,8 @@ slean-kernel = { path = "../../engines/slean-kernel" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-olean = { path = "../../engines/slean-olean" }
+# spec 017 DEC-9: `lean -o M.slean` writes a module pack.
+slean-pack = { path = "../../engines/slean-pack" }
 # CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 slean-omega = { path = "../../engines/slean-omega" }

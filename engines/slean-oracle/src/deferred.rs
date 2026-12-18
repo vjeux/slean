@@ -10,6 +10,10 @@ use std::collections::BTreeMap;
 /// The tracked list.
 pub const LIST: &str = include_str!("../data/deferred-heartbeat.txt");
 
+/// The decline reason of a deferred item (`deferred: heartbeat`, then why in parentheses when the
+/// list says): `--strict` lets it pass (spec 040 FR20).
+pub const REASON: &str = "deferred: heartbeat";
+
 /// `(corpus, item id) → why`, from the list's text.
 pub fn parse(text: &str) -> BTreeMap<(String, String), String> {
     let mut out = BTreeMap::new();
@@ -73,9 +77,9 @@ pub fn apply(
             Status::Fail if involves_heartbeats(&r.detail) => {
                 r.status = Status::Declined;
                 r.decline_reason = Some(if why.is_empty() {
-                    "deferred: heartbeat".to_string()
+                    REASON.to_string()
                 } else {
-                    format!("deferred: heartbeat ({why})")
+                    format!("{REASON} ({why})")
                 });
             }
             Status::Fail => {

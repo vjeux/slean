@@ -49,6 +49,11 @@ pub trait View: Copy {
     fn arc_str(self) -> Result<std::sync::Arc<str>> {
         Ok(self.string()?.into())
     }
+    /// Whether this is a `String` object holding `s` (a name lookup's comparison, copying
+    /// nothing where the source allows).
+    fn str_eq(self, s: &str) -> bool {
+        self.string().is_ok_and(|x| x == s)
+    }
     /// Whether this is a persistent heap object of the running process (`lean_is_persistent`):
     /// never freed, so its address names it until its region is released (spec 003 FR17: the
     /// caches by address answer nothing after that, [`crate::code::ByAddr`]).

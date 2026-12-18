@@ -24,11 +24,12 @@ env:
   # - slean-driver (lib test), slean-fuzz (slean-fuzz-seeds, lib test, tests/boundaries.rs,
   #   json_lean.rs) and slean-lake (lib test): Init's and Std's module initializers
   #   (`initialize_Init_Meta`, ...), which only slean-cli's binary PROVIDEs as no-ops;
+  #   slean-lake's tests/core_state.rs too (its other C entries come from its dev-dependencies);
   # - slean-lean (lib test), slean-leanexport (lib test), slean-leanchecker (lib test,
   #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s, slean-image's
   #   and slean-frontend's symbols (`lean_eval_const`, `slean_import_image_fast`, ...);
-  # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs) and slean-lake
-  #   (tests/core_state.rs): their own `lean_io_eprintln`, which slean-init now defines too.
+  # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs): their own
+  #   `lean_io_eprintln`, which slean-init now defines too.
   REST: >-
     --workspace
     --exclude slean-frontend --exclude slean-driver --exclude slean-cli --exclude slean-fuzz
@@ -36,9 +37,12 @@ env:
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.36.0's own toolchain (`LEAN_SYSROOT`, or `lean` on PATH: its
   # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (6), slean-cli's (1),
-  # slean-db's (41), slean-image's (8), slean-ir's (33) and slean-olean's (11). A test leaves the
-  # list once it reads what slean builds instead.
+  # slean-db's (41), slean-image's (8), slean-ir's (33), slean-olean's (11) and slean-pack's (3).
+  # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
+    --skip module_packs_give_back_the_module_files
+    --skip a_module_packs_rows_check_and_thaw
+    --skip a_package_pack_gives_back_its_modules_files
     --skip abi::tests_exports::export_names_box_under_the_mangled_name
     --skip abi::tests_exports::extern_declarations_become_native_entries
     --skip abi::tests_exports::red_args_read_the_used_parameters_when_the_call_was_inlined

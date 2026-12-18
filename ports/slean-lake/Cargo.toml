@@ -61,3 +61,9 @@ slean-init = { path = "../slean-init" }
 # slean-rt-std's C entries (big-number arithmetic), which lean-obj's inline arithmetic calls:
 # slean-rt's `abi` sets slean-rt-std's.
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+# The C entries slean-lean calls that crates above it define: the interpreter's and
+# `Lean.Dynlib`'s (slean-ir-capi), import images' (slean-image) and Lean's CaDiCaL bindings'
+# (slean-cadical), as the `slean` binary links them.
+slean-ir-capi = { path = "../slean-ir-capi" }
+slean-image = { path = "../../engines/slean-image" }
+slean-cadical = { path = "../../engines/slean-cadical" }

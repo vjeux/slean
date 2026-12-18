@@ -62,15 +62,18 @@ pub use compact::compact_to_bytes;
 pub use ids::*;
 pub use local::Local;
 pub use mapped::{Backing, TermCounts};
-pub use mdata::{DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
+pub use mdata::{
+    ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
+    kvmap_hash, syntax_hash,
+};
 pub use node::{
     ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
-    LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView,
+    LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
     SUPPORT_MAX_RANGE,
 };
 pub use num_bigint::BigUint;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
-pub use terms::{Terms, TermsMut, nat_from_limbs};
+pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
 
 #[cfg(test)]
 mod tests;

@@ -2295,8 +2295,9 @@ impl Probe {
             return None;
         }
         let t_after_pre = start.elapsed().as_micros();
-        // The auxiliary theorems, added (and kernel-checked) as `mkAuxTheorem` adds them, with
-        // what their elaboration recorded about them (`mkAuxLemma`'s tags and cache entry).
+        // The auxiliary theorems, added as `mkAuxTheorem` adds them (the precheck checked their
+        // values; `addDecl` checks them again, in a task under `Elab.async`), with what their
+        // elaboration recorded about them (`mkAuxLemma`'s tags and cache entry).
         for a in &entry.aux {
             if let Aux::Thm {
                 name,
@@ -2393,8 +2394,9 @@ impl Probe {
     /// kernel environment: the elaboration environment's base (imports and the declarations
     /// added synchronously) plus what the proof needs from this file, read from the
     /// elaboration's view without waiting on other declarations' checks (theorems as axioms of
-    /// their statements, definitions with their values, the entry's auxiliary theorems as
-    /// axioms). The theorem's own `addDecl` checks it again against the real environment.
+    /// their statements, definitions with their values), after the entry's auxiliary theorems,
+    /// each checked with its value (one the environment already declares is taken from it). The
+    /// theorem's own `addDecl` checks it again against the real environment.
     fn kernel_precheck(&self, m: &mut TermM<'_>, val: &Expr, aux: &[Aux]) -> Result<(), String> {
         use crate::core::rt::CoreOps as _;
         use lean_types::init::prelude::ExceptView;
@@ -2448,9 +2450,6 @@ impl Probe {
         ));
         let core = m.inner_mut().inner_mut();
         let env = core.env();
-        let t0 = Instant::now();
-        let kenv = scratch_kernel_env(&env, &[&self.closed_ty, &closed_val], aux)?;
-        let t_scratch = t0.elapsed().as_micros();
         let opts = core.options();
         let max_hb = crate::data::data::options::get_nat(
             opts,
@@ -2468,9 +2467,32 @@ impl Probe {
         .map_or(usize::MAX, |n| n as usize);
         let tk = core.ctx().to_cold().cancel_tk_q().clone();
         let add_decl = lean_types::externs::lean::environment::environment_add_decl_core_; // the kernel's entry (`lean_add_decl`), slean-kernel's
+        // The entry's auxiliary theorems are checked here too, values and all: the replay adds
+        // them with `addDecl`, whose check of a theorem runs in a task under `Elab.async`, so a
+        // value that no longer checks (a definition it unfolds was edited since the entry was
+        // stored) would be accepted and fail later, with no elaboration to fall back on.
+        let mut t_aux = 0u128;
+        let mut check_aux =
+            |kenv: lean_types::lean::environment::KernelEnvironment,
+             d: &Declaration|
+             -> Result<lean_types::lean::environment::KernelEnvironment, String> {
+                let t = Instant::now();
+                let r = add_decl(kenv, max_hb, max_rec, d, &tk);
+                t_aux += t.elapsed().as_micros();
+                match r.view() {
+                    ExceptView::Ok { a0 } => Ok(a0.clone()),
+                    ExceptView::Error { a0 } => {
+                        Err(format!("reject-kernel-aux({})", exception_summary(a0)))
+                    }
+                }
+            };
+        let t0 = Instant::now();
+        let kenv = scratch_kernel_env(&env, &[&self.closed_ty, &closed_val], aux, &mut check_aux);
+        let t_scratch = t0.elapsed().as_micros().saturating_sub(t_aux);
+        let kenv = kenv?;
         let t1 = Instant::now();
         let r = add_decl(kenv, max_hb, max_rec, &decl, &tk);
-        let t_kernel = t1.elapsed().as_micros();
+        let t_kernel = t1.elapsed().as_micros() + t_aux;
         PRE_SPLIT.with(|c| c.set((t_scratch, t_kernel)));
         match r.view() {
             ExceptView::Ok { .. } => Ok(()),
@@ -2900,11 +2922,18 @@ fn added_theorems(
 }
 
 /// The scratch kernel environment of [`Probe::kernel_precheck`]: `env`'s base plus the
-/// constants the `roots` need (transitively, each after what it needs) that the base lacks.
+/// constants the `roots` need (transitively, each after what it needs) that the base lacks, after
+/// the entry's auxiliary theorems, each added by `check` (the kernel's check, its value included).
+/// An auxiliary theorem `env` already declares is not the entry's to add (the replay keeps the
+/// declaration there): the proof is checked against that declaration.
 fn scratch_kernel_env(
     env: &lean_types::lean::environment::LeanEnvironment,
     roots: &[&Expr],
     aux: &[Aux],
+    check: &mut dyn FnMut(
+        lean_types::lean::environment::KernelEnvironment,
+        &Declaration,
+    ) -> Result<lean_types::lean::environment::KernelEnvironment, String>,
 ) -> Result<lean_types::lean::environment::KernelEnvironment, String> {
     use lean_types::lean::environment::{LeanEnvironmentApi as _, VisibilityMapApi as _};
     let mut s = Scratch {
@@ -2914,17 +2943,28 @@ fn scratch_kernel_env(
     };
     for a in aux {
         if let Aux::Thm {
-            name, lparams, ty, ..
+            name,
+            lparams,
+            ty,
+            val,
+            ..
         } = a
         {
+            // The same test as the replay's, which adds the theorem only when it is missing.
+            if crate::env::environment::contains(env.clone(), name.clone(), true) {
+                s.need(name)?;
+                continue;
+            }
             s.seen.insert(name_string(name));
             s.need_expr(ty)?;
+            s.need_expr(val)?;
             if !s.has(name) {
-                s.add(&axiom_of(ConstantVal::mk(
-                    name.clone(),
-                    List::from_vec(lparams.clone()),
-                    ty.clone(),
-                )))?;
+                let d = Declaration::thm_decl(TheoremVal::mk(
+                    ConstantVal::mk(name.clone(), List::from_vec(lparams.clone()), ty.clone()),
+                    val.clone(),
+                    List::from_vec(vec![name.clone()]),
+                ));
+                s.kenv = check(s.kenv.clone(), &d)?;
             }
         }
     }

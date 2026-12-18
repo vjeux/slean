@@ -124,6 +124,16 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
 }
 
 fn open_store(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
+    // spec 035 FR22: a package pack holding a module is where it is held (`find_in_store`), but
+    // it is no store: the pack's readers read it.
+    let mut head = [0u8; 8];
+    let pack = std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && slean_pack::raw::is_pack(&head);
+    if pack {
+        return None;
+    }
     if path.is_file() {
         // The search path as it is now (a delta's base is looked for when its columns are first
         // decoded, which may be later).
@@ -187,6 +197,15 @@ pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option
 /// (a) of [`find`]: the store of the search-path directory `dir`, when it holds the module `name`
 /// (one lookup per process for a directory without a store).
 pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
+    find_in_value_store(dir, name, search).or_else(|| {
+        // spec 035 FR22: a package pack of the directory (a CDN install's) holding the module:
+        // held as a store's module is (its traces the install's, its parts the pack's).
+        slean_pack::adapter::package_pack_holding(dir, name).map(Held::Store)
+    })
+}
+
+/// [`find_in_store`]'s value store: the directory's `.store.slean` holding the module.
+fn find_in_value_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
     // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the store.
     if olean_only() {
         let mut olean = dir.to_path_buf();
@@ -230,12 +249,14 @@ pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
 /// The deepest module a held part's path is looked up as (`A.B.C` has 3 components).
 const MAX_MODULE_DEPTH: usize = 24;
 
-/// spec 017 FR45 (a store-only release's Lean core): the module part a search-path directory's
-/// store holds at `path`, a file the file system lacks: `<dir>/<A>/<B>.<suffix>` (a suffix of
-/// [`crate::values::DATA_SUFFIXES`] or `IR_SUFFIXES`) where `<dir>/.store.slean` holds the module
-/// `A.B`, the directory nearest the file first: the store, the module and the part's suffix. User
-/// code reaches such paths through `findOLean` (TorchLean's `realPath (← findOLean m)` under the
-/// toolchain's `lib/lean`, `readModuleData`, `pathExists`), and they read as the files would.
+/// spec 017 FR45 (a store-only release's Lean core) and FR46 (a library slean built from source, `xtask
+/// slean --library-from-source`: each module's own `.slean` where its `.olean` would be): the module
+/// part held natively at `path`, a file the file system lacks: `<dir>/<A>/<B>.<suffix>` (a suffix of
+/// [`crate::values::DATA_SUFFIXES`] or `IR_SUFFIXES`) where `<dir>/<A>/<B>.slean` is the module's own,
+/// or else `<dir>/.store.slean` holds the module `A.B`, the directory nearest the file first: where it
+/// is held, the module and the part's suffix. User code reaches such paths through `findOLean`
+/// (TorchLean's `realPath (← findOLean m)` under the toolchain's `lib/lean`, `readModuleData`,
+/// `pathExists`), and they read as the files would.
 pub fn held_part(
     path: &Path,
     search: &dyn Fn() -> Vec<PathBuf>,
@@ -246,7 +267,11 @@ pub fn held_part(
         .chain(crate::values::IR_SUFFIXES.iter())
         .filter(|s| name.len() > s.len() && name.ends_with(**s))
         .max_by_key(|s| s.len())?;
-    let mut comps = vec![&name[..name.len() - suffix.len()]];
+    let stem = &name[..name.len() - suffix.len()];
+    if let Some(own) = find_own(&path.with_file_name(format!("{stem}.olean"))) {
+        return Some((own, stem.to_string(), suffix));
+    }
+    let mut comps = vec![stem];
     let mut dir = path.parent()?;
     for _ in 0..MAX_MODULE_DEPTH {
         let module = comps.iter().rev().copied().collect::<Vec<_>>().join(".");
@@ -259,21 +284,103 @@ pub fn held_part(
     None
 }
 
-/// The bytes of the module part file a store holds at `path` ([`held_part`]), decoded (once per
+/// The bytes of the module part file held natively at `path` ([`held_part`]), decoded (once per
 /// module and process, [`module_files`]): slean-olean-abi's `CompactedRegion.read` of a path the
 /// file system lacks.
 pub fn held_part_bytes(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<[u8]>> {
     let (held, module, suffix) = held_part(path, search)?;
-    let files = module_files(&held, &module, search).ok()?;
-    files
-        .iter()
-        .find(|(s, _)| *s == suffix)
-        .map(|(_, b)| Arc::from(b.as_slice()))
+    if let Held::Store(_) = held {
+        // A store's modules are decoded once a process by its reader.
+        let files = module_files(&held, &module, search).ok()?;
+        return files
+            .iter()
+            .find(|(s, _)| *s == suffix)
+            .map(|(_, b)| Arc::from(b.as_slice()));
+    }
+    let key = (held.path().to_path_buf(), module);
+    let decode = || -> Option<Vec<(&'static str, Option<Arc<[u8]>>)>> {
+        Some(
+            module_files(&held, &key.1, search)
+                .ok()?
+                .iter()
+                .map(|(s, b)| (*s, Some(Arc::<[u8]>::from(b.as_slice()))))
+                .collect(),
+        )
+    };
+    let take = |parts: &mut Vec<(&'static str, Option<Arc<[u8]>>)>| {
+        parts
+            .iter_mut()
+            .find(|(s, _)| *s == suffix)
+            .and_then(|(_, b)| b.take())
+    };
+    let pending_parts = pending()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take(&key);
+    let (bytes, parts) = match pending_parts {
+        Some(mut p) => match take(&mut p) {
+            Some(b) => (Some(b), p),
+            // That part was handed out already (a second read of the same file while the
+            // module's other parts wait: Lake's lint, a sibling import): decoded again.
+            None => {
+                let mut fresh = decode()?;
+                (take(&mut fresh), fresh)
+            }
+        },
+        None => {
+            let mut fresh = decode()?;
+            (take(&mut fresh), fresh)
+        }
+    };
+    // The module's other parts wait for their reads; its entry goes with its last part.
+    if parts.iter().any(|(_, b)| b.is_some()) {
+        pending()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .put(key, parts);
+    }
+    bytes
 }
 
-/// The size and modification time of the module part file a store holds at `path`
-/// ([`held_part`]): the part's size when `need_size` (0 otherwise, nothing decoded), and the store
-/// file's modification time.
+/// The parts of the modules held in their own `.slean` that [`held_part_bytes`] decoded and has
+/// not handed out yet, by the file and the module's name: a module is decoded once for its parts
+/// (its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir` are read one by one), each
+/// part handed out once. The [`PENDING_MODULES`] last modules are kept: a part never read (a
+/// `module`'s private part under a plain import) does not stay in memory.
+#[derive(Default)]
+struct Pending {
+    parts: HashMap<(PathBuf, String), Vec<(&'static str, Option<Arc<[u8]>>)>>,
+    order: std::collections::VecDeque<(PathBuf, String)>,
+}
+
+const PENDING_MODULES: usize = 64;
+
+impl Pending {
+    fn take(&mut self, key: &(PathBuf, String)) -> Option<Vec<(&'static str, Option<Arc<[u8]>>)>> {
+        let p = self.parts.remove(key)?;
+        self.order.retain(|k| k != key);
+        Some(p)
+    }
+
+    fn put(&mut self, key: (PathBuf, String), parts: Vec<(&'static str, Option<Arc<[u8]>>)>) {
+        self.order.push_back(key.clone());
+        self.parts.insert(key, parts);
+        while self.order.len() > PENDING_MODULES {
+            if let Some(old) = self.order.pop_front() {
+                self.parts.remove(&old);
+            }
+        }
+    }
+}
+
+fn pending() -> &'static std::sync::Mutex<Pending> {
+    static P: OnceLock<std::sync::Mutex<Pending>> = OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// The size and modification time of the module part file held natively at `path`
+/// ([`held_part`]): the part's size when `need_size` (0 otherwise, nothing decoded), and the
+/// modification time of the file holding it (the store, or the module's own `.slean`).
 pub fn held_part_meta(
     path: &Path,
     need_size: bool,
@@ -323,6 +430,10 @@ pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
             )?))
         }
         Held::Own(p) => {
+            let bytes = crate::map_file(p)?;
+            if slean_pack::raw::is_pack(bytes.as_ref()) {
+                return pack_files(p, bytes);
+            }
             let enc =
                 crate::values::of_path(p)?.ok_or_else(|| corrupt("not a .slean store".into()))?;
             let dec = crate::values::decode(&enc)?;
@@ -507,6 +618,9 @@ pub fn ensure_cached(
             if entry(&id).is_some_and(|(_, c)| c) {
                 return Some(Ok(dir.join("m")));
             }
+            // spec 017 FR28: a cold cache: the import walk fills the modules it discovers next on
+            // workers ahead of it.
+            slean_olean::prevalidate::note_fill();
             let files = match module_files(held, name, search) {
                 Ok(f) => f,
                 Err(e) => return Some(Err(e)),
@@ -830,4 +944,21 @@ pub fn write_region_stats() {
         }
     }
     out.write(&format!("regions {mapped} {resident}\n"));
+}
+
+/// spec 017 DEC-9: a module pack's part files (what `lean -o M.slean` writes), written back as Lean
+/// writes them (slean-pack's stock adapter).
+fn pack_files(p: &Path, bytes: crate::Bytes) -> Result<Files> {
+    let corrupt = |m: String| Error::Corrupt(format!("{}: {m}", p.display()));
+    let pack = slean_pack::raw::Pack::open(Arc::new(bytes)).map_err(|e| corrupt(e.to_string()))?;
+    let files = slean_pack::adapter::module_files(&pack).map_err(|e| corrupt(e.to_string()))?;
+    files
+        .into_iter()
+        .map(|(info, b)| {
+            let suffix = slean_pack::adapter::part_suffix(info.level)
+                .ok_or_else(|| corrupt(format!("a part of level {}", info.level)))?;
+            Ok((suffix, b))
+        })
+        .collect::<Result<Vec<_>>>()
+        .map(Arc::new)
 }

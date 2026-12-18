@@ -1,6 +1,6 @@
 //! spec 016: `#[lean_export]`'s expansion — the `export!` port block lean-export-abi derives
 //! from the attribute's arguments and the function's signature, expanded as `export!` expands a
-//! generated one (its C entries, boxed and `_redArg` forms and slot), next to the function, with
+//! port block (its C entries, boxed and `_redArg` forms and slot), next to the function, with
 //! the slot's entry in the binary's link section; and `lean_ports!`, the crate's port-list lines
 //! that name no function (read by xtask, expanded to nothing).
 
@@ -282,5 +282,26 @@ mod tests {
             "::lean_types::__lean_derived_l_Lean_BaseMessage!(::slean_lean::data::derive_rt::Rt,lean::message,\"Lean.Message\");\
              ::lean_types::__lean_derived_l_Lean_MessageSeverity!(::slean_lean::data::derive_rt::Rt,lean::message,\"Lean.Message\");"
         );
+    }
+
+    /// spec 016 FR7: a pending port's glue is its entry's body under a Rust name of its own,
+    /// type-checked with the crate: no C symbol and no slot entry. The positive control: the same
+    /// port active defines its symbol.
+    #[test]
+    fn a_pending_port_defines_no_symbol() {
+        let f = quote!(
+            pub fn f(x: &lean_obj::Obj) -> lean_obj::Obj {
+                x.clone()
+            }
+        );
+        let pending = expand(quote!("Lean.f", pending = "not yet"), f.clone())
+            .expect("expands")
+            .to_string();
+        assert!(pending.contains("__lean_export_pending_f"), "{pending}");
+        assert!(!pending.contains("no_mangle"), "{pending}");
+        assert!(!pending.contains("lean_export_entry"), "{pending}");
+        let active = expand(quote!("Lean.f"), f).expect("expands").to_string();
+        assert!(active.contains("no_mangle"), "{active}");
+        assert!(active.contains("l_Lean_f"), "{active}");
     }
 }

@@ -71,6 +71,31 @@ impl NameNode {
     pub(crate) fn same(&self, o: &NameNode) -> bool {
         self.kind == o.kind && self.prefix == o.prefix && self.payload == o.payload
     }
+
+    /// spec 017 DEC-9: the node of `v` with its derived field (Lean's `Name.hash`) computed from
+    /// its prefix's hash (`prefix_hash`) and its string's (`str_hash`): what the store interns,
+    /// and what a pack's unpack writes, from the same structural fields.
+    pub fn build(
+        v: NameView,
+        prefix_hash: impl Fn(NameId) -> u64,
+        str_hash: impl Fn(StrId) -> u64,
+    ) -> NameNode {
+        match v {
+            NameView::Anonymous => NameNode::ANONYMOUS,
+            NameView::Str(p, s) => NameNode {
+                kind: NAME_STR,
+                prefix: p.0,
+                payload: u64::from(s.0),
+                hash: hash::name_str_hash(prefix_hash(p), str_hash(s)),
+            },
+            NameView::Num(p, n) => NameNode {
+                kind: NAME_NUM,
+                prefix: p.0,
+                payload: n,
+                hash: hash::name_num_hash(prefix_hash(p), n),
+            },
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -201,7 +226,7 @@ impl LevelNode {
 
     /// Builds a node from its view; `child` gives the hash and flags of child levels,
     /// `name_hash` the hash of names.
-    pub(crate) fn build(
+    pub fn build(
         v: LevelView,
         child: impl Fn(LevelId) -> (u64, u8),
         name_hash: impl Fn(NameId) -> u64,
@@ -482,14 +507,24 @@ const SEED_STR: u64 = 0xe0_000b;
 const SEED_MDATA: u64 = 0xe0_000c;
 const SEED_PROJ: u64 = 0xe0_000d;
 
-/// What building an expression node needs to know about the objects it refers to.
-pub(crate) trait NodeEnv {
-    fn e(&self, e: ExprId) -> &ExprNode;
+/// What building an expression node needs to know about the objects it refers to: the store
+/// it is interned into, or a pack's unpack, which computes every derived field from the
+/// structural ones children first (spec 017 DEC-9).
+pub trait NodeEnv {
+    /// The node of an expression already built (by value: an unpack reads it back from the rows
+    /// it wrote rather than keep the nodes twice).
+    fn e(&self, e: ExprId) -> ExprNode;
+    /// Lean's `Name.hash` of a name.
     fn name_hash(&self, n: NameId) -> u64;
+    /// A level's hash and flags.
     fn level_info(&self, l: LevelId) -> (u64, u8);
+    /// A level list's hash and flags ([`crate::levels_hash_flags_with`]).
     fn levels_info(&self, ls: LevelsId) -> (u64, u8);
+    /// A string's hash ([`crate::hash::lean_string_hash`]).
     fn str_hash(&self, s: StrId) -> u64;
+    /// A big natural's hash ([`crate::big_nat_hash`]).
     fn nat_hash(&self, n: NatId) -> u64;
+    /// A metadata map's hash ([`crate::kvmap_hash`]).
     fn mdata_hash(&self, m: MDataId) -> u64;
 }
 
@@ -740,7 +775,7 @@ impl ExprNode {
     }
 
     /// Builds a node (fields and cached data) from its view.
-    pub(crate) fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
+    pub fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
         let mut n = ExprNode::default();
         let mut flags: u8 = 0;
         // The support kept in `d` (every kind but `let`).
@@ -787,7 +822,7 @@ impl ExprNode {
             }
             ExprView::App(f, a) => return Self::build_app(f, a, env),
             ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
-                let (nt, nb) = (env.e(t), env.e(b));
+                let (nt, nb) = (&env.e(t), &env.e(b));
                 let lam = matches!(v, ExprView::Lam(..));
                 n.kind = if lam { ExprKind::Lam } else { ExprKind::Pi };
                 n.bits = bi as u8;
@@ -803,7 +838,7 @@ impl ExprNode {
                 hh = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash(), nb.hash());
             }
             ExprView::Let(x, t, val, b, nondep) => {
-                let (nt, nv, nb) = (env.e(t), env.e(val), env.e(b));
+                let (nt, nv, nb) = (&env.e(t), &env.e(val), &env.e(b));
                 n.kind = ExprKind::Let;
                 n.bits = if nondep { BITS_NONDEP } else { 0 };
                 n.a = x.0;
@@ -832,7 +867,7 @@ impl ExprNode {
                 hh = hash::hash1(SEED_STR, env.str_hash(s));
             }
             ExprView::MData(m, e) => {
-                let ne = env.e(e);
+                let ne = &env.e(e);
                 n.kind = ExprKind::MData;
                 n.a = m.0;
                 n.b = e.0;
@@ -842,7 +877,7 @@ impl ExprNode {
                 hh = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash());
             }
             ExprView::Proj(s, i, e) => {
-                let ne = env.e(e);
+                let ne = &env.e(e);
                 n.kind = ExprKind::Proj;
                 n.a = s.0;
                 n.b = i;
@@ -860,7 +895,7 @@ impl ExprNode {
     /// [`ExprNode::build`] of an application (nine nodes in ten), without a view in between.
     #[inline(always)]
     pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {
-        let (nf, na) = (env.e(f), env.e(a));
+        let (nf, na) = (&env.e(f), &env.e(a));
         let mut n = ExprNode {
             kind: ExprKind::App,
             a: f.0,
@@ -899,5 +934,128 @@ mod tests {
         assert_eq!(std::mem::size_of::<ExprNode>(), 24);
         assert_eq!(std::mem::size_of::<LevelNode>(), 24);
         assert_eq!(std::mem::size_of::<NameNode>(), 24);
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Rows (spec 017 DEC-9): a node as its 24 little-endian bytes, the layout a slean pack stores
+// and the arena maps. `from_le_bytes` refuses an unknown kind; every other field is checked by
+// whoever follows its ids.
+// ---------------------------------------------------------------------------------------
+
+fn put32(b: &mut [u8; 24], o: usize, v: u32) {
+    b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+}
+fn put64(b: &mut [u8; 24], o: usize, v: u64) {
+    b[o..o + 8].copy_from_slice(&v.to_le_bytes());
+}
+fn get32(b: &[u8; 24], o: usize) -> u32 {
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
+}
+fn get64(b: &[u8; 24], o: usize) -> u64 {
+    let mut w = [0u8; 8];
+    w.copy_from_slice(&b[o..o + 8]);
+    u64::from_le_bytes(w)
+}
+
+impl NameNode {
+    /// `{kind u8, 0 [3], prefix u32, payload u64, hash u64}`.
+    pub fn to_le_bytes(&self) -> [u8; 24] {
+        let mut b = [0u8; 24];
+        b[0] = self.kind;
+        put32(&mut b, 4, self.prefix);
+        put64(&mut b, 8, self.payload);
+        put64(&mut b, 16, self.hash);
+        b
+    }
+
+    /// The node [`NameNode::to_le_bytes`] wrote; `None` for a kind other than `anonymous`,
+    /// `str` or `num`.
+    pub fn from_le_bytes(b: &[u8; 24]) -> Option<NameNode> {
+        matches!(b[0], NAME_ANON | NAME_STR | NAME_NUM).then(|| NameNode {
+            kind: b[0],
+            prefix: get32(b, 4),
+            payload: get64(b, 8),
+            hash: get64(b, 16),
+        })
+    }
+}
+
+impl LevelNode {
+    /// `{kind u8, flags u8, 0 [2], a u32, b u32, 0 [4], hash u64}`.
+    pub fn to_le_bytes(&self) -> [u8; 24] {
+        let mut b = [0u8; 24];
+        b[0] = self.kind as u8;
+        b[1] = self.flags;
+        put32(&mut b, 4, self.a);
+        put32(&mut b, 8, self.b);
+        put64(&mut b, 16, self.hash);
+        b
+    }
+
+    /// The node [`LevelNode::to_le_bytes`] wrote; `None` for an unknown kind or a hole.
+    pub fn from_le_bytes(b: &[u8; 24]) -> Option<LevelNode> {
+        let kind = match b[0] {
+            1 => LevelKind::Zero,
+            2 => LevelKind::Succ,
+            3 => LevelKind::Max,
+            4 => LevelKind::IMax,
+            5 => LevelKind::Param,
+            6 => LevelKind::MVar,
+            _ => return None,
+        };
+        Some(LevelNode {
+            kind,
+            flags: b[1],
+            a: get32(b, 4),
+            b: get32(b, 8),
+            hash: get64(b, 16),
+        })
+    }
+}
+
+impl ExprNode {
+    /// `{kind u8, bits u8, lbr u16, a u32, b u32, c u32, d u32, hf u32}`.
+    pub fn to_le_bytes(&self) -> [u8; 24] {
+        let mut b = [0u8; 24];
+        b[0] = self.kind as u8;
+        b[1] = self.bits;
+        b[2..4].copy_from_slice(&self.lbr.to_le_bytes());
+        put32(&mut b, 4, self.a);
+        put32(&mut b, 8, self.b);
+        put32(&mut b, 12, self.c);
+        put32(&mut b, 16, self.d);
+        put32(&mut b, 20, self.hf);
+        b
+    }
+
+    /// The node [`ExprNode::to_le_bytes`] wrote; `None` for an unknown kind or a hole.
+    pub fn from_le_bytes(b: &[u8; 24]) -> Option<ExprNode> {
+        let kind = match b[0] {
+            1 => ExprKind::BVar,
+            2 => ExprKind::FVar,
+            3 => ExprKind::MVar,
+            4 => ExprKind::Sort,
+            5 => ExprKind::Const,
+            6 => ExprKind::App,
+            7 => ExprKind::Lam,
+            8 => ExprKind::Pi,
+            9 => ExprKind::Let,
+            10 => ExprKind::NatLit,
+            11 => ExprKind::StrLit,
+            12 => ExprKind::MData,
+            13 => ExprKind::Proj,
+            _ => return None,
+        };
+        Some(ExprNode {
+            kind,
+            bits: b[1],
+            lbr: u16::from_le_bytes([b[2], b[3]]),
+            a: get32(b, 4),
+            b: get32(b, 8),
+            c: get32(b, 12),
+            d: get32(b, 16),
+            hf: get32(b, 20),
+        })
     }
 }

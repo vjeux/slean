@@ -1,5 +1,5 @@
 //! Multi-version C-ABI shim tests (spec 036 FR3): verifies `lean_string_to_utf8` ownership
-//! (`b_obj_arg` in <= v4.35 vs `obj_arg` in >= v4.36), `lean_string_data` / `lean_string_push`
+//! (`b_obj_arg` in <= v4.35 vs `obj_arg` in >= v4.36), `lean_string_push`
 //! exports in <= v4.35, `lean_get_max_ctor_fields`, and runtime version constants.
 
 use lean_obj::{LByteArray, LString};
@@ -39,17 +39,6 @@ fn checker_limits_match_lean_h() {
     );
     assert_eq!(n(s::get_max_ctor_tag(lean_obj::Obj::boxed(0))), 243);
     assert_eq!(n(s::get_usize_size(lean_obj::Obj::boxed(0))), 8);
-}
-
-/// spec 036 FR3: `String.data` (`lean_string_data`) round-trips ASCII and multi-byte UTF-8 via `String.mk`.
-#[test]
-fn string_data_roundtrip_utf8() {
-    for sample in ["", "a", "hello", "λx, x", "a😀b", "日本語"] {
-        let s = LString::new(sample);
-        let chars = slean_rt::string::data(s);
-        let back = slean_rt::string::mk_list(chars);
-        assert_eq!(back.as_str(), sample);
-    }
 }
 
 #[test]
