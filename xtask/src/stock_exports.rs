@@ -18,6 +18,11 @@ pub const USAGE: &str = "  stock-exports <stock libleanshared> <slean libleansha
 /// The allowed gaps, `<symbol>  # <reason>` (`#` lines and blank lines aside).
 const ALLOW: &str = include_str!("stock_exports_allow.txt");
 
+/// The reason of a gap a no-op module's constant leaves: the executable's or plugin's shim
+/// computes it when the module's initializer runs (d10c747bb). The check holds it to modules
+/// gen/noop-initializers.txt lists.
+const SHIM: &str = "computed by the executable's or plugin's shim";
+
 /// A library's exported definitions by name: whether each is data (an object, not a function).
 fn exports(path: &Path) -> Result<BTreeMap<String, bool>, String> {
     use object::{Object as _, ObjectSymbol as _};
@@ -182,23 +187,51 @@ pub fn check(stock: &Path, slean: &Path) -> Result<(), String> {
         .copied()
         .filter(|a| !found.iter().any(|g| g == a))
         .collect();
+    // The modules of the stock library's constants (its `.ir` files beside it).
+    let (_, constants) = crate::const_check::ir_index(lib);
+    let module_of = |sym: &str| -> Option<String> {
+        constants
+            .get(sym)
+            .and_then(|(f, _)| f.strip_prefix(lib).ok())
+            .map(|p| {
+                p.with_extension("")
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join(".")
+            })
+    };
+    // A gap left to the shim must be a no-op module's: one gen/noop-initializers.txt lists.
+    let noop =
+        std::fs::read_to_string(crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS))
+            .unwrap_or_default();
+    let noop: HashSet<&str> = noop.lines().collect();
+    let not_noop: Vec<String> = allow
+        .iter()
+        .filter(|(_, why)| why.contains(SHIM))
+        .filter_map(|(sym, _)| {
+            let m = module_of(sym)?;
+            let init = slean_ir::name::module_init_fn_name(
+                &slean_ir::name::Name::from_dotted(&m),
+                None,
+                slean_ir::name::IrPhases::All,
+            );
+            (!noop.contains(init.as_str())).then(|| format!("{sym} ({m})"))
+        })
+        .collect();
     let mut err = String::new();
+    if !not_noop.is_empty() {
+        err.push_str(&format!(
+            "spec 035 FR10: {} symbol(s) of xtask/src/stock_exports_allow.txt are left to the shim, but their modules have a slean initializer (port them):\n  {}\n",
+            not_noop.len(),
+            not_noop.join("\n  ")
+        ));
+    }
     if !missing.is_empty() {
-        // By module (the stock library's `.ir` files beside it), for routing.
-        let (_, constants) = crate::const_check::ir_index(lib);
         let mut by_module: BTreeMap<String, Vec<&str>> = BTreeMap::new();
         for g in &missing {
-            let module = constants
-                .get(*g)
-                .and_then(|(f, _)| f.strip_prefix(lib).ok())
-                .map(|p| {
-                    p.with_extension("")
-                        .components()
-                        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                        .collect::<Vec<_>>()
-                        .join(".")
-                })
-                .unwrap_or_else(|| "(no IR declaration: a C entry point)".into());
+            let module =
+                module_of(g).unwrap_or_else(|| "(no IR declaration: a C entry point)".into());
             by_module.entry(module).or_default().push(g);
         }
         err.push_str(&format!(
