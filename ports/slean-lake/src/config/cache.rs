@@ -1420,8 +1420,7 @@ pub fn write_map(
 /// Spawn arguments of curl with piped standard output and error.
 fn curl_piped(args: Vec<String>) -> SpawnArgs {
     use lean_types::init::system::io::SpawnArgsApi;
-    let curl = crate::util::url::get_curl();
-    let s = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+    let s = crate::util::proc::spawn_args("curl", &args, None, vec![]);
     s.with_to_stdio_config(StdioConfig::mk(Stdio::Inherit, Stdio::Piped, Stdio::Piped))
 }
 
@@ -1452,8 +1451,7 @@ fn upload_s3_in(
     .iter()
     .map(|s| s.to_string())
     .collect();
-    let curl = crate::util::url::get_curl();
-    let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+    let spawn = crate::util::proc::spawn_args("curl", &args, None, vec![]);
     let out = lift_log(lg, |log| {
         crate::util::proc::capture_proc_prime_in(log, &spawn)
     })?;

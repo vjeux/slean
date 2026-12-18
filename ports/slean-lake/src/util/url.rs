@@ -92,16 +92,6 @@ mod tests {
     }
 }
 
-/// `Lake.Internal.getCurl`: `CURL` from the environment, else `curl`.
-#[lean_obj::lean_export("Lake.Internal.getCurl", world, boxed)]
-pub fn get_curl() -> LString {
-    use lean_types::containers::OptionApi;
-    match lean_types::externs::init::system::io::get_env(&LString::new("CURL")).get() {
-        Some(s) => s.clone(),
-        None => LString::new("curl"),
-    }
-}
-
 /// `Lake.getUrl url headers`: the body of a `GET` request of the URL (silent `curl`,
 /// following redirects, with three retries), each header passed with `-H`.
 #[lean_obj::lean_export("Lake.getUrl", world, boxed)]
@@ -119,8 +109,7 @@ pub fn get_url(
         args.push(h.as_str().to_string());
     }
     args.push(url.as_str().to_string());
-    let curl = get_curl();
-    let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+    let spawn = crate::util::proc::spawn_args("curl", &args, None, vec![]);
     crate::util::proc::capture_proc(spawn, log)
 }
 
@@ -143,8 +132,7 @@ pub(crate) fn get_url_q_in(
             args.push(h.as_str().to_string());
         }
         args.push(url.to_string());
-        let curl = get_curl();
-        let spawn = crate::util::proc::spawn_args(curl.as_str(), &args, None, vec![]);
+        let spawn = crate::util::proc::spawn_args("curl", &args, None, vec![]);
         let out = crate::util::proc::capture_proc_prime_in(log, &spawn)?;
         let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
         let cache = crate::config::cache::json_parse(stderr)

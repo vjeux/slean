@@ -231,7 +231,7 @@ pub fn compile_exe(
     })
 }
 
-/// `Lake.download url file headers`: `curl` (or `CURL`) into a fresh file.
+/// `Lake.download url file headers`: `curl` into a fresh file.
 #[lean_obj::lean_export("Lake.download", world, boxed)]
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
@@ -247,12 +247,9 @@ pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Ob
         for h in headers.iter() {
             args.extend(["-H".to_string(), h.as_str().to_string()]);
         }
-        let curl = lean_types::externs::init::system::io::get_env(&LString::new("CURL"))
-            .get()
-            .map_or("curl".to_string(), |c| c.as_str().to_string());
         unit(proc_in(
             log,
-            &spawn(&curl, args, vec![]),
+            &spawn("curl", args, vec![]),
             true,
             &LOption::none(),
         ))
