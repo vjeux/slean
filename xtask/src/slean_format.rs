@@ -284,7 +284,9 @@ fn compiled_read(lean: &Path, dir: &Path, packs: bool) -> Result<(), String> {
             .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", program.display()))?;
-        if !o.status.success() {
+        // Nothing on standard error either: a package pack where a module is held is no store
+        // (spec 035 FR22).
+        if !o.status.success() || !o.stderr.is_empty() {
             return Err(format!(
                 "{}: {}\n{}{}",
                 program.display(),
@@ -356,11 +358,14 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     let out = String::from_utf8_lossy(&o.stdout);
+    // spec 035 FR22: a package pack where a module is held is read by the pack readers alone (a
+    // store reader opening it printed "corrupt database" on every such import).
     if !o.status.success()
         || !out.contains("answer ")
         || !out.contains("46")
         || !out.contains("doc: (some (Twice n.")
         || !out.contains("range: true")
+        || !o.stderr.is_empty()
     {
         return Err(format!(
             "import from a package pack: {}\n{out}{}",
