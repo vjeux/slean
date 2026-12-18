@@ -3948,7 +3948,21 @@ fn shadow_question_on(
             use slean_meta_arena::ArenaCtx as _;
             chk.ctx.mctx().ngen.idx
         };
+        // The decoder, lent to the resolutions' lookups in Meta's cache as for a promoted question
+        // ([`synth_shadow::LeanTiers`]): a hit there is decoded, as Meta's resolution finds it.
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
+        if let Some(d) = chk
+            .ctx
+            .synth_seed
+            .as_mut()
+            .and_then(|s| s.lean.as_mut())
+            .and_then(|l| l.dec.take())
+        {
+            *dec = d;
+        }
         let native_ns = t1.elapsed().as_nanos() as u64;
         // The names each one took from the generator, which started at the same index.
         let (meta_names, engine_names) = {
