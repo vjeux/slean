@@ -19,4 +19,5 @@ pub mod derive_rpc_generic;
 pub mod derive_rpc_rt;
 pub mod library_suggestions_startup;
 pub mod options_startup;
+pub mod rpc_packets;
 pub mod server_startup;
