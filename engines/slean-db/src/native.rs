@@ -125,22 +125,23 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
 
 fn open_store(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
     // spec 035 FR22: a package pack holding a module is where it is held (`find_in_store`), but
-    // it is no store: the pack's readers read it.
+    // it is no store: the pack's readers read it. (spec 031 FR106: the read observed.)
     let mut head = [0u8; 8];
-    let pack = std::fs::File::open(path)
+    let pack = slean_base::observe::open(path)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
         .is_ok()
         && slean_pack::raw::is_pack(&head);
     if pack {
         return None;
     }
-    if path.is_file() {
+    if slean_base::observe::is_file(path) {
         // The search path as it is now (a delta's base is looked for when its columns are first
         // decoded, which may be later).
         let dirs = search();
         let find_base = move |id: [u8; 16]| {
             dirs.iter().map(|d| d.join(STORE_FILE)).find(|p| {
-                p.is_file() && crate::values::store_id_of_path(p).ok().flatten() == Some(id)
+                slean_base::observe::is_file(p)
+                    && crate::values::store_id_of_path(p).ok().flatten() == Some(id)
             })
         };
         match StoreReader::open(path, find_base) {
@@ -188,7 +189,8 @@ pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option
     let mut olean = dir.to_path_buf();
     olean.extend(name.split('.'));
     let olean = olean.with_extension("olean");
-    if olean.exists() {
+    // spec 031 FR106: what a recorded `lake build` looked for (observed, absent ones included).
+    if slean_base::observe::exists(&olean) {
         return None;
     }
     find_own(&olean)
@@ -210,7 +212,7 @@ fn find_in_value_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>
     if olean_only() {
         let mut olean = dir.to_path_buf();
         olean.extend(name.split('.'));
-        if olean.with_extension("olean").exists() {
+        if slean_base::observe::exists(olean.with_extension("olean")) {
             return None;
         }
     }
@@ -232,7 +234,7 @@ fn find_in_value_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>
         Some(p) => p,
         None => {
             let path = dir.join(STORE_FILE);
-            let p: Option<Arc<Path>> = path.is_file().then(|| path.into());
+            let p: Option<Arc<Path>> = slean_base::observe::is_file(&path).then(|| path.into());
             dirs.lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .insert(key.into(), (p.clone(), now));
@@ -425,7 +427,7 @@ fn holds_part(held: &Held, name: &str, suffix: &str) -> bool {
 /// found missing.
 pub fn find_own(olean: &Path) -> Option<Held> {
     let own = olean.with_extension("slean");
-    own.is_file().then_some(Held::Own(own))
+    slean_base::observe::is_file(&own).then_some(Held::Own(own))
 }
 
 /// The module `name`'s own content id where it is held.
@@ -699,7 +701,7 @@ pub fn search_path(roots: Vec<PathBuf>) -> slean_olean::closure::SearchPath {
 /// `leanchecker Mathlib`, the server). None without a store.
 pub fn store_modules(dir: &str) -> Vec<String> {
     let store = Path::new(dir).join(STORE_FILE);
-    if !store.is_file() {
+    if !slean_base::observe::is_file(&store) {
         return Vec::new();
     }
     match ids_of_path(&store) {

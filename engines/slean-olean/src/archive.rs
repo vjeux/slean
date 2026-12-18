@@ -273,7 +273,17 @@ impl FileId {
     /// their own; the identity is the one their reader records, so that an import image keyed by
     /// its regions' identities finds them again).
     pub fn of_path(path: &[u8]) -> Option<FileId> {
-        match std::fs::metadata(&*os_from_bytes(path)) {
+        let md = std::fs::metadata(&*os_from_bytes(path));
+        // spec 031 FR106: a file's identity is what a recorded `lake build` read of it (an import
+        // image's key files, a region archive's sources).
+        if slean_base::observe::on() {
+            slean_base::observe::emit(&slean_base::observe::Event::Stat {
+                path,
+                follow: true,
+                stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
+            });
+        }
+        match md {
             Ok(m) => Some(FileId::of_metadata(&m)),
             Err(_) => {
                 let slash = path
@@ -410,7 +420,10 @@ impl Archive {
     /// Opens `<dir>/.slean-regions`, or `None` if it is missing or not a valid archive.
     pub fn open(dir: &Path) -> Option<Archive> {
         let path = dir.join(FILE_NAME);
-        let file = std::fs::File::open(&path).ok()?;
+        let file = std::fs::File::open(&path);
+        // spec 031 FR106: an archive (or its absence) is what a recorded `lake build` read.
+        slean_base::observe::read_file(&path, file.as_ref().ok());
+        let file = file.ok()?;
         let meta = file.metadata().ok()?;
         let len = meta.len();
         let mut header = [0u8; 52];

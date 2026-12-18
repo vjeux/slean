@@ -389,6 +389,14 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
+        // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
+        // absence: a part a store holds is observed through the store).
+        if slean_base::observe::on() {
+            slean_base::observe::emit(&slean_base::observe::Event::Read {
+                path: path.as_bytes(),
+                stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
+            });
+        }
         let deps = dep_regions(deps);
         // A module's main `.olean` (read with no earlier parts).
         if deps.is_empty()

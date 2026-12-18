@@ -376,6 +376,13 @@ unsafe fn spawn(
         } else {
             Some(cstring(lean_ctor_get(cwd, 0)))
         };
+        if slean_base::observe::on() {
+            let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
+            slean_base::observe::emit(&slean_base::observe::Event::Spawn {
+                argv: &argv_b,
+                cwd: cwd_c.as_ref().map(|c| c.as_bytes()),
+            });
+        }
 
         let pid = libc::fork();
         if pid == 0 {
