@@ -488,7 +488,6 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
         PersistentHashMapExt::empty(),
         PersistentHashMapExt::empty(),
         PersistentHashMapExt::empty(),
-        PersistentHashMapExt::empty(),
     )
 }
 

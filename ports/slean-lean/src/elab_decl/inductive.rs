@@ -417,7 +417,6 @@ fn elab_ctor_body(
 
 static_names! {
     PARSER_COMMAND_CLASS_INDUCTIVE = "Lean.Parser.Command.classInductive";
-    PARSER_TERM_BY_TACTIC = "Lean.Parser.Term.byTactic";
     CLASS_ATTR_NAME = "class";
 }
 
@@ -428,8 +427,8 @@ fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
 }
 
 /// `inductiveSyntaxToView modifiers decl isCoinductive`: the view of an `inductive` (or
-/// `class inductive`, coinductive predicate) declaration: header, constructors, computed fields,
-/// deriving clauses and `monotonicity_by`.
+/// `class inductive`, coinductive predicate) declaration: header, constructors, computed fields
+/// and deriving clauses.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Inductive.0.Lean.Elab.Command.inductiveSyntaxToView",
     boxed
@@ -535,39 +534,6 @@ pub fn inductive_syntax_to_view(
             m.inner_mut().inner_mut(),
             arg(&decl, 6),
         )?;
-        // `monotonicity_by` arrived in v4.35 (Lean/Elab/Inductive.lean).
-
-        let monotonicity_q =
-            match slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&decl, 7))
-                .get()
-                .cloned()
-            {
-                None => lean_types::Option::none(),
-                Some(stx) => {
-                    let s2 = stx.clone();
-                    let t = term::with_ref(
-                        m,
-                        &stx,
-                        move |m| -> R<lean_types::init::prelude::Syntax> {
-                            let rf = m.inner().inner().ctx().r#ref().clone();
-                            let info = slean_init::core_data::init::prelude::source_info_from_ref(
-                                &rf, false,
-                            );
-                            Ok(slean_init::core_data::init::prelude::syntax_node2(
-                                info.clone(),
-                                PARSER_TERM_BY_TACTIC.get().clone(),
-                                lean_types::init::prelude::Syntax::atom(
-                                    info,
-                                    lean_obj::LString::new("by"),
-                                ),
-                                arg(&s2, 1),
-                            ))
-                        },
-                    )?;
-                    lean_types::Option::some(lean_types::init::prelude::TSyntax::mk(t))
-                }
-            };
-
         if is_token(&arg(&arg(&decl, 3), 0), ":=") {
             let tk = arg(&decl, 3);
             term::with_ref(m, &arg(&decl, 0), move |m| {
@@ -601,7 +567,6 @@ pub fn inductive_syntax_to_view(
             classes,
             doc_string_q,
             is_coinductive,
-            monotonicity_q,
         ))
     })
 }

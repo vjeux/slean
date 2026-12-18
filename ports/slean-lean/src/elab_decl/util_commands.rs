@@ -40,7 +40,6 @@ fn msg(s: &str) -> MessageData {
 /// unfolded) by evaluation, and fails when the two disagree.
 #[lean_obj::lean_export("Lean.elabTestExtern", boxed)]
 pub fn elab_test_extern(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    // version-diff 4.34..4.35 (V4_35): v4.34 wraps the decision in `Lean.reduceBool` (`if_lt_4_35!` below).
     // `(test_extern $t:term)`.
     if !(is_of_kind(&stx, K_TEST_EXTERN_CMD.get()) && num_args(&stx) == 2) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
@@ -83,9 +82,14 @@ fn test_extern_body(tm: &mut TermM<'_>, t: Syntax) -> TermResult<()> {
         .expr()
         .clone();
     let eq = crate::meta::app_builder::mk_eq(tm.inner_mut(), t.clone(), t2.clone())?;
-    let r = crate::meta::app_builder::mk_decide(tm.inner_mut(), eq)?;
-    // v4.34 evaluates `Lean.reduceBool (decide (t = t'))` (Lean/Util/TestExtern.lean)
-
+    // `mkApp (.const ``reduceBool []) (← mkDecide (← mkEq t t'))`
+    let r = crate::data::vocab::expr::mk_app(
+        crate::data::vocab::expr::mk_const(
+            crate::core::rt::names::name(&["Lean", "reduceBool"]),
+            lean_types::List::nil(),
+        ),
+        crate::meta::app_builder::mk_decide(tm.inner_mut(), eq)?,
+    );
     let bool_ty = crate::data::vocab::expr::mk_const(N_BOOL.get().clone(), lean_types::List::nil());
     // `evalExpr Bool (.const ``Bool []) r` (`safety := .safe`, `checkMeta := true`).
     let ok = crate::meta::eval::eval_expr(tm.inner_mut(), &bool_ty, &r, 0, true)?;

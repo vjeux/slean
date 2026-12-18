@@ -54,7 +54,7 @@ pub fn remove_functor_postfix_in_ctor(n: Name) -> Name {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Coinductive"),
                 &LString::new("Lean.Elab.Command.removeFunctorPostfixInCtor"),
-                nat(126),
+                nat(124),
                 nat(13),
                 &LString::new("UnexpectedName"),
             );
@@ -814,8 +814,6 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
 /// environment), then their unfolding lemmas, constructors and `casesOn`.
 #[lean_obj::lean_export("Lean.Elab.Command.elabCoinductive", boxed)]
 pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) -> R<()> {
-    // version-diff 4.34..4.35 (V4_35): the `monotonicity_by` term (from v4.35) is passed by its partial
-    // fixpoint hint (`if_else_ge_4_35!`).
     use lean_types::lean::elab::pre_definition::basic::PreDefinition;
     {
         let d = data.clone();
@@ -942,8 +940,8 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
     Ok(())
 }
 
-/// The `PreDefinition` of a coinductive predicate: its fixpoint value, `partial_fixpoint` (or
-/// `coinductive_fixpoint`) termination with the user's monotonicity proof.
+/// The `PreDefinition` of a coinductive predicate: its fixpoint value and `partial_fixpoint` (or
+/// `coinductive_fixpoint`) termination, its monotonicity proved by search (`term? := .none`).
 fn mk_coinductive_pre_def(
     d: &CoinductiveElabData,
     info0: &InductiveVal,
@@ -964,11 +962,9 @@ fn mk_coinductive_pre_def(
     };
     let partial_fixpoint = LOption::some(PartialFixpoint::mk(
         r.clone(),
-        // v4.34's `elabCoinductive` has `term? := .none` (Lean/Elab/Coinductive.lean)
-        d.monotonicity_q().clone(),
+        LOption::none(),
         fixpoint_type,
     ));
-    // `warnIfRedundant` arrived in v4.35 (Lean/Elab/PreDefinition/TerminationHint.lean)
     let termination = TerminationHints::mk(
         r.clone(),
         LOption::none(),
@@ -976,7 +972,6 @@ fn mk_coinductive_pre_def(
         partial_fixpoint,
         LOption::none(),
         nat(0),
-        true,
     );
     PreDefinition::mk(
         r.clone(),

@@ -319,7 +319,7 @@ pub fn set_source_inst_implicit(ty: Expr) -> Expr {
             unreachable_msg(
                 "Lean.Elab.Structure",
                 "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.setSourceInstImplicit",
-                1405,
+                1404,
                 9,
             ),
             {
@@ -1177,7 +1177,7 @@ fn instantiate_lctx_mvars(
                         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.MetavarContext"),
                             &LString::new("Lean.instantiateLCtxMVars"),
-                            lean_obj::Nat::from_u64(660),
+                            lean_obj::Nat::from_u64(635),
                             lean_obj::Nat::from_u64(12),
                             &text,
                         );
@@ -2198,7 +2198,7 @@ pub fn mk_remaining_projections(
                         let msg = unreachable_msg(
                             "Lean.Elab.Structure",
                             "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.mkRemainingProjections",
-                            1479,
+                            1478,
                             65,
                         );
                         panic_meta_msg::<()>(msg)?;
@@ -3235,7 +3235,6 @@ pub fn structure_syntax_to_view(
                 (&Syntax::missing()).clone(),
             )?;
         }
-        // `monotonicity?` arrived in v4.35 (Lean/Elab/MutualInductive.lean)
         let iv = <InductiveView as lean_types::lean::elab::mutual_inductive::InductiveViewApi>::mk(
             stx.clone(),
             decl_id,
@@ -3253,7 +3252,6 @@ pub fn structure_syntax_to_view(
             deriving_classes,
             doc_string_q,
             false,
-            lean_types::Option::none(),
         );
         Ok(
             <StructView as lean_types::lean::elab::structure::StructViewApi>::mk(
@@ -4290,8 +4288,6 @@ pub fn with_fields(
     k: Obj,
     s: StructState,
 ) -> StructR<Obj> {
-    // version-diff 4.34..4.35 (V4_35): the field binder term info and the auto-param message typo are gated
-    // (`if_ge_4_35!`, `if_else_ge_4_35!`) where they occur below.
     let kk: StructK<Obj> =
         std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
             let r = Closure::from_obj(k.clone())
@@ -4416,19 +4412,6 @@ fn with_fields_step(
                     lean_types::Option::none(),
                 );
                 let s = add_field_info(m, info, s)?.snd().clone();
-                // v4.35 added the field's binder term info (Lean/Elab/Structure.lean)
-
-                crate::elab::term::term_elab_m::add_term_info_prime(
-                    m,
-                    v2.name_id().clone(),
-                    field_fvar,
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    Name::anonymous(),
-                    true,
-                    false,
-                )?;
-
                 go_next(m, s)
             },
         );
@@ -4560,9 +4543,8 @@ fn with_fields_step(
                 }
                 StructFieldViewDefaultView::AutoParam { .. } => {
                     if let Some(ty) = view.type_q().get() {
-                        // v4.34's message has the typo (Lean/Elab/Structure.lean)
                         let msg = crate::m!(
-                            "Invalid field: Unexpected type for field `",
+                            "Invalid field: Uexpected type for field `",
                             view.name().clone(),
                             "` when setting auto-param tactic for inherited field"
                         );
@@ -4723,7 +4705,7 @@ fn elab_struct_field_default(
         let msg = unreachable_msg(
             "Lean.Elab.Structure",
             "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.elabStructFieldDefaults",
-            1094,
+            1093,
             51,
         );
         panic_meta_msg::<()>(msg)?;
@@ -5045,8 +5027,6 @@ lean_obj::import! {
     module = "Lean.Elab.Structure"
 )]
 pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
-    // version-diff 4.34..4.35 (V4_35): the fields docstrings and term info leave `withoutExporting` out
-    // before v4.35 (`if_else_ge_4_35!` in the field loops).
     use lean_types::lean::elab::mutual_inductive::{InductiveElabDescr, InductiveElabDescrApi};
     InductiveElabDescr::mk(struct_descr_mk_inductive_view_pap().into_obj())
 }
@@ -5463,50 +5443,40 @@ fn structure_finalize(
         add_parent_instances(m.inner_mut(), parent_infos)?;
     }
     for field in view.fields().iter() {
-        // v4.34 adds field docstrings and term info without `withoutExporting (when := isPrivateName
-        // field.declName)` (Lean/Elab/Structure.lean)
-        let private = crate::core::private_name::is_private_name(field.decl_name());
-        let f2 = field.clone();
-        term::without_exporting_when(m, private, move |m| {
-            let env = m.inner().inner().env().clone();
-            if crate::env::environment::contains(env, f2.decl_name().clone(), true) {
-                if let Some(doc) = f2.modifiers().doc_string_q().get() {
-                    crate::doc::doc_string::add::add_doc_string(
-                        m,
-                        f2.decl_name().clone(),
-                        f2.binders().clone(),
-                        doc.clone(),
-                    )?;
-                }
+        // may not exist if overriding inherited field
+        let env = m.inner().inner().env().clone();
+        if crate::env::environment::contains(env, field.decl_name().clone(), true) {
+            if let Some(doc) = field.modifiers().doc_string_q().get() {
+                crate::doc::doc_string::add::add_doc_string(
+                    m,
+                    field.decl_name().clone(),
+                    field.binders().clone(),
+                    doc.clone(),
+                )?;
             }
-            Ok(unit())
-        })?;
+        }
     }
     let (fields, parents) = (view.fields().clone(), parents.clone());
     let (k, _scope_k) =
         crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             (|| -> R<()> {
                 for field in fields.iter() {
-                    let private = crate::core::private_name::is_private_name(field.decl_name());
-                    let f2 = field.clone();
-                    term::without_exporting_when(m, private, move |m| {
-                        let env = m.inner().inner().env().clone();
-                        if crate::env::environment::contains(env, f2.decl_name().clone(), true) {
-                            let c =
-                                mk_const_with_level_params(m.inner_mut(), f2.decl_name().clone())?;
-                            crate::elab::term::term_elab_m::add_term_info_prime(
-                                m,
-                                f2.r#ref().clone(),
-                                c,
-                                lean_types::Option::none(),
-                                lean_types::Option::none(),
-                                Name::anonymous(),
-                                true,
-                                false,
-                            )?;
-                        }
-                        Ok(unit())
-                    })?;
+                    // may not exist if overriding inherited field
+                    let env = m.inner().inner().env().clone();
+                    if crate::env::environment::contains(env, field.decl_name().clone(), true) {
+                        let c =
+                            mk_const_with_level_params(m.inner_mut(), field.decl_name().clone())?;
+                        crate::elab::term::term_elab_m::add_term_info_prime(
+                            m,
+                            field.r#ref().clone(),
+                            c,
+                            lean_types::Option::none(),
+                            lean_types::Option::none(),
+                            Name::anonymous(),
+                            true,
+                            false,
+                        )?;
+                    }
                 }
                 for parent in parents.iter() {
                     if parent.add_term_info() {
@@ -5535,11 +5505,11 @@ fn structure_finalize(
 
 // ----- `instance : Inhabited (StructElabM α) := ⟨throw default⟩`
 
-/// `instInhabitedStructElabM._redArg._lam_0 ex s …`: `throw ex` in `StructElabM`
+/// `instInhabitedStructElabM._lam_0 ex s …`: `throw ex` in `StructElabM`
 /// (`StateT State TermElabM`), the result `EST.Out.error ex` whatever the state.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM._redArg._lam_0",
+    "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM._lam_0",
     world,
     boxed
 )]
@@ -5559,7 +5529,7 @@ pub fn inst_inhabited_struct_elab_m_lam_0(
 
 lean_obj::import! {
     pap fn struct_elab_m_throw_pap(ex: lean_types::lean::exception::Exception) -> lean_obj::closure::Closure =
-        "l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___redArg___lam__0___boxed" / 9;
+        "l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM___lam__0___boxed" / 9;
 }
 
 /// The instance's value, built once (spec 002 FR16): `throw default`, `default` being
@@ -5578,7 +5548,7 @@ static INST_INHABITED_STRUCT_ELAB_M: lean_obj::LeanLazy<lean_obj::Obj> =
     });
 
 /// `instInhabitedStructElabM`: `⟨throw default⟩`.
-#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM", erased = [0])]
 pub fn inst_inhabited_struct_elab_m() -> lean_types::init::prelude::Inhabited<lean_obj::Obj> {
     lean_types::init::prelude::Inhabited::from_obj(INST_INHABITED_STRUCT_ELAB_M.get().clone())
 }

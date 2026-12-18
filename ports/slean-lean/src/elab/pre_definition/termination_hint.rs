@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): termination hint queries, `ensureNone`, and the
 //! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`, and
 //! `TerminationBy.checkVars`.
@@ -56,7 +56,7 @@ pub fn termination_hints_remember_extra_params(
 }
 
 /// `TerminationHints.ensureNone hints reason`: a warning for hints present on a function that
-/// does not use them (when `warnIfRedundant`).
+/// does not use them.
 #[lean_obj::lean_export("Lean.Elab.TerminationHints.ensureNone", boxed)]
 pub fn termination_hints_ensure_none(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -68,10 +68,6 @@ pub fn termination_hints_ensure_none(
         DecreasingByApi as _, PartialFixpointApi as _, TerminationByApi as _,
     };
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let warn_redundant = hints.warn_if_redundant();
-    if !warn_redundant {
-        return Ok(());
-    }
     let msg = |what: &str| {
         MessageData::compose(
             crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
@@ -175,14 +171,13 @@ fn elab_termination_hints_core(
     };
     let tsyntax = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
     if matches!(stx.view(), SyntaxView::Missing) {
-        return Ok(mk_termination_hints(
+        return Ok(TerminationHints::mk(
             stx,
             LOption::none(),
             LOption::none(),
             LOption::none(),
             LOption::none(),
             Nat::from_u64(0),
-            true,
         ));
     }
     let unexpected_suffix = |stx: &Syntax| -> lean_types::lean::exception::Exception {
@@ -353,14 +348,13 @@ fn elab_termination_hints_core(
             }
         }
     };
-    Ok(mk_termination_hints(
+    Ok(TerminationHints::mk(
         stx,
         termination_by_q_q,
         termination_by_q,
         partial_fixpoint_q,
         decreasing_by_q,
         Nat::from_u64(0),
-        true,
     ))
 }
 
@@ -405,53 +399,20 @@ pub fn elab_termination_hints_generic(
     }
 }
 
-/// Version-neutral `TerminationHints.mk` (`warnIfRedundant` arrived in v4.35; spec 036 FR4).
-fn mk_termination_hints(
-    r#ref: lean_types::init::prelude::Syntax,
-    termination_by_q_q: lean_types::Option<lean_types::init::prelude::Syntax>,
-    termination_by_q: lean_types::Option<
-        lean_types::lean::elab::pre_definition::termination_hint::TerminationBy,
-    >,
-    partial_fixpoint_q: lean_types::Option<
-        lean_types::lean::elab::pre_definition::termination_hint::PartialFixpoint,
-    >,
-    decreasing_by_q: lean_types::Option<
-        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
-    >,
-    extra_params: Nat,
-    warn_if_redundant: bool,
-) -> TerminationHints {
-    use lean_types::lean::elab::pre_definition::termination_hint::TerminationHintsApi;
-    let _ = warn_if_redundant;
-
-    TerminationHints::mk(
-        r#ref,
-        termination_by_q_q,
-        termination_by_q,
-        partial_fixpoint_q,
-        decreasing_by_q,
-        extra_params,
-        warn_if_redundant,
-    )
-}
-
 /// `TerminationHints.none`: no hints (`Inhabited`'s default as well).
 #[lean_obj::lean_export(
     "Lean.Elab.TerminationHints.none",
     module = "Lean.Elab.PreDefinition.TerminationHint"
 )]
 pub fn termination_hints_none() -> TerminationHints {
-    // version-diff 4.34..4.35 (V4_35): the field added in v4.35 is gated where the hints are
-    // built (`if_else_ge_4_35!`).
     use lean_types::init::prelude::{Syntax, SyntaxApi};
-    mk_termination_hints(
+    TerminationHints::mk(
         Syntax::missing(),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),
         Nat::from_u64(0),
-        true,
     )
 }
 
