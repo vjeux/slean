@@ -15,6 +15,10 @@ use crate::tc::{R, reject};
 
 use crate::tc::{nat_bytes, nat_max_size};
 
+/// Lean v4.33.0's `ReducePowMaxExp` (src/kernel/type_checker.cpp): the largest exponent of a `Nat.pow`
+/// the kernel evaluates (spec 014 FR44).
+const POW_MAX_EXP: u64 = 1 << 24;
+
 /// The steps a projection's structure may take to `whnf` under `cheap_proj` before it is left in
 /// `whnf_core` (spec 014 FR37).
 pub(super) const PROJ_PROBE: u64 = 1 << 12;
@@ -900,6 +904,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.nat_small(x)
             }
         };
+        // spec 014 FR44: Lean v4.33.0's `reduce_pow` does not evaluate a power whose exponent is past
+        // `ReducePowMaxExp` (2^24): the definition of `Nat.pow` unfolds instead.
+        if which == 3 && small(a2).is_none_or(|y| y > POW_MAX_EXP) {
+            return Ok(None);
+        }
         if let (Some(x), Some(y)) = (small(a1), small(a2)) {
             let r = match which {
                 0 => x.checked_add(y),

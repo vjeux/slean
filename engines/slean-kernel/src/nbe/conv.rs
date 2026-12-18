@@ -1606,10 +1606,13 @@ mod tests {
             let pow_a_sum_ten = b.mk_apps(c_pow_a, &[one_plus_one, l10]);
             let e_big = b.mk_const(big, LevelsId::EMPTY);
             let e_small = b.mk_const(small, LevelsId::EMPTY);
-            // (left, right, whether Lean's kernel refuses to evaluate a side)
+            // (left, right, whether Lean's kernel refuses to evaluate a side). Lean v4.33.0 never
+            // evaluates a power whose exponent is past 2^24 (FR44), so its kernel accepts the
+            // comparisons of `Nat.pow 2 4294967296` below; `Nat.shiftLeft`'s count is refused, as
+            // v4.33.1 refuses it (DIFFERENCES.md).
             let cases: Vec<(ExprId, ExprId, bool)> = vec![
                 // The early argument probe: `Nat.pow (1 + 1) 4294967296 =?= Nat.pow 2 4294967296`.
-                (b.mk_apps(c_pow, &[one_plus_one, huge]), pow_huge, true),
+                (b.mk_apps(c_pow, &[one_plus_one, huge]), pow_huge, false),
                 (b.mk_apps(c_pow, &[one_plus_one, l10]), pow_ten, false),
                 // FR34's probe: `Nat.shiftLeft 1 (4294967295 + 1) =?= Nat.shiftLeft 1 4294967296`.
                 (
@@ -1623,21 +1626,21 @@ mod tests {
                     false,
                 ),
                 // FR34's wait: `big` unfolds to the very `Nat.pow 2 4294967296`.
-                (pow_huge, e_big, true),
-                (e_big, pow_huge, true),
+                (pow_huge, e_big, false),
+                (e_big, pow_huge, false),
                 (pow_ten, e_small, false),
                 // FR34's wait on an operation whose argument Lean's kernel refuses to evaluate.
-                (mod_huge, e_mod_big, true),
+                (mod_huge, e_mod_big, false),
                 (mod_ten, e_mod_small, false),
                 // The early argument probe on an abbreviation: `powA (1 + 1) 4294967296 =?= powA 2
                 // 4294967296`, where Lean's kernel unfolds both sides to `Nat.pow`.
-                (pow_a_sum_huge, pow_a_huge, true),
+                (pow_a_sum_huge, pow_a_huge, false),
                 (pow_a_sum_ten, pow_a_ten, false),
                 // Lazy delta's probe of an abbreviation's arguments, once `idR` and `idR2` unfolded.
                 (
                     b.mk_app(c_id_r, pow_a_sum_huge),
                     b.mk_app(c_id_r2, pow_a_huge),
-                    true,
+                    false,
                 ),
                 (
                     b.mk_app(c_id_r, pow_a_sum_ten),
@@ -1665,5 +1668,99 @@ mod tests {
                 ),
             }
         }
+    }
+
+    /// spec 014 FR44: Lean v4.33.0's kernel evaluates `Nat.pow` only up to an exponent of 2^24
+    /// (`ReducePowMaxExp`): past it, the definition unfolds, here to its first argument (the test's
+    /// `Nat.pow` is `fun x y => x`), where an exponent of 2^24 is evaluated.
+    #[test]
+    fn a_power_past_two_to_the_twenty_four_is_not_evaluated() {
+        use slean_term::LevelsId;
+        use slean_term::decl::{
+            ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, ExportDecl,
+            InductiveVal, ReducibilityHints,
+        };
+        let store = slean_term::Store::new();
+        let (decls, at, past) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let nat = n(&mut b, NameId::ANONYMOUS, "Nat");
+            let (zero, succ, pow, x) = (
+                n(&mut b, nat, "zero"),
+                n(&mut b, nat, "succ"),
+                n(&mut b, nat, "pow"),
+                n(&mut b, NameId::ANONYMOUS, "x"),
+            );
+            let one = b.mk_succ(LevelId::ZERO);
+            let ty = b.mk_sort(one);
+            let e_nat = b.mk_const(nat, LevelsId::EMPTY);
+            let d = BinderInfo::Default;
+            let nat_nat = b.mk_pi(x, e_nat, e_nat, d);
+            let nat2 = b.mk_pi(x, e_nat, nat_nat, d);
+            let first = {
+                let v1 = b.mk_bvar(1);
+                let l = b.mk_lam(x, e_nat, v1, d);
+                b.mk_lam(x, e_nat, l, d)
+            };
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let ctor = |name, ty, cidx, num_fields| ConstructorVal {
+                cval: cval(name, ty),
+                induct: nat,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![InductiveVal {
+                        cval: cval(nat, ty),
+                        num_params: 0,
+                        num_indices: 0,
+                        all: vec![nat],
+                        ctors: vec![zero, succ],
+                        num_nested: 0,
+                        is_rec: true,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }],
+                    ctors: vec![ctor(zero, e_nat, 0, 0), ctor(succ, nat_nat, 1, 1)],
+                    recs: vec![],
+                },
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(pow, nat2),
+                    value: first,
+                    hints: ReducibilityHints::Regular(1),
+                    safety: DefinitionSafety::Safe,
+                    all: vec![pow],
+                })),
+            ];
+            let c_pow = b.mk_const(pow, LevelsId::EMPTY);
+            let (l2, at_max, past_max) = (
+                b.mk_nat_small(2),
+                b.mk_nat_small(1 << 24),
+                b.mk_nat_small((1 << 24) + 1),
+            );
+            let at = b.mk_apps(c_pow, &[l2, at_max]);
+            let past = b.mk_apps(c_pow, &[l2, past_max]);
+            (decls, at, past)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let at = w.eval(at, EnvId::EMPTY, Sub::ID).expect("a value");
+        let at = w.whnf(at).expect("a normal form");
+        assert_eq!(
+            w.nat_value(at).map(|v| v.bits()),
+            Some((1 << 24) + 1),
+            "2 ^ 2^24 is evaluated"
+        );
+        let past = w.eval(past, EnvId::EMPTY, Sub::ID).expect("a value");
+        let past = w.whnf(past).expect("a normal form");
+        assert_eq!(w.nat_small(past), Some(2), "2 ^ (2^24 + 1) unfolds");
     }
 }
