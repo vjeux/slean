@@ -1148,6 +1148,18 @@ pub fn push<T: Value>(t: PersistentArray<T>, a: T) -> PersistentArray<T> {
     lean_obj::retype(push_obj(lean_obj::retype(t), a.into_obj()))
 }
 
+/// `PersistentArray.rightpad n a t` (new in Lean v4.37): `t` with copies of `a` pushed until it
+/// has at least `n` elements (`t` itself when it has).
+pub fn rightpad<T: Value>(n: &Nat, a: T, t: PersistentArray<T>) -> PersistentArray<T> {
+    let mut k = n.sub(t.size());
+    let mut t = t;
+    while !k.is_zero() {
+        t = push(t, a.clone());
+        k = k.sub(&nat(1));
+    }
+    t
+}
+
 /// `PersistentArray.toArray` ([`to_array_obj`]).
 #[lean_obj::lean_export("Lean.PersistentArray.toArray", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed, types(x1 = "&lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>"))]
 pub fn to_array<T: Value>(t: &PersistentArray<T>) -> LArray<T> {
