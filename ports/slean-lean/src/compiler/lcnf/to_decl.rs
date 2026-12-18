@@ -134,8 +134,7 @@ fn throw<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) 
     crate::compiler::lcnf::compiler_m::throw_error(m, msg)
 }
 
-/// `toDecl declName`. On Lean v4.33 and v4.34 Lean's compiled `toDecl` runs: its value
-/// preprocessing and its `toLCNF` (whose module is held there) differ from v4.35's (spec 036 FR4).
+/// `toDecl declName`.
 pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     to_decl_port(m, decl_name)
 }

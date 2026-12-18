@@ -9,7 +9,6 @@ use crate::meta::infer_type::LBool;
 use lean_obj::except::catch_internal_id;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ReducibilityHints};
 
-// Used up to v4.36 only (the ports below are held on v4.37).
 use lean_types::lean::declaration::ConstructorVal;
 
 use crate::core::rt::message::{MessageData, indent_expr};

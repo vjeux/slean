@@ -2238,8 +2238,6 @@ pub fn get_default_instances(
     monad_bind(&monad, get_env, cont)
 }
 
-// v4.37 keeps the instance names in a `DeclKeyedMap`: `Instances.erase` is held there.
-
 /// `Instances.erase d declName`: Lean's error unless `declName` is an instance, then
 /// `d.eraseCore declName`.
 #[lean_obj::lean_export("Lean.Meta.Instances.erase", erased = [0], red_arg(x1, x2, x3, x4))]
