@@ -95,10 +95,12 @@ impl lean_obj::HashEq for kinds::DoSpecAttrSpecProof {
 /// `Hash`/`Eq` of [`InternalSpecAttrSpecProof`] from Lean's instances (spec 016).
 impl lean_obj::HashEq for kinds::InternalSpecAttrSpecProof {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        lean_glue::instances::l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0(o)
+        lean_glue::instances::l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instHashableSpecProof___lam__0(
+            o,
+        )
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        lean_glue::instances::l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(a, b)
+        lean_glue::instances::l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instBEqSpecProof_beq(a, b)
     }
 }
 

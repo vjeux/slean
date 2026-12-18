@@ -2121,8 +2121,8 @@ pub mod lean_consts {
         fn f_l_lean_meta_discrtree_empty_redarg() -> lean_obj::Obj = "l_Lean_Meta_DiscrTree_empty___redArg";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr6";
-        fn f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg";
-        fn f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_vcgen_specattr_instinhabitedspectheorems_default_spec_0_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheorems_default_spec__0___redArg";
+        fn f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default_spec__0";
+        fn f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_internal_specattr_instinhabitedspectheorems_default_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheorems_default_spec__0";
         pap fn p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__0___boxed" / 6;
         pap fn p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_1_boxed_6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed" / 12;
         pap fn p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_2_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed" / 5;
@@ -2165,7 +2165,7 @@ pub mod lean_consts {
         let v459_x_2 = 0u8;
         let v459_x_3 = obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_0_boxed_0());
         let v459_x_4 = obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_1_boxed_0());
-        let v444_x_1 = f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0_redarg();
+        let v444_x_1 = f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0(boxed(0));
         let v444_x_2 = c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0();
         let v459_x_5 = ctor(0, [v444_x_2.clone(), v444_x_1.clone()], 0).finish();
         let v459_x_6 = obj(p_l_lean_elab_tactic_do_specattr_spectheorems_insert_0());
@@ -2178,7 +2178,7 @@ pub mod lean_consts {
         let v557_x_2 = 0u8;
         let v557_x_3 = obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_0_boxed_0());
         let v557_x_4 = obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_1_boxed_0());
-        let v551_x_1 = f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_vcgen_specattr_instinhabitedspectheorems_default_spec_0_redarg();
+        let v551_x_1 = f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_internal_specattr_instinhabitedspectheorems_default_spec_0(boxed(0));
         let v551_x_2 = c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0();
         let v557_x_5 = ctor(0, [v551_x_2.clone(), v551_x_1.clone()], 0).finish();
         let v557_x_6 = obj(p_l_lean_elab_tactic_vcgen_specattr_spectheorems_insert_0());

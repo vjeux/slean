@@ -22,12 +22,12 @@ lean_obj::import! {
     /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq`
     #[slot]
     pub fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq";
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0`
+    /// `Lean.Elab.Tactic.Do.Internal.SpecAttr.instHashableSpecProof._lam_0`
     #[slot]
-    pub fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0";
-    /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq`
+    pub fn l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instHashableSpecProof___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instHashableSpecProof___lam__0";
+    /// `Lean.Elab.Tactic.Do.Internal.SpecAttr.instBEqSpecProof.beq`
     #[slot]
-    pub fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq";
+    pub fn l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instBEqSpecProof_beq";
     /// `Lean.HeadIndex.hash`
     #[slot]
     pub fn l_Lean_HeadIndex_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_HeadIndex_hash";
