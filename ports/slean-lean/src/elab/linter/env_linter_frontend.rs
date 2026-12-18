@@ -8,9 +8,9 @@ use lean_types::Prod;
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::lean::const_map::ConstMapApi as _;
 use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironment};
 use lean_types::lean::exception::Exception;
@@ -57,8 +57,9 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
+    // `env.constants.map₁.foldl (init := ← getDeclsInCurrModule) (fun r k _ => r.push k)`.
     let consts = crate::env::environment::constants(env);
-    consts.map1().fold(init, |mut r, k, _| {
+    slean_rt::containers::const_trie::fold(consts.map1().as_obj(), init, |mut r, k, _| {
         r.push(k.clone());
         r
     })
@@ -74,20 +75,23 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
         .iter()
         .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
         .collect();
-    let c2m = crate::env::environment::const2_mod_idx(env.clone());
     let consts = crate::env::environment::constants(env);
-    consts.map1().fold(init, |mut decls, k, _| {
-        // `modules[env.const2ModIdx[declName]?.get!]!`.
-        let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
-        let inside = idx
-            .to_u64()
-            .and_then(|i| modules.get(i as usize).copied())
-            .unwrap_or(false);
-        if inside {
-            decls.push(k.clone());
-        }
-        decls
-    })
+    // `env.constants.map₁.foldlEntriesM (init := decls) fun decls declName (_, modIdx) =>
+    // if modules[modIdx]! then decls.push declName else decls`.
+    slean_rt::containers::const_trie::fold_entries(
+        consts.map1().as_obj(),
+        init,
+        |mut decls, k, _, mod_idx| {
+            let inside = Nat::cast_ref(mod_idx)
+                .to_u64()
+                .and_then(|i| modules.get(i as usize).copied())
+                .unwrap_or(false);
+            if inside {
+                decls.push(k.clone());
+            }
+            decls
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------------------------

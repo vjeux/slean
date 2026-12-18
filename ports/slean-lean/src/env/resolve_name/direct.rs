@@ -190,7 +190,11 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
         };
         if !projs.is_empty() {
             // A global prefix is longer than the auxiliary declaration's iff it leaves fewer projections.
-            let r = resolve_global_name(h, &review_view(view.clone()), false)?;
+            let r = resolve_global_name(
+                h,
+                &slean_init::core_data::init::prelude::macro_scopes_view_review(view.clone()),
+                false,
+            )?;
             if r.iter().any(|p| p.snd().iter().count() < projs.len()) {
                 return Ok(LOption::none());
             }

@@ -1096,7 +1096,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
     // the ports only look up: held there, Lean's compiled `throwCtorExpected` reports.
     {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        use lean_types::lean::data::s_map::SMapApi;
+        use lean_types::lean::const_map::ConstMapApi;
         use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
         use lean_types::lean::meta::try_this::{
             Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
@@ -1135,7 +1135,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             candidates.push(c.clone());
         }
         };
-        consts.map1().fold((), |(), c, _| visit(c));
+        slean_rt::containers::const_trie::fold(consts.map1().as_obj(), (), |(), c, _| visit(c));
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
             Name,
             lean_types::lean::declaration::ConstantInfo,
