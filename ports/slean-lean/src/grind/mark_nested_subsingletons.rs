@@ -154,19 +154,17 @@ fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[Expr]) -> Res<Qui
     }
 }
 
-/// The type of the constant `declName` at the universe levels `us`. From v4.37
-/// `instantiateTypeLevelParams (← getConstVal declName) us` (CoreM's, cached): the signature only,
+/// The type of the constant `declName` at the universe levels `us`:
+/// `instantiateTypeLevelParams (← getConstVal declName) us` (CoreM's, cached). The signature only,
 /// which an asynchronous theorem has before its proof, so `grind +locals` does not wait for a prior
-/// theorem's body (lean4#13705). Before, the `ConstantInfo`'s.
+/// theorem's body (lean4#13705).
 fn const_type_at(
     m: &mut MetaM<'_>,
     decl_name: &lean_types::init::prelude::Name,
     us: &lean_types::List<lean_types::lean::level::Level>,
 ) -> Res<Expr> {
-    {
-        let c = crate::meta::imports::get_const_val(m, decl_name.clone())?;
-        crate::meta::imports::instantiate_type_level_params(m, c, us.clone())
-    }
+    let c = crate::meta::imports::get_const_val(m, decl_name.clone())?;
+    crate::meta::imports::instantiate_type_level_params(m, c, us.clone())
 }
 
 /// `isProofOrDecidableQuick e` (private).

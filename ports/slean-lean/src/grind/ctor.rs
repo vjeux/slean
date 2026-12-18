@@ -310,7 +310,8 @@ pub fn propagate_ctor(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     let a_type = crate::meta::meta_basic::exports::whnf_d(meta(g), ta)?;
     let tb = infer_type(meta(g), b.clone())?;
     let b_type = crate::meta::meta_basic::exports::whnf_d(meta(g), tb)?;
-    // v4.37: `isDefEqI` (types equal only with `default` transparency take the heterogeneous case).
+    // `isDefEqI`: types equal only with `default` transparency take the heterogeneous case, whose
+    // facts only apply once `grind` proves the parameters and indices equal.
     let homo = crate::meta::meta_basic::exports::is_def_eq_i(meta(g), a_type.clone(), b_type)?;
     if homo {
         propagate_ctor_homo(g, &a_type, &a, &b)

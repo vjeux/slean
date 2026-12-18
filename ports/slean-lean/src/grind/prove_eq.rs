@@ -43,8 +43,8 @@ fn ensure_internalized(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
 
 /// `AbstractM.State`.
 struct Abs {
-    /// Keyed by `(offset, lhs, rhs)` from v4.37 (results carry loose bound variables whose indices
-    /// depend on the enclosing binders): one map per offset. Before, by `(lhs, rhs)`: the one map.
+    /// Keyed by `(offset, lhs, rhs)` (results carry loose bound variables whose indices depend on
+    /// the number of enclosing binders): one map per offset.
     cache: Vec<HashMap<Prod<Expr, Expr>, Expr>>,
     var_types: Vec<Expr>,
     lhss: Vec<Expr>,
@@ -61,19 +61,18 @@ fn go(g: &mut GoalM<'_>, s: &mut Abs, offset: usize, lhs: &Expr, rhs: &Expr) -> 
     if lhs.ptr_eq(rhs) {
         return Ok(Some(lhs.clone()));
     }
-    let depth = offset;
     let key = Prod::new(lhs.clone(), rhs.clone());
-    if let Some(e) = s.cache.get(depth).and_then(|c| c.get(&key)) {
+    if let Some(e) = s.cache.get(offset).and_then(|c| c.get(&key)) {
         return Ok(Some(e.clone()));
     }
     let Some(r) = go_core(g, s, offset, lhs, rhs)? else {
         return Ok(None);
     };
-    if s.cache.len() <= depth {
-        s.cache.resize_with(depth + 1, HashMap::empty);
+    if s.cache.len() <= offset {
+        s.cache.resize_with(offset + 1, HashMap::empty);
     }
-    s.cache[depth] =
-        std::mem::replace(&mut s.cache[depth], HashMap::empty()).insert(key, r.clone());
+    s.cache[offset] =
+        std::mem::replace(&mut s.cache[offset], HashMap::empty()).insert(key, r.clone());
     Ok(Some(r))
 }
 
@@ -210,7 +209,7 @@ fn go_core(
 }
 
 /// `mkLambdaWithBodyAndVarType varTypes b` (private): `fun x_n … x_0 => b`, `#i` referring to
-/// `x_i`. Before v4.37 Lean never increments its counter, so every binder is named `_x_0`.
+/// `x_i` (`x_0` is the innermost binder).
 fn mk_lambda_with_body_and_var_type(var_types: &[Expr], b: Expr) -> Expr {
     var_types.iter().enumerate().fold(b, |f, (i, t)| {
         let name = slean_init::core_data::init::meta::defs::name_append_index_after(
@@ -251,12 +250,10 @@ fn abstract_ground_mismatches_q(
         ),
         f,
     );
-    // From v4.37 `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
+    // `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
     let (mut lhss, mut rhss) = (s.lhss, s.rhss);
-
     lhss.reverse();
     rhss.reverse();
-
     let l = lhss.into_iter().fold(f.clone(), Expr::app);
     let r = rhss.into_iter().fold(f, Expr::app);
     Ok(Some((l, r)))

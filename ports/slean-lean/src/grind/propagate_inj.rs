@@ -127,7 +127,7 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some((inv, heq)) = get_inv_for_q(g, &f, &a)? else {
         return Ok(());
     };
-    // v4.37: `Sym.Internal.mkAppS inv e` (maximally shared).
+    // `Sym.Internal.mkAppS inv e` (maximally shared).
     let inv_app =
         crate::sym::alpha_share_builder::mk_app_s(crate::grind::handles::sym(g), inv, e.clone())?;
     let generation = crate::grind::goal_types::get_generation(g, &e)?;
@@ -194,7 +194,7 @@ pub fn init_inj_fn(
 #[lean_obj::builtin_grind_propagator(
     "Function.Injective",
     decl = "_private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.propagateInj",
-    lean_src = "Lean/Meta/Tactic/Grind/PropagateInj.lean:49",
+    lean_src = "Lean/Meta/Tactic/Grind/PropagateInj.lean:50",
     down
 )]
 #[lean_obj::lean_export(
