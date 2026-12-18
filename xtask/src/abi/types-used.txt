@@ -1447,6 +1447,7 @@ Lean.Meta.SynthInstanceCacheKey
 Lean.Meta.SynthInstanceRelevantLocalInsts
 Lean.Meta.SynthInstanceSharedEntry
 Lean.Meta.Tactic.BVDecide.Atom
+Lean.Meta.Tactic.BVDecide.BitVecSolverState
 Lean.Meta.Tactic.BVDecide.CegarCert
 Lean.Meta.Tactic.BVDecide.CegarHyp
 Lean.Meta.Tactic.BVDecide.CegarM.BitVecState

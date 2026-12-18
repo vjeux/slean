@@ -70,6 +70,18 @@ pub fn nat_to_superscript_string(n: Nat) -> LString {
     LString::new(&s)
 }
 
+/// `Nat.toSubscriptString n`: the decimal digits of `n` as Unicode subscripts.
+#[lean_obj::lean_export("Nat.toSubscriptString")]
+pub fn nat_to_subscript_string(n: Nat) -> LString {
+    const SUB: [char; 10] = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+    let s: String = n
+        .to_string()
+        .chars()
+        .map(|d| SUB[d.to_digit(10).unwrap_or(0) as usize])
+        .collect();
+    LString::new(&s)
+}
+
 // ----- Repr instances -----
 
 /// `max_prec`.

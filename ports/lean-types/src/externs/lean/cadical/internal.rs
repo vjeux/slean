@@ -8,6 +8,9 @@ lean_obj::import! {
     /// `Lean.Cadical.Internal.Solver.solve`
     #[slot]
     pub fn solve(s0: &lean_obj::Obj) -> u8 = "lean_cadical_solver_solve";
+    /// `Lean.Cadical.Internal.Solver.solveWithTerminator`
+    #[slot]
+    pub fn solve_with_terminator(s0: &lean_obj::Obj, should_terminate1: &lean_obj::Obj) -> u8 = "lean_cadical_solver_solve_with_terminator";
     /// `Lean.Cadical.Internal.Solver.new`
     #[slot]
     pub fn new() -> lean_obj::Obj = "lean_cadical_solver_new";

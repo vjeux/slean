@@ -101,6 +101,9 @@ Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	12	r-r--r-r-c-c
 Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	9	r-r-r-c-c
 Lean.Meta.Tactic.BVDecide.CegarM	CegarM	14	-rr-r--r-r-c-c
 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM	PreProcessM	11	-r--r-r-c-c
+# `BvSolverM := ReaderT TacticContext (StateRefT BitVecSolverState Sym.SymM)` (v4.37): the
+# incremental bitblaster's state holds the solver, restored.
+Lean.Meta.Tactic.BVDecide.BvSolverM	BvSolverM	8	-r-r-c-c
 # `ReaderT Context PreProcessM` (a private abbrev; `Context` is one unboxed `Bool`).
 _private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.AnalysisM	AnalysisM	12	s-r--r-r-c-c
 # `StateRefT OpCache Sym.Simp.SimpM` (a private abbrev).

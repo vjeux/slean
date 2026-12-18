@@ -469,6 +469,16 @@ pub type CegarM<'a> = Layer<
     LemmaM<'a>,
 >;
 
+/// `BvSolverM := ReaderT TacticContext (StateRefT BitVecSolverState Sym.SymM)`
+/// (`Lean/Meta/Tactic/BVDecide/Prover/Cegar/BitVec.lean`, v4.37): the incremental bitblaster's
+/// push/pop/solve interface over its bitvector state, SAT solver, time budget and assumptions.
+pub type BvSolverM<'a> = Layer<
+    'a,
+    meta::tactic::bv_decide::tactic_context::TacticContext,
+    meta::tactic::bv_decide::prover::cegar::bit_vec::BitVecSolverState,
+    SymM<'a>,
+>;
+
 // `SimprocM` and `PreProcessM`: >= v4.35 (`BVDecide.Normalize.{Simproc.OpCache,Basic.PreProcessContext}`);
 // placeholder `Obj` on <= v4.34 (spec 036 FR4).
 
