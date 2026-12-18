@@ -20,6 +20,7 @@ pub mod lsp;
 pub mod lsp_ipc;
 pub mod lsp_language_features;
 pub mod lsp_utf16;
+pub mod markdown;
 pub mod name;
 pub mod name_map;
 pub mod name_trie;
