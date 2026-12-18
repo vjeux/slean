@@ -19,13 +19,13 @@ use lean_types::prelude::*;
 use slean_init::core_data::init::data::char::basic::char_is_whitespace;
 
 /// `InlineSource.startPos src`: the first source position of `src`.
-#[lean_obj::lean_export("Lean.Markdown.InlineSource.startPos", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.InlineSource.startPos", boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inline_source_start_pos(_s: &Slice, src: &InlineSource) -> SlicePos {
     src.lines().as_slice()[0].start_inclusive().clone()
 }
 
 /// `InlineSource.stopPos src`: one past the last source position of `src`.
-#[lean_obj::lean_export("Lean.Markdown.InlineSource.stopPos", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.InlineSource.stopPos", boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn inline_source_stop_pos(_s: &Slice, src: &InlineSource) -> SlicePos {
     let lines = src.lines().as_slice();
     lines[lines.len() - 1].end_exclusive().clone()
@@ -33,9 +33,9 @@ pub fn inline_source_stop_pos(_s: &Slice, src: &InlineSource) -> SlicePos {
 
 /// `InlineSource.lineIndex src p`: the index of the first line that ends after `p`, which is the
 /// line that contains `p` when some line does, and `src.lines.size` when none ends after `p`.
-#[lean_obj::lean_export("Lean.Markdown.InlineSource.lineIndex", boxed)]
-pub fn inline_source_line_index(s: &Slice, src: &InlineSource, p: &SlicePos) -> Nat {
-    inline_source_line_index_go(s, src, p, Nat::small(0), Nat::small(src.lines().len()))
+#[lean_obj::lean_export("Lean.Markdown.InlineSource.lineIndex", boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
+pub fn inline_source_line_index(_s: &Slice, src: &InlineSource, p: &SlicePos) -> Nat {
+    inline_source_line_index_go(_s, src, p, Nat::small(0), Nat::small(src.lines().len()))
 }
 
 /// `src.lineIndex p` on an offset: the index of the first of the lines `lines` that ends after
@@ -62,7 +62,9 @@ fn line_index_in(lines: &[Subslice], p: usize, mut lo: usize, mut hi: usize) -> 
 #[lean_obj::lean_export(
     "_private.Lean.Data.Markdown.InlineSource.0.Lean.Markdown.InlineSource.lineIndex.go",
     erased = [5],
-    boxed
+    boxed,
+    red_arg(x1 borrowed, x2 borrowed, x3, x4),
+    red_arg_boxed
 )]
 fn inline_source_line_index_go(
     _s: &Slice,

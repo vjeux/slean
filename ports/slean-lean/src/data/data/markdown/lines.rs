@@ -3,7 +3,8 @@
 //! Source lines: the subslices of a slice `s` that the parser delimits (`s.Subslice`, two
 //! positions of `s`), and `Lines s`, a nonempty array of them in source order (represented by its
 //! array). A position `p : s.Pos` is a byte offset into `s`'s bytes: the helpers before the ports
-//! read and make positions for every Markdown module.
+//! read and make positions for every Markdown module. A port whose declaration has a `_redArg`
+//! form without `s` never reads its `_s`, for which that form passes a placeholder.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -82,7 +83,7 @@ pub fn subslice_copy(s: &Slice, sl: &Subslice) -> LString {
 
 /// `subsliceClamped a b`: the subslice from `a` to `b`, or the empty subslice at `a` when `b` is
 /// before `a`.
-#[lean_obj::lean_export("Lean.Markdown.subsliceClamped", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.subsliceClamped", boxed, red_arg(x1, x2))]
 pub fn subslice_clamped(_s: &Slice, a: SlicePos, b: SlicePos) -> Subslice {
     if pos_offset(&a) <= pos_offset(&b) {
         Subslice::mk(a, b)
@@ -142,25 +143,25 @@ pub fn trim_trailing(s: &Slice, text: Subslice, p: Closure) -> Subslice {
 }
 
 /// `Lines.singleton line`: a single line.
-#[lean_obj::lean_export("Lean.Markdown.Lines.singleton", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.Lines.singleton", boxed, red_arg(x1))]
 pub fn lines_singleton(_s: &Slice, line: Subslice) -> Lines {
     Lines::mk(LArray::from_vec(vec![line]))
 }
 
 /// `Lines.push lines line`: `lines` with `line` appended (in place when exclusive).
-#[lean_obj::lean_export("Lean.Markdown.Lines.push", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.Lines.push", boxed, red_arg(x1, x2))]
 pub fn lines_push(_s: &Slice, lines: Lines, line: Subslice) -> Lines {
     Lines::mk(LArray::<Subslice>::from_obj(lines.into_obj()).push(line))
 }
 
 /// `Lines.first lines`: the first line.
-#[lean_obj::lean_export("Lean.Markdown.Lines.first", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.Lines.first", boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn lines_first(_s: &Slice, lines: &Lines) -> Subslice {
     lines.to_array().as_slice()[0].clone()
 }
 
 /// `Lines.last lines`: the last line.
-#[lean_obj::lean_export("Lean.Markdown.Lines.last", boxed)]
+#[lean_obj::lean_export("Lean.Markdown.Lines.last", boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn lines_last(_s: &Slice, lines: &Lines) -> Subslice {
     let a = lines.to_array().as_slice();
     a[a.len() - 1].clone()
@@ -199,17 +200,17 @@ pub fn lines_inst_inhabited(s: &Slice) -> Inhabited<Lines> {
 }
 
 /// `span first last`: the subslice from the start of `first` to the end of `last`.
-#[lean_obj::lean_export("Lean.Markdown.span", boxed)]
-pub fn span(s: &Slice, first: Subslice, last: Subslice) -> Subslice {
+#[lean_obj::lean_export("Lean.Markdown.span", boxed, red_arg(x1, x2))]
+pub fn span(_s: &Slice, first: Subslice, last: Subslice) -> Subslice {
     subslice_clamped(
-        s,
+        _s,
         first.start_inclusive().clone(),
         last.end_exclusive().clone(),
     )
 }
 
 /// `Lines.extent lines`: the subslice from the start of the first line to the end of the last.
-#[lean_obj::lean_export("Lean.Markdown.Lines.extent", boxed)]
-pub fn lines_extent(s: &Slice, lines: &Lines) -> Subslice {
-    span(s, lines_first(s, lines), lines_last(s, lines))
+#[lean_obj::lean_export("Lean.Markdown.Lines.extent", boxed, red_arg(x1 borrowed), red_arg_boxed)]
+pub fn lines_extent(_s: &Slice, lines: &Lines) -> Subslice {
+    span(_s, lines_first(_s, lines), lines_last(_s, lines))
 }
