@@ -796,7 +796,8 @@ fn the_fast_kernel_declares_the_quotient_package() {
 /// spec 014 FR15: the fast kernel's decoding cache holds Lean objects across declarations;
 /// once the imports' regions are freed (`Environment.freeRegions`, which leanchecker runs
 /// between modules) none of them is touched again. `leanchecker Init` on the fast kernel crashed
-/// in the cache's drop (a release read an object in an unmapped region).
+/// in the cache's drop (a release read an object in an unmapped region). leanchecker runs with the
+/// toolchain's `bin` first on PATH: v4.37's runs `lean` from PATH, as stock Lean v4.37.0's does.
 #[test]
 fn the_fast_kernel_forgets_freed_regions() {
     let Some(lean) = lean() else {
@@ -808,9 +809,15 @@ fn the_fast_kernel_forgets_freed_regions() {
         eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
         return;
     }
+    let bin = checker.parent().expect("the toolchain's bin").to_path_buf();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    )))
+    .expect("a PATH");
     for module in ["Init.Prelude", "Init.Core"] {
         let out = Command::new(&checker)
             .arg(module)
+            .env("PATH", &path)
             .output()
             .expect("run leanchecker");
         assert!(
