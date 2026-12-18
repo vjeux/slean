@@ -520,9 +520,9 @@ lean_obj::import! {
     /// `Lake.instMonadCallStackOfOfMonadLiftOfMonadFunctor`.
     fn lifted_call_stack_inst(lift: Obj, functor: Obj, inst: Obj) -> Obj = "l_Lake_instMonadCallStackOfOfMonadLiftOfMonadFunctor___redArg";
     /// `ReaderT`'s `MonadLift` (its lambda).
-    pap fn reader_t_monad_lift_pap() -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn reader_t_monad_lift_pap() -> Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
     /// `ReaderT`'s `MonadFunctor` (its lambda).
-    pap fn reader_t_monad_functor_pap() -> Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn reader_t_monad_functor_pap() -> Closure = "l_ReaderT_instMonadFunctor___lam__0" / 4;
 }
 
 /// `Lake.instMonadCycleOfBuildKeyRecBuildT…`: the call stack of `RecBuildT m` (through

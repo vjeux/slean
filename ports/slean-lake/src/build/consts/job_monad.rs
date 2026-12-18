@@ -207,7 +207,7 @@ lean_obj::import! {
     /// `BaseIO`'s `pure`.
     pap fn base_io_pure_pap() -> Closure = "l_instMonadBaseIO___aux__5___boxed" / 3;
     /// `ReaderT`'s `MonadLift`.
-    pap fn reader_t_lift_pap() -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn reader_t_lift_pap() -> Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
     /// `StateRefT'.lift` (over the erased types).
     pap fn state_ref_t_lift_pap(a: Obj, b: Obj, c: Obj) -> Closure = "l_StateRefT_x27_lift___boxed" / 6;
     /// `EquipT.lift` (over the erased types).
@@ -335,7 +335,7 @@ lean_obj::import! {
     /// `MonadLift LakeM (BuildT m)`'s lambda over a `pure`.
     pap fn lift_lake_m_build_t_pap(pure: Obj, a: Obj, x: Obj) -> Closure = "l_Lake_instMonadLiftLakeMBuildTOfPure___redArg___lam__0" / 4;
     /// `ReaderT`'s `MonadLift` applied to an action.
-    pap fn reader_t_lift_of_pap(a: Obj, x: Obj) -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn reader_t_lift_of_pap(a: Obj, x: Obj) -> Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
     /// `StateRefT'.lift x` (over the erased types).
     pap fn state_ref_t_lift_of_pap(a: Obj, b: Obj, c: Obj, d: Obj, x: Obj) -> Closure = "l_StateRefT_x27_lift___boxed" / 6;
     /// `EquipT.lift x` (over the erased types).

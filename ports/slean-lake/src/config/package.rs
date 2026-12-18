@@ -663,7 +663,7 @@ mod tests {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj, s};
     lean_obj::import! {
-        fn f_l_lake_instinhabitedpackageconfig_default_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPackageConfig_default___redArg";
+        fn f_l_lake_instinhabitedpackageconfig_default(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedPackageConfig_default";
         fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
         fn f_l_lean_name_tostring(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Name_toString";
         fn f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(a0: &lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lake_instInhabitedPackage_default_spec__1";
@@ -773,7 +773,11 @@ pub mod lean_consts {
         let x_4 = c_l_lake_instinhabitedpackage_default_closed_3();
         f_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lake_instinhabitedpackage_default_spec_1(&x_4, x_3, x_2, x_1.clone())
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_2 "Lake.instInhabitedPackage.default._closed_2" = { f_l_lake_instinhabitedpackageconfig_default_redarg() } }
+    lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_2 "Lake.instInhabitedPackage.default._closed_2" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lake_instinhabitedpackage_default_closed_0();
+        f_l_lake_instinhabitedpackageconfig_default(&x_2, &x_1)
+    } }
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_3 "Lake.instInhabitedPackage.default._closed_3" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_lake_instinhabitedpackage_default_closed_9 "Lake.instInhabitedPackage.default._closed_9" = {
         let x_1 = s(".tar.gz");
