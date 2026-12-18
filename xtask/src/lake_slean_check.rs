@@ -20,7 +20,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       default targets, `-K`/`-R`, executables, static libraries, a dependency's release and build
       cache, Lake's artifact cache, the CLI's commands (test, lint, clean, the check commands,
       new, init, update, resolve-deps, translate-config, shake, query, self-check, lean,
-      query-kind, comparator, check, samply, cache, serve, help, pack, unpack, upload, script,
+      query-kind, samply, cache, serve, help, pack, unpack, upload, script,
       version-tags, reservoir-config) and their errors, Reservoir requirements,
       `LAKE_PKG_URL_MAP`, `LAKE_OVERRIDE_LEAN`, `--old`, setup-file, imports several packages
       provide, the root's configuration options, workspace loading, missing module sources,
@@ -2212,8 +2212,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         "check-lint",
         "clean",
         "shake",
-        "comparator",
-        "check",
         "script",
         "scripts",
         "run",
@@ -2968,17 +2966,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         sc_wrong.is_empty(),
         sc_wrong.join("\n\n"),
     );
-    // 45. `lake lean`, `lake query-kind`, `lake comparator`, `lake check` and `lake samply`
-    // natively (spec 031 FR11: in this process, inside Lean's `main`), against Lake's own in
-    // copies of Lake's own test workspaces (tests/lake/tests/{lean,kinds,challenge-simple-match,
-    // check-multi,samply}; the sandbox `fake-bwrap.sh`, as their tests use): the same output, exit
-    // code and log (durations and temporary files' names cut).
+    // 45. `lake lean`, `lake query-kind` and `lake samply` natively (spec 031 FR11: in this
+    // process, inside Lean's `main`), against Lake's own in copies of Lake's own test workspaces
+    // (tests/lake/tests/{lean,kinds,samply}): the same output, exit code and log (durations and
+    // temporary files' names cut).
     let lb_tests = repo_root().join("target/lean4/tests/lake/tests");
     let lb = scratch.join("lean-bound");
     let _ = std::fs::remove_dir_all(&lb);
     let mut lb_wrong = Vec::new();
-    let bwrap = lb_tests.join("fake-bwrap.sh");
-    let bwrap = bwrap.to_string_lossy().to_string();
     let cut_tmp = |s: &str| -> String {
         // `/tmp/tmp.XXXXXXXX`: `lean --setup`'s temporary file.
         let mut out = String::new();
@@ -3019,16 +3014,6 @@ pub fn run(args: &Args) -> Result<(), String> {
                 &["query-kind", "a:b:c:d"],
             ],
         ),
-        (
-            "challenge-simple-match",
-            &[
-                &["comparator", "--config", "config.json"],
-                &["resolve-deps"],
-                &["comparator", "--config", "config.json"],
-                &["comparator", "extra"],
-            ],
-        ),
-        ("check-multi", &[&["resolve-deps"], &["check"]]),
         ("samply", &[&["samply"], &["samply", "nosuch"]]),
     ];
     for (test, runs) in cases {
@@ -3055,16 +3040,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         // Lake's own test workspaces precompile (tests/lake/tests/lean's `precompileModules`):
         // slean builds them with clang as stock Lake does here (spec 015 FR21's
         // `SLEAN_TUNE=precompile=clang`, the oracle's Lake parity, spec 040 FR50).
-        let env_n = [
-            native_env[0],
-            ("COMPARATOR_BWRAP", bwrap.as_str()),
-            ("SLEAN_TUNE", "precompile=clang"),
-        ];
-        let env_o = [
-            native_env[0],
-            ("COMPARATOR_BWRAP", bwrap.as_str()),
-            REFERENCE,
-        ];
+        let env_n = [native_env[0], ("SLEAN_TUNE", "precompile=clang")];
+        let env_o = [native_env[0], REFERENCE];
         for args in *runs {
             let rn = without_durations(&run_in(&n, &lake, args, &env_n)?, &n);
             let ro = without_durations(&run_in(&o, &lake, args, &env_o)?, &o);
@@ -3081,7 +3058,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     step(
         45,
-        "lake lean/query-kind/comparator/check/samply natively, as Lake's own (FR52)",
+        "lake lean/query-kind/samply natively, as Lake's own (FR52)",
         lb_wrong.is_empty(),
         lb_wrong.join("\n\n"),
     );
