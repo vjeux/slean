@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinTerm.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Elab/BuiltinTerm.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the builtin term elaborators for sorts, holes, literals, `by`, and the
 //! `ensure_type_of%`/`ensure_expected_type%`/`no_implicit_lambda%`/`wait_for_expected_type%`
 //! helpers. `elabSyntheticHole`, `elabLetMVar`, the completion and `valueOf`/`declName`/`open`/

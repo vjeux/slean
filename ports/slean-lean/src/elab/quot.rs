@@ -1,4 +1,4 @@
-//! Syntax quotations and quotation patterns as Lean's compiled code evaluates them (Lean v4.36.0
+//! Syntax quotations and quotation patterns as Lean's compiled code evaluates them (Lean v4.37.0
 //! `src/Lean/Elab/Quotation.lean`, Copyright Microsoft Corporation, Apache 2.0), for ports of
 //! macros and elaborators:
 //!

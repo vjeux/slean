@@ -1,5 +1,5 @@
 //! Syntax built the way Lean's syntax quotations build it (`Lean/Elab/Quotation.lean`,
-//! `quoteSyntax` and `mkSyntaxQuotation`; Lean v4.36.0, Copyright (c) Microsoft Corporation and Lean
+//! `quoteSyntax` and `mkSyntaxQuotation`; Lean v4.37.0, Copyright (c) Microsoft Corporation and Lean
 //! FRO, Apache 2.0): every node and atom gets `info := SourceInfo.fromRef (← getRef)`, an identifier
 //! `x` becomes `Syntax.ident info "x".toRawSubstring' (addMacroScope quotCtx `x scp) preresolved`
 //! with the current macro scope `scp` and `quotCtx := MonadQuotation.getContext` (the Core
