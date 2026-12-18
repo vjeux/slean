@@ -207,8 +207,6 @@ pub use crate::lake::build::facets::ModuleImportInfoApi as _;
 #[cfg(feature = "lake")]
 pub use crate::lake::build::facets::ModuleLinkInfoApi as _;
 #[cfg(feature = "lake")]
-pub use crate::lake::build::facets::ModuleMetaExportInfoApi as _;
-#[cfg(feature = "lake")]
 pub use crate::lake::build::job::basic::JobApi as _;
 #[cfg(feature = "lake")]
 pub use crate::lake::build::job::basic::JobStateApi as _;

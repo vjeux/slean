@@ -9,7 +9,6 @@ pub mod error;
 pub mod help;
 pub mod init;
 pub mod main;
-pub mod samply;
 pub mod serve;
 pub mod shake;
 pub mod translate;

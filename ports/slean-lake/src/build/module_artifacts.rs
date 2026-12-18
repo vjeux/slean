@@ -45,7 +45,7 @@ pub fn descrs(arts: Obj) -> Obj {
     let c = arts.ctor().expect("a ModuleOutputArtifacts is a structure");
     let fields: [Obj; 9] = std::array::from_fn(|i| {
         let f = c.field(i);
-        if i == 0 || i == 3 {
+        if i == 0 || i == 3 || i == 6 {
             descr(f)
         } else {
             LOption::from_option(opt(f).get().map(descr)).into_obj()
@@ -54,8 +54,8 @@ pub fn descrs(arts: Obj) -> Obj {
     Obj::new_ctor(0, fields, 1).u8(0, c.u8(0)).finish()
 }
 
-/// `Lake.ModuleOutputDescrs.toJson self`: `{"m": isModule, "o": oleanParts, "i": ilean}` with
-/// `rs`, `r`, `c`, `b` and `l` for the IR signature, IR, C, bitcode and archive when present.
+/// `Lake.ModuleOutputDescrs.toJson self`: `{"m": isModule, "o": oleanParts, "i": ilean, "c": c}`
+/// with `rs`, `r`, `b` and `l` for the IR signature, IR, bitcode and archive when present.
 #[lean_obj::lean_export("Lake.ModuleOutputDescrs.toJson")]
 pub fn module_output_descrs_to_json(d: Obj) -> lean_types::lean::data::json::basic::Json {
     use crate::util::json_object as jo;
@@ -76,7 +76,13 @@ pub fn module_output_descrs_to_json(d: Obj) -> lean_types::lean::data::json::bas
         Json::from_obj(Obj::new_ctor(4, [LArray::from_vec(parts).into_obj()], 0).finish()),
     );
     obj = jo::insert_json(obj, lean_obj::LString::new("i"), descr(c.field(3)));
-    for (key, i) in [("rs", 4), ("r", 5), ("c", 6), ("b", 7), ("l", 8)] {
+    for (key, i) in [("rs", 4), ("r", 5)] {
+        if let Some(x) = LOption::<Obj>::cast_ref(c.field(i)).get() {
+            obj = jo::insert_json(obj, lean_obj::LString::new(key), descr(x));
+        }
+    }
+    obj = jo::insert_json(obj, lean_obj::LString::new("c"), descr(c.field(6)));
+    for (key, i) in [("b", 7), ("l", 8)] {
         if let Some(x) = LOption::<Obj>::cast_ref(c.field(i)).get() {
             obj = jo::insert_json(obj, lean_obj::LString::new(key), descr(x));
         }
@@ -170,7 +176,12 @@ pub fn module_output_descrs_from_json_q(
                 Some(j) => tagged(prop, descr(j)).map(|d| Obj::new_ctor(1, [d], 0).finish()),
             }
         };
-        let (rs, r, c, b, l) = (opt("rs")?, opt("r")?, opt("c")?, opt("b")?, opt("l")?);
+        let (rs, r) = (opt("rs")?, opt("r")?);
+        let c = match get("c") {
+            None => return Err(LString::new("property not found: c")),
+            Some(j) => tagged("c", descr(j))?,
+        };
+        let (b, l) = (opt("b")?, opt("l")?);
         let some = |x: Option<&Obj>| {
             x.map_or(Obj::boxed(0), |d| Obj::new_ctor(1, [d.clone()], 0).finish())
         };

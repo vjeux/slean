@@ -127,12 +127,6 @@ pub fn trace_file(m: Obj) -> FilePath {
     lib_path(&m, "trace")
 }
 
-/// `Lake.Module.irTraceFile`.
-#[lean_obj::lean_export("Lake.Module.irTraceFile")]
-pub fn ir_trace_file(m: Obj) -> FilePath {
-    lib_path(&m, "ir.trace")
-}
-
 /// `Lake.Module.setupFile`.
 #[lean_obj::lean_export("Lake.Module.setupFile")]
 pub fn setup_file(m: Obj) -> FilePath {
@@ -277,8 +271,6 @@ macro_rules! ir_files {
 }
 
 ir_files! {
-    /// `Lake.Module.irSetupFile`.
-    #[lean_obj::lean_export("Lake.Module.irSetupFile")] module_ir_setup_file = "irsetup.json";
     /// `Lake.Module.coExportFile`.
     #[lean_obj::lean_export("Lake.Module.coExportFile")] module_co_export_file = "c.o.export";
     /// `Lake.Module.coNoExportFile`.
@@ -306,27 +298,6 @@ pub fn module_bc_file_q(m: Obj) -> lean_types::Option<FilePath> {
 #[lean_obj::lean_export("Lake.Module.dynlibSuffix", module = "Lake.Config.Module")]
 pub fn module_dynlib_suffix() -> LString {
     LString::new("-1")
-}
-
-lean_obj::global! {
-    pub static POSTPONE_COMPILE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Compiler_compiler_postponeCompile";
-}
-
-lean_obj::import! {
-    /// `Lean.LeanOptions.toOptions`.
-    fn lean_options_to_options(o: LeanOptions) -> lean_types::lean::data::options::Options = "l_Lean_LeanOptions_toOptions";
-}
-
-/// `Lake.Module.postponeCompile`: the module's `compiler.postponeCompile` option (its options are
-/// its library's).
-#[lean_obj::lean_export("Lake.Module.postponeCompile", boxed)]
-pub fn module_postpone_compile(m: &Obj) -> bool {
-    use lean_types::containers::BoxedApi;
-    let opts = lean_options_to_options(lib_cfg::lean_options(m_lib(m)));
-    let inst = slean_lean::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
-        .get()
-        .clone();
-    slean_lean::data::data::options::option_get(inst, &opts, POSTPONE_COMPILE.get()).get()
 }
 
 /// `Lake.Module.dynlibName`: the module's initialization stem, under its package's id.

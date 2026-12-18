@@ -25,22 +25,20 @@ null_formats! {
     #[lean_obj::lean_export("Lake.Module.depsFacetConfig._lam_1", boxed)] module_deps_format_lam_1;
     /// `Lake.Module.depTraceFacetConfig._lam_0`: the dependency trace's format.
     #[lean_obj::lean_export("Lake.Module.depTraceFacetConfig._lam_0", boxed)] module_dep_trace_format_lam_0;
-    /// `Lake.Module.elabArtsFacetConfig._lam_0`: the elaboration artifacts' format.
-    #[lean_obj::lean_export("Lake.Module.elabArtsFacetConfig._lam_0", boxed)] module_elab_arts_format_lam_0;
+    /// `Lake.Module.leanArtsFacetConfig._lam_0`: the Lean artifacts' format.
+    #[lean_obj::lean_export("Lake.Module.leanArtsFacetConfig._lam_0", boxed)] module_lean_arts_format_lam_0;
     /// `Lake.Module.exportInfoFacetConfig._lam_0`: the export info's format.
     #[lean_obj::lean_export("Lake.Module.exportInfoFacetConfig._lam_0", boxed)] module_export_info_format_lam_0;
     /// `Lake.Module.importInfoFacetConfig._lam_1`: the import info's format.
     #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_1", boxed)] module_import_info_format_lam_1;
     /// `Lake.Module.linkInfoExportFacetConfig._lam_1`: the link info's format.
     #[lean_obj::lean_export("Lake.Module.linkInfoExportFacetConfig._lam_1", boxed)] module_link_info_format_lam_1;
-    /// `Lake.Module.metaExportInfoFacetConfig._lam_0`: the meta export info's format.
-    #[lean_obj::lean_export("Lake.Module.metaExportInfoFacetConfig._lam_0", boxed)] module_meta_export_info_format_lam_0;
     /// `Lake.Module.presetupFacetConfig._lam_0`: the pre-setup's format.
     #[lean_obj::lean_export("Lake.Module.presetupFacetConfig._lam_0", boxed)] module_presetup_format_lam_0;
 }
 
-/// `Lake.LeanLib.elabArtsFacetConfig._lam_0`: a library's `Unit` output's format.
-#[lean_obj::lean_export("Lake.LeanLib.elabArtsFacetConfig._lam_0", boxed)]
+/// `Lake.LeanLib.leanArtsFacetConfig._lam_0`: a library's `Unit` output's format.
+#[lean_obj::lean_export("Lake.LeanLib.leanArtsFacetConfig._lam_0", boxed)]
 pub fn lean_lib_unit_format_lam_0(fmt: u8, _a: Obj) -> LString {
     format_null(fmt)
 }
@@ -187,8 +185,6 @@ fetch_mapped_lambdas! {
     #[lean_obj::lean_export("Lake.Module.depHashFacetConfig._lam_1", world, boxed)] module_dep_hash_fetch_lam_1 = MODULE_PRESETUP.get();
     /// `Lake.Module.importArtsFacetConfig._lam_1`: the export info's artifacts.
     #[lean_obj::lean_export("Lake.Module.importArtsFacetConfig._lam_1", world, boxed)] module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
-    /// `Lake.Module.importAllArtsFacetConfig._lam_1`: the meta export info's artifacts.
-    module_import_all_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
 }
 
 // ----- Artifact facets: `fetchOLeanCore`, `fetchIRArtCore` and the `ilean`, `c`, `bc` facets.
@@ -592,21 +588,6 @@ pub fn module_o_no_export_fetch_lam_0(
     )
 }
 
-/// `Lake.Module.leanArtsFacetConfig._lam_0`: `(·.irArts.fetch)`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lake.Module.leanArtsFacetConfig._lam_0", world, boxed)]
-pub fn module_lean_arts_fetch_lam_0(
-    m: Obj,
-    fetch: Obj,
-    pkg: &Obj,
-    stack: &Obj,
-    store: &Obj,
-    ctx: &Obj,
-    log: Obj,
-) -> Obj {
-    fetch_module_facet(MODULE_IR_ARTS.get(), m, fetch, pkg, stack, store, ctx, log)
-}
-
 /// `Lake.Module.depsFacetConfig._lam_0`: `(·.toOpaque) <$> mod.presetup.fetch`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Module.depsFacetConfig._lam_0", world, boxed)]
@@ -674,28 +655,6 @@ pub fn module_link_info_no_export_fetch_lam_0(
 }
 
 // ----- The library's facet lambdas.
-
-/// `Lake.LeanLib.leanArtsFacetConfig._lam_0`: `(·.irArts.fetch)`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lake.LeanLib.leanArtsFacetConfig._lam_0", world, boxed)]
-pub fn lean_lib_lean_arts_fetch_lam_0(
-    lib: Obj,
-    fetch: Obj,
-    pkg: &Obj,
-    stack: &Obj,
-    store: &Obj,
-    ctx: &Obj,
-    log: Obj,
-) -> Obj {
-    use lean_obj::Value;
-    let info = crate::build::infos::lean_lib_facet_core(
-        crate::build::infos::LEAN_LIB_IR_ARTS.get().clone(),
-        lib,
-    );
-    let pkg = lean_types::Option::<Obj>::cast_ref(pkg);
-    let store = crate::build::job_m::Store::cast_ref(store);
-    crate::build::fetch::build_info_fetch(info, fetch, pkg, stack, store, ctx, log)
-}
 
 /// `Lake.LeanLib.staticFacetConfig._lam_0`: `(LeanLib.recBuildStatic · false)`.
 #[allow(clippy::too_many_arguments)]

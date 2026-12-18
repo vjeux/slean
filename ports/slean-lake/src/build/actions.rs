@@ -80,28 +80,6 @@ fn unit(r: Result<(), Failed>) -> Result<Obj, Failed> {
     r.map(|()| Obj::boxed(0))
 }
 
-/// `Lake.compileLeanIR setupFile irFile cFile leanPath leanir`.
-#[lean_obj::lean_export("Lake.compileLeanIR", world, boxed)]
-pub fn compile_lean_ir(
-    setup: FilePath,
-    ir: FilePath,
-    c: FilePath,
-    lean_path: List<FilePath>,
-    leanir: FilePath,
-    log: Obj,
-) -> Obj {
-    run(log, |log| {
-        create_parent_dirs(log, &ir)?;
-        create_parent_dirs(log, &c)?;
-        let args = spawn(
-            &s(&leanir),
-            vec![s(&setup), s(&ir), s(&c)],
-            vec![("LEAN_PATH", search_path(&lean_path))],
-        );
-        unit(proc_in(log, &args, false, &LOption::none()))
-    })
-}
-
 /// `Lake.compileO oFile srcFile moreArgs compiler`.
 #[lean_obj::lean_export("Lake.compileO", world, boxed)]
 pub fn compile_o(
@@ -383,6 +361,7 @@ pub fn compile_lean_module(
     lean_args: LArray<LString>,
     lean_path: List<FilePath>,
     lean: FilePath,
+    leanir: FilePath,
     log: Obj,
 ) -> Obj {
     run(log, |log| {
@@ -521,7 +500,23 @@ pub fn compile_lean_module(
         if let Some(f) = &natives_file {
             let _ = std::fs::remove_file(f);
         }
-        ran
+        ran?;
+        if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
+            create_parent_dirs(log, &ir_file)?;
+            create_parent_dirs(log, &c_file)?;
+            let ir_args = spawn(
+                &s(&leanir),
+                vec![s(&setup_file), s(&ir_file), s(&c_file)],
+                vec![("LEAN_PATH", search_path(&lean_path))],
+            );
+            if let Err(e) = proc_in(log, &ir_args, false, &LOption::none()) {
+                if let Some(olean_file) = art(1) {
+                    let _ = crate::util::io::remove_file_if_exists(&olean_file);
+                }
+                return Err(e);
+            }
+        }
+        Ok(Obj::boxed(0))
     })
 }
 

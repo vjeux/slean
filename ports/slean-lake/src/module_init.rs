@@ -67,8 +67,6 @@ lean_obj::lean_module_init! {
             exported l_Lake_instInhabitedModuleImportInfo,
             exported l_Lake_instInhabitedModuleExportInfo_default,
             exported l_Lake_instInhabitedModuleExportInfo,
-            exported l_Lake_instInhabitedModuleMetaExportInfo_default,
-            exported l_Lake_instInhabitedModuleMetaExportInfo,
         ];
     }
     "Lake.Build.Fetch" {
@@ -161,7 +159,6 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Log2",
             "Init.Data.Nat.MinMax",
             "Init.Omega",
-            "Init.Data.Array.Lemmas",
             "Init.Data.Ord.Array",
             "Init.Data.Order.PackageFactories",
             "Lake.Util.Name",
@@ -176,8 +173,6 @@ lean_obj::lean_module_init! {
             "Lake.Build.Target.Fetch",
         ];
         steps [
-            exported l_Lake_LeanLib_elabArtsFacetConfig,
-            exported l_Lake_LeanLib_irArtsFacetConfig,
             exported l_Lake_LeanLib_leanArtsFacetConfig,
             exported l_Lake_LeanLib_staticFacetConfig,
             exported l_Lake_LeanLib_staticExportFacetConfig,
@@ -208,7 +203,6 @@ lean_obj::lean_module_init! {
             exported l_Lake_Module_precompileImportsFacetConfig,
             exported l_Lake_Module_importInfoFacetConfig,
             exported l_Lake_Module_exportInfoFacetConfig,
-            exported l_Lake_Module_metaExportInfoFacetConfig,
             exported l_Lake_Module_importArtsFacetConfig,
             exported l_Lake_Module_importAllArtsFacetConfig,
             exported l_Lake_Module_presetupFacetConfig,
@@ -217,13 +211,11 @@ lean_obj::lean_module_init! {
             exported l_Lake_Module_depsFacetConfig,
             exported l_Lake_Module_setupFacetConfig,
             exported l_Lake_Module_ltarFacetConfig,
-            exported l_Lake_Module_elabArtsFacetConfig,
+            exported l_Lake_Module_leanArtsFacetConfig,
             exported l_Lake_Module_oleanFacetConfig,
             exported l_Lake_Module_oleanServerFacetConfig,
             exported l_Lake_Module_oleanPrivateFacetConfig,
             exported l_Lake_Module_ileanFacetConfig,
-            exported l_Lake_Module_irArtsFacetConfig,
-            exported l_Lake_Module_leanArtsFacetConfig,
             exported l_Lake_Module_irSigFacetConfig,
             exported l_Lake_Module_irFacetConfig,
             exported l_Lake_Module_cFacetConfig,
@@ -431,22 +423,10 @@ lean_obj::lean_module_init! {
             "Lake.CLI.Translate",
             "Lake.CLI.Serve",
             "Lake.CLI.BuiltinLint",
-            "Lake.CLI.Samply",
         ];
         steps [
             exported l___private_Lake_CLI_Main_0__Lake_CliStateM_runLogIO___redArg___boxed__const__1,
             exported l___private_Lake_CLI_Main_0__Lake_lake_script_run___boxed__const__1,
-        ];
-    }
-    "Lake.CLI.Samply" {
-        imports [
-            "Init.System.IO",
-            "Lean.Data.Json",
-            "Lean.Compiler.NameDemangling",
-            "Lake.Util.IO",
-            "Lake.Util.Url",
-            "Init.Data.String.Extra",
-            "Init.System.Uri",
         ];
     }
     "Lake.CLI.Serve" {
@@ -462,7 +442,7 @@ lean_obj::lean_module_init! {
         steps [exported l_Lake_noConfigFileCode];
     }
     "Lake.CLI.Shake" {
-        imports ["Lean.Setup", "Lean.Util.Path", "Lean.ExtraModUses", "Lean.Parser.Module"];
+        imports ["Lean.Util.Path", "Lean.ExtraModUses", "Lean.Parser.Module"];
         meta ["Lean.Parser.Module"];
         steps [
             exported l___private_Lake_CLI_Shake_0__Lake_Shake_instInhabitedBitset,
@@ -528,7 +508,6 @@ lean_obj::lean_module_init! {
             "Lake.Config.InstallPath",
             "Lake.Build.Actions",
             "Lake.Util.Reservoir",
-            "Init.Grind",
         ];
         steps [
             exported l_Lake_CachePlatform_system,
@@ -1021,7 +1000,7 @@ lean_obj::lean_module_init! {
         ];
         globals [l___private_Lake_Load_Lean_Elab_0__Lake_importEnvCache];
         steps [
-            init l___private_Lake_Load_Lean_Elab_0__Lake_initFn_00___x40_Lake_Load_Lean_Elab_851604885____hygCtx___hyg_2_ -> l___private_Lake_Load_Lean_Elab_0__Lake_importEnvCache,
+            init l___private_Lake_Load_Lean_Elab_0__Lake_initFn_00___x40_Lake_Load_Lean_Elab_4183325717____hygCtx___hyg_2_ -> l___private_Lake_Load_Lean_Elab_0__Lake_importEnvCache,
             exported l___private_Lake_Load_Lean_Elab_0__Lake_importConfigFileCore_lakeExts,
         ];
         extern_boxed [
@@ -1366,7 +1345,6 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Log2",
             "Init.Data.Nat.MinMax",
             "Init.Omega",
-            "Init.Data.Array.Lemmas",
             "Init.Data.Ord.Array",
             "Init.Data.Order.PackageFactories",
             "Lean.Data.NameMap.Basic",

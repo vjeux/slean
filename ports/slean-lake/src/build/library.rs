@@ -64,14 +64,14 @@ fn mix_module_facets(
     Ok(eresult(0, acc, log))
 }
 
-/// `LeanLib.recBuildElabArts self`: the mix of the library's modules' `elabArts` jobs.
+/// `LeanLib.recBuildLean self`: the mix of the library's modules' `leanArts` jobs.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildElabArts",
+    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildLean",
     world,
     boxed
 )]
-pub fn lean_lib_rec_build_elab_arts(
+pub fn lean_lib_rec_build_lean(
     lib: Obj,
     fetch: Obj,
     pkg: &LOption<Obj>,
@@ -82,36 +82,7 @@ pub fn lean_lib_rec_build_elab_arts(
 ) -> Obj {
     mix_module_facets(
         lib,
-        infos::module_elab_arts,
-        fetch,
-        pkg,
-        stack,
-        store,
-        ctx,
-        log,
-    )
-    .unwrap_or_else(|r| r)
-}
-
-/// `LeanLib.recBuildIRArts self`: the mix of the library's modules' `irArts` jobs.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildIRArts",
-    world,
-    boxed
-)]
-pub fn lean_lib_rec_build_ir_arts(
-    lib: Obj,
-    fetch: Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    log: Obj,
-) -> Obj {
-    mix_module_facets(
-        lib,
-        infos::module_ir_arts,
+        infos::module_lean_arts,
         fetch,
         pkg,
         stack,

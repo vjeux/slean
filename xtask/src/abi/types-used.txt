@@ -87,7 +87,6 @@ Lake.MaterializedDep
 Lake.ModuleExportInfo
 Lake.ModuleImportInfo
 Lake.ModuleLinkInfo
-Lake.ModuleMetaExportInfo
 Lake.OutputStatus
 Lake.PackageEntry
 Lake.PackageEntrySrc

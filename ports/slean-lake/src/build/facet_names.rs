@@ -38,12 +38,9 @@ facets! {
     #[lean_obj::lean_export("Lake.Module.depsFacet", module = "Lake.Build.Facets")] module_deps_facet = ["module", "deps"];
     #[lean_obj::lean_export("Lake.Module.importInfoFacet", module = "Lake.Build.Facets")] module_import_info_facet = ["module", "importInfo"];
     #[lean_obj::lean_export("Lake.Module.exportInfoFacet", module = "Lake.Build.Facets")] module_export_info_facet = ["module", "exportInfo"];
-    #[lean_obj::lean_export("Lake.Module.metaExportInfoFacet", module = "Lake.Build.Facets")] module_meta_export_info_facet = ["module", "metaExportInfo"];
     #[lean_obj::lean_export("Lake.Module.importArtsFacet", module = "Lake.Build.Facets")] module_import_arts_facet = ["module", "importArts"];
     #[lean_obj::lean_export("Lake.Module.importAllArtsFacet", module = "Lake.Build.Facets")] module_import_all_arts_facet = ["module", "importAllArts"];
     #[lean_obj::lean_export("Lake.Module.leanArtsFacet", module = "Lake.Build.Facets")] module_lean_arts_facet = ["module", "leanArts"];
-    #[lean_obj::lean_export("Lake.Module.elabArtsFacet", module = "Lake.Build.Facets")] module_elab_arts_facet = ["module", "elabArts"];
-    #[lean_obj::lean_export("Lake.Module.irArtsFacet", module = "Lake.Build.Facets")] module_ir_arts_facet = ["module", "irArts"];
     #[lean_obj::lean_export("Lake.Module.ltarFacet", module = "Lake.Build.Facets")] module_ltar_facet = ["module", "ltar"];
     #[lean_obj::lean_export("Lake.Module.oleanFacet", module = "Lake.Build.Facets")] module_olean_facet = ["module", "olean"];
     #[lean_obj::lean_export("Lake.Module.oleanServerFacet", module = "Lake.Build.Facets")] module_olean_server_facet = ["module", "olean", "server"];
@@ -70,8 +67,6 @@ facets! {
     #[lean_obj::lean_export("Lake.Package.gitHubReleaseFacet", module = "Lake.Build.Facets")] package_git_hub_release_facet = ["package", "release"];
     #[lean_obj::lean_export("Lake.Package.extraDepFacet", module = "Lake.Build.Facets")] package_extra_dep_facet = ["package", "extraDep"];
     #[lean_obj::lean_export("Lake.LeanLib.defaultFacet", module = "Lake.Build.Facets")] lean_lib_default_facet = ["lean_lib", "default"];
-    #[lean_obj::lean_export("Lake.LeanLib.elabArtsFacet", module = "Lake.Build.Facets")] lean_lib_elab_arts_facet = ["lean_lib", "elabArts"];
-    #[lean_obj::lean_export("Lake.LeanLib.irArtsFacet", module = "Lake.Build.Facets")] lean_lib_ir_arts_facet = ["lean_lib", "irArts"];
     #[lean_obj::lean_export("Lake.LeanLib.leanArtsFacet", module = "Lake.Build.Facets")] lean_lib_lean_arts_facet = ["lean_lib", "leanArts"];
     #[lean_obj::lean_export("Lake.LeanLib.staticFacet", module = "Lake.Build.Facets")] lean_lib_static_facet = ["lean_lib", "static"];
     #[lean_obj::lean_export("Lake.LeanLib.staticExportFacet", module = "Lake.Build.Facets")] lean_lib_static_export_facet = ["lean_lib", "static", "export"];

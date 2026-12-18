@@ -132,7 +132,7 @@ lean_obj::import! {
 /// IO.mkRef {}` (`Lake/Load/Lean/Elab.lean`): its `initFn`, an empty map (`emptyWithCapacity 8`)
 /// in a new reference. The all-Rust binary has no compiled initializer to resolve it from.
 #[lean_obj::lean_export(
-    "_private.Lake.Load.Lean.Elab.0.Lake.initFn._@.Lake.Load.Lean.Elab.851604885._hygCtx._hyg.2",
+    "_private.Lake.Load.Lean.Elab.0.Lake.initFn._@.Lake.Load.Lean.Elab.4183325717._hygCtx._hyg.2",
     io,
     boxed
 )]

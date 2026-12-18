@@ -84,11 +84,9 @@ mod lob {
     pub const INADVISABLY_NO_SANDBOX: usize = 17;
     pub const RUN_BUILTIN_LINT: usize = 18;
     pub const BUILTIN_ONLY: usize = 19;
-    pub const SAMPLY_RAW: usize = 20;
-    pub const SAMPLY_NO_SERVE: usize = 21;
 }
 
-const LAKE_OPTIONS_BYTES: usize = 22;
+const LAKE_OPTIONS_BYTES: usize = 20;
 
 /// `Shake.Args`: `mods`, `onlyMods`, `addDownstream?` and nine bytes (`keepImplied`,
 /// `keepPrefix`, `keepPublic`, `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`).
@@ -750,8 +748,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
                 with_byte(a, blint::MODE, 2)
             });
         }
-        "--raw" => c.set_byte(lob::SAMPLY_RAW, 1),
-        "--no-serve" => c.set_byte(lob::SAMPLY_NO_SERVE, 1),
         "--force" => shake_flag(c, shake::FORCE),
         "--keep-implied" => shake_flag(c, shake::KEEP_IMPLIED),
         "--keep-prefix" => shake_flag(c, shake::KEEP_PREFIX),
@@ -1807,34 +1803,6 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     exit(rc)
 }
 
-/// `Lake.lake.samply` (private): an executable built and profiled with samply.
-fn lake_samply_cmd(c: &mut Cli) -> R<()> {
-    process_options(c)?;
-    let opts = c.opts().clone();
-    let exe_spec = take_arg(c, "executable target")?;
-    let config = c.load_config()?;
-    let ws = c.load_workspace(config)?;
-    let exe = cli_ex(parse_exe_target_spec(&ws, exe_spec))?;
-    let cfg = with_field(build_config(&opts), 1, none());
-    let exe_file = run_build(&ws, lean_exe_fetch_pap(exe), cfg)?;
-    let binary = FilePath::cast_ref(&exe_file).to_string().clone();
-    let passthrough = LArray::from_vec(list_vec(field(&opts, lo::SUB_ARGS)));
-    let output = lean_types::Option::from_option(
-        opt(field(&opts, lo::OUTPUTS_FILE)).map(|f| FilePath::cast_ref(f).to_string().clone()),
-    );
-    let env = LArray::from_obj(ws_augmented_env_vars(ws));
-    io(crate::cli::samply::run(
-        binary,
-        passthrough,
-        output,
-        Nat::from_u64(3756),
-        byte(&opts, lob::SAMPLY_RAW) != 0,
-        byte(&opts, lob::SAMPLY_NO_SERVE) == 0,
-        env,
-    ))
-    .map(drop)
-}
-
 /// `Lake.lake.lean` (private): a Lean file elaborated in the workspace's context.
 fn lake_lean_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
@@ -1954,7 +1922,6 @@ fn lake_cli(c: &mut Cli, cmd: &str) -> R<()> {
         "serve" => lake_serve_cmd(c),
         "env" => lake_env_cmd(c),
         "exe" | "exec" => lake_exe_cmd(c),
-        "samply" => lake_samply_cmd(c),
         "lean" => lake_lean_cmd(c),
         "translate-config" => lake_translate_config_cmd(c),
         "reservoir-config" => lake_reservoir_config_cmd(c),

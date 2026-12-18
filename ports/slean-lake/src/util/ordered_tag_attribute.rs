@@ -119,8 +119,7 @@ lean_obj::import! {
     pap fn rota_lam_4_pap(name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__4___boxed" / 5;
     pap fn rota_lam_5_pap(empty: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__5___boxed" / 4;
     pap fn rota_lam_6_pap(empty: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__6___boxed" / 2;
-    pap fn rota_lam_7_pap(ext: Obj, decl: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__7" / 3;
-    pap fn rota_lam_8_pap(ext: Obj, validate: Obj, name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__8___boxed" / 9;
+    pap fn rota_lam_7_pap(ext: Obj, validate: Obj, name: Obj) -> lean_obj::closure::Closure = "l_Lake_registerOrderedTagAttribute___lam__7___boxed" / 9;
 }
 
 /// `Lake.registerOrderedTagAttribute name descr validate ref`: a tag attribute whose entries keep
@@ -156,7 +155,7 @@ pub fn register_ordered_tag_attribute(
         d,
     )?;
     let ext = ext.into_obj();
-    let add = rota_lam_8_pap(ext.clone(), validate, name.clone().into_obj());
+    let add = rota_lam_7_pap(ext.clone(), validate, name.clone().into_obj());
     let attr_core = AttributeImplCore::mk(
         r#ref,
         name.clone(),
@@ -238,24 +237,15 @@ pub fn rota_lam_6(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
-/// `registerOrderedTagAttribute._lam_7 ext decl s`: `ext.addEntry`'s update, the entry added to
-/// the state with `addEntryFn`.
-#[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_7")]
-pub fn rota_lam_7(ext: Obj, decl: Obj, s: Obj) -> Obj {
-    let add_entry = field(&ext, 3);
-    let st = lean_obj::closure::Closure::cast_ref(&add_entry).apply(vec![field(&s, 1), decl]);
-    Obj::new_ctor(0, [field(&s, 0), st], 0).finish()
-}
-
-/// `registerOrderedTagAttribute._lam_8 ext validate name decl stx kind` (`add`): no arguments,
+/// `registerOrderedTagAttribute._lam_7 ext validate name decl stx kind` (`add`): no arguments,
 /// global only, a declaration of this module, `validate decl`, then the entry added.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "Lake.registerOrderedTagAttribute._lam_8",
+    "Lake.registerOrderedTagAttribute._lam_7",
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn rota_lam_8(
+pub fn rota_lam_7(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: Obj,
     validate: Obj,
@@ -287,7 +277,13 @@ pub fn rota_lam_8(
         .call(m, vec![decl.clone()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let ee = EnvExtension::<Obj>::from_obj(field(&ext, 0));
-    let f = rota_lam_7_pap(ext, decl).into_obj();
+    let f = lean_obj::closure::Closure::from_fn_with(vec![ext, decl], 1, |cap, args| {
+        let add_entry = field(&cap[0], 3);
+        let st = lean_obj::closure::Closure::cast_ref(&add_entry)
+            .apply(vec![field(&args[0], 1), cap[1].clone()]);
+        Obj::new_ctor(0, [field(&args[0], 0), st], 0).finish()
+    })
+    .into_obj();
     m.modify_env(|env| {
         let env = env;
         slean_lean::env::environment::modify_state_core(

@@ -61,7 +61,6 @@ lean_obj::global! {
 
 lean_obj::import! {
     pap fn lib_rec_collect_local_modules() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recCollectLocalModules___boxed" / 8;
-    pap fn lib_lean_arts_fetch() -> Closure = "l_Lake_LeanLib_leanArtsFacetConfig___lam__0___boxed" / 8;
     pap fn lib_static_fetch() -> Closure = "l_Lake_LeanLib_staticFacetConfig___lam__0___boxed" / 8;
     pap fn lib_static_export_fetch() -> Closure = "l_Lake_LeanLib_staticExportFacetConfig___lam__0___boxed" / 8;
     pap fn lib_rec_build_shared() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildShared___boxed" / 8;

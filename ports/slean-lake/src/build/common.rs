@@ -678,16 +678,6 @@ pub fn cache_file_hash(file: FilePath, text: bool) -> Result<(), IoError> {
     write_file_hash(file, hash)
 }
 
-/// `Lake.cacheFileHashIfExists file text`: nothing for a missing file.
-#[lean_obj::lean_export("Lake.cacheFileHashIfExists", io, boxed)]
-pub fn cache_file_hash_if_exists(file: FilePath, text: bool) -> Result<(), IoError> {
-    match trace::compute_file_hash(&file, text) {
-        Ok(hash) => write_file_hash(file, hash),
-        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),
-        Err(e) => Err(e),
-    }
-}
-
 /// `Lake.clearFileHash file`.
 #[lean_obj::lean_export("Lake.clearFileHash", io, boxed)]
 pub fn clear_file_hash(file: FilePath) -> Result<(), IoError> {

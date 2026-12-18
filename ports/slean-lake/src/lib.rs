@@ -312,7 +312,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.serve" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.env" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.exe" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.CLI.Main.0.Lake.lake.samply" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.lean" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.translateConfig" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.ReservoirConfig.currentSchemaVersion" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
@@ -664,7 +663,7 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.Util.Version.0.Lake.runVerParse" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.Util.Version.0.Lake.SemVerCore.parseM" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     derived ::lean_types::lake::build::common::{"Lake.OutputStatus"} in "Lake.Build.Common";
-    derived ::lean_types::lake::build::facets::{"Lake.ModuleExportInfo", "Lake.ModuleImportInfo", "Lake.ModuleLinkInfo", "Lake.ModuleMetaExportInfo"} in "Lake.Build.Facets";
+    derived ::lean_types::lake::build::facets::{"Lake.ModuleExportInfo", "Lake.ModuleImportInfo", "Lake.ModuleLinkInfo"} in "Lake.Build.Facets";
     derived ::lean_types::lake::build::job::basic::{"Lake.JobAction", "Lake.JobState"} in "Lake.Build.Job.Basic";
     derived ::lean_types::lake::build::key::{"Lake.BuildKey"} in "Lake.Build.Key";
     derived ::lean_types::lake::build::module::{"_private.Lake.Build.Module.0.Lake.ModuleDeps"} in "Lake.Build.Module";

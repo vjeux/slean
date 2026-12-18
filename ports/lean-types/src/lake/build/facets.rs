@@ -44,26 +44,10 @@ pub struct ModuleLinkInfo {
     libs: lean_obj::LArray<crate::lake::config::dynlib::Dynlib>,
 }
 
-#[lean_obj::lean_struct("Lake.ModuleMetaExportInfo")]
-#[derive(LeanInhabited)]
-#[lean(default = <ModuleMetaExportInfo as ModuleMetaExportInfoApi>::mk(<ModuleExportInfo as crate::derive::Inhabited>::default_value(), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), <crate::lean::setup::ImportArtifacts as crate::derive::Inhabited>::default_value(), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)), <crate::lake::build::trace::BuildTrace as crate::lake::build::trace::BuildTraceApi>::mk(lean_obj::LString::new("<nil>"), lean_obj::LArray::from_vec(vec![]), 1723u64, <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32))))]
-pub struct ModuleMetaExportInfo {
-    to_module_export_info: ModuleExportInfo,
-    meta_arts_trace: crate::lake::build::trace::BuildTrace,
-    ir_sig_arts_trace: crate::lake::build::trace::BuildTrace,
-    all_arts: crate::lean::setup::ImportArtifacts,
-    all_arts_trace: crate::lake::build::trace::BuildTrace,
-    meta_trans_trace: crate::lake::build::trace::BuildTrace,
-    all_trans_trace: crate::lake::build::trace::BuildTrace,
-    legacy_trans_trace: crate::lake::build::trace::BuildTrace,
-    ir_sig_trans_trace: crate::lake::build::trace::BuildTrace,
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ModuleExportInfo;
     pub struct ModuleFacet<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ModuleImportInfo;
     pub struct ModuleLinkInfo;
-    pub struct ModuleMetaExportInfo;
 }

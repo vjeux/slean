@@ -18,10 +18,10 @@ lean_obj::import! {
     fn build_info_key(info: Obj) -> Obj = "l_Lake_BuildInfo_key";
     /// `BuildKey.toString`.
     fn build_key_to_string(key: Obj) -> Obj = "l_Lake_BuildKey_toString";
-    /// `Module.checkExists self (private := false) (server := false)` (`BaseIO Bool`).
-    fn module_check_exists(m: Obj, private: u8, server: u8) -> u8 = "l_Lake_Module_checkExists";
-    /// `Module.getMTime self (private := false) (server := false)` (`IO MTime`).
-    fn module_get_mtime(m: Obj, private: u8, server: u8) -> Obj = "l_Lake_Module_getMTime";
+    /// `Module.checkExists self (isModule := false)` (`BaseIO Bool`).
+    fn module_check_exists(m: Obj, is_module: u8) -> u8 = "l_Lake_Module_checkExists";
+    /// `Module.getMTime self (isModule := false)` (`IO MTime`).
+    fn module_get_mtime(m: Obj, is_module: u8) -> Obj = "l_Lake_Module_getMTime";
 }
 
 /// `Lake.instFromJsonBuildMetadata`: `⟨BuildMetadata.fromJson?⟩`.
@@ -108,13 +108,13 @@ pub fn to_string_build_info_lam_0(info: Obj) -> Obj {
 /// `Lake.instCheckExistsModule._lam_0`: `checkExists` of the public olean (`BaseIO Bool`).
 #[lean_obj::lean_export("Lake.instCheckExistsModule._lam_0", world, boxed)]
 pub fn check_exists_module_lam_0(m: Obj) -> u8 {
-    module_check_exists(m, 0, 0)
+    module_check_exists(m, 0)
 }
 
 /// `Lake.instGetMTimeModule._lam_0`: `getMTime` of the public olean (`IO`).
 #[lean_obj::lean_export("Lake.instGetMTimeModule._lam_0", world, boxed)]
 pub fn get_mtime_module_lam_0(m: Obj) -> Obj {
-    module_get_mtime(m, 0, 0)
+    module_get_mtime(m, 0)
 }
 
 lean_obj::import! {
