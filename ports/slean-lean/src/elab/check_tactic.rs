@@ -302,8 +302,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                         )
                     })?;
                     if !eq {
-                        // version-diff 4.35..4.36 (V4_36): v4.36 exposes the difference at
-                        // reducible transparency.
+                        // The difference is exposed at reducible transparency.
                         let expose = |mm: &mut lean_types::monad::MetaM<'_>| {
                             crate::meta::check::exports::add_pp_explicit_to_expose_diff(
                                 mm,

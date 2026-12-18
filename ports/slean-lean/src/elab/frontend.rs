@@ -1120,8 +1120,6 @@ pub fn frontend_elab_command_at_frontend(
     m: &mut FrontendM<'_>,
     stx: Syntax,
 ) -> Result<(), IoError> {
-    // version-diff 4.35..4.36 (V4_36): `elabCommandTopLevel` loses its commands argument in
-    // v4.36; elab_command_top_level takes it per version (ports-compat redirects <= 4.35).
     run_command_elab(m, |cm| {
         crate::elab::command::elab_command_top_level(cm, stx).map(drop)
     })

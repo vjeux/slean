@@ -3978,8 +3978,6 @@ pub fn elab_app_aux(
     ellipsis: bool,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    // version-diff 4.35..4.36 (V4_36): the `ChoiceResolutionInfo` filter exists from v4.36
-    // (`if_else_ge_4_36!` where the trees are kept).
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::elab::info_tree::types::{
         ChoiceInfo, ElabInfo, ElabInfoApi, Info, InfoApi,
@@ -4022,14 +4020,11 @@ pub fn elab_app_aux(
     let r#ref = m.inner().inner().ctx().r#ref().clone();
     let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
     let (et, f3) = (expected_type_q, f);
-    // version-diff 4.34..4.35 (V4_35): before v4.35 the interpretations' info trees are not kept
-    // (no `ofChoiceInfo` node).
-    let keep_trees = true;
     let body = move |m: &mut TermM<'_>| -> Result<Expr> {
         let mut msgs = Vec::new();
         for success in successes.iter() {
             let (tree_q, msg) = ambiguous_candidate_info(m, success, &et)?;
-            if let Some(tree) = tree_q.filter(|_| keep_trees) {
+            if let Some(tree) = tree_q {
                 crate::elab::info_tree::main::push_info_tree(m, tree);
             }
             msgs.push(msg);
@@ -4056,9 +4051,6 @@ pub fn elab_app_aux(
         )?;
         unreachable!("throwErrorAt returns no value")
     };
-    if !keep_trees {
-        return body(m);
-    }
     crate::elab::info_tree::main::with_info_context(m, body, move |_m| {
         Ok(Info::of_choice_info(ChoiceInfo::from_obj(
             ElabInfo::mk(anonymous, r#ref).into_obj(),
@@ -5843,8 +5835,6 @@ pub fn resolve_dotted_ident_fn(
 /// context) under one choice node, then the "overloaded" error with each failure nested.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
-    // version-diff 4.34..4.35 (V4_35): the failures' trees get their command context from v4.35
-    // (merge_failures_push_trees, `if_else_ge_4_35!`).
     use lean_types::init::data::format::basic::FormatApi as _;
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::elab::info_tree::types::{
@@ -6599,11 +6589,6 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
             .get(0)
             .cloned();
         if let Some(tree) = tree {
-            // version-diff 4.34..4.35 (V4_35): before v4.35 the tree is pushed as it is.
-            if false {
-                crate::elab::info_tree::main::push_info_tree(m, tree);
-                continue;
-            }
             // withoutModifyingState do s.restore; CommandContextInfo.save
             let saved = crate::elab::term::term_elab_m::save_state(m)?;
             let r = crate::elab::term::term_elab_m::saved_state_restore(m, s.clone(), false)
@@ -6827,8 +6812,6 @@ pub fn elab_app_fn(
     overloaded: bool,
     acc: LArray<Obj>,
 ) -> Result<LArray<Obj>> {
-    // version-diff 4.35..4.36 (V4_36): add_choice_resolution_info records the choice from v4.36 only
-    // (`if_else_ge_4_36!`).
     {
         use lean_types::OptionApi as _;
         use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};

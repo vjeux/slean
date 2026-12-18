@@ -1674,8 +1674,6 @@ pub fn elab_initialize(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    // version-diff 4.33..4.34 (V4_34): the visibility warning of unnamed blocks is gated where it
-    // is logged (`if_ge_4_34!`).
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let unsupported = || Err(crate::elab::exception::unsupported_syntax_exception());
@@ -1937,8 +1935,6 @@ fn elab_initialize_unnamed(
     let Some(mods) = init_modifiers(decl_modifiers) else {
         return invalid_init_modifiers(m, decl_modifiers);
     };
-    // version-diff 4.33..4.34 (V4_34): the warning arrived in v4.34.
-
     if let Some(vis) = &mods.vis_q {
         let msg = crate::data::vocab::message::message_of_format(
             lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(

@@ -291,10 +291,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___lam__0___boxed" / 1;
 }
 
-// v4.36 added conversionFolders._lam_6..37; <= v4.35 holds conversionFolders and all of its
-// lambdas in ports-compat.txt (spec 036 FR4), so keep the v4.36 lambda externs off <= v4.35 to
-// avoid undefined `conversionFolders___lam__6___boxed` references at link time.
-
 lean_obj::import! {
     /// `conversionFolders._lam_0` (`id` on `UInt64`).
     pap fn id_u64_pap() -> Closure =
@@ -1005,7 +1001,7 @@ fn relation_folders(t: &Tys) -> Table {
     ]
 }
 
-/// `conversionFolders` (held on `<= v4.35` in `ports-compat.txt`, spec 036 FR4).
+/// `conversionFolders`.
 #[allow(unused_variables)]
 fn conversion_folders(t: &Tys) -> Table {
     {

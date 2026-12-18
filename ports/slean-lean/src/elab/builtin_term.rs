@@ -1409,13 +1409,7 @@ pub fn elab_value_of(
                 )?;
                 unreachable!("throwErrorAt returns no value");
             }
-            Ok(
-                crate::env::environment::instantiate_value_level_params_bang(
-                    &cinfo,
-                    us,
-                    false,
-                ),
-            )
+            Ok(crate::env::environment::instantiate_value_level_params_bang(&cinfo, us, false))
         }
         ExprView::Fvar { fvar_id } => {
             match crate::meta::meta_basic::exports::fvar_id_get_value_q(
@@ -1907,7 +1901,6 @@ pub fn elab_infer_instance_as(
         crate::compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
     });
     // `withExporting <| isDefEqGuarded type expectedType`.
-    // version-diff 4.33..4.34 (V4_34): v4.33 has no `exposeAux` and makes no such check.
     let et = expected_type.clone();
     let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
         crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)

@@ -49,10 +49,6 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
     decls_in_curr_module(&env(m))
 }
 
-// v4.37 rewrote getAllDecls and getDeclsInPackage over `ImportedConsts` (its `map₁`), with the
-// module index in each entry instead of `const2ModIdx`: there both stay compiled (ports-compat.txt
-// `>=4.37 … = pending`).
-
 /// `getAllDecls`: the current module's declarations, then the imported ones in `map₁`'s order.
 pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);

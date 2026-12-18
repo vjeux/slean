@@ -442,8 +442,6 @@ pub fn mk_term_info(
         ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
     };
     if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
-        // version-diff 4.34..4.35 (V4_35): before v4.35 the hole is returned even when a nested
-        // elaboration emitted it already.
         if !has_info_hole_for(m, mvar_id)? {
             return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
         }
@@ -597,8 +595,6 @@ fn with_core_ctx<R>(
 /// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
 #[lean_obj::lean_export("Lean.Elab.Term.withSavedContext", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
-    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from
-    // v4.36 (`lean_types::compat`).
     with_saved_context_r(m, &saved_ctx, |m| run(m, &x))
 }
 
@@ -2529,8 +2525,6 @@ static PP_MACRO_STACK: LeanLazy<Name> =
 /// `withoutMacroStackAtErr x`: `x` with `pp.macroStack` off in its errors.
 #[lean_obj::lean_export("Lean.Elab.Term.withoutMacroStackAtErr", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags
-    // from v4.36: core_m_ops::context_set_options through `lean_types::compat`.
     let core_ctx = m.inner().inner().ctx().clone();
     let opts = crate::data::data::options::set_bool(
         core_ctx.to_cold().options().clone(),

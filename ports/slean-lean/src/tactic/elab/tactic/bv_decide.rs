@@ -920,8 +920,6 @@ pub fn eval_bv_trace(
         }
     };
     if cfg.trim_proofs() {
-        // spec 036 FR4: slean-init's ports on v4.36, the compiled originals where slean-init's
-        // ports-compat holds them.
         let proof = slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::load_lrat_proof(
             ctx.lrat_path(),
         );

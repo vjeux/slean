@@ -15,21 +15,15 @@ pub mod sym_simp_register_command;
 pub mod meta_startup;
 
 pub mod abstract_s;
-// spec 036 FR4: v4.37 declarations the ported code calls through their compiled originals.
-
 pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
 pub mod arith;
-// spec 036 FR4: held on <= v4.34 and >= v4.37 (ports-compat.txt).
-
 pub mod bv_decide;
 
 pub mod cadical;
 
 pub mod canon;
-// v4.35's compatibility entries (BVDecide on SymM, DSimp.zetaDelta): <= v4.34 holds those ports.
-
 pub mod d_simp;
 pub mod elab;
 pub mod eta;

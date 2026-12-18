@@ -441,8 +441,6 @@ fn mk_termination_hints(
     module = "Lean.Elab.PreDefinition.TerminationHint"
 )]
 pub fn termination_hints_none() -> TerminationHints {
-    // version-diff 4.34..4.35 (V4_35): the field added in v4.35 is gated where the hints are
-    // built (`if_else_ge_4_35!`).
     use lean_types::init::prelude::{Syntax, SyntaxApi};
     mk_termination_hints(
         Syntax::missing(),

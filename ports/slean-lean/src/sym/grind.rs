@@ -119,9 +119,6 @@ use lean_types::lean::meta::sym::simp::simp_m::{Config as SimpConfig, Methods as
 use lean_types::lean::meta::tactic::grind::types::{Context as GrindContext, GrindState};
 use lean_types::monad::{GrindM, MetaM, SimpM};
 
-// spec 036 FR4: `Grind.mkSymSimpDischarger` is held on <= v4.35 (`slean-sym/ports-compat.txt`)
-// and does not exist on v4.33.
-
 mod grind_imports {
     lean_obj::import! {
         /// `Grind.mkSymSimpDischarger goal methods ctx s` (private): the discharger closure, as
