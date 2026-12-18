@@ -324,7 +324,7 @@ fn an_environment_of_other_imports_starts_afresh() {
     assert!(!out.contains("accepted"), "{out}");
 }
 
-/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.35.0's `type_checker.cpp` has it
+/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.34.1's `type_checker.cpp` has it
 /// too): `Bool.true` is the constant of no universe levels. An export that declares a
 /// `Bool.true.{u}` does not prove `Bool.true.{1}` by `Bool.true.mk.{0}`: a kernel whose shortcut
 /// for proofs by reflection compared the names alone (as the reference kernel's did) takes
@@ -516,12 +516,12 @@ fn data(name: &str) -> PathBuf {
 /// The output Lean's test suite expects of its test at `path`: its `.out.expected`, else none.
 fn lean_test_expected(path: &std::path::Path) -> String {
     let mut p = path.as_os_str().to_owned();
-    // Lean v4.35.0's tests keep their expected output in `<file>.out.expected`.
+    // Lean v4.34.1's tests keep their expected output in `<file>.out.expected`.
     p.push(".out.expected");
     std::fs::read_to_string(p).unwrap_or_default()
 }
 
-/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.35.0's, run
+/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.34.1's, run
 /// as [`run`] runs slean (from the file's directory, on its name), with the test's environment.
 fn expected(file: &str) -> String {
     let p = data(file).with_extension("expected");
@@ -901,7 +901,7 @@ fn diagnostics_count_the_kernel_s_unfoldings() {
     }
 }
 
-/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.35's kernel takes,
+/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.34's kernel takes,
 /// and past any structure's fields) is an invalid projection, as Lean reports it, in the queries
 /// and the declaration; a reduction that makes a new such projection, which slean-kernel gives back
 /// only as the term it was decoded from, is refused (DIFFERENCES.md, terms slean's kernel cannot
@@ -1019,7 +1019,7 @@ fn numerals_are_bounded_as_lean_bounds_them() {
 /// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
 /// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
 /// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
-/// leaves the default, a negative number wraps around. Stock Lean v4.35.0's output under each value.
+/// leaves the default, a negative number wraps around. Stock Lean v4.34.1's output under each value.
 #[test]
 fn small_numerals_are_bounded_as_lean_bounds_them() {
     let Some(lean) = lean() else {
