@@ -285,7 +285,17 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
             return Some(Some(n));
         }
         match chk.find_or_load_const(n) {
-            Some(c) if matches!(*c, slean_term::decl::ConstantInfo::Defn(_)) => None,
+            // `getConstTemp?`'s `getDefInfoTemp`: a definition may unfold at `default` and `all`,
+            // below them only a reducible one.
+            Some(c) if matches!(*c, slean_term::decl::ConstantInfo::Defn(_)) => {
+                let t = chk.ctx.config().transparency;
+                if matches!(t, Transparency::Default | Transparency::All) || C::is_reducible(chk, n)
+                {
+                    None
+                } else {
+                    Some(None)
+                }
+            }
             _ => Some(None),
         }
     };
