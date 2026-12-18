@@ -89,7 +89,7 @@ fn keyed_attr(
     lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:102",
     doc,
     doc_end = "\n",
-    range = "102:0-130:3",
+    range = "102:0-127:3",
     selection = "112:26-112:40"
 )]
 #[lean_obj::lean_export(
@@ -124,11 +124,11 @@ pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
 /// syntax and don't have access to the expression tree.
 #[lean_obj::builtin_doc(
     decl = "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute",
-    lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:472",
+    lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:469",
     doc,
     doc_end = "\n",
-    range = "472:0-494:3",
-    selection = "485:26-485:48"
+    range = "469:0-491:3",
+    selection = "482:26-482:48"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2",
