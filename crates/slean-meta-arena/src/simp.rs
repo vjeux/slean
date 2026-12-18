@@ -2020,6 +2020,10 @@ fn discharge_prime<C: SimpHost>(
     if s.discharge_depth >= max {
         return Ok(false);
     }
+    // Another discharger (`simp (disch := tac)`) is a tactic the engine does not run.
+    if !s.default_discharge {
+        return decline("simp: a custom discharger");
+    }
     let used = C::simp_used_mark(chk);
     let mark = s.cache_order.len();
     s.discharge_depth += 1;
