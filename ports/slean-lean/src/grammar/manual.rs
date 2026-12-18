@@ -347,6 +347,17 @@ pub mod lean_consts {
         ctor(3, [v1304_x_3.clone(), v1304_x_2.clone(), v1304_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1 "Lean.Parser.Command.InternalSyntax.end_local_scope._closed_1" = { s("end_local_scope") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.InternalSyntax.without_check_deprecated", module = "Lean.Parser.Command")] pub c_l_lean_parser_command_internalsyntax_without_check_deprecated "Lean.Parser.Command.InternalSyntax.without_check_deprecated" = {
+        // `scoped syntax (name := without_check_deprecated) "without_check_deprecated " command :
+        // command` (Lean v4.37.0's Parser/Command.lean).
+        let command = f_l_lean_name_mkstr1(s("command"));
+        let cat = ctor(7, [command, nat(0)], 0).finish();
+        let symbol = ctor(5, [s("without_check_deprecated ")], 0).finish();
+        let andthen = f_l_lean_name_mkstr1(s("andthen"));
+        let body = ctor(2, [andthen, symbol, cat], 0).finish();
+        let kind = f_l_lean_name_mkstr5(s("Lean"), s("Parser"), s("Command"), s("InternalSyntax"), s("without_check_deprecated"));
+        ctor(3, [kind, nat(1022), body], 0).finish()
+    } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.declSigWithId", module = "Lean.PrettyPrinter.Delaborator.DeclWithSig")] pub c_l_lean_prettyprinter_delaborator_declsigwithid "Lean.PrettyPrinter.Delaborator.declSigWithId" = {
         let v1626_x_1 = G_L_LEAN_PARSER_COMMAND_DECLSIG.get().clone();
         let v1625_x_1 = G_L_LEAN_PARSER_MAXPREC.get().clone();

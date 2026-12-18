@@ -637,6 +637,68 @@ pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult
     Ok(())
 }
 
+/// `elabWithoutCheckDeprecated`: the internal `without_check_deprecated cmd` (which `expandInCmd`
+/// puts in front of a deprecated declaration): `cmd` elaborated without reporting deprecated
+/// constants and syntax.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.InternalSyntax.without_check_deprecated",
+    decl = "Lean.Elab.Command.elabWithoutCheckDeprecated",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:537"
+)]
+#[lean_obj::lean_export("Lean.Elab.Command.elabWithoutCheckDeprecated", boxed)]
+pub fn elab_without_check_deprecated(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let cmd = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1));
+    crate::elab::command::without_check_deprecated(m, |m| {
+        crate::elab::command::elab_command(m, cmd)
+    })
+}
+
+static DECLARATION: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "declaration"]));
+static DEPRECATED_ATTR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "deprecated"]));
+static WITHOUT_CHECK_DEPRECATED: LeanLazy<Name> = LeanLazy::new(|| {
+    name_of(&[
+        "Lean",
+        "Parser",
+        "Command",
+        "InternalSyntax",
+        "without_check_deprecated",
+    ])
+});
+
+/// `isDeprecatedDeclSyntax cmd` (private): whether `cmd` is a declaration with a `@[deprecated]`
+/// attribute, possibly preceded by further `in` commands.
+pub fn is_deprecated_decl_syntax(cmd: &Syntax) -> bool {
+    use slean_init::core_data::init::prelude::{syntax_get_arg, syntax_is_of_kind};
+    if syntax_is_of_kind(cmd.clone(), IN_CMD.get()) {
+        is_deprecated_decl_syntax(&syntax_get_arg(cmd, &Nat::from_u64(2)))
+    } else if syntax_is_of_kind(cmd.clone(), DECLARATION.get()) {
+        let mods = syntax_get_arg(cmd, &Nat::from_u64(0));
+        let attrs_q = slean_init::core_data::init::prelude::syntax_get_optional_q(&syntax_get_arg(
+            &mods,
+            &Nat::from_u64(1),
+        ));
+        attrs_q.get().is_some_and(|attrs| {
+            slean_init::core_data::init::meta::defs::syntax_get_sep_args(&syntax_get_arg(
+                attrs,
+                &Nat::from_u64(1),
+            ))
+            .iter()
+            .any(|a| syntax_is_of_kind(syntax_get_arg(a, &Nat::from_u64(1)), DEPRECATED_ATTR.get()))
+        })
+    } else {
+        false
+    }
+}
+
+/// The export of `isDeprecatedDeclSyntax`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.isDeprecatedDeclSyntax"
+)]
+pub fn entry_is_deprecated_decl_syntax(cmd: Syntax) -> bool {
+    is_deprecated_decl_syntax(&cmd)
+}
+
 /// `elabEoi`: end of input.
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.eoi",
@@ -2237,10 +2299,11 @@ fn elab_deprecated_syntax_replacement(
     lean_src = "Lean/Elab/BuiltinCommand.lean:777"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedSyntax", boxed)]
-pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
+pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::deprecated_syntax::basic::{
         SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
     };
+    let stx = stx.clone();
     let id = arg(&stx, 1);
     let ns = get_scope(m)?.curr_namespace().clone();
     let k = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_id(&id));
@@ -2577,7 +2640,7 @@ pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()
 static IN_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "in"]));
 
 /// `expandInCmd stx`: `cmd₁ in cmd₂` is `section cmd₁ end_local_scope 1 cmd₂ end`, at the `in`
-/// token.
+/// token; `cmd₁` is `without_check_deprecated cmd₁` when `cmd₂` is a deprecated declaration.
 #[lean_obj::builtin_macro(
     "Lean.Parser.Command.in",
     decl = "Lean.Elab.Command.expandInCmd",
@@ -2618,6 +2681,16 @@ pub fn expand_in_cmd(
         Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(args))
     };
     let atom = |s: &str| Syntax::atom(info.clone(), LString::new(s));
+    // Like the body of a deprecated declaration, the commands in front of it may use deprecated
+    // constants without a warning.
+    let cmd1 = if is_deprecated_decl_syntax(&cmd2) {
+        node(
+            WITHOUT_CHECK_DEPRECATED.get(),
+            vec![atom("without_check_deprecated"), cmd1],
+        )
+    } else {
+        cmd1
+    };
     let empty = node(NULL.get(), vec![]);
     let header = node(
         SECTION_HEADER.get(),
