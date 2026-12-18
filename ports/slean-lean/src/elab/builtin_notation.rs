@@ -1952,7 +1952,7 @@ pub fn expand_cdot_q(
                 let x1 = binders[0].clone();
                 let x = expand_cdot_mk_var_from(m, &x1, "x");
                 binders[0] = x.clone();
-                new_stx = syntax_replace(&new_stx, &|s| {
+                new_stx = crate::data::vocab::syntax::replace(&new_stx, &|s| {
                     slean_init::core_data::init::meta::defs::syntax_struct_eq(s, &x1)
                         .then(|| x.clone())
                 });
@@ -2033,21 +2033,6 @@ fn expand_cdot_go(
         kind.clone(),
         LArray::from_vec(new_args),
     ))
-}
-
-/// `Syntax.replace fn stx` (`replaceM` in `Id`): the outermost subterms `fn` maps replaced.
-fn syntax_replace(stx: &Syntax, f: &dyn Fn(&Syntax) -> Option<Syntax>) -> Syntax {
-    if let Some(r) = f(stx) {
-        return r;
-    }
-    match stx.view() {
-        SyntaxView::Node { info, kind, args } => Syntax::node(
-            info.clone(),
-            kind.clone(),
-            LArray::from_vec(args.iter().map(|a| syntax_replace(a, f)).collect()),
-        ),
-        _ => stx.clone(),
-    }
 }
 
 /// `(C.mk $elem $acc)` quoted, for `C.mk` written `raw` (a declaration and a namespace).

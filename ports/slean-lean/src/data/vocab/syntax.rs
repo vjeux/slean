@@ -1158,6 +1158,21 @@ pub fn update_leading(stx: Syntax) -> Syntax {
     let mut prev = pos(0);
     update_leading_go(&stx, &mut prev)
 }
+/// `Syntax.replace fn stx` (`replaceM` in `Id`): `fn`'s replacement of a node, else the node over
+/// its replaced arguments; `fn`'s replacement of a leaf, else the leaf.
+pub fn replace(stx: &Syntax, f: &dyn Fn(&Syntax) -> Option<Syntax>) -> Syntax {
+    if let Some(r) = f(stx) {
+        return r;
+    }
+    match stx.view() {
+        SyntaxView::Node { info, kind, args } => Syntax::node(
+            info.clone(),
+            kind.clone(),
+            LArray::from_vec(args.iter().map(|a| replace(a, f)).collect()),
+        ),
+        _ => stx.clone(),
+    }
+}
 /// `Syntax.replaceM updateLeadingAux stx` in `StateM String.Pos.Raw` (`updateLeading`'s
 /// specialization, from the position `s`): the syntax with its tokens' leading text re-split, and
 /// the position after its last token.
