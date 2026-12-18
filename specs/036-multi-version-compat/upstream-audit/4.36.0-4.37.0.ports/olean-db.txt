@@ -1,0 +1,52 @@
+# port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), olean/db lane's ledger (Environment's constant maps,
+# module data and import; Sym.Arith; Sym.Pattern and what it calls): the ported declarations whose
+# Lean source v4.37.0 changed that this lane accounted for, one `<decl>  # <how>` a line, sorted by
+# declaration: re-ported (the commit, and what changed), or checked to compute as before (why).
+Lean.Environment.displayStats  # re-ported in 056233950 (the imported constants counted over their tries; the buckets line dropped)
+Lean.Environment.find?  # computes as before: `map₁.findConstCached?` is `map₁`'s lookup memoized (misses included, outside the heartbeat count), and slean memoizes `map₁` lookups (map1_find_memo)
+Lean.Environment.findAsync?  # computes as before: `map₁.findConstCached?` is `map₁`'s lookup memoized (map1_find_memo)
+Lean.Environment.findConstVal?  # computes as before: `map₁.findConstCached?` is `map₁`'s lookup memoized (map1_find_memo)
+Lean.Environment.getModuleIdxFor?  # re-ported in 28a71fae1 (Kernel.Environment.getModuleIdxFor?: the module index from the constants' and the extra constants' tries, codegen names looked up in importedExtraConsts first)
+Lean.Environment.hasUnsafe  # computes as before: imported constants through `map₁` (memoized), the others through `findAsyncCore?`, which is `findAsync?`'s lookup; v4.37 only saves allocations
+Lean.Environment.replayConsts  # re-ported in 1ad571259 (replayKernel's doCheck, which realizeConst passes)
+Lean.Kernel.Environment  # re-ported in 788d8e868 (lean-types' layout: importedExtraConsts for const2ModIdx) and 9d4178577 (finalizeImport fills it from the extra constants' tries); its header default (Kernel.Environment._private_1) computes as before
+Lean.Kernel.Environment.find?  # re-ported in 056233950 (constants.find?, the current module's map first)
+Lean.Meta.Sym.Arith.getArithType?  # re-ported in de4cbaf72 (the operators homogeneous through homoType?) and 9c81c3af6 (borrowed argument, boxed form)
+Lean.Meta.Sym.Arith.getIsCharInst?  # re-ported in f89883ded (getCharInfo's numeral instance)
+Lean.Meta.Sym.Arith.ofPoly  # re-ported in 181eb2671 (coefficients as mkIntLitK)
+Lean.Meta.Sym.Arith.ofPower  # re-ported in 181eb2671 (variable and exponent as raw literals)
+Lean.Meta.Sym.Arith.ofRingExpr  # re-ported in 181eb2671 (mkIntLitK coefficients, raw-literal casts, variables and exponents)
+Lean.Meta.Sym.Pattern.match?  # re-ported in 8de19b0e3 (its `main`: delayed max level constraints, the new metavariables' types instantiated)
+Lean.Meta.Sym.Pattern.unify?  # re-ported in 8de19b0e3 (its `main`: delayed max level constraints, the new metavariables' types instantiated)
+Lean.Meta.Sym.isClass?  # re-ported in 8de19b0e3 (the monadic form, instantiating an assigned head, is the export)
+Lean.Meta.Sym.mkPatternFromDecl  # re-ported in 8de19b0e3 (num? passed to preprocessType; num? owned)
+Lean.Meta.Sym.mkPatternFromExpr  # re-ported in 8de19b0e3 (num? passed to preprocessType; levelParams borrowed, num? owned)
+Lean.Meta.Sym.mkProofInstArgInfo?  # re-ported in 056233950 (the monadic isClass?)
+Lean.Meta.Sym.preprocessType  # re-ported in 8de19b0e3 (instantiateMVars first, num?, the domain haves kept by zetaReduceExceptDomainHaves)
+Lean.PersistentEnvExtension.getModuleEntries  # computes as before: its helper getStateImpl only became @[inline]
+Lean.PersistentEnvExtension.getModuleIREntries  # computes as before: its helper getStateImpl only became @[inline]
+Lean.finalizeImport  # re-ported in 9d4178577 (the modules' constant tries merged lazily after checkImportConflicts, importedExtraConsts, the public view's tries, withCache)
+Lean.mkEmptyEnvironment  # re-ported in 056233950 (constants := {} as a ConstMap, no const2ModIdx)
+Lean.mkModuleData  # re-ported in 9d4178577 (extraConstNames at the exported level for a module, else the private one)
+Lean.saveModuleDataParts  # re-ported in 9d4178577 (setupTries on every part before the first save)
+Lean.throwAlreadyImported  # re-ported in 9d4178577 (takes the previous module's index)
+Lean.writeModule  # re-ported in 9d4178577 (the module data saved with its tries, setupTries)
+_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe  # computes as before: its helper getStateImpl only became @[inline]
+_private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel  # re-ported in 1ad571259 (doCheck: addDeclWithoutChecking when false)
+_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingCore?  # re-ported in f89883ded (getCharInfo: the numeral instance and symbolicChar, zpowFn?)
+_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryCommRingQ?  # re-ported in f89883ded (toCommSemiring of the CommRing instance, getCharInfo of the base, symbolicChar)
+_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommRing?  # re-ported in f89883ded (getCharInfo: the numeral instance and symbolicChar)
+_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?  # re-ported in f89883ded (charInst? and symbolicChar from getCharInfo) and 9c81c3af6 (no _redArg form)
+_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst  # re-ported in f89883ded (closed imported instance pairs cached in checkedInstsExt)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.compactVars  # computes as before: collectVars' set became a Std.HashSet; the indices are sorted by Expr.lt of their variables either way
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.gcdMonCoeffs  # re-ported in de4cbaf72 (stops at a gcd of 1)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkCertificate  # re-ported in de4cbaf72 (the cost-chosen packed, Kronecker and stepwise certificates)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkContext  # re-ported in de4cbaf72 (the natCast 0 leaf only for an empty context; NormM)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkDefEqStep  # computes as before: only its docstring changed
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.mkInvStep?  # computes as before: `Sym.isNatValue k` is `(getNatValue? k).isSome` (OfNat.ofNat of a raw literal)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeDvdCore  # re-ported in de4cbaf72 (mkContext's new form, maxChar? through skipChar)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.normalizeRelCore  # re-ported in de4cbaf72 (ring and semiring cores: constant, Kronecker and linear Int relation certificates, field identities checked at a point)
+_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.relThmName  # re-ported in de4cbaf72 (the noncommutative names only)
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl  # re-ported in 8de19b0e3 (let sides zeta-reduced after the Miller assignments, getLetValueS?, the occurs check)
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessDeclPattern  # re-ported in 8de19b0e3 (num? passed to preprocessType)
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.preprocessExprPattern  # re-ported in 8de19b0e3 (num? passed to preprocessType) and 9c81c3af6 (levelParams borrowed)

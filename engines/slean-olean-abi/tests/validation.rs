@@ -102,6 +102,14 @@ unsafe fn free(region: *mut lean_object) {
 }
 
 const HEADER: usize = 88;
+/// Where a format 4 file's compacted data starts: after the header and the data's size.
+const DATA: usize = HEADER + 8;
+
+/// The byte range of a format 4 file's compacted data (its root, then its objects).
+fn data_range(bytes: &[u8]) -> std::ops::Range<usize> {
+    let size = u64::from_le_bytes(bytes[HEADER..DATA].try_into().unwrap()) as usize;
+    DATA..DATA + size
+}
 
 /// spec 017 FR22: a copy of Init's Prelude reads; with its root pointing outside the region, or
 /// an object's tag made unknown, it is refused with a message carrying `REFUSED`, and nothing
@@ -123,15 +131,15 @@ fn a_corrupted_olean_is_refused_cleanly() {
         let ok = read(&write("Prelude.olean", &bytes), &[]).expect("a pristine copy reads");
         free(region_of(ok));
         let mut root = bytes.clone();
-        root[HEADER..HEADER + 8].copy_from_slice(&0x7777_0000_0000u64.to_le_bytes());
+        root[DATA..DATA + 8].copy_from_slice(&0x7777_0000_0000u64.to_le_bytes());
         let e = read(&write("Root.olean", &root), &[]).unwrap_err();
         assert!(e.contains(REFUSED) && e.contains("root"), "{e}");
         let mut tag = bytes.clone();
-        tag[HEADER + 8 + 7] = 255;
+        tag[DATA + 8 + 7] = 255;
         let e = read(&write("Tag.olean", &tag), &[]).unwrap_err();
         assert!(e.contains(REFUSED) && e.contains("tag 255"), "{e}");
         let mut rc = bytes.clone();
-        rc[HEADER + 8..HEADER + 12].copy_from_slice(&1i32.to_le_bytes());
+        rc[DATA + 8..DATA + 12].copy_from_slice(&1i32.to_le_bytes());
         let e = read(&write("Count.olean", &rc), &[]).unwrap_err();
         assert!(e.contains(REFUSED) && e.contains("reference count"), "{e}");
     }
@@ -165,11 +173,11 @@ fn a_corrupted_ir_part_is_refused_cleanly() {
         let ok = read(&write("Prelude.ir", &ir), &[sig_region]).expect("a pristine copy reads");
         free(region_of(ok));
         let mut tag = ir.clone();
-        tag[HEADER + 8 + 7] = 255;
+        tag[DATA + 8 + 7] = 255;
         let e = read(&write("Tag.ir", &tag), &[sig_region]).unwrap_err();
         assert!(e.contains(REFUSED), "{e}");
         let mut closure = ir.clone();
-        closure[HEADER + 8 + 7] = CLOSURE_TAG;
+        closure[DATA + 8 + 7] = CLOSURE_TAG;
         let e = read(&write("Closure.ir", &closure), &[sig_region]).unwrap_err();
         assert!(e.contains(REFUSED), "{e}");
         free(sig_region);
@@ -187,7 +195,7 @@ fn an_exact_index_cache_holding_a_closure_is_refused() {
     let d = temp_dir().join("exact-index");
     std::fs::create_dir_all(&d).unwrap();
     let mut closure = bytes.clone();
-    closure[HEADER + 8 + 7] = CLOSURE_TAG;
+    closure[DATA + 8 + 7] = CLOSURE_TAG;
     let p = d.join("0123456789abcdef.slice");
     std::fs::write(&p, &closure).unwrap();
     // SAFETY: the externs on region files of this test.
@@ -210,7 +218,8 @@ fn a_cached_dependency_gives_its_object_starts_on_demand() {
     let server = std::fs::read(lib.join("Init/Prelude.olean.server")).unwrap();
     let main_bytes = std::fs::read(&main).unwrap();
     let base = u64::from_le_bytes(main_bytes[80..88].try_into().unwrap());
-    let end = base + main_bytes.len() as u64;
+    let main_data = data_range(&main_bytes);
+    let end = base + main_data.end as u64;
     let d = temp_dir();
     // SAFETY: the externs on region files of this test.
     unsafe {
@@ -223,14 +232,15 @@ fn a_cached_dependency_gives_its_object_starts_on_demand() {
         free(region_of(s));
         // A word of the server part pointing at an object of the main part longer than a word,
         // moved one word into it.
-        let data_base = base + HEADER as u64;
+        let data_base = base + DATA as u64;
         let starts = slean_olean_abi::validate::object_starts(
-            &main_bytes[HEADER..],
+            &main_bytes[main_data.clone()],
             data_base,
             slean_olean_abi::validate::Policy::DATA,
         )
         .unwrap();
-        let at = (HEADER + 8..server.len() - 8)
+        let server_data = data_range(&server);
+        let at = (server_data.start + 8..server_data.end)
             .step_by(8)
             .find(|&o| {
                 let v = u64::from_le_bytes(server[o..o + 8].try_into().unwrap());
@@ -268,15 +278,17 @@ fn lakes_check_of_a_modules_parts() {
     std::fs::create_dir_all(&d).unwrap();
     let main_bytes = std::fs::read(&main).unwrap();
     let mut bad = std::fs::read(&server).unwrap();
-    let data_base = u64::from_le_bytes(main_bytes[80..88].try_into().unwrap()) + HEADER as u64;
-    let end = data_base + (main_bytes.len() - HEADER) as u64;
+    let data_base = u64::from_le_bytes(main_bytes[80..88].try_into().unwrap()) + DATA as u64;
+    let main_data = data_range(&main_bytes);
+    let end = data_base + main_data.len() as u64;
     let starts = slean_olean_abi::validate::object_starts(
-        &main_bytes[HEADER..],
+        &main_bytes[main_data],
         data_base,
         slean_olean_abi::validate::Policy::DATA,
     )
     .unwrap();
-    let at = (HEADER + 8..bad.len() - 8)
+    let bad_data = data_range(&bad);
+    let at = (bad_data.start + 8..bad_data.end)
         .step_by(8)
         .find(|&o| {
             let v = u64::from_le_bytes(bad[o..o + 8].try_into().unwrap());
