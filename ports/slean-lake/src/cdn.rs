@@ -230,15 +230,30 @@ fn should_prefetch(dir: &Path, toolchain: &str) -> bool {
     packages.iter().skip(1).any(|(_, build)| !build.exists()) && !checked_already(dir, toolchain)
 }
 
-/// The channel `toolchain` reads (FR2): its Lean, this slean's database format and layout.
+/// The channel `toolchain` reads (FR2): its Lean, and spec 035 FR22's channel of packs when its Lean
+/// core is a package pack (`lib/lean/core.slean`), else this slean's database format and layout.
 fn channel_of(toolchain: &Toolchain) -> slean_db::cdn::Channel {
+    if toolchain
+        .sysroot
+        .join("lib/lean")
+        .join(slean_pack_core())
+        .is_file()
+    {
+        return slean_db::cdn::Channel::of_packs(&toolchain.version, &toolchain.githash);
+    }
     slean_db::cdn::Channel {
         lean_version: toolchain.version.clone(),
         lean_githash: toolchain.githash.clone(),
         format: slean_db::format::VERSION,
         layout: slean_db::values::LAYOUT,
         revision: slean_db::cdn::REVISION,
+        pack: 0,
     }
+}
+
+/// The Lean core's package pack in a toolchain's `lib/lean` (spec 017 FR52).
+fn slean_pack_core() -> &'static str {
+    slean_db::cdn::CORE_PACK
 }
 
 /// [`prefetch`]'s work: the index, then the object and its Lake files at once, when the channel
@@ -248,6 +263,7 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
     let index = fetcher.fetch_index(slean_db::cdn::Known {
         formats: &[slean_db::format::VERSION],
         layouts: &[slean_db::values::LAYOUT],
+        packs: &[slean_db::cdn::PACK],
     })?;
     if !index.serves(&toolchain.githash) {
         return Ok(());
@@ -375,6 +391,7 @@ fn fill_from(
     let index = fetcher.fetch_index(slean_db::cdn::Known {
         formats: &[slean_db::format::VERSION],
         layouts: &[slean_db::values::LAYOUT],
+        packs: &[slean_db::cdn::PACK],
     })?;
     let githash = &toolchain.githash;
     if !index.serves(githash) {
@@ -403,9 +420,12 @@ fn fill_from(
     })?;
     notice_fetch(base, &fetcher, &entry);
     let packages = slean_db::cdn::install::packages(ws)?;
-    // spec 017 FR45: a native build (slean-lake's rule, `slean_files::from_env_for`) gets the object
+    // spec 035 FR22: a channel of packs' object is a package pack of the packages it holds; spec 017
+    // FR45: a native build (slean-lake's rule, `slean_files::from_env_for`) gets a store's object
     // as a package's `.store.slean`, nothing hydrated; otherwise its files are hydrated.
-    let mode = if crate::slean_files::from_env_for(&toolchain.sysroot) {
+    let mode = if index.channel.pack != 0 {
+        slean_db::cdn::install::Mode::Pack
+    } else if crate::slean_files::from_env_for(&toolchain.sysroot) {
         slean_db::cdn::install::Mode::Store
     } else {
         slean_db::cdn::install::Mode::Hydrate

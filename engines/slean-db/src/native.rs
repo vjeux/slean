@@ -187,6 +187,15 @@ pub fn find(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option
 /// (a) of [`find`]: the store of the search-path directory `dir`, when it holds the module `name`
 /// (one lookup per process for a directory without a store).
 pub fn find_in_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
+    find_in_value_store(dir, name, search).or_else(|| {
+        // spec 035 FR22: a package pack of the directory (a CDN install's) holding the module:
+        // held as a store's module is (its traces the install's, its parts the pack's).
+        slean_pack::adapter::package_pack_holding(dir, name).map(Held::Store)
+    })
+}
+
+/// [`find_in_store`]'s value store: the directory's `.store.slean` holding the module.
+fn find_in_value_store(dir: &Path, name: &str, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Held> {
     // `SLEAN_OLEAN=1`: the module's `.olean`, when it exists, wins over the store.
     if olean_only() {
         let mut olean = dir.to_path_buf();

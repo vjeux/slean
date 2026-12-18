@@ -457,6 +457,17 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 /// files in that directory would be.
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let name = dotted(m).unwrap_or_default();
+    // spec 035 FR22: a package pack (a CDN install's) holding the module, which Lake names as the
+    // artifact of a module it holds.
+    if crate::env::pack_read::is_package_pack(slean) {
+        let dir = slean.parent().unwrap_or(Path::new(""));
+        return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {
+            Err(crate::env::module_data::user_error(&format!(
+                "{}: no module {name}",
+                slean.display()
+            )))
+        });
+    }
     let (held, olean) = if slean.file_name().is_some_and(|f| f == STORE_FILE) {
         let mut p = slean.parent().unwrap_or(Path::new("")).to_path_buf();
         p.extend(name.split('.'));
