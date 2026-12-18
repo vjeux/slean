@@ -3,6 +3,7 @@
 
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::data::dyadic::basic::Dyadic;
+use lean_types::init::data::rat::basic::Rat;
 use lean_types::prelude::*;
 
 /// `n * 2^d`.
@@ -53,6 +54,19 @@ pub fn dyadic_of_int_with_prec(i: &Int, prec: &Int) -> Dyadic {
 #[lean_obj::lean_export("Dyadic.ofInt", boxed)]
 pub fn dyadic_of_int(i: &Int) -> Dyadic {
     dyadic_of_int_with_prec(i, &Int::from_i64(0))
+}
+
+/// `Dyadic.toRat x` (`@[coe]`, Init/Data/Dyadic/Basic.lean:130): `0` for `zero`; `ofOdd n k` is the
+/// reduced fraction `n / 2^k` when `k ≥ 0` (`n` is odd), else the integer `n * 2^(-k)`.
+#[lean_obj::lean_export("Dyadic.toRat")]
+pub fn dyadic_to_rat(x: Dyadic) -> Rat {
+    match parts(&x) {
+        None => Rat::mk(Int::from_i64(0), Nat::small(1)),
+        Some((n, k)) if crate::arith::num::is_neg(&k) => {
+            Rat::mk(shl(&n, &k.nat_abs()), Nat::small(1))
+        }
+        Some((n, k)) => Rat::mk(n, Nat::small(1).shiftl(&k.nat_abs())),
+    }
 }
 
 /// `Dyadic.add x y`: at equal precisions `ofIntWithPrec (n₁ + n₂) k₁`, else the numerator of the
@@ -177,8 +191,10 @@ pub mod lean_consts {
         pap fn p_l_dyadic_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_shiftLeft___boxed" / 2;
         pap fn p_l_dyadic_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_shiftRight___boxed" / 2;
         pap fn p_l_dyadic_sub_0() -> lean_obj::closure::Closure = "l_Dyadic_sub" / 2;
+        pap fn p_l_dyadic_torat_0() -> lean_obj::closure::Closure = "l_Dyadic_toRat" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instAdd", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_instadd "Dyadic.instAdd" = { obj(p_l_dyadic_add_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instCoeRat", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_instcoerat "Dyadic.instCoeRat" = { obj(p_l_dyadic_torat_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftLeftInt", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_insthshiftleftint "Dyadic.instHShiftLeftInt" = { obj(p_l_dyadic_shiftleft_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftLeftNat", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_insthshiftleftnat "Dyadic.instHShiftLeftNat" = { obj(p_l_dyadic_insthshiftleftnat_lam_0_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Dyadic.instHShiftRightInt", module = "Init.Data.Dyadic.Basic")] pub c_l_dyadic_insthshiftrightint "Dyadic.instHShiftRightInt" = { obj(p_l_dyadic_shiftright_boxed_0()) } }

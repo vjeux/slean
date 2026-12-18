@@ -4273,6 +4273,92 @@ fn notation_prelude_and_grind_lambdas_compute_as_their_instances_do() {
     assert!(Int::from_obj(r) == Int::from_i64(-12));
 }
 
+/// spec 002 FR28: v4.37's new Init/Std definitions compute as their Lean sources do:
+/// `Dyadic.toRat` (Init/Data/Dyadic/Basic.lean), the offsets' scalar `HDiv`/`HMul` instances
+/// (Std/Time/Date/Unit/Day.lean, … : `Int.tdiv` and `Int.mul` of the value) and `Duration`'s
+/// (Std/Time/Duration.lean: on the nanoseconds).
+#[test]
+fn v4_37_instances_compute_as_their_sources_do() {
+    use lean_obj::{Int, Obj};
+    use lean_types::init::data::dyadic::basic::Dyadic;
+    use lean_types::lean_std::time::duration::Duration;
+    use lean_types::lean_std::time::internal::unit_val::UnitVal;
+    use lean_types::prelude::*;
+    use slean_init::core_data::init::data::dyadic::basic as dy;
+    use slean_init::system::lean_std::time::{duration, instances as ti};
+    let i = |v: i64| Int::from_i64(v);
+    let rat = |d: Dyadic| {
+        let r = dy::dyadic_to_rat(d);
+        (r.num().to_i64().unwrap(), r.den().to_u64().unwrap())
+    };
+    // 0, 3/4 (`ofOdd 3 2`), 12 (`ofOdd 3 (-2)`).
+    assert_eq!(rat(Dyadic::zero()), (0, 1));
+    assert_eq!(rat(Dyadic::of_odd(i(3), i(2))), (3, 4));
+    assert_eq!(rat(Dyadic::of_odd(i(3), i(-2))), (12, 1));
+    // `Int.tdiv` rounds toward zero: -7 / 2 = -3.
+    let int_of = |o: Obj| Int::from_obj(o).to_i64().unwrap();
+    assert_eq!(
+        int_of(ti::day_inst_hdiv_offset_int_aux_1(
+            &i(-7).into_obj(),
+            &i(2).into_obj()
+        )),
+        -3
+    );
+    assert_eq!(
+        int_of(ti::hour_inst_hdiv_offset_nat_aux_1(
+            &i(-7).into_obj(),
+            Nat::small(2).into_obj()
+        )),
+        -3
+    );
+    assert_eq!(
+        int_of(ti::second_inst_hmul_nat_offset_aux_1(
+            Nat::small(3).into_obj(),
+            &i(-5).into_obj()
+        )),
+        -15
+    );
+    assert_eq!(
+        int_of(ti::week_inst_hmul_offset_int_aux_1(
+            &i(4).into_obj(),
+            &i(-2).into_obj()
+        )),
+        -8
+    );
+    // A duration of 3.5 s: halved, 1.75 s; tripled, 10.5 s.
+    let d = duration::of_nanoseconds(&UnitVal::from_obj(i(3_500_000_000).into_obj())).into_obj();
+    let parts = |o: Obj| {
+        let d = Duration::from_obj(o);
+        let s = Int::cast_ref(d.second().as_obj()).to_i64().unwrap();
+        (s, Int::cast_ref(d.nano()).to_i64().unwrap())
+    };
+    assert_eq!(
+        parts(ti::duration_inst_hdiv_nat_lam_0(
+            &d,
+            Nat::small(2).into_obj()
+        )),
+        (1, 750_000_000)
+    );
+    assert_eq!(
+        parts(ti::duration_inst_hdiv_int_lam_0(&d, &i(-2).into_obj())),
+        (-1, -750_000_000)
+    );
+    assert_eq!(
+        parts(ti::duration_inst_hmul_nat_lam_0(
+            Nat::small(3).into_obj(),
+            &d
+        )),
+        (10, 500_000_000)
+    );
+    assert_eq!(
+        parts(ti::duration_inst_hmul_nat_1_lam_0(
+            &d,
+            Nat::small(3).into_obj()
+        )),
+        (10, 500_000_000)
+    );
+}
+
 /// spec 002 FR28: the functions and compiled lambdas of the Init modules elaborator core swapped
 /// whole compute as their Lean sources do: Dyadic arithmetic (Init/Data/Dyadic/Basic.lean),
 /// `Char.succ?`/`succMany?` skipping the surrogates, character range sizes, `ByteArray`'s

@@ -904,6 +904,20 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_decide_cbv_closed_0 "Lean.Parser.Tactic.decide_cbv._closed_0" = { s("decide_cbv") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_decide_closed_0 "Lean.Parser.Tactic.decide._closed_0" = { s("decide") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.epr", module = "Init.Tactics")] pub c_l_lean_parser_tactic_epr "Lean.Parser.Tactic.epr" = {
+        let x_1 = c_l_lean_parser_tactic_optconfig();
+        let x_2 = ctor(6, [c_l_lean_parser_tactic_epr_closed_0()], 1).u8(0, 0u8).finish();
+        let x_3 = c_l_lean_parser_tactic_posconfigitem_closed_6();
+        let binary = ctor(2, [x_3, x_2, x_1], 0).finish();
+        let kind = f_l_lean_name_mkstr4(
+            c_l_lean_parser_tactic_posconfigitem_closed_1(),
+            c_l_lean_parser_tactic_posconfigitem_closed_2(),
+            c_l_lean_parser_tactic_posconfigitem_closed_3(),
+            c_l_lean_parser_tactic_epr_closed_0(),
+        );
+        ctor(3, [kind, nat(1022), binary], 0).finish()
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_epr_closed_0 "Lean.Parser.Tactic.epr._closed_0" = { s("epr") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.delta", module = "Init.Tactics")] pub c_l_lean_parser_tactic_delta "Lean.Parser.Tactic.delta" = {
         let v2726_x_1 = c_l_lean_parser_tactic_change_closed_5();
         let v2725_x_1 = c_l_lean_parser_tactic_delta_closed_4();

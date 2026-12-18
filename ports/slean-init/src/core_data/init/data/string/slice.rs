@@ -198,6 +198,26 @@ pub fn slice_inst_decidable_le(s: &Slice, t: &Slice) -> bool {
     !slice_blt(t, s)
 }
 
+/// `String.Slice.instMax`'s `max` (`_lam_0`, `maxOfLe`): `s` when `t ≤ s`, else `t`.
+#[lean_obj::lean_export("String.Slice.instMax._lam_0", boxed)]
+pub fn slice_inst_max_lam_0(s: &Slice, t: &Slice) -> Slice {
+    if slice_inst_decidable_le(t, s) {
+        s.clone()
+    } else {
+        t.clone()
+    }
+}
+
+/// `String.Slice.instMin`'s `min` (`_lam_0`, `minOfLe`): `s` when `s ≤ t`, else `t`.
+#[lean_obj::lean_export("String.Slice.instMin._lam_0", boxed)]
+pub fn slice_inst_min_lam_0(s: &Slice, t: &Slice) -> Slice {
+    if slice_inst_decidable_le(s, t) {
+        s.clone()
+    } else {
+        t.clone()
+    }
+}
+
 /// `String.Slice.subslice! s newStart newEnd` (Init/Data/String/Subslice.lean): the subslice
 /// between the two positions; when `newStart > newEnd`, its panic and `default` (the end position
 /// twice).
@@ -313,6 +333,8 @@ pub mod lean_consts {
         pap fn p_l_string_slice_compare_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_compare___boxed" / 2;
         pap fn p_l_string_slice_insttoformat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instToFormat___lam__0___boxed" / 1;
         pap fn p_l_string_slice_tostring_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_toString___boxed" / 1;
+        pap fn p_l_string_slice_instmax_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instMax___lam__0___boxed" / 2;
+        pap fn p_l_string_slice_instmin_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instMin___lam__0___boxed" / 2;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1", module = "Init.Data.String.Basic")] pub c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" = { let x_1 = 65u32; boxed(x_1 as usize) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instBEq", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
@@ -320,6 +342,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHashable", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLE", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLT", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instMax", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instmax "String.Slice.instMax" = { obj(p_l_string_slice_instmax_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instMin", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instmin "String.Slice.instMin" = { obj(p_l_string_slice_instmin_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_compare_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
