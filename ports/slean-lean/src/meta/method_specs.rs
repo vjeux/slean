@@ -385,12 +385,16 @@ pub fn is_spec_thm_name_for(env: &Environment, name: &Name) -> Option<Name> {
     spec_thm_name_for_prefix(env, name, &up, s)
 }
 
-/// `isSpecThmNameFor`'s `firstM` body for one candidate instance name `p`.
+/// `isSpecThmNameFor`'s `firstM` body for one candidate instance name `p`. The class may not be
+/// visible (a private name checked in the exported environment): no structure info, no match.
 fn spec_thm_name_for_prefix(env: &Environment, name: &Name, p: &Name, s: &LString) -> Option<Name> {
+    use lean_types::lean::structure::StructureInfoApi as _;
     let attr_data = get_attr_param(env, p)?;
-    let fields =
-        crate::env::structure::get_structure_fields(env.clone(), attr_data.cls_name().clone());
-    let found = fields.iter().any(|field_name| {
+    let cls_info =
+        crate::env::structure::get_structure_info_q(env.clone(), attr_data.cls_name().clone())
+            .get()
+            .cloned()?;
+    let found = cls_info.field_names().iter().any(|field_name| {
         is_spec_thm_like_suffix(field_name, s.as_str())
             && *name == mk_spec_theorem_name(env, p, attr_data.private_specs(), s)
     });

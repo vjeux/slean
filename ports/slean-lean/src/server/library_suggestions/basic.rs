@@ -857,8 +857,8 @@ pub fn random(
         .max_suggestions()
         .to_u64()
         .map_or(usize::MAX, |v| v as usize);
-    // `env.const2ModIdx.keysArray`; from v4.37 `env.constants.map₁.foldl (fun cs n _ => cs.push n) #[]`
-    // (the imported constants in their tries' order).
+    // `env.constants.map₁.foldl (fun cs n _ => cs.push n) #[]`: the imported constants in their
+    // tries' order.
     let consts: Vec<Name> = {
         use lean_types::lean::const_map::ConstMapApi as _;
         let consts = crate::env::environment::constants(env.clone());

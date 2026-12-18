@@ -31,9 +31,9 @@ fn max_heartbeats(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxHeartbeats"), 200000);
     to_usize(&n.mul(&Nat::small(1000)))
 }
-/// `(maxRecDepth.get opts).toUSize`; from v4.37 `kernelMaxRecDepth opts` (Lean/AddDecl.lean): 0,
-/// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
-fn max_rec_depth(opts: &Options) -> usize {
+/// `kernelMaxRecDepth opts` (private, Lean/AddDecl.lean): `maxRecDepth`, or 0 (no limit) when it
+/// does not fit a `USize`.
+fn kernel_max_rec_depth(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxRecDepth"), 512);
     n.to_u64().map_or(0, |v| v as usize)
 }
@@ -64,7 +64,7 @@ fn kernel_check_started(
         kenv.map(|k| k.as_obj()),
         cancel_tk.as_obj(),
         max_heartbeats(opts),
-        max_rec_depth(opts),
+        kernel_max_rec_depth(opts),
     );
 }
 
@@ -86,7 +86,7 @@ pub fn kernel_environment_add_decl(
         ::lean_obj::retype(slean_kernel_lean::ffi::add_decl_checked(
             ::lean_obj::retype(env),
             max_heartbeats(opts),
-            max_rec_depth(opts),
+            kernel_max_rec_depth(opts),
             ::lean_obj::retype_ref(decl),
             ::lean_obj::retype_ref(cancel_tk_q),
         ))
@@ -103,7 +103,7 @@ pub fn add_decl_aux(
     crate::env::environment::add_decl_core(
         env,
         max_heartbeats(opts),
-        max_rec_depth(opts),
+        kernel_max_rec_depth(opts),
         decl,
         cancel_tk_q,
         !skip_kernel_tc(opts),
