@@ -1,8 +1,7 @@
 //! Ports of the first-order simprocs and helpers of Lean v4.35.0's bv_decide normalizer passes
 //! (Copyright (c) 2024-2025 Lean FRO, LLC, Apache 2.0), one section per Lean file:
 //! `Normalize/ShortCircuit.lean` (`shortCircuitProc`), `Normalize/IntToBitVec.lean`
-//! (`toBitVecOfNatProc`), `Normalize/ApplyControlFlow.lean` (`applyIteSimproc`, `applyCondSimproc`),
-//! `Normalize/Structures.lean` (`projCtorProc`) and `Normalize/TypeAnalysis.lean`
+//! (`toBitVecOfNatProc`), `Normalize/Structures.lean` (`projCtorProc`) and `Normalize/TypeAnalysis.lean`
 //! (`isSupportedMatch`). The passes themselves (`Pass` closures over `PreProcessM`, `withContext`
 //! continuations, method combinators) stay Lean's.
 
@@ -32,10 +31,6 @@ crate::name! {
     BITVEC_OF_NAT = "BitVec.ofNat",
     BOOL_AND = "Bool.and",
     BOOL_NOT = "Bool.not",
-    BOOL_APPLY_COND = "Bool.apply_cond",
-    COND = "cond",
-    ITE = "ite",
-    APPLY_ITE = "apply_ite",
     HMUL = "HMul.hMul",
     MUL_BEQ_MUL_SC_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_right",
     MUL_BEQ_MUL_SC_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_left",
@@ -224,101 +219,6 @@ fn run_proc(d: &mut SimpM<'_>, expr: &Expr, width: u64, thm: Expr) -> Res<R> {
     let expr = crate::sym::sym_m::share(sym(d), lit)?;
     let proof = Expr::app(thm, crate::data::vocab::expr::mk_nat_lit(value));
     Ok(R::step(expr, proof, false, false))
-}
-
-// ----- ApplyControlFlow.lean
-
-/// `applyIteSimproc headSyms e` (`ite := true`) and `applyCondSimproc headSyms e`: push `f` into
-/// the branches of an `ite`/`cond` last argument.
-fn apply_control_flow(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr, ite: bool) -> Res<R> {
-    let rfl = || R::rfl(false, false);
-    let f = crate::data::vocab::expr::get_app_fn(e);
-    let args = crate::data::vocab::expr::get_app_args(e.clone());
-    let Some(last) = args.iter().last().cloned() else {
-        return Ok(rfl());
-    };
-    let (alpha, cc, inst, t, el) = if ite {
-        let Some(a) = le(&last, ITE.get(), 5) else {
-            return Ok(rfl());
-        };
-        (
-            a[0].clone(),
-            a[1].clone(),
-            Some(a[2].clone()),
-            a[3].clone(),
-            a[4].clone(),
-        )
-    } else {
-        let Some(a) = le(&last, COND.get(), 4) else {
-            return Ok(rfl());
-        };
-        (a[0].clone(), a[1].clone(), None, a[2].clone(), a[3].clone())
-    };
-    let ExprView::Const { decl_name, .. } = f.view() else {
-        return Ok(rfl());
-    };
-    if !head_syms.contains(decl_name) {
-        return Ok(rfl());
-    }
-    let params: Vec<Expr> = args.iter().take(args.len() - 1).cloned().collect();
-    let fn_app = params
-        .iter()
-        .fold(f.clone(), |g, a| Expr::app(g, a.clone()));
-    let new_t = Expr::app(fn_app.clone(), t.clone());
-    let new_e = Expr::app(fn_app.clone(), el.clone());
-    let some = |x: &Expr| lean_types::Option::some(x.clone());
-    let none = lean_types::Option::<Expr>::none;
-    let (name, xs, pname, pxs) = match &inst {
-        Some(inst) => (
-            ITE.get(),
-            vec![none(), some(&cc), some(inst), some(&new_t), some(&new_e)],
-            APPLY_ITE.get(),
-            vec![
-                some(&alpha),
-                none(),
-                some(&fn_app),
-                some(&cc),
-                some(inst),
-                some(&t),
-                some(&el),
-            ],
-        ),
-        None => (
-            COND.get(),
-            vec![none(), some(&cc), some(&new_t), some(&new_e)],
-            BOOL_APPLY_COND.get(),
-            vec![
-                some(&alpha),
-                none(),
-                some(&fn_app),
-                some(&cc),
-                some(&t),
-                some(&el),
-            ],
-        ),
-    };
-    let new_if = crate::meta::app_builder::exports::mk_app_opt_m(
-        d.meta_m_mut(),
-        name.clone(),
-        LArray::from_vec(xs),
-    )?;
-    let new_if = crate::sym::sym_m::share(sym(d), new_if)?;
-    let proof = crate::meta::app_builder::exports::mk_app_opt_m(
-        d.meta_m_mut(),
-        pname.clone(),
-        LArray::from_vec(pxs),
-    )?;
-    Ok(R::step(new_if, proof, false, false))
-}
-
-/// `applyIteSimproc headSyms e`.
-pub fn apply_ite_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr) -> Res<R> {
-    apply_control_flow(d, head_syms, e, true)
-}
-
-/// `applyCondSimproc headSyms e`.
-pub fn apply_cond_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr) -> Res<R> {
-    apply_control_flow(d, head_syms, e, false)
 }
 
 // ----- Structures.lean
@@ -595,18 +495,6 @@ pub fn entry_short_circuit_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.toBitVecOfNatProc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_to_bit_vec_of_nat_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     to_bit_vec_of_nat_proc(d, &e)
-}
-
-/// `applyIteSimproc headSyms e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc", boxed)]
-pub fn entry_apply_ite_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: Expr) -> Res<R> {
-    apply_ite_simproc(d, head_syms, &e)
-}
-
-/// `applyCondSimproc headSyms e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc", boxed)]
-pub fn entry_apply_cond_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: Expr) -> Res<R> {
-    apply_cond_simproc(d, head_syms, &e)
 }
 
 /// `projCtorProc projFns ctors e`.
