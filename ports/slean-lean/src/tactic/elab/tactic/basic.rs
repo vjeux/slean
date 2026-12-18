@@ -1946,10 +1946,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalTactic", boxed)]
     pub fn eval_tactic_export(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
-        // Through `eval_tactic`, so that Rust callers reach v4.37's compiled original, where the port
-        // is held (`if_else_ge_4_37!`). The port's own version breaks are gated in
-        // `eval_tactic_body`: v4.34's `checkDeprecated` test (`if_else_ge_4_34!`) and v4.36's
-        // deprecated-tactic switch (`if_else_ge_4_36!`).
+        // Through `eval_tactic`, the port Rust callers share.
         super::eval_tactic(t, stx)
     }
 

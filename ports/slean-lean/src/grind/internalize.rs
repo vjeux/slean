@@ -588,8 +588,7 @@ pub fn add_split_candidates_for_ext(
     generation: Nat,
     parent: LOption<Expr>,
 ) -> Res<()> {
-    // v4.37's one-candidate-set-per-`(f, i)` check is gated in
-    // `add_split_candidates_for_ext_found` (`if_lt_4_37!`).
+    // One candidate set per `(f, i)`: `add_split_candidates_for_ext_found` checks it.
     let Some(parent) = parent.get().cloned() else {
         return Ok(());
     };
