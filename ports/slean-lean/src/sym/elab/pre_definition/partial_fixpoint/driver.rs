@@ -1,4 +1,4 @@
-//! Port of `partialFixpoint` from Lean v4.36.0's
+//! Port of `partialFixpoint` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Main.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the driver of `partial_fixpoint`, `inductive_fixpoint` and
 //! `coinductive_fixpoint` definitions. Its helpers `replaceRecApps`, `unReplaceRecApps` and
@@ -759,11 +759,7 @@ fn partial_fixpoint_body(
             ::lean_obj::retype(LArray::from_vec(hmonos)),
         )?);
     let hmono = packed.snd().clone();
-    let fix = mk_fix_of_mon_fun(m.inner_mut(), packed_type.clone(), packed_inst, hmono)?;
-    let packed_value = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
-        m.inner_mut().inner_mut(),
-        fix,
-    )?;
+    let packed_value = mk_fix_of_mon_fun(m.inner_mut(), packed_type.clone(), packed_inst, hmono)?;
     let pv = packed_value.clone();
     trace_pf(m, || msg_cat(vec![text("packedValue: "), of_expr(pv)]))?;
     let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {

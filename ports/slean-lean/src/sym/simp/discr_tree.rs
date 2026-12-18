@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/DiscrTree.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/DiscrTree.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): discrimination tree keys of `Sym` patterns (proof and instance
 //! arguments and offset terms become wildcards) and retrieval that sees through assigned
 //! metavariables.
@@ -13,8 +13,6 @@ use lean_types::Prod;
 use lean_types::init::prelude::{BEq, Name};
 use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
 use lean_types::lean::expr::{Expr, ExprView};
-#[allow(unused_imports)]
-use lean_types::lean::meta::discr_tree::types::TrieView;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
@@ -155,13 +153,8 @@ pub fn mk_discr_tree_keys(p: Pattern) -> LArray<Key> {
 }
 
 /// `insertPattern d p v`.
-#[allow(unreachable_code)]
 #[lean_obj::lean_export("Lean.Meta.Sym.insertPattern", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn insert_pattern(inst: BEq<Obj>, d: DiscrTree<Obj>, p: Pattern, v: Obj) -> DiscrTree<Obj> {
-    // spec 036 FR4: v4.37's `DiscrTree.Trie` gains compact `.suffix` nodes and its retrieval
-    // changed (Lean/Meta/DiscrTree/Util.lean): Sym's DiscrTree ports are held there and Rust
-    // callers reach the compiled originals, so the tries stay in v4.37's shape.
-
     let keys = mk_discr_tree_keys(p);
     crate::meta::discr_tree::basic::exports::insert_key_value(inst, d, keys, v)
 }
@@ -253,16 +246,6 @@ fn push_args_todo(todo: &mut Vec<Expr>, mut e: &Expr) {
     }
 }
 
-/// `Trie.nodeValues`.
-fn node_values(c: &Trie<Obj>) -> Vec<Obj> {
-    match lean_types::compat::discr_trie_view(&lean_types::compat::discr_trie_force(c)) {
-        lean_types::compat::CompatTrieView::Chain { .. } => Vec::new(),
-        lean_types::compat::CompatTrieView::Node { vs, .. } => vs.iter().cloned().collect(),
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("a forced trie is a chain or a node"),
-    }
-}
-
 /// `getMatchLoop mctx todo c result`.
 fn get_match_loop(
     mctx: &MetavarContext,
@@ -270,53 +253,48 @@ fn get_match_loop(
     c: &Trie<Obj>,
     mut result: Vec<Obj>,
 ) -> Vec<Obj> {
-    let forced = lean_types::compat::discr_trie_force(c);
-    match lean_types::compat::discr_trie_view(&forced) {
-        lean_types::compat::CompatTrieView::Chain { key, child } => {
-            let Some(e) = todo.pop() else {
-                return result;
-            };
-            let e = resolve_assigned_mvars(mctx, eta_reduce(&e));
-            if matches!(key.view(), KeyView::Star) {
-                get_match_loop(mctx, todo, child, result)
-            } else if *key == get_key(&e) {
-                push_args_todo(&mut todo, &e);
-                get_match_loop(mctx, todo, child, result)
-            } else {
-                result
-            }
+    use lean_types::lean::meta::discr_tree::types::TrieApi;
+    let (vs, cs) = (c.vs(), c.children());
+    if todo.is_empty() {
+        result.extend(vs.iter().cloned());
+        return result;
+    }
+    let Some(first) = cs.get(0) else {
+        return result;
+    };
+    let e = todo.pop().expect("todo is not empty");
+    let e = resolve_assigned_mvars(mctx, eta_reduce(&e));
+    // `Key.star` is the minimal key.
+    if cs.len() == 1 {
+        // Only one child node.
+        if matches!(first.fst().view(), KeyView::Star) {
+            return get_match_loop(mctx, todo, first.snd(), result);
         }
-        lean_types::compat::CompatTrieView::Node { vs, children } => {
-            if todo.is_empty() {
-                result.extend(vs.iter().cloned());
-                return result;
-            }
-            let Some(first) = children.get(0) else {
-                return result;
-            };
-            let e = todo.pop().expect("todo is not empty");
-            let e = resolve_assigned_mvars(mctx, eta_reduce(&e));
-            // `Key.star` is the minimal key, and its edge is always visited.
-            if matches!(first.fst().view(), KeyView::Star) {
-                result = get_match_loop(mctx, todo.clone(), first.snd(), result);
-            }
-            match find_key(children, &get_key(&e)) {
-                None => result,
-                Some(c) => {
-                    push_args_todo(&mut todo, &e);
-                    get_match_loop(mctx, todo, c.snd(), result)
-                }
-            }
+        if *first.fst() == get_key(&e) {
+            push_args_todo(&mut todo, &e);
+            return get_match_loop(mctx, todo, first.snd(), result);
         }
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("a forced trie is a chain or a node"),
+        return result;
+    }
+    // The `Key.star` edge is always visited: `todo` is not used linearly when there are both a
+    // `Key.star` edge and an edge for `e`'s key.
+    if matches!(first.fst().view(), KeyView::Star) {
+        result = get_match_loop(mctx, todo.clone(), first.snd(), result);
+    }
+    match find_key(cs, &get_key(&e)) {
+        None => result,
+        Some(c) => {
+            push_args_todo(&mut todo, &e);
+            get_match_loop(mctx, todo, c.snd(), result)
+        }
     }
 }
 
 fn get_match_vec(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> Vec<Obj> {
+    use lean_types::lean::meta::discr_tree::types::TrieApi;
     let result = match d.root().find(&Key::star()) {
         None => Vec::new(),
-        Some(c) => node_values(c),
+        Some(c) => c.vs().iter().cloned().collect(),
     };
     let e = resolve_assigned_mvars(mctx, eta_reduce(e));
     match d.root().find(&get_key(&e)) {
@@ -332,8 +310,6 @@ fn get_match_vec(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> Vec<Obj
 /// `getMatch mctx d e`: the values of every pattern matching `e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.getMatch", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn get_match(mctx: &MetavarContext, d: &DiscrTree<Obj>, e: &Expr) -> LArray<Obj> {
-    // spec 036 FR4: held on v4.37 (see `insert_pattern`).
-
     LArray::from_vec(get_match_vec(mctx, d, e))
 }
 
@@ -366,15 +342,12 @@ fn app_fn(e: &Expr) -> &Expr {
 
 /// `getMatchWithExtra mctx d e`: the values of the patterns matching a prefix of `e`'s
 /// application, with the number of extra arguments.
-#[allow(unreachable_code)]
 #[lean_obj::lean_export("Lean.Meta.Sym.getMatchWithExtra", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn get_match_with_extra(
     mctx: &MetavarContext,
     d: &DiscrTree<Obj>,
     e: &Expr,
 ) -> LArray<Prod<Obj, Nat>> {
-    // spec 036 FR4: held on v4.37 (see `insert_pattern`).
-
     let e = resolve_assigned_mvars(mctx, eta_reduce(e));
     let e = crate::data::vocab::expr::consume_mdata(&e);
     let mut result: Vec<Prod<Obj, Nat>> = get_match_vec(mctx, d, &e)

@@ -3850,7 +3850,7 @@ lean_obj::lean_module_init! {
         steps [
             exported l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo_default,
             exported l_Lean_Elab_PartialFixpoint_instInhabitedEqnInfo,
-            init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_ -> l_Lean_Elab_PartialFixpoint_eqnInfoExt,
+            init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_3225328890____hygCtx___hyg_2_ -> l_Lean_Elab_PartialFixpoint_eqnInfoExt,
             init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_1741434721____hygCtx___hyg_2_,
         ];
     }
@@ -3906,7 +3906,7 @@ lean_obj::lean_module_init! {
         steps [
             exported l_Lean_Elab_Structural_instInhabitedEqnInfo_default,
             exported l_Lean_Elab_Structural_instInhabitedEqnInfo,
-            init l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_ -> l_Lean_Elab_Structural_eqnInfoExt,
+            init l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_3225328890____hygCtx___hyg_2_ -> l_Lean_Elab_Structural_eqnInfoExt,
             init l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2295916746____hygCtx___hyg_2_,
         ];
     }
@@ -3988,7 +3988,7 @@ lean_obj::lean_module_init! {
         steps [
             exported l_Lean_Elab_WF_instInhabitedEqnInfo_default,
             exported l_Lean_Elab_WF_instInhabitedEqnInfo,
-            init l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_ -> l_Lean_Elab_WF_eqnInfoExt,
+            init l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_3225328890____hygCtx___hyg_2_ -> l_Lean_Elab_WF_eqnInfoExt,
             init l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2013126914____hygCtx___hyg_2_,
         ];
     }

@@ -2536,7 +2536,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::parse_imports_fast::{"Lean.ParseImports.State", "Lean.PrintImportResult", "Lean.PrintImportsResult"} in "Lean.Elab.ParseImportsFast";
     derived ::lean_types::lean::elab::pattern_var::{"Lean.Elab.Term.CollectPatternVars.Context", "Lean.Elab.Term.CollectPatternVars.State"} in "Lean.Elab.PatternVar";
     derived ::lean_types::lean::elab::pre_definition::basic::{"Lean.Elab.PreDefinition"} in "Lean.Elab.PreDefinition.Basic";
-    derived ::lean_types::lean::elab::pre_definition::eqns::{"_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey"} in "Lean.Elab.PreDefinition.Eqns";
     derived ::lean_types::lean::elab::pre_definition::fixed_params::{"Lean.Elab.FixedParamPerms"} in "Lean.Elab.PreDefinition.FixedParams";
     derived ::lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::{"Lean.Elab.PartialFixpoint.EqnInfo"} in "Lean.Elab.PreDefinition.PartialFixpoint.Eqns";
     derived ::lean_types::lean::elab::pre_definition::structural::eqns::{"Lean.Elab.Structural.EqnInfo"} in "Lean.Elab.PreDefinition.Structural.Eqns";

@@ -174,13 +174,13 @@ lean_obj::import! {
 /// body: `let all := s.toArray; let exported := (s.filter fun n _ => env.hasExposedBody n).toArray;
 /// { exported, server := exported, «private» := all }` (the initFns' `_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._lam_1._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2"
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._lam_1._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.3225328890._hygCtx._hyg.2"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._lam_1._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2"
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._lam_1._@.Lean.Elab.PreDefinition.Structural.Eqns.3225328890._hygCtx._hyg.2"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._lam_1._@.Lean.Elab.PreDefinition.WF.Eqns.2576816323._hygCtx._hyg.2"
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._lam_1._@.Lean.Elab.PreDefinition.WF.Eqns.3225328890._hygCtx._hyg.2"
 )]
 pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
     use lean_obj::Value as _;
@@ -212,10 +212,8 @@ pub fn eqn_info_ext_export(env: Obj, s: Obj) -> Obj {
     .into_obj()
 }
 
-// spec 036 FR4: every slean-sym port is held on <= v4.35, and these imports name v4.36's hygiene hashes.
-
 /// `public builtin_initialize eqnInfoExt : MapDeclarationExtension EqnInfo ← mkMapDeclarationExtension
-/// (logWrites := true) (exportEntriesFn := …)`, its `asyncMode` the default `.async .mainEnv`.
+/// (exportEntriesFn := …)`, its `asyncMode` the default `.async .mainEnv`.
 fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
@@ -229,7 +227,7 @@ fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj
 
 /// `src/Lean/Elab/PreDefinition/WF/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.2576816323._hygCtx._hyg.2",
+    "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.3225328890._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -239,7 +237,7 @@ pub fn init_fn_wf_eqn_info_ext() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/Structural/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2",
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._@.Lean.Elab.PreDefinition.Structural.Eqns.3225328890._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -252,7 +250,7 @@ pub fn init_fn_structural_eqn_info_ext() -> Result<Obj, IoError> {
 
 /// `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean`'s `eqnInfoExt`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2",
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.3225328890._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -264,9 +262,9 @@ pub fn init_fn_partial_fixpoint_eqn_info_ext() -> Result<Obj, IoError> {
 }
 
 lean_obj::import! {
-    pap fn wf_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_" / 2;
-    pap fn structural_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_" / 2;
-    pap fn partial_fixpoint_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_" / 2;
+    pap fn wf_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_WF_Eqns_3225328890____hygCtx___hyg_2_" / 2;
+    pap fn structural_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_3225328890____hygCtx___hyg_2_" / 2;
+    pap fn partial_fixpoint_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_3225328890____hygCtx___hyg_2_" / 2;
 }
 
 // spec 036 FR4: held on v4.37, whose registerReservedNamePredicate takes a filter first: the compiled

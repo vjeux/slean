@@ -152,7 +152,6 @@ pub fn init_fn_sym_simp_extension_map_ref() -> Result<Obj, IoError> {
 /// A variant extension's descriptor: `{ name, initial := {}, addEntry := fun map entry =>
 /// map.insert entry.name entry.variant }` with the default `finalizeImport` and `exportEntry?`.
 fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Obj) -> Obj {
-    use lean_types::OptionApi as _;
     #[allow(unused_imports)]
     use lean_types::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,

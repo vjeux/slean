@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/BRecOn.lean` (Copyright (c) 2021
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/Structural/BRecOn.lean` (Copyright (c) 2021
 //! Microsoft Corporation, Apache 2.0): structural recursion compiled to `.brecOn` — the search
 //! for the induction hypothesis in the `below` dictionary (`toBelow`), the rewriting of
 //! recursive calls (`replaceRecApps`), and the `.brecOn` motive, functional, constant and
@@ -238,11 +238,6 @@ fn to_below_aux(
     })
 }
 
-/// `isTracingEnabledFor cls`.
-fn tracing(m: &mut MetaM<'_>) -> bool {
-    crate::core::rt::trace::is_tracing_enabled_for(m.inner(), cls())
-}
-
 /// `Positions.numIndices positions`: the number of functions over all type formers.
 pub(crate) fn num_indices(positions: &LArray<LArray<Nat>>) -> usize {
     positions.iter().map(|p| p.len()).sum()
@@ -322,7 +317,7 @@ fn with_below_dict(
     let num_type_formers = positions.len();
     let below_type = m.infer_type(below.clone())?;
     trace(m, cls(), || c(of_str("belowType: "), of_expr(&below_type)))?;
-    if tracing(m) && !crate::meta::check::exports::is_type_correct(m, below.clone())? {
+    if !crate::meta::check::exports::is_type_correct(m, below.clone())? {
         trace(m, cls(), || of_str("not type correct!"))?;
     }
     let (f, args) = get_app(&below_type);
@@ -379,7 +374,7 @@ fn with_below_dict(
                 indent_expr(&below_dict),
             )
         })?;
-        if tracing(m) && !crate::meta::check::exports::is_type_correct(m, below_dict.clone())? {
+        if !crate::meta::check::exports::is_type_correct(m, below_dict.clone())? {
             trace(m, cls(), || of_str("not type correct!"))?;
         }
         k(m, cs, below_dict)
@@ -831,35 +826,15 @@ pub fn mk_brec_on_f(
             f_type.clone(),
             &LArray::from_vec(index_major.clone()),
         )?;
-        let w = crate::meta::meta_basic::exports::whnf_forall(m, f_type.clone())?;
-        let ExprView::ForallE {
-            binder_name,
-            binder_type,
-            binder_info,
-            ..
-        } = w.view()
-        else {
-            return throw(
-                m,
-                c(
-                    of_str("unexpected type of `brecOn` argument"),
-                    indent_expr(&f_type),
+        m.forall_telescope_reducing_aux(f_type, Some(1), false, false, |m, below, _| {
+            // `below[0]!`: the runtime's out-of-bounds panic and `default` past the end.
+            let below = match below.first() {
+                Some(b) => b.clone(),
+                None => lean_types::externs::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Expr::bvar(Nat::small(0))),
+                    lean_obj::LString::new("Error: index out of bounds"),
                 ),
-            );
-        };
-        let (n, below_type) = (binder_name.clone(), binder_type.clone());
-        // `withLocalDeclNoLocalInstanceUpdate`.
-        let fvar_id = m.mk_fresh_fvar_id();
-        let lctx = crate::data::vocab::local_context::mk_local_decl(
-            m.lctx().clone(),
-            fvar_id.clone(),
-            n,
-            below_type,
-            lean_types::lean::expr::BinderInfo::from_repr(binder_info as u8),
-            lean_types::lean::local_context::LocalDeclKind::from_repr(0),
-        );
-        m.with_lctx(lctx, |m| {
-            let below = Expr::fvar(fvar_id);
+            };
             let value_new = replace_rec_apps(m, rec_arg_infos, positions, &below, &value)?;
             let mut all = index_major.clone();
             all.push(below);
