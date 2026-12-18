@@ -11,6 +11,7 @@
 
 pub mod env;
 pub mod hash;
+pub mod lean_release;
 pub mod lru;
 pub mod panic;
 pub use env::{LogTarget, debug, log, off, tune};

@@ -773,7 +773,8 @@ pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
     Ok(())
 }
 
-const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+/// `LEAN_MANUAL_ROOT`, which the interpreter's messages link to.
+const MANUAL_ROOT: &str = slean_base::lean_release::MANUAL_ROOT;
 
 struct Slot {
     code: Arc<Code>,
