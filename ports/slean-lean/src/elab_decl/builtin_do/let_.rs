@@ -1494,10 +1494,8 @@ static K_DO_ERASED_ARROW: LeanLazy<Name> =
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoErased", boxed)]
 pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
-    // instead of `doErased`, matching the same node kind.
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
-    // `(doElem| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? := $e)`
+    // `(doErased| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? := $e)`
     let s = raw(&stx);
     if !is_kind(&s, &K_DO_ERASED) {
         return throw_unsupported_syntax();
@@ -1545,8 +1543,6 @@ pub fn expand_do_erased_arrow(
     lean_types::init::prelude::State,
     Syntax,
 > {
-    // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
-    // instead of `doErased`, matching the same node kind.
     use lean_types::init::prelude::{ExceptionApi, ResultApi};
     type MR = lean_types::init::prelude::Result<
         lean_types::init::prelude::Exception,
@@ -1559,7 +1555,7 @@ pub fn expand_do_erased_arrow(
             st,
         )
     };
-    // `(doElem| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? ← $rhs)`
+    // `(doErasedArrow| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? ← $rhs)`
     if !is_kind(&stx, &K_DO_ERASED_ARROW) {
         return unsupported(st);
     }
@@ -1603,7 +1599,7 @@ pub fn expand_do_erased_arrow(
             ),
         ],
     );
-    // `(doElem| erased%$tk $[mut%$mutTk?]? $x:ident := $y)`
+    // `⟨(← `(doErased| erased%$tk $[mut%$mutTk?]? $x:ident := $y)).raw⟩`
     let erased_elem = q.node(
         K_DO_ERASED.get(),
         vec![

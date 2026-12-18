@@ -169,9 +169,7 @@ kinds! {
     K_DO_LET_REC = ["Lean", "Parser", "Term", "doLetRec"];
     K_DO_LET_ELSE = ["Lean", "Parser", "Term", "doLetElse"];
     K_DO_LET_ARROW = ["Lean", "Parser", "Term", "doLetArrow"];
-    K_CHOICE = ["choice"];
     K_DO_ERASED = ["Lean", "Parser", "Term", "doErased"];
-    K_DO_ERASED_ARROW = ["Lean", "Parser", "Term", "doErasedArrow"];
     K_DO_REASSIGN = ["Lean", "Parser", "Term", "doReassign"];
     K_DO_REASSIGN_ARROW = ["Lean", "Parser", "Term", "doReassignArrow"];
     K_DO_MATCH = ["Lean", "Parser", "Term", "doMatch"];
@@ -285,8 +283,6 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
     // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
     // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
     // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
-    // version-diff 4.35..4.36 (V4_36): v4.36 writes the `erased` quotations in category `doElem`
-    // instead of `doErased`, matching the same node kind.
     let s = Syntax::from_obj(stx.clone().into_obj());
     let env = term_env(m);
     let (env2, s2) = (env.clone(), s.clone());
@@ -423,13 +419,10 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         }
         return Ok(None);
     }
-    if is(&K_CHOICE) {
-        // `(doElem| erased $[mut]? $_)` parses as a choice between `doErasedArrow` and `doErased`.
-        if is_kind(&sarg(s, 0), &K_DO_ERASED_ARROW) && is_kind(&sarg(s, 1), &K_DO_ERASED) {
-            let (a, b) = (sarg(s, 0), sarg(s, 1));
-            if opt_n(&sarg(&a, 1), 1).is_some() && opt_n(&sarg(&b, 1), 1).is_some() {
-                return pure();
-            }
+    if is(&K_DO_ERASED) {
+        // `(doErased| erased $[mut]? $_)`
+        if opt_n(&sarg(s, 1), 1).is_some() {
+            return pure();
         }
         return Ok(None);
     }
