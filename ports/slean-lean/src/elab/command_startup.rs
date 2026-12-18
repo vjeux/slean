@@ -121,10 +121,10 @@ pub fn init_fn_trace_elab_info() -> Result<Obj, IoError> {
 /// directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Command.commandElabAttribute",
-    lean_src = "Lean/Elab/Command.lean:664",
+    lean_src = "Lean/Elab/Command.lean:643",
     doc,
-    range = "664:0-676:127",
-    selection = "675:26-675:46"
+    range = "643:0-655:127",
+    selection = "654:26-654:46"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.3618451543._hygCtx._hyg.2",

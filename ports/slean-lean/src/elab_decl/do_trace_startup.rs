@@ -106,10 +106,10 @@ pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
 /// For pure handlers, use `fun stx => return ControlInfo.pure`.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Do.controlInfoElemAttribute",
-    lean_src = "Lean/Elab/Do/InferControlInfo.lean:119",
+    lean_src = "Lean/Elab/Do/InferControlInfo.lean:121",
     doc,
-    range = "119:0-127:39",
-    selection = "126:19-126:43"
+    range = "121:0-129:39",
+    selection = "128:19-128:43"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2",
