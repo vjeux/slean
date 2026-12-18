@@ -260,3 +260,46 @@ fn a_refused_port_is_deferred_under_keep_going() {
     );
     assert!(!items.code.contains(&lam), "{}", items.code);
 }
+
+/// spec 016 FR16: an `import!` item whose symbol is Lean's mangling of no declaration (here a
+/// `_redArg` form, as a version step leaves behind) is refused, naming its file and symbol; one of
+/// a declaration is checked, and a runtime C function's (`lean_…`) is not a Lean declaration's.
+/// Before, the stale symbol was skipped and only the link of a test binary failed (multi-version
+/// bug log row 107).
+#[test]
+fn an_import_of_no_declaration_is_refused() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the branch's Lean toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let root = std::env::temp_dir().join(format!("slean-stale-import-{}", std::process::id()));
+    let src = root.join("ports").join("stale").join("src");
+    std::fs::create_dir_all(&src).expect("a temporary crate");
+    std::fs::write(
+        src.join("lib.rs"),
+        r#"lean_obj::import! {
+    fn stale() -> lean_obj::Obj = "l_Lean_Name_mkStr1___redArg";
+    fn real(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+    fn runtime(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_mk_string";
+}
+"#,
+    )
+    .expect("its source");
+    let checked = crate::lean_export::check_imports(&root, &env, &search);
+    let _ = std::fs::remove_dir_all(&root);
+    let (n, errors) = checked.expect("the imports are read");
+    assert_eq!(
+        n, 1,
+        "only `l_Lean_Name_mkStr1` is a declaration's: {errors:?}"
+    );
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("lib.rs:2: import of l_Lean_Name_mkStr1___redArg")
+            && errors[0].contains("no Lean module declares it"),
+        "{errors:?}"
+    );
+}

@@ -1031,7 +1031,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             eprintln!("abi-verify: {n} import! items match the IR");
         } else {
             fail(format!(
-                "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016):\n  {}",
+                "abi-verify: {} import! item(s) that do not match the IR (spec 016 FR16):\n  {}",
                 errors.len(),
                 errors.join("\n  ")
             ))?;
