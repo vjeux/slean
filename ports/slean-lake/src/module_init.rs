@@ -504,10 +504,10 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lake.Check.Axioms" {
-        imports ["LeanExport.Parse", "Lake.Check.Util"];
+        imports ["LeanExport.Parse", "Lake.Check.Util", "Std.Data.HashSet.Raw"];
     }
     "Lake.Check.Compare" {
-        imports ["LeanExport.Parse", "Lake.Check.Util"];
+        imports ["LeanExport.Parse", "Lake.Check.Util", "Std.Data.HashSet.Raw"];
     }
     "Lake.Check.Util" {
         imports ["Lean.Declaration", "Lean.Util.FoldConsts"];

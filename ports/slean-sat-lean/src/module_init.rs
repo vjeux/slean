@@ -10,6 +10,7 @@ lean_obj::lean_module_init! {
             "Init.Data.Hashable",
             "Init.Data.ToString.Name",
             "Std.Tactic.BVDecide.LRAT.Internal.Assignment",
+            "Std.Data.HashSet.Raw",
         ];
     }
     "Std.Tactic.BVDecide.Reflect" {
