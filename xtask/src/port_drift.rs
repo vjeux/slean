@@ -443,7 +443,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             open += 1;
             if let Some(rev) = &blame_rev {
-                drafts.push_str(&blame_draft(&root, krate, r, entries, rev));
+                // Only comments (docstrings included) changed: the Rust computes the same.
+                let comment_only = via.is_none()
+                    && ttext.as_deref().is_some_and(|tt| {
+                        strip_comments(tt)
+                            .split_whitespace()
+                            .eq(strip_comments(&btext).split_whitespace())
+                    });
+                drafts.push_str(&if comment_only {
+                    format!("{r}  # computes as before: only its comments changed in {target}\n")
+                } else {
+                    blame_draft(&root, krate, r, entries, via.as_deref(), rev)
+                });
             }
             let Some(ttext) = ttext else {
                 c.removed += 1;
@@ -531,10 +542,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// `--blame`'s draft line for the declaration `decl` of `krate`, whose exports are `entries`: the
-/// latest commit after `rev` that touched their Rust (`git log -L` over each export's function and
-/// the function of its file it delegates to), else `NOT TOUCHED` with the exports' positions.
-fn blame_draft(root: &Path, krate: &str, decl: &str, entries: &[&str], rev: &str) -> String {
+/// `--blame`'s draft line for the declaration `decl` of `krate`, whose exports are `entries` and
+/// whose changed helper (an unchanged declaration's) is `via`: the latest commit after `rev` that
+/// touched their Rust (`git log -L` over each export's function, the functions of its file it
+/// delegates to, and the helper's Rust), else `NOT TOUCHED` with the exports' positions.
+fn blame_draft(
+    root: &Path,
+    krate: &str,
+    decl: &str,
+    entries: &[&str],
+    via: Option<&str>,
+    rev: &str,
+) -> String {
     let mut files = Vec::new();
     rust_files(&root.join("ports").join(krate).join("src"), &mut files);
     let mut ranges: Vec<(String, usize, usize)> = Vec::new();
@@ -570,15 +589,37 @@ fn blame_draft(root: &Path, krate: &str, decl: &str, entries: &[&str], rev: &str
                 continue;
             };
             ranges.push((rel.clone(), attr + 1, end + 1));
-            // The function of the file the export delegates to (`super::f(…)`, `self::f(…)` or a
-            // call of a function the file defines at the top level).
-            let body = lines[fn_line..=end].join("\n");
-            for callee in called_names(&body) {
-                if let Some(start) = lines.iter().position(|l| top_level_fn(l) == Some(callee))
-                    && start != fn_line
-                    && let Some((_, cend)) = item_extent(&lines, start)
+            // The functions of the file the export delegates to (`super::f(…)`, `m::f(…)`, `f(…)`,
+            // followed through three calls) and the Rust of the changed helper it uses
+            // (`assertAt` → `assert_at`), each when the file defines exactly one function of that
+            // name.
+            let mut todo: Vec<(usize, usize, usize)> = vec![(fn_line, end, 0)];
+            let mut seen = vec![fn_line];
+            let helper = via.map(snake_case);
+            while let Some((from, to, depth)) = todo.pop() {
+                let body = lines[from..=to].join("\n");
+                let mut callees = called_names(&body);
+                if depth == 0
+                    && let Some(h) = &helper
                 {
-                    ranges.push((rel.clone(), start + 1, cend + 1));
+                    callees.push(h.as_str());
+                }
+                for callee in callees {
+                    let mut defs = lines
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, l)| fn_def_name(l) == Some(callee))
+                        .map(|(k, _)| k);
+                    if let (Some(start), None) = (defs.next(), defs.next())
+                        && !seen.contains(&start)
+                        && let Some((_, cend)) = item_extent(&lines, start)
+                    {
+                        seen.push(start);
+                        ranges.push((rel.clone(), start + 1, cend + 1));
+                        if depth < 2 {
+                            todo.push((start, cend, depth + 1));
+                        }
+                    }
                 }
             }
         }
@@ -586,43 +627,83 @@ fn blame_draft(root: &Path, krate: &str, decl: &str, entries: &[&str], rev: &str
     if ranges.is_empty() {
         return format!("{decl}  # NOT FOUND: no export site of {entries:?}\n");
     }
-    let mut cmd = std::process::Command::new("git");
-    cmd.current_dir(root)
-        .args(["log", "-s", "--format=%h%x09%s"])
-        .arg(format!("{rev}..HEAD"));
-    for (f, a, b) in &ranges {
-        cmd.arg(format!("-L{a},{b}:{f}"));
-    }
-    let latest = cmd.output().ok().and_then(|o| {
-        String::from_utf8_lossy(&o.stdout)
-            .lines()
-            .find(|l| !l.trim().is_empty())
-            .map(str::to_string)
-    });
-    match latest {
-        Some(l) => {
-            let (hash, subject) = l.split_once('\t').unwrap_or((l.as_str(), ""));
-            let subject: String = subject.chars().take(72).collect();
-            format!("{decl}  # re-ported in {hash} ({subject})\n")
+    let latest_commit = |range: &str| {
+        let mut cmd = std::process::Command::new("git");
+        cmd.current_dir(root)
+            .args(["log", "-s", "--format=%h%x09%ad%x09%s", "--date=short"])
+            .arg(range);
+        for (f, a, b) in &ranges {
+            cmd.arg(format!("-L{a},{b}:{f}"));
         }
-        None => format!("{decl}  # NOT TOUCHED since {rev}: {}\n", sites.join(", ")),
+        cmd.output().ok().and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .map(|l| {
+                    let mut parts = l.splitn(3, '\t');
+                    let hash = parts.next().unwrap_or("").to_string();
+                    let date = parts.next().unwrap_or("").to_string();
+                    let subject: String = parts.next().unwrap_or("").chars().take(72).collect();
+                    (hash, date, subject)
+                })
+        })
+    };
+    match latest_commit(&format!("{rev}..HEAD")) {
+        Some((hash, _, subject)) => format!("{decl}  # re-ported in {hash} ({subject})\n"),
+        // The port may predate the branch point (a release's behavior ported early, behind a
+        // version gate since removed): name the last commit that touched it.
+        None => {
+            let last = latest_commit(rev)
+                .map(|(h, d, s)| format!("; last touched in {h} ({d}: {s})"))
+                .unwrap_or_default();
+            format!(
+                "{decl}  # NOT TOUCHED since {rev}: {}{last}\n",
+                sites.join(", ")
+            )
+        }
     }
 }
 
-/// The name of the function a top-level line defines (`fn f`, `pub fn f`, `pub(crate) fn f`).
-fn top_level_fn(line: &str) -> Option<&str> {
-    let rest = line
+/// The name of the function a line defines (`fn f`, `pub fn f`, `pub(crate) fn f`, `pub(super) fn
+/// f`, at any indentation).
+fn fn_def_name(line: &str) -> Option<&str> {
+    let t = line.trim_start();
+    let rest = t
         .strip_prefix("pub(crate) fn ")
-        .or_else(|| line.strip_prefix("pub fn "))
-        .or_else(|| line.strip_prefix("fn "))?;
+        .or_else(|| t.strip_prefix("pub(super) fn "))
+        .or_else(|| t.strip_prefix("pub fn "))
+        .or_else(|| t.strip_prefix("fn "))?;
     let end = rest
         .find(|c: char| !(c.is_alphanumeric() || c == '_'))
         .unwrap_or(rest.len());
     Some(&rest[..end])
 }
 
-/// The names `body` calls: `super::f(`, `self::f(` and bare `f(` (the callee's last path segment
-/// directly before `(`).
+/// The Rust name of a Lean declaration's last component: `assertAt` → `assert_at`, `shiftBV` →
+/// `shift_bv`, `applyCases?` → `apply_cases_q`, `get!` → `get_bang`, `go'` → `go_prime`.
+fn snake_case(lean: &str) -> String {
+    let mut out = String::new();
+    let mut prev_upper = false;
+    for c in lean.chars() {
+        match c {
+            '?' => out.push_str("_q"),
+            '!' => out.push_str("_bang"),
+            '\'' => out.push_str("_prime"),
+            c if c.is_uppercase() => {
+                if !out.is_empty() && !out.ends_with('_') && !prev_upper {
+                    out.push('_');
+                }
+                out.extend(c.to_lowercase());
+            }
+            c => out.push(c),
+        }
+        prev_upper = c.is_uppercase();
+    }
+    out
+}
+
+/// The names `body` calls: the last path segment directly before each `(` (`super::f(`, `m::f(`,
+/// `f(`), not a method call (`.f(`) or a definition (`fn f(`).
 fn called_names(body: &str) -> Vec<&str> {
     let b = body.as_bytes();
     let mut out = Vec::new();
@@ -635,9 +716,7 @@ fn called_names(body: &str) -> Vec<&str> {
             continue;
         }
         let before = &body[..j];
-        let qualified = before.ends_with("super::") || before.ends_with("self::");
-        let bare = !before.ends_with("::") && !before.ends_with('.') && !before.ends_with("fn ");
-        if qualified || bare {
+        if !before.ends_with('.') && !before.ends_with("fn ") {
             out.push(&body[j..i]);
         }
     }
