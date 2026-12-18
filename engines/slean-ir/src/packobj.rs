@@ -37,14 +37,16 @@ impl AsRef<[u8]> for Mapped {
 }
 
 impl PackSrc {
-    /// The pack at `path`, mapped once a process while a module of it is read (by its path and
-    /// content id: a pack replaced since is mapped again).
+    /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
+    /// `slean_pack::install::raw_path`), mapped once a process while a module of it is read (by
+    /// its path and content id: a pack replaced since is mapped again).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
         type Open = std::collections::HashMap<PathBuf, ([u8; 32], std::sync::Weak<PackSrc>)>;
         static OPEN: std::sync::Mutex<Option<Open>> = std::sync::Mutex::new(None);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
-        let map = slean_olean::archive::map_readonly(path).ok_or_else(|| e(&"cannot be mapped"))?;
+        let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
+        let map = slean_olean::archive::map_readonly(&raw).ok_or_else(|| e(&"cannot be mapped"))?;
         let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
         let id = slean_pack::raw::Pack::open(bytes.clone())
             .map_err(|x| e(&x))?
