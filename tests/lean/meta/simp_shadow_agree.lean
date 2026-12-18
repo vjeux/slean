@@ -3,7 +3,8 @@ spec 027 FR18: the native `simp` (Step 4a) gives Meta's result. A file elaborate
 process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result (the
 expression and the proof) differs from Meta's: rewriting with global theorems and hypotheses at
 the default methods (`rewritePre`/`rewritePost`, priorities, `Eq.trans` of the steps), congruence
-through applications (`congrArg`/`congrFun` and their fusions) and under `fun` (`simpLambda`:
+through applications (`congrArg`/`congrFun` and their fusions) and under `∀` (`simpForall`: `forall_congr`; an arrow by `simpArrow`'s `implies_congr`) and
+under `fun` (`simpLambda`:
 `funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
 structure projection of a constructor (`reduceProjFn?`), a `fun` of two binders applied
@@ -47,6 +48,15 @@ example (a : Nat) (h : a + a = 4) : dbl a = 4 := by simp only [dbl, h]
 example (f : Nat → Nat) : allPos (List.map f []) ↔ True := by simp
 
 example (a b : Nat) (h : a + 2 * b = 0) : (fun x y => x + 2 * y) a b = 0 := by simp only [h]
+
+example (f : Nat → Nat) (h : ∀ x, f x = x) : ∀ x : Nat, f (f x) = x := by
+  simp only [h]
+  intro x
+  rfl
+
+example (a b : Prop) (hb : b) : a → b ∧ True := by
+  simp only [and_true]
+  exact fun _ => hb
 
 example {m : Type → Type} [Monad m] [LawfulMonad m] (f : Nat → Nat → m Nat) (x : Nat)
     (l : List Nat) (mb : m Nat)

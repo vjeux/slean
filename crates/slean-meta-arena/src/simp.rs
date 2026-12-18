@@ -516,6 +516,95 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     r
 }
 
+/// `simpForall e` (Lean/Meta/Tactic/Simp/Main.lean), without `contextual`.
+fn simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    // `withParent e`
+    let parent = s.parent.replace(e);
+    let r = simp_forall_core(chk, s, e);
+    s.parent = parent;
+    r
+}
+
+fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(e) else {
+        unreachable!("a forall")
+    };
+    // `e.isArrow`: the body has no loose bound variable.
+    if chk.st.expr(b).loose_bvar_range() == 0 {
+        // `simpArrow e`: `contextual` is off, so `mkImpCongr e (← simp p) (← simp q)`.
+        let rp = simp(chk, s, d)?;
+        let rq = simp(chk, s, b)?;
+        return mk_imp_congr(chk, e, rp, rq);
+    }
+    if !crate::infer::is_prop(chk, e)? {
+        return Ok(Res::of(dsimp(chk, s, e)?));
+    }
+    if crate::infer::is_prop(chk, d)? {
+        let rd = simp(chk, s, d)?;
+        if rd.proof.is_some() {
+            return decline("simp: forall_prop_domain_congr");
+        }
+    }
+    let d = dsimp(chk, s, d)?;
+    // `withLocalDecl n bi domain fun x => withNewLemmas #[x] do …`
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        chk.ctx.mctx_mut().skip_name();
+        let x = chk.mk_local_decl(n, d, bi);
+        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+        chk.ctx.mctx_mut().open_locals.push(c);
+        crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+        with_new_lemmas(chk, s, |chk, s| {
+            let body = chk.instantiate_body(b, x);
+            let rb = simp(chk, s, body)?;
+            let e_new = crate::synth::mk_forall_fvars(chk, &[x], rb.expr)?;
+            match rb.proof {
+                None => Ok(Res::of(e_new)),
+                Some(h) => {
+                    // `mkForallCongr (← mkLambdaFVars #[x] h)`: `mkAppM ``forall_congr #[…]`.
+                    let l = crate::synth::mk_lambda_fvars(chk, &[x], h, false)?;
+                    let p = mk_app_m(chk, "forall_congr", &[l])?;
+                    Ok(Res {
+                        expr: e_new,
+                        proof: Some(p),
+                        cache: true,
+                    })
+                }
+            }
+        })
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `mkImpCongr src r₁ r₂` (Lean/Meta/Tactic/Simp/Types.lean): `src.updateForallE! r₁.expr
+/// r₂.expr`, and `Meta.mkImpCongr` (`mkAppM ``implies_congr`) of the proofs when either has one.
+fn mk_imp_congr<C: SimpHost>(chk: &mut Checker<'_, C>, src: ExprId, r1: Res, r2: Res) -> R<Res> {
+    let ExprView::Pi(n, _, _, bi) = chk.st.expr_view(src) else {
+        unreachable!("an arrow")
+    };
+    let e = chk.st.mk_pi(n, r1.expr, r2.expr, bi);
+    if r1.proof.is_none() && r2.proof.is_none() {
+        return Ok(Res::of(e));
+    }
+    let h1 = get_proof(chk, r1)?;
+    let h2 = get_proof(chk, r2)?;
+    let p = mk_app_m(chk, "implies_congr", &[h1, h2])?;
+    Ok(Res {
+        expr: e,
+        proof: Some(p),
+        cache: true,
+    })
+}
+
+/// `Result.getProof`: the proof, or `mkEqRefl r.expr`.
+fn get_proof<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res) -> R<ExprId> {
+    match r.proof {
+        Some(p) => Ok(p),
+        None => mk_eq_refl(chk, r.expr),
+    }
+}
+
 /// `withNewLemmas xs f` without `contextual`: `f`, in a fresh cache (`withFreshCache`: the old
 /// one back after) unless the discharger is well behaved.
 fn with_new_lemmas<C: SimpHost, T>(
@@ -1146,10 +1235,17 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             let e2 = reduce_fvar(chk, s, e)?;
             Ok(Res::of(e2))
         }
-        ExprView::MData(..) => decline("simp: mdata"),
+        ExprView::MData(m, x) => {
+            // `let r ← simp e; return { r with expr := mkMData m r.expr }`
+            let r = simp(chk, s, x)?;
+            Ok(Res {
+                expr: chk.st.mk_mdata(m, r.expr),
+                ..r
+            })
+        }
         ExprView::Proj(..) => decline("simp: projection"),
         ExprView::Lam(..) => simp_lambda(chk, s, e),
-        ExprView::Pi(..) => decline("simp: forall"),
+        ExprView::Pi(..) => simp_forall(chk, s, e),
         ExprView::Let(..) => decline("simp: let"),
         ExprView::BVar(_) => decline("simp: loose bound variable"),
     }
