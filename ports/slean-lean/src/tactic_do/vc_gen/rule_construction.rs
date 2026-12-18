@@ -1043,8 +1043,8 @@ pub mod exports {
     pub fn mk_frame_backward_rule(
         m: &mut MetaM<'_>,
         op: Expr,
-        info: WPApp,
+        info: &WPApp,
     ) -> MetaResult<BackwardRule> {
-        super::mk_frame_backward_rule(m, &op, &info)
+        super::mk_frame_backward_rule(m, &op, info)
     }
 }

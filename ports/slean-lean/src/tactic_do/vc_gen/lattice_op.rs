@@ -467,7 +467,7 @@ pub mod exports {
         m: &mut MetaM<'_>,
         rewrites: &lean_obj::LArray<Name>,
         e: Expr,
-        fuel: lean_obj::Nat,
+        fuel: &lean_obj::Nat,
     ) -> MetaResult<lean_types::Prod<Expr, lean_types::Option<Expr>>> {
         use lean_types::ProdApi;
         crate::tactic_do::util::init();

@@ -1464,14 +1464,16 @@ pub mod exports {
         "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.specPreOf?",
         boxed
     )]
-    pub fn spec_pre_of_q(v: &mut VCGenM<'_>, subgoals: List<MVarId>) -> MetaResult<LOption<Expr>> {
+    pub fn spec_pre_of_q(v: &mut VCGenM<'_>, subgoals: &List<MVarId>) -> MetaResult<LOption<Expr>> {
         crate::tactic_do::util::init();
-        super::spec_pre_of_q(v, &subgoals).map(LOption::from_option)
+        super::spec_pre_of_q(v, subgoals).map(LOption::from_option)
     }
 
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.findSpec",
-        boxed
+        boxed,
+        red_arg(x0, x1, x2, x3 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void),
+        red_arg_boxed
     )]
     pub fn find_spec(
         v: &mut VCGenM<'_>,
@@ -1537,20 +1539,20 @@ pub mod exports {
         v: &mut VCGenM<'_>,
         resource_ty: Expr,
         entry: lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameEntry,
-        res: lean_types::lean::meta::sym::pattern::MatchUnifyResult,
+        res: &lean_types::lean::meta::sym::pattern::MatchUnifyResult,
     ) -> MetaResult<Expr> {
         crate::tactic_do::util::init();
-        super::elab_frame(v, &resource_ty, &entry, &res)
+        super::elab_frame(v, &resource_ty, &entry, res)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.matchFrame?", boxed)]
     pub fn match_frame_q(
         v: &mut VCGenM<'_>,
         resource_ty: Expr,
-        info: WPApp,
+        info: &WPApp,
     ) -> MetaResult<LOption<Expr>> {
         crate::tactic_do::util::init();
-        super::match_frame_q(v, &resource_ty, &info).map(LOption::from_option)
+        super::match_frame_q(v, &resource_ty, info).map(LOption::from_option)
     }
 
     #[lean_obj::lean_export(

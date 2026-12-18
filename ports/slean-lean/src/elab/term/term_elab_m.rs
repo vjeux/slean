@@ -5889,10 +5889,9 @@ pub fn get_const_val(
     }
 }
 
-/// `Lean.throwError` specialized in `elabTermAux` (`TermElabM`): [`throw_error`].
+/// `Lean.throwError` specialized at `TermElabM`: [`throw_error`].
 /// Over any view of the message (spec 016: hand-written callers hold a `MessageData`, the
 /// export glue an `Obj`; the same object).
-#[lean_obj::lean_export("Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9", erased = [0], via = "Lean.Elab.Term.TermElabM", boxed, types(x1 = "lean_obj::Obj"))]
 #[lean_obj::lean_export(
     "Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3._redArg",
     via = "Lean.Elab.Term.TermElabM",
@@ -6159,12 +6158,8 @@ impl crate::elab::util::MacroLiftM for lean_types::monad::TacticM<'_> {
     }
 }
 
-/// `liftMacroM x` specialized in `elabTermAux` (`TermElabM`): [`crate::elab::util::lift_macro_m`].
-#[lean_obj::lean_export(
-    "Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0._redArg",
-    via = "Lean.Elab.Term.TermElabM",
-    boxed
-)]
+/// `liftMacroM x` in `TermElabM`: [`crate::elab::util::lift_macro_m`] (the `elabTermAux.spec_0`
+/// specialization is absent in v4.33.1).
 pub fn lift_macro_m_spec(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     crate::elab::util::lift_macro_m(m, &x)
 }
