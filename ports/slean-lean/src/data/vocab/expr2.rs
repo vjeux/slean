@@ -727,17 +727,6 @@ pub fn has_any_fvar(e: Expr, p: Obj) -> bool {
 pub fn contains_fvar(e: &Expr, f: &FVarId) -> bool {
     any_fvar(e, &|g| g == f)
 }
-/// `Expr.hasAnyMVar e p`.
-#[lean_obj::lean_export("Lean.Expr.hasAnyMVar", boxed)]
-pub fn has_any_mvar(e: Expr, p: Obj) -> bool {
-    let p = Closure::from_obj(p);
-    any_mvar(&e, &|m| p.apply1(m.clone().into_obj()).unbox() == Some(1))
-}
-/// `Expr.containsMVar e mvarId`.
-#[lean_obj::lean_export("Lean.Expr.containsMVar", boxed)]
-pub fn contains_mvar(e: &Expr, m: &MVarId) -> bool {
-    any_mvar(e, &|n| n == m)
-}
 
 /// `hasAnyFVar.visit p e` (the `let rec` of `Expr.hasAnyFVar`, Lean/Expr.lean, which compiled
 /// code calls directly): whether `p` holds of a free variable of `e`.

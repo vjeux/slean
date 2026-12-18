@@ -1618,8 +1618,6 @@ pub mod lean {
             pub static INST_INHABITED_MODULE_DATA_DEFAULT: lean_types::lean::environment::ModuleData = "l_Lean_instInhabitedModuleData_default";
             /// `Lean.instInhabitedEffectiveImport.default`
             pub static INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT: lean_types::lean::environment::EffectiveImport = "l_Lean_instInhabitedEffectiveImport_default";
-            /// `_private.Lean.Environment.0.Lean.EnvExtension.numTrackedExtsRef`
-            pub static NUM_TRACKED_EXTS_REF: lean_obj::Obj = "l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef";
             /// `_private.Lean.Environment.0.Lean.EnvExtension.envExtensionsRef`
             pub static ENV_EXTENSIONS_REF: lean_obj::Obj = "l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef";
             /// `Lean.instInhabitedAsyncConsts.default`
@@ -2853,8 +2851,6 @@ pub mod lean {
                 pub static NONCOMPUTABLE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_noncomputable";
                 /// `Lean.Parser.Command.instance`
                 pub static INSTANCE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_instance";
-                /// `Lean.Parser.Command.throwsClause`
-                pub static THROWS_CLAUSE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_throwsClause";
                 /// `Lean.Parser.Command.coinductive`
                 pub static COINDUCTIVE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_coinductive";
                 /// `Lean.Parser.Command.nonrec`
@@ -3564,8 +3560,8 @@ pub mod lean {
             pub static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_maxCtorScalarsSize";
             /// `Lean.closureMaxArgs`
             pub static CLOSURE_MAX_ARGS: lean_obj::Nat = "l_Lean_closureMaxArgs";
-            /// `Lean.maxCtorNumObjs`
-            pub static MAX_CTOR_NUM_OBJS: lean_obj::Nat = "l_Lean_maxCtorNumObjs";
+            /// `Lean.maxCtorFields`
+            pub static MAX_CTOR_FIELDS: lean_obj::Nat = "l_Lean_maxCtorFields";
             /// `Lean.maxSmallNat`
             pub static MAX_SMALL_NAT: lean_obj::Nat = "l_Lean_maxSmallNat";
         }
@@ -3861,8 +3857,6 @@ pub mod lean {
         }
         pub mod path {
             lean_obj::global! {
-                /// `_private.Lean.Util.Path.0.Lean.oleanRootCacheRef`
-                pub static OLEAN_ROOT_CACHE_REF: lean_obj::Obj = "l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef";
                 /// `Lean.searchPathRef`
                 pub static SEARCH_PATH_REF: lean_obj::Obj = "l_Lean_searchPathRef";
             }

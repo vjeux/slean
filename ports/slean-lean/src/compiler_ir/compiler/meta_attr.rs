@@ -64,7 +64,8 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
     };
     let ext_obj = crate::lean_globals::lean::compiler::meta_attr::DECL_META_EXT.get();
     let ext = ext_of(ext_obj);
-    let imported = match crate::env::environment::get_module_idx_for_q(&env, decl_name).get() {
+    // an imported declaration's module entries, else the local state
+    match crate::env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(idx) => {
             let es = crate::env::environment::get_module_entries(
                 name_set_inhabited(),
@@ -73,24 +74,21 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
                 idx,
                 OLeanLevel::Exported,
             );
-            let found =
-                crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
-                    quick_cmp(a, b).is_lt()
-                })
-                .is_some();
-            found
+            crate::compiler_ir::bin_search_by(&es, infer_for, Name::cast_ref, |a, b| {
+                quick_cmp(a, b).is_lt()
+            })
+            .is_some()
         }
-        None => false,
-    };
-    imported || {
-        let s = crate::env::env_extension::simple_get_state(
-            name_set_inhabited(),
-            ext_obj,
-            env,
-            &async_mode_of(ext_obj),
-            Name::anonymous(),
-        );
-        TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, infer_for)
+        None => {
+            let s = crate::env::env_extension::simple_get_state(
+                name_set_inhabited(),
+                ext_obj,
+                env,
+                &async_mode_of(ext_obj),
+                Name::anonymous(),
+            );
+            TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, infer_for)
+        }
     }
 }
 

@@ -8,8 +8,8 @@ use crate::env::environment::{contains_on_branch, set_exporting};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::core_m::{
-    CacheApi, Cold, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi,
-    SavedState, SavedStateApi, StateApi,
+    CacheApi, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, SavedState,
+    SavedStateApi, StateApi,
 };
 use lean_types::lean::declaration::{ConstantInfo, ConstantVal, ConstantValApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, LeanEnvironmentApi};
@@ -93,17 +93,6 @@ pub fn mk_unique_name(
 }
 
 // ----- Core.Context -----
-
-/// `Core.Context.setOptions ctx options`: the option flags re-read.
-#[lean_obj::lean_export("Lean.Core.Context.setOptions")]
-pub fn context_set_options(
-    ctx: Context,
-    options: lean_types::lean::data::options::Options,
-) -> Context {
-    let flags = crate::env::core_m::option_flags_of_options(&options);
-    let cold: Cold = ctx.to_cold().clone().with_options(options);
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
-}
 
 // ----- CoreM -----
 
@@ -319,11 +308,6 @@ pub fn get_recorded_option_nat(
 
 /// `recordOptionAccess name value` (private): inside a recording computation, the first lookup of
 /// `name` that agrees with the recording's base options.
-#[lean_obj::lean_export(
-    "_private.Lean.CoreM.0.Lean.recordOptionAccess",
-    boxed,
-    types(ret = "()")
-)]
 pub fn record_option_access(
     m: &mut CoreM<'_>,
     name: Name,
@@ -333,19 +317,6 @@ pub fn record_option_access(
         let _ = (m, name, value);
         Ok(unit())
     }
-}
-
-/// `recordExtGenAccess ext`: inside a recording computation, the generation of the
-/// generation-tracked extension `ext` the first time it is read (an untracked one panics through
-/// the original).
-#[lean_obj::lean_export("Lean.recordExtGenAccess", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
-pub fn record_ext_gen_access(
-    m: &mut CoreM<'_>,
-    ext: lean_types::lean::environment::EnvExtension<Obj>,
-) -> CoreResult<Obj> {
-    let _ = (&m, &ext);
-
-    Ok(unit())
 }
 
 /// `Compiler.getDeclNamesForCodeGen decl` (Lean/Compiler/Old.lean): the names a definition,
@@ -428,7 +399,6 @@ pub fn with_fresh_macro_scope(m: &mut CoreM<'_>, x: Obj) -> CoreResult<Obj> {
 
 /// `instMonadOptionsCoreM.checkedOptions ctx`: the options, after Lean's panic inside a recording
 /// computation.
-#[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM.checkedOptions", boxed)]
 pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Options {
     if lean_types::compat::core_ctx_is_recording_deps(ctx) {
         return core_panic(
@@ -1838,7 +1808,6 @@ pub fn core_try_catch_runtime_ex(m: &mut CoreM<'_>, x: Obj, h: Obj) -> CoreResul
 }
 
 /// `Core.withOptionsUnrestricted f x` (Lean source: src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.Core.withOptionsUnrestricted", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn with_options_unrestricted(m: &mut CoreM<'_>, f: Obj, x: Obj) -> CoreResult<Obj> {
     let st = m.state_ref().as_obj().clone();
     let ctx = m.ctx().clone().into_obj();
@@ -1891,14 +1860,6 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     Ok(())
 }
 
-/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
-#[lean_obj::lean_export("Lean.Core.modifyRecordedDeps", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    let _ = (&m, &f);
-
-    Ok(())
-}
-
 /// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`, in place.
 #[lean_obj::lean_export("Lean.Core.modifyInstLevelTypeCache", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
@@ -1920,7 +1881,3 @@ pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()
     });
     Ok(())
 }
-
-/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
-#[path = "core_m_ops/derived.rs"]
-pub mod derived;

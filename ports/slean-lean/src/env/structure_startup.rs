@@ -19,22 +19,22 @@ fn shared<T: Value>(v: T) -> T {
 }
 
 lean_obj::import! {
-    // structureExt (1029248034)
+    // structureExt (2533181092)
     pap fn se_stats_pap() -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 1;
+        "l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_2533181092____hygCtx___hyg_2____boxed" / 1;
     pap fn se_export_entries_ex_pap(zero: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__1_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 3;
+        "l___private_Lean_Structure_0__Lean_initFn___lam__1_00___x40_Lean_Structure_2533181092____hygCtx___hyg_2____boxed" / 3;
     pap fn se_export_entries_pap(zero: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__2_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_Structure_0__Lean_initFn___lam__2_00___x40_Lean_Structure_2533181092____hygCtx___hyg_2____boxed" / 2;
     pap fn se_add_entry_pap(unit: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__3_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_" / 3;
+        "l___private_Lean_Structure_0__Lean_initFn___lam__3_00___x40_Lean_Structure_2533181092____hygCtx___hyg_2_" / 3;
     pap fn se_mk_initial_pap(init: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__4_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_Structure_0__Lean_initFn___lam__4_00___x40_Lean_Structure_2533181092____hygCtx___hyg_2____boxed" / 2;
     pap fn se_add_imported_pap(init: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__5_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2____boxed" / 4;
-    // structureResolutionExt (2045624844)
+        "l___private_Lean_Structure_0__Lean_initFn___lam__5_00___x40_Lean_Structure_2533181092____hygCtx___hyg_2____boxed" / 4;
+    // structureResolutionExt (3808158513)
     pap fn sre_mk_initial_pap(init: Obj) -> Closure =
-        "l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_Structure_0__Lean_initFn___lam__0_00___x40_Lean_Structure_3808158513____hygCtx___hyg_2____boxed" / 2;
 }
 
 type Map = PersistentHashMap<Name, StructureInfo>;
@@ -49,7 +49,7 @@ static SE_INIT: LeanLazy<Obj> = LeanLazy::new(|| {
 /// (Unit × StructureState) ← registerPersistentEnvExtension { logWrites := true, … }`: its
 /// `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.1029248034._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.2533181092._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -94,7 +94,7 @@ pub fn init_fn_structure_ext() -> Result<Obj, IoError> {
 
 /// `statsFn`'s default (`_lam_0`): `fun _ => Format.nil`.
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.1029248034._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.2533181092._hygCtx._hyg.2",
     boxed
 )]
 pub fn se_stats_l(_s: &Obj) -> Obj {
@@ -105,7 +105,7 @@ pub fn se_stats_l(_s: &Obj) -> Obj {
 /// (`_lam_2`; `qsort`'s start index is captured): the infos in `Name.quickLt` order of their
 /// structure names (distinct keys, so every sort gives `qsort`'s result).
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_2._@.Lean.Structure.1029248034._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._lam_2._@.Lean.Structure.2533181092._hygCtx._hyg.2",
     boxed
 )]
 pub fn se_export_entries_l(_zero: Obj, s: &Obj) -> Obj {
@@ -120,7 +120,7 @@ pub fn se_export_entries_l(_zero: Obj, s: &Obj) -> Obj {
 
 /// `exportEntriesFnEx` (`_lam_1`): `exportEntriesFn s` at every level.
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_1._@.Lean.Structure.1029248034._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._lam_1._@.Lean.Structure.2533181092._hygCtx._hyg.2",
     boxed
 )]
 pub fn se_export_entries_ex_l(zero: Obj, _env: &Obj, s: &Obj) -> Obj {
@@ -131,7 +131,7 @@ pub fn se_export_entries_ex_l(zero: Obj, _env: &Obj, s: &Obj) -> Obj {
 /// `addEntryFn := fun (_, s) e => ((), { s with map := s.map.insert e.structName e })`
 /// (`_lam_3`, given `()`).
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_3._@.Lean.Structure.1029248034._hygCtx._hyg.2"
+    "_private.Lean.Structure.0.Lean.initFn._lam_3._@.Lean.Structure.2533181092._hygCtx._hyg.2"
 )]
 pub fn se_add_entry_l(unit: Obj, s: Obj, e: Obj) -> Obj {
     let s = Prod::<Obj, Obj>::from_obj(s);
@@ -142,7 +142,7 @@ pub fn se_add_entry_l(unit: Obj, s: Obj, e: Obj) -> Obj {
 
 /// `mkInitial := pure ((), {})` (`_lam_4`, given the state).
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_4._@.Lean.Structure.1029248034._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._lam_4._@.Lean.Structure.2533181092._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -152,7 +152,7 @@ pub fn se_mk_initial_l(init: Obj) -> Obj {
 
 /// `addImportedFn := fun _ => pure ((), {})` (`_lam_5`, given the state).
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_5._@.Lean.Structure.1029248034._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._lam_5._@.Lean.Structure.2533181092._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -163,7 +163,7 @@ pub fn se_add_imported_l(init: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
 /// `builtin_initialize structureResolutionExt : EnvExtension StructureResolutionState ←
 /// registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.2045624844._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.3808158513._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -181,7 +181,7 @@ pub fn init_fn_structure_resolution_ext() -> Result<Obj, IoError> {
 
 /// `mkInitial := pure {}` (`_lam_0`, given the state).
 #[lean_obj::lean_export(
-    "_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.2045624844._hygCtx._hyg.2",
+    "_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.3808158513._hygCtx._hyg.2",
     world,
     boxed
 )]

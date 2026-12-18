@@ -540,22 +540,15 @@ pub fn add_verso_doc_string(
     binders: Syntax,
     doc_comment: &TSyntax,
 ) -> R<()> {
-    // spec 036 FR2: Lean <= v4.35 parses Verso docstrings into `Lean.Doc.Syntax.*` instead of
-    // v4.36's `Lean.Doc.Parser.*` + `Lean.DocString.View`, and `slean-doc` exports 0 modules on
-    // <= v4.35; delegate direct Rust calls (e.g. `slean-elab-decl`) to the version's compiled
-    // `Lean.addVersoDocString`.
-
     {
-        lean_obj::import! {
-            #[slot]
-            fn add_verso_v435(
-                m: &mut TermM<'_>,
-                decl_name: lean_types::init::prelude::Name,
-                binders: Syntax,
-                doc_comment: TSyntax,
-            ) -> Result<Obj, Exception> = "l_Lean_addVersoDocString"(decl_name, binders, doc_comment, m..6);
-        }
-        add_verso_v435(t, decl_name, binders, doc_comment.clone()).map(|_| ())
+        check_not_imported(t, &decl_name)?;
+        let r = verso_doc_string(t, decl_name.clone(), binders, doc_comment)?;
+        add_verso_doc_string_core_term(
+            t,
+            decl_name,
+            r.to_verso_doc_string().clone(),
+            r.deferred_checks().clone(),
+        )
     }
 }
 
@@ -567,15 +560,14 @@ pub fn add_verso_doc_string_from_string(
     doc_comment: LString,
 ) -> R<()> {
     {
-        lean_obj::import! {
-            #[slot]
-            fn add_verso_from_str_v435(
-                m: &mut TermM<'_>,
-                decl_name: lean_types::init::prelude::Name,
-                doc_comment: LString,
-            ) -> Result<Obj, Exception> = "l_Lean_addVersoDocStringFromString"(decl_name, doc_comment, m..6);
-        }
-        add_verso_from_str_v435(t, decl_name, doc_comment).map(|_| ())
+        check_not_imported(t, &decl_name)?;
+        let r = verso_doc_string_from_string(t, decl_name.clone(), doc_comment)?;
+        add_verso_doc_string_core_term(
+            t,
+            decl_name,
+            r.to_verso_doc_string().clone(),
+            r.deferred_checks().clone(),
+        )
     }
 }
 
@@ -629,15 +621,8 @@ pub fn add_verso_mod_doc_string(
     doc: &TSyntax,
 ) -> R<()> {
     {
-        lean_obj::import! {
-            #[slot]
-            fn add_verso_mod_v435(
-                m: &mut TermM<'_>,
-                range: lean_types::lean::data::declaration_range::DeclarationRange,
-                doc: &TSyntax,
-            ) -> Result<Obj, Exception> = "l_Lean_addVersoModDocString"(range, doc, m..6);
-        }
-        add_verso_mod_v435(t, range, doc).map(|_| ())
+        let r = verso_mod_doc_string(t, range, doc)?;
+        add_verso_mod_doc_string_core_term(t, r.fst().clone(), r.snd().clone())
     }
 }
 

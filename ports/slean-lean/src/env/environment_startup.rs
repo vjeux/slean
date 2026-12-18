@@ -30,16 +30,6 @@ pub fn init_fn_env_extensions_ref() -> Result<Obj, IoError> {
     mk_ref(LArray::<Obj>::new().into_obj())
 }
 
-/// `private builtin_initialize numTrackedExtsRef : IO.Ref Nat ← IO.mkRef 0`: its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2640339748._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_num_tracked_exts_ref() -> Result<Obj, IoError> {
-    mk_ref(lean_obj::Nat::small(0).into_obj())
-}
-
 /// `builtin_initialize persistentEnvExtensionsRef : IO.Ref (Array (PersistentEnvExtension …))
 /// ← IO.mkRef #[]`: its `initFn`.
 #[lean_obj::lean_export(
@@ -54,13 +44,13 @@ pub fn init_fn_persistent_env_extensions_ref() -> Result<Obj, IoError> {
 lean_obj::import! {
     /// `defHeightOverrideExt`'s `mkInitial` (`_lam_0`, given `{}`).
     pap fn dho_mk_initial_pap(init: Obj) -> Closure =
-        "l___private_Lean_Environment_0__Lean_initFn___lam__0_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_Environment_0__Lean_initFn___lam__0_00___x40_Lean_Environment_3121880488____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `builtin_initialize defHeightOverrideExt : EnvExtension (NameMap UInt32) ←
 /// registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.2925065011._hygCtx._hyg.2",
+    "_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.3121880488._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -85,7 +75,7 @@ pub fn init_fn_def_height_override_ext() -> Result<Obj, IoError> {
 
 /// `defHeightOverrideExt`'s `mkInitial := pure {}` (`_lam_0`, given `{}`).
 #[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.initFn._lam_0._@.Lean.Environment.2925065011._hygCtx._hyg.2",
+    "_private.Lean.Environment.0.Lean.initFn._lam_0._@.Lean.Environment.3121880488._hygCtx._hyg.2",
     world,
     boxed
 )]

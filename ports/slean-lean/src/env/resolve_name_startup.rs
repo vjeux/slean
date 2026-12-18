@@ -31,7 +31,7 @@ pub fn init_fn_reserved_name_predicates_ref()
 /// decl_name%`): its `initFn`. The initial state is read from the ref when an environment is
 /// made (the compiled `_lam_0` over the ref).
 #[lean_obj::lean_export(
-    "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2",
+    "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.405991711._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -52,7 +52,7 @@ pub fn init_fn_reserved_name_predicates_ext()
 
 /// `reservedNamePredicatesExt`'s `reservedNamePredicatesRef.get`: the ref's value.
 #[lean_obj::lean_export(
-    "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2",
+    "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.405991711._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -64,5 +64,5 @@ pub fn init_fn_reserved_name_predicates_ext_lam_0(r: &lean_obj::Obj) -> lean_obj
 }
 
 lean_obj::import! {
-    pap fn reserved_name_predicates_ext_mk_initial(r: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_ResolveName_0__Lean_initFn___lam__0_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2____boxed" / 2;
+    pap fn reserved_name_predicates_ext_mk_initial(r: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_ResolveName_0__Lean_initFn___lam__0_00___x40_Lean_ResolveName_405991711____hygCtx___hyg_2____boxed" / 2;
 }

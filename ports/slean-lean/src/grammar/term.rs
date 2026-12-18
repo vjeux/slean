@@ -1551,11 +1551,12 @@ pub fn command_doc_comment() -> Parser {
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("docComment"),
         name(&["Lean", "Parser", "Command", "docComment"]), true, false), crate::parser::safe::entries::leading_node(name(
         &["Lean", "Parser", "Command", "docComment"]), Nat::small(1024), crate::grammar::extra::pp_dedent_entry(
-        &crate::parser::safe::entries::andthen(crate::grammar::command_hand::doc_comment_open(LString::new("/--")),
+        &crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("/--")),
+        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
         crate::parser::safe::entries::andthen(crate::parser::safe::doc_entries::if_verso(
         crate::lean_globals::lean::parser::term::VERSO_COMMENT_BODY.get().clone(),
         crate::lean_globals::lean::parser::term::COMMENT_BODY.get().clone()),
-        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()))))))
+        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone())))))))
 }
 
 /// A state monad that uses an actual mutable reference cell (i.e. an `ST.Ref`).
@@ -1923,25 +1924,6 @@ pub fn term_str() -> Parser {
 #[lean_obj::lean_export("Lean.Parser.Term.macroArg", module = "Lean.Parser.Term")]
 pub fn term_macro_arg() -> Parser {
     crate::parser::safe::entries::term_parser(crate::lean_globals::lean::parser::types::MAX_PREC.get().clone())
-}
-
-/// `contract_eposts% e` unfolds the `EPostSlot.set` applications and `⊥` in `e`, e.g. to an
-/// `estack⟨...⟩` expression. Used in the expansion of `throws` clauses of a `def` contract to yield
-/// simpler specs.
-#[lean_obj::builtin_parser(
-    "term",
-    decl = "Lean.Parser.Term.contractEPosts",
-    lean_src = "Lean/Parser/Term.lean:0",
-    doc
-)]
-#[lean_obj::lean_export("Lean.Parser.Term.contractEPosts", module = "Lean.Parser.Term")]
-pub fn term_contract_e_posts() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "contractEPosts"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "contractEPosts"), name(&["Lean", "Parser", "Term", "contractEPosts"]), true, false),
-        crate::parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "contractEPosts"]), Nat::small(1024),
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("contract_eposts% ")),
-        crate::parser::safe::entries::term_parser(Nat::small(0))))))
 }
 
 /// `Lean.Parser.Term.explicitUnivSuffix`

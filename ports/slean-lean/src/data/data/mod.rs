@@ -5,7 +5,6 @@ pub mod assoc_list;
 pub mod edit_distance;
 pub mod format_startup;
 pub mod fuzzy_matching;
-
 pub mod json;
 pub mod json_elab;
 pub mod json_from_to;

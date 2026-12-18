@@ -11,7 +11,6 @@ pub mod declaration_range;
 pub mod edit_distance;
 pub mod format;
 pub mod fuzzy_matching;
-pub mod html;
 pub mod iterators;
 pub mod json;
 pub mod json_rpc;

@@ -67,7 +67,6 @@ lean_obj::lean_ports! {
     module "Lean.PostprocessTraces.Basic";
     module "Lean.PostprocessTraces.Postprocessors";
     module "Lean.PostprocessTraces.PostprocessTracesCommand";
-    module "Lean.Data.Html";
     module "Lean.Data.Iterators";
     module "Lean.Data.NameMap.AdditionalOperations";
     module "Lean.Data.Iterators.Producers";
@@ -112,7 +111,6 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Sym.Arith.Reify";
     module "Lean.Meta.Tactic.BVDecide";
     module "Lean.Meta.Tactic.BVDecide.Reflect";
-    module "Lean.Cadical";
     module "Lean.Meta.Sym";
     module "Lean.Meta.Sym.DSimp";
     module "Lean.Meta.Sym.ReplaceS";
@@ -1469,14 +1467,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Tactic.BVDecide.LemmaM.withBVExprCache" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Meta.Tactic.BVDecide.LemmaM.withBVPredCache" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Meta.Tactic.BVDecide.LemmaM.withBVLogicalCache" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
-    unreferenced "Lean.Cadical.Status.ctorElim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Status.satisfiable.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Status.unknown.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Status.unsatisfiable.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Internal.Status.ctorElim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Internal.Status.satisfiable.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Internal.Status.unknown.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Expr.updateAppS!._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Expr.updateForallS!._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Expr.updateLambdaS!._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
@@ -2416,8 +2406,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Compiler.compile" = "oracle refscan 8cc031fc: no reference in slean or Mathlib's compiled code";
     derived ::lean_types::lean::attributes::{"Lean.AttributeApplicationTime", "Lean.AttributeExtensionState", "Lean.AttributeImplCore", "Lean.AttributeKind"} in "Lean.Attributes";
     derived ::lean_types::lean::aux_recursor::{"Lean.NoConfusionInfo"} in "Lean.AuxRecursor";
-    derived ::lean_types::lean::cadical::basic::{"Lean.Cadical.Status"} in "Lean.Cadical.Basic";
-    derived ::lean_types::lean::cadical::internal::{"Lean.Cadical.Internal.Status"} in "Lean.Cadical.Internal";
     derived ::lean_types::lean::class::{"Lean.ClassState"} in "Lean.Class";
     derived ::lean_types::lean::compiler::c_simp_attr::{"Lean.Compiler.CSimp.Entry", "Lean.Compiler.CSimp.State"} in "Lean.Compiler.CSimpAttr";
     derived ::lean_types::lean::compiler::closed_term_cache::{"Lean.ClosedTermCache"} in "Lean.Compiler.ClosedTermCache";
@@ -2456,8 +2444,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::data::assoc_list::{"Lean.AssocList"} in "Lean.Data.AssocList";
     derived ::lean_types::lean::data::declaration_range::{"Lean.DeclarationLocation", "Lean.DeclarationRange", "Lean.DeclarationRanges"} in "Lean.Data.DeclarationRange";
     derived ::lean_types::lean::data::fuzzy_matching::{"Lean.FuzzyMatching.CharRole", "Lean.FuzzyMatching.CharType"} in "Lean.Data.FuzzyMatching";
-    derived ::lean_types::lean::data::html::basic::{"Lean.Html"} in "Lean.Data.Html.Basic";
-    derived ::lean_types::lean::data::html::printer::{"_private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind"} in "Lean.Data.Html.Printer";
     derived ::lean_types::lean::data::iterators::producers::persistent_hash_map::{"Lean.PersistentHashMap.Zipper"} in "Lean.Data.Iterators.Producers.PersistentHashMap";
     derived ::lean_types::lean::data::json::basic::{"Lean.Json", "Lean.Json.Structured", "Lean.JsonNumber"} in "Lean.Data.Json.Basic";
     derived ::lean_types::lean::data::json::printer::{"_private.Lean.Data.Json.Printer.0.Lean.Json.CompressWorkItemKind"} in "Lean.Data.Json.Printer";

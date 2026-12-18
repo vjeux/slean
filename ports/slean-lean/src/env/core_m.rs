@@ -82,7 +82,6 @@ pub fn get_diag(opts: &Options) -> bool {
     options::get_bool(opts, DIAGNOSTICS.get(), false)
 }
 /// `OptionFlags.ofOptions opts`: the definitional-equality flags and `diagnostics`, as bits.
-#[lean_obj::lean_export("Lean.OptionFlags.ofOptions", boxed)]
 pub fn option_flags_of_options(opts: &Options) -> u16 {
     // `((opts.find? n).bind KVMap.Value.ofDataValue?).getD d` at `Bool`.
     let get_b = |n: &'static LeanLazy<Name>, d: bool| match options::find_q(opts, n.get())
@@ -126,59 +125,3 @@ pub fn is_runtime(ex: Exception) -> bool {
 }
 
 // ----- `OptionFlags`' accessors (Lean source: src/Lean/CoreM.lean): one bit each of `bits` -----
-
-/// `OptionFlags.flag b mask` (private): `mask` when `b`.
-#[lean_obj::lean_export("_private.Lean.CoreM.0.Lean.OptionFlags.flag", boxed)]
-pub fn option_flags_flag(b: bool, mask: u16) -> u16 {
-    if b { mask } else { 0 }
-}
-/// `OptionFlags.respectTransparency f`.
-#[lean_obj::lean_export("Lean.OptionFlags.respectTransparency", boxed)]
-pub fn option_flags_respect_transparency(f: u16) -> bool {
-    f & 0x001 != 0
-}
-/// `OptionFlags.respectTransparencyTypes f`.
-#[lean_obj::lean_export("Lean.OptionFlags.respectTransparencyTypes", boxed)]
-pub fn option_flags_respect_transparency_types(f: u16) -> bool {
-    f & 0x002 != 0
-}
-/// `OptionFlags.respectTransparencyInstanceSearchTypes f`.
-#[lean_obj::lean_export("Lean.OptionFlags.respectTransparencyInstanceSearchTypes", boxed)]
-pub fn option_flags_respect_transparency_instance_search_types(f: u16) -> bool {
-    f & 0x004 != 0
-}
-/// `OptionFlags.implicitBump f`.
-#[lean_obj::lean_export("Lean.OptionFlags.implicitBump", boxed)]
-pub fn option_flags_implicit_bump(f: u16) -> bool {
-    f & 0x008 != 0
-}
-/// `OptionFlags.reducibleClassField f`.
-#[lean_obj::lean_export("Lean.OptionFlags.reducibleClassField", boxed)]
-pub fn option_flags_reducible_class_field(f: u16) -> bool {
-    f & 0x010 != 0
-}
-/// `OptionFlags.lazyProjDelta f`.
-#[lean_obj::lean_export("Lean.OptionFlags.lazyProjDelta", boxed)]
-pub fn option_flags_lazy_proj_delta(f: u16) -> bool {
-    f & 0x020 != 0
-}
-/// `OptionFlags.lazyWhnfCore f`.
-#[lean_obj::lean_export("Lean.OptionFlags.lazyWhnfCore", boxed)]
-pub fn option_flags_lazy_whnf_core(f: u16) -> bool {
-    f & 0x040 != 0
-}
-/// `OptionFlags.smartUnfolding f`.
-#[lean_obj::lean_export("Lean.OptionFlags.smartUnfolding", boxed)]
-pub fn option_flags_smart_unfolding(f: u16) -> bool {
-    f & 0x080 != 0
-}
-/// `OptionFlags.throwOnStuckAfterApp f`.
-#[lean_obj::lean_export("Lean.OptionFlags.throwOnStuckAfterApp", boxed)]
-pub fn option_flags_throw_on_stuck_after_app(f: u16) -> bool {
-    f & 0x100 != 0
-}
-/// `OptionFlags.diag f`.
-#[lean_obj::lean_export("Lean.OptionFlags.diag", boxed)]
-pub fn option_flags_diag(f: u16) -> bool {
-    f & 0x200 != 0
-}

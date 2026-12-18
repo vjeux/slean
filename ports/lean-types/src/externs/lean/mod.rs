@@ -1,4 +1,3 @@
-pub mod cadical;
 pub mod compiler;
 pub mod data;
 pub mod environment;

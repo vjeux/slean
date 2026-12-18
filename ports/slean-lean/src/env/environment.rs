@@ -474,10 +474,6 @@ fn modify_state_core_slow(
 /// `modifyStateCore`'s update of a kernel environment (`_lam_0`, given the extension and `f`):
 /// `{ env with extensions := ext.modifyStateImpl env.extensions f }`, through
 /// `modifyCheckedAsync`'s task map and over the private base.
-#[lean_obj::lean_export(
-    "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore._redArg._lam_0",
-    boxed
-)]
 pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     let ext = EnvExtension::<Obj>::cast_ref(ext);
@@ -667,7 +663,6 @@ pub(crate) fn persistent_state_ref(
 
 /// `Environment.registerConstAdded env n`: the constant `n` is added now on this branch, unless it
 /// already was (`slean_record::const_added` records it).
-#[lean_obj::lean_export("Lean.Environment.registerConstAdded")]
 pub fn register_const_added(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         slean_record::const_added(keyed::name_fp(&n));
@@ -1386,13 +1381,6 @@ pub fn find_async_core_q(
 pub(crate) fn header_ref(env: &LeanEnvironment) -> &EnvironmentHeader {
     env.base().private().header()
 }
-/// `Environment.trackedGen env`.
-#[lean_obj::lean_export("Lean.Environment.trackedGen", boxed)]
-pub fn tracked_gen(env: &LeanEnvironment) -> Nat {
-    let _ = env;
-
-    Nat::small(0)
-}
 /// `Environment.header env`.
 #[lean_obj::lean_export("Lean.Environment.header", boxed)]
 pub fn header(env: &LeanEnvironment) -> EnvironmentHeader {
@@ -1458,39 +1446,13 @@ fn const_added_gen_u(env: &LeanEnvironment, n: &Name) -> Nat {
 
     Nat::small(0)
 }
-/// `Environment.constAddedGen env n`: 0 for constants not added on this branch.
-#[lean_obj::lean_export("Lean.Environment.constAddedGen", boxed)]
-pub fn const_added_gen(env: &LeanEnvironment, n: &Name) -> Nat {
-    const_added_gen_u(env, n)
-}
 /// `Environment.logDeclChange env declName`.
-#[lean_obj::lean_export("Lean.Environment.logDeclChange")]
 pub fn log_decl_change(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     let _ = &n;
 
     env
 }
-/// `Environment.checkDeclChangeLog env fromPos baseConstGen`.
-#[lean_obj::lean_export("Lean.Environment.checkDeclChangeLog", boxed)]
-pub fn check_decl_change_log(env: LeanEnvironment, from_pos: &Nat, base_const_gen: Nat) -> bool {
-    let _ = (&env, from_pos, &base_const_gen);
-
-    true
-}
-/// `Environment.markRecordingStart env`.
-#[lean_obj::lean_export("Lean.Environment.markRecordingStart")]
-pub fn mark_recording_start(env: LeanEnvironment) -> LeanEnvironment {
-    env
-}
-/// `Environment.raiseRecordingConstGen env gen`.
-#[lean_obj::lean_export("Lean.Environment.raiseRecordingConstGen")]
-pub fn raise_recording_const_gen(env: LeanEnvironment, r#gen: Nat) -> LeanEnvironment {
-    let _ = &r#gen;
-
-    env
-}
 /// `Environment.setRecordingDeps env recording`.
-#[lean_obj::lean_export("Lean.Environment.setRecordingDeps", boxed)]
 pub fn set_recording_deps(env: LeanEnvironment, recording: bool) -> LeanEnvironment {
     let _ = recording;
 
@@ -1595,21 +1557,6 @@ pub(crate) fn contains_off_branch(env: &LeanEnvironment, n: &Name) -> bool {
         async_read_part(found.as_ref().map(|c| c.const_info())),
     );
     found.is_some()
-}
-/// `Environment.realizationEnvContains env forConst c`.
-#[lean_obj::lean_export("Lean.Environment.realizationEnvContains", boxed)]
-pub fn realization_env_contains(env: LeanEnvironment, for_const: &Name, c: Name) -> bool {
-    let env = set_exporting(env, false);
-    if is_imported_const(&env, for_const) {
-        return is_imported_const(&env, &c);
-    }
-    match local_realization_ctxs(&env).get(quick_cmp, for_const) {
-        Some(ctx) => {
-            let realize_env = LeanEnvironment::from_obj(ctx.env().as_obj().clone());
-            contains(set_exporting(realize_env, false), c, true)
-        }
-        None => false,
-    }
 }
 /// `Environment.mainModule env`.
 #[lean_obj::lean_export("Lean.Environment.mainModule", boxed)]
@@ -2029,28 +1976,6 @@ pub fn env_ext_set_state(
     let f = ees_lam_0_pap(s).into_obj();
     env_ext_modify_state(ext, env, f, async_mode, Name::anonymous())
 }
-/// `EnvExtension.isGenTracked ext`.
-#[lean_obj::lean_export("Lean.EnvExtension.isGenTracked", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-pub fn env_ext_is_gen_tracked(ext: &EnvExtension<Obj>) -> bool {
-    let _ = ext;
-
-    false
-}
-/// `EnvExtension.getGenAt env genIdx`: `extGens[genIdx]!` (past the end, `lean_array_get_panic`'s
-/// message and 0).
-#[lean_obj::lean_export("Lean.EnvExtension.getGenAt", boxed)]
-pub fn env_ext_get_gen_at(env: &LeanEnvironment, gen_idx: &Nat) -> Nat {
-    let _ = (env, gen_idx);
-
-    Nat::small(0)
-}
-/// `EnvExtension.getGen ext env` (an extension without generation tracking: Lean's panic, then 0).
-#[lean_obj::lean_export("Lean.EnvExtension.getGen", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
-pub fn env_ext_get_gen(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> Nat {
-    let _ = (&ext, env);
-
-    Nat::small(0)
-}
 /// `EnvExtension.asyncMayModify ext env asyncDecl asyncMode`.
 #[lean_obj::lean_export("Lean.EnvExtension.asyncMayModify", erased = [0], boxed, red_arg(x2, x3, x4 borrowed), red_arg_boxed)]
 pub fn env_ext_async_may_modify(
@@ -2154,7 +2079,6 @@ pub fn take_new_entries_rev(new_entries: &List<Obj>, old_entries: &List<Obj>) ->
     }
 }
 /// `takeNewEntries newEntries oldEntries`: as `takeNewEntriesRev`, in `newEntries`' order.
-#[lean_obj::lean_export("Lean.takeNewEntries", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn take_new_entries(new_entries: List<Obj>, old_entries: &List<Obj>) -> List<Obj> {
     let rev = take_new_entries_rev(&new_entries, old_entries);
     let mut v: Vec<Obj> = rev.iter().cloned().collect();
@@ -3349,30 +3273,6 @@ pub fn kernel_set_diagnostics(env: LeanEnvironment, diag: Diagnostics) -> LeanEn
 #[lean_obj::lean_export("Lean.Kernel.getDiagnostics")]
 pub fn kernel_get_diagnostics(env: LeanEnvironment) -> Diagnostics {
     env.checked().get().diagnostics().clone()
-}
-
-/// `takeNewEntriesRevUnsafe newEntries oldEntries` (private): the entries of `newEntries` before
-/// it reaches `oldEntries` (by pointer), reversed.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.takeNewEntriesRevUnsafe", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
-pub fn take_new_entries_rev_unsafe(new_entries: List<Obj>, old_entries: &List<Obj>) -> List<Obj> {
-    use lean_types::ListApi;
-    let old = old_entries.clone().into_obj();
-    let mut acc = List::<Obj>::nil();
-    let mut l = new_entries.into_obj();
-    loop {
-        if l.ptr_eq(&old) {
-            return acc;
-        }
-        let cur = List::<Obj>::from_obj(l);
-        let next = match cur.view() {
-            lean_types::containers::ListView::Nil => return acc,
-            lean_types::containers::ListView::Cons { head, tail } => {
-                acc = List::cons(head.clone(), acc);
-                tail.clone().into_obj()
-            }
-        };
-        l = next;
-    }
 }
 
 // ---- `setDefHeightOverride` ----
@@ -5453,24 +5353,6 @@ pub fn get_state_unsafe_export(
     }
 }
 
-/// `EnvExtension.modifyStateCore` for Lean code ([`modify_state_core`], `f` given lazy states
-/// forced).
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5), red_arg_boxed)]
-pub fn modify_state_core_export(
-    ext: EnvExtension<Obj>,
-    env: LeanEnvironment,
-    f: Obj,
-    async_mode: &AsyncMode,
-    async_decl: Name,
-) -> LeanEnvironment {
-    let f = if scoped_lazy(ext.idx()) {
-        forcing(f, forced_slot)
-    } else {
-        f
-    };
-    modify_state_core(ext, env, f, async_mode, async_decl)
-}
-
 /// `EnvExtension.modifyStateImpl` for Lean code ([`modify_state_impl_entry`], `f` given lazy
 /// states forced).
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl", erased = [0], boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed)]
@@ -5834,28 +5716,8 @@ pub(crate) fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
         .to_string()
 }
 
-/// `panicUnrecordedRead ext` (private): the panic about a read of `ext` that
-/// `Environment.isRecordingDeps` forbids, the `Inhabited` default after it.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
-pub fn panic_unrecorded_read(
-    inh: &lean_types::init::prelude::Inhabited<Obj>,
-    ext: &EnvExtension<Obj>,
-) -> Obj {
-    use lean_types::lean::environment::EnvExtensionApi;
-    let msg = format!(
-        "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead \
-         Lean.Environment:1616:2: environment extension `{}` (index {}) read while recording \
-         dependencies, but it neither logs its writes (`logWrites`) nor is generation-tracked and \
-         read with `(genRecorded := true)` (see `Environment.isRecordingDeps`)",
-        ext_name_string(ext),
-        ext.idx()
-    );
-    lean_types::externs::init::prelude::panic_core(inh, lean_obj::LString::new(&msg))
-}
-
 /// `panicUnloggedWrite ext env` (private): the panic about an unnamed write to an extension that
 /// logs its writes, `env` after it.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn panic_unlogged_write(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> LeanEnvironment {
     let msg = format!(
         "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite \

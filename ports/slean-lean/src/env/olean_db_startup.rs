@@ -479,18 +479,18 @@ type NamespaceState = lean_types::lean::data::s_map::SMap<Name, Obj>;
 
 lean_obj::import! {
     /// `namespacesExt`'s `addEntryFn` (`initFn._lam_0`).
-    pap fn namespaces_ext_add_entry_pap() -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__0_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_" / 2;
+    pap fn namespaces_ext_add_entry_pap() -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__0_00___x40_Lean_Namespace_1373626441____hygCtx___hyg_2_" / 2;
     /// Its `statsFn` (`initFn._lam_1`).
-    pap fn namespaces_ext_stats_pap() -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__1_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed" / 1;
+    pap fn namespaces_ext_stats_pap() -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__1_00___x40_Lean_Namespace_1373626441____hygCtx___hyg_2____boxed" / 1;
     /// Its `exportEntriesFn` (`initFn._lam_2`, given the sort's lifted lower bound `0`).
-    pap fn namespaces_ext_export_pap(lo: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__2_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed" / 2;
+    pap fn namespaces_ext_export_pap(lo: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__2_00___x40_Lean_Namespace_1373626441____hygCtx___hyg_2____boxed" / 2;
     /// The core's `exportEntriesFnEx` (`initFn._lam_3`, given the same `0`).
-    pap fn namespaces_ext_export_ex_pap(lo: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__3_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed" / 3;
+    pap fn namespaces_ext_export_ex_pap(lo: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__3_00___x40_Lean_Namespace_1373626441____hygCtx___hyg_2____boxed" / 3;
     /// Its `addImportedFn` (`initFn._lam_4`, an `ImportM` action given the lifted `0` and
     /// `stage₁ := true`).
-    pap fn namespaces_ext_add_imported_pap(zero: Obj, stage1: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__4_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed" / 5;
+    pap fn namespaces_ext_add_imported_pap(zero: Obj, stage1: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__4_00___x40_Lean_Namespace_1373626441____hygCtx___hyg_2____boxed" / 5;
     /// Its `mkInitial` (`initFn._lam_5`, `pure {}` given `{}`).
-    pap fn namespaces_ext_mk_initial_pap(empty: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__5_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed" / 2;
+    pap fn namespaces_ext_mk_initial_pap(empty: Obj) -> Closure = "l___private_Lean_Namespace_0__Lean_initFn___lam__5_00___x40_Lean_Namespace_1373626441____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `Environment.Visibility.public` (`.private` is `0`).
@@ -500,7 +500,7 @@ const VISIBILITY_PUBLIC: usize = 1;
 /// registerPersistentEnvExtension {…}` (private): its `initFn`, the defaults spelled out
 /// (`asyncMode := .local`, no `replay?`, `logWrites := false`).
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._@.Lean.Namespace.2944694996._hygCtx._hyg.2",
+    "_private.Lean.Namespace.0.Lean.initFn._@.Lean.Namespace.1373626441._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -543,7 +543,7 @@ pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
 /// `namespacesExt`'s `addEntryFn`: `fun s n => s.insert n .public` (local entries are not from
 /// private imports).
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._lam_0._@.Lean.Namespace.2944694996._hygCtx._hyg.2"
+    "_private.Lean.Namespace.0.Lean.initFn._lam_0._@.Lean.Namespace.1373626441._hygCtx._hyg.2"
 )]
 pub fn namespaces_ext_add_entry(s: Obj, n: Obj) -> Obj {
     use slean_rt::containers::SMapExt as _;
@@ -554,7 +554,7 @@ pub fn namespaces_ext_add_entry(s: Obj, n: Obj) -> Obj {
 
 /// `namespacesExt`'s `statsFn`: the default `fun _ => Format.nil`.
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._lam_1._@.Lean.Namespace.2944694996._hygCtx._hyg.2",
+    "_private.Lean.Namespace.0.Lean.initFn._lam_1._@.Lean.Namespace.1373626441._hygCtx._hyg.2",
     boxed
 )]
 pub fn namespaces_ext_stats(_s: &Obj) -> Obj {
@@ -577,7 +577,7 @@ fn namespaces_sorted(s: &Obj) -> LArray<Obj> {
 
 /// `namespacesExt`'s `exportEntriesFn` (`_lo` is the sort's lifted lower bound).
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._lam_2._@.Lean.Namespace.2944694996._hygCtx._hyg.2",
+    "_private.Lean.Namespace.0.Lean.initFn._lam_2._@.Lean.Namespace.1373626441._hygCtx._hyg.2",
     boxed
 )]
 pub fn namespaces_ext_export(_lo: Obj, s: &Obj) -> Obj {
@@ -586,7 +586,7 @@ pub fn namespaces_ext_export(_lo: Obj, s: &Obj) -> Obj {
 
 /// The core's `exportEntriesFnEx`: every level gets the same entries (`OLeanEntries.uniform`).
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._lam_3._@.Lean.Namespace.2944694996._hygCtx._hyg.2",
+    "_private.Lean.Namespace.0.Lean.initFn._lam_3._@.Lean.Namespace.1373626441._hygCtx._hyg.2",
     boxed
 )]
 pub fn namespaces_ext_export_ex(_lo: Obj, _env: &Obj, s: &Obj) -> Obj {
@@ -598,7 +598,7 @@ pub fn namespaces_ext_export_ex(_lo: Obj, _env: &Obj, s: &Obj) -> Obj {
 /// namespace at the highest visibility of the modules declaring it, as the stage-2 `SMap` (Lean
 /// computes the `HashMap` first for start-up time; spec 002 FR26 keeps that shape).
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._lam_4._@.Lean.Namespace.2944694996._hygCtx._hyg.2",
+    "_private.Lean.Namespace.0.Lean.initFn._lam_4._@.Lean.Namespace.1373626441._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -635,7 +635,7 @@ pub fn namespaces_ext_add_imported(_zero: Obj, stage1: u8, entries: Obj, ctx: &O
 
 /// `namespacesExt`'s `mkInitial`: `pure {}`.
 #[lean_obj::lean_export(
-    "_private.Lean.Namespace.0.Lean.initFn._lam_5._@.Lean.Namespace.2944694996._hygCtx._hyg.2",
+    "_private.Lean.Namespace.0.Lean.initFn._lam_5._@.Lean.Namespace.1373626441._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -647,9 +647,9 @@ pub fn namespaces_ext_mk_initial(s: Obj) -> Obj {
 
 lean_obj::import! {
     /// `classExtension`'s `toArrayFn` (`initFn._lam_0`).
-    pap fn class_extension_to_array_pap() -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__0_00___x40_Lean_Class_2142862903____hygCtx___hyg_2_" / 1;
+    pap fn class_extension_to_array_pap() -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__0_00___x40_Lean_Class_903839608____hygCtx___hyg_2_" / 1;
     /// Its `addImportedFn` (`initFn._lam_1`).
-    pap fn class_extension_add_imported_pap() -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_2142862903____hygCtx___hyg_2____boxed" / 1;
+    pap fn class_extension_add_imported_pap() -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_903839608____hygCtx___hyg_2____boxed" / 1;
     /// `ClassState.addEntry`, its `addEntryFn`.
     pap fn class_state_add_entry_pap() -> Closure = "l_Lean_ClassState_addEntry" / 2;
 }
@@ -658,7 +658,7 @@ lean_obj::import! {
 /// registerSimplePersistentEnvExtension {…}`: its `initFn`, the defaults spelled out
 /// (`asyncMode := .mainOnly`, no `exportEntriesFnEx?`, no `replay?`; `logWrites := true`).
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.2142862903._hygCtx._hyg.2",
+    "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.903839608._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -687,7 +687,7 @@ pub fn init_fn_class_extension() -> Result<Obj, IoError> {
 
 /// `classExtension`'s `toArrayFn`: `fun es => es.toArray`.
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.initFn._lam_0._@.Lean.Class.2142862903._hygCtx._hyg.2"
+    "_private.Lean.Class.0.Lean.initFn._lam_0._@.Lean.Class.903839608._hygCtx._hyg.2"
 )]
 pub fn class_extension_to_array(es: Obj) -> Obj {
     list_to_array(es)
@@ -695,7 +695,7 @@ pub fn class_extension_to_array(es: Obj) -> Obj {
 
 /// `classExtension`'s `addImportedFn`: `(mkStateFromImportedEntries ClassState.addEntry {} es).switch`.
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.2142862903._hygCtx._hyg.2",
+    "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.903839608._hygCtx._hyg.2",
     boxed
 )]
 pub fn class_extension_add_imported(es: &Obj) -> Obj {
@@ -854,7 +854,7 @@ pub fn class_attr_erase(
 /// `builtin_initialize registerBuiltinAttribute { name := `univ_out_params, … }`: its `initFn`
 /// (`ref := decl_name%`).
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2",
+    "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.1274053790._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -866,7 +866,7 @@ pub fn init_fn_univ_out_params_attr() -> Result<(), IoError> {
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Class"],
             &["Lean", "initFn"],
-            4052238930,
+            1274053790,
             2,
         ),
         attr.clone(),
@@ -881,7 +881,7 @@ pub fn init_fn_univ_out_params_attr() -> Result<(), IoError> {
 /// universe parameters and the class's out-parameter positions (`classExtension.addEntry (log :=
 /// .decl decl)`).
 #[lean_obj::lean_export(
-    "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.4052238930._hygCtx._hyg.2",
+    "_private.Lean.Class.0.Lean.initFn._lam_0._@.Lean.Class.1274053790._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -992,7 +992,7 @@ pub fn univ_out_params_add(
 /// `List.elem n l` in `univ_out_params`' initializer (Lean/Class.lean; its `Name`
 /// specialization, `Name.beq`): whether `l` contains `n`.
 #[lean_obj::lean_export(
-    "List.elem._at_._private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2.spec_1",
+    "List.elem._at_._private.Lean.Class.0.Lean.initFn._@.Lean.Class.1274053790._hygCtx._hyg.2.spec_1",
     boxed
 )]
 pub fn list_elem_name(n: &Obj, l: &Obj) -> u8 {

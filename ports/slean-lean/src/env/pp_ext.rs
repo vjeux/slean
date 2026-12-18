@@ -36,7 +36,6 @@ fn opts_of(ctx: &PPContext) -> &Options {
 }
 /// `PPContext.unrestricted ctx`: the environment without dependency recording (rendering cannot
 /// affect a recorded result).
-#[lean_obj::lean_export("_private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted")]
 pub fn pp_context_unrestricted(ctx: PPContext) -> PPContext {
     let env = crate::env::environment::set_recording_deps(ctx.env().clone(), false);
     PPContext::mk(

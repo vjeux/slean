@@ -7,4 +7,3 @@ pub mod kinds {}
 
 pub mod basic;
 pub mod bitblast;
-pub mod cegar;

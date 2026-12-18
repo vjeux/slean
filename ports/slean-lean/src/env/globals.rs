@@ -251,11 +251,6 @@ pub fn register_tag_attribute_auto_1() -> Obj {
 pub fn register_enum_attributes_auto_1() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
-/// `Core.Context.optionFlags_eq`'s `:= by rfl` (src/Lean/CoreM.lean).
-#[lean_obj::lean_export("Lean.Core.Context.optionFlags_eq._autoParam", module = "Lean.CoreM")]
-pub fn core_context_option_flags_eq_auto_param() -> Obj {
-    G_BY_RFL.get().clone()
-}
 /// `Core.mkSnapshot?`'s `desc := by exact decl_name%.toString`.
 #[lean_obj::lean_export("Lean.Core.mkSnapshot?._auto_1", module = "Lean.CoreM")]
 pub fn core_mk_snapshot_q_auto_1() -> Obj {
@@ -944,7 +939,6 @@ pub fn core_inst_inhabited_core_m() -> lean_types::init::prelude::Inhabited<Obj>
 /// `instMonadWithOptionsCoreM.reportViolation opts`: the panic about a `withOptions` inside a
 /// recording computation, then `opts` unchanged (`id`, the `Inhabited (Options → Options)`
 /// default).
-#[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM.reportViolation")]
 pub fn core_report_violation(
     opts: lean_types::lean::data::options::Options,
 ) -> lean_types::lean::data::options::Options {

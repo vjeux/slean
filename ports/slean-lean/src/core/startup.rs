@@ -77,14 +77,14 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
 
 lean_obj::import! {
     /// `noConfusionExt`'s `exportEntriesFn` (`initFn._lam_0`, Lean/AuxRecursor.lean).
-    pap fn no_confusion_ext_export_pap() -> Closure = "l___private_Lean_AuxRecursor_0__Lean_initFn___lam__0_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2____boxed" / 2;
+    pap fn no_confusion_ext_export_pap() -> Closure = "l___private_Lean_AuxRecursor_0__Lean_initFn___lam__0_00___x40_Lean_AuxRecursor_1899236304____hygCtx___hyg_2____boxed" / 2;
     /// `privateConstKindsExt`'s `exportEntriesFn` (`initFn._lam_0`, given its lifted `#[]`'s
     /// capacity).
-    pap fn private_const_kinds_ext_export_pap(capacity: Obj) -> Closure = "l___private_Lean_OriginalConstKind_0__Lean_initFn___lam__0_00___x40_Lean_OriginalConstKind_661381987____hygCtx___hyg_2____boxed" / 3;
+    pap fn private_const_kinds_ext_export_pap(capacity: Obj) -> Closure = "l___private_Lean_OriginalConstKind_0__Lean_initFn___lam__0_00___x40_Lean_OriginalConstKind_2239415342____hygCtx___hyg_2____boxed" / 3;
     /// `projectionFnInfoExt`'s `exportEntriesFn` (`initFn._lam_0`, Lean/ProjFns.lean).
-    pap fn projection_fn_info_ext_export_pap() -> Closure = "l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2____boxed" / 2;
+    pap fn projection_fn_info_ext_export_pap() -> Closure = "l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2268652983____hygCtx___hyg_2____boxed" / 2;
     /// `auxParentProjInfoExt`'s `exportEntriesFn` (`initFn._lam_0`).
-    pap fn aux_parent_proj_info_ext_export_pap() -> Closure = "l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2____boxed" / 2;
+    pap fn aux_parent_proj_info_ext_export_pap() -> Closure = "l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_496916995____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `builtin_initialize protectedExt : TagDeclarationExtension ← mkTagDeclarationExtension`
@@ -102,7 +102,7 @@ pub fn init_fn_protected_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize auxRecExt : TagDeclarationExtension ← mkTagDeclarationExtension (asyncMode
 /// := .async .mainEnv) (logWrites := true)` (Lean/AuxRecursor.lean): its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.4193738739._hygCtx._hyg.2",
+    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.3890270560._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -118,7 +118,7 @@ pub fn init_fn_aux_rec_ext() -> Result<Obj, IoError> {
 /// `private builtin_initialize sparseCasesOnExt : TagDeclarationExtension ←
 /// mkTagDeclarationExtension (asyncMode := .async .mainEnv) (logWrites := true)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.163548097._hygCtx._hyg.2",
+    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.235549338._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -134,7 +134,7 @@ pub fn init_fn_sparse_cases_on_ext() -> Result<Obj, IoError> {
 /// `builtin_initialize noConfusionExt : MapDeclarationExtension NoConfusionInfo ←
 /// mkMapDeclarationExtension (asyncMode := .mainOnly) (logWrites := true)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.3873369295._hygCtx._hyg.2",
+    "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.1899236304._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -150,7 +150,7 @@ pub fn init_fn_no_confusion_ext() -> Result<Obj, IoError> {
 
 /// `noConfusionExt`'s `exportEntriesFn`: [`default_export`].
 #[lean_obj::lean_export(
-    "_private.Lean.AuxRecursor.0.Lean.initFn._lam_0._@.Lean.AuxRecursor.3873369295._hygCtx._hyg.2",
+    "_private.Lean.AuxRecursor.0.Lean.initFn._lam_0._@.Lean.AuxRecursor.1899236304._hygCtx._hyg.2",
     boxed
 )]
 pub fn no_confusion_ext_export(env: Obj, s: &Obj) -> Obj {
@@ -161,7 +161,7 @@ pub fn no_confusion_ext_export(env: Obj, s: &Obj) -> Obj {
 /// mkMapDeclarationExtension (asyncMode := .sync)` (Lean/OriginalConstKind.lean, private): its
 /// `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.OriginalConstKind.0.Lean.initFn._@.Lean.OriginalConstKind.661381987._hygCtx._hyg.2",
+    "_private.Lean.OriginalConstKind.0.Lean.initFn._@.Lean.OriginalConstKind.2239415342._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -176,7 +176,7 @@ pub fn init_fn_private_const_kinds_ext() -> Result<Obj, IoError> {
 /// `privateConstKindsExt`'s `exportEntriesFn`: [`default_export`] (`_capacity` is the lifted
 /// `#[]`'s initial capacity).
 #[lean_obj::lean_export(
-    "_private.Lean.OriginalConstKind.0.Lean.initFn._lam_0._@.Lean.OriginalConstKind.661381987._hygCtx._hyg.2",
+    "_private.Lean.OriginalConstKind.0.Lean.initFn._lam_0._@.Lean.OriginalConstKind.2239415342._hygCtx._hyg.2",
     boxed
 )]
 pub fn private_const_kinds_ext_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj {
@@ -187,7 +187,7 @@ pub fn private_const_kinds_ext_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj
 /// mkMapDeclarationExtension (logWrites := true)` (Lean/ProjFns.lean): its `initFn`, the default
 /// `asyncMode := .async .mainEnv`.
 #[lean_obj::lean_export(
-    "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2949225815._hygCtx._hyg.2",
+    "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2268652983._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -203,7 +203,7 @@ pub fn init_fn_projection_fn_info_ext() -> Result<Obj, IoError> {
 
 /// `projectionFnInfoExt`'s `exportEntriesFn`: [`default_export`].
 #[lean_obj::lean_export(
-    "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2949225815._hygCtx._hyg.2",
+    "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2268652983._hygCtx._hyg.2",
     boxed
 )]
 pub fn projection_fn_info_ext_export(env: Obj, s: &Obj) -> Obj {
@@ -213,7 +213,7 @@ pub fn projection_fn_info_ext_export(env: Obj, s: &Obj) -> Obj {
 /// `builtin_initialize auxParentProjInfoExt : MapDeclarationExtension AuxParentProjectionInfo ←
 /// mkMapDeclarationExtension (logWrites := true)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2425873161._hygCtx._hyg.2",
+    "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.496916995._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -229,7 +229,7 @@ pub fn init_fn_aux_parent_proj_info_ext() -> Result<Obj, IoError> {
 
 /// `auxParentProjInfoExt`'s `exportEntriesFn`: [`default_export`].
 #[lean_obj::lean_export(
-    "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2425873161._hygCtx._hyg.2",
+    "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.496916995._hygCtx._hyg.2",
     boxed
 )]
 pub fn aux_parent_proj_info_ext_export(env: Obj, s: &Obj) -> Obj {

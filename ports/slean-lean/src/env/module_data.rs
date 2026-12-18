@@ -714,7 +714,6 @@ mod unplaced {
 }
 /// `setImportedIREntries states mods`: as `setImportedEntries` for every extension, leaving the
 /// entries of extensions without any in `mods` empty.
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.setImportedIREntries", io, boxed)]
 pub fn set_imported_ir_entries(
     states: LArray<Obj>,
     mods: LArray<ModuleData>,

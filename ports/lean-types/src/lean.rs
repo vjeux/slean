@@ -10,7 +10,6 @@ pub mod attributes;
 pub mod auto_decl;
 pub mod aux_recursor;
 pub mod builtin_doc_attr;
-pub mod cadical;
 pub mod class;
 pub mod compacted_region;
 pub mod compiler;

@@ -619,7 +619,6 @@ pub fn stats_to_string(s: Stats) -> LString {
 
 /// `foldlNewEntriesUnsafe f new old init`: `f` over the entries of `new` whose keys are not in
 /// `old`, in `foldl`'s order, skipping the subtrees `new` shares with `old`.
-#[lean_obj::lean_export("_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUnsafe", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7, x8))]
 pub fn foldl_new_entries_unsafe(
     beq: BEq<Obj>,
     hash: Hashable<Obj>,

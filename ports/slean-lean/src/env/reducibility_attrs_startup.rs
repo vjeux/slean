@@ -39,21 +39,21 @@ fn init_fn_name(ctx: u64) -> Name {
 }
 
 lean_obj::import! {
-    // reducibilityCoreExt (599401733)
+    // reducibilityCoreExt (1725919122)
     pap fn rce_add_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_" / 2;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2_" / 2;
     pap fn rce_export_entries_ex_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2____boxed" / 2;
     pap fn rce_stats_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2_" / 1;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2_" / 1;
     pap fn rce_replay_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__3_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 4;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__3_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2____boxed" / 4;
     pap fn rce_export_entries_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__4_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 1;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__4_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2____boxed" / 1;
     pap fn rce_mk_initial_pap(init: Obj) -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__5_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__5_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2____boxed" / 2;
     pap fn rce_add_imported_pap(init: Obj) -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__6_00___x40_Lean_ReducibilityAttrs_599401733____hygCtx___hyg_2____boxed" / 4;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__6_00___x40_Lean_ReducibilityAttrs_1725919122____hygCtx___hyg_2____boxed" / 4;
     // `finalizeImport := fun d => d.switch`: `SMap.switch` itself (its `_redArg`, which the
     // compiled code specializes)
     pap fn rxe_switch_pap() -> Closure = "l_Lean_SMap_switch___redArg" / 1;
@@ -65,14 +65,11 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    // reducibilityExtraExt (v4.35: no `entryDecl?`, so `_lam_0` is exportEntry and `_lam_1` is addEntry)
+    // reducibilityExtraExt: `_lam_0` is exportEntry, `_lam_1` addEntry
     pap fn rxe_export_entry_pap() -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2____boxed" / 2;
     pap fn rxe_add_entry_pap() -> Closure =
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2_" / 2;
-}
-fn rxe_entry_decl_pap() -> Closure {
-    Closure::from_fn(1, |args| rxe_entry_decl_l(&args[0]))
 }
 
 // ----- reducibilityCoreExt -----
@@ -86,7 +83,7 @@ static CORE_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| shared(CoreState::empty().in
 /// registerPersistentEnvExtension { name := `reducibilityCore, logWrites := true, asyncMode :=
 /// .async .mainEnv, replay? := some …, … }`: its `initFn` (up to v4.35 `.async .asyncEnv`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -122,7 +119,7 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
 
 /// `addEntryFn := fun s p => s.insert p.1 p.2` (`_lam_0`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2"
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2"
 )]
 pub fn rce_add_entry_l(s: Obj, p: Obj) -> Obj {
     let p = Prod::<Name, Obj>::from_obj(p);
@@ -134,7 +131,7 @@ pub fn rce_add_entry_l(s: Obj, p: Obj) -> Obj {
 /// `exportEntriesFn s` (`_lam_4`): the entries in `Name.quickLt` order (the map's own order,
 /// `qsort` of its fold).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_4._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_4._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2",
     boxed
 )]
 pub fn rce_export_entries_l(s: &Obj) -> Obj {
@@ -147,7 +144,7 @@ pub fn rce_export_entries_l(s: &Obj) -> Obj {
 
 /// `exportEntriesFnEx` (`_lam_1`): `exportEntriesFn s` at every level.
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2",
     boxed
 )]
 pub fn rce_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
@@ -158,7 +155,7 @@ pub fn rce_export_entries_ex_l(_env: &Obj, s: &Obj) -> Obj {
 /// `statsFn := fun s => "reducibility attribute core extension" ++ Format.line ++ "number of
 /// local entries: " ++ format s.size` (`_lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2"
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2"
 )]
 pub fn rce_stats_l(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -182,7 +179,7 @@ pub fn rce_stats_l(s: Obj) -> Obj {
 /// `replay? := some fun _ newState newItems otherState => newItems.foldl (init := otherState) fun
 /// s k => if let some v := newState.find? k then s.insert k v else s` (`_lam_3`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_3._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_3._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2",
     boxed
 )]
 pub fn rce_replay_l(_old: &Obj, new_state: &Obj, new_items: Obj, other: Obj) -> Obj {
@@ -198,7 +195,7 @@ pub fn rce_replay_l(_old: &Obj, new_state: &Obj, new_items: Obj, other: Obj) -> 
 
 /// `mkInitial := pure {}` (`_lam_5`, given `{}`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_5._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_5._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -208,7 +205,7 @@ pub fn rce_mk_initial_l(init: Obj) -> Obj {
 
 /// `addImportedFn := fun _ _ => pure {}` (`_lam_6`, given `{}`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.1725919122._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -231,10 +228,10 @@ fn sorted_by_name(mut es: Vec<Obj>) -> LArray<Obj> {
 // ----- reducibilityExtraExt -----
 
 /// `builtin_initialize reducibilityExtraExt : SimpleScopedEnvExtension … ←
-/// registerSimpleScopedEnvExtension { name := `reducibilityExtra, logWrites := true, entryDecl? :=
-/// some (·.1), initial := {}, addEntry, finalizeImport := fun d => d.switch }`: its `initFn`.
+/// registerSimpleScopedEnvExtension { name := `reducibilityExtra, initial := {}, addEntry,
+/// finalizeImport := fun d => d.switch }`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -249,18 +246,9 @@ pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(shared(descr))
 }
 
-/// `entryDecl? := some (·.1)` (`_lam_0`).
+/// `exportEntry?`'s default (`_lam_0`): `fun _ a => .uniform (some a)`.
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
-    boxed
-)]
-pub fn rxe_entry_decl_l(p: &Obj) -> Obj {
-    Prod::<Name, Obj>::cast_ref(p).fst().clone().into_obj()
-}
-
-/// `exportEntry?`'s default (`_lam_1`): `fun _ a => .uniform (some a)`.
-#[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2",
     boxed
 )]
 pub fn rxe_export_entry_l(_env: &Obj, a: Obj) -> Obj {
@@ -268,9 +256,9 @@ pub fn rxe_export_entry_l(_env: &Obj, a: Obj) -> Obj {
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
-/// `addEntry := fun d (declName, status) => d.insert declName status` (`_lam_2`).
+/// `addEntry := fun d (declName, status) => d.insert declName status` (`_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2"
+    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3557922905._hygCtx._hyg.2"
 )]
 pub fn rxe_add_entry_l(d: Obj, p: Obj) -> Obj {
     let p = Prod::<Name, Obj>::from_obj(p);

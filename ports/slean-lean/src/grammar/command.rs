@@ -54,10 +54,9 @@ pub fn command_contract_decl_val() -> Parser {
         crate::lean_globals::lean::parser::command::GIVEN_CLAUSE.get().clone()), crate::parser::safe::entries::andthen(
         crate::grammar::extra::optional(crate::lean_globals::lean::parser::command::REQUIRES_CLAUSE.get().clone()),
         crate::parser::safe::entries::andthen(crate::grammar::extra::optional(
-        crate::lean_globals::lean::parser::command::ENSURES_CLAUSE.get().clone()), crate::parser::safe::entries::andthen(
-        crate::grammar::extra::many(crate::lean_globals::lean::parser::command::THROWS_CLAUSE.get().clone()),
+        crate::lean_globals::lean::parser::command::ENSURES_CLAUSE.get().clone()),
         crate::parser::safe::entries::without_info(
-        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))))
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone())))))))
 }
 
 /// `Lean.Parser.Command.protected`
@@ -285,11 +284,10 @@ pub fn command_requires_clause() -> Parser {
         1024), crate::grammar::extra::pp_indent_entry(&crate::parser::safe::entries::andthen(
         crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::non_reserved_symbol(LString::new("requires"), false),
-        crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("ensures"),
-        LString::new("throws")]), crate::parser::safe::entries::orelse(crate::parser::safe::entries::atomic(
-        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()), crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::parser::safe::entries::term_parser(
-        Nat::small(0)))))))))))
+        crate::parser::safe::entries::with_forbidden(LString::new("ensures"), crate::parser::safe::entries::orelse(
+        crate::parser::safe::entries::atomic(crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()),
+        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::parser::safe::entries::term_parser(Nat::small(0)))))))))))
 }
 
 /// `Lean.Parser.Command.optionValue`
@@ -452,19 +450,6 @@ pub fn command_class_tk() -> Parser {
         "class ")))))
 }
 
-/// `Lean.Parser.Command.throwsClause`
-#[lean_obj::lean_export("Lean.Parser.Command.throwsClause", module = "Lean.Parser.Command")]
-pub fn command_throws_clause() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "throwsClause"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "throwsClause"), name(&["Lean", "Parser", "Command", "throwsClause"]), true, false),
-        crate::parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "throwsClause"]), Nat::small(1024),
-        crate::grammar::extra::pp_indent_entry(&crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::non_reserved_symbol(LString::new("throws"), false),
-        crate::parser::safe::entries::with_forbidden(LString::new("throws"),
-        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone())))))))
-}
 
 /// `Lean.Parser.Command.derivingClass`
 #[lean_obj::lean_export("Lean.Parser.Command.derivingClass", module = "Lean.Parser.Command")]
@@ -1180,8 +1165,7 @@ pub fn command_ensures_clause() -> Parser {
         1024), crate::grammar::extra::pp_indent_entry(&crate::parser::safe::entries::andthen(
         crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::non_reserved_symbol(LString::new("ensures"), false),
-        crate::parser::safe::entries::with_forbidden(LString::new("throws"),
-        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone())))))))
+        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()))))))
 }
 
 /// Displays all available tactic tags, with documentation.
@@ -1604,9 +1588,9 @@ pub fn command_given_clause() -> Parser {
         &crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(),
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::non_reserved_symbol(LString::new("given"),
         false), crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("requires"),
-        LString::new("ensures"), LString::new("throws")]), crate::grammar::extra::many1(
-        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
-        crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
+        LString::new("ensures")]), crate::grammar::extra::many1(crate::parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
         crate::grammar::term_basic::term_bracketed_binder(false)))))))))))
 }
 
@@ -1628,8 +1612,7 @@ pub fn command_decl_sig() -> Parser {
 #[lean_obj::lean_export("Lean.Parser.Command.defTypeSpec", module = "Lean.Parser.Command")]
 pub fn command_def_type_spec() -> Parser {
     crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("given"), LString::new(
-        "requires"), LString::new("ensures"), LString::new("throws")]),
-        crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone())
+        "requires"), LString::new("ensures")]), crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone())
 }
 
 /// Registers an error explanation.
@@ -2031,7 +2014,7 @@ pub fn command_module_doc() -> Parser {
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("moduleDoc"),
         name(&["Lean", "Parser", "Command", "moduleDoc"]), true, false), crate::parser::safe::entries::leading_node(name(
         &["Lean", "Parser", "Command", "moduleDoc"]), Nat::small(1024), crate::grammar::extra::pp_dedent_entry(
-        &crate::parser::safe::entries::andthen(crate::grammar::command_hand::doc_comment_open(LString::new("/-!")),
+        &crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("/-!")),
         crate::parser::safe::entries::andthen(crate::parser::safe::doc_entries::if_verso_module_docs(
         crate::lean_globals::lean::parser::term::VERSO_COMMENT_BODY.get().clone(),
         crate::lean_globals::lean::parser::term::COMMENT_BODY.get().clone()),
@@ -2137,9 +2120,9 @@ pub fn command_opt_decl_sig() -> Parser {
         name(&["Lean", "Parser", "Command", "optDeclSig"]), true, false), crate::parser::safe::entries::leading_node(name(
         &["Lean", "Parser", "Command", "optDeclSig"]), Nat::small(1024), crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("given"), LString::new(
-        "requires"), LString::new("ensures"), LString::new("throws")]), crate::grammar::extra::many(
-        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
-        crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
+        "requires"), LString::new("ensures")]), crate::grammar::extra::many(crate::parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::parser::safe::entries::orelse(
+        crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
         crate::grammar::term_basic::term_bracketed_binder(false))))), crate::grammar::extra::optional(
         crate::lean_globals::lean::parser::command::DEF_TYPE_SPEC.get().clone())))))
 }
@@ -2293,12 +2276,10 @@ pub fn command_variable() -> Parser {
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("variable"),
         name(&["Lean", "Parser", "Command", "variable"]), true, false), crate::parser::safe::entries::leading_node(name(
         &["Lean", "Parser", "Command", "variable"]), Nat::small(1024), crate::parser::safe::entries::andthen(
-        crate::grammar::extra::optional(crate::lean_globals::lean::parser::command::VISIBILITY.get().clone()),
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("variable")),
-        crate::grammar::extra::many1(crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::check_col_gt(LString::new("checkColGt")),
-        crate::grammar::term_basic::term_bracketed_binder(false)))))))))
+        crate::parser::safe::entries::symbol(LString::new("variable")), crate::grammar::extra::many1(
+        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
+        crate::parser::safe::entries::andthen(crate::parser::safe::entries::check_col_gt(LString::new("checkColGt")),
+        crate::grammar::term_basic::term_bracketed_binder(false))))))))
 }
 
 /// `Lean.Parser.Command.eoi`

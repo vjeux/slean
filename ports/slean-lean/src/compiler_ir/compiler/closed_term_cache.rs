@@ -90,7 +90,7 @@ crate::static_name! {
 /// registerEnvExtension (pure {}) (asyncMode := .sync) (replay? := some …)`: its `initFn`, the
 /// defaults spelled out (`name := decl_name%`, `trackGen := false`, `logWrites := false`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2",
+    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3608529163._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -112,7 +112,7 @@ pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::syst
 
 /// `initFn`'s `pure {}`, the initial state passed in (an `IO` action's result).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2",
+    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3608529163._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -122,7 +122,7 @@ pub fn init_fn_lam_1(initial: Obj) -> Obj {
 
 /// `initFn`'s `replay?`: the closed terms `newState` added after `oldState`, added to `s`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2",
+    "_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3608529163._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
@@ -159,8 +159,8 @@ pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj
 }
 
 lean_obj::import! {
-    pap fn init_fn_mk_initial(initial: Obj) -> Closure = "l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2____boxed" / 2;
-    pap fn init_fn_replay() -> Closure = "l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ClosedTermCache_3797750415____hygCtx___hyg_2____boxed" / 4;
+    pap fn init_fn_mk_initial(initial: Obj) -> Closure = "l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__1_00___x40_Lean_Compiler_ClosedTermCache_3608529163____hygCtx___hyg_2____boxed" / 2;
+    pap fn init_fn_replay() -> Closure = "l___private_Lean_Compiler_ClosedTermCache_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ClosedTermCache_3608529163____hygCtx___hyg_2____boxed" / 4;
 }
 
 /// `cacheClosedTermName`'s `modifyState` function: `fun s => { s with map := s.map.insert e n,

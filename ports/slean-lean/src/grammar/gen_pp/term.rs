@@ -126,7 +126,7 @@ macro_rules! pp_strs {
 pp_fns! {
 /// `Lean.Parser.Term.pipeCompletion.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.pipeCompletion", decl = "Lean.Parser.Term.pipeCompletion.formatter",
-        lean_src = "Lean/Parser/Term.lean:1095")]
+        lean_src = "Lean/Parser/Term.lean:964")]
 #[lean_obj::lean_export("Lean.Parser.Term.pipeCompletion.formatter", boxed)]
 pub fn term_pipe_completion_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N0.get().clone(),
@@ -135,7 +135,7 @@ pub fn term_pipe_completion_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.structInstFieldDef.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.structInstFieldDef",
-        decl = "Lean.Parser.Term.structInstFieldDef.parenthesizer", lean_src = "Lean/Parser/Term.lean:481")]
+        decl = "Lean.Parser.Term.structInstFieldDef.parenthesizer", lean_src = "Lean/Parser/Term.lean:358")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstFieldDef.parenthesizer", boxed)]
 pub fn term_struct_inst_field_def_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N1.get().clone(),
@@ -143,7 +143,7 @@ pub fn term_struct_inst_field_def_parenthesizer(m: &mut ParenthesizerM<'_>) -> R
 
 /// `Lean.Parser.Term.binrel.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.binrel", decl = "Lean.Parser.Term.binrel.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:887")]
+        lean_src = "Lean/Parser/Term.lean:764")]
 #[lean_obj::lean_export("Lean.Parser.Term.binrel.parenthesizer", boxed)]
 pub fn term_binrel_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N2.get().clone(),
@@ -151,7 +151,7 @@ pub fn term_binrel_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.motive.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.motive", decl = "Lean.Parser.Term.motive.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:417")]
+        lean_src = "Lean/Parser/Term.lean:294")]
 #[lean_obj::lean_export("Lean.Parser.Term.motive.parenthesizer", boxed)]
 pub fn term_motive_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N3.get().clone(),
@@ -159,14 +159,14 @@ pub fn term_motive_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.attrInstance.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.attrInstance", decl = "Lean.Parser.Term.attrInstance.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:711")]
+        lean_src = "Lean/Parser/Term.lean:588")]
 #[lean_obj::lean_export("Lean.Parser.Term.attrInstance.parenthesizer", boxed)]
 pub fn term_attr_instance_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::pp_group_parenthesizer(m, PP_C20.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letDecl", decl = "Lean.Parser.Term.letDecl.formatter",
-        lean_src = "Lean/Parser/Term.lean:602")]
+        lean_src = "Lean/Parser/Term.lean:479")]
 #[lean_obj::lean_export("Lean.Parser.Term.letDecl.formatter", boxed)]
 pub fn term_let_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N4.get().clone(),
@@ -174,7 +174,7 @@ pub fn term_let_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.debugAssert.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.debugAssert", decl = "Lean.Parser.Term.debugAssert.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1143")]
+        lean_src = "Lean/Parser/Term.lean:1012")]
 #[lean_obj::lean_export("Lean.Parser.Term.debugAssert.parenthesizer", boxed)]
 pub fn term_debug_assert_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N5.get().clone(),
@@ -188,7 +188,7 @@ pub fn term_fun_binder_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.declName.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.declName", decl = "Lean.Parser.Term.declName.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:916")]
+        lean_src = "Lean/Parser/Term.lean:793")]
 #[lean_obj::lean_export("Lean.Parser.Term.declName.parenthesizer", boxed)]
 pub fn term_decl_name_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N6.get().clone(),
@@ -196,7 +196,7 @@ pub fn term_decl_name_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.borrowed.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.borrowed", decl = "Lean.Parser.Term.borrowed.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:521")]
+        lean_src = "Lean/Parser/Term.lean:398")]
 #[lean_obj::lean_export("Lean.Parser.Term.borrowed.parenthesizer", boxed)]
 pub fn term_borrowed_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N7.get().clone(),
@@ -204,7 +204,7 @@ pub fn term_borrowed_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.falseVal.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.falseVal", decl = "Lean.Parser.Term.falseVal.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:412")]
+        lean_src = "Lean/Parser/Term.lean:289")]
 #[lean_obj::lean_export("Lean.Parser.Term.falseVal.parenthesizer", boxed)]
 pub fn term_false_val_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N8.get().clone(),
@@ -212,7 +212,7 @@ pub fn term_false_val_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.basicFun.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.basicFun", decl = "Lean.Parser.Term.basicFun.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:507")]
+        lean_src = "Lean/Parser/Term.lean:384")]
 #[lean_obj::lean_export("Lean.Parser.Term.basicFun.parenthesizer", boxed)]
 pub fn term_basic_fun_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N9.get().clone(),
@@ -220,7 +220,7 @@ pub fn term_basic_fun_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Termination.inductiveFixpoint.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.inductiveFixpoint",
-        decl = "Lean.Parser.Termination.inductiveFixpoint.parenthesizer", lean_src = "Lean/Parser/Term.lean:799")]
+        decl = "Lean.Parser.Termination.inductiveFixpoint.parenthesizer", lean_src = "Lean/Parser/Term.lean:676")]
 #[lean_obj::lean_export("Lean.Parser.Termination.inductiveFixpoint.parenthesizer", boxed)]
 pub fn termination_inductive_fixpoint_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N10.get().clone(),
@@ -228,7 +228,7 @@ pub fn termination_inductive_fixpoint_parenthesizer(m: &mut ParenthesizerM<'_>) 
 
 /// `Lean.Parser.Term.type.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.type", decl = "Lean.Parser.Term.type.formatter",
-        lean_src = "Lean/Parser/Term.lean:258")]
+        lean_src = "Lean/Parser/Term.lean:135")]
 #[lean_obj::lean_export("Lean.Parser.Term.type.formatter", boxed)]
 pub fn term_type_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N11.get().clone(),
@@ -236,7 +236,7 @@ pub fn term_type_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.attrKind.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.attrKind", decl = "Lean.Parser.Term.attrKind.formatter",
-        lean_src = "Lean/Parser/Term.lean:709")]
+        lean_src = "Lean/Parser/Term.lean:586")]
 #[lean_obj::lean_export("Lean.Parser.Term.attrKind.formatter", boxed)]
 pub fn term_attr_kind_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N12.get().clone(),
@@ -244,7 +244,7 @@ pub fn term_attr_kind_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.stateRefT.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.stateRefT", decl = "Lean.Parser.Term.stateRefT.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1154")]
+        lean_src = "Lean/Parser/Term.lean:1023")]
 #[lean_obj::lean_export("Lean.Parser.Term.stateRefT.parenthesizer", boxed)]
 pub fn term_state_ref_t_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N13.get().clone(),
@@ -252,7 +252,7 @@ pub fn term_state_ref_t_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Command.docComment.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.docComment", decl = "Lean.Parser.Command.docComment.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:199")]
+        lean_src = "Lean/Parser/Term.lean:77")]
 #[lean_obj::lean_export("Lean.Parser.Command.docComment.parenthesizer", boxed)]
 pub fn command_doc_comment_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N14.get().clone(),
@@ -260,7 +260,7 @@ pub fn command_doc_comment_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.letI.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letI", decl = "Lean.Parser.Term.letI.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:703")]
+        lean_src = "Lean/Parser/Term.lean:580")]
 #[lean_obj::lean_export("Lean.Parser.Term.letI.parenthesizer", boxed)]
 pub fn term_let_i_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N15.get().clone(),
@@ -268,7 +268,7 @@ pub fn term_let_i_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letNegOpt.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letNegOpt", decl = "Lean.Parser.Term.letNegOpt.formatter",
-        lean_src = "Lean/Parser/Term.lean:640")]
+        lean_src = "Lean/Parser/Term.lean:517")]
 #[lean_obj::lean_export("Lean.Parser.Term.letNegOpt.formatter", boxed)]
 pub fn term_let_neg_opt_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N16.get().clone(),
@@ -276,7 +276,7 @@ pub fn term_let_neg_opt_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.defaultOrOfNonempty.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.defaultOrOfNonempty",
-        decl = "Lean.Parser.Term.defaultOrOfNonempty.parenthesizer", lean_src = "Lean/Parser/Term.lean:998")]
+        decl = "Lean.Parser.Term.defaultOrOfNonempty.parenthesizer", lean_src = "Lean/Parser/Term.lean:875")]
 #[lean_obj::lean_export("Lean.Parser.Term.defaultOrOfNonempty.parenthesizer", boxed)]
 pub fn term_default_or_of_nonempty_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N17.get().clone(),
@@ -284,7 +284,7 @@ pub fn term_default_or_of_nonempty_parenthesizer(m: &mut ParenthesizerM<'_>) -> 
 
 /// `Lean.Parser.Term.noindex.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.noindex", decl = "Lean.Parser.Term.noindex.formatter",
-        lean_src = "Lean/Parser/Term.lean:871")]
+        lean_src = "Lean/Parser/Term.lean:748")]
 #[lean_obj::lean_export("Lean.Parser.Term.noindex.formatter", boxed)]
 pub fn term_noindex_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N18.get().clone(),
@@ -292,7 +292,7 @@ pub fn term_noindex_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Termination.terminationBy?.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.terminationBy?",
-        decl = "Lean.Parser.Termination.terminationBy?.formatter", lean_src = "Lean/Parser/Term.lean:753")]
+        decl = "Lean.Parser.Termination.terminationBy?.formatter", lean_src = "Lean/Parser/Term.lean:630")]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy?.formatter", boxed)]
 pub fn termination_termination_by_x_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N19.get().clone(),
@@ -300,7 +300,7 @@ pub fn termination_termination_by_x_formatter(m: &mut FormatterM<'_>) -> Result<
 
 /// `Lean.Parser.Term.waitIfContainsMVar.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.waitIfContainsMVar",
-        decl = "Lean.Parser.Term.waitIfContainsMVar.formatter", lean_src = "Lean/Parser/Term.lean:991")]
+        decl = "Lean.Parser.Term.waitIfContainsMVar.formatter", lean_src = "Lean/Parser/Term.lean:868")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitIfContainsMVar.formatter", boxed)]
 pub fn term_wait_if_contains_m_var_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N20.get().clone(),
@@ -308,7 +308,7 @@ pub fn term_wait_if_contains_m_var_formatter(m: &mut FormatterM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.showTermElabImpl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.showTermElabImpl", decl = "Lean.Parser.Term.showTermElabImpl.formatter",
-        lean_src = "Lean/Parser/Term.lean:1167")]
+        lean_src = "Lean/Parser/Term.lean:1036")]
 #[lean_obj::lean_export("Lean.Parser.Term.showTermElabImpl.formatter", boxed)]
 pub fn term_show_term_elab_impl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N21.get().clone(),
@@ -316,7 +316,7 @@ pub fn term_show_term_elab_impl_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letOptUsedOnly.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOptUsedOnly",
-        decl = "Lean.Parser.Term.letOptUsedOnly.parenthesizer", lean_src = "Lean/Parser/Term.lean:621")]
+        decl = "Lean.Parser.Term.letOptUsedOnly.parenthesizer", lean_src = "Lean/Parser/Term.lean:498")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptUsedOnly.parenthesizer", boxed)]
 pub fn term_let_opt_used_only_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N22.get().clone(),
@@ -324,7 +324,7 @@ pub fn term_let_opt_used_only_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
 
 /// `Lean.Parser.Tactic.quot.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Tactic.quot", decl = "Lean.Parser.Tactic.quot.formatter",
-        lean_src = "Lean/Parser/Term.lean:1259")]
+        lean_src = "Lean/Parser/Term.lean:1128")]
 #[lean_obj::lean_export("Lean.Parser.Tactic.quot.formatter", boxed)]
 pub fn tactic_quot_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N23.get().clone(),
@@ -332,7 +332,7 @@ pub fn tactic_quot_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.fromTerm.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.fromTerm", decl = "Lean.Parser.Term.fromTerm.formatter",
-        lean_src = "Lean/Parser/Term.lean:342")]
+        lean_src = "Lean/Parser/Term.lean:219")]
 #[lean_obj::lean_export("Lean.Parser.Term.fromTerm.formatter", boxed)]
 pub fn term_from_term_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N24.get().clone(),
@@ -340,7 +340,7 @@ pub fn term_from_term_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.waitIfTypeContainsMVar.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.waitIfTypeContainsMVar",
-        decl = "Lean.Parser.Term.waitIfTypeContainsMVar.formatter", lean_src = "Lean/Parser/Term.lean:989")]
+        decl = "Lean.Parser.Term.waitIfTypeContainsMVar.formatter", lean_src = "Lean/Parser/Term.lean:866")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitIfTypeContainsMVar.formatter", boxed)]
 pub fn term_wait_if_type_contains_m_var_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N25.get().clone(),
@@ -348,7 +348,7 @@ pub fn term_wait_if_type_contains_m_var_formatter(m: &mut FormatterM<'_>) -> Res
 
 /// `Lean.Parser.Term.clear.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.clear", decl = "Lean.Parser.Term.clear.formatter",
-        lean_src = "Lean/Parser/Term.lean:978")]
+        lean_src = "Lean/Parser/Term.lean:855")]
 #[lean_obj::lean_export("Lean.Parser.Term.clear.formatter", boxed)]
 pub fn term_clear_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N26.get().clone(),
@@ -356,7 +356,7 @@ pub fn term_clear_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letMVar.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letMVar", decl = "Lean.Parser.Term.letMVar.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:985")]
+        lean_src = "Lean/Parser/Term.lean:862")]
 #[lean_obj::lean_export("Lean.Parser.Term.letMVar.parenthesizer", boxed)]
 pub fn term_let_m_var_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N27.get().clone(),
@@ -364,7 +364,7 @@ pub fn term_let_m_var_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.scoped.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.scoped", decl = "Lean.Parser.Term.scoped.formatter",
-        lean_src = "Lean/Parser/Term.lean:707")]
+        lean_src = "Lean/Parser/Term.lean:584")]
 #[lean_obj::lean_export("Lean.Parser.Term.scoped.formatter", boxed)]
 pub fn term_scoped_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N28.get().clone(),
@@ -372,7 +372,7 @@ pub fn term_scoped_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letRecDecls.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letRecDecls", decl = "Lean.Parser.Term.letRecDecls.formatter",
-        lean_src = "Lean/Parser/Term.lean:841")]
+        lean_src = "Lean/Parser/Term.lean:718")]
 #[lean_obj::lean_export("Lean.Parser.Term.letRecDecls.formatter", boxed)]
 pub fn term_let_rec_decls_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N29.get().clone(),
@@ -380,7 +380,7 @@ pub fn term_let_rec_decls_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.proj.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.proj", decl = "Lean.Parser.Term.proj.formatter",
-        lean_src = "Lean/Parser/Term.lean:1030")]
+        lean_src = "Lean/Parser/Term.lean:899")]
 #[lean_obj::lean_export("Lean.Parser.Term.proj.formatter", boxed)]
 pub fn term_proj_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N30.get().clone(), &Nat::small(1024),
@@ -395,7 +395,7 @@ pub fn term_scientific_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.sort.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.sort", decl = "Lean.Parser.Term.sort.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:261")]
+        lean_src = "Lean/Parser/Term.lean:138")]
 #[lean_obj::lean_export("Lean.Parser.Term.sort.parenthesizer", boxed)]
 pub fn term_sort_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N31.get().clone(),
@@ -403,7 +403,7 @@ pub fn term_sort_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.forInMacro'.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.forInMacro'", decl = "Lean.Parser.Term.forInMacro'.formatter",
-        lean_src = "Lean/Parser/Term.lean:913")]
+        lean_src = "Lean/Parser/Term.lean:790")]
 #[lean_obj::lean_export("Lean.Parser.Term.forInMacro'.formatter", boxed)]
 pub fn term_for_in_macro_x_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N32.get().clone(),
@@ -411,7 +411,7 @@ pub fn term_for_in_macro_x_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.leftact.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.leftact", decl = "Lean.Parser.Term.leftact.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:899")]
+        lean_src = "Lean/Parser/Term.lean:776")]
 #[lean_obj::lean_export("Lean.Parser.Term.leftact.parenthesizer", boxed)]
 pub fn term_leftact_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N33.get().clone(),
@@ -419,7 +419,7 @@ pub fn term_leftact_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.forInMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.forInMacro", decl = "Lean.Parser.Term.forInMacro.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:911")]
+        lean_src = "Lean/Parser/Term.lean:788")]
 #[lean_obj::lean_export("Lean.Parser.Term.forInMacro.parenthesizer", boxed)]
 pub fn term_for_in_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N34.get().clone(),
@@ -427,7 +427,7 @@ pub fn term_for_in_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.completion.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.completion", decl = "Lean.Parser.Term.completion.formatter",
-        lean_src = "Lean/Parser/Term.lean:1044")]
+        lean_src = "Lean/Parser/Term.lean:913")]
 #[lean_obj::lean_export("Lean.Parser.Term.completion.formatter", boxed)]
 pub fn term_completion_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N35.get().clone(), &Nat::small(1024),
@@ -435,7 +435,7 @@ pub fn term_completion_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Tactic.quotSeq.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.quotSeq", decl = "Lean.Parser.Tactic.quotSeq.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1261")]
+        lean_src = "Lean/Parser/Term.lean:1130")]
 #[lean_obj::lean_export("Lean.Parser.Tactic.quotSeq.parenthesizer", boxed)]
 pub fn tactic_quot_seq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N36.get().clone(),
@@ -443,7 +443,7 @@ pub fn tactic_quot_seq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.withDeclName.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.withDeclName", decl = "Lean.Parser.Term.withDeclName.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:923")]
+        lean_src = "Lean/Parser/Term.lean:800")]
 #[lean_obj::lean_export("Lean.Parser.Term.withDeclName.parenthesizer", boxed)]
 pub fn term_with_decl_name_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N37.get().clone(),
@@ -451,7 +451,7 @@ pub fn term_with_decl_name_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.sorry.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.sorry", decl = "Lean.Parser.Term.sorry.formatter",
-        lean_src = "Lean/Parser/Term.lean:271")]
+        lean_src = "Lean/Parser/Term.lean:148")]
 #[lean_obj::lean_export("Lean.Parser.Term.sorry.formatter", boxed)]
 pub fn term_sorry_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N38.get().clone(),
@@ -459,7 +459,7 @@ pub fn term_sorry_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letRecDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letRecDecl", decl = "Lean.Parser.Term.letRecDecl.formatter",
-        lean_src = "Lean/Parser/Term.lean:837")]
+        lean_src = "Lean/Parser/Term.lean:714")]
 #[lean_obj::lean_export("Lean.Parser.Term.letRecDecl.formatter", boxed)]
 pub fn term_let_rec_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N39.get().clone(),
@@ -467,7 +467,7 @@ pub fn term_let_rec_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.unsafe.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.unsafe", decl = "Lean.Parser.Term.unsafe.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:874")]
+        lean_src = "Lean/Parser/Term.lean:751")]
 #[lean_obj::lean_export("Lean.Parser.Term.unsafe.parenthesizer", boxed)]
 pub fn term_unsafe_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N40.get().clone(),
@@ -475,7 +475,7 @@ pub fn term_unsafe_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.noImplicitLambda.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.noImplicitLambda", decl = "Lean.Parser.Term.noImplicitLambda.formatter",
-        lean_src = "Lean/Parser/Term.lean:937")]
+        lean_src = "Lean/Parser/Term.lean:814")]
 #[lean_obj::lean_export("Lean.Parser.Term.noImplicitLambda.formatter", boxed)]
 pub fn term_no_implicit_lambda_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N41.get().clone(),
@@ -483,7 +483,7 @@ pub fn term_no_implicit_lambda_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.ensureTypeOf.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.ensureTypeOf", decl = "Lean.Parser.Term.ensureTypeOf.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:933")]
+        lean_src = "Lean/Parser/Term.lean:810")]
 #[lean_obj::lean_export("Lean.Parser.Term.ensureTypeOf.parenthesizer", boxed)]
 pub fn term_ensure_type_of_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N42.get().clone(),
@@ -491,7 +491,7 @@ pub fn term_ensure_type_of_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.letExpr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letExpr", decl = "Lean.Parser.Term.letExpr.formatter",
-        lean_src = "Lean/Parser/Term.lean:1195")]
+        lean_src = "Lean/Parser/Term.lean:1064")]
 #[lean_obj::lean_export("Lean.Parser.Term.letExpr.formatter", boxed)]
 pub fn term_let_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N43.get().clone(),
@@ -499,7 +499,7 @@ pub fn term_let_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.app.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.app", decl = "Lean.Parser.Term.app.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1028")]
+        lean_src = "Lean/Parser/Term.lean:897")]
 #[lean_obj::lean_export("Lean.Parser.Term.app.parenthesizer", boxed)]
 pub fn term_app_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N44.get().clone(),
@@ -508,7 +508,7 @@ pub fn term_app_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.subst.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.subst", decl = "Lean.Parser.Term.subst.formatter",
-        lean_src = "Lean/Parser/Term.lean:1098")]
+        lean_src = "Lean/Parser/Term.lean:967")]
 #[lean_obj::lean_export("Lean.Parser.Term.subst.formatter", boxed)]
 pub fn term_subst_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N45.get().clone(), &Nat::small(75), &Nat::small(0),
@@ -516,7 +516,7 @@ pub fn term_subst_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.match.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.match", decl = "Lean.Parser.Term.match.formatter",
-        lean_src = "Lean/Parser/Term.lean:421")]
+        lean_src = "Lean/Parser/Term.lean:298")]
 #[lean_obj::lean_export("Lean.Parser.Term.match.formatter", boxed)]
 pub fn term_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N46.get().clone(),
@@ -524,7 +524,7 @@ pub fn term_match_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.ellipsis.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.ellipsis", decl = "Lean.Parser.Term.ellipsis.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1018")]
+        lean_src = "Lean/Parser/Term.lean:887")]
 #[lean_obj::lean_export("Lean.Parser.Term.ellipsis.parenthesizer", boxed)]
 pub fn term_ellipsis_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N47.get().clone(),
@@ -532,7 +532,7 @@ pub fn term_ellipsis_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.posConfigItem.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.posConfigItem", decl = "Lean.Parser.Term.posConfigItem.formatter",
-        lean_src = "Lean/Parser/Term.lean:543")]
+        lean_src = "Lean/Parser/Term.lean:420")]
 #[lean_obj::lean_export("Lean.Parser.Term.posConfigItem.formatter", boxed)]
 pub fn term_pos_config_item_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N48.get().clone(),
@@ -561,7 +561,7 @@ pub fn term_let_pat_decl_formatter(m: &mut FormatterM<'_>, require_parens: bool)
 
 /// `Lean.Parser.Term.letConfig.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letConfig", decl = "Lean.Parser.Term.letConfig.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:648")]
+        lean_src = "Lean/Parser/Term.lean:525")]
 #[lean_obj::lean_export("Lean.Parser.Term.letConfig.parenthesizer", boxed)]
 pub fn term_let_config_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N50.get().clone(),
@@ -569,7 +569,7 @@ pub fn term_let_config_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.ensureExpectedType.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.ensureExpectedType",
-        decl = "Lean.Parser.Term.ensureExpectedType.parenthesizer", lean_src = "Lean/Parser/Term.lean:935")]
+        decl = "Lean.Parser.Term.ensureExpectedType.parenthesizer", lean_src = "Lean/Parser/Term.lean:812")]
 #[lean_obj::lean_export("Lean.Parser.Term.ensureExpectedType.parenthesizer", boxed)]
 pub fn term_ensure_expected_type_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N51.get().clone(),
@@ -577,7 +577,7 @@ pub fn term_ensure_expected_type_parenthesizer(m: &mut ParenthesizerM<'_>) -> Re
 
 /// `Lean.Parser.Term.logNamedErrorMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.logNamedErrorMacro",
-        decl = "Lean.Parser.Term.logNamedErrorMacro.formatter", lean_src = "Lean/Parser/Term.lean:1215")]
+        decl = "Lean.Parser.Term.logNamedErrorMacro.formatter", lean_src = "Lean/Parser/Term.lean:1084")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedErrorMacro.formatter", boxed)]
 pub fn term_log_named_error_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N52.get().clone(),
@@ -585,7 +585,7 @@ pub fn term_log_named_error_macro_formatter(m: &mut FormatterM<'_>) -> Result<()
 
 /// `Lean.Parser.Term.hygienicLParen.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.hygienicLParen", decl = "Lean.Parser.Term.hygienicLParen.formatter",
-        lean_src = "Lean/Parser/Term.lean:291")]
+        lean_src = "Lean/Parser/Term.lean:168")]
 #[lean_obj::lean_export("Lean.Parser.Term.hygienicLParen.formatter", boxed)]
 pub fn term_hygienic_l_paren_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N53.get().clone(),
@@ -593,7 +593,7 @@ pub fn term_hygienic_l_paren_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letOptNondep.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOptNondep", decl = "Lean.Parser.Term.letOptNondep.formatter",
-        lean_src = "Lean/Parser/Term.lean:611")]
+        lean_src = "Lean/Parser/Term.lean:488")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptNondep.formatter", boxed)]
 pub fn term_let_opt_nondep_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N54.get().clone(),
@@ -601,7 +601,7 @@ pub fn term_let_opt_nondep_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.whereFinallySubsection.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.whereFinallySubsection",
-        decl = "Lean.Parser.Term.whereFinallySubsection.formatter", lean_src = "Lean/Parser/Term.lean:850")]
+        decl = "Lean.Parser.Term.whereFinallySubsection.formatter", lean_src = "Lean/Parser/Term.lean:727")]
 #[lean_obj::lean_export("Lean.Parser.Term.whereFinallySubsection.formatter", boxed)]
 pub fn term_where_finally_subsection_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N55.get().clone(),
@@ -616,7 +616,7 @@ pub fn term_show_rhs_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.showTermElabImpl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.showTermElabImpl",
-        decl = "Lean.Parser.Term.showTermElabImpl.parenthesizer", lean_src = "Lean/Parser/Term.lean:1167")]
+        decl = "Lean.Parser.Term.showTermElabImpl.parenthesizer", lean_src = "Lean/Parser/Term.lean:1036")]
 #[lean_obj::lean_export("Lean.Parser.Term.showTermElabImpl.parenthesizer", boxed)]
 pub fn term_show_term_elab_impl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N21.get().clone(),
@@ -624,7 +624,7 @@ pub fn term_show_term_elab_impl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Res
 
 /// `Lean.Parser.Term.waitIfContainsMVar.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.waitIfContainsMVar",
-        decl = "Lean.Parser.Term.waitIfContainsMVar.parenthesizer", lean_src = "Lean/Parser/Term.lean:991")]
+        decl = "Lean.Parser.Term.waitIfContainsMVar.parenthesizer", lean_src = "Lean/Parser/Term.lean:868")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitIfContainsMVar.parenthesizer", boxed)]
 pub fn term_wait_if_contains_m_var_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N20.get().clone(),
@@ -632,7 +632,7 @@ pub fn term_wait_if_contains_m_var_parenthesizer(m: &mut ParenthesizerM<'_>) -> 
 
 /// `Lean.Parser.Termination.terminationBy?.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.terminationBy?",
-        decl = "Lean.Parser.Termination.terminationBy?.parenthesizer", lean_src = "Lean/Parser/Term.lean:753")]
+        decl = "Lean.Parser.Termination.terminationBy?.parenthesizer", lean_src = "Lean/Parser/Term.lean:630")]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy?.parenthesizer", boxed)]
 pub fn termination_termination_by_x_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N19.get().clone(),
@@ -640,7 +640,7 @@ pub fn termination_termination_by_x_parenthesizer(m: &mut ParenthesizerM<'_>) ->
 
 /// `Lean.Parser.Term.noindex.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.noindex", decl = "Lean.Parser.Term.noindex.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:871")]
+        lean_src = "Lean/Parser/Term.lean:748")]
 #[lean_obj::lean_export("Lean.Parser.Term.noindex.parenthesizer", boxed)]
 pub fn term_noindex_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N18.get().clone(),
@@ -648,7 +648,7 @@ pub fn term_noindex_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letNegOpt.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letNegOpt", decl = "Lean.Parser.Term.letNegOpt.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:640")]
+        lean_src = "Lean/Parser/Term.lean:517")]
 #[lean_obj::lean_export("Lean.Parser.Term.letNegOpt.parenthesizer", boxed)]
 pub fn term_let_neg_opt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N16.get().clone(),
@@ -656,7 +656,7 @@ pub fn term_let_neg_opt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.defaultOrOfNonempty.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.defaultOrOfNonempty",
-        decl = "Lean.Parser.Term.defaultOrOfNonempty.formatter", lean_src = "Lean/Parser/Term.lean:998")]
+        decl = "Lean.Parser.Term.defaultOrOfNonempty.formatter", lean_src = "Lean/Parser/Term.lean:875")]
 #[lean_obj::lean_export("Lean.Parser.Term.defaultOrOfNonempty.formatter", boxed)]
 pub fn term_default_or_of_nonempty_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N17.get().clone(),
@@ -664,7 +664,7 @@ pub fn term_default_or_of_nonempty_formatter(m: &mut FormatterM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.letI.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letI", decl = "Lean.Parser.Term.letI.formatter",
-        lean_src = "Lean/Parser/Term.lean:703")]
+        lean_src = "Lean/Parser/Term.lean:580")]
 #[lean_obj::lean_export("Lean.Parser.Term.letI.formatter", boxed)]
 pub fn term_let_i_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N15.get().clone(),
@@ -672,7 +672,7 @@ pub fn term_let_i_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Command.docComment.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.docComment", decl = "Lean.Parser.Command.docComment.formatter",
-        lean_src = "Lean/Parser/Term.lean:199")]
+        lean_src = "Lean/Parser/Term.lean:77")]
 #[lean_obj::lean_export("Lean.Parser.Command.docComment.formatter", boxed)]
 pub fn command_doc_comment_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N14.get().clone(),
@@ -680,7 +680,7 @@ pub fn command_doc_comment_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.stateRefT.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.stateRefT", decl = "Lean.Parser.Term.stateRefT.formatter",
-        lean_src = "Lean/Parser/Term.lean:1154")]
+        lean_src = "Lean/Parser/Term.lean:1023")]
 #[lean_obj::lean_export("Lean.Parser.Term.stateRefT.formatter", boxed)]
 pub fn term_state_ref_t_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N13.get().clone(),
@@ -688,7 +688,7 @@ pub fn term_state_ref_t_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.attrKind.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.attrKind", decl = "Lean.Parser.Term.attrKind.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:709")]
+        lean_src = "Lean/Parser/Term.lean:586")]
 #[lean_obj::lean_export("Lean.Parser.Term.attrKind.parenthesizer", boxed)]
 pub fn term_attr_kind_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N12.get().clone(),
@@ -696,7 +696,7 @@ pub fn term_attr_kind_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.type.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.type", decl = "Lean.Parser.Term.type.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:258")]
+        lean_src = "Lean/Parser/Term.lean:135")]
 #[lean_obj::lean_export("Lean.Parser.Term.type.parenthesizer", boxed)]
 pub fn term_type_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N11.get().clone(),
@@ -704,7 +704,7 @@ pub fn term_type_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Termination.inductiveFixpoint.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.inductiveFixpoint",
-        decl = "Lean.Parser.Termination.inductiveFixpoint.formatter", lean_src = "Lean/Parser/Term.lean:799")]
+        decl = "Lean.Parser.Termination.inductiveFixpoint.formatter", lean_src = "Lean/Parser/Term.lean:676")]
 #[lean_obj::lean_export("Lean.Parser.Termination.inductiveFixpoint.formatter", boxed)]
 pub fn termination_inductive_fixpoint_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N10.get().clone(),
@@ -712,7 +712,7 @@ pub fn termination_inductive_fixpoint_formatter(m: &mut FormatterM<'_>) -> Resul
 
 /// `Lean.Parser.Term.fromTerm.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.fromTerm", decl = "Lean.Parser.Term.fromTerm.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:342")]
+        lean_src = "Lean/Parser/Term.lean:219")]
 #[lean_obj::lean_export("Lean.Parser.Term.fromTerm.parenthesizer", boxed)]
 pub fn term_from_term_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N24.get().clone(),
@@ -720,7 +720,7 @@ pub fn term_from_term_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Tactic.quot.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.quot", decl = "Lean.Parser.Tactic.quot.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1259")]
+        lean_src = "Lean/Parser/Term.lean:1128")]
 #[lean_obj::lean_export("Lean.Parser.Tactic.quot.parenthesizer", boxed)]
 pub fn tactic_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N23.get().clone(),
@@ -728,7 +728,7 @@ pub fn tactic_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letOptUsedOnly.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOptUsedOnly", decl = "Lean.Parser.Term.letOptUsedOnly.formatter",
-        lean_src = "Lean/Parser/Term.lean:621")]
+        lean_src = "Lean/Parser/Term.lean:498")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptUsedOnly.formatter", boxed)]
 pub fn term_let_opt_used_only_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N22.get().clone(),
@@ -736,7 +736,7 @@ pub fn term_let_opt_used_only_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.whereDecls.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.whereDecls", decl = "Lean.Parser.Term.whereDecls.formatter",
-        lean_src = "Lean/Parser/Term.lean:863")]
+        lean_src = "Lean/Parser/Term.lean:740")]
 #[lean_obj::lean_export("Lean.Parser.Term.whereDecls.formatter", boxed)]
 pub fn term_where_decls_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N56.get().clone(),
@@ -744,7 +744,7 @@ pub fn term_where_decls_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.let_tmp.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.let_tmp", decl = "Lean.Parser.Term.let_tmp.formatter",
-        lean_src = "Lean/Parser/Term.lean:694")]
+        lean_src = "Lean/Parser/Term.lean:571")]
 #[lean_obj::lean_export("Lean.Parser.Term.let_tmp.formatter", boxed)]
 pub fn term_let_tmp_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N57.get().clone(),
@@ -752,7 +752,7 @@ pub fn term_let_tmp_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.matchAltsWhereDecls.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.matchAltsWhereDecls",
-        decl = "Lean.Parser.Term.matchAltsWhereDecls.formatter", lean_src = "Lean/Parser/Term.lean:867")]
+        decl = "Lean.Parser.Term.matchAltsWhereDecls.formatter", lean_src = "Lean/Parser/Term.lean:744")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchAltsWhereDecls.formatter", boxed)]
 pub fn term_match_alts_where_decls_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N58.get().clone(),
@@ -760,20 +760,15 @@ pub fn term_match_alts_where_decls_formatter(m: &mut FormatterM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.inaccessible.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.inaccessible", decl = "Lean.Parser.Term.inaccessible.formatter",
-        lean_src = "Lean/Parser/Term.lean:358")]
+        lean_src = "Lean/Parser/Term.lean:235")]
 #[lean_obj::lean_export("Lean.Parser.Term.inaccessible.formatter", boxed)]
 pub fn term_inaccessible_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N59.get().clone(),
         PP_C338.get().clone()).map(drop) }
 
-/// `Lean.Parser.Command.docCommentOpen.formatter`
-#[lean_obj::lean_export("Lean.Parser.Command.docCommentOpen.formatter", boxed)]
-pub fn command_doc_comment_open_formatter(m: &mut FormatterM<'_>, sym: LString) -> Result<(),
-        Exception> { crate::pp::formatter::entries2::symbol_no_antiquot_formatter(m, sym.clone()).map(drop) }
-
 /// `Lean.Parser.Term.generalizingParam.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.generalizingParam", decl = "Lean.Parser.Term.generalizingParam.formatter",
-        lean_src = "Lean/Parser/Term.lean:413")]
+        lean_src = "Lean/Parser/Term.lean:290")]
 #[lean_obj::lean_export("Lean.Parser.Term.generalizingParam.formatter", boxed)]
 pub fn term_generalizing_param_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N60.get().clone(),
@@ -781,7 +776,7 @@ pub fn term_generalizing_param_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.rightact.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.rightact", decl = "Lean.Parser.Term.rightact.formatter",
-        lean_src = "Lean/Parser/Term.lean:903")]
+        lean_src = "Lean/Parser/Term.lean:780")]
 #[lean_obj::lean_export("Lean.Parser.Term.rightact.formatter", boxed)]
 pub fn term_rightact_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N61.get().clone(),
@@ -789,7 +784,7 @@ pub fn term_rightact_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.depArrow.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.depArrow", decl = "Lean.Parser.Term.depArrow.formatter",
-        lean_src = "Lean/Parser/Term.lean:380")]
+        lean_src = "Lean/Parser/Term.lean:257")]
 #[lean_obj::lean_export("Lean.Parser.Term.depArrow.formatter", boxed)]
 pub fn term_dep_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N62.get().clone(),
@@ -803,7 +798,7 @@ pub fn term_num_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.tuple.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.tuple", decl = "Lean.Parser.Term.tuple.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:309")]
+        lean_src = "Lean/Parser/Term.lean:186")]
 #[lean_obj::lean_export("Lean.Parser.Term.tuple.parenthesizer", boxed)]
 pub fn term_tuple_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N63.get().clone(),
@@ -811,7 +806,7 @@ pub fn term_tuple_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.throwNamedErrorMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.throwNamedErrorMacro",
-        decl = "Lean.Parser.Term.throwNamedErrorMacro.formatter", lean_src = "Lean/Parser/Term.lean:1198")]
+        decl = "Lean.Parser.Term.throwNamedErrorMacro.formatter", lean_src = "Lean/Parser/Term.lean:1067")]
 #[lean_obj::lean_export("Lean.Parser.Term.throwNamedErrorMacro.formatter", boxed)]
 pub fn term_throw_named_error_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N64.get().clone(),
@@ -819,7 +814,7 @@ pub fn term_throw_named_error_macro_formatter(m: &mut FormatterM<'_>) -> Result<
 
 /// `Lean.Parser.Term.letOpts.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOpts", decl = "Lean.Parser.Term.letOpts.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:636")]
+        lean_src = "Lean/Parser/Term.lean:513")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOpts.parenthesizer", boxed)]
 pub fn term_let_opts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N65.get().clone(),
@@ -841,7 +836,7 @@ pub fn term_let_config_item_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.binrel_no_prop.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.binrel_no_prop",
-        decl = "Lean.Parser.Term.binrel_no_prop.parenthesizer", lean_src = "Lean/Parser/Term.lean:890")]
+        decl = "Lean.Parser.Term.binrel_no_prop.parenthesizer", lean_src = "Lean/Parser/Term.lean:767")]
 #[lean_obj::lean_export("Lean.Parser.Term.binrel_no_prop.parenthesizer", boxed)]
 pub fn term_binrel_no_prop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N66.get().clone(),
@@ -849,7 +844,7 @@ pub fn term_binrel_no_prop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.unreachable.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.unreachable", decl = "Lean.Parser.Term.unreachable.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1126")]
+        lean_src = "Lean/Parser/Term.lean:995")]
 #[lean_obj::lean_export("Lean.Parser.Term.unreachable.parenthesizer", boxed)]
 pub fn term_unreachable_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N67.get().clone(),
@@ -864,7 +859,7 @@ pub fn term_macro_last_arg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.arrow.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.arrow", decl = "Lean.Parser.Term.arrow.formatter",
-        lean_src = "Lean/Parser/Term.lean:1046")]
+        lean_src = "Lean/Parser/Term.lean:915")]
 #[lean_obj::lean_export("Lean.Parser.Term.arrow.formatter", boxed)]
 pub fn term_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N68.get().clone(), &Nat::small(1024),
@@ -872,7 +867,7 @@ pub fn term_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.waitForExpectedType.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.waitForExpectedType",
-        decl = "Lean.Parser.Term.waitForExpectedType.formatter", lean_src = "Lean/Parser/Term.lean:993")]
+        decl = "Lean.Parser.Term.waitForExpectedType.formatter", lean_src = "Lean/Parser/Term.lean:870")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitForExpectedType.formatter", boxed)]
 pub fn term_wait_for_expected_type_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N69.get().clone(),
@@ -880,7 +875,7 @@ pub fn term_wait_for_expected_type_formatter(m: &mut FormatterM<'_>) -> Result<(
 
 /// `Lean.Parser.Term.typeOf.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.typeOf", decl = "Lean.Parser.Term.typeOf.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:931")]
+        lean_src = "Lean/Parser/Term.lean:808")]
 #[lean_obj::lean_export("Lean.Parser.Term.typeOf.parenthesizer", boxed)]
 pub fn term_type_of_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N70.get().clone(),
@@ -888,7 +883,7 @@ pub fn term_type_of_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Termination.partialFixpoint.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.partialFixpoint",
-        decl = "Lean.Parser.Termination.partialFixpoint.formatter", lean_src = "Lean/Parser/Term.lean:757")]
+        decl = "Lean.Parser.Termination.partialFixpoint.formatter", lean_src = "Lean/Parser/Term.lean:634")]
 #[lean_obj::lean_export("Lean.Parser.Termination.partialFixpoint.formatter", boxed)]
 pub fn termination_partial_fixpoint_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N71.get().clone(),
@@ -911,7 +906,7 @@ pub fn term_match_expr_else_alt_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_pa
 
 /// `Lean.Parser.Termination.suffix.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.suffix", decl = "Lean.Parser.Termination.suffix.formatter",
-        lean_src = "Lean/Parser/Term.lean:828")]
+        lean_src = "Lean/Parser/Term.lean:705")]
 #[lean_obj::lean_export("Lean.Parser.Termination.suffix.formatter", boxed)]
 pub fn termination_suffix_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N73.get().clone(),
@@ -919,7 +914,7 @@ pub fn termination_suffix_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.let_fun.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.let_fun", decl = "Lean.Parser.Term.let_fun.formatter",
-        lean_src = "Lean/Parser/Term.lean:684")]
+        lean_src = "Lean/Parser/Term.lean:561")]
 #[lean_obj::lean_export("Lean.Parser.Term.let_fun.formatter", boxed)]
 pub fn term_let_fun_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N74.get().clone(),
@@ -927,7 +922,7 @@ pub fn term_let_fun_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.withAnonymousAntiquot.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.withAnonymousAntiquot",
-        decl = "Lean.Parser.Term.withAnonymousAntiquot.parenthesizer", lean_src = "Lean/Parser/Term.lean:513")]
+        decl = "Lean.Parser.Term.withAnonymousAntiquot.parenthesizer", lean_src = "Lean/Parser/Term.lean:390")]
 #[lean_obj::lean_export("Lean.Parser.Term.withAnonymousAntiquot.parenthesizer", boxed)]
 pub fn term_with_anonymous_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N75.get().clone(),
@@ -942,7 +937,7 @@ pub fn term_let_id_lhs_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.fun.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.fun", decl = "Lean.Parser.Term.fun.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:509")]
+        lean_src = "Lean/Parser/Term.lean:386")]
 #[lean_obj::lean_export("Lean.Parser.Term.fun.parenthesizer", boxed)]
 pub fn term_fun_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N76.get().clone(),
@@ -950,7 +945,7 @@ pub fn term_fun_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.quotedName.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.quotedName", decl = "Lean.Parser.Term.quotedName.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:532")]
+        lean_src = "Lean/Parser/Term.lean:409")]
 #[lean_obj::lean_export("Lean.Parser.Term.quotedName.parenthesizer", boxed)]
 pub fn term_quoted_name_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N77.get().clone(),
@@ -964,18 +959,18 @@ pub fn term_let_id_binder_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.haveI.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.haveI", decl = "Lean.Parser.Term.haveI.formatter",
-        lean_src = "Lean/Parser/Term.lean:700")]
+        lean_src = "Lean/Parser/Term.lean:577")]
 #[lean_obj::lean_export("Lean.Parser.Term.haveI.formatter", boxed)]
 pub fn term_have_i_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N78.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N79.get().clone(),
         PP_C423.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.suffices.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.suffices", decl = "Lean.Parser.Term.suffices.formatter",
-        lean_src = "Lean/Parser/Term.lean:349")]
+        lean_src = "Lean/Parser/Term.lean:226")]
 #[lean_obj::lean_export("Lean.Parser.Term.suffices.formatter", boxed)]
 pub fn term_suffices_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N79.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N80.get().clone(),
         PP_C428.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchExprAlts.formatter`
@@ -983,9 +978,9 @@ pub fn term_suffices_formatter(m: &mut FormatterM<'_>) -> Result<(),
 pub fn term_match_expr_alts_formatter(m: &mut FormatterM<'_>, rhs_parser: Obj) -> Result<(),
         Exception> { crate::pp::entries::with_antiquot_formatter(m, fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::mk_antiquot_formatter(m,
-        PP_S6.get().clone(), PP_N80.get().clone(), true, false).map(drop)) }), fclo({ let rhs_parser = rhs_parser.clone();
+        PP_S6.get().clone(), PP_N81.get().clone(), true, false).map(drop)) }), fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::leading_node_formatter_entry(m,
-        PP_N80.get().clone(), &Nat::small(1024), fclo({ let rhs_parser = rhs_parser.clone();
+        PP_N81.get().clone(), &Nat::small(1024), fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::with_position_formatter(m,
         fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| { { { term_match_expr_else_alt_formatter(m, rhs_parser.clone())?;
@@ -1007,10 +1002,10 @@ pub fn term_fun_strict_implicit_binder_formatter(m: &mut FormatterM<'_>) -> Resu
 
 /// `Lean.Parser.Term.letOptZeta.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOptZeta", decl = "Lean.Parser.Term.letOptZeta.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:626")]
+        lean_src = "Lean/Parser/Term.lean:503")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptZeta.parenthesizer", boxed)]
 pub fn term_let_opt_zeta_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N81.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N82.get().clone(),
         PP_C435.get().clone()).map(drop) }
 
 /// `Lean.Parser.semicolonOrLinebreak.formatter`
@@ -1023,43 +1018,38 @@ pub fn semicolon_or_linebreak_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Termination.decreasingBy.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.decreasingBy",
-        decl = "Lean.Parser.Termination.decreasingBy.parenthesizer", lean_src = "Lean/Parser/Term.lean:816")]
+        decl = "Lean.Parser.Termination.decreasingBy.parenthesizer", lean_src = "Lean/Parser/Term.lean:693")]
 #[lean_obj::lean_export("Lean.Parser.Termination.decreasingBy.parenthesizer", boxed)]
 pub fn termination_decreasing_by_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N82.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N83.get().clone(),
         PP_C440.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.dynamicQuot.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.dynamicQuot", decl = "Lean.Parser.Term.dynamicQuot.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1164")]
+        lean_src = "Lean/Parser/Term.lean:1033")]
 #[lean_obj::lean_export("Lean.Parser.Term.dynamicQuot.parenthesizer", boxed)]
 pub fn term_dynamic_quot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C446.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.terminationBy.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.terminationBy",
-        decl = "Lean.Parser.Termination.terminationBy.parenthesizer", lean_src = "Lean/Parser/Term.lean:724")]
+        decl = "Lean.Parser.Termination.terminationBy.parenthesizer", lean_src = "Lean/Parser/Term.lean:601")]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy.parenthesizer", boxed)]
 pub fn termination_termination_by_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N83.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N84.get().clone(),
         PP_C454.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.anonymousCtor.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.anonymousCtor", decl = "Lean.Parser.Term.anonymousCtor.formatter",
-        lean_src = "Lean/Parser/Term.lean:333")]
+        lean_src = "Lean/Parser/Term.lean:210")]
 #[lean_obj::lean_export("Lean.Parser.Term.anonymousCtor.formatter", boxed)]
 pub fn term_anonymous_ctor_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N84.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N85.get().clone(),
         PP_C460.get().clone()).map(drop) }
-
-/// `Lean.Parser.Command.docCommentOpen.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Command.docCommentOpen.parenthesizer", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-pub fn command_doc_comment_open_parenthesizer(m: &mut ParenthesizerM<'_>, sym: LString) -> Result<(),
-        Exception> { crate::pp::parenthesizer::entries3::symbol_no_antiquot_parenthesizer(m, sym.clone()).map(drop) }
 
 /// `Lean.Parser.Term.inaccessible.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.inaccessible", decl = "Lean.Parser.Term.inaccessible.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:358")]
+        lean_src = "Lean/Parser/Term.lean:235")]
 #[lean_obj::lean_export("Lean.Parser.Term.inaccessible.parenthesizer", boxed)]
 pub fn term_inaccessible_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N59.get().clone(),
@@ -1067,7 +1057,7 @@ pub fn term_inaccessible_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.matchAltsWhereDecls.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.matchAltsWhereDecls",
-        decl = "Lean.Parser.Term.matchAltsWhereDecls.parenthesizer", lean_src = "Lean/Parser/Term.lean:867")]
+        decl = "Lean.Parser.Term.matchAltsWhereDecls.parenthesizer", lean_src = "Lean/Parser/Term.lean:744")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchAltsWhereDecls.parenthesizer", boxed)]
 pub fn term_match_alts_where_decls_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N58.get().clone(),
@@ -1075,7 +1065,7 @@ pub fn term_match_alts_where_decls_parenthesizer(m: &mut ParenthesizerM<'_>) -> 
 
 /// `Lean.Parser.Term.let_tmp.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.let_tmp", decl = "Lean.Parser.Term.let_tmp.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:694")]
+        lean_src = "Lean/Parser/Term.lean:571")]
 #[lean_obj::lean_export("Lean.Parser.Term.let_tmp.parenthesizer", boxed)]
 pub fn term_let_tmp_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N57.get().clone(),
@@ -1083,7 +1073,7 @@ pub fn term_let_tmp_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.whereDecls.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.whereDecls", decl = "Lean.Parser.Term.whereDecls.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:863")]
+        lean_src = "Lean/Parser/Term.lean:740")]
 #[lean_obj::lean_export("Lean.Parser.Term.whereDecls.parenthesizer", boxed)]
 pub fn term_where_decls_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N56.get().clone(),
@@ -1091,7 +1081,7 @@ pub fn term_where_decls_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.throwNamedErrorMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.throwNamedErrorMacro",
-        decl = "Lean.Parser.Term.throwNamedErrorMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1198")]
+        decl = "Lean.Parser.Term.throwNamedErrorMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1067")]
 #[lean_obj::lean_export("Lean.Parser.Term.throwNamedErrorMacro.parenthesizer", boxed)]
 pub fn term_throw_named_error_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N64.get().clone(),
@@ -1099,7 +1089,7 @@ pub fn term_throw_named_error_macro_parenthesizer(m: &mut ParenthesizerM<'_>) ->
 
 /// `Lean.Parser.Term.tuple.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.tuple", decl = "Lean.Parser.Term.tuple.formatter",
-        lean_src = "Lean/Parser/Term.lean:309")]
+        lean_src = "Lean/Parser/Term.lean:186")]
 #[lean_obj::lean_export("Lean.Parser.Term.tuple.formatter", boxed)]
 pub fn term_tuple_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N63.get().clone(),
@@ -1114,7 +1104,7 @@ pub fn term_num_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.depArrow.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.depArrow", decl = "Lean.Parser.Term.depArrow.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:380")]
+        lean_src = "Lean/Parser/Term.lean:257")]
 #[lean_obj::lean_export("Lean.Parser.Term.depArrow.parenthesizer", boxed)]
 pub fn term_dep_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N62.get().clone(),
@@ -1122,7 +1112,7 @@ pub fn term_dep_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.generalizingParam.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.generalizingParam",
-        decl = "Lean.Parser.Term.generalizingParam.parenthesizer", lean_src = "Lean/Parser/Term.lean:413")]
+        decl = "Lean.Parser.Term.generalizingParam.parenthesizer", lean_src = "Lean/Parser/Term.lean:290")]
 #[lean_obj::lean_export("Lean.Parser.Term.generalizingParam.parenthesizer", boxed)]
 pub fn term_generalizing_param_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N60.get().clone(),
@@ -1130,7 +1120,7 @@ pub fn term_generalizing_param_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resu
 
 /// `Lean.Parser.Term.rightact.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.rightact", decl = "Lean.Parser.Term.rightact.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:903")]
+        lean_src = "Lean/Parser/Term.lean:780")]
 #[lean_obj::lean_export("Lean.Parser.Term.rightact.parenthesizer", boxed)]
 pub fn term_rightact_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N61.get().clone(),
@@ -1144,138 +1134,138 @@ pub fn command_plain_doc_comment_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.logNamedErrorAtMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.logNamedErrorAtMacro",
-        decl = "Lean.Parser.Term.logNamedErrorAtMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1223")]
+        decl = "Lean.Parser.Term.logNamedErrorAtMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1092")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedErrorAtMacro.parenthesizer", boxed)]
 pub fn term_log_named_error_at_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N85.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N86.get().clone(),
         PP_C510.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.logNamedWarningMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.logNamedWarningMacro",
-        decl = "Lean.Parser.Term.logNamedWarningMacro.formatter", lean_src = "Lean/Parser/Term.lean:1232")]
+        decl = "Lean.Parser.Term.logNamedWarningMacro.formatter", lean_src = "Lean/Parser/Term.lean:1101")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedWarningMacro.formatter", boxed)]
 pub fn term_log_named_warning_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N86.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N87.get().clone(),
         PP_C514.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.macroDollarArg.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.macroDollarArg", decl = "Lean.Parser.Term.macroDollarArg.formatter",
-        lean_src = "Lean/Parser/Term.lean:1151")]
+        lean_src = "Lean/Parser/Term.lean:1020")]
 #[lean_obj::lean_export("Lean.Parser.Term.macroDollarArg.formatter", boxed)]
 pub fn term_macro_dollar_arg_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N87.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N88.get().clone(),
         PP_C518.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.explicitUniv.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.explicitUniv", decl = "Lean.Parser.Term.explicitUniv.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1078")]
+        lean_src = "Lean/Parser/Term.lean:947")]
 #[lean_obj::lean_export("Lean.Parser.Term.explicitUniv.parenthesizer", boxed)]
 pub fn term_explicit_univ_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N88.get().clone(), Nat::small(1024),
+        Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N89.get().clone(), Nat::small(1024),
         Nat::small(0), PP_C519.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doubleQuotedName.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doubleQuotedName", decl = "Lean.Parser.Term.doubleQuotedName.formatter",
-        lean_src = "Lean/Parser/Term.lean:534")]
+        lean_src = "Lean/Parser/Term.lean:411")]
 #[lean_obj::lean_export("Lean.Parser.Term.doubleQuotedName.formatter", boxed)]
 pub fn term_double_quoted_name_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N89.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N90.get().clone(),
         PP_C523.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.show.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.show", decl = "Lean.Parser.Term.show.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:351")]
+        lean_src = "Lean/Parser/Term.lean:228")]
 #[lean_obj::lean_export("Lean.Parser.Term.show.parenthesizer", boxed)]
 pub fn term_show_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N90.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N91.get().clone(),
         PP_C527.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.namedArgument.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.namedArgument", decl = "Lean.Parser.Term.namedArgument.formatter",
-        lean_src = "Lean/Parser/Term.lean:1016")]
+        lean_src = "Lean/Parser/Term.lean:885")]
 #[lean_obj::lean_export("Lean.Parser.Term.namedArgument.formatter", boxed)]
 pub fn term_named_argument_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N91.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N92.get().clone(),
         PP_C532.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.attributes.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.attributes", decl = "Lean.Parser.Term.attributes.formatter",
-        lean_src = "Lean/Parser/Term.lean:713")]
+        lean_src = "Lean/Parser/Term.lean:590")]
 #[lean_obj::lean_export("Lean.Parser.Term.attributes.formatter", boxed)]
 pub fn term_attributes_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N92.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N93.get().clone(),
         PP_C538.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchExprPat.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.matchExprPat", decl = "Lean.Parser.Term.matchExprPat.formatter",
-        lean_src = "Lean/Parser/Term.lean:1177")]
+        lean_src = "Lean/Parser/Term.lean:1046")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchExprPat.formatter", boxed)]
 pub fn term_match_expr_pat_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N93.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N94.get().clone(),
         PP_C544.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letPosOpt.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letPosOpt", decl = "Lean.Parser.Term.letPosOpt.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:638")]
+        lean_src = "Lean/Parser/Term.lean:515")]
 #[lean_obj::lean_export("Lean.Parser.Term.letPosOpt.parenthesizer", boxed)]
 pub fn term_let_pos_opt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N94.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N95.get().clone(),
         PP_C548.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.negConfigItem.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.negConfigItem", decl = "Lean.Parser.Term.negConfigItem.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:548")]
+        lean_src = "Lean/Parser/Term.lean:425")]
 #[lean_obj::lean_export("Lean.Parser.Term.negConfigItem.parenthesizer", boxed)]
 pub fn term_neg_config_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N95.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N96.get().clone(),
         PP_C552.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.valueOf.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.valueOf", decl = "Lean.Parser.Term.valueOf.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:972")]
+        lean_src = "Lean/Parser/Term.lean:849")]
 #[lean_obj::lean_export("Lean.Parser.Term.valueOf.parenthesizer", boxed)]
 pub fn term_value_of_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N96.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N97.get().clone(),
         PP_C556.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.structInstDefault.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.structInstDefault",
-        decl = "Lean.Parser.Term.structInstDefault.parenthesizer", lean_src = "Lean/Parser/Term.lean:488")]
+        decl = "Lean.Parser.Term.structInstDefault.parenthesizer", lean_src = "Lean/Parser/Term.lean:365")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstDefault.parenthesizer", boxed)]
 pub fn term_struct_inst_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N97.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N98.get().clone(),
         PP_C560.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.assert.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.assert", decl = "Lean.Parser.Term.assert.formatter",
-        lean_src = "Lean/Parser/Term.lean:1140")]
+        lean_src = "Lean/Parser/Term.lean:1009")]
 #[lean_obj::lean_export("Lean.Parser.Term.assert.formatter", boxed)]
 pub fn term_assert_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N98.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N99.get().clone(),
         PP_C565.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.let_delayed.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.let_delayed", decl = "Lean.Parser.Term.let_delayed.formatter",
-        lean_src = "Lean/Parser/Term.lean:689")]
+        lean_src = "Lean/Parser/Term.lean:566")]
 #[lean_obj::lean_export("Lean.Parser.Term.let_delayed.formatter", boxed)]
 pub fn term_let_delayed_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N99.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N100.get().clone(),
         PP_C570.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.coinductiveFixpoint.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.coinductiveFixpoint",
-        decl = "Lean.Parser.Termination.coinductiveFixpoint.formatter", lean_src = "Lean/Parser/Term.lean:782")]
+        decl = "Lean.Parser.Termination.coinductiveFixpoint.formatter", lean_src = "Lean/Parser/Term.lean:659")]
 #[lean_obj::lean_export("Lean.Parser.Termination.coinductiveFixpoint.formatter", boxed)]
 pub fn termination_coinductive_fixpoint_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N100.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N101.get().clone(),
         PP_C575.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.explicit.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.explicit", decl = "Lean.Parser.Term.explicit.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:352")]
+        lean_src = "Lean/Parser/Term.lean:229")]
 #[lean_obj::lean_export("Lean.Parser.Term.explicit.parenthesizer", boxed)]
 pub fn term_explicit_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N101.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N102.get().clone(),
         PP_C579.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchAlts.formatter`
@@ -1283,10 +1273,10 @@ pub fn term_explicit_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 pub fn term_match_alts_formatter(m: &mut FormatterM<'_>, rhs_parser: Obj) -> Result<(),
         Exception> { crate::pp::entries::with_antiquot_formatter(m, fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::mk_antiquot_formatter(m,
-        PP_S9.get().clone(), PP_N102.get().clone(), true, false).map(drop)) }),
+        PP_S9.get().clone(), PP_N103.get().clone(), true, false).map(drop)) }),
         fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::leading_node_formatter_entry(m,
-        PP_N102.get().clone(), &Nat::small(1024), fclo({ let rhs_parser = rhs_parser.clone();
+        PP_N103.get().clone(), &Nat::small(1024), fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::with_position_formatter(m,
         fclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut FormatterM<'_>| crate::grammar::gen_pp::extra::many1_indent_formatter(m,
@@ -1296,18 +1286,18 @@ pub fn term_match_alts_formatter(m: &mut FormatterM<'_>, rhs_parser: Obj) -> Res
 
 /// `Lean.Parser.Term.noErrorIfUnused.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.noErrorIfUnused", decl = "Lean.Parser.Term.noErrorIfUnused.formatter",
-        lean_src = "Lean/Parser/Term.lean:1001")]
+        lean_src = "Lean/Parser/Term.lean:878")]
 #[lean_obj::lean_export("Lean.Parser.Term.noErrorIfUnused.formatter", boxed)]
 pub fn term_no_error_if_unused_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N103.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N104.get().clone(),
         PP_C583.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.namedPattern.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.namedPattern", decl = "Lean.Parser.Term.namedPattern.formatter",
-        lean_src = "Lean/Parser/Term.lean:1082")]
+        lean_src = "Lean/Parser/Term.lean:951")]
 #[lean_obj::lean_export("Lean.Parser.Term.namedPattern.formatter", boxed)]
 pub fn term_named_pattern_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N104.get().clone(), &Nat::small(1024),
+        Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N105.get().clone(), &Nat::small(1024),
         &Nat::small(0), PP_C586.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.versoCommentBody.parenthesizer`
@@ -1317,50 +1307,50 @@ pub fn command_verso_comment_body_parenthesizer(m: &mut ParenthesizerM<'_>) -> R
 
 /// `Lean.Parser.Term.dotIdent.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.dotIdent", decl = "Lean.Parser.Term.dotIdent.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1060")]
+        lean_src = "Lean/Parser/Term.lean:929")]
 #[lean_obj::lean_export("Lean.Parser.Term.dotIdent.parenthesizer", boxed)]
 pub fn term_dot_ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N105.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N106.get().clone(),
         PP_C590.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.privateDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.privateDecl", decl = "Lean.Parser.Term.privateDecl.formatter",
-        lean_src = "Lean/Parser/Term.lean:919")]
+        lean_src = "Lean/Parser/Term.lean:796")]
 #[lean_obj::lean_export("Lean.Parser.Term.privateDecl.formatter", boxed)]
 pub fn term_private_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N106.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N107.get().clone(),
         PP_C594.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.sufficesDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.sufficesDecl", decl = "Lean.Parser.Term.sufficesDecl.formatter",
-        lean_src = "Lean/Parser/Term.lean:345")]
+        lean_src = "Lean/Parser/Term.lean:222")]
 #[lean_obj::lean_export("Lean.Parser.Term.sufficesDecl.formatter", boxed)]
 pub fn term_suffices_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N107.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N108.get().clone(),
         PP_C600.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.trailing_parser.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.trailing_parser",
-        decl = "Lean.Parser.Term.trailing_parser.parenthesizer", lean_src = "Lean/Parser/Term.lean:518")]
+        decl = "Lean.Parser.Term.trailing_parser.parenthesizer", lean_src = "Lean/Parser/Term.lean:395")]
 #[lean_obj::lean_export("Lean.Parser.Term.trailing_parser.parenthesizer", boxed)]
 pub fn term_trailing_parser_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N108.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N109.get().clone(),
         PP_C604.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letOptEq.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOptEq", decl = "Lean.Parser.Term.letOptEq.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:642")]
+        lean_src = "Lean/Parser/Term.lean:519")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptEq.parenthesizer", boxed)]
 pub fn term_let_opt_eq_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N109.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N110.get().clone(),
         PP_C609.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.waitIfTypeMVar.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.waitIfTypeMVar", decl = "Lean.Parser.Term.waitIfTypeMVar.formatter",
-        lean_src = "Lean/Parser/Term.lean:987")]
+        lean_src = "Lean/Parser/Term.lean:864")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitIfTypeMVar.formatter", boxed)]
 pub fn term_wait_if_type_m_var_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N110.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N111.get().clone(),
         PP_C613.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.argument.formatter`
@@ -1377,26 +1367,26 @@ pub fn term_argument_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letOptPostponeValue.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOptPostponeValue",
-        decl = "Lean.Parser.Term.letOptPostponeValue.parenthesizer", lean_src = "Lean/Parser/Term.lean:616")]
+        decl = "Lean.Parser.Term.letOptPostponeValue.parenthesizer", lean_src = "Lean/Parser/Term.lean:493")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptPostponeValue.parenthesizer", boxed)]
 pub fn term_let_opt_postpone_value_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N111.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N112.get().clone(),
         PP_C617.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.prop.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.prop", decl = "Lean.Parser.Term.prop.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:264")]
+        lean_src = "Lean/Parser/Term.lean:141")]
 #[lean_obj::lean_export("Lean.Parser.Term.prop.parenthesizer", boxed)]
 pub fn term_prop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N112.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N113.get().clone(),
         PP_C621.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.configItem.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.configItem", decl = "Lean.Parser.Term.configItem.formatter",
-        lean_src = "Lean/Parser/Term.lean:560")]
+        lean_src = "Lean/Parser/Term.lean:437")]
 #[lean_obj::lean_export("Lean.Parser.Term.configItem.formatter", boxed)]
 pub fn term_config_item_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N113.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N114.get().clone(),
         PP_C625.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.ident.formatter`
@@ -1407,75 +1397,75 @@ pub fn term_ident_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.nofun.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.nofun", decl = "Lean.Parser.Term.nofun.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:464")]
+        lean_src = "Lean/Parser/Term.lean:341")]
 #[lean_obj::lean_export("Lean.Parser.Term.nofun.parenthesizer", boxed)]
 pub fn term_nofun_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N114.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N115.get().clone(),
         PP_C629.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchExpr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.matchExpr", decl = "Lean.Parser.Term.matchExpr.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1192")]
+        lean_src = "Lean/Parser/Term.lean:1061")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchExpr.parenthesizer", boxed)]
 pub fn term_match_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N115.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N116.get().clone(),
         PP_C634.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.local.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.local", decl = "Lean.Parser.Term.local.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:708")]
+        lean_src = "Lean/Parser/Term.lean:585")]
 #[lean_obj::lean_export("Lean.Parser.Term.local.parenthesizer", boxed)]
 pub fn term_local_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N116.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N117.get().clone(),
         PP_C638.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letrec.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letrec", decl = "Lean.Parser.Term.letrec.formatter",
-        lean_src = "Lean/Parser/Term.lean:845")]
+        lean_src = "Lean/Parser/Term.lean:722")]
 #[lean_obj::lean_export("Lean.Parser.Term.letrec.formatter", boxed)]
 pub fn term_letrec_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N117.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N118.get().clone(),
         PP_C644.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.unop.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.unop", decl = "Lean.Parser.Term.unop.formatter",
-        lean_src = "Lean/Parser/Term.lean:907")]
+        lean_src = "Lean/Parser/Term.lean:784")]
 #[lean_obj::lean_export("Lean.Parser.Term.unop.formatter", boxed)]
 pub fn term_unop_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N118.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N119.get().clone(),
         PP_C648.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.optConfig.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.optConfig", decl = "Lean.Parser.Term.optConfig.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:563")]
+        lean_src = "Lean/Parser/Term.lean:440")]
 #[lean_obj::lean_export("Lean.Parser.Term.optConfig.parenthesizer", boxed)]
 pub fn term_opt_config_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N119.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N120.get().clone(),
         PP_C653.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.pipeProj.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.pipeProj", decl = "Lean.Parser.Term.pipeProj.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1089")]
+        lean_src = "Lean/Parser/Term.lean:958")]
 #[lean_obj::lean_export("Lean.Parser.Term.pipeProj.parenthesizer", boxed)]
 pub fn term_pipe_proj_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N120.get().clone(),
+        Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N121.get().clone(),
         crate::lean_globals::lean::parser::types::MIN_PREC.get().clone(), Nat::small(0),
         PP_C655.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.inferInstanceAs.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.inferInstanceAs",
-        decl = "Lean.Parser.Term.inferInstanceAs.parenthesizer", lean_src = "Lean/Parser/Term.lean:939")]
+        decl = "Lean.Parser.Term.inferInstanceAs.parenthesizer", lean_src = "Lean/Parser/Term.lean:816")]
 #[lean_obj::lean_export("Lean.Parser.Term.inferInstanceAs.parenthesizer", boxed)]
 pub fn term_infer_instance_as_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N121.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N122.get().clone(),
         PP_C659.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.panic.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.panic", decl = "Lean.Parser.Term.panic.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1116")]
+        lean_src = "Lean/Parser/Term.lean:985")]
 #[lean_obj::lean_export("Lean.Parser.Term.panic.parenthesizer", boxed)]
 pub fn term_panic_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N122.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N123.get().clone(),
         PP_C663.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.optSemicolon.formatter`
@@ -1493,7 +1483,7 @@ pub fn darrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.scoped.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.scoped", decl = "Lean.Parser.Term.scoped.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:707")]
+        lean_src = "Lean/Parser/Term.lean:584")]
 #[lean_obj::lean_export("Lean.Parser.Term.scoped.parenthesizer", boxed)]
 pub fn term_scoped_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N28.get().clone(),
@@ -1501,7 +1491,7 @@ pub fn term_scoped_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.clear.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.clear", decl = "Lean.Parser.Term.clear.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:978")]
+        lean_src = "Lean/Parser/Term.lean:855")]
 #[lean_obj::lean_export("Lean.Parser.Term.clear.parenthesizer", boxed)]
 pub fn term_clear_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N26.get().clone(),
@@ -1509,7 +1499,7 @@ pub fn term_clear_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letMVar.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letMVar", decl = "Lean.Parser.Term.letMVar.formatter",
-        lean_src = "Lean/Parser/Term.lean:985")]
+        lean_src = "Lean/Parser/Term.lean:862")]
 #[lean_obj::lean_export("Lean.Parser.Term.letMVar.formatter", boxed)]
 pub fn term_let_m_var_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N27.get().clone(),
@@ -1517,7 +1507,7 @@ pub fn term_let_m_var_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.waitIfTypeContainsMVar.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.waitIfTypeContainsMVar",
-        decl = "Lean.Parser.Term.waitIfTypeContainsMVar.parenthesizer", lean_src = "Lean/Parser/Term.lean:989")]
+        decl = "Lean.Parser.Term.waitIfTypeContainsMVar.parenthesizer", lean_src = "Lean/Parser/Term.lean:866")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitIfTypeContainsMVar.parenthesizer", boxed)]
 pub fn term_wait_if_type_contains_m_var_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N25.get().clone(),
@@ -1525,7 +1515,7 @@ pub fn term_wait_if_type_contains_m_var_parenthesizer(m: &mut ParenthesizerM<'_>
 
 /// `Lean.Parser.Term.withDeclName.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.withDeclName", decl = "Lean.Parser.Term.withDeclName.formatter",
-        lean_src = "Lean/Parser/Term.lean:923")]
+        lean_src = "Lean/Parser/Term.lean:800")]
 #[lean_obj::lean_export("Lean.Parser.Term.withDeclName.formatter", boxed)]
 pub fn term_with_decl_name_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N37.get().clone(),
@@ -1533,7 +1523,7 @@ pub fn term_with_decl_name_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Tactic.quotSeq.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Tactic.quotSeq", decl = "Lean.Parser.Tactic.quotSeq.formatter",
-        lean_src = "Lean/Parser/Term.lean:1261")]
+        lean_src = "Lean/Parser/Term.lean:1130")]
 #[lean_obj::lean_export("Lean.Parser.Tactic.quotSeq.formatter", boxed)]
 pub fn tactic_quot_seq_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N36.get().clone(),
@@ -1541,7 +1531,7 @@ pub fn tactic_quot_seq_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.completion.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.completion", decl = "Lean.Parser.Term.completion.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1044")]
+        lean_src = "Lean/Parser/Term.lean:913")]
 #[lean_obj::lean_export("Lean.Parser.Term.completion.parenthesizer", boxed)]
 pub fn term_completion_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N35.get().clone(), Nat::small(1024),
@@ -1549,7 +1539,7 @@ pub fn term_completion_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.leftact.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.leftact", decl = "Lean.Parser.Term.leftact.formatter",
-        lean_src = "Lean/Parser/Term.lean:899")]
+        lean_src = "Lean/Parser/Term.lean:776")]
 #[lean_obj::lean_export("Lean.Parser.Term.leftact.formatter", boxed)]
 pub fn term_leftact_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N33.get().clone(),
@@ -1557,7 +1547,7 @@ pub fn term_leftact_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.forInMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.forInMacro", decl = "Lean.Parser.Term.forInMacro.formatter",
-        lean_src = "Lean/Parser/Term.lean:911")]
+        lean_src = "Lean/Parser/Term.lean:788")]
 #[lean_obj::lean_export("Lean.Parser.Term.forInMacro.formatter", boxed)]
 pub fn term_for_in_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N34.get().clone(),
@@ -1565,7 +1555,7 @@ pub fn term_for_in_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.forInMacro'.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.forInMacro'", decl = "Lean.Parser.Term.forInMacro'.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:913")]
+        lean_src = "Lean/Parser/Term.lean:790")]
 #[lean_obj::lean_export("Lean.Parser.Term.forInMacro'.parenthesizer", boxed)]
 pub fn term_for_in_macro_x_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N32.get().clone(),
@@ -1579,7 +1569,7 @@ pub fn term_scientific_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.sort.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.sort", decl = "Lean.Parser.Term.sort.formatter",
-        lean_src = "Lean/Parser/Term.lean:261")]
+        lean_src = "Lean/Parser/Term.lean:138")]
 #[lean_obj::lean_export("Lean.Parser.Term.sort.formatter", boxed)]
 pub fn term_sort_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N31.get().clone(),
@@ -1587,7 +1577,7 @@ pub fn term_sort_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letRecDecls.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letRecDecls", decl = "Lean.Parser.Term.letRecDecls.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:841")]
+        lean_src = "Lean/Parser/Term.lean:718")]
 #[lean_obj::lean_export("Lean.Parser.Term.letRecDecls.parenthesizer", boxed)]
 pub fn term_let_rec_decls_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N29.get().clone(),
@@ -1595,7 +1585,7 @@ pub fn term_let_rec_decls_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
 
 /// `Lean.Parser.Term.proj.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.proj", decl = "Lean.Parser.Term.proj.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1030")]
+        lean_src = "Lean/Parser/Term.lean:899")]
 #[lean_obj::lean_export("Lean.Parser.Term.proj.parenthesizer", boxed)]
 pub fn term_proj_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N30.get().clone(), Nat::small(1024),
@@ -1603,74 +1593,74 @@ pub fn term_proj_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.matchExprPat.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.matchExprPat", decl = "Lean.Parser.Term.matchExprPat.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1177")]
+        lean_src = "Lean/Parser/Term.lean:1046")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchExprPat.parenthesizer", boxed)]
 pub fn term_match_expr_pat_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N93.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N94.get().clone(),
         PP_C718.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.attributes.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.attributes", decl = "Lean.Parser.Term.attributes.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:713")]
+        lean_src = "Lean/Parser/Term.lean:590")]
 #[lean_obj::lean_export("Lean.Parser.Term.attributes.parenthesizer", boxed)]
 pub fn term_attributes_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N92.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N93.get().clone(),
         PP_C724.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.namedArgument.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.namedArgument", decl = "Lean.Parser.Term.namedArgument.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1016")]
+        lean_src = "Lean/Parser/Term.lean:885")]
 #[lean_obj::lean_export("Lean.Parser.Term.namedArgument.parenthesizer", boxed)]
 pub fn term_named_argument_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N91.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N92.get().clone(),
         PP_C729.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.show.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.show", decl = "Lean.Parser.Term.show.formatter",
-        lean_src = "Lean/Parser/Term.lean:351")]
+        lean_src = "Lean/Parser/Term.lean:228")]
 #[lean_obj::lean_export("Lean.Parser.Term.show.formatter", boxed)]
 pub fn term_show_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N90.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N91.get().clone(),
         PP_C733.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.doubleQuotedName.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doubleQuotedName",
-        decl = "Lean.Parser.Term.doubleQuotedName.parenthesizer", lean_src = "Lean/Parser/Term.lean:534")]
+        decl = "Lean.Parser.Term.doubleQuotedName.parenthesizer", lean_src = "Lean/Parser/Term.lean:411")]
 #[lean_obj::lean_export("Lean.Parser.Term.doubleQuotedName.parenthesizer", boxed)]
 pub fn term_double_quoted_name_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N89.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N90.get().clone(),
         PP_C737.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.explicitUniv.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.explicitUniv", decl = "Lean.Parser.Term.explicitUniv.formatter",
-        lean_src = "Lean/Parser/Term.lean:1078")]
+        lean_src = "Lean/Parser/Term.lean:947")]
 #[lean_obj::lean_export("Lean.Parser.Term.explicitUniv.formatter", boxed)]
 pub fn term_explicit_univ_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N88.get().clone(), &Nat::small(1024),
+        Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N89.get().clone(), &Nat::small(1024),
         &Nat::small(0), PP_C738.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.macroDollarArg.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.macroDollarArg",
-        decl = "Lean.Parser.Term.macroDollarArg.parenthesizer", lean_src = "Lean/Parser/Term.lean:1151")]
+        decl = "Lean.Parser.Term.macroDollarArg.parenthesizer", lean_src = "Lean/Parser/Term.lean:1020")]
 #[lean_obj::lean_export("Lean.Parser.Term.macroDollarArg.parenthesizer", boxed)]
 pub fn term_macro_dollar_arg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N87.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N88.get().clone(),
         PP_C742.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.logNamedWarningMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.logNamedWarningMacro",
-        decl = "Lean.Parser.Term.logNamedWarningMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1232")]
+        decl = "Lean.Parser.Term.logNamedWarningMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1101")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedWarningMacro.parenthesizer", boxed)]
 pub fn term_log_named_warning_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N86.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N87.get().clone(),
         PP_C746.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.logNamedErrorAtMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.logNamedErrorAtMacro",
-        decl = "Lean.Parser.Term.logNamedErrorAtMacro.formatter", lean_src = "Lean/Parser/Term.lean:1223")]
+        decl = "Lean.Parser.Term.logNamedErrorAtMacro.formatter", lean_src = "Lean/Parser/Term.lean:1092")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedErrorAtMacro.formatter", boxed)]
 pub fn term_log_named_error_at_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N85.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N86.get().clone(),
         PP_C750.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.plainDocComment.parenthesizer`
@@ -1681,34 +1671,34 @@ pub fn command_plain_doc_comment_parenthesizer(m: &mut ParenthesizerM<'_>) -> Re
 
 /// `Lean.Parser.Term.privateDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.privateDecl", decl = "Lean.Parser.Term.privateDecl.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:919")]
+        lean_src = "Lean/Parser/Term.lean:796")]
 #[lean_obj::lean_export("Lean.Parser.Term.privateDecl.parenthesizer", boxed)]
 pub fn term_private_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N106.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N107.get().clone(),
         PP_C755.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.dotIdent.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.dotIdent", decl = "Lean.Parser.Term.dotIdent.formatter",
-        lean_src = "Lean/Parser/Term.lean:1060")]
+        lean_src = "Lean/Parser/Term.lean:929")]
 #[lean_obj::lean_export("Lean.Parser.Term.dotIdent.formatter", boxed)]
 pub fn term_dot_ident_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N105.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N106.get().clone(),
         PP_C759.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.noErrorIfUnused.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.noErrorIfUnused",
-        decl = "Lean.Parser.Term.noErrorIfUnused.parenthesizer", lean_src = "Lean/Parser/Term.lean:1001")]
+        decl = "Lean.Parser.Term.noErrorIfUnused.parenthesizer", lean_src = "Lean/Parser/Term.lean:878")]
 #[lean_obj::lean_export("Lean.Parser.Term.noErrorIfUnused.parenthesizer", boxed)]
 pub fn term_no_error_if_unused_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N103.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N104.get().clone(),
         PP_C763.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.namedPattern.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.namedPattern", decl = "Lean.Parser.Term.namedPattern.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1082")]
+        lean_src = "Lean/Parser/Term.lean:951")]
 #[lean_obj::lean_export("Lean.Parser.Term.namedPattern.parenthesizer", boxed)]
 pub fn term_named_pattern_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N104.get().clone(), Nat::small(1024),
+        Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N105.get().clone(), Nat::small(1024),
         Nat::small(0), PP_C766.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchAlts.parenthesizer`
@@ -1716,10 +1706,10 @@ pub fn term_named_pattern_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<()
 pub fn term_match_alts_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser: Obj) -> Result<(),
         Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m,
-        PP_S9.get().clone(), PP_N102.get().clone(), true, false).map(drop)) }),
+        PP_S9.get().clone(), PP_N103.get().clone(), true, false).map(drop)) }),
         pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::pp::paren_entries::leading_node_parenthesizer(m,
-        PP_N102.get().clone(), Nat::small(1024), pclo({ let rhs_parser = rhs_parser.clone();
+        PP_N103.get().clone(), Nat::small(1024), pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::pp::paren_entries::with_position_parenthesizer(m,
         pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::grammar::gen_pp::extra::many1_indent_parenthesizer(m,
@@ -1729,74 +1719,74 @@ pub fn term_match_alts_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser: Obj
 
 /// `Lean.Parser.Term.explicit.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.explicit", decl = "Lean.Parser.Term.explicit.formatter",
-        lean_src = "Lean/Parser/Term.lean:352")]
+        lean_src = "Lean/Parser/Term.lean:229")]
 #[lean_obj::lean_export("Lean.Parser.Term.explicit.formatter", boxed)]
 pub fn term_explicit_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N101.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N102.get().clone(),
         PP_C770.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.coinductiveFixpoint.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.coinductiveFixpoint",
-        decl = "Lean.Parser.Termination.coinductiveFixpoint.parenthesizer", lean_src = "Lean/Parser/Term.lean:782")]
+        decl = "Lean.Parser.Termination.coinductiveFixpoint.parenthesizer", lean_src = "Lean/Parser/Term.lean:659")]
 #[lean_obj::lean_export("Lean.Parser.Termination.coinductiveFixpoint.parenthesizer", boxed)]
 pub fn termination_coinductive_fixpoint_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N100.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N101.get().clone(),
         PP_C775.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.let_delayed.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.let_delayed", decl = "Lean.Parser.Term.let_delayed.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:689")]
+        lean_src = "Lean/Parser/Term.lean:566")]
 #[lean_obj::lean_export("Lean.Parser.Term.let_delayed.parenthesizer", boxed)]
 pub fn term_let_delayed_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N99.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N100.get().clone(),
         PP_C780.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.structInstDefault.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.structInstDefault", decl = "Lean.Parser.Term.structInstDefault.formatter",
-        lean_src = "Lean/Parser/Term.lean:488")]
+        lean_src = "Lean/Parser/Term.lean:365")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstDefault.formatter", boxed)]
 pub fn term_struct_inst_default_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N97.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N98.get().clone(),
         PP_C784.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.assert.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.assert", decl = "Lean.Parser.Term.assert.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1140")]
+        lean_src = "Lean/Parser/Term.lean:1009")]
 #[lean_obj::lean_export("Lean.Parser.Term.assert.parenthesizer", boxed)]
 pub fn term_assert_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N98.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N99.get().clone(),
         PP_C789.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.valueOf.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.valueOf", decl = "Lean.Parser.Term.valueOf.formatter",
-        lean_src = "Lean/Parser/Term.lean:972")]
+        lean_src = "Lean/Parser/Term.lean:849")]
 #[lean_obj::lean_export("Lean.Parser.Term.valueOf.formatter", boxed)]
 pub fn term_value_of_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N96.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N97.get().clone(),
         PP_C793.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.negConfigItem.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.negConfigItem", decl = "Lean.Parser.Term.negConfigItem.formatter",
-        lean_src = "Lean/Parser/Term.lean:548")]
+        lean_src = "Lean/Parser/Term.lean:425")]
 #[lean_obj::lean_export("Lean.Parser.Term.negConfigItem.formatter", boxed)]
 pub fn term_neg_config_item_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N95.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N96.get().clone(),
         PP_C797.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letPosOpt.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letPosOpt", decl = "Lean.Parser.Term.letPosOpt.formatter",
-        lean_src = "Lean/Parser/Term.lean:638")]
+        lean_src = "Lean/Parser/Term.lean:515")]
 #[lean_obj::lean_export("Lean.Parser.Term.letPosOpt.formatter", boxed)]
 pub fn term_let_pos_opt_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N94.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N95.get().clone(),
         PP_C801.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letOptPostponeValue.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOptPostponeValue",
-        decl = "Lean.Parser.Term.letOptPostponeValue.formatter", lean_src = "Lean/Parser/Term.lean:616")]
+        decl = "Lean.Parser.Term.letOptPostponeValue.formatter", lean_src = "Lean/Parser/Term.lean:493")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptPostponeValue.formatter", boxed)]
 pub fn term_let_opt_postpone_value_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N111.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N112.get().clone(),
         PP_C805.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.argument.parenthesizer`
@@ -1815,67 +1805,59 @@ pub fn term_argument_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.waitIfTypeMVar.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.waitIfTypeMVar",
-        decl = "Lean.Parser.Term.waitIfTypeMVar.parenthesizer", lean_src = "Lean/Parser/Term.lean:987")]
+        decl = "Lean.Parser.Term.waitIfTypeMVar.parenthesizer", lean_src = "Lean/Parser/Term.lean:864")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitIfTypeMVar.parenthesizer", boxed)]
 pub fn term_wait_if_type_m_var_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N110.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N111.get().clone(),
         PP_C809.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letOptEq.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOptEq", decl = "Lean.Parser.Term.letOptEq.formatter",
-        lean_src = "Lean/Parser/Term.lean:642")]
+        lean_src = "Lean/Parser/Term.lean:519")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptEq.formatter", boxed)]
 pub fn term_let_opt_eq_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N109.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N110.get().clone(),
         PP_C814.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.sufficesDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.sufficesDecl", decl = "Lean.Parser.Term.sufficesDecl.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:345")]
+        lean_src = "Lean/Parser/Term.lean:222")]
 #[lean_obj::lean_export("Lean.Parser.Term.sufficesDecl.parenthesizer", boxed)]
 pub fn term_suffices_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N107.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N108.get().clone(),
         PP_C820.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.trailing_parser.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.trailing_parser", decl = "Lean.Parser.Term.trailing_parser.formatter",
-        lean_src = "Lean/Parser/Term.lean:518")]
+        lean_src = "Lean/Parser/Term.lean:395")]
 #[lean_obj::lean_export("Lean.Parser.Term.trailing_parser.formatter", boxed)]
 pub fn term_trailing_parser_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N108.get().clone(),
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N109.get().clone(),
         PP_C824.get().clone()).map(drop) }
-
-/// `Lean.Parser.Term.contractEPosts.formatter`
-#[lean_obj::builtin_formatter("Lean.Parser.Term.contractEPosts", decl = "Lean.Parser.Term.contractEPosts.formatter",
-        lean_src = "Lean/Parser/Term.lean:1008")]
-#[lean_obj::lean_export("Lean.Parser.Term.contractEPosts.formatter", boxed)]
-pub fn term_contract_e_posts_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N123.get().clone(),
-        PP_C828.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.explicitUnivSuffix.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.explicitUnivSuffix.formatter", boxed)]
 pub fn term_explicit_univ_suffix_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S10.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::sep_by1_formatter(m, PP_C829.get().clone(), PP_S11.get().clone(),
+        crate::grammar::gen_pp::extra::sep_by1_formatter(m, PP_C825.get().clone(), PP_S11.get().clone(),
         PP_C141.get().clone(), false).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S12.get().clone()).map(drop) }?; crate::pp::entries::check_no_ws_before_formatter(m).map(drop) } }
 
 /// `Lean.Parser.Term.mdataDiagnostic.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.mdataDiagnostic", decl = "Lean.Parser.Term.mdataDiagnostic.formatter",
-        lean_src = "Lean/Parser/Term.lean:1249")]
+        lean_src = "Lean/Parser/Term.lean:1118")]
 #[lean_obj::lean_export("Lean.Parser.Term.mdataDiagnostic.formatter", boxed)]
 pub fn term_mdata_diagnostic_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N124.get().clone(),
-        PP_C837.get().clone()).map(drop) }
+        PP_C833.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.paren.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.paren", decl = "Lean.Parser.Term.paren.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:315")]
+        lean_src = "Lean/Parser/Term.lean:192")]
 #[lean_obj::lean_export("Lean.Parser.Term.paren.parenthesizer", boxed)]
 pub fn term_paren_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N125.get().clone(),
-        PP_C843.get().clone()).map(drop) }
+        PP_C839.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchExprAlt.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.matchExprAlt.parenthesizer", boxed)]
@@ -1894,59 +1876,59 @@ pub fn term_match_expr_alt_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser:
 
 /// `Lean.Parser.Term.throwNamedErrorAtMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.throwNamedErrorAtMacro",
-        decl = "Lean.Parser.Term.throwNamedErrorAtMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1206")]
+        decl = "Lean.Parser.Term.throwNamedErrorAtMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1075")]
 #[lean_obj::lean_export("Lean.Parser.Term.throwNamedErrorAtMacro.parenthesizer", boxed)]
 pub fn term_throw_named_error_at_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N127.get().clone(),
-        PP_C847.get().clone()).map(drop) }
+        PP_C843.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.let.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.let", decl = "Lean.Parser.Term.let.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:651")]
+        lean_src = "Lean/Parser/Term.lean:528")]
 #[lean_obj::lean_export("Lean.Parser.Term.let.parenthesizer", boxed)]
 pub fn term_let_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N128.get().clone(),
-        PP_C852.get().clone()).map(drop) }
+        PP_C848.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.have.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.have", decl = "Lean.Parser.Term.have.formatter",
-        lean_src = "Lean/Parser/Term.lean:676")]
+        lean_src = "Lean/Parser/Term.lean:553")]
 #[lean_obj::lean_export("Lean.Parser.Term.have.formatter", boxed)]
 pub fn term_have_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N129.get().clone(),
-        PP_C857.get().clone()).map(drop) }
+        PP_C853.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.cdot.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.cdot", decl = "Lean.Parser.Term.cdot.formatter",
-        lean_src = "Lean/Parser/Term.lean:293")]
+        lean_src = "Lean/Parser/Term.lean:170")]
 #[lean_obj::lean_export("Lean.Parser.Term.cdot.formatter", boxed)]
 pub fn term_cdot_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N130.get().clone(),
-        PP_C861.get().clone()).map(drop) }
+        PP_C857.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.typeAscription.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.typeAscription", decl = "Lean.Parser.Term.typeAscription.formatter",
-        lean_src = "Lean/Parser/Term.lean:300")]
+        lean_src = "Lean/Parser/Term.lean:177")]
 #[lean_obj::lean_export("Lean.Parser.Term.typeAscription.formatter", boxed)]
 pub fn term_type_ascription_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N131.get().clone(),
-        PP_C868.get().clone()).map(drop) }
+        PP_C864.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.dbgTrace.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.dbgTrace", decl = "Lean.Parser.Term.dbgTrace.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1129")]
+        lean_src = "Lean/Parser/Term.lean:998")]
 #[lean_obj::lean_export("Lean.Parser.Term.dbgTrace.parenthesizer", boxed)]
 pub fn term_dbg_trace_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N132.get().clone(),
-        PP_C873.get().clone()).map(drop) }
+        PP_C869.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.nomatch.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.nomatch", decl = "Lean.Parser.Term.nomatch.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:457")]
+        lean_src = "Lean/Parser/Term.lean:334")]
 #[lean_obj::lean_export("Lean.Parser.Term.nomatch.parenthesizer", boxed)]
 pub fn term_nomatch_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N133.get().clone(),
-        PP_C877.get().clone()).map(drop) }
+        PP_C873.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.char.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.char.parenthesizer", boxed)]
@@ -1957,19 +1939,19 @@ pub fn term_char_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.byTactic.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.byTactic", decl = "Lean.Parser.Term.byTactic.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:229")]
+        lean_src = "Lean/Parser/Term.lean:106")]
 #[lean_obj::lean_export("Lean.Parser.Term.byTactic.parenthesizer", boxed)]
 pub fn term_by_tactic_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N134.get().clone(),
-        PP_C881.get().clone()).map(drop) }
+        PP_C877.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.byTactic'.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.byTactic'", decl = "Lean.Parser.Term.byTactic'.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:233")]
+        lean_src = "Lean/Parser/Term.lean:110")]
 #[lean_obj::lean_export("Lean.Parser.Term.byTactic'.parenthesizer", boxed)]
 pub fn term_by_tactic_x_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N135.get().clone(),
-        PP_C885.get().clone()).map(drop) }
+        PP_C881.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letConfigItem.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.letConfigItem.parenthesizer", boxed)]
@@ -1984,47 +1966,47 @@ pub fn term_let_config_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
 /// `Lean.Parser.Term.optExprPrecedence.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.optExprPrecedence.formatter", boxed)]
 pub fn term_opt_expr_precedence_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C887.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C883.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letOpts.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOpts", decl = "Lean.Parser.Term.letOpts.formatter",
-        lean_src = "Lean/Parser/Term.lean:636")]
+        lean_src = "Lean/Parser/Term.lean:513")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOpts.formatter", boxed)]
 pub fn term_let_opts_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N65.get().clone(),
-        PP_C891.get().clone()).map(drop) }
+        PP_C887.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.partialFixpoint.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.partialFixpoint",
-        decl = "Lean.Parser.Termination.partialFixpoint.parenthesizer", lean_src = "Lean/Parser/Term.lean:757")]
+        decl = "Lean.Parser.Termination.partialFixpoint.parenthesizer", lean_src = "Lean/Parser/Term.lean:634")]
 #[lean_obj::lean_export("Lean.Parser.Termination.partialFixpoint.parenthesizer", boxed)]
 pub fn termination_partial_fixpoint_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N71.get().clone(),
-        PP_C896.get().clone()).map(drop) }
+        PP_C892.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.typeOf.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.typeOf", decl = "Lean.Parser.Term.typeOf.formatter",
-        lean_src = "Lean/Parser/Term.lean:931")]
+        lean_src = "Lean/Parser/Term.lean:808")]
 #[lean_obj::lean_export("Lean.Parser.Term.typeOf.formatter", boxed)]
 pub fn term_type_of_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N70.get().clone(),
-        PP_C900.get().clone()).map(drop) }
+        PP_C896.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.waitForExpectedType.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.waitForExpectedType",
-        decl = "Lean.Parser.Term.waitForExpectedType.parenthesizer", lean_src = "Lean/Parser/Term.lean:993")]
+        decl = "Lean.Parser.Term.waitForExpectedType.parenthesizer", lean_src = "Lean/Parser/Term.lean:870")]
 #[lean_obj::lean_export("Lean.Parser.Term.waitForExpectedType.parenthesizer", boxed)]
 pub fn term_wait_for_expected_type_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N69.get().clone(),
-        PP_C904.get().clone()).map(drop) }
+        PP_C900.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.arrow.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.arrow", decl = "Lean.Parser.Term.arrow.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1046")]
+        lean_src = "Lean/Parser/Term.lean:915")]
 #[lean_obj::lean_export("Lean.Parser.Term.arrow.parenthesizer", boxed)]
 pub fn term_arrow_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N68.get().clone(), Nat::small(1024),
-        Nat::small(0), PP_C905.get().clone()).map(drop) }
+        Nat::small(0), PP_C901.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.macroLastArg.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.macroLastArg.formatter", boxed)]
@@ -2035,27 +2017,27 @@ pub fn term_macro_last_arg_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.binrel_no_prop.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.binrel_no_prop", decl = "Lean.Parser.Term.binrel_no_prop.formatter",
-        lean_src = "Lean/Parser/Term.lean:890")]
+        lean_src = "Lean/Parser/Term.lean:767")]
 #[lean_obj::lean_export("Lean.Parser.Term.binrel_no_prop.formatter", boxed)]
 pub fn term_binrel_no_prop_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N66.get().clone(),
-        PP_C909.get().clone()).map(drop) }
+        PP_C905.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.unreachable.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.unreachable", decl = "Lean.Parser.Term.unreachable.formatter",
-        lean_src = "Lean/Parser/Term.lean:1126")]
+        lean_src = "Lean/Parser/Term.lean:995")]
 #[lean_obj::lean_export("Lean.Parser.Term.unreachable.formatter", boxed)]
 pub fn term_unreachable_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N67.get().clone(),
-        PP_C913.get().clone()).map(drop) }
+        PP_C909.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.haveI.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.haveI", decl = "Lean.Parser.Term.haveI.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:700")]
+        lean_src = "Lean/Parser/Term.lean:577")]
 #[lean_obj::lean_export("Lean.Parser.Term.haveI.parenthesizer", boxed)]
 pub fn term_have_i_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N78.get().clone(),
-        PP_C918.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N79.get().clone(),
+        PP_C914.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.commentBody.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Command.commentBody.parenthesizer", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
@@ -2065,55 +2047,55 @@ pub fn command_comment_body_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<
 /// `Lean.Parser.Term.letIdBinder.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.letIdBinder.parenthesizer", boxed)]
 pub fn term_let_id_binder_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C919.get().clone(),
-        PP_C920.get().clone()).map(drop) }
+        Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C915.get().clone(),
+        PP_C916.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.quotedName.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.quotedName", decl = "Lean.Parser.Term.quotedName.formatter",
-        lean_src = "Lean/Parser/Term.lean:532")]
+        lean_src = "Lean/Parser/Term.lean:409")]
 #[lean_obj::lean_export("Lean.Parser.Term.quotedName.formatter", boxed)]
 pub fn term_quoted_name_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N77.get().clone(),
-        PP_C924.get().clone()).map(drop) }
+        PP_C920.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.fun.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.fun", decl = "Lean.Parser.Term.fun.formatter",
-        lean_src = "Lean/Parser/Term.lean:509")]
+        lean_src = "Lean/Parser/Term.lean:386")]
 #[lean_obj::lean_export("Lean.Parser.Term.fun.formatter", boxed)]
 pub fn term_fun_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N76.get().clone(),
-        PP_C928.get().clone()).map(drop) }
+        PP_C924.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letIdLhs.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.letIdLhs.parenthesizer", boxed)]
 pub fn term_let_id_lhs_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { { { crate::grammar::gen_pp::term_basic::term_opt_type_parenthesizer(m).map(drop)?;
-        crate::grammar::gen_pp::extra::many_parenthesizer(m, PP_C929.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::many_parenthesizer(m, PP_C925.get().clone()).map(drop) }?;
         term_let_id_parenthesizer(m) } }
 
 /// `Lean.Parser.Term.withAnonymousAntiquot.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.withAnonymousAntiquot",
-        decl = "Lean.Parser.Term.withAnonymousAntiquot.formatter", lean_src = "Lean/Parser/Term.lean:513")]
+        decl = "Lean.Parser.Term.withAnonymousAntiquot.formatter", lean_src = "Lean/Parser/Term.lean:390")]
 #[lean_obj::lean_export("Lean.Parser.Term.withAnonymousAntiquot.formatter", boxed)]
 pub fn term_with_anonymous_antiquot_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N75.get().clone(),
-        PP_C934.get().clone()).map(drop) }
+        PP_C930.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.let_fun.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.let_fun", decl = "Lean.Parser.Term.let_fun.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:684")]
+        lean_src = "Lean/Parser/Term.lean:561")]
 #[lean_obj::lean_export("Lean.Parser.Term.let_fun.parenthesizer", boxed)]
 pub fn term_let_fun_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N74.get().clone(),
-        PP_C939.get().clone()).map(drop) }
+        PP_C935.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.suffix.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Termination.suffix", decl = "Lean.Parser.Termination.suffix.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:828")]
+        lean_src = "Lean/Parser/Term.lean:705")]
 #[lean_obj::lean_export("Lean.Parser.Termination.suffix.parenthesizer", boxed)]
 pub fn termination_suffix_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N73.get().clone(),
-        PP_C945.get().clone()).map(drop) }
+        PP_C941.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchExprElseAlt.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.matchExprElseAlt.formatter", boxed)]
@@ -2147,35 +2129,27 @@ pub fn term_match_expr_alt_formatter(m: &mut FormatterM<'_>, rhs_parser: Obj) ->
 
 /// `Lean.Parser.Term.paren.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.paren", decl = "Lean.Parser.Term.paren.formatter",
-        lean_src = "Lean/Parser/Term.lean:315")]
+        lean_src = "Lean/Parser/Term.lean:192")]
 #[lean_obj::lean_export("Lean.Parser.Term.paren.formatter", boxed)]
 pub fn term_paren_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N125.get().clone(),
-        PP_C951.get().clone()).map(drop) }
+        PP_C947.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.mdataDiagnostic.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.mdataDiagnostic",
-        decl = "Lean.Parser.Term.mdataDiagnostic.parenthesizer", lean_src = "Lean/Parser/Term.lean:1249")]
+        decl = "Lean.Parser.Term.mdataDiagnostic.parenthesizer", lean_src = "Lean/Parser/Term.lean:1118")]
 #[lean_obj::lean_export("Lean.Parser.Term.mdataDiagnostic.parenthesizer", boxed)]
 pub fn term_mdata_diagnostic_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N124.get().clone(),
-        PP_C959.get().clone()).map(drop) }
+        PP_C955.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.explicitUnivSuffix.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.explicitUnivSuffix.parenthesizer", boxed)]
 pub fn term_explicit_univ_suffix_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S10.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m, PP_C960.get().clone(), PP_S11.get().clone(),
+        crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m, PP_C956.get().clone(), PP_S11.get().clone(),
         PP_C353.get().clone(), false).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S12.get().clone()).map(drop) }?; crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) } }
-
-/// `Lean.Parser.Term.contractEPosts.parenthesizer`
-#[lean_obj::builtin_parenthesizer("Lean.Parser.Term.contractEPosts",
-        decl = "Lean.Parser.Term.contractEPosts.parenthesizer", lean_src = "Lean/Parser/Term.lean:1008")]
-#[lean_obj::lean_export("Lean.Parser.Term.contractEPosts.parenthesizer", boxed)]
-pub fn term_contract_e_posts_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N123.get().clone(),
-        PP_C964.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.str.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.str.parenthesizer", boxed)]
@@ -2186,67 +2160,67 @@ pub fn term_str_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.letOptGeneralize.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOptGeneralize", decl = "Lean.Parser.Term.letOptGeneralize.formatter",
-        lean_src = "Lean/Parser/Term.lean:631")]
+        lean_src = "Lean/Parser/Term.lean:508")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptGeneralize.formatter", boxed)]
 pub fn term_let_opt_generalize_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N136.get().clone(),
-        PP_C968.get().clone()).map(drop) }
+        PP_C960.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.forall.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.forall", decl = "Lean.Parser.Term.forall.formatter",
-        lean_src = "Lean/Parser/Term.lean:383")]
+        lean_src = "Lean/Parser/Term.lean:260")]
 #[lean_obj::lean_export("Lean.Parser.Term.forall.formatter", boxed)]
 pub fn term_forall_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N137.get().clone(),
-        PP_C973.get().clone()).map(drop) }
+        PP_C965.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.binop.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.binop", decl = "Lean.Parser.Term.binop.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:893")]
+        lean_src = "Lean/Parser/Term.lean:770")]
 #[lean_obj::lean_export("Lean.Parser.Term.binop.parenthesizer", boxed)]
 pub fn term_binop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N138.get().clone(),
-        PP_C977.get().clone()).map(drop) }
+        PP_C969.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letId.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letId", decl = "Lean.Parser.Term.letId.formatter",
-        lean_src = "Lean/Parser/Term.lean:568")]
+        lean_src = "Lean/Parser/Term.lean:445")]
 #[lean_obj::lean_export("Lean.Parser.Term.letId.formatter", boxed)]
 pub fn term_let_id_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N139.get().clone(),
-        PP_C982.get().clone()).map(drop) }
+        PP_C974.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.structInstFieldEqns.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.structInstFieldEqns",
-        decl = "Lean.Parser.Term.structInstFieldEqns.formatter", lean_src = "Lean/Parser/Term.lean:484")]
+        decl = "Lean.Parser.Term.structInstFieldEqns.formatter", lean_src = "Lean/Parser/Term.lean:361")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstFieldEqns.formatter", boxed)]
 pub fn term_struct_inst_field_eqns_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N140.get().clone(),
-        PP_C987.get().clone()).map(drop) }
+        PP_C979.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchDiscr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.matchDiscr", decl = "Lean.Parser.Term.matchDiscr.formatter",
-        lean_src = "Lean/Parser/Term.lean:406")]
+        lean_src = "Lean/Parser/Term.lean:283")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchDiscr.formatter", boxed)]
 pub fn term_match_discr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N141.get().clone(),
-        PP_C992.get().clone()).map(drop) }
+        PP_C984.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.trueVal.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.trueVal", decl = "Lean.Parser.Term.trueVal.formatter",
-        lean_src = "Lean/Parser/Term.lean:411")]
+        lean_src = "Lean/Parser/Term.lean:288")]
 #[lean_obj::lean_export("Lean.Parser.Term.trueVal.formatter", boxed)]
 pub fn term_true_val_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N142.get().clone(),
-        PP_C996.get().clone()).map(drop) }
+        PP_C988.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.whereFinally.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.whereFinally", decl = "Lean.Parser.Term.whereFinally.formatter",
-        lean_src = "Lean/Parser/Term.lean:857")]
+        lean_src = "Lean/Parser/Term.lean:734")]
 #[lean_obj::lean_export("Lean.Parser.Term.whereFinally.formatter", boxed)]
 pub fn term_where_finally_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N143.get().clone(),
-        PP_C1002.get().clone()).map(drop) }
+        PP_C994.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.macroArg.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.macroArg.parenthesizer", boxed)]
@@ -2256,123 +2230,123 @@ pub fn term_macro_arg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.logNamedWarningAtMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.logNamedWarningAtMacro",
-        decl = "Lean.Parser.Term.logNamedWarningAtMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1240")]
+        decl = "Lean.Parser.Term.logNamedWarningAtMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1109")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedWarningAtMacro.parenthesizer", boxed)]
 pub fn term_log_named_warning_at_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N144.get().clone(),
-        PP_C1006.get().clone()).map(drop) }
+        PP_C998.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.binop_lazy.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.binop_lazy", decl = "Lean.Parser.Term.binop_lazy.formatter",
-        lean_src = "Lean/Parser/Term.lean:896")]
+        lean_src = "Lean/Parser/Term.lean:773")]
 #[lean_obj::lean_export("Lean.Parser.Term.binop_lazy.formatter", boxed)]
 pub fn term_binop_lazy_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N145.get().clone(),
-        PP_C1010.get().clone()).map(drop) }
+        PP_C1002.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letRecDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letRecDecl", decl = "Lean.Parser.Term.letRecDecl.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:837")]
+        lean_src = "Lean/Parser/Term.lean:714")]
 #[lean_obj::lean_export("Lean.Parser.Term.letRecDecl.parenthesizer", boxed)]
 pub fn term_let_rec_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N39.get().clone(),
-        PP_C1015.get().clone()).map(drop) }
+        PP_C1007.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.sorry.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.sorry", decl = "Lean.Parser.Term.sorry.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:271")]
+        lean_src = "Lean/Parser/Term.lean:148")]
 #[lean_obj::lean_export("Lean.Parser.Term.sorry.parenthesizer", boxed)]
 pub fn term_sorry_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N38.get().clone(),
-        PP_C1019.get().clone()).map(drop) }
+        PP_C1011.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letExpr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letExpr", decl = "Lean.Parser.Term.letExpr.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1195")]
+        lean_src = "Lean/Parser/Term.lean:1064")]
 #[lean_obj::lean_export("Lean.Parser.Term.letExpr.parenthesizer", boxed)]
 pub fn term_let_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N43.get().clone(),
-        PP_C1024.get().clone()).map(drop) }
+        PP_C1016.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.ensureTypeOf.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.ensureTypeOf", decl = "Lean.Parser.Term.ensureTypeOf.formatter",
-        lean_src = "Lean/Parser/Term.lean:933")]
+        lean_src = "Lean/Parser/Term.lean:810")]
 #[lean_obj::lean_export("Lean.Parser.Term.ensureTypeOf.formatter", boxed)]
 pub fn term_ensure_type_of_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N42.get().clone(),
-        PP_C1028.get().clone()).map(drop) }
+        PP_C1020.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.noImplicitLambda.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.noImplicitLambda",
-        decl = "Lean.Parser.Term.noImplicitLambda.parenthesizer", lean_src = "Lean/Parser/Term.lean:937")]
+        decl = "Lean.Parser.Term.noImplicitLambda.parenthesizer", lean_src = "Lean/Parser/Term.lean:814")]
 #[lean_obj::lean_export("Lean.Parser.Term.noImplicitLambda.parenthesizer", boxed)]
 pub fn term_no_implicit_lambda_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N41.get().clone(),
-        PP_C1032.get().clone()).map(drop) }
+        PP_C1024.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.unsafe.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.unsafe", decl = "Lean.Parser.Term.unsafe.formatter",
-        lean_src = "Lean/Parser/Term.lean:874")]
+        lean_src = "Lean/Parser/Term.lean:751")]
 #[lean_obj::lean_export("Lean.Parser.Term.unsafe.formatter", boxed)]
 pub fn term_unsafe_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N40.get().clone(),
-        PP_C1036.get().clone()).map(drop) }
+        PP_C1028.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letOptNondep.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOptNondep", decl = "Lean.Parser.Term.letOptNondep.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:611")]
+        lean_src = "Lean/Parser/Term.lean:488")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptNondep.parenthesizer", boxed)]
 pub fn term_let_opt_nondep_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N54.get().clone(),
-        PP_C1040.get().clone()).map(drop) }
+        PP_C1032.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.whereFinallySubsection.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.whereFinallySubsection",
-        decl = "Lean.Parser.Term.whereFinallySubsection.parenthesizer", lean_src = "Lean/Parser/Term.lean:850")]
+        decl = "Lean.Parser.Term.whereFinallySubsection.parenthesizer", lean_src = "Lean/Parser/Term.lean:727")]
 #[lean_obj::lean_export("Lean.Parser.Term.whereFinallySubsection.parenthesizer", boxed)]
 pub fn term_where_finally_subsection_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N55.get().clone(),
-        PP_C1044.get().clone()).map(drop) }
+        PP_C1036.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.hygienicLParen.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.hygienicLParen",
-        decl = "Lean.Parser.Term.hygienicLParen.parenthesizer", lean_src = "Lean/Parser/Term.lean:291")]
+        decl = "Lean.Parser.Term.hygienicLParen.parenthesizer", lean_src = "Lean/Parser/Term.lean:168")]
 #[lean_obj::lean_export("Lean.Parser.Term.hygienicLParen.parenthesizer", boxed)]
 pub fn term_hygienic_l_paren_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N53.get().clone(),
-        PP_C1048.get().clone()).map(drop) }
+        PP_C1040.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.logNamedErrorMacro.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.logNamedErrorMacro",
-        decl = "Lean.Parser.Term.logNamedErrorMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1215")]
+        decl = "Lean.Parser.Term.logNamedErrorMacro.parenthesizer", lean_src = "Lean/Parser/Term.lean:1084")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedErrorMacro.parenthesizer", boxed)]
 pub fn term_log_named_error_macro_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N52.get().clone(),
-        PP_C1052.get().clone()).map(drop) }
+        PP_C1044.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letConfig.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letConfig", decl = "Lean.Parser.Term.letConfig.formatter",
-        lean_src = "Lean/Parser/Term.lean:648")]
+        lean_src = "Lean/Parser/Term.lean:525")]
 #[lean_obj::lean_export("Lean.Parser.Term.letConfig.formatter", boxed)]
 pub fn term_let_config_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N50.get().clone(),
-        PP_C1057.get().clone()).map(drop) }
+        PP_C1049.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.ensureExpectedType.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.ensureExpectedType",
-        decl = "Lean.Parser.Term.ensureExpectedType.formatter", lean_src = "Lean/Parser/Term.lean:935")]
+        decl = "Lean.Parser.Term.ensureExpectedType.formatter", lean_src = "Lean/Parser/Term.lean:812")]
 #[lean_obj::lean_export("Lean.Parser.Term.ensureExpectedType.formatter", boxed)]
 pub fn term_ensure_expected_type_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N51.get().clone(),
-        PP_C1061.get().clone()).map(drop) }
+        PP_C1053.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.posConfigItem.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.posConfigItem", decl = "Lean.Parser.Term.posConfigItem.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:543")]
+        lean_src = "Lean/Parser/Term.lean:420")]
 #[lean_obj::lean_export("Lean.Parser.Term.posConfigItem.parenthesizer", boxed)]
 pub fn term_pos_config_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N48.get().clone(),
-        PP_C1065.get().clone()).map(drop) }
+        PP_C1057.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letPatDecl.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.letPatDecl.parenthesizer", boxed)]
@@ -2399,36 +2373,36 @@ pub fn term_let_pat_decl_parenthesizer(m: &mut ParenthesizerM<'_>, require_paren
 
 /// `Lean.Parser.Term.ellipsis.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.ellipsis", decl = "Lean.Parser.Term.ellipsis.formatter",
-        lean_src = "Lean/Parser/Term.lean:1018")]
+        lean_src = "Lean/Parser/Term.lean:887")]
 #[lean_obj::lean_export("Lean.Parser.Term.ellipsis.formatter", boxed)]
 pub fn term_ellipsis_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N47.get().clone(),
-        PP_C1069.get().clone()).map(drop) }
+        PP_C1061.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.match.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.match", decl = "Lean.Parser.Term.match.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:421")]
+        lean_src = "Lean/Parser/Term.lean:298")]
 #[lean_obj::lean_export("Lean.Parser.Term.match.parenthesizer", boxed)]
 pub fn term_match_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N46.get().clone(),
-        PP_C1077.get().clone()).map(drop) }
+        PP_C1069.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.app.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.app", decl = "Lean.Parser.Term.app.formatter",
-        lean_src = "Lean/Parser/Term.lean:1028")]
+        lean_src = "Lean/Parser/Term.lean:897")]
 #[lean_obj::lean_export("Lean.Parser.Term.app.formatter", boxed)]
 pub fn term_app_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N44.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(),
-        &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), PP_C1079.get().clone()).map(drop) }
+        &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), PP_C1071.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.subst.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.subst", decl = "Lean.Parser.Term.subst.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1098")]
+        lean_src = "Lean/Parser/Term.lean:967")]
 #[lean_obj::lean_export("Lean.Parser.Term.subst.parenthesizer", boxed)]
 pub fn term_subst_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N45.get().clone(), Nat::small(75),
-        Nat::small(0), PP_C1080.get().clone()).map(drop) }
+        Nat::small(0), PP_C1072.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.showRhs.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.showRhs.formatter", boxed)]
@@ -2439,11 +2413,11 @@ pub fn term_show_rhs_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.matchExpr.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.matchExpr", decl = "Lean.Parser.Term.matchExpr.formatter",
-        lean_src = "Lean/Parser/Term.lean:1192")]
+        lean_src = "Lean/Parser/Term.lean:1061")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchExpr.formatter", boxed)]
 pub fn term_match_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N115.get().clone(),
-        PP_C1085.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N116.get().clone(),
+        PP_C1077.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.ident.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.ident.parenthesizer", boxed)]
@@ -2454,27 +2428,27 @@ pub fn term_ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.nofun.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.nofun", decl = "Lean.Parser.Term.nofun.formatter",
-        lean_src = "Lean/Parser/Term.lean:464")]
+        lean_src = "Lean/Parser/Term.lean:341")]
 #[lean_obj::lean_export("Lean.Parser.Term.nofun.formatter", boxed)]
 pub fn term_nofun_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N114.get().clone(),
-        PP_C1089.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N115.get().clone(),
+        PP_C1081.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.configItem.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.configItem", decl = "Lean.Parser.Term.configItem.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:560")]
+        lean_src = "Lean/Parser/Term.lean:437")]
 #[lean_obj::lean_export("Lean.Parser.Term.configItem.parenthesizer", boxed)]
 pub fn term_config_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N113.get().clone(),
-        PP_C1093.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N114.get().clone(),
+        PP_C1085.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.prop.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.prop", decl = "Lean.Parser.Term.prop.formatter",
-        lean_src = "Lean/Parser/Term.lean:264")]
+        lean_src = "Lean/Parser/Term.lean:141")]
 #[lean_obj::lean_export("Lean.Parser.Term.prop.formatter", boxed)]
 pub fn term_prop_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N112.get().clone(),
-        PP_C1097.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N113.get().clone(),
+        PP_C1089.get().clone()).map(drop) }
 
 /// `Lean.Parser.darrow.formatter`
 #[lean_obj::lean_export("Lean.Parser.darrow.formatter", boxed)]
@@ -2491,68 +2465,68 @@ pub fn term_opt_semicolon_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> R
 
 /// `Lean.Parser.Term.inferInstanceAs.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.inferInstanceAs", decl = "Lean.Parser.Term.inferInstanceAs.formatter",
-        lean_src = "Lean/Parser/Term.lean:939")]
+        lean_src = "Lean/Parser/Term.lean:816")]
 #[lean_obj::lean_export("Lean.Parser.Term.inferInstanceAs.formatter", boxed)]
 pub fn term_infer_instance_as_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N121.get().clone(),
-        PP_C1101.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N122.get().clone(),
+        PP_C1093.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.panic.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.panic", decl = "Lean.Parser.Term.panic.formatter",
-        lean_src = "Lean/Parser/Term.lean:1116")]
+        lean_src = "Lean/Parser/Term.lean:985")]
 #[lean_obj::lean_export("Lean.Parser.Term.panic.formatter", boxed)]
 pub fn term_panic_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N122.get().clone(),
-        PP_C1105.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N123.get().clone(),
+        PP_C1097.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.optConfig.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.optConfig", decl = "Lean.Parser.Term.optConfig.formatter",
-        lean_src = "Lean/Parser/Term.lean:563")]
+        lean_src = "Lean/Parser/Term.lean:440")]
 #[lean_obj::lean_export("Lean.Parser.Term.optConfig.formatter", boxed)]
 pub fn term_opt_config_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N119.get().clone(),
-        PP_C1110.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N120.get().clone(),
+        PP_C1102.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.pipeProj.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.pipeProj", decl = "Lean.Parser.Term.pipeProj.formatter",
-        lean_src = "Lean/Parser/Term.lean:1089")]
+        lean_src = "Lean/Parser/Term.lean:958")]
 #[lean_obj::lean_export("Lean.Parser.Term.pipeProj.formatter", boxed)]
 pub fn term_pipe_proj_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N120.get().clone(),
+        Exception> { crate::pp::entries::trailing_node_formatter(m, PP_N121.get().clone(),
         &crate::lean_globals::lean::parser::types::MIN_PREC.get().clone(), &Nat::small(0),
-        PP_C1112.get().clone()).map(drop) }
+        PP_C1104.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.unop.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.unop", decl = "Lean.Parser.Term.unop.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:907")]
+        lean_src = "Lean/Parser/Term.lean:784")]
 #[lean_obj::lean_export("Lean.Parser.Term.unop.parenthesizer", boxed)]
 pub fn term_unop_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N118.get().clone(),
-        PP_C1116.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N119.get().clone(),
+        PP_C1108.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letrec.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letrec", decl = "Lean.Parser.Term.letrec.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:845")]
+        lean_src = "Lean/Parser/Term.lean:722")]
 #[lean_obj::lean_export("Lean.Parser.Term.letrec.parenthesizer", boxed)]
 pub fn term_letrec_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N117.get().clone(),
-        PP_C1122.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N118.get().clone(),
+        PP_C1114.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.local.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.local", decl = "Lean.Parser.Term.local.formatter",
-        lean_src = "Lean/Parser/Term.lean:708")]
+        lean_src = "Lean/Parser/Term.lean:585")]
 #[lean_obj::lean_export("Lean.Parser.Term.local.formatter", boxed)]
 pub fn term_local_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N116.get().clone(),
-        PP_C1126.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N117.get().clone(),
+        PP_C1118.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letOptGeneralize.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letOptGeneralize",
-        decl = "Lean.Parser.Term.letOptGeneralize.parenthesizer", lean_src = "Lean/Parser/Term.lean:631")]
+        decl = "Lean.Parser.Term.letOptGeneralize.parenthesizer", lean_src = "Lean/Parser/Term.lean:508")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptGeneralize.parenthesizer", boxed)]
 pub fn term_let_opt_generalize_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N136.get().clone(),
-        PP_C1130.get().clone()).map(drop) }
+        PP_C1122.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.str.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.str.formatter", boxed)]
@@ -2562,19 +2536,19 @@ pub fn term_str_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.binop_lazy.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.binop_lazy", decl = "Lean.Parser.Term.binop_lazy.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:896")]
+        lean_src = "Lean/Parser/Term.lean:773")]
 #[lean_obj::lean_export("Lean.Parser.Term.binop_lazy.parenthesizer", boxed)]
 pub fn term_binop_lazy_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N145.get().clone(),
-        PP_C1134.get().clone()).map(drop) }
+        PP_C1126.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.logNamedWarningAtMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.logNamedWarningAtMacro",
-        decl = "Lean.Parser.Term.logNamedWarningAtMacro.formatter", lean_src = "Lean/Parser/Term.lean:1240")]
+        decl = "Lean.Parser.Term.logNamedWarningAtMacro.formatter", lean_src = "Lean/Parser/Term.lean:1109")]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedWarningAtMacro.formatter", boxed)]
 pub fn term_log_named_warning_at_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N144.get().clone(),
-        PP_C1138.get().clone()).map(drop) }
+        PP_C1130.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.macroArg.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.macroArg.formatter", boxed)]
@@ -2584,113 +2558,113 @@ pub fn term_macro_arg_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.whereFinally.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.whereFinally", decl = "Lean.Parser.Term.whereFinally.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:857")]
+        lean_src = "Lean/Parser/Term.lean:734")]
 #[lean_obj::lean_export("Lean.Parser.Term.whereFinally.parenthesizer", boxed)]
 pub fn term_where_finally_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N143.get().clone(),
-        PP_C1144.get().clone()).map(drop) }
+        PP_C1136.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.trueVal.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.trueVal", decl = "Lean.Parser.Term.trueVal.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:411")]
+        lean_src = "Lean/Parser/Term.lean:288")]
 #[lean_obj::lean_export("Lean.Parser.Term.trueVal.parenthesizer", boxed)]
 pub fn term_true_val_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N142.get().clone(),
-        PP_C1148.get().clone()).map(drop) }
+        PP_C1140.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchDiscr.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.matchDiscr", decl = "Lean.Parser.Term.matchDiscr.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:406")]
+        lean_src = "Lean/Parser/Term.lean:283")]
 #[lean_obj::lean_export("Lean.Parser.Term.matchDiscr.parenthesizer", boxed)]
 pub fn term_match_discr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N141.get().clone(),
-        PP_C1153.get().clone()).map(drop) }
+        PP_C1145.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.structInstFieldEqns.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.structInstFieldEqns",
-        decl = "Lean.Parser.Term.structInstFieldEqns.parenthesizer", lean_src = "Lean/Parser/Term.lean:484")]
+        decl = "Lean.Parser.Term.structInstFieldEqns.parenthesizer", lean_src = "Lean/Parser/Term.lean:361")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstFieldEqns.parenthesizer", boxed)]
 pub fn term_struct_inst_field_eqns_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N140.get().clone(),
-        PP_C1157.get().clone()).map(drop) }
+        PP_C1149.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letId.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letId", decl = "Lean.Parser.Term.letId.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:568")]
+        lean_src = "Lean/Parser/Term.lean:445")]
 #[lean_obj::lean_export("Lean.Parser.Term.letId.parenthesizer", boxed)]
 pub fn term_let_id_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N139.get().clone(),
-        PP_C1162.get().clone()).map(drop) }
+        PP_C1154.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.forall.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.forall", decl = "Lean.Parser.Term.forall.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:383")]
+        lean_src = "Lean/Parser/Term.lean:260")]
 #[lean_obj::lean_export("Lean.Parser.Term.forall.parenthesizer", boxed)]
 pub fn term_forall_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N137.get().clone(),
-        PP_C1167.get().clone()).map(drop) }
+        PP_C1159.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.binop.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.binop", decl = "Lean.Parser.Term.binop.formatter",
-        lean_src = "Lean/Parser/Term.lean:893")]
+        lean_src = "Lean/Parser/Term.lean:770")]
 #[lean_obj::lean_export("Lean.Parser.Term.binop.formatter", boxed)]
 pub fn term_binop_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N138.get().clone(),
-        PP_C1171.get().clone()).map(drop) }
+        PP_C1163.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letEqnsDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letEqnsDecl", decl = "Lean.Parser.Term.letEqnsDecl.formatter",
-        lean_src = "Lean/Parser/Term.lean:600")]
+        lean_src = "Lean/Parser/Term.lean:477")]
 #[lean_obj::lean_export("Lean.Parser.Term.letEqnsDecl.formatter", boxed)]
 pub fn term_let_eqns_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N146.get().clone(),
-        PP_C1175.get().clone()).map(drop) }
+        PP_C1167.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.leading_parser.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.leading_parser", decl = "Lean.Parser.Term.leading_parser.formatter",
-        lean_src = "Lean/Parser/Term.lean:516")]
+        lean_src = "Lean/Parser/Term.lean:393")]
 #[lean_obj::lean_export("Lean.Parser.Term.leading_parser.formatter", boxed)]
 pub fn term_leading_parser_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N147.get().clone(),
-        PP_C1180.get().clone()).map(drop) }
+        PP_C1172.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.structInst.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.structInst", decl = "Lean.Parser.Term.structInst.formatter",
-        lean_src = "Lean/Parser/Term.lean:466")]
+        lean_src = "Lean/Parser/Term.lean:343")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInst.formatter", boxed)]
 pub fn term_struct_inst_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N148.get().clone(),
-        PP_C1190.get().clone()).map(drop) }
+        PP_C1182.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.valConfigItem.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.valConfigItem", decl = "Lean.Parser.Term.valConfigItem.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:553")]
+        lean_src = "Lean/Parser/Term.lean:430")]
 #[lean_obj::lean_export("Lean.Parser.Term.valConfigItem.parenthesizer", boxed)]
 pub fn term_val_config_item_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N149.get().clone(),
-        PP_C1195.get().clone()).map(drop) }
+        PP_C1187.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letIdDecl.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letIdDecl", decl = "Lean.Parser.Term.letIdDecl.formatter",
-        lean_src = "Lean/Parser/Term.lean:578")]
+        lean_src = "Lean/Parser/Term.lean:455")]
 #[lean_obj::lean_export("Lean.Parser.Term.letIdDecl.formatter", boxed)]
 pub fn term_let_id_decl_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N150.get().clone(),
-        PP_C1200.get().clone()).map(drop) }
+        PP_C1192.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.funImplicitBinder.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.funImplicitBinder.formatter", boxed)]
 pub fn term_fun_implicit_binder_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C1201.get().clone(),
-        PP_C1204.get().clone()).map(drop) }
+        Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C1193.get().clone(),
+        PP_C1196.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.idbg.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.idbg", decl = "Lean.Parser.Term.idbg.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:1136")]
+        lean_src = "Lean/Parser/Term.lean:1005")]
 #[lean_obj::lean_export("Lean.Parser.Term.idbg.parenthesizer", boxed)]
 pub fn term_idbg_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N151.get().clone(),
-        PP_C1209.get().clone()).map(drop) }
+        PP_C1201.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchAlt.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.matchAlt.formatter", boxed)]
@@ -2719,128 +2693,128 @@ pub fn term_match_alt_formatter(m: &mut FormatterM<'_>, rhs_parser: Obj) -> Resu
 
 /// `Lean.Parser.Term.pipeCompletion.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.pipeCompletion",
-        decl = "Lean.Parser.Term.pipeCompletion.parenthesizer", lean_src = "Lean/Parser/Term.lean:1095")]
+        decl = "Lean.Parser.Term.pipeCompletion.parenthesizer", lean_src = "Lean/Parser/Term.lean:964")]
 #[lean_obj::lean_export("Lean.Parser.Term.pipeCompletion.parenthesizer", boxed)]
 pub fn term_pipe_completion_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::pp::paren_entries::trailing_node_parenthesizer(m, PP_N0.get().clone(),
         crate::lean_globals::lean::parser::types::MIN_PREC.get().clone(), Nat::small(0),
-        PP_C1210.get().clone()).map(drop) }
+        PP_C1202.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.basicFun.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.basicFun", decl = "Lean.Parser.Term.basicFun.formatter",
-        lean_src = "Lean/Parser/Term.lean:507")]
+        lean_src = "Lean/Parser/Term.lean:384")]
 #[lean_obj::lean_export("Lean.Parser.Term.basicFun.formatter", boxed)]
 pub fn term_basic_fun_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N9.get().clone(),
-        PP_C1216.get().clone()).map(drop) }
+        PP_C1208.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.falseVal.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.falseVal", decl = "Lean.Parser.Term.falseVal.formatter",
-        lean_src = "Lean/Parser/Term.lean:412")]
+        lean_src = "Lean/Parser/Term.lean:289")]
 #[lean_obj::lean_export("Lean.Parser.Term.falseVal.formatter", boxed)]
 pub fn term_false_val_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N8.get().clone(),
-        PP_C1220.get().clone()).map(drop) }
+        PP_C1212.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.borrowed.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.borrowed", decl = "Lean.Parser.Term.borrowed.formatter",
-        lean_src = "Lean/Parser/Term.lean:521")]
+        lean_src = "Lean/Parser/Term.lean:398")]
 #[lean_obj::lean_export("Lean.Parser.Term.borrowed.formatter", boxed)]
 pub fn term_borrowed_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N7.get().clone(),
-        PP_C1224.get().clone()).map(drop) }
+        PP_C1216.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.declName.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.declName", decl = "Lean.Parser.Term.declName.formatter",
-        lean_src = "Lean/Parser/Term.lean:916")]
+        lean_src = "Lean/Parser/Term.lean:793")]
 #[lean_obj::lean_export("Lean.Parser.Term.declName.formatter", boxed)]
 pub fn term_decl_name_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N6.get().clone(),
-        PP_C1228.get().clone()).map(drop) }
+        PP_C1220.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.funBinder.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.funBinder.formatter", boxed)]
 pub fn term_fun_binder_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C1229.get().clone(),
-        PP_C1230.get().clone()).map(drop) }
+        Exception> { crate::pp::entries::with_antiquot_formatter(m, PP_C1221.get().clone(),
+        PP_C1222.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.debugAssert.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.debugAssert", decl = "Lean.Parser.Term.debugAssert.formatter",
-        lean_src = "Lean/Parser/Term.lean:1143")]
+        lean_src = "Lean/Parser/Term.lean:1012")]
 #[lean_obj::lean_export("Lean.Parser.Term.debugAssert.formatter", boxed)]
 pub fn term_debug_assert_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N5.get().clone(),
-        PP_C1235.get().clone()).map(drop) }
+        PP_C1227.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letDecl", decl = "Lean.Parser.Term.letDecl.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:602")]
+        lean_src = "Lean/Parser/Term.lean:479")]
 #[lean_obj::lean_export("Lean.Parser.Term.letDecl.parenthesizer", boxed)]
 pub fn term_let_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N4.get().clone(),
-        PP_C1240.get().clone()).map(drop) }
+        PP_C1232.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.attrInstance.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.attrInstance", decl = "Lean.Parser.Term.attrInstance.formatter",
-        lean_src = "Lean/Parser/Term.lean:711")]
+        lean_src = "Lean/Parser/Term.lean:588")]
 #[lean_obj::lean_export("Lean.Parser.Term.attrInstance.formatter", boxed)]
 pub fn term_attr_instance_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::pp_group_formatter(m, PP_C1245.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::pp_group_formatter(m, PP_C1237.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.motive.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.motive", decl = "Lean.Parser.Term.motive.formatter",
-        lean_src = "Lean/Parser/Term.lean:417")]
+        lean_src = "Lean/Parser/Term.lean:294")]
 #[lean_obj::lean_export("Lean.Parser.Term.motive.formatter", boxed)]
 pub fn term_motive_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N3.get().clone(),
-        PP_C1250.get().clone()).map(drop) }
+        PP_C1242.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.structInstFieldDef.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.structInstFieldDef",
-        decl = "Lean.Parser.Term.structInstFieldDef.formatter", lean_src = "Lean/Parser/Term.lean:481")]
+        decl = "Lean.Parser.Term.structInstFieldDef.formatter", lean_src = "Lean/Parser/Term.lean:358")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstFieldDef.formatter", boxed)]
 pub fn term_struct_inst_field_def_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N1.get().clone(),
-        PP_C1254.get().clone()).map(drop) }
+        PP_C1246.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.binrel.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.binrel", decl = "Lean.Parser.Term.binrel.formatter",
-        lean_src = "Lean/Parser/Term.lean:887")]
+        lean_src = "Lean/Parser/Term.lean:764")]
 #[lean_obj::lean_export("Lean.Parser.Term.binrel.formatter", boxed)]
 pub fn term_binrel_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N2.get().clone(),
-        PP_C1258.get().clone()).map(drop) }
+        PP_C1250.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.anonymousCtor.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.anonymousCtor", decl = "Lean.Parser.Term.anonymousCtor.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:333")]
+        lean_src = "Lean/Parser/Term.lean:210")]
 #[lean_obj::lean_export("Lean.Parser.Term.anonymousCtor.parenthesizer", boxed)]
 pub fn term_anonymous_ctor_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N84.get().clone(),
-        PP_C1264.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N85.get().clone(),
+        PP_C1256.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.terminationBy.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.terminationBy",
-        decl = "Lean.Parser.Termination.terminationBy.formatter", lean_src = "Lean/Parser/Term.lean:724")]
+        decl = "Lean.Parser.Termination.terminationBy.formatter", lean_src = "Lean/Parser/Term.lean:601")]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy.formatter", boxed)]
 pub fn termination_termination_by_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N83.get().clone(),
-        PP_C1272.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N84.get().clone(),
+        PP_C1264.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.dynamicQuot.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.dynamicQuot", decl = "Lean.Parser.Term.dynamicQuot.formatter",
-        lean_src = "Lean/Parser/Term.lean:1164")]
+        lean_src = "Lean/Parser/Term.lean:1033")]
 #[lean_obj::lean_export("Lean.Parser.Term.dynamicQuot.formatter", boxed)]
 pub fn term_dynamic_quot_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C1278.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C1270.get().clone()).map(drop) }
 
 /// `Lean.Parser.Termination.decreasingBy.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Termination.decreasingBy",
-        decl = "Lean.Parser.Termination.decreasingBy.formatter", lean_src = "Lean/Parser/Term.lean:816")]
+        decl = "Lean.Parser.Termination.decreasingBy.formatter", lean_src = "Lean/Parser/Term.lean:693")]
 #[lean_obj::lean_export("Lean.Parser.Termination.decreasingBy.formatter", boxed)]
 pub fn termination_decreasing_by_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N82.get().clone(),
-        PP_C1282.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N83.get().clone(),
+        PP_C1274.get().clone()).map(drop) }
 
 /// `Lean.Parser.semicolonOrLinebreak.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.semicolonOrLinebreak.parenthesizer", boxed)]
@@ -2853,26 +2827,26 @@ pub fn semicolon_or_linebreak_parenthesizer(m: &mut ParenthesizerM<'_>) -> Resul
 
 /// `Lean.Parser.Term.letOptZeta.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.letOptZeta", decl = "Lean.Parser.Term.letOptZeta.formatter",
-        lean_src = "Lean/Parser/Term.lean:626")]
+        lean_src = "Lean/Parser/Term.lean:503")]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptZeta.formatter", boxed)]
 pub fn term_let_opt_zeta_formatter(m: &mut FormatterM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N81.get().clone(),
-        PP_C1286.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N82.get().clone(),
+        PP_C1278.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.funStrictImplicitBinder.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.funStrictImplicitBinder.parenthesizer", boxed)]
 pub fn term_fun_strict_implicit_binder_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::term_basic::term_strict_implicit_binder_parenthesizer(m, false).map(drop)?;
-        crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1288.get().clone()).map(drop) } }
+        crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1280.get().clone()).map(drop) } }
 
 /// `Lean.Parser.Term.matchExprAlts.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.matchExprAlts.parenthesizer", boxed)]
 pub fn term_match_expr_alts_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser: Obj) -> Result<(),
         Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m,
-        PP_S6.get().clone(), PP_N80.get().clone(), true, false).map(drop)) }), pclo({ let rhs_parser = rhs_parser.clone();
+        PP_S6.get().clone(), PP_N81.get().clone(), true, false).map(drop)) }), pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::pp::paren_entries::leading_node_parenthesizer(m,
-        PP_N80.get().clone(), Nat::small(1024), pclo({ let rhs_parser = rhs_parser.clone();
+        PP_N81.get().clone(), Nat::small(1024), pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| crate::pp::paren_entries::with_position_parenthesizer(m,
         pclo({ let rhs_parser = rhs_parser.clone();
         Box::new(move |m: &mut ParenthesizerM<'_>| { { { term_match_expr_else_alt_parenthesizer(m, rhs_parser.clone())?;
@@ -2889,83 +2863,83 @@ pub fn term_match_expr_alts_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser
 
 /// `Lean.Parser.Term.suffices.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.suffices", decl = "Lean.Parser.Term.suffices.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:349")]
+        lean_src = "Lean/Parser/Term.lean:226")]
 #[lean_obj::lean_export("Lean.Parser.Term.suffices.parenthesizer", boxed)]
 pub fn term_suffices_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N79.get().clone(),
-        PP_C1293.get().clone()).map(drop) }
+        Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N80.get().clone(),
+        PP_C1285.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.nomatch.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.nomatch", decl = "Lean.Parser.Term.nomatch.formatter",
-        lean_src = "Lean/Parser/Term.lean:457")]
+        lean_src = "Lean/Parser/Term.lean:334")]
 #[lean_obj::lean_export("Lean.Parser.Term.nomatch.formatter", boxed)]
 pub fn term_nomatch_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N133.get().clone(),
-        PP_C1297.get().clone()).map(drop) }
+        PP_C1289.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.typeAscription.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.typeAscription",
-        decl = "Lean.Parser.Term.typeAscription.parenthesizer", lean_src = "Lean/Parser/Term.lean:300")]
+        decl = "Lean.Parser.Term.typeAscription.parenthesizer", lean_src = "Lean/Parser/Term.lean:177")]
 #[lean_obj::lean_export("Lean.Parser.Term.typeAscription.parenthesizer", boxed)]
 pub fn term_type_ascription_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N131.get().clone(),
-        PP_C1304.get().clone()).map(drop) }
+        PP_C1296.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.dbgTrace.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.dbgTrace", decl = "Lean.Parser.Term.dbgTrace.formatter",
-        lean_src = "Lean/Parser/Term.lean:1129")]
+        lean_src = "Lean/Parser/Term.lean:998")]
 #[lean_obj::lean_export("Lean.Parser.Term.dbgTrace.formatter", boxed)]
 pub fn term_dbg_trace_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N132.get().clone(),
-        PP_C1309.get().clone()).map(drop) }
+        PP_C1301.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.cdot.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.cdot", decl = "Lean.Parser.Term.cdot.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:293")]
+        lean_src = "Lean/Parser/Term.lean:170")]
 #[lean_obj::lean_export("Lean.Parser.Term.cdot.parenthesizer", boxed)]
 pub fn term_cdot_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N130.get().clone(),
-        PP_C1313.get().clone()).map(drop) }
+        PP_C1305.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.have.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.have", decl = "Lean.Parser.Term.have.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:676")]
+        lean_src = "Lean/Parser/Term.lean:553")]
 #[lean_obj::lean_export("Lean.Parser.Term.have.parenthesizer", boxed)]
 pub fn term_have_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N129.get().clone(),
-        PP_C1318.get().clone()).map(drop) }
+        PP_C1310.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.let.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.let", decl = "Lean.Parser.Term.let.formatter",
-        lean_src = "Lean/Parser/Term.lean:651")]
+        lean_src = "Lean/Parser/Term.lean:528")]
 #[lean_obj::lean_export("Lean.Parser.Term.let.formatter", boxed)]
 pub fn term_let_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N128.get().clone(),
-        PP_C1323.get().clone()).map(drop) }
+        PP_C1315.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.throwNamedErrorAtMacro.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.throwNamedErrorAtMacro",
-        decl = "Lean.Parser.Term.throwNamedErrorAtMacro.formatter", lean_src = "Lean/Parser/Term.lean:1206")]
+        decl = "Lean.Parser.Term.throwNamedErrorAtMacro.formatter", lean_src = "Lean/Parser/Term.lean:1075")]
 #[lean_obj::lean_export("Lean.Parser.Term.throwNamedErrorAtMacro.formatter", boxed)]
 pub fn term_throw_named_error_at_macro_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N127.get().clone(),
-        PP_C1327.get().clone()).map(drop) }
+        PP_C1319.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.byTactic'.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.byTactic'", decl = "Lean.Parser.Term.byTactic'.formatter",
-        lean_src = "Lean/Parser/Term.lean:233")]
+        lean_src = "Lean/Parser/Term.lean:110")]
 #[lean_obj::lean_export("Lean.Parser.Term.byTactic'.formatter", boxed)]
 pub fn term_by_tactic_x_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N135.get().clone(),
-        PP_C1331.get().clone()).map(drop) }
+        PP_C1323.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.byTactic.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.byTactic", decl = "Lean.Parser.Term.byTactic.formatter",
-        lean_src = "Lean/Parser/Term.lean:229")]
+        lean_src = "Lean/Parser/Term.lean:106")]
 #[lean_obj::lean_export("Lean.Parser.Term.byTactic.formatter", boxed)]
 pub fn term_by_tactic_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N134.get().clone(),
-        PP_C1335.get().clone()).map(drop) }
+        PP_C1327.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.char.formatter`
 #[lean_obj::lean_export("Lean.Parser.Term.char.formatter", boxed)]
@@ -2975,27 +2949,27 @@ pub fn term_char_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Term.structInst.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.structInst", decl = "Lean.Parser.Term.structInst.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:466")]
+        lean_src = "Lean/Parser/Term.lean:343")]
 #[lean_obj::lean_export("Lean.Parser.Term.structInst.parenthesizer", boxed)]
 pub fn term_struct_inst_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N148.get().clone(),
-        PP_C1345.get().clone()).map(drop) }
+        PP_C1337.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.leading_parser.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.leading_parser",
-        decl = "Lean.Parser.Term.leading_parser.parenthesizer", lean_src = "Lean/Parser/Term.lean:516")]
+        decl = "Lean.Parser.Term.leading_parser.parenthesizer", lean_src = "Lean/Parser/Term.lean:393")]
 #[lean_obj::lean_export("Lean.Parser.Term.leading_parser.parenthesizer", boxed)]
 pub fn term_leading_parser_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N147.get().clone(),
-        PP_C1350.get().clone()).map(drop) }
+        PP_C1342.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letEqnsDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letEqnsDecl", decl = "Lean.Parser.Term.letEqnsDecl.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:600")]
+        lean_src = "Lean/Parser/Term.lean:477")]
 #[lean_obj::lean_export("Lean.Parser.Term.letEqnsDecl.parenthesizer", boxed)]
 pub fn term_let_eqns_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N146.get().clone(),
-        PP_C1354.get().clone()).map(drop) }
+        PP_C1346.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.matchAlt.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.matchAlt.parenthesizer", boxed)]
@@ -3024,33 +2998,33 @@ pub fn term_match_alt_parenthesizer(m: &mut ParenthesizerM<'_>, rhs_parser: Obj)
 
 /// `Lean.Parser.Term.idbg.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.idbg", decl = "Lean.Parser.Term.idbg.formatter",
-        lean_src = "Lean/Parser/Term.lean:1136")]
+        lean_src = "Lean/Parser/Term.lean:1005")]
 #[lean_obj::lean_export("Lean.Parser.Term.idbg.formatter", boxed)]
 pub fn term_idbg_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N151.get().clone(),
-        PP_C1359.get().clone()).map(drop) }
+        PP_C1351.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.funImplicitBinder.parenthesizer`
 #[lean_obj::lean_export("Lean.Parser.Term.funImplicitBinder.parenthesizer", boxed)]
 pub fn term_fun_implicit_binder_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
-        Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1360.get().clone(),
-        PP_C1363.get().clone()).map(drop) }
+        Exception> { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1352.get().clone(),
+        PP_C1355.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.valConfigItem.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.valConfigItem", decl = "Lean.Parser.Term.valConfigItem.formatter",
-        lean_src = "Lean/Parser/Term.lean:553")]
+        lean_src = "Lean/Parser/Term.lean:430")]
 #[lean_obj::lean_export("Lean.Parser.Term.valConfigItem.formatter", boxed)]
 pub fn term_val_config_item_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N149.get().clone(),
-        PP_C1368.get().clone()).map(drop) }
+        PP_C1360.get().clone()).map(drop) }
 
 /// `Lean.Parser.Term.letIdDecl.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.letIdDecl", decl = "Lean.Parser.Term.letIdDecl.parenthesizer",
-        lean_src = "Lean/Parser/Term.lean:578")]
+        lean_src = "Lean/Parser/Term.lean:455")]
 #[lean_obj::lean_export("Lean.Parser.Term.letIdDecl.parenthesizer", boxed)]
 pub fn term_let_id_decl_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N150.get().clone(),
-        PP_C1373.get().clone()).map(drop) }
+        PP_C1365.get().clone()).map(drop) }
 }
 
 pp_closures! {
@@ -3230,9 +3204,10 @@ pp_closures! {
         PP_N14.get().clone(), true, false).map(drop) };
     P PP_C72 pp_c72 |m| { command_verso_comment_body_parenthesizer(m) };
     P PP_C73 pp_c73 |m| { command_comment_body_parenthesizer(m) };
-    P PP_C74 pp_c74 |m| { { { crate::grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop)?;
+    P PP_C74 pp_c74 |m| { { { { crate::grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop)?;
         crate::parser::safe::doc::if_verso_parenthesizer(m, PP_C72.get().clone(), PP_C73.get().clone()).map(drop) }?;
-        command_doc_comment_open_parenthesizer(m, PP_S47.get().clone()) } };
+        crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S47.get().clone()).map(drop) } };
     P PP_C75 pp_c75 |m| { crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m, PP_C74.get().clone()).map(drop) };
     P PP_C76 pp_c76 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N14.get().clone(), Nat::small(1024),
         PP_C75.get().clone()).map(drop) };
@@ -3694,9 +3669,10 @@ pp_closures! {
         PP_N14.get().clone(), true, false).map(drop) };
     F PP_C279 pp_c279 |m| { crate::grammar::pp_hand::verso_comment_body_formatter(m).map(drop) };
     F PP_C280 pp_c280 |m| { crate::pp::formatter::comment_body_formatter(m).map(drop) };
-    F PP_C281 pp_c281 |m| { { { crate::grammar::gen_pp::extra::lean_pp_line_formatter(m).map(drop)?;
+    F PP_C281 pp_c281 |m| { { { { crate::grammar::gen_pp::extra::lean_pp_line_formatter(m).map(drop)?;
         crate::parser::safe::doc::if_verso_formatter(m, PP_C279.get().clone(), PP_C280.get().clone()).map(drop) }?;
-        command_doc_comment_open_formatter(m, PP_S47.get().clone()) } };
+        crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S47.get().clone()).map(drop) } };
     F PP_C282 pp_c282 |m| { crate::pp::formatter::pp_dedent_formatter(m, PP_C281.get().clone()).map(drop) };
     F PP_C283 pp_c283 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N14.get().clone(),
         &Nat::small(1024), PP_C282.get().clone()).map(drop) };
@@ -4025,22 +4001,22 @@ pp_closures! {
         &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_bracketed_binder_formatter(m, false).map(drop) }) };
     F PP_C419 pp_c419 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S157.get().clone(),
-        PP_N78.get().clone(), true, false).map(drop) };
+        PP_N79.get().clone(), true, false).map(drop) };
     F PP_C420 pp_c420 |m| { { { term_let_decl_formatter(m)?; term_let_config_formatter(m) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S158.get().clone()).map(drop) } };
     F PP_C421 pp_c421 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
         crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C420.get().clone()).map(drop) } };
-    F PP_C422 pp_c422 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N78.get().clone(),
+    F PP_C422 pp_c422 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N79.get().clone(),
         &Nat::small(1024), PP_C421.get().clone()).map(drop) };
     F PP_C423 pp_c423 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C419.get().clone(),
         PP_C422.get().clone()).map(drop) };
     F PP_C424 pp_c424 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S159.get().clone(),
-        PP_N79.get().clone(), true, false).map(drop) };
+        PP_N80.get().clone(), true, false).map(drop) };
     F PP_C425 pp_c425 |m| { { term_suffices_decl_formatter(m)?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S160.get().clone()).map(drop) } };
     F PP_C426 pp_c426 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
         crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C425.get().clone()).map(drop) } };
-    F PP_C427 pp_c427 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N79.get().clone(),
+    F PP_C427 pp_c427 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N80.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C426.get().clone()).map(drop) };
     F PP_C428 pp_c428 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C424.get().clone(),
         PP_C427.get().clone()).map(drop) };
@@ -4053,20 +4029,20 @@ pp_closures! {
         crate::grammar::gen_pp::term_basic::term_strict_implicit_left_bracket_formatter(m).map(drop) } };
     F PP_C431 pp_c431 |m| { crate::pp::entries::lookahead_formatter(m, &PP_C430.get().clone()).map(drop) };
     P PP_C432 pp_c432 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S162.get().clone(),
-        PP_N81.get().clone(), true, false).map(drop) };
+        PP_N82.get().clone(), true, false).map(drop) };
     P PP_C433 pp_c433 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S163.get().clone(),
         false).map(drop) };
-    P PP_C434 pp_c434 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N81.get().clone(),
+    P PP_C434 pp_c434 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N82.get().clone(),
         Nat::small(1024), PP_C433.get().clone()).map(drop) };
     P PP_C435 pp_c435 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C432.get().clone(),
         PP_C434.get().clone()).map(drop) };
     P PP_C436 pp_c436 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S164.get().clone(),
-        PP_N82.get().clone(), true, false).map(drop) };
+        PP_N83.get().clone(), true, false).map(drop) };
     P PP_C437 pp_c437 |m| { crate::grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop) };
     P PP_C438 pp_c438 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S165.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m, PP_C437.get().clone()).map(drop) } };
-    P PP_C439 pp_c439 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N82.get().clone(),
+    P PP_C439 pp_c439 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N83.get().clone(),
         Nat::small(1024), PP_C438.get().clone()).map(drop) };
     P PP_C440 pp_c440 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C436.get().clone(),
         PP_C439.get().clone()).map(drop) };
@@ -4086,7 +4062,7 @@ pp_closures! {
     P PP_C446 pp_c446 |m| { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N156.get().clone(),
         PP_C445.get().clone()).map(drop) };
     P PP_C447 pp_c447 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S168.get().clone(),
-        PP_N83.get().clone(), true, false).map(drop) };
+        PP_N84.get().clone(), true, false).map(drop) };
     P PP_C448 pp_c448 |m| { { crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } };
     P PP_C449 pp_c449 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S4.get().clone()).map(drop)?;
@@ -4098,12 +4074,12 @@ pp_closures! {
         crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C450.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C451.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S170.get().clone()).map(drop) } };
-    P PP_C453 pp_c453 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N83.get().clone(),
+    P PP_C453 pp_c453 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N84.get().clone(),
         Nat::small(1024), PP_C452.get().clone()).map(drop) };
     P PP_C454 pp_c454 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C447.get().clone(),
         PP_C453.get().clone()).map(drop) };
     F PP_C455 pp_c455 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S171.get().clone(),
-        PP_N84.get().clone(), true, false).map(drop) };
+        PP_N85.get().clone(), true, false).map(drop) };
     F PP_C456 pp_c456 |m| { crate::grammar::gen_pp::extra::sep_by_formatter(m, PP_C198.get().clone(),
         PP_S11.get().clone(), PP_C141.get().clone(), true).map(drop) };
     F PP_C457 pp_c457 |m| { crate::grammar::gen_pp::extra::without_forbidden_formatter(m,
@@ -4111,7 +4087,7 @@ pp_closures! {
     F PP_C458 pp_c458 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S172.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C457.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S173.get().clone()).map(drop) } };
-    F PP_C459 pp_c459 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N84.get().clone(),
+    F PP_C459 pp_c459 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N85.get().clone(),
         &Nat::small(1024), PP_C458.get().clone()).map(drop) };
     F PP_C460 pp_c460 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C455.get().clone(),
         PP_C459.get().clone()).map(drop) };
@@ -4230,7 +4206,7 @@ pp_closures! {
     P PP_C506 pp_c506 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C503.get().clone(),
         PP_C505.get().clone()).map(drop) };
     P PP_C507 pp_c507 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S174.get().clone(),
-        PP_N85.get().clone(), true, false).map(drop) };
+        PP_N86.get().clone(), true, false).map(drop) };
     P PP_C508 pp_c508 |m| { { { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::pp::paren_entries::interpolated_str_parenthesizer(m, PP_C11.get().clone()).map(drop) },
@@ -4243,12 +4219,12 @@ pp_closures! {
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S175.get().clone()).map(drop) } };
-    P PP_C509 pp_c509 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N85.get().clone(),
+    P PP_C509 pp_c509 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N86.get().clone(),
         Nat::small(1024), PP_C508.get().clone()).map(drop) };
     P PP_C510 pp_c510 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C507.get().clone(),
         PP_C509.get().clone()).map(drop) };
     F PP_C511 pp_c511 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S176.get().clone(),
-        PP_N86.get().clone(), true, false).map(drop) };
+        PP_N87.get().clone(), true, false).map(drop) };
     F PP_C512 pp_c512 |m| { { { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::pp::entries::interpolated_str_formatter(m,
         PP_C198.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
@@ -4257,152 +4233,152 @@ pp_closures! {
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::ident_with_partial_trailing_dot_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S177.get().clone()).map(drop) } };
-    F PP_C513 pp_c513 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N86.get().clone(),
+    F PP_C513 pp_c513 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N87.get().clone(),
         &Nat::small(1024), PP_C512.get().clone()).map(drop) };
     F PP_C514 pp_c514 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C511.get().clone(),
         PP_C513.get().clone()).map(drop) };
     F PP_C515 pp_c515 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S178.get().clone(),
-        PP_N87.get().clone(), true, false).map(drop) };
+        PP_N88.get().clone(), true, false).map(drop) };
     F PP_C516 pp_c516 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(10)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S179.get().clone()).map(drop) } };
-    F PP_C517 pp_c517 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N87.get().clone(),
+    F PP_C517 pp_c517 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N88.get().clone(),
         &Nat::small(1024), PP_C516.get().clone()).map(drop) };
     F PP_C518 pp_c518 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C515.get().clone(),
         PP_C517.get().clone()).map(drop) };
     P PP_C519 pp_c519 |m| { { term_explicit_univ_suffix_parenthesizer(m)?;
         crate::pp::paren_entries::check_stack_top_parenthesizer(m).map(drop) } };
     F PP_C520 pp_c520 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S180.get().clone(),
-        PP_N89.get().clone(), true, false).map(drop) };
+        PP_N90.get().clone(), true, false).map(drop) };
     F PP_C521 pp_c521 |m| { { { { term_ident_formatter(m)?; crate::pp::formatter::entries2::raw_ch_formatter(m,
         slean_init::core_data::init::prelude::char_of_nat(&Nat::small(96)), false).map(drop) }?;
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S181.get().clone()).map(drop) } };
-    F PP_C522 pp_c522 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N89.get().clone(),
+    F PP_C522 pp_c522 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N90.get().clone(),
         &Nat::small(1024), PP_C521.get().clone()).map(drop) };
     F PP_C523 pp_c523 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C520.get().clone(),
         PP_C522.get().clone()).map(drop) };
     P PP_C524 pp_c524 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S182.get().clone(),
-        PP_N90.get().clone(), true, false).map(drop) };
+        PP_N91.get().clone(), true, false).map(drop) };
     P PP_C525 pp_c525 |m| { { { { term_show_rhs_parenthesizer(m)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S183.get().clone()).map(drop) } };
-    P PP_C526 pp_c526 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N90.get().clone(),
+    P PP_C526 pp_c526 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N91.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C525.get().clone()).map(drop) };
     P PP_C527 pp_c527 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C524.get().clone(),
         PP_C526.get().clone()).map(drop) };
     F PP_C528 pp_c528 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S184.get().clone(),
-        PP_N91.get().clone(), false, false).map(drop) };
+        PP_N92.get().clone(), false, false).map(drop) };
     F PP_C529 pp_c529 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
         term_ident_formatter(m) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S2.get().clone()).map(drop) } };
     F PP_C530 pp_c530 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C198.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C529.get().clone()).map(drop) } };
-    F PP_C531 pp_c531 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N91.get().clone(),
+    F PP_C531 pp_c531 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N92.get().clone(),
         &Nat::small(1024), PP_C530.get().clone()).map(drop) };
     F PP_C532 pp_c532 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C528.get().clone(),
         PP_C531.get().clone()).map(drop) };
     F PP_C533 pp_c533 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S185.get().clone(),
-        PP_N92.get().clone(), true, false).map(drop) };
+        PP_N93.get().clone(), true, false).map(drop) };
     F PP_C534 pp_c534 |m| { term_attr_instance_formatter(m) };
     F PP_C535 pp_c535 |m| { crate::grammar::gen_pp::extra::sep_by1_formatter(m, PP_C534.get().clone(),
         PP_S11.get().clone(), PP_C141.get().clone(), false).map(drop) };
     F PP_C536 pp_c536 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S186.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C535.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S187.get().clone()).map(drop) } };
-    F PP_C537 pp_c537 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N92.get().clone(),
+    F PP_C537 pp_c537 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N93.get().clone(),
         &Nat::small(1024), PP_C536.get().clone()).map(drop) };
     F PP_C538 pp_c538 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C533.get().clone(),
         PP_C537.get().clone()).map(drop) };
     F PP_C539 pp_c539 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S188.get().clone(),
-        PP_N93.get().clone(), true, false).map(drop) };
+        PP_N94.get().clone(), true, false).map(drop) };
     F PP_C540 pp_c540 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S189.get().clone()).map(drop)?;
         term_ident_formatter(m) } };
     F PP_C541 pp_c541 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C540.get().clone()).map(drop) };
     F PP_C542 pp_c542 |m| { { { crate::grammar::gen_pp::extra::many_formatter(m, PP_C429.get().clone()).map(drop)?;
         term_ident_formatter(m) }?; crate::grammar::gen_pp::extra::optional_formatter(m,
         PP_C541.get().clone()).map(drop) } };
-    F PP_C543 pp_c543 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N93.get().clone(),
+    F PP_C543 pp_c543 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N94.get().clone(),
         &Nat::small(1024), PP_C542.get().clone()).map(drop) };
     F PP_C544 pp_c544 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C539.get().clone(),
         PP_C543.get().clone()).map(drop) };
     P PP_C545 pp_c545 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S190.get().clone(),
-        PP_N94.get().clone(), false, false).map(drop) };
+        PP_N95.get().clone(), false, false).map(drop) };
     P PP_C546 pp_c546 |m| { { { term_let_opts_parenthesizer(m)?;
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S108.get().clone()).map(drop) } };
-    P PP_C547 pp_c547 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N94.get().clone(),
+    P PP_C547 pp_c547 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N95.get().clone(),
         Nat::small(1024), PP_C546.get().clone()).map(drop) };
     P PP_C548 pp_c548 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C545.get().clone(),
         PP_C547.get().clone()).map(drop) };
     P PP_C549 pp_c549 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S191.get().clone(),
-        PP_N95.get().clone(), true, false).map(drop) };
+        PP_N96.get().clone(), true, false).map(drop) };
     P PP_C550 pp_c550 |m| { { { term_ident_parenthesizer(m)?;
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S51.get().clone()).map(drop) } };
-    P PP_C551 pp_c551 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N95.get().clone(),
+    P PP_C551 pp_c551 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N96.get().clone(),
         Nat::small(1024), PP_C550.get().clone()).map(drop) };
     P PP_C552 pp_c552 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C549.get().clone(),
         PP_C551.get().clone()).map(drop) };
     P PP_C553 pp_c553 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S192.get().clone(),
-        PP_N96.get().clone(), true, false).map(drop) };
+        PP_N97.get().clone(), true, false).map(drop) };
     P PP_C554 pp_c554 |m| { { term_ident_parenthesizer(m)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S193.get().clone()).map(drop) } };
-    P PP_C555 pp_c555 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N96.get().clone(),
+    P PP_C555 pp_c555 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N97.get().clone(),
         Nat::small(1024), PP_C554.get().clone()).map(drop) };
     P PP_C556 pp_c556 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C553.get().clone(),
         PP_C555.get().clone()).map(drop) };
     P PP_C557 pp_c557 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S194.get().clone(),
-        PP_N97.get().clone(), true, false).map(drop) };
+        PP_N98.get().clone(), true, false).map(drop) };
     P PP_C558 pp_c558 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S195.get().clone()).map(drop) };
-    P PP_C559 pp_c559 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N97.get().clone(),
+    P PP_C559 pp_c559 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N98.get().clone(),
         Nat::small(1024), PP_C558.get().clone()).map(drop) };
     P PP_C560 pp_c560 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C557.get().clone(),
         PP_C559.get().clone()).map(drop) };
     F PP_C561 pp_c561 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S196.get().clone(),
-        PP_N98.get().clone(), true, false).map(drop) };
+        PP_N99.get().clone(), true, false).map(drop) };
     F PP_C562 pp_c562 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S197.get().clone()).map(drop) } };
     F PP_C563 pp_c563 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
         crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C562.get().clone()).map(drop) } };
-    F PP_C564 pp_c564 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N98.get().clone(),
+    F PP_C564 pp_c564 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N99.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C563.get().clone()).map(drop) };
     F PP_C565 pp_c565 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C561.get().clone(),
         PP_C564.get().clone()).map(drop) };
     F PP_C566 pp_c566 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S198.get().clone(),
-        PP_N99.get().clone(), true, false).map(drop) };
+        PP_N100.get().clone(), true, false).map(drop) };
     F PP_C567 pp_c567 |m| { { term_let_decl_formatter(m)?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S199.get().clone()).map(drop) } };
     F PP_C568 pp_c568 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
         crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C567.get().clone()).map(drop) } };
-    F PP_C569 pp_c569 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N99.get().clone(),
+    F PP_C569 pp_c569 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N100.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C568.get().clone()).map(drop) };
     F PP_C570 pp_c570 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C566.get().clone(),
         PP_C569.get().clone()).map(drop) };
     F PP_C571 pp_c571 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S200.get().clone(),
-        PP_N100.get().clone(), true, false).map(drop) };
+        PP_N101.get().clone(), true, false).map(drop) };
     F PP_C572 pp_c572 |m| { { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C299.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S201.get().clone()).map(drop) } };
     F PP_C573 pp_c573 |m| { crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C572.get().clone()).map(drop) };
-    F PP_C574 pp_c574 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N100.get().clone(),
+    F PP_C574 pp_c574 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N101.get().clone(),
         &Nat::small(1024), PP_C573.get().clone()).map(drop) };
     F PP_C575 pp_c575 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C571.get().clone(),
         PP_C574.get().clone()).map(drop) };
     P PP_C576 pp_c576 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S202.get().clone(),
-        PP_N101.get().clone(), true, false).map(drop) };
+        PP_N102.get().clone(), true, false).map(drop) };
     P PP_C577 pp_c577 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S189.get().clone()).map(drop) } };
-    P PP_C578 pp_c578 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N101.get().clone(),
+    P PP_C578 pp_c578 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N102.get().clone(),
         Nat::small(1024), PP_C577.get().clone()).map(drop) };
     P PP_C579 pp_c579 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C576.get().clone(),
         PP_C578.get().clone()).map(drop) };
     F PP_C580 pp_c580 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S203.get().clone(),
-        PP_N103.get().clone(), true, false).map(drop) };
+        PP_N104.get().clone(), true, false).map(drop) };
     F PP_C581 pp_c581 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S204.get().clone()).map(drop) } };
-    F PP_C582 pp_c582 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N103.get().clone(),
+    F PP_C582 pp_c582 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N104.get().clone(),
         &Nat::small(1024), PP_C581.get().clone()).map(drop) };
     F PP_C583 pp_c583 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C580.get().clone(),
         PP_C582.get().clone()).map(drop) };
@@ -4416,25 +4392,25 @@ pp_closures! {
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         crate::pp::entries::check_stack_top_formatter(m).map(drop) } };
     P PP_C587 pp_c587 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S205.get().clone(),
-        PP_N105.get().clone(), true, false).map(drop) };
+        PP_N106.get().clone(), true, false).map(drop) };
     P PP_C588 pp_c588 |m| { { { crate::grammar::gen_pp::extra::raw_ident_parenthesizer(m).map(drop)?;
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S80.get().clone()).map(drop) } };
-    P PP_C589 pp_c589 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N105.get().clone(),
+    P PP_C589 pp_c589 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N106.get().clone(),
         Nat::small(1024), PP_C588.get().clone()).map(drop) };
     P PP_C590 pp_c590 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C587.get().clone(),
         PP_C589.get().clone()).map(drop) };
     F PP_C591 pp_c591 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S206.get().clone(),
-        PP_N106.get().clone(), true, false).map(drop) };
+        PP_N107.get().clone(), true, false).map(drop) };
     F PP_C592 pp_c592 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S207.get().clone()).map(drop) } };
-    F PP_C593 pp_c593 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N106.get().clone(),
+    F PP_C593 pp_c593 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N107.get().clone(),
         &Nat::small(1024), PP_C592.get().clone()).map(drop) };
     F PP_C594 pp_c594 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C591.get().clone(),
         PP_C593.get().clone()).map(drop) };
     F PP_C595 pp_c595 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S208.get().clone(),
-        PP_N107.get().clone(), true, false).map(drop) };
+        PP_N108.get().clone(), true, false).map(drop) };
     F PP_C596 pp_c596 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S161.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_binder_ident_formatter(m).map(drop) } };
     F PP_C597 pp_c597 |m| { crate::grammar::gen_pp::extra::group_formatter(m, PP_C596.get().clone()).map(drop) };
@@ -4445,122 +4421,122 @@ pp_closures! {
         Exception> { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C597.get().clone()).map(drop) },
         &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::hygiene_info_formatter(m).map(drop) }) } };
-    F PP_C599 pp_c599 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N107.get().clone(),
+    F PP_C599 pp_c599 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N108.get().clone(),
         &Nat::small(1024), PP_C598.get().clone()).map(drop) };
     F PP_C600 pp_c600 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C595.get().clone(),
         PP_C599.get().clone()).map(drop) };
     P PP_C601 pp_c601 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S209.get().clone(),
-        PP_N108.get().clone(), true, false).map(drop) };
+        PP_N109.get().clone(), true, false).map(drop) };
     P PP_C602 pp_c602 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         term_opt_expr_precedence_parenthesizer(m) }?; term_opt_expr_precedence_parenthesizer(m) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S209.get().clone()).map(drop) } };
-    P PP_C603 pp_c603 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N108.get().clone(),
+    P PP_C603 pp_c603 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N109.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C602.get().clone()).map(drop) };
     P PP_C604 pp_c604 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C601.get().clone(),
         PP_C603.get().clone()).map(drop) };
     P PP_C605 pp_c605 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S210.get().clone(),
-        PP_N109.get().clone(), false, false).map(drop) };
+        PP_N110.get().clone(), false, false).map(drop) };
     P PP_C606 pp_c606 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S211.get().clone(), false).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S152.get().clone()).map(drop) } };
     P PP_C607 pp_c607 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop) }?;
         crate::pp::paren_entries::atomic_parenthesizer(m, PP_C606.get().clone()).map(drop) } };
-    P PP_C608 pp_c608 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N109.get().clone(),
+    P PP_C608 pp_c608 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N110.get().clone(),
         Nat::small(1024), PP_C607.get().clone()).map(drop) };
     P PP_C609 pp_c609 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C605.get().clone(),
         PP_C608.get().clone()).map(drop) };
     F PP_C610 pp_c610 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S212.get().clone(),
-        PP_N110.get().clone(), true, false).map(drop) };
+        PP_N111.get().clone(), true, false).map(drop) };
     F PP_C611 pp_c611 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S60.get().clone()).map(drop) }?;
         term_ident_formatter(m) }?; crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S61.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S213.get().clone()).map(drop) } };
-    F PP_C612 pp_c612 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N110.get().clone(),
+    F PP_C612 pp_c612 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N111.get().clone(),
         &Nat::small(1024), PP_C611.get().clone()).map(drop) };
     F PP_C613 pp_c613 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C610.get().clone(),
         PP_C612.get().clone()).map(drop) };
     P PP_C614 pp_c614 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S214.get().clone(),
-        PP_N111.get().clone(), true, false).map(drop) };
+        PP_N112.get().clone(), true, false).map(drop) };
     P PP_C615 pp_c615 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S215.get().clone(),
         false).map(drop) };
-    P PP_C616 pp_c616 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N111.get().clone(),
+    P PP_C616 pp_c616 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N112.get().clone(),
         Nat::small(1024), PP_C615.get().clone()).map(drop) };
     P PP_C617 pp_c617 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C614.get().clone(),
         PP_C616.get().clone()).map(drop) };
     P PP_C618 pp_c618 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S216.get().clone(),
-        PP_N112.get().clone(), true, false).map(drop) };
+        PP_N113.get().clone(), true, false).map(drop) };
     P PP_C619 pp_c619 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S217.get().clone()).map(drop) };
-    P PP_C620 pp_c620 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N112.get().clone(),
+    P PP_C620 pp_c620 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N113.get().clone(),
         Nat::small(1024), PP_C619.get().clone()).map(drop) };
     P PP_C621 pp_c621 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C618.get().clone(),
         PP_C620.get().clone()).map(drop) };
     F PP_C622 pp_c622 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S218.get().clone(),
-        PP_N113.get().clone(), true, false).map(drop) };
+        PP_N114.get().clone(), true, false).map(drop) };
     F PP_C623 pp_c623 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_pos_config_item_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_neg_config_item_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_val_config_item_formatter(m) }) }) };
-    F PP_C624 pp_c624 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N113.get().clone(),
+    F PP_C624 pp_c624 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N114.get().clone(),
         &Nat::small(1024), PP_C623.get().clone()).map(drop) };
     F PP_C625 pp_c625 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C622.get().clone(),
         PP_C624.get().clone()).map(drop) };
     P PP_C626 pp_c626 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S219.get().clone(),
-        PP_N114.get().clone(), true, false).map(drop) };
+        PP_N115.get().clone(), true, false).map(drop) };
     P PP_C627 pp_c627 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S219.get().clone()).map(drop) };
-    P PP_C628 pp_c628 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N114.get().clone(),
+    P PP_C628 pp_c628 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N115.get().clone(),
         Nat::small(1024), PP_C627.get().clone()).map(drop) };
     P PP_C629 pp_c629 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C626.get().clone(),
         PP_C628.get().clone()).map(drop) };
     P PP_C630 pp_c630 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S220.get().clone(),
-        PP_N115.get().clone(), true, false).map(drop) };
+        PP_N116.get().clone(), true, false).map(drop) };
     P PP_C631 pp_c631 |m| { term_match_expr_alts_parenthesizer(m, PP_C11.get().clone()) };
     P PP_C632 pp_c632 |m| { { { { crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m,
         PP_C631.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S103.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         Nat::small(0)).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S221.get().clone()).map(drop) } };
-    P PP_C633 pp_c633 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N115.get().clone(),
+    P PP_C633 pp_c633 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N116.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C632.get().clone()).map(drop) };
     P PP_C634 pp_c634 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C630.get().clone(),
         PP_C633.get().clone()).map(drop) };
     P PP_C635 pp_c635 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S222.get().clone(),
-        PP_N116.get().clone(), true, false).map(drop) };
+        PP_N117.get().clone(), true, false).map(drop) };
     P PP_C636 pp_c636 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S223.get().clone()).map(drop) };
-    P PP_C637 pp_c637 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N116.get().clone(),
+    P PP_C637 pp_c637 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N117.get().clone(),
         Nat::small(1024), PP_C636.get().clone()).map(drop) };
     P PP_C638 pp_c638 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C635.get().clone(),
         PP_C637.get().clone()).map(drop) };
     F PP_C639 pp_c639 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S224.get().clone(),
-        PP_N117.get().clone(), true, false).map(drop) };
+        PP_N118.get().clone(), true, false).map(drop) };
     F PP_C640 pp_c640 |m| { { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S225.get().clone(),
         false).map(drop)?; crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S226.get().clone()).map(drop) } };
     F PP_C641 pp_c641 |m| { { term_let_rec_decls_formatter(m)?; crate::grammar::gen_pp::extra::group_formatter(m,
         PP_C640.get().clone()).map(drop) } };
     F PP_C642 pp_c642 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
         crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C641.get().clone()).map(drop) } };
-    F PP_C643 pp_c643 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N117.get().clone(),
+    F PP_C643 pp_c643 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N118.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C642.get().clone()).map(drop) };
     F PP_C644 pp_c644 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C639.get().clone(),
         PP_C643.get().clone()).map(drop) };
     F PP_C645 pp_c645 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S227.get().clone(),
-        PP_N118.get().clone(), true, false).map(drop) };
+        PP_N119.get().clone(), true, false).map(drop) };
     F PP_C646 pp_c646 |m| { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?; term_ident_formatter(m) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S228.get().clone()).map(drop) } };
-    F PP_C647 pp_c647 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N118.get().clone(),
+    F PP_C647 pp_c647 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N119.get().clone(),
         &Nat::small(1024), PP_C646.get().clone()).map(drop) };
     F PP_C648 pp_c648 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C645.get().clone(),
         PP_C647.get().clone()).map(drop) };
     P PP_C649 pp_c649 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S229.get().clone(),
-        PP_N119.get().clone(), true, false).map(drop) };
+        PP_N120.get().clone(), true, false).map(drop) };
     P PP_C650 pp_c650 |m| { { term_config_item_parenthesizer(m)?;
         crate::pp::paren_entries::check_col_gt_parenthesizer(m).map(drop) } };
     P PP_C651 pp_c651 |m| { crate::grammar::gen_pp::extra::many_parenthesizer(m, PP_C650.get().clone()).map(drop) };
-    P PP_C652 pp_c652 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N119.get().clone(),
+    P PP_C652 pp_c652 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N120.get().clone(),
         Nat::small(1024), PP_C651.get().clone()).map(drop) };
     P PP_C653 pp_c653 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C649.get().clone(),
         PP_C652.get().clone()).map(drop) };
@@ -4575,7 +4551,7 @@ pp_closures! {
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S16.get().clone()).map(drop) } };
     P PP_C656 pp_c656 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S230.get().clone(),
-        PP_N121.get().clone(), true, false).map(drop) };
+        PP_N122.get().clone(), true, false).map(drop) };
     P PP_C657 pp_c657 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
@@ -4588,15 +4564,15 @@ pp_closures! {
         crate::lean_globals::lean::parser::types::ARG_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } })?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S230.get().clone()).map(drop) } };
-    P PP_C658 pp_c658 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N121.get().clone(),
+    P PP_C658 pp_c658 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N122.get().clone(),
         Nat::small(1024), PP_C657.get().clone()).map(drop) };
     P PP_C659 pp_c659 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C656.get().clone(),
         PP_C658.get().clone()).map(drop) };
     P PP_C660 pp_c660 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S233.get().clone(),
-        PP_N122.get().clone(), true, false).map(drop) };
+        PP_N123.get().clone(), true, false).map(drop) };
     P PP_C661 pp_c661 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S234.get().clone()).map(drop) } };
-    P PP_C662 pp_c662 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N122.get().clone(),
+    P PP_C662 pp_c662 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N123.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C661.get().clone()).map(drop) };
     P PP_C663 pp_c663 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C660.get().clone(),
         PP_C662.get().clone()).map(drop) };
@@ -4729,7 +4705,7 @@ pp_closures! {
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S80.get().clone()).map(drop) }?;
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) } };
     P PP_C712 pp_c712 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S188.get().clone(),
-        PP_N93.get().clone(), true, false).map(drop) };
+        PP_N94.get().clone(), true, false).map(drop) };
     P PP_C713 pp_c713 |m| { crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop) };
     P PP_C714 pp_c714 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S189.get().clone()).map(drop)?;
         term_ident_parenthesizer(m) } };
@@ -4737,66 +4713,66 @@ pp_closures! {
     P PP_C716 pp_c716 |m| { { { crate::grammar::gen_pp::extra::many_parenthesizer(m, PP_C713.get().clone()).map(drop)?;
         term_ident_parenthesizer(m) }?; crate::grammar::gen_pp::extra::optional_parenthesizer(m,
         PP_C715.get().clone()).map(drop) } };
-    P PP_C717 pp_c717 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N93.get().clone(),
+    P PP_C717 pp_c717 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N94.get().clone(),
         Nat::small(1024), PP_C716.get().clone()).map(drop) };
     P PP_C718 pp_c718 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C712.get().clone(),
         PP_C717.get().clone()).map(drop) };
     P PP_C719 pp_c719 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S185.get().clone(),
-        PP_N92.get().clone(), true, false).map(drop) };
+        PP_N93.get().clone(), true, false).map(drop) };
     P PP_C720 pp_c720 |m| { term_attr_instance_parenthesizer(m) };
     P PP_C721 pp_c721 |m| { crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m, PP_C720.get().clone(),
         PP_S11.get().clone(), PP_C353.get().clone(), false).map(drop) };
     P PP_C722 pp_c722 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S186.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C721.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S187.get().clone()).map(drop) } };
-    P PP_C723 pp_c723 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N92.get().clone(),
+    P PP_C723 pp_c723 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N93.get().clone(),
         Nat::small(1024), PP_C722.get().clone()).map(drop) };
     P PP_C724 pp_c724 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C719.get().clone(),
         PP_C723.get().clone()).map(drop) };
     P PP_C725 pp_c725 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S184.get().clone(),
-        PP_N91.get().clone(), false, false).map(drop) };
+        PP_N92.get().clone(), false, false).map(drop) };
     P PP_C726 pp_c726 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)?;
         term_ident_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S2.get().clone()).map(drop) } };
     P PP_C727 pp_c727 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C11.get().clone()).map(drop) }?;
         crate::pp::paren_entries::atomic_parenthesizer(m, PP_C726.get().clone()).map(drop) } };
-    P PP_C728 pp_c728 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N91.get().clone(),
+    P PP_C728 pp_c728 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N92.get().clone(),
         Nat::small(1024), PP_C727.get().clone()).map(drop) };
     P PP_C729 pp_c729 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C725.get().clone(),
         PP_C728.get().clone()).map(drop) };
     F PP_C730 pp_c730 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S182.get().clone(),
-        PP_N90.get().clone(), true, false).map(drop) };
+        PP_N91.get().clone(), true, false).map(drop) };
     F PP_C731 pp_c731 |m| { { { { term_show_rhs_formatter(m)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S183.get().clone()).map(drop) } };
-    F PP_C732 pp_c732 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N90.get().clone(),
+    F PP_C732 pp_c732 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N91.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C731.get().clone()).map(drop) };
     F PP_C733 pp_c733 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C730.get().clone(),
         PP_C732.get().clone()).map(drop) };
     P PP_C734 pp_c734 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S180.get().clone(),
-        PP_N89.get().clone(), true, false).map(drop) };
+        PP_N90.get().clone(), true, false).map(drop) };
     P PP_C735 pp_c735 |m| { { { { term_ident_parenthesizer(m)?; crate::pp::paren_entries::raw_ch_parenthesizer(m,
         slean_init::core_data::init::prelude::char_of_nat(&Nat::small(96))).map(drop) }?;
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S181.get().clone()).map(drop) } };
-    P PP_C736 pp_c736 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N89.get().clone(),
+    P PP_C736 pp_c736 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N90.get().clone(),
         Nat::small(1024), PP_C735.get().clone()).map(drop) };
     P PP_C737 pp_c737 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C734.get().clone(),
         PP_C736.get().clone()).map(drop) };
     F PP_C738 pp_c738 |m| { { term_explicit_univ_suffix_formatter(m)?;
         crate::pp::entries::check_stack_top_formatter(m).map(drop) } };
     P PP_C739 pp_c739 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S178.get().clone(),
-        PP_N87.get().clone(), true, false).map(drop) };
+        PP_N88.get().clone(), true, false).map(drop) };
     P PP_C740 pp_c740 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(10)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S179.get().clone()).map(drop) } };
-    P PP_C741 pp_c741 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N87.get().clone(),
+    P PP_C741 pp_c741 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N88.get().clone(),
         Nat::small(1024), PP_C740.get().clone()).map(drop) };
     P PP_C742 pp_c742 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C739.get().clone(),
         PP_C741.get().clone()).map(drop) };
     P PP_C743 pp_c743 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S176.get().clone(),
-        PP_N86.get().clone(), true, false).map(drop) };
+        PP_N87.get().clone(), true, false).map(drop) };
     P PP_C744 pp_c744 |m| { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::pp::paren_entries::interpolated_str_parenthesizer(m, PP_C11.get().clone()).map(drop) },
@@ -4806,12 +4782,12 @@ pp_closures! {
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::ident_with_partial_trailing_dot_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S177.get().clone()).map(drop) } };
-    P PP_C745 pp_c745 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N86.get().clone(),
+    P PP_C745 pp_c745 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N87.get().clone(),
         Nat::small(1024), PP_C744.get().clone()).map(drop) };
     P PP_C746 pp_c746 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C743.get().clone(),
         PP_C745.get().clone()).map(drop) };
     F PP_C747 pp_c747 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S174.get().clone(),
-        PP_N85.get().clone(), true, false).map(drop) };
+        PP_N86.get().clone(), true, false).map(drop) };
     F PP_C748 pp_c748 |m| { { { { { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::pp::entries::interpolated_str_formatter(m,
         PP_C198.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
@@ -4823,34 +4799,34 @@ pp_closures! {
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S175.get().clone()).map(drop) } };
-    F PP_C749 pp_c749 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N85.get().clone(),
+    F PP_C749 pp_c749 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N86.get().clone(),
         &Nat::small(1024), PP_C748.get().clone()).map(drop) };
     F PP_C750 pp_c750 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C747.get().clone(),
         PP_C749.get().clone()).map(drop) };
     P PP_C751 pp_c751 |m| { command_doc_comment_parenthesizer(m) };
     P PP_C752 pp_c752 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S206.get().clone(),
-        PP_N106.get().clone(), true, false).map(drop) };
+        PP_N107.get().clone(), true, false).map(drop) };
     P PP_C753 pp_c753 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S207.get().clone()).map(drop) } };
-    P PP_C754 pp_c754 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N106.get().clone(),
+    P PP_C754 pp_c754 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N107.get().clone(),
         Nat::small(1024), PP_C753.get().clone()).map(drop) };
     P PP_C755 pp_c755 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C752.get().clone(),
         PP_C754.get().clone()).map(drop) };
     F PP_C756 pp_c756 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S205.get().clone(),
-        PP_N105.get().clone(), true, false).map(drop) };
+        PP_N106.get().clone(), true, false).map(drop) };
     F PP_C757 pp_c757 |m| { { { crate::grammar::gen_pp::extra::raw_ident_formatter(m).map(drop)?;
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S80.get().clone()).map(drop) } };
-    F PP_C758 pp_c758 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N105.get().clone(),
+    F PP_C758 pp_c758 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N106.get().clone(),
         &Nat::small(1024), PP_C757.get().clone()).map(drop) };
     F PP_C759 pp_c759 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C756.get().clone(),
         PP_C758.get().clone()).map(drop) };
     P PP_C760 pp_c760 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S203.get().clone(),
-        PP_N103.get().clone(), true, false).map(drop) };
+        PP_N104.get().clone(), true, false).map(drop) };
     P PP_C761 pp_c761 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S204.get().clone()).map(drop) } };
-    P PP_C762 pp_c762 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N103.get().clone(),
+    P PP_C762 pp_c762 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N104.get().clone(),
         Nat::small(1024), PP_C761.get().clone()).map(drop) };
     P PP_C763 pp_c763 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C760.get().clone(),
         PP_C762.get().clone()).map(drop) };
@@ -4864,109 +4840,109 @@ pp_closures! {
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
         crate::pp::paren_entries::check_stack_top_parenthesizer(m).map(drop) } };
     F PP_C767 pp_c767 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S202.get().clone(),
-        PP_N101.get().clone(), true, false).map(drop) };
+        PP_N102.get().clone(), true, false).map(drop) };
     F PP_C768 pp_c768 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S189.get().clone()).map(drop) } };
-    F PP_C769 pp_c769 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N101.get().clone(),
+    F PP_C769 pp_c769 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N102.get().clone(),
         &Nat::small(1024), PP_C768.get().clone()).map(drop) };
     F PP_C770 pp_c770 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C767.get().clone(),
         PP_C769.get().clone()).map(drop) };
     P PP_C771 pp_c771 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S200.get().clone(),
-        PP_N100.get().clone(), true, false).map(drop) };
+        PP_N101.get().clone(), true, false).map(drop) };
     P PP_C772 pp_c772 |m| { { crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C52.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S201.get().clone()).map(drop) } };
     P PP_C773 pp_c773 |m| { crate::pp::paren_entries::with_position_parenthesizer(m, PP_C772.get().clone()).map(drop) };
-    P PP_C774 pp_c774 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N100.get().clone(),
+    P PP_C774 pp_c774 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N101.get().clone(),
         Nat::small(1024), PP_C773.get().clone()).map(drop) };
     P PP_C775 pp_c775 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C771.get().clone(),
         PP_C774.get().clone()).map(drop) };
     P PP_C776 pp_c776 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S198.get().clone(),
-        PP_N99.get().clone(), true, false).map(drop) };
+        PP_N100.get().clone(), true, false).map(drop) };
     P PP_C777 pp_c777 |m| { { term_let_decl_parenthesizer(m)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S199.get().clone()).map(drop) } };
     P PP_C778 pp_c778 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
         crate::pp::paren_entries::with_position_parenthesizer(m, PP_C777.get().clone()).map(drop) } };
-    P PP_C779 pp_c779 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N99.get().clone(),
+    P PP_C779 pp_c779 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N100.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C778.get().clone()).map(drop) };
     P PP_C780 pp_c780 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C776.get().clone(),
         PP_C779.get().clone()).map(drop) };
     F PP_C781 pp_c781 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S194.get().clone(),
-        PP_N97.get().clone(), true, false).map(drop) };
+        PP_N98.get().clone(), true, false).map(drop) };
     F PP_C782 pp_c782 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S195.get().clone()).map(drop) };
-    F PP_C783 pp_c783 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N97.get().clone(),
+    F PP_C783 pp_c783 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N98.get().clone(),
         &Nat::small(1024), PP_C782.get().clone()).map(drop) };
     F PP_C784 pp_c784 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C781.get().clone(),
         PP_C783.get().clone()).map(drop) };
     P PP_C785 pp_c785 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S196.get().clone(),
-        PP_N98.get().clone(), true, false).map(drop) };
+        PP_N99.get().clone(), true, false).map(drop) };
     P PP_C786 pp_c786 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S197.get().clone()).map(drop) } };
     P PP_C787 pp_c787 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
         crate::pp::paren_entries::with_position_parenthesizer(m, PP_C786.get().clone()).map(drop) } };
-    P PP_C788 pp_c788 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N98.get().clone(),
+    P PP_C788 pp_c788 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N99.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C787.get().clone()).map(drop) };
     P PP_C789 pp_c789 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C785.get().clone(),
         PP_C788.get().clone()).map(drop) };
     F PP_C790 pp_c790 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S192.get().clone(),
-        PP_N96.get().clone(), true, false).map(drop) };
+        PP_N97.get().clone(), true, false).map(drop) };
     F PP_C791 pp_c791 |m| { { term_ident_formatter(m)?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S193.get().clone()).map(drop) } };
-    F PP_C792 pp_c792 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N96.get().clone(),
+    F PP_C792 pp_c792 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N97.get().clone(),
         &Nat::small(1024), PP_C791.get().clone()).map(drop) };
     F PP_C793 pp_c793 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C790.get().clone(),
         PP_C792.get().clone()).map(drop) };
     F PP_C794 pp_c794 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S191.get().clone(),
-        PP_N95.get().clone(), true, false).map(drop) };
+        PP_N96.get().clone(), true, false).map(drop) };
     F PP_C795 pp_c795 |m| { { { term_ident_formatter(m)?;
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S51.get().clone()).map(drop) } };
-    F PP_C796 pp_c796 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N95.get().clone(),
+    F PP_C796 pp_c796 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N96.get().clone(),
         &Nat::small(1024), PP_C795.get().clone()).map(drop) };
     F PP_C797 pp_c797 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C794.get().clone(),
         PP_C796.get().clone()).map(drop) };
     F PP_C798 pp_c798 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S190.get().clone(),
-        PP_N94.get().clone(), false, false).map(drop) };
+        PP_N95.get().clone(), false, false).map(drop) };
     F PP_C799 pp_c799 |m| { { { term_let_opts_formatter(m)?;
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S108.get().clone()).map(drop) } };
-    F PP_C800 pp_c800 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N94.get().clone(),
+    F PP_C800 pp_c800 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N95.get().clone(),
         &Nat::small(1024), PP_C799.get().clone()).map(drop) };
     F PP_C801 pp_c801 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C798.get().clone(),
         PP_C800.get().clone()).map(drop) };
     F PP_C802 pp_c802 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S214.get().clone(),
-        PP_N111.get().clone(), true, false).map(drop) };
+        PP_N112.get().clone(), true, false).map(drop) };
     F PP_C803 pp_c803 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S215.get().clone(),
         false).map(drop) };
-    F PP_C804 pp_c804 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N111.get().clone(),
+    F PP_C804 pp_c804 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N112.get().clone(),
         &Nat::small(1024), PP_C803.get().clone()).map(drop) };
     F PP_C805 pp_c805 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C802.get().clone(),
         PP_C804.get().clone()).map(drop) };
     P PP_C806 pp_c806 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S212.get().clone(),
-        PP_N110.get().clone(), true, false).map(drop) };
+        PP_N111.get().clone(), true, false).map(drop) };
     P PP_C807 pp_c807 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S60.get().clone()).map(drop) }?;
         term_ident_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S61.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S213.get().clone()).map(drop) } };
-    P PP_C808 pp_c808 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N110.get().clone(),
+    P PP_C808 pp_c808 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N111.get().clone(),
         Nat::small(1024), PP_C807.get().clone()).map(drop) };
     P PP_C809 pp_c809 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C806.get().clone(),
         PP_C808.get().clone()).map(drop) };
     F PP_C810 pp_c810 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S210.get().clone(),
-        PP_N109.get().clone(), false, false).map(drop) };
+        PP_N110.get().clone(), false, false).map(drop) };
     F PP_C811 pp_c811 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S211.get().clone(), false).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S152.get().clone()).map(drop) } };
     F PP_C812 pp_c812 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_binder_ident_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C811.get().clone()).map(drop) } };
-    F PP_C813 pp_c813 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N109.get().clone(),
+    F PP_C813 pp_c813 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N110.get().clone(),
         &Nat::small(1024), PP_C812.get().clone()).map(drop) };
     F PP_C814 pp_c814 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C810.get().clone(),
         PP_C813.get().clone()).map(drop) };
     P PP_C815 pp_c815 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S208.get().clone(),
-        PP_N107.get().clone(), true, false).map(drop) };
+        PP_N108.get().clone(), true, false).map(drop) };
     P PP_C816 pp_c816 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S161.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop) } };
     P PP_C817 pp_c817 |m| { crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C816.get().clone()).map(drop) };
@@ -4977,63 +4953,55 @@ pp_closures! {
         Exception> { crate::pp::paren_entries::atomic_parenthesizer(m, PP_C817.get().clone()).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::hygiene_info_parenthesizer(m).map(drop) }) } };
-    P PP_C819 pp_c819 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N107.get().clone(),
+    P PP_C819 pp_c819 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N108.get().clone(),
         Nat::small(1024), PP_C818.get().clone()).map(drop) };
     P PP_C820 pp_c820 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C815.get().clone(),
         PP_C819.get().clone()).map(drop) };
     F PP_C821 pp_c821 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S209.get().clone(),
-        PP_N108.get().clone(), true, false).map(drop) };
+        PP_N109.get().clone(), true, false).map(drop) };
     F PP_C822 pp_c822 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         term_opt_expr_precedence_formatter(m) }?; term_opt_expr_precedence_formatter(m) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S209.get().clone()).map(drop) } };
-    F PP_C823 pp_c823 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N108.get().clone(),
+    F PP_C823 pp_c823 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N109.get().clone(),
         &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C822.get().clone()).map(drop) };
     F PP_C824 pp_c824 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C821.get().clone(),
         PP_C823.get().clone()).map(drop) };
-    F PP_C825 pp_c825 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S235.get().clone(),
-        PP_N123.get().clone(), true, false).map(drop) };
-    F PP_C826 pp_c826 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S236.get().clone()).map(drop) } };
-    F PP_C827 pp_c827 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N123.get().clone(),
-        &Nat::small(1024), PP_C826.get().clone()).map(drop) };
-    F PP_C828 pp_c828 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C825.get().clone(),
-        PP_C827.get().clone()).map(drop) };
-    F PP_C829 pp_c829 |m| { crate::grammar::gen_pp::level::level_parser_formatter_entry(m, &Nat::small(0)).map(drop) };
-    F PP_C830 pp_c830 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S237.get().clone(),
+    F PP_C825 pp_c825 |m| { crate::grammar::gen_pp::level::level_parser_formatter_entry(m, &Nat::small(0)).map(drop) };
+    F PP_C826 pp_c826 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S235.get().clone(),
         PP_N124.get().clone(), true, false).map(drop) };
-    F PP_C831 pp_c831 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C827 pp_c827 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S136.get().clone()).map(drop) } };
-    F PP_C832 pp_c832 |m| { { { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C831.get().clone()).map(drop)?;
+    F PP_C828 pp_c828 |m| { { { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C827.get().clone()).map(drop)?;
         term_ident_formatter(m) }?; crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } };
-    F PP_C833 pp_c833 |m| { crate::grammar::gen_pp::extra::group_formatter(m, PP_C832.get().clone()).map(drop) };
-    F PP_C834 pp_c834 |m| { { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S238.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::many_formatter(m, PP_C833.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S239.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S240.get().clone()).map(drop) } };
-    F PP_C835 pp_c835 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C829 pp_c829 |m| { crate::grammar::gen_pp::extra::group_formatter(m, PP_C828.get().clone()).map(drop) };
+    F PP_C830 pp_c830 |m| { { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S236.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::many_formatter(m, PP_C829.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S237.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S238.get().clone()).map(drop) } };
+    F PP_C831 pp_c831 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::group_formatter(m, PP_C834.get().clone()).map(drop) } };
-    F PP_C836 pp_c836 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N124.get().clone(),
-        &Nat::small(1024), PP_C835.get().clone()).map(drop) };
-    F PP_C837 pp_c837 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C830.get().clone(),
-        PP_C836.get().clone()).map(drop) };
-    P PP_C838 pp_c838 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S241.get().clone(),
+        crate::grammar::gen_pp::extra::group_formatter(m, PP_C830.get().clone()).map(drop) } };
+    F PP_C832 pp_c832 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N124.get().clone(),
+        &Nat::small(1024), PP_C831.get().clone()).map(drop) };
+    F PP_C833 pp_c833 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C826.get().clone(),
+        PP_C832.get().clone()).map(drop) };
+    P PP_C834 pp_c834 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S239.get().clone(),
         PP_N125.get().clone(), true, false).map(drop) };
-    P PP_C839 pp_c839 |m| { crate::grammar::gen_pp::extra::pp_dedent_if_grouped_parenthesizer(m,
+    P PP_C835 pp_c835 |m| { crate::grammar::gen_pp::extra::pp_dedent_if_grouped_parenthesizer(m,
         PP_C11.get().clone()).map(drop) };
-    P PP_C840 pp_c840 |m| { crate::grammar::gen_pp::extra::without_forbidden_parenthesizer(m,
-        PP_C839.get().clone()).map(drop) };
-    P PP_C841 pp_c841 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C840.get().clone()).map(drop) }?;
+    P PP_C836 pp_c836 |m| { crate::grammar::gen_pp::extra::without_forbidden_parenthesizer(m,
+        PP_C835.get().clone()).map(drop) };
+    P PP_C837 pp_c837 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C836.get().clone()).map(drop) }?;
         term_hygienic_l_paren_parenthesizer(m) } };
-    P PP_C842 pp_c842 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N125.get().clone(),
-        Nat::small(1024), PP_C841.get().clone()).map(drop) };
-    P PP_C843 pp_c843 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C838.get().clone(),
-        PP_C842.get().clone()).map(drop) };
-    P PP_C844 pp_c844 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S242.get().clone(),
+    P PP_C838 pp_c838 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N125.get().clone(),
+        Nat::small(1024), PP_C837.get().clone()).map(drop) };
+    P PP_C839 pp_c839 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C834.get().clone(),
+        PP_C838.get().clone()).map(drop) };
+    P PP_C840 pp_c840 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S240.get().clone(),
         PP_N127.get().clone(), true, false).map(drop) };
-    P PP_C845 pp_c845 |m| { { { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C841 pp_c841 |m| { { { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::pp::paren_entries::interpolated_str_parenthesizer(m, PP_C11.get().clone()).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
@@ -5044,103 +5012,103 @@ pp_closures! {
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S243.get().clone()).map(drop) } };
-    P PP_C846 pp_c846 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N127.get().clone(),
-        Nat::small(1024), PP_C845.get().clone()).map(drop) };
-    P PP_C847 pp_c847 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C844.get().clone(),
-        PP_C846.get().clone()).map(drop) };
-    P PP_C848 pp_c848 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S244.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S241.get().clone()).map(drop) } };
+    P PP_C842 pp_c842 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N127.get().clone(),
+        Nat::small(1024), PP_C841.get().clone()).map(drop) };
+    P PP_C843 pp_c843 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C840.get().clone(),
+        PP_C842.get().clone()).map(drop) };
+    P PP_C844 pp_c844 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S242.get().clone(),
         PP_N128.get().clone(), true, false).map(drop) };
-    P PP_C849 pp_c849 |m| { { { term_let_decl_parenthesizer(m)?; term_let_config_parenthesizer(m) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S244.get().clone()).map(drop) } };
-    P PP_C850 pp_c850 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C849.get().clone()).map(drop) } };
-    P PP_C851 pp_c851 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N128.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C850.get().clone()).map(drop) };
-    P PP_C852 pp_c852 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C848.get().clone(),
-        PP_C851.get().clone()).map(drop) };
-    F PP_C853 pp_c853 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S245.get().clone(),
+    P PP_C845 pp_c845 |m| { { { term_let_decl_parenthesizer(m)?; term_let_config_parenthesizer(m) }?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S242.get().clone()).map(drop) } };
+    P PP_C846 pp_c846 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C845.get().clone()).map(drop) } };
+    P PP_C847 pp_c847 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N128.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C846.get().clone()).map(drop) };
+    P PP_C848 pp_c848 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C844.get().clone(),
+        PP_C847.get().clone()).map(drop) };
+    F PP_C849 pp_c849 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S243.get().clone(),
         PP_N129.get().clone(), true, false).map(drop) };
-    F PP_C854 pp_c854 |m| { { { term_let_decl_formatter(m)?; term_let_config_formatter(m) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S245.get().clone()).map(drop) } };
-    F PP_C855 pp_c855 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
-        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C854.get().clone()).map(drop) } };
-    F PP_C856 pp_c856 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N129.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C855.get().clone()).map(drop) };
-    F PP_C857 pp_c857 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C853.get().clone(),
+    F PP_C850 pp_c850 |m| { { { term_let_decl_formatter(m)?; term_let_config_formatter(m) }?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S243.get().clone()).map(drop) } };
+    F PP_C851 pp_c851 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
+        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C850.get().clone()).map(drop) } };
+    F PP_C852 pp_c852 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N129.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C851.get().clone()).map(drop) };
+    F PP_C853 pp_c853 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C849.get().clone(),
+        PP_C852.get().clone()).map(drop) };
+    F PP_C854 pp_c854 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S244.get().clone(),
+        PP_N130.get().clone(), true, false).map(drop) };
+    F PP_C855 pp_c855 |m| { { crate::grammar::gen_pp::extra::hygiene_info_formatter(m).map(drop)?;
+        crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S245.get().clone(), PP_S80.get().clone(),
+        false).map(drop) } };
+    F PP_C856 pp_c856 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N130.get().clone(),
+        &Nat::small(1024), PP_C855.get().clone()).map(drop) };
+    F PP_C857 pp_c857 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C854.get().clone(),
         PP_C856.get().clone()).map(drop) };
     F PP_C858 pp_c858 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S246.get().clone(),
-        PP_N130.get().clone(), true, false).map(drop) };
-    F PP_C859 pp_c859 |m| { { crate::grammar::gen_pp::extra::hygiene_info_formatter(m).map(drop)?;
-        crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S247.get().clone(), PP_S80.get().clone(),
-        false).map(drop) } };
-    F PP_C860 pp_c860 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N130.get().clone(),
-        &Nat::small(1024), PP_C859.get().clone()).map(drop) };
-    F PP_C861 pp_c861 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C858.get().clone(),
-        PP_C860.get().clone()).map(drop) };
-    F PP_C862 pp_c862 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S248.get().clone(),
         PP_N131.get().clone(), true, false).map(drop) };
-    F PP_C863 pp_c863 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C859 pp_c859 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } };
-    F PP_C864 pp_c864 |m| { { { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C863.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S249.get().clone()).map(drop) }?;
+    F PP_C860 pp_c860 |m| { { { crate::grammar::gen_pp::extra::optional_formatter(m, PP_C859.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S247.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop) } };
-    F PP_C865 pp_c865 |m| { crate::grammar::gen_pp::extra::without_forbidden_formatter(m,
-        PP_C864.get().clone()).map(drop) };
-    F PP_C866 pp_c866 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C865.get().clone()).map(drop) }?;
+    F PP_C861 pp_c861 |m| { crate::grammar::gen_pp::extra::without_forbidden_formatter(m,
+        PP_C860.get().clone()).map(drop) };
+    F PP_C862 pp_c862 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C861.get().clone()).map(drop) }?;
         term_hygienic_l_paren_formatter(m) } };
-    F PP_C867 pp_c867 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N131.get().clone(),
-        &Nat::small(1024), PP_C866.get().clone()).map(drop) };
-    F PP_C868 pp_c868 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C862.get().clone(),
-        PP_C867.get().clone()).map(drop) };
-    P PP_C869 pp_c869 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S250.get().clone(),
+    F PP_C863 pp_c863 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N131.get().clone(),
+        &Nat::small(1024), PP_C862.get().clone()).map(drop) };
+    F PP_C864 pp_c864 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C858.get().clone(),
+        PP_C863.get().clone()).map(drop) };
+    P PP_C865 pp_c865 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S248.get().clone(),
         PP_N132.get().clone(), true, false).map(drop) };
-    P PP_C870 pp_c870 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C866 pp_c866 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::pp::paren_entries::interpolated_str_parenthesizer(m, PP_C11.get().clone()).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop) })?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S249.get().clone()).map(drop) } };
+    P PP_C867 pp_c867 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C866.get().clone()).map(drop) } };
+    P PP_C868 pp_c868 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N132.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C867.get().clone()).map(drop) };
+    P PP_C869 pp_c869 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C865.get().clone(),
+        PP_C868.get().clone()).map(drop) };
+    P PP_C870 pp_c870 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S250.get().clone(),
+        PP_N133.get().clone(), true, false).map(drop) };
+    P PP_C871 pp_c871 |m| { { crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m, PP_C11.get().clone(),
+        PP_S11.get().clone(), PP_C353.get().clone(), false).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S251.get().clone()).map(drop) } };
-    P PP_C871 pp_c871 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C870.get().clone()).map(drop) } };
-    P PP_C872 pp_c872 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N132.get().clone(),
+    P PP_C872 pp_c872 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N133.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C871.get().clone()).map(drop) };
-    P PP_C873 pp_c873 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C869.get().clone(),
+    P PP_C873 pp_c873 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C870.get().clone(),
         PP_C872.get().clone()).map(drop) };
     P PP_C874 pp_c874 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S252.get().clone(),
-        PP_N133.get().clone(), true, false).map(drop) };
-    P PP_C875 pp_c875 |m| { { crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m, PP_C11.get().clone(),
-        PP_S11.get().clone(), PP_C353.get().clone(), false).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S253.get().clone()).map(drop) } };
-    P PP_C876 pp_c876 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N133.get().clone(),
+        PP_N134.get().clone(), true, false).map(drop) };
+    P PP_C875 pp_c875 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S253.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::pp_allow_ungrouped_parenthesizer(m).map(drop) } };
+    P PP_C876 pp_c876 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N134.get().clone(),
         crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C875.get().clone()).map(drop) };
     P PP_C877 pp_c877 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C874.get().clone(),
         PP_C876.get().clone()).map(drop) };
     P PP_C878 pp_c878 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S254.get().clone(),
-        PP_N134.get().clone(), true, false).map(drop) };
-    P PP_C879 pp_c879 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S255.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::pp_allow_ungrouped_parenthesizer(m).map(drop) } };
-    P PP_C880 pp_c880 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N134.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C879.get().clone()).map(drop) };
+        PP_N135.get().clone(), true, false).map(drop) };
+    P PP_C879 pp_c879 |m| { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S253.get().clone()).map(drop) } };
+    P PP_C880 pp_c880 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N135.get().clone(),
+        Nat::small(1024), PP_C879.get().clone()).map(drop) };
     P PP_C881 pp_c881 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C878.get().clone(),
         PP_C880.get().clone()).map(drop) };
-    P PP_C882 pp_c882 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S256.get().clone(),
-        PP_N135.get().clone(), true, false).map(drop) };
-    P PP_C883 pp_c883 |m| { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S255.get().clone()).map(drop) } };
-    P PP_C884 pp_c884 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N135.get().clone(),
-        Nat::small(1024), PP_C883.get().clone()).map(drop) };
-    P PP_C885 pp_c885 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C882.get().clone(),
-        PP_C884.get().clone()).map(drop) };
-    F PP_C886 pp_c886 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S136.get().clone()).map(drop) };
-    F PP_C887 pp_c887 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C882 pp_c882 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S136.get().clone()).map(drop) };
+    F PP_C883 pp_c883 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C886.get().clone()).map(drop) } };
-    F PP_C888 pp_c888 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S135.get().clone(),
+        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C882.get().clone()).map(drop) } };
+    F PP_C884 pp_c884 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S135.get().clone(),
         PP_N65.get().clone(), true, false).map(drop) };
-    F PP_C889 pp_c889 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
+    F PP_C885 pp_c885 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_let_opt_nondep_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_let_opt_postpone_value_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
@@ -5149,126 +5117,126 @@ pp_closures! {
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_let_opt_zeta_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_let_opt_generalize_formatter(m) }) }) }) }) };
-    F PP_C890 pp_c890 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N65.get().clone(),
-        &Nat::small(1024), PP_C889.get().clone()).map(drop) };
-    F PP_C891 pp_c891 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C888.get().clone(),
-        PP_C890.get().clone()).map(drop) };
-    P PP_C892 pp_c892 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S145.get().clone(),
+    F PP_C886 pp_c886 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N65.get().clone(),
+        &Nat::small(1024), PP_C885.get().clone()).map(drop) };
+    F PP_C887 pp_c887 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C884.get().clone(),
+        PP_C886.get().clone()).map(drop) };
+    P PP_C888 pp_c888 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S145.get().clone(),
         PP_N71.get().clone(), true, false).map(drop) };
-    P PP_C893 pp_c893 |m| { { crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C52.get().clone()).map(drop)?;
+    P PP_C889 pp_c889 |m| { { crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C52.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S146.get().clone()).map(drop) } };
-    P PP_C894 pp_c894 |m| { crate::pp::paren_entries::with_position_parenthesizer(m, PP_C893.get().clone()).map(drop) };
-    P PP_C895 pp_c895 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N71.get().clone(),
-        Nat::small(1024), PP_C894.get().clone()).map(drop) };
-    P PP_C896 pp_c896 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C892.get().clone(),
-        PP_C895.get().clone()).map(drop) };
-    F PP_C897 pp_c897 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S143.get().clone(),
+    P PP_C890 pp_c890 |m| { crate::pp::paren_entries::with_position_parenthesizer(m, PP_C889.get().clone()).map(drop) };
+    P PP_C891 pp_c891 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N71.get().clone(),
+        Nat::small(1024), PP_C890.get().clone()).map(drop) };
+    P PP_C892 pp_c892 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C888.get().clone(),
+        PP_C891.get().clone()).map(drop) };
+    F PP_C893 pp_c893 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S143.get().clone(),
         PP_N70.get().clone(), true, false).map(drop) };
-    F PP_C898 pp_c898 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C894 pp_c894 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S144.get().clone()).map(drop) } };
-    F PP_C899 pp_c899 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N70.get().clone(),
-        &Nat::small(1024), PP_C898.get().clone()).map(drop) };
-    F PP_C900 pp_c900 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C897.get().clone(),
-        PP_C899.get().clone()).map(drop) };
-    P PP_C901 pp_c901 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S141.get().clone(),
+    F PP_C895 pp_c895 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N70.get().clone(),
+        &Nat::small(1024), PP_C894.get().clone()).map(drop) };
+    F PP_C896 pp_c896 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C893.get().clone(),
+        PP_C895.get().clone()).map(drop) };
+    P PP_C897 pp_c897 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S141.get().clone(),
         PP_N69.get().clone(), true, false).map(drop) };
-    P PP_C902 pp_c902 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+    P PP_C898 pp_c898 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S142.get().clone()).map(drop) } };
-    P PP_C903 pp_c903 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N69.get().clone(),
-        Nat::small(1024), PP_C902.get().clone()).map(drop) };
-    P PP_C904 pp_c904 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C901.get().clone(),
-        PP_C903.get().clone()).map(drop) };
-    P PP_C905 pp_c905 |m| { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(25)).map(drop)?;
+    P PP_C899 pp_c899 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N69.get().clone(),
+        Nat::small(1024), PP_C898.get().clone()).map(drop) };
+    P PP_C900 pp_c900 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C897.get().clone(),
+        PP_C899.get().clone()).map(drop) };
+    P PP_C901 pp_c901 |m| { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(25)).map(drop)?;
         crate::grammar::gen_pp::extra::unicode_symbol_parenthesizer(m, PP_S130.get().clone(), PP_S131.get().clone(),
         false).map(drop) }?; crate::pp::paren_entries::check_prec_parenthesizer(m, Nat::small(25)).map(drop) } };
-    F PP_C906 pp_c906 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S137.get().clone(),
+    F PP_C902 pp_c902 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S137.get().clone(),
         PP_N66.get().clone(), true, false).map(drop) };
-    F PP_C907 pp_c907 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C903 pp_c903 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?; term_ident_formatter(m) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S138.get().clone()).map(drop) } };
-    F PP_C908 pp_c908 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N66.get().clone(),
-        &Nat::small(1024), PP_C907.get().clone()).map(drop) };
+    F PP_C904 pp_c904 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N66.get().clone(),
+        &Nat::small(1024), PP_C903.get().clone()).map(drop) };
+    F PP_C905 pp_c905 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C902.get().clone(),
+        PP_C904.get().clone()).map(drop) };
+    F PP_C906 pp_c906 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S139.get().clone(),
+        PP_N67.get().clone(), true, false).map(drop) };
+    F PP_C907 pp_c907 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S140.get().clone()).map(drop) };
+    F PP_C908 pp_c908 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N67.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C907.get().clone()).map(drop) };
     F PP_C909 pp_c909 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C906.get().clone(),
         PP_C908.get().clone()).map(drop) };
-    F PP_C910 pp_c910 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S139.get().clone(),
-        PP_N67.get().clone(), true, false).map(drop) };
-    F PP_C911 pp_c911 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S140.get().clone()).map(drop) };
-    F PP_C912 pp_c912 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N67.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C911.get().clone()).map(drop) };
-    F PP_C913 pp_c913 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C910.get().clone(),
-        PP_C912.get().clone()).map(drop) };
-    P PP_C914 pp_c914 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S157.get().clone(),
-        PP_N78.get().clone(), true, false).map(drop) };
-    P PP_C915 pp_c915 |m| { { { term_let_decl_parenthesizer(m)?; term_let_config_parenthesizer(m) }?;
+    P PP_C910 pp_c910 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S157.get().clone(),
+        PP_N79.get().clone(), true, false).map(drop) };
+    P PP_C911 pp_c911 |m| { { { term_let_decl_parenthesizer(m)?; term_let_config_parenthesizer(m) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S158.get().clone()).map(drop) } };
-    P PP_C916 pp_c916 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C915.get().clone()).map(drop) } };
-    P PP_C917 pp_c917 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N78.get().clone(),
-        Nat::small(1024), PP_C916.get().clone()).map(drop) };
-    P PP_C918 pp_c918 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C914.get().clone(),
-        PP_C917.get().clone()).map(drop) };
-    P PP_C919 pp_c919 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S156.get().clone(),
+    P PP_C912 pp_c912 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C911.get().clone()).map(drop) } };
+    P PP_C913 pp_c913 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N79.get().clone(),
+        Nat::small(1024), PP_C912.get().clone()).map(drop) };
+    P PP_C914 pp_c914 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C910.get().clone(),
+        PP_C913.get().clone()).map(drop) };
+    P PP_C915 pp_c915 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S156.get().clone(),
         PP_N155.get().clone(), true, true).map(drop) };
-    P PP_C920 pp_c920 |m| { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C916 pp_c916 |m| { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_bracketed_binder_parenthesizer(m, false).map(drop) }) };
-    F PP_C921 pp_c921 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S155.get().clone(),
+    F PP_C917 pp_c917 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S155.get().clone(),
         PP_N77.get().clone(), true, false).map(drop) };
-    F PP_C922 pp_c922 |m| { crate::grammar::gen_pp::extra::name_lit_formatter(m).map(drop) };
-    F PP_C923 pp_c923 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N77.get().clone(),
-        &Nat::small(1024), PP_C922.get().clone()).map(drop) };
-    F PP_C924 pp_c924 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C921.get().clone(),
-        PP_C923.get().clone()).map(drop) };
-    F PP_C925 pp_c925 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S153.get().clone(),
+    F PP_C918 pp_c918 |m| { crate::grammar::gen_pp::extra::name_lit_formatter(m).map(drop) };
+    F PP_C919 pp_c919 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N77.get().clone(),
+        &Nat::small(1024), PP_C918.get().clone()).map(drop) };
+    F PP_C920 pp_c920 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C917.get().clone(),
+        PP_C919.get().clone()).map(drop) };
+    F PP_C921 pp_c921 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S153.get().clone(),
         PP_N76.get().clone(), true, false).map(drop) };
-    F PP_C926 pp_c926 |m| { { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    F PP_C922 pp_c922 |m| { { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { term_basic_fun_formatter(m) },
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { term_match_alts_formatter(m, PP_C198.get().clone()) })?;
         crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S154.get().clone(), PP_S153.get().clone(),
         true).map(drop) }?; crate::pp::formatter::pp_allow_ungrouped_formatter(m).map(drop) } };
-    F PP_C927 pp_c927 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N76.get().clone(),
-        &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), PP_C926.get().clone()).map(drop) };
-    F PP_C928 pp_c928 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C925.get().clone(),
-        PP_C927.get().clone()).map(drop) };
-    P PP_C929 pp_c929 |m| { { term_let_id_binder_parenthesizer(m)?;
+    F PP_C923 pp_c923 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N76.get().clone(),
+        &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone(), PP_C922.get().clone()).map(drop) };
+    F PP_C924 pp_c924 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C921.get().clone(),
+        PP_C923.get().clone()).map(drop) };
+    P PP_C925 pp_c925 |m| { { term_let_id_binder_parenthesizer(m)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } };
-    F PP_C930 pp_c930 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S151.get().clone(),
+    F PP_C926 pp_c926 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S151.get().clone(),
         PP_N75.get().clone(), true, false).map(drop) };
-    F PP_C931 pp_c931 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
+    F PP_C927 pp_c927 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S151.get().clone(), false).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S152.get().clone()).map(drop) } };
-    F PP_C932 pp_c932 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
+    F PP_C928 pp_c928 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
         slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_true_val_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_false_val_formatter(m) }) }?; crate::grammar::gen_pp::extra::atomic_formatter(m,
-        PP_C931.get().clone()).map(drop) } };
-    F PP_C933 pp_c933 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N75.get().clone(),
-        &Nat::small(1024), PP_C932.get().clone()).map(drop) };
-    F PP_C934 pp_c934 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C930.get().clone(),
-        PP_C933.get().clone()).map(drop) };
-    P PP_C935 pp_c935 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S148.get().clone(),
+        PP_C927.get().clone()).map(drop) } };
+    F PP_C929 pp_c929 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N75.get().clone(),
+        &Nat::small(1024), PP_C928.get().clone()).map(drop) };
+    F PP_C930 pp_c930 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C926.get().clone(),
+        PP_C929.get().clone()).map(drop) };
+    P PP_C931 pp_c931 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S148.get().clone(),
         PP_N74.get().clone(), true, false).map(drop) };
-    P PP_C936 pp_c936 |m| { { term_let_decl_parenthesizer(m)?; slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C932 pp_c932 |m| { { term_let_decl_parenthesizer(m)?; slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S149.get().clone()).map(drop) }, &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S150.get().clone()).map(drop) }) } };
-    P PP_C937 pp_c937 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C936.get().clone()).map(drop) } };
-    P PP_C938 pp_c938 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N74.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C937.get().clone()).map(drop) };
-    P PP_C939 pp_c939 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C935.get().clone(),
-        PP_C938.get().clone()).map(drop) };
-    P PP_C940 pp_c940 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S147.get().clone(),
+    P PP_C933 pp_c933 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C932.get().clone()).map(drop) } };
+    P PP_C934 pp_c934 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N74.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C933.get().clone()).map(drop) };
+    P PP_C935 pp_c935 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C931.get().clone(),
+        PP_C934.get().clone()).map(drop) };
+    P PP_C936 pp_c936 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S147.get().clone(),
         PP_N73.get().clone(), true, false).map(drop) };
-    P PP_C941 pp_c941 |m| { termination_decreasing_by_parenthesizer(m) };
-    P PP_C942 pp_c942 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C937 pp_c937 |m| { termination_decreasing_by_parenthesizer(m) };
+    P PP_C938 pp_c938 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { termination_termination_by_x_parenthesizer(m) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
@@ -5282,146 +5250,138 @@ pp_closures! {
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { termination_inductive_fixpoint_parenthesizer(m) }) }) }) })?;
         crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m, PP_C437.get().clone()).map(drop) } };
-    P PP_C943 pp_c943 |m| { { crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C941.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C942.get().clone()).map(drop) } };
-    P PP_C944 pp_c944 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N73.get().clone(),
-        Nat::small(1024), PP_C943.get().clone()).map(drop) };
-    P PP_C945 pp_c945 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C940.get().clone(),
-        PP_C944.get().clone()).map(drop) };
-    F PP_C946 pp_c946 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S241.get().clone(),
+    P PP_C939 pp_c939 |m| { { crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C937.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C938.get().clone()).map(drop) } };
+    P PP_C940 pp_c940 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N73.get().clone(),
+        Nat::small(1024), PP_C939.get().clone()).map(drop) };
+    P PP_C941 pp_c941 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C936.get().clone(),
+        PP_C940.get().clone()).map(drop) };
+    F PP_C942 pp_c942 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S239.get().clone(),
         PP_N125.get().clone(), true, false).map(drop) };
-    F PP_C947 pp_c947 |m| { crate::pp::formatter::pp_dedent_if_grouped_formatter(m, PP_C198.get().clone()).map(drop) };
-    F PP_C948 pp_c948 |m| { crate::grammar::gen_pp::extra::without_forbidden_formatter(m,
-        PP_C947.get().clone()).map(drop) };
-    F PP_C949 pp_c949 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C948.get().clone()).map(drop) }?;
+    F PP_C943 pp_c943 |m| { crate::pp::formatter::pp_dedent_if_grouped_formatter(m, PP_C198.get().clone()).map(drop) };
+    F PP_C944 pp_c944 |m| { crate::grammar::gen_pp::extra::without_forbidden_formatter(m,
+        PP_C943.get().clone()).map(drop) };
+    F PP_C945 pp_c945 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C944.get().clone()).map(drop) }?;
         term_hygienic_l_paren_formatter(m) } };
-    F PP_C950 pp_c950 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N125.get().clone(),
-        &Nat::small(1024), PP_C949.get().clone()).map(drop) };
-    F PP_C951 pp_c951 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C946.get().clone(),
-        PP_C950.get().clone()).map(drop) };
-    P PP_C952 pp_c952 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S237.get().clone(),
+    F PP_C946 pp_c946 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N125.get().clone(),
+        &Nat::small(1024), PP_C945.get().clone()).map(drop) };
+    F PP_C947 pp_c947 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C942.get().clone(),
+        PP_C946.get().clone()).map(drop) };
+    P PP_C948 pp_c948 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S235.get().clone(),
         PP_N124.get().clone(), true, false).map(drop) };
-    P PP_C953 pp_c953 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+    P PP_C949 pp_c949 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S136.get().clone()).map(drop) } };
-    P PP_C954 pp_c954 |m| { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
-        PP_C953.get().clone()).map(drop)?; term_ident_parenthesizer(m) }?;
+    P PP_C950 pp_c950 |m| { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+        PP_C949.get().clone()).map(drop)?; term_ident_parenthesizer(m) }?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } };
-    P PP_C955 pp_c955 |m| { crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C954.get().clone()).map(drop) };
-    P PP_C956 pp_c956 |m| { { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S238.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::many_parenthesizer(m,
-        PP_C955.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S239.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S240.get().clone()).map(drop) } };
-    P PP_C957 pp_c957 |m| { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+    P PP_C951 pp_c951 |m| { crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C950.get().clone()).map(drop) };
+    P PP_C952 pp_c952 |m| { { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S236.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::many_parenthesizer(m,
+        PP_C951.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S237.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S238.get().clone()).map(drop) } };
+    P PP_C953 pp_c953 |m| { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C956.get().clone()).map(drop) } };
-    P PP_C958 pp_c958 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N124.get().clone(),
-        Nat::small(1024), PP_C957.get().clone()).map(drop) };
-    P PP_C959 pp_c959 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C952.get().clone(),
-        PP_C958.get().clone()).map(drop) };
-    P PP_C960 pp_c960 |m| { crate::grammar::gen_pp::level::level_parser_parenthesizer(m, Nat::small(0)).map(drop) };
-    P PP_C961 pp_c961 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S235.get().clone(),
-        PP_N123.get().clone(), true, false).map(drop) };
-    P PP_C962 pp_c962 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S236.get().clone()).map(drop) } };
-    P PP_C963 pp_c963 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N123.get().clone(),
-        Nat::small(1024), PP_C962.get().clone()).map(drop) };
-    P PP_C964 pp_c964 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C961.get().clone(),
-        PP_C963.get().clone()).map(drop) };
-    F PP_C965 pp_c965 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S257.get().clone(),
+        crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C952.get().clone()).map(drop) } };
+    P PP_C954 pp_c954 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N124.get().clone(),
+        Nat::small(1024), PP_C953.get().clone()).map(drop) };
+    P PP_C955 pp_c955 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C948.get().clone(),
+        PP_C954.get().clone()).map(drop) };
+    P PP_C956 pp_c956 |m| { crate::grammar::gen_pp::level::level_parser_parenthesizer(m, Nat::small(0)).map(drop) };
+    F PP_C957 pp_c957 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S255.get().clone(),
         PP_N136.get().clone(), true, false).map(drop) };
-    F PP_C966 pp_c966 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S258.get().clone(),
+    F PP_C958 pp_c958 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S256.get().clone(),
         false).map(drop) };
-    F PP_C967 pp_c967 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N136.get().clone(),
-        &Nat::small(1024), PP_C966.get().clone()).map(drop) };
-    F PP_C968 pp_c968 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C965.get().clone(),
-        PP_C967.get().clone()).map(drop) };
-    F PP_C969 pp_c969 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S259.get().clone(),
+    F PP_C959 pp_c959 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N136.get().clone(),
+        &Nat::small(1024), PP_C958.get().clone()).map(drop) };
+    F PP_C960 pp_c960 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C957.get().clone(),
+        PP_C959.get().clone()).map(drop) };
+    F PP_C961 pp_c961 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S257.get().clone(),
         PP_N137.get().clone(), true, false).map(drop) };
-    F PP_C970 pp_c970 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
+    F PP_C962 pp_c962 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_binder_ident_formatter(m).map(drop) },
         &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_bracketed_binder_formatter(m, false).map(drop) })?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } };
-    F PP_C971 pp_c971 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C963 pp_c963 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S11.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::term_basic::term_opt_type_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::many1_formatter(m, PP_C970.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S260.get().clone(), PP_S259.get().clone(),
+        crate::grammar::gen_pp::extra::many1_formatter(m, PP_C962.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S258.get().clone(), PP_S257.get().clone(),
         false).map(drop) } };
-    F PP_C972 pp_c972 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N137.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C971.get().clone()).map(drop) };
-    F PP_C973 pp_c973 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C969.get().clone(),
-        PP_C972.get().clone()).map(drop) };
-    P PP_C974 pp_c974 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S261.get().clone(),
+    F PP_C964 pp_c964 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N137.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C963.get().clone()).map(drop) };
+    F PP_C965 pp_c965 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C961.get().clone(),
+        PP_C964.get().clone()).map(drop) };
+    P PP_C966 pp_c966 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S259.get().clone(),
         PP_N138.get().clone(), true, false).map(drop) };
-    P PP_C975 pp_c975 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C967 pp_c967 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?; term_ident_parenthesizer(m) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S262.get().clone()).map(drop) } };
-    P PP_C976 pp_c976 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N138.get().clone(),
-        Nat::small(1024), PP_C975.get().clone()).map(drop) };
-    P PP_C977 pp_c977 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C974.get().clone(),
-        PP_C976.get().clone()).map(drop) };
-    F PP_C978 pp_c978 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S263.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S260.get().clone()).map(drop) } };
+    P PP_C968 pp_c968 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N138.get().clone(),
+        Nat::small(1024), PP_C967.get().clone()).map(drop) };
+    P PP_C969 pp_c969 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C966.get().clone(),
+        PP_C968.get().clone()).map(drop) };
+    F PP_C970 pp_c970 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S261.get().clone(),
         PP_N139.get().clone(), false, false).map(drop) };
-    F PP_C979 pp_c979 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S240.get().clone()).map(drop)?;
+    F PP_C971 pp_c971 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S238.get().clone()).map(drop)?;
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) } };
-    F PP_C980 pp_c980 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
-        Exception> { { { crate::pp::entries::not_followed_by_formatter(m, &PP_C979.get().clone()).map(drop)?;
+    F PP_C972 pp_c972 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
+        Exception> { { { crate::pp::entries::not_followed_by_formatter(m, &PP_C971.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_binder_ident_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::hygiene_info_formatter(m).map(drop) }) };
-    F PP_C981 pp_c981 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N139.get().clone(),
-        &Nat::small(1024), PP_C980.get().clone()).map(drop) };
-    F PP_C982 pp_c982 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C978.get().clone(),
-        PP_C981.get().clone()).map(drop) };
-    F PP_C983 pp_c983 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S264.get().clone(),
+    F PP_C973 pp_c973 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N139.get().clone(),
+        &Nat::small(1024), PP_C972.get().clone()).map(drop) };
+    F PP_C974 pp_c974 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C970.get().clone(),
+        PP_C973.get().clone()).map(drop) };
+    F PP_C975 pp_c975 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S262.get().clone(),
         PP_N140.get().clone(), true, false).map(drop) };
-    F PP_C984 pp_c984 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S18.get().clone()).map(drop) };
-    F PP_C985 pp_c985 |m| { { term_match_alts_formatter(m, PP_C198.get().clone())?;
-        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C984.get().clone()).map(drop) } };
-    F PP_C986 pp_c986 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N140.get().clone(),
-        &Nat::small(1024), PP_C985.get().clone()).map(drop) };
-    F PP_C987 pp_c987 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C983.get().clone(),
-        PP_C986.get().clone()).map(drop) };
-    F PP_C988 pp_c988 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S265.get().clone(),
+    F PP_C976 pp_c976 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S18.get().clone()).map(drop) };
+    F PP_C977 pp_c977 |m| { { term_match_alts_formatter(m, PP_C198.get().clone())?;
+        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C976.get().clone()).map(drop) } };
+    F PP_C978 pp_c978 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N140.get().clone(),
+        &Nat::small(1024), PP_C977.get().clone()).map(drop) };
+    F PP_C979 pp_c979 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C975.get().clone(),
+        PP_C978.get().clone()).map(drop) };
+    F PP_C980 pp_c980 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S263.get().clone(),
         PP_N141.get().clone(), true, false).map(drop) };
-    F PP_C989 pp_c989 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C596.get().clone()).map(drop) };
-    F PP_C990 pp_c990 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
-        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C989.get().clone()).map(drop) } };
-    F PP_C991 pp_c991 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N141.get().clone(),
-        &Nat::small(1024), PP_C990.get().clone()).map(drop) };
-    F PP_C992 pp_c992 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C988.get().clone(),
-        PP_C991.get().clone()).map(drop) };
-    F PP_C993 pp_c993 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S266.get().clone(),
+    F PP_C981 pp_c981 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C596.get().clone()).map(drop) };
+    F PP_C982 pp_c982 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C981.get().clone()).map(drop) } };
+    F PP_C983 pp_c983 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N141.get().clone(),
+        &Nat::small(1024), PP_C982.get().clone()).map(drop) };
+    F PP_C984 pp_c984 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C980.get().clone(),
+        PP_C983.get().clone()).map(drop) };
+    F PP_C985 pp_c985 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S264.get().clone(),
         PP_N142.get().clone(), true, false).map(drop) };
-    F PP_C994 pp_c994 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S267.get().clone(),
+    F PP_C986 pp_c986 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S265.get().clone(),
         false).map(drop) };
-    F PP_C995 pp_c995 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N142.get().clone(),
-        &Nat::small(1024), PP_C994.get().clone()).map(drop) };
-    F PP_C996 pp_c996 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C993.get().clone(),
-        PP_C995.get().clone()).map(drop) };
-    F PP_C997 pp_c997 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S268.get().clone(),
+    F PP_C987 pp_c987 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N142.get().clone(),
+        &Nat::small(1024), PP_C986.get().clone()).map(drop) };
+    F PP_C988 pp_c988 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C985.get().clone(),
+        PP_C987.get().clone()).map(drop) };
+    F PP_C989 pp_c989 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S266.get().clone(),
         PP_N143.get().clone(), true, false).map(drop) };
-    F PP_C998 pp_c998 |m| { term_where_finally_subsection_formatter(m) };
-    F PP_C999 pp_c999 |m| { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop) };
-    F PP_C1000 pp_c1000 |m| { { { { crate::grammar::gen_pp::extra::many_indent_formatter(m,
-        PP_C998.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_formatter(m,
-        PP_C999.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
-        PP_S269.get().clone()).map(drop) }?; crate::pp::formatter::pp_dedent_formatter(m,
+    F PP_C990 pp_c990 |m| { term_where_finally_subsection_formatter(m) };
+    F PP_C991 pp_c991 |m| { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop) };
+    F PP_C992 pp_c992 |m| { { { { crate::grammar::gen_pp::extra::many_indent_formatter(m,
+        PP_C990.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_formatter(m,
+        PP_C991.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
+        PP_S267.get().clone()).map(drop) }?; crate::pp::formatter::pp_dedent_formatter(m,
         PP_C127.get().clone()).map(drop) } };
-    F PP_C1001 pp_c1001 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N143.get().clone(),
-        &Nat::small(1024), PP_C1000.get().clone()).map(drop) };
-    F PP_C1002 pp_c1002 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C997.get().clone(),
-        PP_C1001.get().clone()).map(drop) };
-    P PP_C1003 pp_c1003 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S270.get().clone(),
+    F PP_C993 pp_c993 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N143.get().clone(),
+        &Nat::small(1024), PP_C992.get().clone()).map(drop) };
+    F PP_C994 pp_c994 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C989.get().clone(),
+        PP_C993.get().clone()).map(drop) };
+    P PP_C995 pp_c995 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S268.get().clone(),
         PP_N144.get().clone(), true, false).map(drop) };
-    P PP_C1004 pp_c1004 |m| { { { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C996 pp_c996 |m| { { { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::pp::paren_entries::interpolated_str_parenthesizer(m, PP_C11.get().clone()).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
@@ -5432,113 +5392,113 @@ pp_closures! {
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S271.get().clone()).map(drop) } };
-    P PP_C1005 pp_c1005 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N144.get().clone(),
-        Nat::small(1024), PP_C1004.get().clone()).map(drop) };
-    P PP_C1006 pp_c1006 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1003.get().clone(),
-        PP_C1005.get().clone()).map(drop) };
-    F PP_C1007 pp_c1007 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S272.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S269.get().clone()).map(drop) } };
+    P PP_C997 pp_c997 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N144.get().clone(),
+        Nat::small(1024), PP_C996.get().clone()).map(drop) };
+    P PP_C998 pp_c998 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C995.get().clone(),
+        PP_C997.get().clone()).map(drop) };
+    F PP_C999 pp_c999 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S270.get().clone(),
         PP_N145.get().clone(), true, false).map(drop) };
-    F PP_C1008 pp_c1008 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1000 pp_c1000 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?; term_ident_formatter(m) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S273.get().clone()).map(drop) } };
-    F PP_C1009 pp_c1009 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N145.get().clone(),
-        &Nat::small(1024), PP_C1008.get().clone()).map(drop) };
-    F PP_C1010 pp_c1010 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1007.get().clone(),
-        PP_C1009.get().clone()).map(drop) };
-    P PP_C1011 pp_c1011 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S93.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S271.get().clone()).map(drop) } };
+    F PP_C1001 pp_c1001 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N145.get().clone(),
+        &Nat::small(1024), PP_C1000.get().clone()).map(drop) };
+    F PP_C1002 pp_c1002 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C999.get().clone(),
+        PP_C1001.get().clone()).map(drop) };
+    P PP_C1003 pp_c1003 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S93.get().clone(),
         PP_N39.get().clone(), true, false).map(drop) };
-    P PP_C1012 pp_c1012 |m| { term_attributes_parenthesizer(m) };
-    P PP_C1013 pp_c1013 |m| { { { { termination_suffix_parenthesizer(m)?; term_let_decl_parenthesizer(m) }?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1012.get().clone()).map(drop) }?;
+    P PP_C1004 pp_c1004 |m| { term_attributes_parenthesizer(m) };
+    P PP_C1005 pp_c1005 |m| { { { { termination_suffix_parenthesizer(m)?; term_let_decl_parenthesizer(m) }?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1004.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C751.get().clone()).map(drop) } };
-    P PP_C1014 pp_c1014 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N39.get().clone(),
-        Nat::small(1024), PP_C1013.get().clone()).map(drop) };
-    P PP_C1015 pp_c1015 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1011.get().clone(),
-        PP_C1014.get().clone()).map(drop) };
-    P PP_C1016 pp_c1016 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S92.get().clone(),
+    P PP_C1006 pp_c1006 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N39.get().clone(),
+        Nat::small(1024), PP_C1005.get().clone()).map(drop) };
+    P PP_C1007 pp_c1007 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1003.get().clone(),
+        PP_C1006.get().clone()).map(drop) };
+    P PP_C1008 pp_c1008 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S92.get().clone(),
         PP_N38.get().clone(), true, false).map(drop) };
-    P PP_C1017 pp_c1017 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S92.get().clone()).map(drop) };
-    P PP_C1018 pp_c1018 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N38.get().clone(),
-        Nat::small(1024), PP_C1017.get().clone()).map(drop) };
-    P PP_C1019 pp_c1019 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1016.get().clone(),
-        PP_C1018.get().clone()).map(drop) };
-    P PP_C1020 pp_c1020 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S99.get().clone(),
+    P PP_C1009 pp_c1009 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S92.get().clone()).map(drop) };
+    P PP_C1010 pp_c1010 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N38.get().clone(),
+        Nat::small(1024), PP_C1009.get().clone()).map(drop) };
+    P PP_C1011 pp_c1011 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1008.get().clone(),
+        PP_C1010.get().clone()).map(drop) };
+    P PP_C1012 pp_c1012 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S99.get().clone(),
         PP_N43.get().clone(), true, false).map(drop) };
-    P PP_C1021 pp_c1021 |m| { { { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1013 pp_c1013 |m| { { { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S15.get().clone()).map(drop) }?; crate::pp::paren_entries::check_col_gt_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop) }?;
         term_match_expr_pat_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S100.get().clone()).map(drop) } };
-    P PP_C1022 pp_c1022 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1021.get().clone()).map(drop) } };
-    P PP_C1023 pp_c1023 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N43.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1022.get().clone()).map(drop) };
-    P PP_C1024 pp_c1024 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1020.get().clone(),
-        PP_C1023.get().clone()).map(drop) };
-    F PP_C1025 pp_c1025 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S97.get().clone(),
+    P PP_C1014 pp_c1014 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1013.get().clone()).map(drop) } };
+    P PP_C1015 pp_c1015 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N43.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1014.get().clone()).map(drop) };
+    P PP_C1016 pp_c1016 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1012.get().clone(),
+        PP_C1015.get().clone()).map(drop) };
+    F PP_C1017 pp_c1017 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S97.get().clone(),
         PP_N42.get().clone(), true, false).map(drop) };
-    F PP_C1026 pp_c1026 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1018 pp_c1018 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::str_lit_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S98.get().clone()).map(drop) } };
-    F PP_C1027 pp_c1027 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N42.get().clone(),
-        &Nat::small(1024), PP_C1026.get().clone()).map(drop) };
-    F PP_C1028 pp_c1028 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1025.get().clone(),
-        PP_C1027.get().clone()).map(drop) };
-    P PP_C1029 pp_c1029 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S95.get().clone(),
+    F PP_C1019 pp_c1019 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N42.get().clone(),
+        &Nat::small(1024), PP_C1018.get().clone()).map(drop) };
+    F PP_C1020 pp_c1020 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1017.get().clone(),
+        PP_C1019.get().clone()).map(drop) };
+    P PP_C1021 pp_c1021 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S95.get().clone(),
         PP_N41.get().clone(), true, false).map(drop) };
-    P PP_C1030 pp_c1030 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1022 pp_c1022 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S96.get().clone()).map(drop) } };
-    P PP_C1031 pp_c1031 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N41.get().clone(),
+    P PP_C1023 pp_c1023 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N41.get().clone(),
+        Nat::small(1024), PP_C1022.get().clone()).map(drop) };
+    P PP_C1024 pp_c1024 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1021.get().clone(),
+        PP_C1023.get().clone()).map(drop) };
+    F PP_C1025 pp_c1025 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S53.get().clone(),
+        PP_N40.get().clone(), true, false).map(drop) };
+    F PP_C1026 pp_c1026 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S94.get().clone()).map(drop) } };
+    F PP_C1027 pp_c1027 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N40.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1026.get().clone()).map(drop) };
+    F PP_C1028 pp_c1028 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1025.get().clone(),
+        PP_C1027.get().clone()).map(drop) };
+    P PP_C1029 pp_c1029 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S115.get().clone(),
+        PP_N54.get().clone(), true, false).map(drop) };
+    P PP_C1030 pp_c1030 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S116.get().clone(),
+        false).map(drop) };
+    P PP_C1031 pp_c1031 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N54.get().clone(),
         Nat::small(1024), PP_C1030.get().clone()).map(drop) };
     P PP_C1032 pp_c1032 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1029.get().clone(),
         PP_C1031.get().clone()).map(drop) };
-    F PP_C1033 pp_c1033 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S53.get().clone(),
-        PP_N40.get().clone(), true, false).map(drop) };
-    F PP_C1034 pp_c1034 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S94.get().clone()).map(drop) } };
-    F PP_C1035 pp_c1035 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N40.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1034.get().clone()).map(drop) };
-    F PP_C1036 pp_c1036 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1033.get().clone(),
+    P PP_C1033 pp_c1033 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S117.get().clone(),
+        PP_N55.get().clone(), true, false).map(drop) };
+    P PP_C1034 pp_c1034 |m| { { { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_parenthesizer(m).map(drop)?;
+        darrow_parenthesizer(m) }?; term_ident_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S5.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop) } };
+    P PP_C1035 pp_c1035 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N55.get().clone(),
+        Nat::small(1024), PP_C1034.get().clone()).map(drop) };
+    P PP_C1036 pp_c1036 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1033.get().clone(),
         PP_C1035.get().clone()).map(drop) };
-    P PP_C1037 pp_c1037 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S115.get().clone(),
-        PP_N54.get().clone(), true, false).map(drop) };
-    P PP_C1038 pp_c1038 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S116.get().clone(),
-        false).map(drop) };
-    P PP_C1039 pp_c1039 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N54.get().clone(),
+    P PP_C1037 pp_c1037 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S114.get().clone(),
+        PP_N53.get().clone(), false, false).map(drop) };
+    P PP_C1038 pp_c1038 |m| { { crate::grammar::gen_pp::extra::hygiene_info_parenthesizer(m).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S2.get().clone()).map(drop) } };
+    P PP_C1039 pp_c1039 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N53.get().clone(),
         Nat::small(1024), PP_C1038.get().clone()).map(drop) };
     P PP_C1040 pp_c1040 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1037.get().clone(),
         PP_C1039.get().clone()).map(drop) };
-    P PP_C1041 pp_c1041 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S117.get().clone(),
-        PP_N55.get().clone(), true, false).map(drop) };
-    P PP_C1042 pp_c1042 |m| { { { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_parenthesizer(m).map(drop)?;
-        darrow_parenthesizer(m) }?; term_ident_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S5.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::pp_line_parenthesizer(m).map(drop) } };
-    P PP_C1043 pp_c1043 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N55.get().clone(),
-        Nat::small(1024), PP_C1042.get().clone()).map(drop) };
-    P PP_C1044 pp_c1044 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1041.get().clone(),
-        PP_C1043.get().clone()).map(drop) };
-    P PP_C1045 pp_c1045 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S114.get().clone(),
-        PP_N53.get().clone(), false, false).map(drop) };
-    P PP_C1046 pp_c1046 |m| { { crate::grammar::gen_pp::extra::hygiene_info_parenthesizer(m).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S2.get().clone()).map(drop) } };
-    P PP_C1047 pp_c1047 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N53.get().clone(),
-        Nat::small(1024), PP_C1046.get().clone()).map(drop) };
-    P PP_C1048 pp_c1048 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1045.get().clone(),
-        PP_C1047.get().clone()).map(drop) };
-    P PP_C1049 pp_c1049 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S112.get().clone(),
+    P PP_C1041 pp_c1041 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S112.get().clone(),
         PP_N52.get().clone(), true, false).map(drop) };
-    P PP_C1050 pp_c1050 |m| { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1042 pp_c1042 |m| { { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::pp::paren_entries::interpolated_str_parenthesizer(m, PP_C11.get().clone()).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
@@ -5547,107 +5507,107 @@ pp_closures! {
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::ident_with_partial_trailing_dot_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S113.get().clone()).map(drop) } };
-    P PP_C1051 pp_c1051 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N52.get().clone(),
-        Nat::small(1024), PP_C1050.get().clone()).map(drop) };
-    P PP_C1052 pp_c1052 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1049.get().clone(),
-        PP_C1051.get().clone()).map(drop) };
-    F PP_C1053 pp_c1053 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S109.get().clone(),
+    P PP_C1043 pp_c1043 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N52.get().clone(),
+        Nat::small(1024), PP_C1042.get().clone()).map(drop) };
+    P PP_C1044 pp_c1044 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1041.get().clone(),
+        PP_C1043.get().clone()).map(drop) };
+    F PP_C1045 pp_c1045 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S109.get().clone(),
         PP_N50.get().clone(), false, false).map(drop) };
-    F PP_C1054 pp_c1054 |m| { term_let_config_item_formatter(m) };
-    F PP_C1055 pp_c1055 |m| { crate::grammar::gen_pp::extra::many_formatter(m, PP_C1054.get().clone()).map(drop) };
-    F PP_C1056 pp_c1056 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N50.get().clone(),
-        &Nat::small(1024), PP_C1055.get().clone()).map(drop) };
-    F PP_C1057 pp_c1057 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1053.get().clone(),
-        PP_C1056.get().clone()).map(drop) };
-    F PP_C1058 pp_c1058 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S110.get().clone(),
+    F PP_C1046 pp_c1046 |m| { term_let_config_item_formatter(m) };
+    F PP_C1047 pp_c1047 |m| { crate::grammar::gen_pp::extra::many_formatter(m, PP_C1046.get().clone()).map(drop) };
+    F PP_C1048 pp_c1048 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N50.get().clone(),
+        &Nat::small(1024), PP_C1047.get().clone()).map(drop) };
+    F PP_C1049 pp_c1049 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1045.get().clone(),
+        PP_C1048.get().clone()).map(drop) };
+    F PP_C1050 pp_c1050 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S110.get().clone(),
         PP_N51.get().clone(), true, false).map(drop) };
-    F PP_C1059 pp_c1059 |m| { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1051 pp_c1051 |m| { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::str_lit_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S111.get().clone()).map(drop) } };
-    F PP_C1060 pp_c1060 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N51.get().clone(),
+    F PP_C1052 pp_c1052 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N51.get().clone(),
+        &Nat::small(1024), PP_C1051.get().clone()).map(drop) };
+    F PP_C1053 pp_c1053 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1050.get().clone(),
+        PP_C1052.get().clone()).map(drop) };
+    P PP_C1054 pp_c1054 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S107.get().clone(),
+        PP_N48.get().clone(), true, false).map(drop) };
+    P PP_C1055 pp_c1055 |m| { { { term_ident_parenthesizer(m)?;
+        crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S108.get().clone()).map(drop) } };
+    P PP_C1056 pp_c1056 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N48.get().clone(),
+        Nat::small(1024), PP_C1055.get().clone()).map(drop) };
+    P PP_C1057 pp_c1057 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1054.get().clone(),
+        PP_C1056.get().clone()).map(drop) };
+    F PP_C1058 pp_c1058 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S105.get().clone(),
+        PP_N47.get().clone(), false, false).map(drop) };
+    F PP_C1059 pp_c1059 |m| { { crate::pp::entries::not_followed_by_formatter(m, &PP_C163.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S106.get().clone()).map(drop) } };
+    F PP_C1060 pp_c1060 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N47.get().clone(),
         &Nat::small(1024), PP_C1059.get().clone()).map(drop) };
     F PP_C1061 pp_c1061 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1058.get().clone(),
         PP_C1060.get().clone()).map(drop) };
-    P PP_C1062 pp_c1062 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S107.get().clone(),
-        PP_N48.get().clone(), true, false).map(drop) };
-    P PP_C1063 pp_c1063 |m| { { { term_ident_parenthesizer(m)?;
-        crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S108.get().clone()).map(drop) } };
-    P PP_C1064 pp_c1064 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N48.get().clone(),
-        Nat::small(1024), PP_C1063.get().clone()).map(drop) };
-    P PP_C1065 pp_c1065 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1062.get().clone(),
-        PP_C1064.get().clone()).map(drop) };
-    F PP_C1066 pp_c1066 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S105.get().clone(),
-        PP_N47.get().clone(), false, false).map(drop) };
-    F PP_C1067 pp_c1067 |m| { { crate::pp::entries::not_followed_by_formatter(m, &PP_C163.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S106.get().clone()).map(drop) } };
-    F PP_C1068 pp_c1068 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N47.get().clone(),
-        &Nat::small(1024), PP_C1067.get().clone()).map(drop) };
-    F PP_C1069 pp_c1069 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1066.get().clone(),
-        PP_C1068.get().clone()).map(drop) };
-    P PP_C1070 pp_c1070 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S102.get().clone(),
+    P PP_C1062 pp_c1062 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S102.get().clone(),
         PP_N46.get().clone(), true, false).map(drop) };
-    P PP_C1071 pp_c1071 |m| { term_match_alts_parenthesizer(m, PP_C11.get().clone()) };
-    P PP_C1072 pp_c1072 |m| { term_match_discr_parenthesizer(m) };
-    P PP_C1073 pp_c1073 |m| { term_motive_parenthesizer(m) };
-    P PP_C1074 pp_c1074 |m| { term_generalizing_param_parenthesizer(m) };
-    P PP_C1075 pp_c1075 |m| { { { { { { crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m,
-        PP_C1071.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+    P PP_C1063 pp_c1063 |m| { term_match_alts_parenthesizer(m, PP_C11.get().clone()) };
+    P PP_C1064 pp_c1064 |m| { term_match_discr_parenthesizer(m) };
+    P PP_C1065 pp_c1065 |m| { term_motive_parenthesizer(m) };
+    P PP_C1066 pp_c1066 |m| { term_generalizing_param_parenthesizer(m) };
+    P PP_C1067 pp_c1067 |m| { { { { { { crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m,
+        PP_C1063.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S103.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m,
-        PP_C1072.get().clone(), PP_S11.get().clone(), PP_C353.get().clone(), false).map(drop) }?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1073.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1074.get().clone()).map(drop) }?;
+        PP_C1064.get().clone(), PP_S11.get().clone(), PP_C353.get().clone(), false).map(drop) }?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1065.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1066.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S104.get().clone()).map(drop) } };
-    P PP_C1076 pp_c1076 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N46.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1075.get().clone()).map(drop) };
-    P PP_C1077 pp_c1077 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1070.get().clone(),
-        PP_C1076.get().clone()).map(drop) };
-    F PP_C1078 pp_c1078 |m| { term_argument_formatter(m) };
-    F PP_C1079 pp_c1079 |m| { crate::grammar::gen_pp::extra::many1_formatter(m, PP_C1078.get().clone()).map(drop) };
-    P PP_C1080 pp_c1080 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(75)).map(drop)?;
+    P PP_C1068 pp_c1068 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N46.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1067.get().clone()).map(drop) };
+    P PP_C1069 pp_c1069 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1062.get().clone(),
+        PP_C1068.get().clone()).map(drop) };
+    F PP_C1070 pp_c1070 |m| { term_argument_formatter(m) };
+    F PP_C1071 pp_c1071 |m| { crate::grammar::gen_pp::extra::many1_formatter(m, PP_C1070.get().clone()).map(drop) };
+    P PP_C1072 pp_c1072 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(75)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S101.get().clone()).map(drop) } };
-    F PP_C1081 pp_c1081 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S220.get().clone(),
-        PP_N115.get().clone(), true, false).map(drop) };
-    F PP_C1082 pp_c1082 |m| { term_match_expr_alts_formatter(m, PP_C198.get().clone()) };
-    F PP_C1083 pp_c1083 |m| { { { { crate::pp::formatter::pp_dedent_formatter(m, PP_C1082.get().clone()).map(drop)?;
+    F PP_C1073 pp_c1073 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S220.get().clone(),
+        PP_N116.get().clone(), true, false).map(drop) };
+    F PP_C1074 pp_c1074 |m| { term_match_expr_alts_formatter(m, PP_C198.get().clone()) };
+    F PP_C1075 pp_c1075 |m| { { { { crate::pp::formatter::pp_dedent_formatter(m, PP_C1074.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S103.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S221.get().clone()).map(drop) } };
-    F PP_C1084 pp_c1084 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N115.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1083.get().clone()).map(drop) };
-    F PP_C1085 pp_c1085 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1081.get().clone(),
-        PP_C1084.get().clone()).map(drop) };
-    F PP_C1086 pp_c1086 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S219.get().clone(),
+    F PP_C1076 pp_c1076 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N116.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1075.get().clone()).map(drop) };
+    F PP_C1077 pp_c1077 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1073.get().clone(),
+        PP_C1076.get().clone()).map(drop) };
+    F PP_C1078 pp_c1078 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S219.get().clone(),
+        PP_N115.get().clone(), true, false).map(drop) };
+    F PP_C1079 pp_c1079 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S219.get().clone()).map(drop) };
+    F PP_C1080 pp_c1080 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N115.get().clone(),
+        &Nat::small(1024), PP_C1079.get().clone()).map(drop) };
+    F PP_C1081 pp_c1081 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1078.get().clone(),
+        PP_C1080.get().clone()).map(drop) };
+    P PP_C1082 pp_c1082 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S218.get().clone(),
         PP_N114.get().clone(), true, false).map(drop) };
-    F PP_C1087 pp_c1087 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S219.get().clone()).map(drop) };
-    F PP_C1088 pp_c1088 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N114.get().clone(),
-        &Nat::small(1024), PP_C1087.get().clone()).map(drop) };
-    F PP_C1089 pp_c1089 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1086.get().clone(),
-        PP_C1088.get().clone()).map(drop) };
-    P PP_C1090 pp_c1090 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S218.get().clone(),
-        PP_N113.get().clone(), true, false).map(drop) };
-    P PP_C1091 pp_c1091 |m| { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1083 pp_c1083 |m| { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { term_pos_config_item_parenthesizer(m) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { term_neg_config_item_parenthesizer(m) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { term_val_config_item_parenthesizer(m) }) }) };
-    P PP_C1092 pp_c1092 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N113.get().clone(),
-        Nat::small(1024), PP_C1091.get().clone()).map(drop) };
-    P PP_C1093 pp_c1093 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1090.get().clone(),
-        PP_C1092.get().clone()).map(drop) };
-    F PP_C1094 pp_c1094 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S216.get().clone(),
-        PP_N112.get().clone(), true, false).map(drop) };
-    F PP_C1095 pp_c1095 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S217.get().clone()).map(drop) };
-    F PP_C1096 pp_c1096 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N112.get().clone(),
-        &Nat::small(1024), PP_C1095.get().clone()).map(drop) };
-    F PP_C1097 pp_c1097 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1094.get().clone(),
-        PP_C1096.get().clone()).map(drop) };
-    F PP_C1098 pp_c1098 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S230.get().clone(),
-        PP_N121.get().clone(), true, false).map(drop) };
-    F PP_C1099 pp_c1099 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    P PP_C1084 pp_c1084 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N114.get().clone(),
+        Nat::small(1024), PP_C1083.get().clone()).map(drop) };
+    P PP_C1085 pp_c1085 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1082.get().clone(),
+        PP_C1084.get().clone()).map(drop) };
+    F PP_C1086 pp_c1086 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S216.get().clone(),
+        PP_N113.get().clone(), true, false).map(drop) };
+    F PP_C1087 pp_c1087 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S217.get().clone()).map(drop) };
+    F PP_C1088 pp_c1088 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N113.get().clone(),
+        &Nat::small(1024), PP_C1087.get().clone()).map(drop) };
+    F PP_C1089 pp_c1089 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1086.get().clone(),
+        PP_C1088.get().clone()).map(drop) };
+    F PP_C1090 pp_c1090 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S230.get().clone(),
+        PP_N122.get().clone(), true, false).map(drop) };
+    F PP_C1091 pp_c1091 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MIN_PREC.get().clone()).map(drop)?;
@@ -5659,88 +5619,88 @@ pp_closures! {
         &crate::lean_globals::lean::parser::types::ARG_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } })?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S230.get().clone()).map(drop) } };
-    F PP_C1100 pp_c1100 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N121.get().clone(),
-        &Nat::small(1024), PP_C1099.get().clone()).map(drop) };
-    F PP_C1101 pp_c1101 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1098.get().clone(),
-        PP_C1100.get().clone()).map(drop) };
-    F PP_C1102 pp_c1102 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S233.get().clone(),
-        PP_N122.get().clone(), true, false).map(drop) };
-    F PP_C1103 pp_c1103 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C1092 pp_c1092 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N122.get().clone(),
+        &Nat::small(1024), PP_C1091.get().clone()).map(drop) };
+    F PP_C1093 pp_c1093 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1090.get().clone(),
+        PP_C1092.get().clone()).map(drop) };
+    F PP_C1094 pp_c1094 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S233.get().clone(),
+        PP_N123.get().clone(), true, false).map(drop) };
+    F PP_C1095 pp_c1095 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S234.get().clone()).map(drop) } };
-    F PP_C1104 pp_c1104 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N122.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1103.get().clone()).map(drop) };
-    F PP_C1105 pp_c1105 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1102.get().clone(),
-        PP_C1104.get().clone()).map(drop) };
-    F PP_C1106 pp_c1106 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S229.get().clone(),
-        PP_N119.get().clone(), true, false).map(drop) };
-    F PP_C1107 pp_c1107 |m| { { term_config_item_formatter(m)?;
+    F PP_C1096 pp_c1096 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N123.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1095.get().clone()).map(drop) };
+    F PP_C1097 pp_c1097 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1094.get().clone(),
+        PP_C1096.get().clone()).map(drop) };
+    F PP_C1098 pp_c1098 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S229.get().clone(),
+        PP_N120.get().clone(), true, false).map(drop) };
+    F PP_C1099 pp_c1099 |m| { { term_config_item_formatter(m)?;
         crate::pp::entries::check_col_gt_formatter(m).map(drop) } };
-    F PP_C1108 pp_c1108 |m| { crate::grammar::gen_pp::extra::many_formatter(m, PP_C1107.get().clone()).map(drop) };
-    F PP_C1109 pp_c1109 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N119.get().clone(),
-        &Nat::small(1024), PP_C1108.get().clone()).map(drop) };
-    F PP_C1110 pp_c1110 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1106.get().clone(),
-        PP_C1109.get().clone()).map(drop) };
-    F PP_C1111 pp_c1111 |m| { term_explicit_univ_suffix_formatter(m) };
-    F PP_C1112 pp_c1112 |m| { { { { { crate::grammar::gen_pp::extra::many_formatter(m, PP_C1078.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C1111.get().clone()).map(drop) }?;
+    F PP_C1100 pp_c1100 |m| { crate::grammar::gen_pp::extra::many_formatter(m, PP_C1099.get().clone()).map(drop) };
+    F PP_C1101 pp_c1101 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N120.get().clone(),
+        &Nat::small(1024), PP_C1100.get().clone()).map(drop) };
+    F PP_C1102 pp_c1102 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1098.get().clone(),
+        PP_C1101.get().clone()).map(drop) };
+    F PP_C1103 pp_c1103 |m| { term_explicit_univ_suffix_formatter(m) };
+    F PP_C1104 pp_c1104 |m| { { { { { crate::grammar::gen_pp::extra::many_formatter(m, PP_C1070.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C1103.get().clone()).map(drop) }?;
         slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::pp::entries::field_idx_formatter(m).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::raw_ident_formatter(m).map(drop) }) }?;
         crate::pp::entries::check_no_ws_before_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S16.get().clone()).map(drop) } };
-    P PP_C1113 pp_c1113 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S227.get().clone(),
-        PP_N118.get().clone(), true, false).map(drop) };
-    P PP_C1114 pp_c1114 |m| { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1105 pp_c1105 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S227.get().clone(),
+        PP_N119.get().clone(), true, false).map(drop) };
+    P PP_C1106 pp_c1106 |m| { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?; term_ident_parenthesizer(m) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S228.get().clone()).map(drop) } };
-    P PP_C1115 pp_c1115 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N118.get().clone(),
-        Nat::small(1024), PP_C1114.get().clone()).map(drop) };
-    P PP_C1116 pp_c1116 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1113.get().clone(),
-        PP_C1115.get().clone()).map(drop) };
-    P PP_C1117 pp_c1117 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S224.get().clone(),
-        PP_N117.get().clone(), true, false).map(drop) };
-    P PP_C1118 pp_c1118 |m| { { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S225.get().clone(),
+    P PP_C1107 pp_c1107 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N119.get().clone(),
+        Nat::small(1024), PP_C1106.get().clone()).map(drop) };
+    P PP_C1108 pp_c1108 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1105.get().clone(),
+        PP_C1107.get().clone()).map(drop) };
+    P PP_C1109 pp_c1109 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S224.get().clone(),
+        PP_N118.get().clone(), true, false).map(drop) };
+    P PP_C1110 pp_c1110 |m| { { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S225.get().clone(),
         false).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S226.get().clone()).map(drop) } };
-    P PP_C1119 pp_c1119 |m| { { term_let_rec_decls_parenthesizer(m)?;
-        crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C1118.get().clone()).map(drop) } };
-    P PP_C1120 pp_c1120 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1119.get().clone()).map(drop) } };
-    P PP_C1121 pp_c1121 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N117.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1120.get().clone()).map(drop) };
-    P PP_C1122 pp_c1122 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1117.get().clone(),
-        PP_C1121.get().clone()).map(drop) };
-    F PP_C1123 pp_c1123 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S222.get().clone(),
-        PP_N116.get().clone(), true, false).map(drop) };
-    F PP_C1124 pp_c1124 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S223.get().clone()).map(drop) };
-    F PP_C1125 pp_c1125 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N116.get().clone(),
-        &Nat::small(1024), PP_C1124.get().clone()).map(drop) };
-    F PP_C1126 pp_c1126 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1123.get().clone(),
-        PP_C1125.get().clone()).map(drop) };
-    P PP_C1127 pp_c1127 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S257.get().clone(),
+    P PP_C1111 pp_c1111 |m| { { term_let_rec_decls_parenthesizer(m)?;
+        crate::grammar::gen_pp::extra::group_parenthesizer(m, PP_C1110.get().clone()).map(drop) } };
+    P PP_C1112 pp_c1112 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1111.get().clone()).map(drop) } };
+    P PP_C1113 pp_c1113 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N118.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1112.get().clone()).map(drop) };
+    P PP_C1114 pp_c1114 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1109.get().clone(),
+        PP_C1113.get().clone()).map(drop) };
+    F PP_C1115 pp_c1115 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S222.get().clone(),
+        PP_N117.get().clone(), true, false).map(drop) };
+    F PP_C1116 pp_c1116 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S223.get().clone()).map(drop) };
+    F PP_C1117 pp_c1117 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N117.get().clone(),
+        &Nat::small(1024), PP_C1116.get().clone()).map(drop) };
+    F PP_C1118 pp_c1118 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1115.get().clone(),
+        PP_C1117.get().clone()).map(drop) };
+    P PP_C1119 pp_c1119 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S255.get().clone(),
         PP_N136.get().clone(), true, false).map(drop) };
-    P PP_C1128 pp_c1128 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S258.get().clone(),
+    P PP_C1120 pp_c1120 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S256.get().clone(),
         false).map(drop) };
-    P PP_C1129 pp_c1129 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N136.get().clone(),
-        Nat::small(1024), PP_C1128.get().clone()).map(drop) };
-    P PP_C1130 pp_c1130 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1127.get().clone(),
-        PP_C1129.get().clone()).map(drop) };
-    P PP_C1131 pp_c1131 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S272.get().clone(),
+    P PP_C1121 pp_c1121 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N136.get().clone(),
+        Nat::small(1024), PP_C1120.get().clone()).map(drop) };
+    P PP_C1122 pp_c1122 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1119.get().clone(),
+        PP_C1121.get().clone()).map(drop) };
+    P PP_C1123 pp_c1123 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S270.get().clone(),
         PP_N145.get().clone(), true, false).map(drop) };
-    P PP_C1132 pp_c1132 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1124 pp_c1124 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?; term_ident_parenthesizer(m) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S273.get().clone()).map(drop) } };
-    P PP_C1133 pp_c1133 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N145.get().clone(),
-        Nat::small(1024), PP_C1132.get().clone()).map(drop) };
-    P PP_C1134 pp_c1134 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1131.get().clone(),
-        PP_C1133.get().clone()).map(drop) };
-    F PP_C1135 pp_c1135 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S270.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S271.get().clone()).map(drop) } };
+    P PP_C1125 pp_c1125 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N145.get().clone(),
+        Nat::small(1024), PP_C1124.get().clone()).map(drop) };
+    P PP_C1126 pp_c1126 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1123.get().clone(),
+        PP_C1125.get().clone()).map(drop) };
+    F PP_C1127 pp_c1127 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S268.get().clone(),
         PP_N144.get().clone(), true, false).map(drop) };
-    F PP_C1136 pp_c1136 |m| { { { { { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    F PP_C1128 pp_c1128 |m| { { { { { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::pp::entries::interpolated_str_formatter(m,
         PP_C198.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
@@ -5750,228 +5710,228 @@ pp_closures! {
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S271.get().clone()).map(drop) } };
-    F PP_C1137 pp_c1137 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N144.get().clone(),
-        &Nat::small(1024), PP_C1136.get().clone()).map(drop) };
-    F PP_C1138 pp_c1138 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1135.get().clone(),
-        PP_C1137.get().clone()).map(drop) };
-    P PP_C1139 pp_c1139 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S268.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S269.get().clone()).map(drop) } };
+    F PP_C1129 pp_c1129 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N144.get().clone(),
+        &Nat::small(1024), PP_C1128.get().clone()).map(drop) };
+    F PP_C1130 pp_c1130 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1127.get().clone(),
+        PP_C1129.get().clone()).map(drop) };
+    P PP_C1131 pp_c1131 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S266.get().clone(),
         PP_N143.get().clone(), true, false).map(drop) };
-    P PP_C1140 pp_c1140 |m| { term_where_finally_subsection_parenthesizer(m) };
-    P PP_C1141 pp_c1141 |m| { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop) };
-    P PP_C1142 pp_c1142 |m| { { { { crate::grammar::gen_pp::extra::many_indent_parenthesizer(m,
-        PP_C1140.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_parenthesizer(m,
-        PP_C1141.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S269.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m,
+    P PP_C1132 pp_c1132 |m| { term_where_finally_subsection_parenthesizer(m) };
+    P PP_C1133 pp_c1133 |m| { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_parenthesizer(m).map(drop) };
+    P PP_C1134 pp_c1134 |m| { { { { crate::grammar::gen_pp::extra::many_indent_parenthesizer(m,
+        PP_C1132.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+        PP_C1133.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S267.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::pp_dedent_parenthesizer(m,
         PP_C437.get().clone()).map(drop) } };
-    P PP_C1143 pp_c1143 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N143.get().clone(),
-        Nat::small(1024), PP_C1142.get().clone()).map(drop) };
-    P PP_C1144 pp_c1144 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1139.get().clone(),
-        PP_C1143.get().clone()).map(drop) };
-    P PP_C1145 pp_c1145 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S266.get().clone(),
+    P PP_C1135 pp_c1135 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N143.get().clone(),
+        Nat::small(1024), PP_C1134.get().clone()).map(drop) };
+    P PP_C1136 pp_c1136 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1131.get().clone(),
+        PP_C1135.get().clone()).map(drop) };
+    P PP_C1137 pp_c1137 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S264.get().clone(),
         PP_N142.get().clone(), true, false).map(drop) };
-    P PP_C1146 pp_c1146 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S267.get().clone(),
+    P PP_C1138 pp_c1138 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S265.get().clone(),
         false).map(drop) };
-    P PP_C1147 pp_c1147 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N142.get().clone(),
-        Nat::small(1024), PP_C1146.get().clone()).map(drop) };
-    P PP_C1148 pp_c1148 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1145.get().clone(),
-        PP_C1147.get().clone()).map(drop) };
-    P PP_C1149 pp_c1149 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S265.get().clone(),
+    P PP_C1139 pp_c1139 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N142.get().clone(),
+        Nat::small(1024), PP_C1138.get().clone()).map(drop) };
+    P PP_C1140 pp_c1140 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1137.get().clone(),
+        PP_C1139.get().clone()).map(drop) };
+    P PP_C1141 pp_c1141 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S263.get().clone(),
         PP_N141.get().clone(), true, false).map(drop) };
-    P PP_C1150 pp_c1150 |m| { crate::pp::paren_entries::atomic_parenthesizer(m, PP_C816.get().clone()).map(drop) };
-    P PP_C1151 pp_c1151 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1150.get().clone()).map(drop) } };
-    P PP_C1152 pp_c1152 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N141.get().clone(),
-        Nat::small(1024), PP_C1151.get().clone()).map(drop) };
-    P PP_C1153 pp_c1153 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1149.get().clone(),
-        PP_C1152.get().clone()).map(drop) };
-    P PP_C1154 pp_c1154 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S264.get().clone(),
+    P PP_C1142 pp_c1142 |m| { crate::pp::paren_entries::atomic_parenthesizer(m, PP_C816.get().clone()).map(drop) };
+    P PP_C1143 pp_c1143 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1142.get().clone()).map(drop) } };
+    P PP_C1144 pp_c1144 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N141.get().clone(),
+        Nat::small(1024), PP_C1143.get().clone()).map(drop) };
+    P PP_C1145 pp_c1145 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1141.get().clone(),
+        PP_C1144.get().clone()).map(drop) };
+    P PP_C1146 pp_c1146 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S262.get().clone(),
         PP_N140.get().clone(), true, false).map(drop) };
-    P PP_C1155 pp_c1155 |m| { { term_match_alts_parenthesizer(m, PP_C11.get().clone())?;
+    P PP_C1147 pp_c1147 |m| { { term_match_alts_parenthesizer(m, PP_C11.get().clone())?;
         crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C2.get().clone()).map(drop) } };
-    P PP_C1156 pp_c1156 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N140.get().clone(),
-        Nat::small(1024), PP_C1155.get().clone()).map(drop) };
-    P PP_C1157 pp_c1157 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1154.get().clone(),
-        PP_C1156.get().clone()).map(drop) };
-    P PP_C1158 pp_c1158 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S263.get().clone(),
+    P PP_C1148 pp_c1148 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N140.get().clone(),
+        Nat::small(1024), PP_C1147.get().clone()).map(drop) };
+    P PP_C1149 pp_c1149 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1146.get().clone(),
+        PP_C1148.get().clone()).map(drop) };
+    P PP_C1150 pp_c1150 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S261.get().clone(),
         PP_N139.get().clone(), false, false).map(drop) };
-    P PP_C1159 pp_c1159 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S240.get().clone()).map(drop)?;
+    P PP_C1151 pp_c1151 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S238.get().clone()).map(drop)?;
         crate::pp::paren_entries::check_no_ws_before_parenthesizer(m).map(drop) } };
-    P PP_C1160 pp_c1160 |m| { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1152 pp_c1152 |m| { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
-        Exception> { { { crate::pp::paren_entries::not_followed_by_parenthesizer(m, &PP_C1159.get().clone()).map(drop)?;
+        Exception> { { { crate::pp::paren_entries::not_followed_by_parenthesizer(m, &PP_C1151.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::hygiene_info_parenthesizer(m).map(drop) }) };
-    P PP_C1161 pp_c1161 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N139.get().clone(),
-        Nat::small(1024), PP_C1160.get().clone()).map(drop) };
-    P PP_C1162 pp_c1162 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1158.get().clone(),
-        PP_C1161.get().clone()).map(drop) };
-    P PP_C1163 pp_c1163 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S259.get().clone(),
+    P PP_C1153 pp_c1153 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N139.get().clone(),
+        Nat::small(1024), PP_C1152.get().clone()).map(drop) };
+    P PP_C1154 pp_c1154 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1150.get().clone(),
+        PP_C1153.get().clone()).map(drop) };
+    P PP_C1155 pp_c1155 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S257.get().clone(),
         PP_N137.get().clone(), true, false).map(drop) };
-    P PP_C1164 pp_c1164 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1156 pp_c1156 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_binder_ident_parenthesizer(m).map(drop) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_bracketed_binder_parenthesizer(m, false).map(drop) })?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } };
-    P PP_C1165 pp_c1165 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1157 pp_c1157 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S11.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::term_basic::term_opt_type_parenthesizer(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::many1_parenthesizer(m, PP_C1164.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::unicode_symbol_parenthesizer(m, PP_S260.get().clone(), PP_S259.get().clone(),
+        crate::grammar::gen_pp::extra::many1_parenthesizer(m, PP_C1156.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::unicode_symbol_parenthesizer(m, PP_S258.get().clone(), PP_S257.get().clone(),
         false).map(drop) } };
-    P PP_C1166 pp_c1166 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N137.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1165.get().clone()).map(drop) };
-    P PP_C1167 pp_c1167 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1163.get().clone(),
-        PP_C1166.get().clone()).map(drop) };
-    F PP_C1168 pp_c1168 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S261.get().clone(),
+    P PP_C1158 pp_c1158 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N137.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1157.get().clone()).map(drop) };
+    P PP_C1159 pp_c1159 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1155.get().clone(),
+        PP_C1158.get().clone()).map(drop) };
+    F PP_C1160 pp_c1160 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S259.get().clone(),
         PP_N138.get().clone(), true, false).map(drop) };
-    F PP_C1169 pp_c1169 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1161 pp_c1161 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?; term_ident_formatter(m) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S262.get().clone()).map(drop) } };
-    F PP_C1170 pp_c1170 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N138.get().clone(),
-        &Nat::small(1024), PP_C1169.get().clone()).map(drop) };
-    F PP_C1171 pp_c1171 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1168.get().clone(),
-        PP_C1170.get().clone()).map(drop) };
-    F PP_C1172 pp_c1172 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S274.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S260.get().clone()).map(drop) } };
+    F PP_C1162 pp_c1162 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N138.get().clone(),
+        &Nat::small(1024), PP_C1161.get().clone()).map(drop) };
+    F PP_C1163 pp_c1163 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1160.get().clone(),
+        PP_C1162.get().clone()).map(drop) };
+    F PP_C1164 pp_c1164 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S272.get().clone(),
         PP_N146.get().clone(), false, false).map(drop) };
-    F PP_C1173 pp_c1173 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    F PP_C1165 pp_c1165 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S1.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_match_alts_formatter(m, PP_C198.get().clone()) })?; term_let_id_lhs_formatter(m) } };
-    F PP_C1174 pp_c1174 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N146.get().clone(),
-        &Nat::small(1024), PP_C1173.get().clone()).map(drop) };
-    F PP_C1175 pp_c1175 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1172.get().clone(),
-        PP_C1174.get().clone()).map(drop) };
-    F PP_C1176 pp_c1176 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S275.get().clone(),
+    F PP_C1166 pp_c1166 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N146.get().clone(),
+        &Nat::small(1024), PP_C1165.get().clone()).map(drop) };
+    F PP_C1167 pp_c1167 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1164.get().clone(),
+        PP_C1166.get().clone()).map(drop) };
+    F PP_C1168 pp_c1168 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S273.get().clone(),
         PP_N147.get().clone(), true, false).map(drop) };
-    F PP_C1177 pp_c1177 |m| { term_with_anonymous_antiquot_formatter(m) };
-    F PP_C1178 pp_c1178 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1169 pp_c1169 |m| { term_with_anonymous_antiquot_formatter(m) };
+    F PP_C1170 pp_c1170 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C1177.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C1169.get().clone()).map(drop) }?;
         term_opt_expr_precedence_formatter(m) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
-        PP_S275.get().clone()).map(drop) } };
-    F PP_C1179 pp_c1179 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N147.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1178.get().clone()).map(drop) };
-    F PP_C1180 pp_c1180 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1176.get().clone(),
-        PP_C1179.get().clone()).map(drop) };
-    F PP_C1181 pp_c1181 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S276.get().clone(),
+        PP_S273.get().clone()).map(drop) } };
+    F PP_C1171 pp_c1171 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N147.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1170.get().clone()).map(drop) };
+    F PP_C1172 pp_c1172 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1168.get().clone(),
+        PP_C1171.get().clone()).map(drop) };
+    F PP_C1173 pp_c1173 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S274.get().clone(),
         PP_N148.get().clone(), true, false).map(drop) };
-    F PP_C1182 pp_c1182 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C1174 pp_c1174 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S161.get().clone()).map(drop) } };
-    F PP_C1183 pp_c1183 |m| { crate::grammar::gen_pp::term_basic::term_struct_inst_field_formatter(m).map(drop) };
-    F PP_C1184 pp_c1184 |m| { crate::grammar::pp_hand::sep_by_indent_formatter(m, PP_C1183.get().clone(),
+    F PP_C1175 pp_c1175 |m| { crate::grammar::gen_pp::term_basic::term_struct_inst_field_formatter(m).map(drop) };
+    F PP_C1176 pp_c1176 |m| { crate::grammar::pp_hand::sep_by_indent_formatter(m, PP_C1175.get().clone(),
         &PP_S11.get().clone(), PP_C141.get().clone()).map(drop) };
-    F PP_C1185 pp_c1185 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S277.get().clone()).map(drop)?;
+    F PP_C1177 pp_c1177 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S275.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::sep_by1_formatter(m, PP_C198.get().clone(), PP_S11.get().clone(),
         PP_C141.get().clone(), false).map(drop) } };
-    F PP_C1186 pp_c1186 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1185.get().clone()).map(drop) };
-    F PP_C1187 pp_c1187 |m| { { { { crate::grammar::gen_pp::extra::optional_formatter(m,
-        PP_C1182.get().clone()).map(drop)?;
+    F PP_C1178 pp_c1178 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1177.get().clone()).map(drop) };
+    F PP_C1179 pp_c1179 |m| { { { { crate::grammar::gen_pp::extra::optional_formatter(m,
+        PP_C1174.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_opt_ellipsis_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::term_basic::term_struct_inst_fields_formatter(m, PP_C1184.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C1186.get().clone()).map(drop) } };
-    F PP_C1188 pp_c1188 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S278.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C1187.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S279.get().clone()).map(drop) } };
-    F PP_C1189 pp_c1189 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N148.get().clone(),
-        &Nat::small(1024), PP_C1188.get().clone()).map(drop) };
-    F PP_C1190 pp_c1190 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1181.get().clone(),
-        PP_C1189.get().clone()).map(drop) };
-    P PP_C1191 pp_c1191 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S280.get().clone(),
+        crate::grammar::gen_pp::term_basic::term_struct_inst_fields_formatter(m, PP_C1176.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::optional_formatter(m, PP_C1178.get().clone()).map(drop) } };
+    F PP_C1180 pp_c1180 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S276.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C1179.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S277.get().clone()).map(drop) } };
+    F PP_C1181 pp_c1181 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N148.get().clone(),
+        &Nat::small(1024), PP_C1180.get().clone()).map(drop) };
+    F PP_C1182 pp_c1182 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1173.get().clone(),
+        PP_C1181.get().clone()).map(drop) };
+    P PP_C1183 pp_c1183 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S278.get().clone(),
         PP_N149.get().clone(), true, false).map(drop) };
-    P PP_C1192 pp_c1192 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)?;
+    P PP_C1184 pp_c1184 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)?;
         term_ident_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S152.get().clone()).map(drop) } };
-    P PP_C1193 pp_c1193 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
+    P PP_C1185 pp_c1185 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C11.get().clone()).map(drop) }?;
-        crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1192.get().clone()).map(drop) } };
-    P PP_C1194 pp_c1194 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N149.get().clone(),
-        Nat::small(1024), PP_C1193.get().clone()).map(drop) };
-    P PP_C1195 pp_c1195 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1191.get().clone(),
-        PP_C1194.get().clone()).map(drop) };
-    F PP_C1196 pp_c1196 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S281.get().clone(),
+        crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1184.get().clone()).map(drop) } };
+    P PP_C1186 pp_c1186 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N149.get().clone(),
+        Nat::small(1024), PP_C1185.get().clone()).map(drop) };
+    P PP_C1187 pp_c1187 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1183.get().clone(),
+        PP_C1186.get().clone()).map(drop) };
+    F PP_C1188 pp_c1188 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S279.get().clone(),
         PP_N150.get().clone(), false, false).map(drop) };
-    F PP_C1197 pp_c1197 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
+    F PP_C1189 pp_c1189 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
         term_let_id_lhs_formatter(m) } };
-    F PP_C1198 pp_c1198 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
-        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1197.get().clone()).map(drop) } };
-    F PP_C1199 pp_c1199 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N150.get().clone(),
-        &Nat::small(1024), PP_C1198.get().clone()).map(drop) };
-    F PP_C1200 pp_c1200 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1196.get().clone(),
-        PP_C1199.get().clone()).map(drop) };
-    F PP_C1201 pp_c1201 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S282.get().clone(),
+    F PP_C1190 pp_c1190 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1189.get().clone()).map(drop) } };
+    F PP_C1191 pp_c1191 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N150.get().clone(),
+        &Nat::small(1024), PP_C1190.get().clone()).map(drop) };
+    F PP_C1192 pp_c1192 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1188.get().clone(),
+        PP_C1191.get().clone()).map(drop) };
+    F PP_C1193 pp_c1193 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S280.get().clone(),
         PP_N157.get().clone(), true, false).map(drop) };
-    F PP_C1202 pp_c1202 |m| { { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    F PP_C1194 pp_c1194 |m| { { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S161.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S10.get().clone()).map(drop) })?;
         crate::grammar::gen_pp::extra::many1_formatter(m, PP_C429.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S283.get().clone()).map(drop) } };
-    F PP_C1203 pp_c1203 |m| { crate::pp::entries::lookahead_formatter(m, &PP_C1202.get().clone()).map(drop) };
-    F PP_C1204 pp_c1204 |m| { { crate::grammar::gen_pp::term_basic::term_implicit_binder_formatter(m, false).map(drop)?;
-        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1203.get().clone()).map(drop) } };
-    P PP_C1205 pp_c1205 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S284.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S281.get().clone()).map(drop) } };
+    F PP_C1195 pp_c1195 |m| { crate::pp::entries::lookahead_formatter(m, &PP_C1194.get().clone()).map(drop) };
+    F PP_C1196 pp_c1196 |m| { { crate::grammar::gen_pp::term_basic::term_implicit_binder_formatter(m, false).map(drop)?;
+        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1195.get().clone()).map(drop) } };
+    P PP_C1197 pp_c1197 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S282.get().clone(),
         PP_N151.get().clone(), true, false).map(drop) };
-    P PP_C1206 pp_c1206 |m| { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+    P PP_C1198 pp_c1198 |m| { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::pp::paren_entries::check_col_gt_parenthesizer(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S285.get().clone()).map(drop) } };
-    P PP_C1207 pp_c1207 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1206.get().clone()).map(drop) } };
-    P PP_C1208 pp_c1208 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N151.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1207.get().clone()).map(drop) };
-    P PP_C1209 pp_c1209 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1205.get().clone(),
-        PP_C1208.get().clone()).map(drop) };
-    P PP_C1210 pp_c1210 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S16.get().clone()).map(drop) };
-    F PP_C1211 pp_c1211 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S35.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S283.get().clone()).map(drop) } };
+    P PP_C1199 pp_c1199 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1198.get().clone()).map(drop) } };
+    P PP_C1200 pp_c1200 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N151.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1199.get().clone()).map(drop) };
+    P PP_C1201 pp_c1201 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1197.get().clone(),
+        PP_C1200.get().clone()).map(drop) };
+    P PP_C1202 pp_c1202 |m| { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S16.get().clone()).map(drop) };
+    F PP_C1203 pp_c1203 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S35.get().clone(),
         PP_N9.get().clone(), false, false).map(drop) };
-    F PP_C1212 pp_c1212 |m| { { term_fun_binder_formatter(m)?;
+    F PP_C1204 pp_c1204 |m| { { term_fun_binder_formatter(m)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } };
-    F PP_C1213 pp_c1213 |m| { { { crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S36.get().clone(),
+    F PP_C1205 pp_c1205 |m| { { { crate::grammar::gen_pp::extra::unicode_symbol_formatter(m, PP_S36.get().clone(),
         PP_S37.get().clone(), true).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_opt_type_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::many1_formatter(m, PP_C1212.get().clone()).map(drop) } };
-    F PP_C1214 pp_c1214 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+        crate::grammar::gen_pp::extra::many1_formatter(m, PP_C1204.get().clone()).map(drop) } };
+    F PP_C1206 pp_c1206 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::pp_group_formatter(m, PP_C1213.get().clone()).map(drop) } };
-    F PP_C1215 pp_c1215 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N9.get().clone(),
-        &Nat::small(1024), PP_C1214.get().clone()).map(drop) };
-    F PP_C1216 pp_c1216 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1211.get().clone(),
-        PP_C1215.get().clone()).map(drop) };
-    F PP_C1217 pp_c1217 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S33.get().clone(),
+        crate::grammar::gen_pp::extra::pp_group_formatter(m, PP_C1205.get().clone()).map(drop) } };
+    F PP_C1207 pp_c1207 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N9.get().clone(),
+        &Nat::small(1024), PP_C1206.get().clone()).map(drop) };
+    F PP_C1208 pp_c1208 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1203.get().clone(),
+        PP_C1207.get().clone()).map(drop) };
+    F PP_C1209 pp_c1209 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S33.get().clone(),
         PP_N8.get().clone(), true, false).map(drop) };
-    F PP_C1218 pp_c1218 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S34.get().clone(),
+    F PP_C1210 pp_c1210 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S34.get().clone(),
         false).map(drop) };
-    F PP_C1219 pp_c1219 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N8.get().clone(),
+    F PP_C1211 pp_c1211 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N8.get().clone(),
+        &Nat::small(1024), PP_C1210.get().clone()).map(drop) };
+    F PP_C1212 pp_c1212 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1209.get().clone(),
+        PP_C1211.get().clone()).map(drop) };
+    F PP_C1213 pp_c1213 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S31.get().clone(),
+        PP_N7.get().clone(), true, false).map(drop) };
+    F PP_C1214 pp_c1214 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S32.get().clone()).map(drop) } };
+    F PP_C1215 pp_c1215 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N7.get().clone(),
+        &Nat::small(1024), PP_C1214.get().clone()).map(drop) };
+    F PP_C1216 pp_c1216 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1213.get().clone(),
+        PP_C1215.get().clone()).map(drop) };
+    F PP_C1217 pp_c1217 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S29.get().clone(),
+        PP_N6.get().clone(), true, false).map(drop) };
+    F PP_C1218 pp_c1218 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S30.get().clone()).map(drop) };
+    F PP_C1219 pp_c1219 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N6.get().clone(),
         &Nat::small(1024), PP_C1218.get().clone()).map(drop) };
     F PP_C1220 pp_c1220 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1217.get().clone(),
         PP_C1219.get().clone()).map(drop) };
-    F PP_C1221 pp_c1221 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S31.get().clone(),
-        PP_N7.get().clone(), true, false).map(drop) };
-    F PP_C1222 pp_c1222 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S32.get().clone()).map(drop) } };
-    F PP_C1223 pp_c1223 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N7.get().clone(),
-        &Nat::small(1024), PP_C1222.get().clone()).map(drop) };
-    F PP_C1224 pp_c1224 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1221.get().clone(),
-        PP_C1223.get().clone()).map(drop) };
-    F PP_C1225 pp_c1225 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S29.get().clone(),
-        PP_N6.get().clone(), true, false).map(drop) };
-    F PP_C1226 pp_c1226 |m| { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S30.get().clone()).map(drop) };
-    F PP_C1227 pp_c1227 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N6.get().clone(),
-        &Nat::small(1024), PP_C1226.get().clone()).map(drop) };
-    F PP_C1228 pp_c1228 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1225.get().clone(),
-        PP_C1227.get().clone()).map(drop) };
-    F PP_C1229 pp_c1229 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S28.get().clone(),
+    F PP_C1221 pp_c1221 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S28.get().clone(),
         PP_N154.get().clone(), true, true).map(drop) };
-    F PP_C1230 pp_c1230 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
+    F PP_C1222 pp_c1222 |m| { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_fun_strict_implicit_binder_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { term_fun_implicit_binder_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),
@@ -5979,21 +5939,21 @@ pp_closures! {
         Exception> { crate::grammar::gen_pp::term_basic::term_inst_binder_formatter(m).map(drop) },
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }) }) }) };
-    F PP_C1231 pp_c1231 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S26.get().clone(),
+    F PP_C1223 pp_c1223 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S26.get().clone(),
         PP_N5.get().clone(), true, false).map(drop) };
-    F PP_C1232 pp_c1232 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C1224 pp_c1224 |m| { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S27.get().clone()).map(drop) } };
-    F PP_C1233 pp_c1233 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
-        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1232.get().clone()).map(drop) } };
-    F PP_C1234 pp_c1234 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N5.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1233.get().clone()).map(drop) };
-    F PP_C1235 pp_c1235 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1231.get().clone(),
-        PP_C1234.get().clone()).map(drop) };
-    P PP_C1236 pp_c1236 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S24.get().clone(),
+    F PP_C1225 pp_c1225 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
+        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1224.get().clone()).map(drop) } };
+    F PP_C1226 pp_c1226 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N5.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1225.get().clone()).map(drop) };
+    F PP_C1227 pp_c1227 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1223.get().clone(),
+        PP_C1226.get().clone()).map(drop) };
+    P PP_C1228 pp_c1228 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S24.get().clone(),
         PP_N4.get().clone(), false, false).map(drop) };
-    P PP_C1237 pp_c1237 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S25.get().clone(),
+    P PP_C1229 pp_c1229 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_parenthesizer(m, PP_S25.get().clone(),
         false).map(drop) };
-    P PP_C1238 pp_c1238 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1230 pp_c1230 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { term_let_pat_decl_parenthesizer(m, true) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
@@ -6002,208 +5962,208 @@ pp_closures! {
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { term_let_pat_decl_parenthesizer(m, false) },
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { term_let_eqns_decl_parenthesizer(m) }) }) })?;
-        crate::pp::paren_entries::not_followed_by_parenthesizer(m, &PP_C1237.get().clone()).map(drop) } };
-    P PP_C1239 pp_c1239 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N4.get().clone(),
-        Nat::small(1024), PP_C1238.get().clone()).map(drop) };
-    P PP_C1240 pp_c1240 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1236.get().clone(),
-        PP_C1239.get().clone()).map(drop) };
-    F PP_C1241 pp_c1241 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S23.get().clone(),
+        crate::pp::paren_entries::not_followed_by_parenthesizer(m, &PP_C1229.get().clone()).map(drop) } };
+    P PP_C1231 pp_c1231 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N4.get().clone(),
+        Nat::small(1024), PP_C1230.get().clone()).map(drop) };
+    P PP_C1232 pp_c1232 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1228.get().clone(),
+        PP_C1231.get().clone()).map(drop) };
+    F PP_C1233 pp_c1233 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S23.get().clone(),
         PP_N153.get().clone(), true, false).map(drop) };
-    F PP_C1242 pp_c1242 |m| { { crate::grammar::gen_pp::attr::attr_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
+    F PP_C1234 pp_c1234 |m| { { crate::grammar::gen_pp::attr::attr_parser_formatter_entry(m, &Nat::small(0)).map(drop)?;
         term_attr_kind_formatter(m) } };
-    F PP_C1243 pp_c1243 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N153.get().clone(),
-        &Nat::small(1024), PP_C1242.get().clone()).map(drop) };
-    F PP_C1244 pp_c1244 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1241.get().clone(),
-        PP_C1243.get().clone()).map(drop) };
-    F PP_C1245 pp_c1245 |m| { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N153.get().clone(),
-        PP_C1244.get().clone()).map(drop) };
-    F PP_C1246 pp_c1246 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S21.get().clone(),
+    F PP_C1235 pp_c1235 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N153.get().clone(),
+        &Nat::small(1024), PP_C1234.get().clone()).map(drop) };
+    F PP_C1236 pp_c1236 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1233.get().clone(),
+        PP_C1235.get().clone()).map(drop) };
+    F PP_C1237 pp_c1237 |m| { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N153.get().clone(),
+        PP_C1236.get().clone()).map(drop) };
+    F PP_C1238 pp_c1238 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S21.get().clone(),
         PP_N3.get().clone(), true, false).map(drop) };
-    F PP_C1247 pp_c1247 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
+    F PP_C1239 pp_c1239 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S21.get().clone(), false).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S2.get().clone()).map(drop) } };
-    F PP_C1248 pp_c1248 |m| { { { { crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop)?;
+    F PP_C1240 pp_c1240 |m| { { { { crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C198.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1247.get().clone()).map(drop) } };
-    F PP_C1249 pp_c1249 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N3.get().clone(),
-        &Nat::small(1024), PP_C1248.get().clone()).map(drop) };
-    F PP_C1250 pp_c1250 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1246.get().clone(),
-        PP_C1249.get().clone()).map(drop) };
-    F PP_C1251 pp_c1251 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S17.get().clone(),
+        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1239.get().clone()).map(drop) } };
+    F PP_C1241 pp_c1241 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N3.get().clone(),
+        &Nat::small(1024), PP_C1240.get().clone()).map(drop) };
+    F PP_C1242 pp_c1242 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1238.get().clone(),
+        PP_C1241.get().clone()).map(drop) };
+    F PP_C1243 pp_c1243 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S17.get().clone(),
         PP_N1.get().clone(), true, false).map(drop) };
-    F PP_C1252 pp_c1252 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1244 pp_c1244 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::optional_formatter(m,
-        PP_C984.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
+        PP_C976.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S1.get().clone()).map(drop) } };
-    F PP_C1253 pp_c1253 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N1.get().clone(),
-        &Nat::small(1024), PP_C1252.get().clone()).map(drop) };
-    F PP_C1254 pp_c1254 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1251.get().clone(),
-        PP_C1253.get().clone()).map(drop) };
-    F PP_C1255 pp_c1255 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S19.get().clone(),
+    F PP_C1245 pp_c1245 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N1.get().clone(),
+        &Nat::small(1024), PP_C1244.get().clone()).map(drop) };
+    F PP_C1246 pp_c1246 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1243.get().clone(),
+        PP_C1245.get().clone()).map(drop) };
+    F PP_C1247 pp_c1247 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S19.get().clone(),
         PP_N2.get().clone(), true, false).map(drop) };
-    F PP_C1256 pp_c1256 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1248 pp_c1248 |m| { { { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?; term_ident_formatter(m) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S20.get().clone()).map(drop) } };
-    F PP_C1257 pp_c1257 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N2.get().clone(),
-        &Nat::small(1024), PP_C1256.get().clone()).map(drop) };
-    F PP_C1258 pp_c1258 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1255.get().clone(),
-        PP_C1257.get().clone()).map(drop) };
-    P PP_C1259 pp_c1259 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S171.get().clone(),
-        PP_N84.get().clone(), true, false).map(drop) };
-    P PP_C1260 pp_c1260 |m| { crate::grammar::gen_pp::extra::sep_by_parenthesizer(m, PP_C11.get().clone(),
+    F PP_C1249 pp_c1249 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N2.get().clone(),
+        &Nat::small(1024), PP_C1248.get().clone()).map(drop) };
+    F PP_C1250 pp_c1250 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1247.get().clone(),
+        PP_C1249.get().clone()).map(drop) };
+    P PP_C1251 pp_c1251 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S171.get().clone(),
+        PP_N85.get().clone(), true, false).map(drop) };
+    P PP_C1252 pp_c1252 |m| { crate::grammar::gen_pp::extra::sep_by_parenthesizer(m, PP_C11.get().clone(),
         PP_S11.get().clone(), PP_C353.get().clone(), true).map(drop) };
-    P PP_C1261 pp_c1261 |m| { crate::grammar::gen_pp::extra::without_forbidden_parenthesizer(m,
-        PP_C1260.get().clone()).map(drop) };
-    P PP_C1262 pp_c1262 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+    P PP_C1253 pp_c1253 |m| { crate::grammar::gen_pp::extra::without_forbidden_parenthesizer(m,
+        PP_C1252.get().clone()).map(drop) };
+    P PP_C1254 pp_c1254 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S172.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::without_position_parenthesizer(m,
-        PP_C1261.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_C1253.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S173.get().clone()).map(drop) } };
-    P PP_C1263 pp_c1263 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N84.get().clone(),
-        Nat::small(1024), PP_C1262.get().clone()).map(drop) };
-    P PP_C1264 pp_c1264 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1259.get().clone(),
-        PP_C1263.get().clone()).map(drop) };
-    F PP_C1265 pp_c1265 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S168.get().clone(),
-        PP_N83.get().clone(), true, false).map(drop) };
-    F PP_C1266 pp_c1266 |m| { { crate::grammar::gen_pp::term_basic::term_binder_ident_formatter(m).map(drop)?;
+    P PP_C1255 pp_c1255 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N85.get().clone(),
+        Nat::small(1024), PP_C1254.get().clone()).map(drop) };
+    P PP_C1256 pp_c1256 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1251.get().clone(),
+        PP_C1255.get().clone()).map(drop) };
+    F PP_C1257 pp_c1257 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S168.get().clone(),
+        PP_N84.get().clone(), true, false).map(drop) };
+    F PP_C1258 pp_c1258 |m| { { crate::grammar::gen_pp::term_basic::term_binder_ident_formatter(m).map(drop)?;
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) } };
-    F PP_C1267 pp_c1267 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S4.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::many_formatter(m, PP_C1266.get().clone()).map(drop) } };
-    F PP_C1268 pp_c1268 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1267.get().clone()).map(drop) };
-    F PP_C1269 pp_c1269 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S169.get().clone(),
+    F PP_C1259 pp_c1259 |m| { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S4.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::many_formatter(m, PP_C1258.get().clone()).map(drop) } };
+    F PP_C1260 pp_c1260 |m| { crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1259.get().clone()).map(drop) };
+    F PP_C1261 pp_c1261 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S169.get().clone(),
         false).map(drop) };
-    F PP_C1270 pp_c1270 |m| { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1262 pp_c1262 |m| { { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::optional_formatter(m,
-        PP_C1268.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::optional_formatter(m,
-        PP_C1269.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
+        PP_C1260.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::optional_formatter(m,
+        PP_C1261.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S170.get().clone()).map(drop) } };
-    F PP_C1271 pp_c1271 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N83.get().clone(),
-        &Nat::small(1024), PP_C1270.get().clone()).map(drop) };
-    F PP_C1272 pp_c1272 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1265.get().clone(),
-        PP_C1271.get().clone()).map(drop) };
-    F PP_C1273 pp_c1273 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S166.get().clone(),
+    F PP_C1263 pp_c1263 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N84.get().clone(),
+        &Nat::small(1024), PP_C1262.get().clone()).map(drop) };
+    F PP_C1264 pp_c1264 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1257.get().clone(),
+        PP_C1263.get().clone()).map(drop) };
+    F PP_C1265 pp_c1265 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S166.get().clone(),
         PP_N156.get().clone(), true, false).map(drop) };
-    F PP_C1274 pp_c1274 |m| { crate::pp::entries::parser_of_stack_formatter(m, &Nat::small(1),
+    F PP_C1266 pp_c1266 |m| { crate::pp::entries::parser_of_stack_formatter(m, &Nat::small(1),
         &Nat::small(0)).map(drop) };
-    F PP_C1275 pp_c1275 |m| { { { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
-        crate::grammar::pp_hand::inc_quot_depth_formatter(m, PP_C1274.get().clone()).map(drop) }?;
+    F PP_C1267 pp_c1267 |m| { { { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
+        crate::grammar::pp_hand::inc_quot_depth_formatter(m, PP_C1266.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S5.get().clone()).map(drop) }?; term_ident_formatter(m) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S167.get().clone()).map(drop) } };
-    F PP_C1276 pp_c1276 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N156.get().clone(),
-        &Nat::small(1024), PP_C1275.get().clone()).map(drop) };
-    F PP_C1277 pp_c1277 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1273.get().clone(),
-        PP_C1276.get().clone()).map(drop) };
-    F PP_C1278 pp_c1278 |m| { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N156.get().clone(),
-        PP_C1277.get().clone()).map(drop) };
-    F PP_C1279 pp_c1279 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S164.get().clone(),
-        PP_N82.get().clone(), true, false).map(drop) };
-    F PP_C1280 pp_c1280 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
+    F PP_C1268 pp_c1268 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N156.get().clone(),
+        &Nat::small(1024), PP_C1267.get().clone()).map(drop) };
+    F PP_C1269 pp_c1269 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1265.get().clone(),
+        PP_C1268.get().clone()).map(drop) };
+    F PP_C1270 pp_c1270 |m| { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N156.get().clone(),
+        PP_C1269.get().clone()).map(drop) };
+    F PP_C1271 pp_c1271 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S164.get().clone(),
+        PP_N83.get().clone(), true, false).map(drop) };
+    F PP_C1272 pp_c1272 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S165.get().clone()).map(drop) }?;
         crate::pp::formatter::pp_dedent_formatter(m, PP_C127.get().clone()).map(drop) } };
-    F PP_C1281 pp_c1281 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N82.get().clone(),
-        &Nat::small(1024), PP_C1280.get().clone()).map(drop) };
-    F PP_C1282 pp_c1282 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1279.get().clone(),
-        PP_C1281.get().clone()).map(drop) };
-    F PP_C1283 pp_c1283 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S162.get().clone(),
-        PP_N81.get().clone(), true, false).map(drop) };
-    F PP_C1284 pp_c1284 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S163.get().clone(),
+    F PP_C1273 pp_c1273 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N83.get().clone(),
+        &Nat::small(1024), PP_C1272.get().clone()).map(drop) };
+    F PP_C1274 pp_c1274 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1271.get().clone(),
+        PP_C1273.get().clone()).map(drop) };
+    F PP_C1275 pp_c1275 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S162.get().clone(),
+        PP_N82.get().clone(), true, false).map(drop) };
+    F PP_C1276 pp_c1276 |m| { crate::grammar::gen_pp::extra::non_reserved_symbol_formatter(m, PP_S163.get().clone(),
         false).map(drop) };
-    F PP_C1285 pp_c1285 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N81.get().clone(),
-        &Nat::small(1024), PP_C1284.get().clone()).map(drop) };
-    F PP_C1286 pp_c1286 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1283.get().clone(),
-        PP_C1285.get().clone()).map(drop) };
-    P PP_C1287 pp_c1287 |m| { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    F PP_C1277 pp_c1277 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N82.get().clone(),
+        &Nat::small(1024), PP_C1276.get().clone()).map(drop) };
+    F PP_C1278 pp_c1278 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1275.get().clone(),
+        PP_C1277.get().clone()).map(drop) };
+    P PP_C1279 pp_c1279 |m| { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S161.get().clone()).map(drop) }, &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::term_basic::term_strict_implicit_right_bracket_parenthesizer(m).map(drop) })?;
         crate::grammar::gen_pp::extra::many1_parenthesizer(m, PP_C713.get().clone()).map(drop) }?;
         crate::grammar::gen_pp::term_basic::term_strict_implicit_left_bracket_parenthesizer(m).map(drop) } };
-    P PP_C1288 pp_c1288 |m| { crate::pp::paren_entries::lookahead_parenthesizer(m, &PP_C1287.get().clone()).map(drop) };
-    P PP_C1289 pp_c1289 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S159.get().clone(),
-        PP_N79.get().clone(), true, false).map(drop) };
-    P PP_C1290 pp_c1290 |m| { { term_suffices_decl_parenthesizer(m)?;
+    P PP_C1280 pp_c1280 |m| { crate::pp::paren_entries::lookahead_parenthesizer(m, &PP_C1279.get().clone()).map(drop) };
+    P PP_C1281 pp_c1281 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S159.get().clone(),
+        PP_N80.get().clone(), true, false).map(drop) };
+    P PP_C1282 pp_c1282 |m| { { term_suffices_decl_parenthesizer(m)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S160.get().clone()).map(drop) } };
-    P PP_C1291 pp_c1291 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1290.get().clone()).map(drop) } };
-    P PP_C1292 pp_c1292 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N79.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1291.get().clone()).map(drop) };
-    P PP_C1293 pp_c1293 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1289.get().clone(),
-        PP_C1292.get().clone()).map(drop) };
-    F PP_C1294 pp_c1294 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S252.get().clone(),
+    P PP_C1283 pp_c1283 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1282.get().clone()).map(drop) } };
+    P PP_C1284 pp_c1284 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N80.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1283.get().clone()).map(drop) };
+    P PP_C1285 pp_c1285 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1281.get().clone(),
+        PP_C1284.get().clone()).map(drop) };
+    F PP_C1286 pp_c1286 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S250.get().clone(),
         PP_N133.get().clone(), true, false).map(drop) };
-    F PP_C1295 pp_c1295 |m| { { crate::grammar::gen_pp::extra::sep_by1_formatter(m, PP_C198.get().clone(),
+    F PP_C1287 pp_c1287 |m| { { crate::grammar::gen_pp::extra::sep_by1_formatter(m, PP_C198.get().clone(),
         PP_S11.get().clone(), PP_C141.get().clone(), false).map(drop)?; crate::grammar::gen_pp::extra::symbol_formatter(m,
-        PP_S253.get().clone()).map(drop) } };
-    F PP_C1296 pp_c1296 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N133.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1295.get().clone()).map(drop) };
-    F PP_C1297 pp_c1297 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1294.get().clone(),
-        PP_C1296.get().clone()).map(drop) };
-    P PP_C1298 pp_c1298 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S248.get().clone(),
+        PP_S251.get().clone()).map(drop) } };
+    F PP_C1288 pp_c1288 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N133.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1287.get().clone()).map(drop) };
+    F PP_C1289 pp_c1289 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1286.get().clone(),
+        PP_C1288.get().clone()).map(drop) };
+    P PP_C1290 pp_c1290 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S246.get().clone(),
         PP_N131.get().clone(), true, false).map(drop) };
-    P PP_C1299 pp_c1299 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+    P PP_C1291 pp_c1291 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } };
-    P PP_C1300 pp_c1300 |m| { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
-        PP_C1299.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S249.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1292 pp_c1292 |m| { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+        PP_C1291.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S247.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         Nat::small(0)).map(drop) } };
-    P PP_C1301 pp_c1301 |m| { crate::grammar::gen_pp::extra::without_forbidden_parenthesizer(m,
-        PP_C1300.get().clone()).map(drop) };
-    P PP_C1302 pp_c1302 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
-        crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C1301.get().clone()).map(drop) }?;
+    P PP_C1293 pp_c1293 |m| { crate::grammar::gen_pp::extra::without_forbidden_parenthesizer(m,
+        PP_C1292.get().clone()).map(drop) };
+    P PP_C1294 pp_c1294 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S22.get().clone()).map(drop)?;
+        crate::grammar::gen_pp::extra::without_position_parenthesizer(m, PP_C1293.get().clone()).map(drop) }?;
         term_hygienic_l_paren_parenthesizer(m) } };
-    P PP_C1303 pp_c1303 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N131.get().clone(),
-        Nat::small(1024), PP_C1302.get().clone()).map(drop) };
-    P PP_C1304 pp_c1304 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1298.get().clone(),
-        PP_C1303.get().clone()).map(drop) };
-    F PP_C1305 pp_c1305 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S250.get().clone(),
+    P PP_C1295 pp_c1295 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N131.get().clone(),
+        Nat::small(1024), PP_C1294.get().clone()).map(drop) };
+    P PP_C1296 pp_c1296 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1290.get().clone(),
+        PP_C1295.get().clone()).map(drop) };
+    F PP_C1297 pp_c1297 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S248.get().clone(),
         PP_N132.get().clone(), true, false).map(drop) };
-    F PP_C1306 pp_c1306 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    F PP_C1298 pp_c1298 |m| { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::pp::entries::interpolated_str_formatter(m,
         PP_C198.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m, &Nat::small(0)).map(drop) })?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S251.get().clone()).map(drop) } };
-    F PP_C1307 pp_c1307 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
-        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1306.get().clone()).map(drop) } };
-    F PP_C1308 pp_c1308 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N132.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1307.get().clone()).map(drop) };
-    F PP_C1309 pp_c1309 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1305.get().clone(),
-        PP_C1308.get().clone()).map(drop) };
-    P PP_C1310 pp_c1310 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S246.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S249.get().clone()).map(drop) } };
+    F PP_C1299 pp_c1299 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
+        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1298.get().clone()).map(drop) } };
+    F PP_C1300 pp_c1300 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N132.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1299.get().clone()).map(drop) };
+    F PP_C1301 pp_c1301 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1297.get().clone(),
+        PP_C1300.get().clone()).map(drop) };
+    P PP_C1302 pp_c1302 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S244.get().clone(),
         PP_N130.get().clone(), true, false).map(drop) };
-    P PP_C1311 pp_c1311 |m| { { crate::grammar::gen_pp::extra::hygiene_info_parenthesizer(m).map(drop)?;
-        crate::grammar::gen_pp::extra::unicode_symbol_parenthesizer(m, PP_S247.get().clone(), PP_S80.get().clone(),
+    P PP_C1303 pp_c1303 |m| { { crate::grammar::gen_pp::extra::hygiene_info_parenthesizer(m).map(drop)?;
+        crate::grammar::gen_pp::extra::unicode_symbol_parenthesizer(m, PP_S245.get().clone(), PP_S80.get().clone(),
         false).map(drop) } };
-    P PP_C1312 pp_c1312 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N130.get().clone(),
-        Nat::small(1024), PP_C1311.get().clone()).map(drop) };
-    P PP_C1313 pp_c1313 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1310.get().clone(),
-        PP_C1312.get().clone()).map(drop) };
-    P PP_C1314 pp_c1314 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S245.get().clone(),
+    P PP_C1304 pp_c1304 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N130.get().clone(),
+        Nat::small(1024), PP_C1303.get().clone()).map(drop) };
+    P PP_C1305 pp_c1305 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1302.get().clone(),
+        PP_C1304.get().clone()).map(drop) };
+    P PP_C1306 pp_c1306 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S243.get().clone(),
         PP_N129.get().clone(), true, false).map(drop) };
-    P PP_C1315 pp_c1315 |m| { { { term_let_decl_parenthesizer(m)?; term_let_config_parenthesizer(m) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S245.get().clone()).map(drop) } };
-    P PP_C1316 pp_c1316 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
-        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1315.get().clone()).map(drop) } };
-    P PP_C1317 pp_c1317 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N129.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1316.get().clone()).map(drop) };
-    P PP_C1318 pp_c1318 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1314.get().clone(),
-        PP_C1317.get().clone()).map(drop) };
-    F PP_C1319 pp_c1319 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S244.get().clone(),
+    P PP_C1307 pp_c1307 |m| { { { term_let_decl_parenthesizer(m)?; term_let_config_parenthesizer(m) }?;
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S243.get().clone()).map(drop) } };
+    P PP_C1308 pp_c1308 |m| { { term_opt_semicolon_parenthesizer(m, PP_C11.get().clone())?;
+        crate::pp::paren_entries::with_position_parenthesizer(m, PP_C1307.get().clone()).map(drop) } };
+    P PP_C1309 pp_c1309 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N129.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1308.get().clone()).map(drop) };
+    P PP_C1310 pp_c1310 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1306.get().clone(),
+        PP_C1309.get().clone()).map(drop) };
+    F PP_C1311 pp_c1311 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S242.get().clone(),
         PP_N128.get().clone(), true, false).map(drop) };
-    F PP_C1320 pp_c1320 |m| { { { term_let_decl_formatter(m)?; term_let_config_formatter(m) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S244.get().clone()).map(drop) } };
-    F PP_C1321 pp_c1321 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
-        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1320.get().clone()).map(drop) } };
-    F PP_C1322 pp_c1322 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N128.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1321.get().clone()).map(drop) };
-    F PP_C1323 pp_c1323 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1319.get().clone(),
-        PP_C1322.get().clone()).map(drop) };
-    F PP_C1324 pp_c1324 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S242.get().clone(),
+    F PP_C1312 pp_c1312 |m| { { { term_let_decl_formatter(m)?; term_let_config_formatter(m) }?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S242.get().clone()).map(drop) } };
+    F PP_C1313 pp_c1313 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
+        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1312.get().clone()).map(drop) } };
+    F PP_C1314 pp_c1314 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N128.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1313.get().clone()).map(drop) };
+    F PP_C1315 pp_c1315 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1311.get().clone(),
+        PP_C1314.get().clone()).map(drop) };
+    F PP_C1316 pp_c1316 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S240.get().clone(),
         PP_N127.get().clone(), true, false).map(drop) };
-    F PP_C1325 pp_c1325 |m| { { { { { { slean_lean::pp::formatter::orelse_formatter_with(m,
+    F PP_C1317 pp_c1317 |m| { { { { { { slean_lean::pp::formatter::orelse_formatter_with(m,
         &|m: &mut FormatterM<'_>| -> Result<(), Exception> { crate::pp::entries::interpolated_str_formatter(m,
         PP_C198.get().clone()).map(drop) }, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
@@ -6213,118 +6173,118 @@ pp_closures! {
         crate::grammar::gen_pp::extra::lean_pp_space_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &crate::lean_globals::lean::parser::types::MAX_PREC.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S243.get().clone()).map(drop) } };
-    F PP_C1326 pp_c1326 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N127.get().clone(),
-        &Nat::small(1024), PP_C1325.get().clone()).map(drop) };
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S241.get().clone()).map(drop) } };
+    F PP_C1318 pp_c1318 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N127.get().clone(),
+        &Nat::small(1024), PP_C1317.get().clone()).map(drop) };
+    F PP_C1319 pp_c1319 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1316.get().clone(),
+        PP_C1318.get().clone()).map(drop) };
+    F PP_C1320 pp_c1320 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S254.get().clone(),
+        PP_N135.get().clone(), true, false).map(drop) };
+    F PP_C1321 pp_c1321 |m| { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S253.get().clone()).map(drop) } };
+    F PP_C1322 pp_c1322 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N135.get().clone(),
+        &Nat::small(1024), PP_C1321.get().clone()).map(drop) };
+    F PP_C1323 pp_c1323 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1320.get().clone(),
+        PP_C1322.get().clone()).map(drop) };
+    F PP_C1324 pp_c1324 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S252.get().clone(),
+        PP_N134.get().clone(), true, false).map(drop) };
+    F PP_C1325 pp_c1325 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S253.get().clone()).map(drop) }?;
+        crate::pp::formatter::pp_allow_ungrouped_formatter(m).map(drop) } };
+    F PP_C1326 pp_c1326 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N134.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1325.get().clone()).map(drop) };
     F PP_C1327 pp_c1327 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1324.get().clone(),
         PP_C1326.get().clone()).map(drop) };
-    F PP_C1328 pp_c1328 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S256.get().clone(),
-        PP_N135.get().clone(), true, false).map(drop) };
-    F PP_C1329 pp_c1329 |m| { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S255.get().clone()).map(drop) } };
-    F PP_C1330 pp_c1330 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N135.get().clone(),
-        &Nat::small(1024), PP_C1329.get().clone()).map(drop) };
-    F PP_C1331 pp_c1331 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1328.get().clone(),
-        PP_C1330.get().clone()).map(drop) };
-    F PP_C1332 pp_c1332 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S254.get().clone(),
-        PP_N134.get().clone(), true, false).map(drop) };
-    F PP_C1333 pp_c1333 |m| { { { crate::grammar::gen_pp::term_basic::tactic_tactic_seq_indent_gt_formatter(m).map(drop)?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S255.get().clone()).map(drop) }?;
-        crate::pp::formatter::pp_allow_ungrouped_formatter(m).map(drop) } };
-    F PP_C1334 pp_c1334 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N134.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1333.get().clone()).map(drop) };
-    F PP_C1335 pp_c1335 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1332.get().clone(),
-        PP_C1334.get().clone()).map(drop) };
-    P PP_C1336 pp_c1336 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S276.get().clone(),
+    P PP_C1328 pp_c1328 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S274.get().clone(),
         PP_N148.get().clone(), true, false).map(drop) };
-    P PP_C1337 pp_c1337 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+    P PP_C1329 pp_c1329 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S161.get().clone()).map(drop) } };
-    P PP_C1338 pp_c1338 |m| { crate::grammar::gen_pp::term_basic::term_struct_inst_field_parenthesizer(m).map(drop) };
-    P PP_C1339 pp_c1339 |m| { crate::grammar::gen_pp::extra::sep_by_indent_parenthesizer(m, PP_C1338.get().clone(),
+    P PP_C1330 pp_c1330 |m| { crate::grammar::gen_pp::term_basic::term_struct_inst_field_parenthesizer(m).map(drop) };
+    P PP_C1331 pp_c1331 |m| { crate::grammar::gen_pp::extra::sep_by_indent_parenthesizer(m, PP_C1330.get().clone(),
         PP_S11.get().clone(), PP_C353.get().clone(), true).map(drop) };
-    P PP_C1340 pp_c1340 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S277.get().clone()).map(drop)?;
+    P PP_C1332 pp_c1332 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S275.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::sep_by1_parenthesizer(m, PP_C11.get().clone(), PP_S11.get().clone(),
         PP_C353.get().clone(), false).map(drop) } };
-    P PP_C1341 pp_c1341 |m| { crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1340.get().clone()).map(drop) };
-    P PP_C1342 pp_c1342 |m| { { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
-        PP_C1337.get().clone()).map(drop)?;
+    P PP_C1333 pp_c1333 |m| { crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1332.get().clone()).map(drop) };
+    P PP_C1334 pp_c1334 |m| { { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+        PP_C1329.get().clone()).map(drop)?;
         crate::grammar::gen_pp::term_basic::term_opt_ellipsis_parenthesizer(m).map(drop) }?;
-        crate::grammar::gen_pp::term_basic::term_struct_inst_fields_parenthesizer(m, PP_C1339.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1341.get().clone()).map(drop) } };
-    P PP_C1343 pp_c1343 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S278.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::without_position_parenthesizer(m,
-        PP_C1342.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S279.get().clone()).map(drop) } };
-    P PP_C1344 pp_c1344 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N148.get().clone(),
-        Nat::small(1024), PP_C1343.get().clone()).map(drop) };
-    P PP_C1345 pp_c1345 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1336.get().clone(),
-        PP_C1344.get().clone()).map(drop) };
-    P PP_C1346 pp_c1346 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S275.get().clone(),
+        crate::grammar::gen_pp::term_basic::term_struct_inst_fields_parenthesizer(m, PP_C1331.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1333.get().clone()).map(drop) } };
+    P PP_C1335 pp_c1335 |m| { { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S276.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::without_position_parenthesizer(m,
+        PP_C1334.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
+        PP_S277.get().clone()).map(drop) } };
+    P PP_C1336 pp_c1336 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N148.get().clone(),
+        Nat::small(1024), PP_C1335.get().clone()).map(drop) };
+    P PP_C1337 pp_c1337 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1328.get().clone(),
+        PP_C1336.get().clone()).map(drop) };
+    P PP_C1338 pp_c1338 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S273.get().clone(),
         PP_N147.get().clone(), true, false).map(drop) };
-    P PP_C1347 pp_c1347 |m| { term_with_anonymous_antiquot_parenthesizer(m) };
-    P PP_C1348 pp_c1348 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
+    P PP_C1339 pp_c1339 |m| { term_with_anonymous_antiquot_parenthesizer(m) };
+    P PP_C1340 pp_c1340 |m| { { { { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m,
         Nat::small(0)).map(drop)?; crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1347.get().clone()).map(drop) }?;
+        crate::grammar::gen_pp::extra::optional_parenthesizer(m, PP_C1339.get().clone()).map(drop) }?;
         term_opt_expr_precedence_parenthesizer(m) }?; crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
-        PP_S275.get().clone()).map(drop) } };
-    P PP_C1349 pp_c1349 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N147.get().clone(),
-        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1348.get().clone()).map(drop) };
-    P PP_C1350 pp_c1350 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1346.get().clone(),
-        PP_C1349.get().clone()).map(drop) };
-    P PP_C1351 pp_c1351 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S274.get().clone(),
+        PP_S273.get().clone()).map(drop) } };
+    P PP_C1341 pp_c1341 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N147.get().clone(),
+        crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1340.get().clone()).map(drop) };
+    P PP_C1342 pp_c1342 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1338.get().clone(),
+        PP_C1341.get().clone()).map(drop) };
+    P PP_C1343 pp_c1343 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S272.get().clone(),
         PP_N146.get().clone(), false, false).map(drop) };
-    P PP_C1352 pp_c1352 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1344 pp_c1344 |m| { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S1.get().clone()).map(drop) }, &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { term_match_alts_parenthesizer(m, PP_C11.get().clone()) })?; term_let_id_lhs_parenthesizer(m) } };
-    P PP_C1353 pp_c1353 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N146.get().clone(),
-        Nat::small(1024), PP_C1352.get().clone()).map(drop) };
-    P PP_C1354 pp_c1354 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1351.get().clone(),
-        PP_C1353.get().clone()).map(drop) };
-    F PP_C1355 pp_c1355 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S284.get().clone(),
+    P PP_C1345 pp_c1345 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N146.get().clone(),
+        Nat::small(1024), PP_C1344.get().clone()).map(drop) };
+    P PP_C1346 pp_c1346 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1343.get().clone(),
+        PP_C1345.get().clone()).map(drop) };
+    F PP_C1347 pp_c1347 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S282.get().clone(),
         PP_N151.get().clone(), true, false).map(drop) };
-    F PP_C1356 pp_c1356 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
+    F PP_C1348 pp_c1348 |m| { { { crate::grammar::gen_pp::extra::term_parser_formatter_entry(m,
         &Nat::small(0)).map(drop)?; crate::pp::entries::check_col_gt_formatter(m).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S285.get().clone()).map(drop) } };
-    F PP_C1357 pp_c1357 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
-        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1356.get().clone()).map(drop) } };
-    F PP_C1358 pp_c1358 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N151.get().clone(),
-        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1357.get().clone()).map(drop) };
-    F PP_C1359 pp_c1359 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1355.get().clone(),
-        PP_C1358.get().clone()).map(drop) };
-    P PP_C1360 pp_c1360 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S282.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S283.get().clone()).map(drop) } };
+    F PP_C1349 pp_c1349 |m| { { term_opt_semicolon_formatter(m, PP_C198.get().clone())?;
+        crate::grammar::gen_pp::extra::with_position_formatter(m, PP_C1348.get().clone()).map(drop) } };
+    F PP_C1350 pp_c1350 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N151.get().clone(),
+        &crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(), PP_C1349.get().clone()).map(drop) };
+    F PP_C1351 pp_c1351 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1347.get().clone(),
+        PP_C1350.get().clone()).map(drop) };
+    P PP_C1352 pp_c1352 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S280.get().clone(),
         PP_N157.get().clone(), true, false).map(drop) };
-    P PP_C1361 pp_c1361 |m| { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
+    P PP_C1353 pp_c1353 |m| { { { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { crate::grammar::gen_pp::extra::symbol_parenthesizer(m,
         PP_S161.get().clone()).map(drop) }, &|m: &mut ParenthesizerM<'_>| -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S10.get().clone()).map(drop) })?;
         crate::grammar::gen_pp::extra::many1_parenthesizer(m, PP_C713.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S283.get().clone()).map(drop) } };
-    P PP_C1362 pp_c1362 |m| { crate::pp::paren_entries::lookahead_parenthesizer(m, &PP_C1361.get().clone()).map(drop) };
-    P PP_C1363 pp_c1363 |m| { { crate::grammar::gen_pp::term_basic::term_implicit_binder_parenthesizer(m,
-        false).map(drop)?; crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1362.get().clone()).map(drop) } };
-    F PP_C1364 pp_c1364 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S280.get().clone(),
+        crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S281.get().clone()).map(drop) } };
+    P PP_C1354 pp_c1354 |m| { crate::pp::paren_entries::lookahead_parenthesizer(m, &PP_C1353.get().clone()).map(drop) };
+    P PP_C1355 pp_c1355 |m| { { crate::grammar::gen_pp::term_basic::term_implicit_binder_parenthesizer(m,
+        false).map(drop)?; crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1354.get().clone()).map(drop) } };
+    F PP_C1356 pp_c1356 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S278.get().clone(),
         PP_N149.get().clone(), true, false).map(drop) };
-    F PP_C1365 pp_c1365 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
+    F PP_C1357 pp_c1357 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S1.get().clone()).map(drop)?;
         term_ident_formatter(m) }?; crate::grammar::gen_pp::extra::symbol_formatter(m,
         PP_S152.get().clone()).map(drop) } };
-    F PP_C1366 pp_c1366 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
+    F PP_C1358 pp_c1358 |m| { { { crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S22.get().clone()).map(drop)?;
         crate::grammar::gen_pp::extra::without_position_formatter(m, PP_C198.get().clone()).map(drop) }?;
-        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1365.get().clone()).map(drop) } };
-    F PP_C1367 pp_c1367 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N149.get().clone(),
-        &Nat::small(1024), PP_C1366.get().clone()).map(drop) };
-    F PP_C1368 pp_c1368 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1364.get().clone(),
-        PP_C1367.get().clone()).map(drop) };
-    P PP_C1369 pp_c1369 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S281.get().clone(),
+        crate::grammar::gen_pp::extra::atomic_formatter(m, PP_C1357.get().clone()).map(drop) } };
+    F PP_C1359 pp_c1359 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N149.get().clone(),
+        &Nat::small(1024), PP_C1358.get().clone()).map(drop) };
+    F PP_C1360 pp_c1360 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1356.get().clone(),
+        PP_C1359.get().clone()).map(drop) };
+    P PP_C1361 pp_c1361 |m| { crate::grammar::gen_pp::extra::mk_antiquot_parenthesizer(m, PP_S279.get().clone(),
         PP_N150.get().clone(), false, false).map(drop) };
-    P PP_C1370 pp_c1370 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)?;
+    P PP_C1362 pp_c1362 |m| { { crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S1.get().clone()).map(drop)?;
         term_let_id_lhs_parenthesizer(m) } };
-    P PP_C1371 pp_c1371 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
-        crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1370.get().clone()).map(drop) } };
-    P PP_C1372 pp_c1372 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N150.get().clone(),
-        Nat::small(1024), PP_C1371.get().clone()).map(drop) };
-    P PP_C1373 pp_c1373 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1369.get().clone(),
-        PP_C1372.get().clone()).map(drop) };
+    P PP_C1363 pp_c1363 |m| { { crate::grammar::gen_pp::extra::term_parser_parenthesizer(m, Nat::small(0)).map(drop)?;
+        crate::pp::paren_entries::atomic_parenthesizer(m, PP_C1362.get().clone()).map(drop) } };
+    P PP_C1364 pp_c1364 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N150.get().clone(),
+        Nat::small(1024), PP_C1363.get().clone()).map(drop) };
+    P PP_C1365 pp_c1365 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C1361.get().clone(),
+        PP_C1364.get().clone()).map(drop) };
 }
 
 pp_names! {
@@ -6406,52 +6366,52 @@ pp_names! {
     PP_N75 = &["Lean", "Parser", "Term", "withAnonymousAntiquot"];
     PP_N76 = &["Lean", "Parser", "Term", "fun"];
     PP_N77 = &["Lean", "Parser", "Term", "quotedName"];
-    PP_N78 = &["Lean", "Parser", "Term", "haveI"];
-    PP_N79 = &["Lean", "Parser", "Term", "suffices"];
-    PP_N80 = &["Lean", "Parser", "Term", "matchExprAlts"];
-    PP_N81 = &["Lean", "Parser", "Term", "letOptZeta"];
-    PP_N82 = &["Lean", "Parser", "Termination", "decreasingBy"];
-    PP_N83 = &["Lean", "Parser", "Termination", "terminationBy"];
-    PP_N84 = &["Lean", "Parser", "Term", "anonymousCtor"];
-    PP_N85 = &["Lean", "Parser", "Term", "logNamedErrorAtMacro"];
-    PP_N86 = &["Lean", "Parser", "Term", "logNamedWarningMacro"];
-    PP_N87 = &["Lean", "Parser", "Term", "macroDollarArg"];
-    PP_N88 = &["Lean", "Parser", "Term", "explicitUniv"];
-    PP_N89 = &["Lean", "Parser", "Term", "doubleQuotedName"];
-    PP_N90 = &["Lean", "Parser", "Term", "show"];
-    PP_N91 = &["Lean", "Parser", "Term", "namedArgument"];
-    PP_N92 = &["Lean", "Parser", "Term", "attributes"];
-    PP_N93 = &["Lean", "Parser", "Term", "matchExprPat"];
-    PP_N94 = &["Lean", "Parser", "Term", "letPosOpt"];
-    PP_N95 = &["Lean", "Parser", "Term", "negConfigItem"];
-    PP_N96 = &["Lean", "Parser", "Term", "valueOf"];
-    PP_N97 = &["Lean", "Parser", "Term", "structInstDefault"];
-    PP_N98 = &["Lean", "Parser", "Term", "assert"];
-    PP_N99 = &["Lean", "Parser", "Term", "let_delayed"];
-    PP_N100 = &["Lean", "Parser", "Termination", "coinductiveFixpoint"];
-    PP_N101 = &["Lean", "Parser", "Term", "explicit"];
-    PP_N102 = &["Lean", "Parser", "Term", "matchAlts"];
-    PP_N103 = &["Lean", "Parser", "Term", "noErrorIfUnused"];
-    PP_N104 = &["Lean", "Parser", "Term", "namedPattern"];
-    PP_N105 = &["Lean", "Parser", "Term", "dotIdent"];
-    PP_N106 = &["Lean", "Parser", "Term", "privateDecl"];
-    PP_N107 = &["Lean", "Parser", "Term", "sufficesDecl"];
-    PP_N108 = &["Lean", "Parser", "Term", "trailing_parser"];
-    PP_N109 = &["Lean", "Parser", "Term", "letOptEq"];
-    PP_N110 = &["Lean", "Parser", "Term", "waitIfTypeMVar"];
-    PP_N111 = &["Lean", "Parser", "Term", "letOptPostponeValue"];
-    PP_N112 = &["Lean", "Parser", "Term", "prop"];
-    PP_N113 = &["Lean", "Parser", "Term", "configItem"];
-    PP_N114 = &["Lean", "Parser", "Term", "nofun"];
-    PP_N115 = &["Lean", "Parser", "Term", "matchExpr"];
-    PP_N116 = &["Lean", "Parser", "Term", "local"];
-    PP_N117 = &["Lean", "Parser", "Term", "letrec"];
-    PP_N118 = &["Lean", "Parser", "Term", "unop"];
-    PP_N119 = &["Lean", "Parser", "Term", "optConfig"];
-    PP_N120 = &["Lean", "Parser", "Term", "pipeProj"];
-    PP_N121 = &["Lean", "Parser", "Term", "inferInstanceAs"];
-    PP_N122 = &["Lean", "Parser", "Term", "panic"];
-    PP_N123 = &["Lean", "Parser", "Term", "contractEPosts"];
+    PP_N78 = &[];
+    PP_N79 = &["Lean", "Parser", "Term", "haveI"];
+    PP_N80 = &["Lean", "Parser", "Term", "suffices"];
+    PP_N81 = &["Lean", "Parser", "Term", "matchExprAlts"];
+    PP_N82 = &["Lean", "Parser", "Term", "letOptZeta"];
+    PP_N83 = &["Lean", "Parser", "Termination", "decreasingBy"];
+    PP_N84 = &["Lean", "Parser", "Termination", "terminationBy"];
+    PP_N85 = &["Lean", "Parser", "Term", "anonymousCtor"];
+    PP_N86 = &["Lean", "Parser", "Term", "logNamedErrorAtMacro"];
+    PP_N87 = &["Lean", "Parser", "Term", "logNamedWarningMacro"];
+    PP_N88 = &["Lean", "Parser", "Term", "macroDollarArg"];
+    PP_N89 = &["Lean", "Parser", "Term", "explicitUniv"];
+    PP_N90 = &["Lean", "Parser", "Term", "doubleQuotedName"];
+    PP_N91 = &["Lean", "Parser", "Term", "show"];
+    PP_N92 = &["Lean", "Parser", "Term", "namedArgument"];
+    PP_N93 = &["Lean", "Parser", "Term", "attributes"];
+    PP_N94 = &["Lean", "Parser", "Term", "matchExprPat"];
+    PP_N95 = &["Lean", "Parser", "Term", "letPosOpt"];
+    PP_N96 = &["Lean", "Parser", "Term", "negConfigItem"];
+    PP_N97 = &["Lean", "Parser", "Term", "valueOf"];
+    PP_N98 = &["Lean", "Parser", "Term", "structInstDefault"];
+    PP_N99 = &["Lean", "Parser", "Term", "assert"];
+    PP_N100 = &["Lean", "Parser", "Term", "let_delayed"];
+    PP_N101 = &["Lean", "Parser", "Termination", "coinductiveFixpoint"];
+    PP_N102 = &["Lean", "Parser", "Term", "explicit"];
+    PP_N103 = &["Lean", "Parser", "Term", "matchAlts"];
+    PP_N104 = &["Lean", "Parser", "Term", "noErrorIfUnused"];
+    PP_N105 = &["Lean", "Parser", "Term", "namedPattern"];
+    PP_N106 = &["Lean", "Parser", "Term", "dotIdent"];
+    PP_N107 = &["Lean", "Parser", "Term", "privateDecl"];
+    PP_N108 = &["Lean", "Parser", "Term", "sufficesDecl"];
+    PP_N109 = &["Lean", "Parser", "Term", "trailing_parser"];
+    PP_N110 = &["Lean", "Parser", "Term", "letOptEq"];
+    PP_N111 = &["Lean", "Parser", "Term", "waitIfTypeMVar"];
+    PP_N112 = &["Lean", "Parser", "Term", "letOptPostponeValue"];
+    PP_N113 = &["Lean", "Parser", "Term", "prop"];
+    PP_N114 = &["Lean", "Parser", "Term", "configItem"];
+    PP_N115 = &["Lean", "Parser", "Term", "nofun"];
+    PP_N116 = &["Lean", "Parser", "Term", "matchExpr"];
+    PP_N117 = &["Lean", "Parser", "Term", "local"];
+    PP_N118 = &["Lean", "Parser", "Term", "letrec"];
+    PP_N119 = &["Lean", "Parser", "Term", "unop"];
+    PP_N120 = &["Lean", "Parser", "Term", "optConfig"];
+    PP_N121 = &["Lean", "Parser", "Term", "pipeProj"];
+    PP_N122 = &["Lean", "Parser", "Term", "inferInstanceAs"];
+    PP_N123 = &["Lean", "Parser", "Term", "panic"];
     PP_N124 = &["Lean", "Parser", "Term", "mdataDiagnostic"];
     PP_N125 = &["Lean", "Parser", "Term", "paren"];
     PP_N126 = &["Lean", "Parser", "Term", "matchExprAlt"];
@@ -6724,55 +6684,53 @@ pp_strs! {
     PP_S232 = " <| ";
     PP_S233 = "panic";
     PP_S234 = "panic! ";
-    PP_S235 = "contractEPosts";
-    PP_S236 = "contract_eposts% ";
-    PP_S237 = "mdataDiagnostic";
-    PP_S238 = "]";
-    PP_S239 = "mdata";
-    PP_S240 = "[";
-    PP_S241 = "paren";
-    PP_S242 = "throwNamedErrorAtMacro";
-    PP_S243 = "throwNamedErrorAt ";
-    PP_S244 = "let";
-    PP_S245 = "have";
-    PP_S246 = "cdot";
-    PP_S247 = "·";
-    PP_S248 = "typeAscription";
-    PP_S249 = " :";
-    PP_S250 = "dbgTrace";
-    PP_S251 = "dbg_trace";
-    PP_S252 = "nomatch";
-    PP_S253 = "nomatch ";
-    PP_S254 = "byTactic";
-    PP_S255 = "by ";
-    PP_S256 = "byTactic'";
-    PP_S257 = "letOptGeneralize";
-    PP_S258 = "generalize";
-    PP_S259 = "forall";
-    PP_S260 = "∀";
-    PP_S261 = "binop";
-    PP_S262 = "binop% ";
-    PP_S263 = "letId";
-    PP_S264 = "structInstFieldEqns";
-    PP_S265 = "matchDiscr";
-    PP_S266 = "trueVal";
-    PP_S267 = "true";
-    PP_S268 = "whereFinally";
-    PP_S269 = "finally ";
-    PP_S270 = "logNamedWarningAtMacro";
-    PP_S271 = "logNamedWarningAt ";
-    PP_S272 = "binop_lazy";
-    PP_S273 = "binop_lazy% ";
-    PP_S274 = "letEqnsDecl";
-    PP_S275 = "leading_parser";
-    PP_S276 = "structInst";
-    PP_S277 = " with ";
-    PP_S278 = " }";
-    PP_S279 = "{ ";
-    PP_S280 = "valConfigItem";
-    PP_S281 = "letIdDecl";
-    PP_S282 = "implicitBinder";
-    PP_S283 = "{";
-    PP_S284 = "idbg";
-    PP_S285 = "idbg ";
+    PP_S235 = "mdataDiagnostic";
+    PP_S236 = "]";
+    PP_S237 = "mdata";
+    PP_S238 = "[";
+    PP_S239 = "paren";
+    PP_S240 = "throwNamedErrorAtMacro";
+    PP_S241 = "throwNamedErrorAt ";
+    PP_S242 = "let";
+    PP_S243 = "have";
+    PP_S244 = "cdot";
+    PP_S245 = "·";
+    PP_S246 = "typeAscription";
+    PP_S247 = " :";
+    PP_S248 = "dbgTrace";
+    PP_S249 = "dbg_trace";
+    PP_S250 = "nomatch";
+    PP_S251 = "nomatch ";
+    PP_S252 = "byTactic";
+    PP_S253 = "by ";
+    PP_S254 = "byTactic'";
+    PP_S255 = "letOptGeneralize";
+    PP_S256 = "generalize";
+    PP_S257 = "forall";
+    PP_S258 = "∀";
+    PP_S259 = "binop";
+    PP_S260 = "binop% ";
+    PP_S261 = "letId";
+    PP_S262 = "structInstFieldEqns";
+    PP_S263 = "matchDiscr";
+    PP_S264 = "trueVal";
+    PP_S265 = "true";
+    PP_S266 = "whereFinally";
+    PP_S267 = "finally ";
+    PP_S268 = "logNamedWarningAtMacro";
+    PP_S269 = "logNamedWarningAt ";
+    PP_S270 = "binop_lazy";
+    PP_S271 = "binop_lazy% ";
+    PP_S272 = "letEqnsDecl";
+    PP_S273 = "leading_parser";
+    PP_S274 = "structInst";
+    PP_S275 = " with ";
+    PP_S276 = " }";
+    PP_S277 = "{ ";
+    PP_S278 = "valConfigItem";
+    PP_S279 = "letIdDecl";
+    PP_S280 = "implicitBinder";
+    PP_S281 = "{";
+    PP_S282 = "idbg";
+    PP_S283 = "idbg ";
 }

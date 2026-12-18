@@ -253,16 +253,6 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
         })
         .cloned()
 }
-/// `SearchPath.findRootWithExt sp ext mod`: the first entry with a directory or file for the
-/// module's root package.
-#[lean_obj::lean_export("Lean.SearchPath.findRootWithExt", io, boxed)]
-pub fn find_root_with_ext(
-    sp: List<FilePath>,
-    ext: &LString,
-    m: &Name,
-) -> Result<LOption<FilePath>, IoError> {
-    Ok(LOption::from_option(find_root(&sp, ext.as_str(), m)))
-}
 fn find_with(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<String> {
     let root = find_root(sp, ext, m)?;
     Some(add_extension(&mod_path(root.to_string().as_str(), m), ext))
@@ -652,24 +642,6 @@ pub fn init_fn_search_path_ref() -> Result<lean_obj::Obj, lean_types::init::syst
     )
     .as_obj()
     .clone())
-}
-
-/// `private builtin_initialize oleanRootCacheRef : IO.Ref (SearchPath × List (Name × FilePath)) ←
-/// IO.mkRef ([], [])` (src/Lean/Util/Path.lean:134): its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_olean_root_cache_ref()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let nil = || lean_types::List::<lean_obj::Obj>::nil().into_obj();
-    let pair = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::new(nil(), nil());
-    Ok(
-        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(pair.into_obj())
-            .as_obj()
-            .clone(),
-    )
 }
 
 /// `FilePath.extension p`: the file name's text after its last `.`, unless that `.` starts it.

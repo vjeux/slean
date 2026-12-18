@@ -296,14 +296,14 @@ pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
 // ----- `builtin_initialize exportedAxiomsExt …` (its `initFn` and lambdas) -----
 
 lean_obj::import! {
-    pap fn eae_mk_initial_pap(default: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
-    pap fn eae_add_imported_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 3;
-    pap fn eae_add_entry_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
-    pap fn eae_export_entries_ex_pap(capacity: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_" / 3;
-    pap fn eae_stats_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
+    pap fn eae_mk_initial_pap(default: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 2;
+    pap fn eae_add_imported_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 3;
+    pap fn eae_add_entry_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 2;
+    pap fn eae_export_entries_ex_pap(capacity: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2_" / 3;
+    pap fn eae_stats_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 1;
     pap fn eae_find_q_pap(s: Obj) -> Closure =
         "l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed" / 3;
-    pap fn eae_export_entries_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
+    pap fn eae_export_entries_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_751524320____hygCtx___hyg_2____boxed" / 1;
 }
 
 /// `builtin_initialize exportedAxiomsExt : PersistentEnvExtension (Name × Array Name) (Name ×
@@ -313,7 +313,7 @@ lean_obj::import! {
 /// the descriptor's defaults spelled out (`name := decl_name%`, `statsFn := fun _ => .nil`, no
 /// `replay?`, `exportEntriesFn := fun _ => #[]`).
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -367,7 +367,7 @@ pub fn init_fn_exported_axioms_ext() -> Result<
 
 /// `exportEntriesFn`'s default given `exportEntriesFnEx` (`_lam_0`): `fun _ => #[]`.
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
     boxed
 )]
 pub fn eae_export_entries_l(_s: &Obj) -> Obj {
@@ -376,7 +376,7 @@ pub fn eae_export_entries_l(_s: &Obj) -> Obj {
 
 /// `statsFn`'s default (`_lam_1`): `fun _ => Format.nil`.
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
     boxed
 )]
 pub fn eae_stats_l(_s: &Obj) -> Obj {
@@ -385,7 +385,7 @@ pub fn eae_stats_l(_s: &Obj) -> Obj {
 
 /// `addEntryFn := fun s _ => s` (`_lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
     boxed
 )]
 pub fn eae_add_entry_l(s: &Obj, _e: &Obj) -> Obj {
@@ -395,7 +395,7 @@ pub fn eae_add_entry_l(s: &Obj, _e: &Obj) -> Obj {
 /// `addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries }`
 /// (`_lam_3`; a one-field structure is its field).
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -405,7 +405,7 @@ pub fn eae_add_imported_l(imported: Obj, _ctx: &Obj) -> Obj {
 
 /// `mkInitial := pure {}` (`_lam_6`, given the default).
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2",
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -419,7 +419,7 @@ pub fn eae_mk_initial_l(default: Obj) -> Obj {
 /// (env.setExporting false) (allNames.mapM fun name => return (name, ← collectAndGet s.find?
 /// name))`), sorted by `Name.quickLt` and the same at every level (`.uniform`).
 #[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2"
+    "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.751524320._hygCtx._hyg.2"
 )]
 pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::KernelEnvironmentApi as _;

@@ -1,15 +1,15 @@
-//! Port of Lean v4.36.0's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! Port of Lean v4.35.0's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! the runtime's limits and library versions, as Lean constants. Each `…Fn`/`get…` is an
 //! `@[extern]` runtime function; the constants are their values. The `get…` ones are `static
 //! inline` in lean.h (no symbol to call), so their values are the runtime's own constants.
 
 use lean_obj::{Nat, Obj};
-use slean_rt::lean::{LEAN_MAX_CTOR_NUM_OBJS, LEAN_MAX_CTOR_SCALARS_SIZE, LeanMaxCtorTag};
+use slean_rt::lean::{LEAN_MAX_CTOR_FIELDS, LEAN_MAX_CTOR_SCALARS_SIZE, LeanMaxCtorTag};
 
-/// `maxCtorNumObjs := getMaxCtorNumObjs ()` (`lean_get_max_ctor_num_objs`)
-#[lean_obj::lean_export("Lean.maxCtorNumObjs", module = "Lean.Runtime")]
-pub fn max_ctor_num_objs() -> Nat {
-    Nat::from_u64(LEAN_MAX_CTOR_NUM_OBJS as u64)
+/// `maxCtorFields := getMaxCtorFields ()` (`lean_get_max_ctor_fields`)
+#[lean_obj::lean_export("Lean.maxCtorFields", module = "Lean.Runtime")]
+pub fn max_ctor_fields() -> Nat {
+    Nat::from_u64(LEAN_MAX_CTOR_FIELDS as u64)
 }
 
 /// `maxCtorScalarsSize := getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`)
@@ -54,11 +54,11 @@ pub fn open_ssl_version() -> Nat {
     lean_types::externs::lean::runtime::open_ssl_version_fn(Obj::boxed(0))
 }
 
-/// `getMaxCtorNumObjs ()` (`@[extern "lean_get_max_ctor_num_objs"]`, `static inline` in lean.h):
-/// the native and the boxed form compiled code calls.
-#[lean_obj::lean_export("Lean.getMaxCtorNumObjs", symbol = "lean_get_max_ctor_num_objs", boxed)]
-pub fn get_max_ctor_num_objs(_: Obj) -> Nat {
-    max_ctor_num_objs()
+/// `getMaxCtorFields ()` (`@[extern "lean_get_max_ctor_fields"]`, `static inline` in lean.h): the
+/// native and the boxed form compiled code calls.
+#[lean_obj::lean_export("Lean.getMaxCtorFields", symbol = "lean_get_max_ctor_fields", boxed)]
+pub fn get_max_ctor_fields(_: Obj) -> Nat {
+    max_ctor_fields()
 }
 
 /// `getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`).
