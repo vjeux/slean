@@ -172,7 +172,11 @@ fn process_input_as(
         .clone();
     match cmd_state {
         None => {
-            let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))).map(
+            let r = slean_lean::parser::safe::module::parse_header(
+                input_ctx.clone(),
+                PosRaw::mk(Nat::small(0)),
+            )
+            .map(
                 lean_obj::retype::<
                     _,
                     lean_types::Prod<

@@ -207,10 +207,14 @@ fn compute_imported_relevant_constants(
     // cs.push n) #[] |>.filter` (the imported constants in their tries' order).
     let keys: Vec<Name> = {
         use lean_types::lean::const_map::ConstMapApi as _;
-        slean_rt::containers::const_trie::fold(constants.map1().as_obj(), Vec::new(), |mut v, n, _| {
-            v.push(n.clone());
-            v
-        })
+        slean_rt::containers::const_trie::fold(
+            constants.map1().as_obj(),
+            Vec::new(),
+            |mut v, n, _| {
+                v.push(n.clone());
+                v
+            },
+        )
     };
     let names: Vec<Name> = keys
         .into_iter()

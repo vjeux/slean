@@ -1699,8 +1699,8 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
 /// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     {
-        use slean_rt::containers::const_trie::find_mod_idx;
         use lean_types::lean::environment::KernelEnvironmentApi as _;
+        use slean_rt::containers::const_trie::find_mod_idx;
         let k = base_get(env);
         let (consts, extra) = (
             k.constants().imported_obj(),

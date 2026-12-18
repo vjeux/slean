@@ -327,7 +327,11 @@ fn go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
         move |_, _| Ok(c(of_str("step:\n"), of_goal(&g))),
         |m| {
             let step = |m: &mut MetaM<'_>, msg: &'static str| trace(m, cls(), || of_str(msg));
-            if crate::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone(), LArray::new())? {
+            if crate::elab::pre_definition::eqns_utils::try_u_refl(
+                m,
+                mvar_id.clone(),
+                LArray::new(),
+            )? {
                 return step(m, "tryURefl succeeded");
             }
             if crate::elab::pre_definition::eqns_utils::try_contradiction(m, mvar_id.clone())? {

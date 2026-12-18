@@ -808,7 +808,9 @@ pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHe
     );
     let r = slean_lean::parser::safe::module::parse_header(
         input_ctx.clone(),
-        <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(Nat::small(0)),
+        <lean_types::init::prelude::PosRaw as lean_types::init::prelude::PosRawApi>::mk(
+            Nat::small(0),
+        ),
     )?;
     let header = r.fst().as_obj().clone();
     let parser_state = r.snd().fst().as_obj().clone();

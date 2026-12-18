@@ -5,9 +5,9 @@
 
 use crate::containers::phash_map::PersistentHashMapExt;
 use lean_obj::Value;
-use lean_types::lean::const_map::ConstMapApi as _;
 use lean_types::compat::KernelConstants;
 use lean_types::init::prelude::Name;
+use lean_types::lean::const_map::ConstMapApi as _;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::ConstantInfo;
 

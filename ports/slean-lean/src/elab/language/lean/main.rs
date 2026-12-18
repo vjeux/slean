@@ -2025,18 +2025,19 @@ pub fn process_parse_header(
     let r: Result<HeaderParsedSnapshot, IoError> = (|| {
         // parsing the header should be cheap enough to do synchronously
         // v4.37's `parseHeader` takes a start position (`0` by default).
-        let r = crate::parser::safe::module::parse_header(ictx.clone(), PosRaw::mk(Nat::small(0))).map(
-            lean_obj::retype::<
-                _,
-                lean_types::Prod<
-                    lean_types::init::prelude::TSyntax,
+        let r = crate::parser::safe::module::parse_header(ictx.clone(), PosRaw::mk(Nat::small(0)))
+            .map(
+                lean_obj::retype::<
+                    _,
                     lean_types::Prod<
-                        lean_types::lean::parser::module::ModuleParserState,
-                        lean_types::lean::message::MessageLog,
+                        lean_types::init::prelude::TSyntax,
+                        lean_types::Prod<
+                            lean_types::lean::parser::module::ModuleParserState,
+                            lean_types::lean::message::MessageLog,
+                        >,
                     >,
                 >,
-            >,
-        )?;
+            )?;
         let stx = r.fst().clone();
         let parser_state = r.snd().fst().clone();
         let msg_log = r.snd().snd().clone();

@@ -665,24 +665,27 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
         true,
         PosRaw::mk(Nat::small(code.len())),
     );
-    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
-        .map(
-            lean_obj::retype::<
-                _,
+    let r = slean_lean::parser::safe::module::parse_header(
+        input_ctx.clone(),
+        PosRaw::mk(Nat::small(0)),
+    )
+    .map(
+        lean_obj::retype::<
+            _,
+            lean_types::Prod<
+                lean_types::init::prelude::TSyntax,
                 lean_types::Prod<
-                    lean_types::init::prelude::TSyntax,
-                    lean_types::Prod<
-                        lean_types::lean::parser::module::ModuleParserState,
-                        lean_types::lean::message::MessageLog,
-                    >,
+                    lean_types::lean::parser::module::ModuleParserState,
+                    lean_types::lean::message::MessageLog,
                 >,
             >,
-        )
-        .map_err(|e| {
-            slean_init::system::init::system::io_error::to_string(e)
-                .as_str()
-                .to_string()
-        })?;
+        >,
+    )
+    .map_err(|e| {
+        slean_init::system::init::system::io_error::to_string(e)
+            .as_str()
+            .to_string()
+    })?;
     let (header, mps, msgs) = (
         r.fst().clone(),
         r.snd().fst().clone(),

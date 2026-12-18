@@ -1401,18 +1401,19 @@ pub fn parse_imports(
         input, file_name, true, end_pos,
     );
     // v4.37's `parseHeader` takes a start position (`0` by default).
-    let r = crate::parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0))).map(
-        lean_obj::retype::<
-            _,
-            lean_types::Prod<
-                lean_types::init::prelude::TSyntax,
+    let r = crate::parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
+        .map(
+            lean_obj::retype::<
+                _,
                 lean_types::Prod<
-                    lean_types::lean::parser::module::ModuleParserState,
-                    lean_types::lean::message::MessageLog,
+                    lean_types::init::prelude::TSyntax,
+                    lean_types::Prod<
+                        lean_types::lean::parser::module::ModuleParserState,
+                        lean_types::lean::message::MessageLog,
+                    >,
                 >,
             >,
-        >,
-    )?;
+        )?;
     let (header, rest) = (r.fst(), r.snd());
     let (parser_state, messages) = (rest.fst(), rest.snd());
     let imports = header_imports(header.clone(), true);

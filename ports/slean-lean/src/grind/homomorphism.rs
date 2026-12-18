@@ -1179,12 +1179,8 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi as _};
     let goal = crate::grind::handles::get_goal(g);
     let thms = get_thms(g)?;
-    let config =
-        // v4.37 added `maxShiftLeft := 65536` (spec 036 FR4).
-        
-            EvalStepConfig::mk(Nat::from_u64(255), Nat::from_u64(65536), false)
-        
-    ;
+    // `maxShiftLeft := 65536`, the field's default.
+    let config = EvalStepConfig::mk(Nat::from_u64(255), Nat::from_u64(65536), false);
     Ok(mk_rewriter_lam_0_pap(
         goal.into_obj(),
         Obj::boxed(0),

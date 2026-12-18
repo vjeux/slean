@@ -22,7 +22,10 @@ pub fn private_header() -> Name {
 pub fn mk_private_name_core(main_module: Name, n: Name) -> Name {
     use slean_init::core_data::init::prelude::name_append_core;
     name_append_core(
-        &Name::num(name_append_core(&private_header(), main_module), Nat::small(0)),
+        &Name::num(
+            name_append_core(&private_header(), main_module),
+            Nat::small(0),
+        ),
         n,
     )
 }

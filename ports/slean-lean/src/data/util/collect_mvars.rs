@@ -9,8 +9,8 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::HashSetExt;
 
-use slean_rt::containers::TreeSetExt;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use slean_rt::containers::TreeSetExt;
 
 /// v4.37: the visited subterms, compared by pointer (`Std.HashSet Meta.Sym.ExprPtr`).
 type Visited = HashSet<lean_types::lean::meta::sym::expr_ptr::ExprPtr>;
