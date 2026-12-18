@@ -1000,6 +1000,7 @@ lean_obj::import! {
 /// `throwError msg` in `MetaM`, as `checkEpr`'s proof closures specialize it.
 #[lean_obj::lean_export(
     "Lean.throwError._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkEpr.spec_0",
+    via = "Lean.Meta.MetaM",
     erased = [0],
     boxed
 )]
