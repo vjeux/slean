@@ -735,6 +735,8 @@ Lean.ImportState
 Lean.IndirectModUse
 Lean.InductiveType
 Lean.InductiveVal
+Lean.Internal.ErrorUtils.HasOxfordStrings
+Lean.Internal.ErrorUtils.HasPluralDefaults
 Lean.InternalExceptionId
 Lean.Json
 Lean.Json.Structured
@@ -2006,8 +2008,6 @@ _private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote
 _private.Lean.Elab.DocString.0.Lean.Doc.ElabImage
 _private.Lean.Elab.DocString.0.Lean.Doc.ElabLink
 _private.Lean.Elab.DocString.0.Lean.Doc.Ref
-_private.Lean.Elab.ErrorUtils.0.Lean.HasOxfordStrings
-_private.Lean.Elab.ErrorUtils.0.Lean.HasPluralDefaults
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.AnalyzeResult
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.Tree
