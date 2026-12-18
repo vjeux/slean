@@ -43,11 +43,6 @@ pub(crate) struct Lsp {
 }
 
 impl Lsp {
-    /// The server's process id.
-    pub(crate) fn pid(&self) -> u32 {
-        self.child.id()
-    }
-
     pub(crate) fn start(
         bin: &Path,
         args: &[String],

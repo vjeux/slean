@@ -1,7 +1,9 @@
 //! `cargo xtask slean-format-check` (spec 017 FR44, FR46): the gated toolchain's `lean` writes a
 //! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_OLEAN=1`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
-//! or in a directory's store.
+//! or in a directory's store; `kcheck --olean --pack` checks a self-contained package pack and
+//! refuses one that is not (spec 017 FR55); the fork server's zygote builds a package pack's
+//! modules ahead (spec 042 FR3).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -28,6 +30,9 @@ const SOURCES: [(&str, &str); 2] = [
         "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n",
     ),
 ];
+
+/// spec 017 FR55: a module that imports nothing (`prelude`), whose package pack is self-contained.
+const PRELUDE_SOURCE: &str = "prelude\nuniverse u\ninductive E {α : Sort u} (a : α) : α → Prop where\n  | refl : E a a\ninductive N where\n  | z : N\n  | s : N → N\nnoncomputable def N.add (n m : N) : N := N.rec (motive := fun _ => N) n (fun _ ih => N.s ih) m\ntheorem N.add_z (n : N) : E (N.add n N.z) n := E.refl\ntheorem N.add_s (n m : N) : E (N.add n (N.s m)) (N.s (N.add n m)) := E.refl\n";
 
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut lean = crate::util::repo_root().join("target/slean-toolchain/bin/lean");
@@ -57,7 +62,6 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 /// afterwards.
 #[cfg(unix)]
 fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
-    use std::io::{BufRead, Write};
     let runtime = std::env::temp_dir().join(format!("slean-fsc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
@@ -65,23 +69,7 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     std::fs::write(work.join("C.lean"), "#eval 20 + 22\n").map_err(|e| e.to_string())?;
     let servers = runtime.join("slean");
-    let live = || -> Vec<PathBuf> {
-        std::fs::read_dir(&servers)
-            .map(|rd| {
-                rd.flatten()
-                    .map(|e| e.path())
-                    .filter(|p| {
-                        p.file_name()
-                            .and_then(|n| n.to_str())
-                            .and_then(|n| n.strip_prefix("fork-"))
-                            .and_then(|n| n.strip_suffix(".sock"))
-                            .is_some_and(|h| h.len() == 16)
-                            && std::os::unix::net::UnixStream::connect(p).is_ok()
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
+    let live = || live_servers(&servers);
     let mut result = Ok(());
     for i in 0..10 {
         let o = Command::new(lean)
@@ -170,13 +158,7 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
             "import parent cap: {parents} import parents live after two runs each of six headers"
         ));
     }
-    for s in live() {
-        if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&s) {
-            let _ = writeln!(c, "{{\"shutdown\": true}}");
-            let mut line = String::new();
-            let _ = std::io::BufReader::new(c).read_line(&mut line);
-        }
-    }
+    shut_down(&servers);
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
     println!(
@@ -187,6 +169,164 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
 
 #[cfg(not(unix))]
 fn fork_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
+}
+
+/// The fork servers of a runtime directory's `slean/` that answer (`fork-<16 hex digits>.sock`).
+#[cfg(unix)]
+fn live_servers(servers: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(servers)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .and_then(|n| n.strip_prefix("fork-"))
+                        .and_then(|n| n.strip_suffix(".sock"))
+                        .is_some_and(|h| h.len() == 16)
+                        && std::os::unix::net::UnixStream::connect(p).is_ok()
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Asks each live fork server of `servers` to end, and waits for its answer.
+#[cfg(unix)]
+fn shut_down(servers: &Path) {
+    use std::io::{BufRead, Write};
+    for s in live_servers(servers) {
+        if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&s) {
+            let _ = writeln!(c, "{{\"shutdown\": true}}");
+            let mut line = String::new();
+            let _ = std::io::BufReader::new(c).read_line(&mut line);
+        }
+    }
+}
+
+/// spec 017 FR55: `kcheck --olean --pack=PATH` checks every declaration of a self-contained pack
+/// with slean's kernel (here the package pack of one `prelude` module, which imports nothing), and
+/// refuses a pack one of whose modules imports a module it does not hold, naming both
+/// (`pkg/Pkg.slean`, whose `M` and `P` import `Init`).
+fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
+    std::fs::write(dir.join("K.lean"), PRELUDE_SOURCE).map_err(|e| e.to_string())?;
+    compile(lean, dir, "K", "KN.slean", false)?;
+    let file = dir.join("KN.slean");
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+    let bytes = std::fs::read(&file).map_err(|e| at(&e))?;
+    let module = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
+    let pkg = slean_pack::merge::package(&[&module]).map_err(|e| format!("merge: {e}"))?;
+    let own = dir.join("kpkg");
+    std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    let pack = own.join("K.slean");
+    std::fs::write(&pack, pkg).map_err(|e| e.to_string())?;
+    let kcheck = lean.with_file_name("kcheck");
+    let run = |pack: &Path| -> Result<(bool, String), String> {
+        let o = Command::new(&kcheck)
+            .arg("--olean")
+            .arg(format!("--pack={}", pack.display()))
+            .current_dir(dir)
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", kcheck.display()))?;
+        Ok((
+            o.status.success(),
+            format!(
+                "{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ),
+        ))
+    };
+    let (ok, out) = run(&pack)?;
+    let accepted = out
+        .lines()
+        .find_map(|l| l.strip_prefix("accepted ")?.strip_suffix(" declarations"))
+        .and_then(|n| n.parse::<usize>().ok());
+    // the inductives E and N (each with its constructors and recursor), N.add, N.add_z and N.add_s
+    // at least
+    if !ok || accepted.is_none_or(|n| n < 5) {
+        return Err(format!("kcheck --olean --pack={}:\n{out}", pack.display()));
+    }
+    let foreign = dir.join("pkg/Pkg.slean");
+    let (ok, out) = run(&foreign)?;
+    if ok || !out.contains("not self-contained") || !out.contains("imports Init") {
+        return Err(format!(
+            "kcheck --olean --pack={} (its modules import Init, which it does not hold):\n{out}",
+            foreign.display()
+        ));
+    }
+    println!(
+        "ok: kcheck --olean --pack accepted the {} declarations of a self-contained package pack, refused pkg/Pkg.slean ({})",
+        accepted.unwrap_or(0),
+        out.lines()
+            .find(|l| l.contains("not self-contained"))
+            .unwrap_or("")
+            .trim()
+    );
+    Ok(())
+}
+
+/// spec 042 FR3: before it forks the worker of a file whose imports a package pack holds, the
+/// fork server's zygote builds those modules ahead (`SLEAN_LOG=zygote`: "preloaded N modules of
+/// FILE"), so that the worker reads them instead of building them; the run answers. In a runtime
+/// directory of its own, whose servers are asked to end afterwards.
+#[cfg(unix)]
+fn zygote_builds_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-fsz-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let user = dir.join("pkg-zygote");
+    std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
+    std::fs::write(
+        user.join("Ahead.lean"),
+        "import M\nimport P\n#eval answer + double 2\n",
+    )
+    .map_err(|e| e.to_string())?;
+    let log = dir.join("zygote.log");
+    let o = Command::new(lean)
+        .arg("Ahead.lean")
+        .current_dir(&user)
+        .env("LEAN_PATH", dir.join("pkg"))
+        .env("XDG_RUNTIME_DIR", &runtime)
+        .env("SLEAN_LOG", format!("zygote={}", log.display()))
+        .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()));
+    shut_down(&runtime.join("slean"));
+    let _ = std::fs::remove_dir_all(&runtime);
+    let o = o?;
+    let logged = std::fs::read_to_string(&log).unwrap_or_default();
+    let preloaded = logged.lines().find_map(|l| {
+        let rest = l.split("preloaded ").nth(1)?;
+        let (n, file) = rest.split_once(" modules of ")?;
+        file.contains("Ahead.lean")
+            .then(|| n.parse::<usize>().ok())
+            .flatten()
+    });
+    if !o.status.success()
+        || !String::from_utf8_lossy(&o.stdout).contains("46")
+        || preloaded.is_none_or(|n| n < 2)
+    {
+        return Err(format!(
+            "the zygote's build-ahead of a package pack's modules: {}\n{}{}\nlog:\n{logged}",
+            o.status,
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    println!(
+        "ok: the fork server's zygote built {} modules of pkg/Pkg.slean ahead before forking the worker of a file importing M and P",
+        preloaded.unwrap_or(0)
+    );
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn zygote_builds_ahead(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
@@ -365,6 +505,8 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     // spec 017 FR54: the modules' packs merged into one package pack, the only file of a
     // search-path directory: a file importing a module reads it from there.
     package_import(lean, dir)?;
+    pack_kernel_check(lean, dir)?;
+    zygote_builds_ahead(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

@@ -482,7 +482,7 @@ pub fn main(args: &[String]) -> i32 {
 
 /// The kernel input of a slean-db database (spec 014 FR12): the declarations of every module,
 /// whose terms are the database's mapped store, and the theorem values it keeps apart.
-/// spec 017 DEC-9 (`xtask pack-bench` row 10): a self-contained pack's declarations: its
+/// spec 017 FR55: a self-contained pack's declarations: its
 /// expression rows read in place as the store's expressions (neither copied nor interned:
 /// slean-term's `Store::freeze_over_expr_rows`), its other term tables interned in id order, and
 /// each module's constants (its last data part's, which declares every one) grouped in an order

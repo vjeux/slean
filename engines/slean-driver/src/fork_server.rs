@@ -78,8 +78,8 @@ fn last_used(sock: &Path) -> std::time::SystemTime {
 }
 
 /// The variable that makes a `lean` run by itself what it would ask the fork server for: set
-/// for a run an import parent sent back fresh (spec 011 FR32), and by `xtask pack-bench` for the
-/// path of a platform without `fork`.
+/// for a run an import parent sent back fresh (spec 011 FR32), and to measure the path of a
+/// platform without `fork`.
 pub const OFF: &str = "SLEAN_INTERNAL_NO_FORK_SERVER";
 
 /// `Some(exit code)` once a run of `args` (without the program's name) forked from the fork
