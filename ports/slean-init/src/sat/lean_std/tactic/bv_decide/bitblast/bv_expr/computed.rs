@@ -1,7 +1,7 @@
-//! `Std.Tactic.BVDecide.BVExpr`'s constructors with their computed field `hashCode`
-//! (Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean, Copyright Lean FRO, LLC, Apache 2.0): the
-//! `_override`s Lean's compiler makes, built in place as they are (spec 002 FR29, the all-Rust
-//! link's computed fields).
+//! `Std.Tactic.BVDecide.BVExpr`'s and `BVLogicalExpr`'s constructors with their computed field
+//! `hashCode` (Lean v4.37.0's Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean, Copyright Lean FRO,
+//! LLC, Apache 2.0): the `_override`s Lean's compiler makes, built in place as they are (spec 002
+//! FR29, the all-Rust link's computed fields).
 //!
 //! Each constructor object holds its index arguments and children as object fields, then the
 //! `hashCode` word at scalar offset 0; `bin`'s operator byte follows it at offset 8. A child's
@@ -9,7 +9,9 @@
 
 use lean_obj::{Nat, Obj, Value as _};
 use lean_types::init::prelude::BitVec;
-use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBinOp, BVExpr, BVUnOp};
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+    BVBinOp, BVExpr, BVLogicalExpr, BVLogicalExprApi as _, BVPred, BVUnOp, Gate,
+};
 
 /// The constructed object as the `BVExpr` view the exports take.
 fn view(o: Obj) -> BVExpr {
@@ -192,6 +194,62 @@ pub fn shift_right_override(m: Nat, n: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr 
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.arithShiftRight._override")]
 pub fn arith_shift_right_override(m: Nat, n: Nat, lhs: BVExpr, rhs: BVExpr) -> BVExpr {
     shift(9, 37, m, n, lhs, rhs)
+}
+
+// ----- `Std.Tactic.BVDecide.BVLogicalExpr`'s constructors (an inductive of its own since v4.37) with
+// their computed field `hashCode`: `literal` and `not` hold their argument then the word, `const`
+// and `gate` their `Bool`/`Gate` byte at offset 8 after it, `ite` its three operands.
+
+/// The constructed object as the `BVLogicalExpr` view the exports take.
+fn logical(o: Obj) -> BVLogicalExpr {
+    BVLogicalExpr::from_obj(o)
+}
+
+/// `BVLogicalExpr.literal._override p`: `mixHash 5 (hash p)`, `BVPred`'s derived hash.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.literal._override")]
+pub fn logical_literal_override(p: BVPred) -> BVLogicalExpr {
+    let h = mix(5, lean_types::derive_hand::bv_pred_hash(&p));
+    logical(Obj::new_ctor(0, [p.into_obj()], 8).u64(0, h).finish())
+}
+
+/// `BVLogicalExpr.const._override b`: `mixHash 7 (hash b)` (`hash true = 11`, `hash false = 13`).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.const._override", boxed)]
+pub fn logical_const_override(b: bool) -> BVLogicalExpr {
+    let h = mix(7, if b { 11 } else { 13 });
+    logical(Obj::new_ctor(1, [], 9).u64(0, h).u8(8, b as u8).finish())
+}
+
+/// `BVLogicalExpr.not._override x`: `mixHash 11 x.hashCode`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.not._override")]
+pub fn logical_not_override(x: BVLogicalExpr) -> BVLogicalExpr {
+    let h = mix(11, x.hash_code());
+    logical(Obj::new_ctor(2, [x.into_obj()], 8).u64(0, h).finish())
+}
+
+/// `BVLogicalExpr.gate._override g x y`:
+/// `mixHash 13 (mixHash (hash g) (mixHash x.hashCode y.hashCode))`, the gate's hash its index.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.gate._override", boxed, repr(x0 = u8))]
+pub fn logical_gate_override(g: Gate, x: BVLogicalExpr, y: BVLogicalExpr) -> BVLogicalExpr {
+    let g = g as u8;
+    let h = mix(13, mix(u64::from(g), mix(x.hash_code(), y.hash_code())));
+    logical(
+        Obj::new_ctor(3, [x.into_obj(), y.into_obj()], 9)
+            .u64(0, h)
+            .u8(8, g)
+            .finish(),
+    )
+}
+
+/// `BVLogicalExpr.ite._override d l r`:
+/// `mixHash 17 (mixHash d.hashCode (mixHash l.hashCode r.hashCode))`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.ite._override")]
+pub fn logical_ite_override(d: BVLogicalExpr, l: BVLogicalExpr, r: BVLogicalExpr) -> BVLogicalExpr {
+    let h = mix(17, mix(d.hash_code(), mix(l.hash_code(), r.hash_code())));
+    logical(
+        Obj::new_ctor(4, [d.into_obj(), l.into_obj(), r.into_obj()], 8)
+            .u64(0, h)
+            .finish(),
+    )
 }
 
 #[cfg(test)]

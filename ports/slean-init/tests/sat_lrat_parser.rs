@@ -1,5 +1,5 @@
 //! spec 002 FR29, spec 028 FR2: slean-init's port of Std/Tactic/BVDecide/LRAT/Parser.lean answers
-//! as stock Lean v4.36.0's compiled module does: `parseLRATProof` on text and binary proofs and on
+//! as stock Lean v4.37.0's compiled module does: `parseLRATProof` on text and binary proofs and on
 //! their mutations gives the same actions (every field, pivots included) or the same error text
 //! (offset included), and `lratProofToString` and `lratProofToBinary` print the actions it gives
 //! the same way. Stock Lean (`$LEAN_SYSROOT`, the test skipped without it) reads every input in one
@@ -46,15 +46,15 @@ def main (args : List String) : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
         return None;
     }
     Some(root)

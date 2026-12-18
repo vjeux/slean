@@ -1,22 +1,28 @@
-//! Std/Tactic/BVDecide/Bitblast/BVExpr/Circuit/Impl/Substructure.lean (Copyright (c) 2024 Lean
-//! FRO, LLC, Apache 2.0; spec 002 FR29): a `BVLogicalExpr` turned into an AIG with maximal subterm
-//! sharing. Its predicates are bitblasted through the term-level cache by `BVPred.bitblast`
-//! ([`super::pred`]: slean-sat's circuits on Lean's AIG and cache); its gates are slean-init's
-//! `AIG.mk*Cached` at `BVBit` (Std/Sat/AIG/Cached.lean, the functions this module's compiled
-//! code specializes).
+//! Port of Lean v4.37.0's Std/Tactic/BVDecide/Bitblast/BVExpr/Circuit/Impl/Substructure.lean
+//! (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29): a `BVLogicalExpr` turned into an
+//! AIG with maximal subterm sharing. Its predicates are bitblasted through the term-level cache by
+//! `BVPred.bitblast` ([`super::pred`]: slean-sat's circuits on Lean's AIG and cache); its gates are
+//! slean-init's `AIG.mk*Cached` at `BVBit` (Std/Sat/AIG/Cached.lean, the functions this module's
+//! compiled code specializes). Since v4.37 `BVLogicalExpr.Cache` also maps each logical
+//! subexpression already bitblasted to its reference (`goCache`), so a subexpression shared within
+//! the expression, or met again by a later incremental call, is bitblasted once.
 
 use crate::sat::lean_std::sat::aig::cached::{Builder, R};
 use crate::sat::lean_std::sat::aig::{cached_gates, r#if};
-use lean_obj::{Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBit, BVLogicalExpr, BVLogicalExprView, Gate,
+    BVBit, BVLogicalExpr, BVLogicalExprApi as _, BVLogicalExprView, Gate,
 };
-use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache;
-use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::{
-    Return, ReturnApi,
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache as ExprCache;
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::ReturnApi as _;
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::{
+    Cache, CacheApi,
 };
+use lean_types::prelude::*;
+use slean_rt::containers::hash_map::raw;
+use slean_rt::containers::key::KeyOps;
 
 /// `Hashable BVBit` and `DecidableEq BVBit`: the cached builders' instances.
 pub(super) fn instances() -> (Hashable<Obj>, Obj) {
@@ -32,42 +38,157 @@ fn aig_empty() -> AIG<BVBit> {
     crate::sat::lean_std::sat::aig::basic::aig_empty()
 }
 
-/// `BVExpr.Cache.empty`: `{}` (the structure is its map).
-fn cache_empty() -> Cache {
-    Cache::from_obj(slean_rt::containers::hash_map::raw::empty(8))
+/// `{}`: an empty `Std.HashMap` (8 slots' capacity, as Lean's `{}`).
+fn empty_map() -> Obj {
+    slean_rt::containers::hash_map::raw::empty(8)
 }
 
-/// `BVLogicalExpr.bitblastWithCache expr aig cache`.
+/// `BVLogicalExpr.Cache.empty`: `⟨.empty, {}⟩`, the expression cache (`BVExpr.Cache.empty`, its
+/// map) and the logical-expression map both empty.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVLogicalExpr.Cache.empty",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure"
+)]
+pub fn cache_empty() -> Cache {
+    Cache::mk(
+        ExprCache::from_obj(empty_map()),
+        Value::from_obj(empty_map()),
+    )
+}
+
+/// The keys of `Cache.map`, a `Std.HashMap BVLogicalExpr AIG.Fanin`: `instHashable`'s `hash` (the
+/// computed `hashCode`) and `decEq`'s equality.
+struct Keys;
+
+impl KeyOps for Keys {
+    fn hash(&self, k: &Obj) -> u64 {
+        BVLogicalExpr::cast_ref(k).hash_code()
+    }
+
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        crate::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_eq(
+            BVLogicalExpr::cast_ref(a),
+            BVLogicalExpr::cast_ref(b),
+        )
+    }
+}
+
+/// `AIG.Fanin.mk gate invert`: `gate * 2 ||| invert.toNat` (the structure is its number).
+fn fanin(r: R) -> Nat {
+    Nat::from_u64(r.gate * 2 + u64::from(r.invert))
+}
+
+/// `cache.get? expr`: the reference `expr` was bitblasted to (`⟨fanin.gate, fanin.invert⟩`).
+fn cache_get(cache: &Cache, expr: &BVLogicalExpr) -> Option<R> {
+    raw::find_entry(&Keys, cache.map().obj(), expr.obj()).map(|(_, v)| {
+        let f = Nat::cast_ref(v)
+            .to_u64()
+            .expect("bv_decide: a Fanin indexes the AIG");
+        R {
+            gate: f >> 1,
+            invert: f & 1 != 0,
+        }
+    })
+}
+
+/// `cache.insert expr ref`: `expr ↦ .mk ref.gate ref.invert` in the map, the expression cache as
+/// it is.
+fn cache_insert(cache: Cache, expr: BVLogicalExpr, r: R) -> Cache {
+    let map = cache.map().obj().clone();
+    let map = raw::insert(&Keys, map, expr.into_obj(), fanin(r).into_obj(), true);
+    cache.with_map(Value::from_obj(map))
+}
+
+/// `Cache.get? cache expr`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.get?")]
+pub fn entry_cache_get(cache: Cache, expr: BVLogicalExpr) -> lean_types::Option<Ref<BVBit>> {
+    lean_types::Option::from_option(cache_get(&cache, &expr).map(|r| lean_obj::retype(r.to_ref())))
+}
+
+/// `Cache.insert cache expr ref`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.insert")]
+pub fn entry_cache_insert(cache: Cache, expr: BVLogicalExpr, r: Ref<BVBit>) -> Cache {
+    use lean_types::lean_std::sat::aig::basic::RefApi as _;
+    let r = R {
+        gate: r.gate().to_u64().expect("bv_decide: a Ref indexes the AIG"),
+        invert: r.invert(),
+    };
+    cache_insert(cache, expr, r)
+}
+
+/// `Cache.cast cache h`: the same cache over the extended AIG (`exprs.cast h`, the map as it is:
+/// both are their maps, the proofs erased).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.cast")]
+pub fn entry_cache_cast(cache: Cache) -> Cache {
+    cache
+}
+
+/// `BVLogicalExpr.Return aig`, `⟨result, cache⟩`: the entrypoint into the extended AIG and the
+/// extended cache (a structure of two fields, the `Prod` layout; lean-types has no item for it).
+pub type Return = lean_types::Prod<Entrypoint<BVBit>, Cache>;
+
+/// `BVLogicalExpr.bitblastWithCache expr aig cache`: `goCache aig expr cache`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache")]
 pub fn bitblast_with_cache(expr: BVLogicalExpr, aig: AIG<BVBit>, cache: Cache) -> Return {
-    go(aig, expr, cache)
+    go_cache(aig, expr, cache)
 }
 
-/// What [`go`] does with the reference a subexpression comes to: Lean's recursion, its pending
-/// steps on a stack of their own (a formula nests as deep as the heap holds).
+/// What [`go_cache`] does with the reference a subexpression comes to: Lean's recursion, its
+/// pending steps on a stack of their own (a formula nests as deep as the heap holds). Each step
+/// that completes a subexpression `go` read holds that subexpression, for `goCache` to insert.
 enum Then {
-    /// `.not`: `mkNotCached`.
-    Not,
-    /// `.ite`, its discriminant read: its branches next.
-    IteLhs(BVLogicalExpr, BVLogicalExpr),
-    /// `.ite`, its `then` branch read.
-    IteRhs(BVLogicalExpr, R),
-    /// `.ite`, both branches read: `mkIfCached`.
-    Ite(R, R),
-    /// `.gate g`, its left operand read: the right one next.
-    GateRhs(Gate, BVLogicalExpr),
-    /// `.gate g`, both operands read: the gate's cached constructor.
-    Gate(Gate, R),
+    /// `go (.not x)`, `x` read: `mkNotCached`.
+    Not(BVLogicalExpr),
+    /// `go (.ite d l r)`, `d` read: `l` next.
+    IteLhs(BVLogicalExpr, BVLogicalExpr, BVLogicalExpr),
+    /// `go (.ite d l r)`, `l` read: `r` next.
+    IteRhs(BVLogicalExpr, BVLogicalExpr, R),
+    /// `go (.ite d l r)`, both branches read: `mkIfCached`.
+    Ite(BVLogicalExpr, R, R),
+    /// `go (.gate g x y)`, `x` read: `y` next.
+    GateRhs(BVLogicalExpr, Gate, BVLogicalExpr),
+    /// `go (.gate g x y)`, both operands read: the gate's cached constructor.
+    Gate(BVLogicalExpr, Gate, R),
 }
 
-/// `bitblastWithCache.go aig expr cache`: subexpressions left to right, each a reference into the
-/// AIG that the next one extends, the term-level cache threaded through.
+/// `bitblastWithCache.goCache aig expr cache`: the reference the cache holds for `expr`, else
+/// `go`'s (subexpressions left to right through `goCache`, each a reference into the AIG that the
+/// next one extends, the caches threaded through), inserted into the cache.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.goCache")]
+pub fn go_cache(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
+    let (aig, r, cache) = run(aig, expr, cache, true);
+    finish(aig, r, cache)
+}
+
+/// `bitblastWithCache.go aig expr cache`: `expr`'s constructor, its subexpressions through
+/// `goCache`; `expr` itself is not looked up or inserted.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.go")]
 pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
+    let (aig, r, cache) = run(aig, expr, cache, false);
+    finish(aig, r, cache)
+}
+
+/// `⟨⟨aig, ref⟩, cache⟩`.
+fn finish(aig: AIG<BVBit>, r: R, cache: Cache) -> Return {
+    let r: Ref<BVBit> = lean_obj::retype(r.to_ref());
+    lean_types::Prod::new(Entrypoint::mk(aig, r), cache)
+}
+
+/// `goCache` (`look_up_root`) or `go` on `expr`: the extended AIG, `expr`'s reference into it and
+/// the extended cache.
+fn run(
+    aig: AIG<BVBit>,
+    expr: BVLogicalExpr,
+    cache: Cache,
+    look_up_root: bool,
+) -> (AIG<BVBit>, R, Cache) {
     let (hash, deq) = instances();
     let (mut aig, mut cache) = (aig, cache);
     let mut stack: Vec<Then> = Vec::new();
     let mut expr = expr;
+    // Whether the next `expr` goes through `goCache` (every subexpression does; the root only
+    // for `goCache`).
+    let mut cached = look_up_root;
     // One batch of cached builders on `aig`.
     let build = |aig: AIG<BVBit>, f: &mut dyn FnMut(&mut Builder<'_>) -> R| {
         let mut b = Builder::new(&hash, &deq, lean_obj::retype(aig));
@@ -75,64 +196,83 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
         (lean_obj::retype::<AIG<Obj>, AIG<BVBit>>(b.finish()), r)
     };
     loop {
-        // Down to a literal or a constant, the steps on the way pending.
+        // Down to a subexpression the cache holds, a literal or a constant, the steps on the way
+        // pending; `r` its reference.
         let mut r: R = loop {
+            if cached && let Some(r) = cache_get(&cache, &expr) {
+                break r;
+            }
+            let node = expr.clone();
             match expr.view() {
                 BVLogicalExprView::Literal { a0 } => {
-                    let ret = super::pred::bitblast_pred(aig, a0, cache);
+                    let ret = super::pred::bitblast_pred(aig, a0, cache.exprs().clone());
                     let ep = Entrypoint::<BVBit>::from_obj(ret.result().clone());
                     aig = ep.aig().clone();
-                    cache = ret.cache().clone();
-                    break R::of(lean_obj::retype_ref(ep.r#ref()));
+                    // `{ cache.cast hpred with exprs }`
+                    cache = cache.with_exprs(ret.cache().clone());
+                    let r = R::of(lean_obj::retype_ref(ep.r#ref()));
+                    if cached {
+                        cache = cache_insert(cache, node, r);
+                    }
+                    break r;
                 }
                 // `aig.mkConstCached val`: the `false` node, inverted for `true`.
-                BVLogicalExprView::Const { a0 } => break R::constant(a0),
+                BVLogicalExprView::Const { a0 } => {
+                    let r = R::constant(a0);
+                    if cached {
+                        cache = cache_insert(cache, node, r);
+                    }
+                    break r;
+                }
                 BVLogicalExprView::Not { a0 } => {
                     let e = a0.clone();
-                    stack.push(Then::Not);
+                    stack.push(Then::Not(node));
                     expr = e;
                 }
                 BVLogicalExprView::Ite { a0, a1, a2 } => {
-                    let (d, l, r) = (a0.clone(), a1.clone(), a2.clone());
-                    stack.push(Then::IteLhs(l, r));
+                    let (d, l, rhs) = (a0.clone(), a1.clone(), a2.clone());
+                    stack.push(Then::IteLhs(node, l, rhs));
                     expr = d;
                 }
                 BVLogicalExprView::Gate { a0, a1, a2 } => {
-                    let (l, r) = (a1.clone(), a2.clone());
-                    stack.push(Then::GateRhs(a0, r));
+                    let (l, rhs) = (a1.clone(), a2.clone());
+                    stack.push(Then::GateRhs(node, a0, rhs));
                     expr = l;
                 }
             }
+            cached = true;
         };
-        // The pending steps the reference completes, up to one that reads another subexpression.
+        // The pending steps the reference completes, up to one that reads another subexpression;
+        // each completed subexpression inserted (`goCache`), save a root `go` was called on.
         loop {
             match stack.pop() {
-                None => {
-                    let r: Ref<BVBit> = lean_obj::retype(r.to_ref());
-                    return Return::mk(Entrypoint::mk(aig, r).into_obj(), cache);
-                }
+                None => return (aig, r, cache),
                 // `aig.mkNotCached ref`: `⟨aig, ref.not⟩`.
-                Some(Then::Not) => r = r.not(),
-                Some(Then::IteLhs(l, rhs)) => {
-                    stack.push(Then::IteRhs(rhs, r));
+                Some(Then::Not(node)) => {
+                    r = r.not();
+                    cache = insert_unless_root(cache, node, r, look_up_root, stack.is_empty());
+                }
+                Some(Then::IteLhs(node, l, rhs)) => {
+                    stack.push(Then::IteRhs(node, rhs, r));
                     expr = l;
                     break;
                 }
-                Some(Then::IteRhs(rhs, d)) => {
-                    stack.push(Then::Ite(d, r));
+                Some(Then::IteRhs(node, rhs, d)) => {
+                    stack.push(Then::Ite(node, d, r));
                     expr = rhs;
                     break;
                 }
-                Some(Then::Ite(d, l)) => {
+                Some(Then::Ite(node, d, l)) => {
                     let t = r;
                     (aig, r) = build(aig, &mut |b| r#if::if_gates(b, d, l, t));
+                    cache = insert_unless_root(cache, node, r, look_up_root, stack.is_empty());
                 }
-                Some(Then::GateRhs(g, rhs)) => {
-                    stack.push(Then::Gate(g, r));
+                Some(Then::GateRhs(node, g, rhs)) => {
+                    stack.push(Then::Gate(node, g, r));
                     expr = rhs;
                     break;
                 }
-                Some(Then::Gate(g, l)) => {
+                Some(Then::Gate(node, g, l)) => {
                     let rr = r;
                     (aig, r) = build(aig, &mut |b| match g {
                         Gate::And => b.gate(l, rr),
@@ -140,17 +280,35 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
                         Gate::Beq => cached_gates::beq(b, l, rr),
                         Gate::Or => cached_gates::or(b, l, rr),
                     });
+                    cache = insert_unless_root(cache, node, r, look_up_root, stack.is_empty());
                 }
             }
         }
+        cached = true;
     }
 }
 
-/// `BVLogicalExpr.bitblast expr`: bitblasted from the empty AIG and cache, the entrypoint alone.
+/// `goCache`'s `cache.insert expr result.val.ref` for a completed subexpression: the root's step
+/// is the stack's last, and the root of a `go` call (not `goCache`) is its caller's to insert.
+fn insert_unless_root(
+    cache: Cache,
+    node: BVLogicalExpr,
+    r: R,
+    root_cached: bool,
+    is_root: bool,
+) -> Cache {
+    if is_root && !root_cached {
+        cache
+    } else {
+        cache_insert(cache, node, r)
+    }
+}
+
+/// `BVLogicalExpr.bitblast expr`: bitblasted from the empty AIG and caches, the entrypoint alone.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblast")]
 pub fn bitblast(expr: BVLogicalExpr) -> Entrypoint<BVBit> {
-    let ret = go(aig_empty(), expr, cache_empty());
-    Entrypoint::from_obj(ret.result().clone())
+    let (aig, r, _) = run(aig_empty(), expr, cache_empty(), true);
+    Entrypoint::mk(aig, lean_obj::retype(r.to_ref()))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

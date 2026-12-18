@@ -1,16 +1,16 @@
-//! Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean, Std/Tactic/BVDecide/Bitblast/BoolExpr/Basic.lean
-//! and Init/Data/BitVec/Basic.lean's `BitVec.toHex` (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0;
-//! spec 002 FR29): the `toString`s bv_decide's messages print, a `BVLogicalExpr` at `BVPred`'s
-//! `ToString` and what it holds, in Rust, so that no compiled `BoolExpr.toString` or
-//! `BVPred.instToString` is called.
+//! Port of Lean v4.37.0's Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean and
+//! Init/Data/BitVec/Basic.lean's `BitVec.toHex` (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0;
+//! spec 002 FR29): the `toString`s bv_decide's messages print, a `BVLogicalExpr` (its own inductive
+//! since v4.37, with `Gate`) and what it holds, in Rust, so that no compiled
+//! `BVLogicalExpr.toString` or `BVPred.instToString` is called; and `BVLogicalExpr`'s `Hashable`
+//! (its computed `hashCode`) and `DecidableEq` (`decEq`).
 
 use lean_obj::Nat;
 use lean_obj::Value;
 use lean_types::init::prelude::{BitVec, BitVecApi, FinApi};
-pub use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVBit, BVBitApi, BVExpr, BVExprView, BVLogicalExprView, BVPred, BVPredView,
-    BVUnOp, BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
+    BVBinOp, BVBinPred, BVBit, BVBitApi, BVExpr, BVExprView, BVLogicalExpr, BVLogicalExprApi,
+    BVLogicalExprView, BVPred, BVPredView, BVUnOp, BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
 };
 
 /// `Nat.toDigits 16 n` as text: lowercase hexadecimal digits, most significant first (`0` for 0).
@@ -176,7 +176,7 @@ pub fn gate_to_string(g: Gate) -> &'static str {
     }
 }
 
-/// `BoolExpr.toString e` at `BVPred`'s `ToString` (`BVLogicalExpr`'s), appended to `out`.
+/// `BVLogicalExpr.toString e`, appended to `out`.
 fn bv_logical_into(e: &BVLogicalExpr, out: &mut String) {
     match e.view() {
         BVLogicalExprView::Literal { a0 } => out.push_str(&bv_pred_to_string(a0)),
@@ -206,11 +206,120 @@ fn bv_logical_into(e: &BVLogicalExpr, out: &mut String) {
     }
 }
 
-/// `toString e` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred.instToString`).
+/// `BVLogicalExpr.toString e`.
 pub fn bv_logical_expr_to_string(e: &BVLogicalExpr) -> String {
     let mut s = String::new();
     bv_logical_into(e, &mut s);
     s
+}
+
+// ----- `BVLogicalExpr`'s `Hashable` (its computed `hashCode`) and `DecidableEq` (`decEq`), and
+// `BVPred`'s derived `DecidableEq` that `decEq` compares literals with.
+
+/// `BVPred`'s derived `DecidableEq`: the same constructor, width and fields, its expressions by
+/// `BVExpr.decEq`.
+pub fn bv_pred_eq(l: &BVPred, r: &BVPred) -> bool {
+    use super::circuit::r#impl::pred::bv_expr_eq;
+    match (l.view(), r.view()) {
+        (
+            BVPredView::Bin {
+                w: lw,
+                lhs: ll,
+                op: lop,
+                rhs: lr,
+            },
+            BVPredView::Bin {
+                w: rw,
+                lhs: rl,
+                op: rop,
+                rhs: rr,
+            },
+        ) => {
+            lw == rw
+                && bv_expr_eq(ll.obj(), rl.obj())
+                && (lop as u8) == (rop as u8)
+                && bv_expr_eq(lr.obj(), rr.obj())
+        }
+        (
+            BVPredView::GetLsbD {
+                w: lw,
+                expr: le,
+                idx: li,
+            },
+            BVPredView::GetLsbD {
+                w: rw,
+                expr: re,
+                idx: ri,
+            },
+        ) => lw == rw && bv_expr_eq(le.obj(), re.obj()) && li == ri,
+        _ => false,
+    }
+}
+
+/// `BVLogicalExpr.decEq l r`: pointer-equal expressions are equal (`withPtrEq`), ones whose
+/// `hashCode`s differ are not, else the same constructor and fields, the operands by `decEq`
+/// again (a stack of pairs: an expression nests as deep as the heap holds).
+pub fn bv_logical_expr_eq(l: &BVLogicalExpr, r: &BVLogicalExpr) -> bool {
+    let mut stack = vec![(l.clone(), r.clone())];
+    while let Some((l, r)) = stack.pop() {
+        if l.obj().addr() == r.obj().addr() {
+            continue;
+        }
+        if l.hash_code() != r.hash_code() {
+            return false;
+        }
+        match (l.view(), r.view()) {
+            (BVLogicalExprView::Literal { a0: lp }, BVLogicalExprView::Literal { a0: rp }) => {
+                if !bv_pred_eq(lp, rp) {
+                    return false;
+                }
+            }
+            (BVLogicalExprView::Const { a0: lb }, BVLogicalExprView::Const { a0: rb }) => {
+                if lb != rb {
+                    return false;
+                }
+            }
+            (BVLogicalExprView::Not { a0: lx }, BVLogicalExprView::Not { a0: rx }) => {
+                stack.push((lx.clone(), rx.clone()));
+            }
+            (
+                BVLogicalExprView::Gate {
+                    a0: lg,
+                    a1: lx,
+                    a2: ly,
+                },
+                BVLogicalExprView::Gate {
+                    a0: rg,
+                    a1: rx,
+                    a2: ry,
+                },
+            ) => {
+                if (lg as u8) != (rg as u8) {
+                    return false;
+                }
+                stack.push((ly.clone(), ry.clone()));
+                stack.push((lx.clone(), rx.clone()));
+            }
+            (
+                BVLogicalExprView::Ite {
+                    a0: ld,
+                    a1: ll,
+                    a2: lr,
+                },
+                BVLogicalExprView::Ite {
+                    a0: rd,
+                    a1: rl,
+                    a2: rr,
+                },
+            ) => {
+                stack.push((lr.clone(), rr.clone()));
+                stack.push((ll.clone(), rl.clone()));
+                stack.push((ld.clone(), rd.clone()));
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 // ----- `BVBit`'s and `PackedBitVec`'s derived instances (`deriving Hashable, DecidableEq`,
@@ -339,6 +448,74 @@ pub fn to_string_bv_un_op(op: BVUnOp) -> lean_obj::LString {
 #[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.toString")]
 pub fn to_string_bv_pred(p: BVPred) -> lean_obj::LString {
     lean_obj::LString::new(&bv_pred_to_string(&p))
+}
+
+/// `BVLogicalExpr.toString`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.toString")]
+pub fn to_string_bv_logical_expr(e: BVLogicalExpr) -> lean_obj::LString {
+    lean_obj::LString::new(&bv_logical_expr_to_string(&e))
+}
+
+/// `BVLogicalExpr.decEq l r`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.decEq", boxed)]
+pub fn dec_eq_bv_logical_expr(l: &BVLogicalExpr, r: &BVLogicalExpr) -> bool {
+    bv_logical_expr_eq(l, r)
+}
+
+/// `BVLogicalExpr.false`: `.const false`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVLogicalExpr.false",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
+)]
+pub fn bv_logical_expr_false() -> BVLogicalExpr {
+    BVLogicalExpr::r#const(false)
+}
+
+/// `BVLogicalExpr.true`: `.const true`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVLogicalExpr.true",
+    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
+)]
+pub fn bv_logical_expr_true() -> BVLogicalExpr {
+    BVLogicalExpr::r#const(true)
+}
+
+/// `BVLogicalExpr.and lhs rhs`: `.gate .and lhs rhs`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.and")]
+pub fn bv_logical_expr_and(lhs: BVLogicalExpr, rhs: BVLogicalExpr) -> BVLogicalExpr {
+    BVLogicalExpr::gate(Gate::And, lhs, rhs)
+}
+
+/// `BVLogicalExpr.xor lhs rhs`: `.gate .xor lhs rhs`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.xor")]
+pub fn bv_logical_expr_xor(lhs: BVLogicalExpr, rhs: BVLogicalExpr) -> BVLogicalExpr {
+    BVLogicalExpr::gate(Gate::Xor, lhs, rhs)
+}
+
+/// `BVLogicalExpr.beq lhs rhs`: `.gate .beq lhs rhs`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.beq")]
+pub fn bv_logical_expr_beq(lhs: BVLogicalExpr, rhs: BVLogicalExpr) -> BVLogicalExpr {
+    BVLogicalExpr::gate(Gate::Beq, lhs, rhs)
+}
+
+/// `BVLogicalExpr.or lhs rhs`: `.gate .or lhs rhs`.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.or")]
+pub fn bv_logical_expr_or(lhs: BVLogicalExpr, rhs: BVLogicalExpr) -> BVLogicalExpr {
+    BVLogicalExpr::gate(Gate::Or, lhs, rhs)
+}
+
+/// `BVPred.eq lhs rhs`: `.bin lhs .eq rhs` (at width `w`).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.eq")]
+pub fn bv_pred_mk_eq(w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVPred {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPredApi;
+    BVPred::bin(w, lhs, BVBinPred::Eq, rhs)
+}
+
+/// `BVPred.ult lhs rhs`: `.bin lhs .ult rhs` (at width `w`).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVPred.ult")]
+pub fn bv_pred_mk_ult(w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVPred {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPredApi;
+    BVPred::bin(w, lhs, BVBinPred::Ult, rhs)
 }
 
 /// `instToStringBVBit`'s `toString` (`instToStringBVBit._lam_0`): `x{var}[{idx}]`.

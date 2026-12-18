@@ -1,16 +1,17 @@
 //! spec 002 FR29: slean-init's `toString`s of bv_decide's expressions (Std/Tactic/BVDecide/Bitblast/
-//! BVExpr/Basic.lean and BoolExpr/Basic.lean, `BitVec`'s `toString` from Init/Data/BitVec/Basic.lean)
-//! print what stock Lean v4.36.0's compiled code prints: every `BVExpr`, `BVUnOp`, `BVBinOp`,
-//! `BVBinPred`, `BVPred`, `Gate` and `BoolExpr` constructor, and `BitVec` constants padded to their
-//! width's hexadecimal digits (a value past 64 bits included). Stock Lean (`$LEAN_SYSROOT`, skipped
-//! without it) prints the same expressions in one `lean --run`. The objects are built here by their
-//! constructors' layouts: lean-types' constructors would call Std's compiled `_override`s, which
-//! this test binary does not link (their cached hash is not printed).
+//! BVExpr/Basic.lean, `BitVec`'s `toString` from Init/Data/BitVec/Basic.lean) print what stock Lean
+//! v4.37.0's compiled code prints: every `BVExpr`, `BVUnOp`, `BVBinOp`, `BVBinPred`, `BVPred`,
+//! `Gate` and `BVLogicalExpr` constructor, and `BitVec` constants padded to their width's
+//! hexadecimal digits (a value past 64 bits included). Stock Lean (`$LEAN_SYSROOT`, skipped without
+//! it) prints the same expressions in one `lean --run`. The objects are built here by their
+//! constructors' layouts, their cached `hashCode` 0 (not printed); `BVLogicalExpr`'s computed
+//! `hashCode` and `decEq`, by slean-init's `_override` constructors, have a test of their own.
 
 use lean_obj::{Nat, Obj, Value};
-use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVLogicalExpr, bv_logical_expr_to_string,
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+    BVLogicalExpr, BVLogicalExprApi as _,
 };
+use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_to_string;
 use std::path::PathBuf;
 
 const DRIVER: &str = r#"import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
@@ -46,15 +47,15 @@ def main : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
         return None;
     }
     Some(root)
@@ -106,7 +107,7 @@ fn shift(tag: u8, m: u64, k: u64, a: Obj, b: Obj) -> Obj {
 fn rot(tag: u8, k: u64) -> Obj {
     ctor(tag, [n(k)], &[], &[])
 }
-// `BVPred` and `BoolExpr`.
+// `BVPred`, and `BVLogicalExpr` (the cached `hashCode` first among its scalars).
 fn pbin(w: u64, l: Obj, op: u8, r: Obj) -> Obj {
     ctor(0, [n(w), l, r], &[], &[op])
 }
@@ -114,19 +115,19 @@ fn lsb(w: u64, e: Obj, idx: u64) -> Obj {
     ctor(1, [n(w), e, n(idx)], &[], &[])
 }
 fn lit(p: Obj) -> Obj {
-    ctor(0, [p], &[], &[])
+    ctor(0, [p], &[0], &[])
 }
 fn bconst(b: bool) -> Obj {
-    ctor(1, [], &[], &[b as u8])
+    ctor(1, [], &[0], &[b as u8])
 }
 fn bnot(e: Obj) -> Obj {
-    ctor(2, [e], &[], &[])
+    ctor(2, [e], &[0], &[])
 }
 fn gate(g: u8, a: Obj, b: Obj) -> Obj {
-    ctor(3, [a, b], &[], &[g])
+    ctor(3, [a, b], &[0], &[g])
 }
 fn ite(d: Obj, a: Obj, b: Obj) -> Obj {
-    ctor(4, [d, a, b], &[], &[])
+    ctor(4, [d, a, b], &[0], &[])
 }
 
 /// The driver's expressions, built by their layouts.
@@ -566,5 +567,137 @@ fn the_empty_aig_is_lean_s() {
         slean_rt::containers::hash_map::raw::num_buckets(aig.cache())
     );
     assert_eq!(lean, ours);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+const LOGICAL_HASHES: &str = r#"import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
+open Std.Tactic.BVDecide
+
+def x : BVExpr 8 := .var 0
+def y : BVExpr 8 := .var 1
+def k : BVExpr 8 := .const 5#8
+def big : BVExpr 80 := .const 0x1234567890abcdef12345#80
+
+def exprs : List BVLogicalExpr := [
+  .literal (.bin x .eq k),
+  .literal (.bin x .eq k),
+  .literal (.bin x .ult k),
+  .literal (.getLsbD big 79),
+  .const true,
+  .const false,
+  .not (.const false),
+  .gate .and (.literal (.bin x .eq y)) (.const true),
+  .gate .xor (.const true) (.const false),
+  .gate .beq (.const false) (.literal (.bin x .ult k)),
+  .gate .or (.not (.const true)) (.const false),
+  .gate .or (.not (.const true)) (.const false),
+  .ite (.literal (.getLsbD big 3)) (.const true) (.not (.literal (.bin x .eq k)))
+]
+
+def main : IO Unit := do
+  for e in exprs do
+    IO.println s!"{hash e} {exprs.map (fun f => decide (e = f))}"
+"#;
+
+/// The `LOGICAL_HASHES` driver's expressions, built by slean-init's `_override` constructors (each
+/// one its own objects, so equal ones compare structurally).
+fn logical_exprs() -> Vec<Obj> {
+    use lean_types::init::prelude::BitVec;
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+        BVBinPred, BVExpr, BVPred, BVPredApi as _, Gate,
+    };
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed as c;
+    let nat = Nat::from_u64;
+    let x = || c::var_override(nat(8), nat(0));
+    let y = || c::var_override(nat(8), nat(1));
+    let k = || c::const_override(nat(8), BitVec::from_obj(n(5)));
+    let big = || {
+        c::const_override(
+            nat(80),
+            BitVec::from_obj(Nat::from_limbs(&[0x6789_0abc_def1_2345, 0x2345]).into_obj()),
+        )
+    };
+    let pbin = |l: BVExpr, op: BVBinPred, r: BVExpr| BVPred::bin(nat(8), l, op, r);
+    let lit = c::logical_literal_override;
+    let bconst = c::logical_const_override;
+    let bnot = c::logical_not_override;
+    let gate = c::logical_gate_override;
+    vec![
+        lit(pbin(x(), BVBinPred::Eq, k())),
+        lit(pbin(x(), BVBinPred::Eq, k())),
+        lit(pbin(x(), BVBinPred::Ult, k())),
+        lit(BVPred::get_lsb_d(nat(80), big(), nat(79))),
+        bconst(true),
+        bconst(false),
+        bnot(bconst(false)),
+        gate(Gate::And, lit(pbin(x(), BVBinPred::Eq, y())), bconst(true)),
+        gate(Gate::Xor, bconst(true), bconst(false)),
+        gate(
+            Gate::Beq,
+            bconst(false),
+            lit(pbin(x(), BVBinPred::Ult, k())),
+        ),
+        gate(Gate::Or, bnot(bconst(true)), bconst(false)),
+        gate(Gate::Or, bnot(bconst(true)), bconst(false)),
+        c::logical_ite_override(
+            lit(BVPred::get_lsb_d(nat(80), big(), nat(3))),
+            bconst(true),
+            bnot(lit(pbin(x(), BVBinPred::Eq, k()))),
+        ),
+    ]
+    .into_iter()
+    .map(Value::into_obj)
+    .collect()
+}
+
+/// spec 002 FR29: `BVLogicalExpr`'s constructors compute the `hashCode` stock Lean v4.37.0's
+/// `_override`s store (`hash e`), and `decEq` decides equality as Lean's does, structurally equal
+/// expressions built apart included.
+#[test]
+fn bv_logical_exprs_hash_and_compare_as_lean() {
+    use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_eq;
+    let Some(root) = sysroot() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-bv-logical-hash-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Driver.lean"), LOGICAL_HASHES).unwrap();
+    let out = std::process::Command::new(root.join("bin/lean"))
+        .args(["--run", "Driver.lean"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "lean --run: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lean = String::from_utf8(out.stdout).unwrap();
+    let exprs = logical_exprs();
+    let exprs: Vec<&BVLogicalExpr> = exprs
+        .iter()
+        .map(<BVLogicalExpr as Value>::cast_ref)
+        .collect();
+    let ours: Vec<String> = exprs
+        .iter()
+        .map(|e| {
+            let eqs: Vec<&str> = exprs
+                .iter()
+                .map(|f| {
+                    if bv_logical_expr_eq(e, f) {
+                        "true"
+                    } else {
+                        "false"
+                    }
+                })
+                .collect();
+            format!("{} [{}]", e.hash_code(), eqs.join(", "))
+        })
+        .collect();
+    let lean: Vec<&str> = lean.lines().collect();
+    assert_eq!(lean.len(), ours.len(), "{lean:?}");
+    for (l, o) in lean.iter().zip(&ours) {
+        assert_eq!(l, o);
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

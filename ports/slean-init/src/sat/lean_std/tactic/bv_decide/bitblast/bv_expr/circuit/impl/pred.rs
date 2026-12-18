@@ -85,7 +85,7 @@ fn un_op_eq(a: &Obj, b: &Obj) -> bool {
 
 /// `BVExpr`'s derived equality, structurally (constructor by constructor, its numbers and its
 /// operands), a different `hashCode` deciding at once.
-fn bv_expr_eq(a: &Obj, b: &Obj) -> bool {
+pub(crate) fn bv_expr_eq(a: &Obj, b: &Obj) -> bool {
     let mut stack: Vec<(Obj, Obj)> = vec![(a.clone(), b.clone())];
     while let Some((x, y)) = stack.pop() {
         if x.addr() == y.addr() {

@@ -1,6 +1,6 @@
 //! spec 002 FR29, spec 028 FR9: slean-init's ports of Std/Sat/AIG/CNF.lean (`toCNF`, `toCNF'`,
 //! `toCNF.State.empty`) and of `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean
-//! v4.36.0's compiled code does on AIGs that Lean's own cached builders make (atoms, and gates,
+//! v4.37.0's compiled code does on AIGs that Lean's own cached builders make (atoms, and gates,
 //! XORs, equivalences, ors and if-then-elses of earlier nodes, so that `detectIte` meets its four
 //! shapes and misses): the same clauses in the same order, the same marks after a second entry
 //! (`toCNF'` from a state that already holds the first), and the same Graphviz text (the visited
@@ -83,15 +83,15 @@ def main (args : List String) : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
         return None;
     }
     Some(root)

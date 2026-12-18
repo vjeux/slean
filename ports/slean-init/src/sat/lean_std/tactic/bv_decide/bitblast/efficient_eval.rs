@@ -1,7 +1,7 @@
 //! Std/Tactic/BVDecide/Bitblast/EfficientEval.lean (Copyright (c) 2026 Lean FRO, LLC, Apache 2.0;
 //! spec 002 FR29), with the semantics it evaluates (`BVBinOp.eval`, `BVUnOp.eval`,
-//! `BVBinPred.eval`, `Gate.eval` from Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean and
-//! BoolExpr/Basic.lean, the `BitVec` operations of Init/Data/BitVec/Basic.lean): CEGAR's evaluation
+//! `BVBinPred.eval`, `Gate.eval` from Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean, the `BitVec`
+//! operations of Init/Data/BitVec/Basic.lean; Lean v4.37.0): CEGAR's evaluation
 //! of an expression under a counterexample's assignment, in Rust, so that no compiled
 //! `evalEfficient` is called.
 //!
@@ -9,13 +9,12 @@
 //! expression object (Lean's memoizes structurally equal ones, `Cache.Key`: the values are the same,
 //! only the work differs).
 
-use super::bv_expr::basic::BVLogicalExpr;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{BitVecApi, FinApi};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVExpr, BVExprView, BVLogicalExprView, BVPred, BVPredView, BVUnOp,
-    BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
+    BVBinOp, BVBinPred, BVExpr, BVExprView, BVLogicalExpr, BVLogicalExprView, BVPred, BVPredView,
+    BVUnOp, BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
 };
 use std::collections::HashMap;
 
