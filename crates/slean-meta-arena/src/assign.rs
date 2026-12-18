@@ -774,7 +774,8 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
     if !C::with_config(chk, higher, |chk| is_expr_def_eq_aux(chk, mty, vty))? {
         return Ok(false);
     }
-    // `forallTelescope mvarType`: a fresh free variable (a name of the generator) per binder.
+    // `forallTelescope mvarType`: a fresh free variable (a name of the generator) per binder, then
+    // the class-typed binders' `isClass?` (`withNewLocalInstancesImp`).
     let mut ty = mty;
     let mut xs = Vec::new();
     while let ExprView::Pi(n, dom, body, bi) = chk.st.expr_view(ty) {
@@ -783,6 +784,7 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
         xs.push(x);
         ty = chk.instantiate_body(body, x);
     }
+    crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
     let app = chk.st.mk_apps(v, &xs);
     let app_ty = crate::infer::infer_type(chk, app)?;
     let cfg = instances_config(chk.ctx.config());
@@ -857,25 +859,43 @@ pub(crate) fn forall_bounded_telescope<C: ArenaCtx>(
     ty: ExprId,
     n: usize,
 ) -> R<Vec<ExprId>> {
+    Ok(forall_bounded_telescope_body(chk, ty, n)?.0)
+}
+
+/// [`forall_bounded_telescope`] and the body after its binders (`forallTelescopeReducingAuxAux`,
+/// Lean v4.36.0 `src/Lean/Meta/Basic.lean`): each binder takes a name (`mkFreshFVarId`), and each
+/// run of binders, where the body is reduced (`whnf`) or the bound reached, its class-typed
+/// binders' `isClass?` (`withNewLocalInstancesImp`), which take theirs.
+pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    n: usize,
+) -> R<(Vec<ExprId>, ExprId)> {
     let mut xs = Vec::new();
     let mut t = ty;
-    while xs.len() < n {
-        if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
-            let w = chk.whnf(t)?;
-            if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                break;
-            }
-            t = w;
+    let mut j = 0;
+    loop {
+        if xs.len() < n
+            && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
+        {
+            chk.ctx.mctx_mut().skip_name();
+            let x = chk.mk_local_decl(name, d, bi);
+            xs.push(x);
+            t = chk.instantiate_body(b, x);
+            continue;
         }
-        let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t) else {
-            unreachable!()
-        };
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(name, d, bi);
-        xs.push(x);
-        t = chk.instantiate_body(b, x);
+        crate::synth::with_new_local_instances(chk, &xs, j, None)?;
+        if xs.len() < n {
+            let w = chk.whnf(t)?;
+            if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                j = xs.len();
+                t = w;
+                continue;
+            }
+        }
+        break;
     }
-    Ok(xs)
+    Ok((xs, t))
 }
 
 /// `instantiateForall ty ps`: `ty`'s first binders (after `whnf`) instantiated with `ps`.

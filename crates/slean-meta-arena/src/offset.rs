@@ -253,9 +253,11 @@ fn matches_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: ExprId, inst_e: Ex
     if chk.st.expr(i).has_mvar() {
         return decline("isOffset?: matchesInstance on an instance with metavariables");
     }
+    // `withNewMCtxDepth (withTransparency .instances (isDefEq e inst))`: Meta's `isDefEq`, which
+    // takes the generator's names as Meta's does (neither side has a metavariable to assign).
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Instances;
-    C::with_config(chk, cfg, |chk| chk.is_def_eq(i, inst_e))
+    C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))
 }
 
 fn nat_ty(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
@@ -390,7 +392,8 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
             return decline("isDefEqOffset: the type of the offset has metavariables");
         }
         let nat = nat_ty(chk);
-        chk.is_def_eq(ty, nat)
+        // `withNewMCtxDepth <| Meta.isExprDefEqAux type (mkConst ``Nat)`
+        is_expr_def_eq_aux(chk, ty, nat)
     };
     let def_eq = |chk: &mut Checker<'_, C>, a: ExprId, b: ExprId| -> R<LB> {
         if !if_nat(chk)? {

@@ -149,24 +149,32 @@ fn fun_info_at<C: ArenaCtx>(
     let mut ty = crate::infer::infer_type(chk, f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
-    while fvars.len() < n {
-        if !matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
-            let w = chk.whnf(ty)?;
-            if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                break;
+    if full {
+        // Meta's `forallBoundedTelescope fnType n`, its names and local instances' `isClass?`.
+        let (xs, body) = crate::assign::forall_bounded_telescope_body(chk, ty, n)?;
+        for &x in &xs {
+            let d = chk.local_decl(x).expect("a telescope's variable");
+            params.push((d.ty, d.bi));
+        }
+        fvars = xs;
+        ty = body;
+    } else {
+        while fvars.len() < n {
+            if !matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
+                let w = chk.whnf(ty)?;
+                if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                    break;
+                }
+                ty = w;
             }
-            ty = w;
+            let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(ty) else {
+                unreachable!()
+            };
+            let x = chk.mk_local_decl(name, dom, bi);
+            fvars.push(x);
+            params.push((dom, bi));
+            ty = chk.instantiate_body(body, x);
         }
-        let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(ty) else {
-            unreachable!()
-        };
-        if full {
-            chk.ctx.mctx_mut().skip_name();
-        }
-        let x = chk.mk_local_decl(name, dom, bi);
-        fvars.push(x);
-        params.push((dom, bi));
-        ty = chk.instantiate_body(body, x);
     }
     let decidable = full.then(|| {
         chk.st

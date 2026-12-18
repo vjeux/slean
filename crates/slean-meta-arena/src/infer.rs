@@ -237,6 +237,10 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         xs.push(x);
         t = chk.instantiate_body(b, x);
     }
+    // `withNewLocalInstancesImp xs 0`: the class-typed binders' `isClass?`, which take names.
+    if chk.ctx.follows_lean_caches() {
+        crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
+    }
     let mut lvl = get_level(chk, t)?;
     for &x in xs.iter().rev() {
         let xt = infer(chk, x)?;
@@ -275,6 +279,10 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
             }
             _ => break,
         }
+    }
+    // `lambdaTelescope`'s `finish`: `withNewLocalInstancesImp xs 0`.
+    if chk.ctx.follows_lean_caches() {
+        crate::synth::with_new_local_instances(chk, &xs, 0, None)?;
     }
     let body = infer(chk, t)?;
     mk_forall_fvars(chk, &xs, &nondep, body)

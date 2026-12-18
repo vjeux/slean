@@ -78,6 +78,9 @@ fn defeq_names_enabled() -> bool {
 thread_local! {
     /// The name generator's index once Meta answered the question the shadow redoes.
     static META_NGEN_AFTER: Cell<u64> = const { Cell::new(0) };
+    /// Meta's resolution cache before Meta answered the question the shadow redoes: the
+    /// engine's resolutions start from it, as Meta's did.
+    static LEAN_TIERS_BEFORE: RefCell<Option<Box<synth_shadow::LeanTiers>>> = const { RefCell::new(None) };
 }
 
 /// What a foreign free variable's declaration says of its unfolding ([`MetaCtx::zeta_delta_fvar`]).
@@ -2712,7 +2715,10 @@ pub fn is_def_eq(
     }
     let before = mvars.then(|| m.mctx());
     let ngen = current_ngen(m);
-    meta_tiers::MetaTiers::before(m);
+    // Meta's caches as the question finds them, for the engine to redo it from.
+    let tiers = meta_tiers::MetaTiers::of(m);
+    let lean_tiers =
+        synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
     let r = f(m, t, s);
@@ -2720,17 +2726,21 @@ pub fn is_def_eq(
     META_NGEN_AFTER.with(|c| c.set(current_ngen(m).1));
     if let Ok(b) = &r {
         let b = *b;
-        slean_record::unrecorded(|| {
-            shadow_at(
-                m,
-                class,
-                &ti,
-                Want::Bool(&si, b),
-                obj_ns,
-                before.clone(),
-                Some(ngen.clone()),
-            )
+        LEAN_TIERS_BEFORE.with(|x| *x.borrow_mut() = Some(lean_tiers));
+        meta_tiers::MetaTiers::redo(tiers, || {
+            slean_record::unrecorded(|| {
+                shadow_at(
+                    m,
+                    class,
+                    &ti,
+                    Want::Bool(&si, b),
+                    obj_ns,
+                    before.clone(),
+                    Some(ngen.clone()),
+                )
+            })
         });
+        LEAN_TIERS_BEFORE.with(|x| x.borrow_mut().take());
     }
     r
 }
@@ -3319,10 +3329,16 @@ fn shadow_at(
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
-        lean: Some(synth_shadow::LeanTiers::of(
-            m,
-            crate::meta::synth_instance::nested_key_template(m),
-        )),
+        lean: Some(
+            LEAN_TIERS_BEFORE
+                .with(|b| b.borrow_mut().take())
+                .unwrap_or_else(|| {
+                    synth_shadow::LeanTiers::of(
+                        m,
+                        crate::meta::synth_instance::nested_key_template(m),
+                    )
+                }),
+        ),
     }));
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
