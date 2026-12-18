@@ -343,7 +343,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // SLEAN_INTERNAL_LINK_ARGS is set, which the symbol scan sets alike (`LIBRARIES`, which it builds).
     // (Five binaries linked one after the other used to make a toolchain build link five times.)
     const PACKAGES: [&str; 1] = ["slean-cli"];
-    const LIBRARIES: [&str; 5] = TOOLCHAIN_LIBRARIES;
+    const LIBRARIES: [&str; 4] = TOOLCHAIN_LIBRARIES;
     let cargo_args = toolchain_cargo_args(profile, &features, &PACKAGES);
     // sccache, when installed, shares compiled crates by content (third-party crates across
     // worktrees; workspace crates within one): the coordinator, Dec 10.
@@ -1802,6 +1802,17 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR1: the toolchain's libraries are distinct workspace packages: listed twice,
+    /// `slean-frontend` failed the Windows release build's check that every one is a workspace
+    /// member (a count of roots against the members found, Dec 18).
+    #[test]
+    fn toolchain_libraries_are_distinct() {
+        let mut libs = super::TOOLCHAIN_LIBRARIES.to_vec();
+        libs.sort_unstable();
+        libs.dedup();
+        assert_eq!(libs.len(), super::TOOLCHAIN_LIBRARIES.len());
+    }
+
     /// spec 011 FR33: the Windows symbol table exports its lookup and, for an import image's save
     /// (which names closure code by address), the whole table with its length; the table holds each
     /// name with its address, in order.
@@ -2630,11 +2641,10 @@ fn gate_add_unresolved(link_file: &Path, stderr: &str) -> Result<usize, String> 
 /// the other arguments as they are.
 /// The packages whose libraries a toolchain links (their version features select the Lean
 /// version), which post-merge's versions check type-checks too (spec 004 FR6).
-pub(crate) const TOOLCHAIN_LIBRARIES: [&str; 5] = [
+pub(crate) const TOOLCHAIN_LIBRARIES: [&str; 4] = [
     "slean-cli",
     "slean-lake",
     "slean-leanexport",
-    "slean-frontend",
     "slean-frontend",
 ];
 
