@@ -193,11 +193,11 @@ pub fn census(env: &LeanEnvironment) -> String {
     let mut parts: Vec<(String, (u64, u64))> = Vec::new();
     let consts = kenv.constants();
     parts.push(("constants (map\u{2081})".into(), c.walk(consts.as_obj())));
-    // v4.37 keeps the imports' constant index in the constants' map (`ConstMap.map₁`).
-
+    // The imports' constant index is in the constants' map (`ConstMap.map₁`); the code generator's
+    // extra constants are in their own merged trees.
     parts.push((
-        "const2ModIdx".into(),
-        c.walk(kenv.const2_mod_idx().as_obj()),
+        "importedExtraConsts".into(),
+        c.walk(kenv.imported_extra_consts().as_obj()),
     ));
 
     let header = kenv.header();
