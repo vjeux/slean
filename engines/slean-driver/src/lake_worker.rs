@@ -106,10 +106,13 @@ pub fn main() -> i32 {
         // says so in its answer and ends after it, and the build starts another.
         let retire = answer.is_ok() && anon_rss_mib().is_some_and(|m| m > rss_budget_mib());
         let written = match answer {
+            // `inits`: the modules whose initializers ran in this worker (spec 011 FR32), with which
+            // the build gives a module a worker whose modules its imports cover (spec 031 FR66).
             Ok(ran) => writeln!(
                 out,
                 "{}",
-                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire})
+                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire,
+                    "inits": slean_lean::compiler_ir::compiler::init_attr::initialized_modules()})
             )
             .and_then(|()| out.write_all(&ran.stdout))
             .and_then(|()| out.write_all(&ran.stderr)),

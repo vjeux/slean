@@ -755,6 +755,18 @@ pub fn foreign_inits(closure: &dyn Fn(&str) -> bool) -> Option<String> {
         .cloned()
 }
 
+/// spec 011 FR32: the modules whose initializers ran in this process ([`INITIALIZED`]), sorted: a
+/// `lean --lake-worker` tells its build, which gives a module a worker whose modules its imports
+/// cover (spec 031 FR66).
+pub fn initialized_modules() -> Vec<String> {
+    INITIALIZED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .cloned()
+        .collect()
+}
+
 /// [`foreign_inits`] of the imported environment `env`'s modules.
 pub fn foreign_inits_of(env: &LeanEnvironment) -> Option<String> {
     let header = crate::env::environment::header(env);
