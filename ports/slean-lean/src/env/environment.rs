@@ -3177,19 +3177,85 @@ pub fn defined_outside(
     }
 }
 
-/// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees (`len` of them
-/// registered), in the order a fresh process importing `env`'s modules registers them: the
-/// builtin ones, then each module's in `env`'s order, each module's in its order; another
-/// closure's are left out ([`visible_order`] over [`DEFINED_BY`]). `None` when that is every one
-/// in registration order (a process that imported one closure). A process that imported other
-/// closures first (`lake build`'s workers, spec 031 FR66) registered them in the order their
-/// modules' initializers first ran, which a later import's own order can contradict.
-pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
-    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    if defined.iter().all(Option::is_none) {
+/// spec 011 FR32: the builtin module whose `lean_module_init!` body registered each persistent
+/// extension (when `DEFINED_BY[i]` is `None`), so `persistent_extensions_visible` orders builtin
+/// extensions by `initialize_Lean`'s canonical DFS order even when a driver defers frontend
+/// initializers (`begin_deferral`, spec 031 FR85).
+static BUILTIN_MODULE: std::sync::Mutex<Vec<Option<&'static str>>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// spec 011 FR32: a builtin module's rank in `initialize_Lean`'s canonical DFS init order.
+pub fn builtin_init_rank(module: &str) -> Option<usize> {
+    crate::module_init::builtin_init_rank(module)
+}
+
+/// Orders `len` persistent extensions: builtin ones (`tags[i] == None`) first by their defining
+/// builtin module's `builtin_rank`, then imported `[init]` ones (`tags[i] == Some(h)`) by
+/// `imported_rank` (leaving out entries outside `env`'s closure). Returns `None` when every
+/// extension is visible and already in order.
+pub fn visible_persistent_order(
+    tags: &[Option<u64>],
+    builtins: &[Option<&'static str>],
+    len: usize,
+    builtin_rank: impl Fn(&str) -> Option<usize>,
+    imported_rank: impl Fn(u64) -> Option<usize>,
+) -> Option<Vec<usize>> {
+    let ranked: Vec<(usize, Option<(u8, usize)>)> = (0..len)
+        .map(|i| {
+            let key = match tags.get(i).copied().flatten() {
+                None => {
+                    let r = builtins
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .and_then(&builtin_rank)
+                        .unwrap_or(usize::MAX);
+                    Some((0u8, r))
+                }
+                Some(h) => imported_rank(h).map(|r| (1u8, r)),
+            };
+            (i, key)
+        })
+        .collect();
+    let in_order =
+        ranked.iter().all(|(_, r)| r.is_some()) && ranked.windows(2).all(|w| w[0].1 <= w[1].1);
+    if in_order {
         return None;
     }
-    visible_order(&defined, len, closure_rank(env))
+    let mut kept: Vec<((u8, usize), usize)> = ranked
+        .into_iter()
+        .filter_map(|(i, r)| r.map(|r| (r, i)))
+        .collect();
+    kept.sort_by_key(|&(r, i)| (r, i));
+    Some(kept.into_iter().map(|(_, i)| i).collect())
+}
+
+/// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees (`len` of them
+/// registered), in the order a fresh process running full `lean_initialize()` and importing `env`'s
+/// modules registers them: the builtin ones in `initialize_Lean` DFS order, then each imported
+/// module's in `env`'s order, each module's in its order; another closure's are left out. `None`
+/// when that is every one in registration order.
+pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let builtins = BUILTIN_MODULE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    if defined.iter().all(Option::is_none) && builtins.iter().all(Option::is_none) {
+        return None;
+    }
+    let ranks = if defined.iter().any(Option::is_some) {
+        Some(module_ranks(env))
+    } else {
+        None
+    };
+    visible_persistent_order(
+        &defined,
+        &builtins,
+        len,
+        crate::module_init::builtin_init_rank,
+        |h| ranks.as_ref().and_then(|r| r.get(&h).copied()),
+    )
 }
 
 /// `registerPersistentEnvExtensionUnsafe descr`: a persistent extension over a new environment
@@ -3281,6 +3347,15 @@ pub fn register_persistent_env_extension_unsafe(
     }
     if module.is_some() || again.is_none() {
         defined[pos] = module;
+    }
+    if module.is_none() {
+        let mut builtins = BUILTIN_MODULE.lock().unwrap_or_else(|e| e.into_inner());
+        if builtins.len() <= pos {
+            builtins.resize(pos + 1, None);
+        }
+        if again.is_none() || builtins[pos].is_none() {
+            builtins[pos] = slean_leanobj::port::current_init_module();
+        }
     }
     Ok(p_ext)
 }
