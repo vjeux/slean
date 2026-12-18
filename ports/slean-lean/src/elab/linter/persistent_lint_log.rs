@@ -18,7 +18,7 @@ lean_obj::global! {
     pub static LINT_LOG_EXT: Obj = "l_Lean_Linter_lintLogExt";
 }
 
-/// `env.header.moduleNames.mapIdx fun i mod => (mod, ext.getModuleEntries env i (level := .server))`.
+/// `env.header.moduleNames.mapIdx fun i mod => (mod, ext.getModuleEntries env i)`.
 fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod<Name, LArray<T>>> {
     let header = crate::env::environment::header(env);
     let ext = PersistentEnvExtension::<T, Obj, Obj>::from_obj(ext.clone());
@@ -29,13 +29,13 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
         .iter()
         .enumerate()
     {
-        // `OLeanLevel.server`.
+        // v4.33.1: default `OLeanLevel.exported` (0).
         let entries = ::lean_obj::retype(crate::env::environment::get_module_entries(
             inst(),
             ::lean_obj::retype_ref(&ext),
             env,
             &Nat::small(i),
-            lean_types::lean::environment::OLeanLevel::from_repr(1),
+            lean_types::lean::environment::OLeanLevel::from_repr(0),
         ));
         out.push(Prod::new(m.clone(), entries));
     }
@@ -165,10 +165,10 @@ fn log_ext_descr(
         let a = LArray::<Obj>::from_obj(args.pop().expect("two arguments"));
         a.push(e).into_obj()
     });
-    // `exportEntriesFnEx := fun _ entries => { exported := #[], server := entries, «private» := entries }`
+    // v4.33.1: `exportEntriesFn := id` (uniform across exported/server/private).
     let export_ex = Closure::from_fn(2, move |mut args| {
         let entries = args.pop().expect("two arguments");
-        OLeanEntries::<Obj>::mk(empty(), entries.clone(), entries).into_obj()
+        OLeanEntries::<Obj>::mk(entries.clone(), entries.clone(), entries).into_obj()
     });
     // `statsFn := fun _ => Format.nil`
     let stats = Closure::from_fn(1, |_| {
@@ -185,15 +185,15 @@ fn log_ext_descr(
         AsyncMode::main_only(),
         lean_types::Option::none(),
     );
-    // `exportEntriesFn := fun _ => #[]` (its default when `exportEntriesFnEx` is given)
-    let export = Closure::from_fn(1, move |_| empty());
+    // `exportEntriesFn := id`
+    let export = Closure::from_fn(1, |mut args| args.pop().expect("one argument"));
     PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export.into_obj())
 }
 
 /// `builtin_initialize lintLogExt : PersistentEnvExtension LintEntry LintEntry (Array LintEntry)`:
-/// its `initFn`.
+/// its `initFn` (v4.33.1).
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2",
+    "_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.291324710._hygCtx._hyg.2",
     io,
     boxed
 )]

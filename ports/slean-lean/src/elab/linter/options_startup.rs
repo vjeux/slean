@@ -110,13 +110,6 @@ crate::builtin_options! {
         "enable the 'unreachable tactic' linter";
 }
 
-// src/Lean/Linter/InternalModule.lean
-crate::builtin_options! {
-    namespace "Lean.Linter";
-    #[lean_obj::lean_export("_private.Lean.Linter.InternalModule.0.Lean.Linter.initFn._@.Lean.Linter.InternalModule.2831130310._hygCtx._hyg.4", io, boxed)] init_fn_linter_core_internal_internal_module = "linter.coreInternal.internalModule": Bool = false,
-        "enable the `internalModule` linter, which warns when a module considered \"internal\" declares a declaration that is not itself \"internal\".";
-}
-
 // src/Lean/Linter/MissingDocs.lean
 crate::builtin_options! {
     namespace "Lean.Linter";

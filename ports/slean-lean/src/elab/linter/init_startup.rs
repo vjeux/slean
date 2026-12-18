@@ -7,8 +7,6 @@ crate::builtin_options! {
     #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3413348210._hygCtx._hyg.4", io, boxed)] init_fn_linter_all = "linter.all": Bool = false, "enable all linters";
     #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3810413623._hygCtx._hyg.4", io, boxed)] init_fn_linter_extra = "linter.extra": Bool = false,
         "enables the set of extra linters — linters that are turned off by default and only available via `lake lint`. An extra linter early-returns unless this option is true.";
-    #[lean_obj::lean_export("_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.1194077636._hygCtx._hyg.4", io, boxed)] init_fn_linter_core_internal = "linter.coreInternal": Bool = false,
-        "enables the set of core-internal linters — linters that enforce conventions of the Lean repository itself and are not intended for use by non-core projects.";
 }
 
 /// `builtin_initialize builtinLinterSetsRef : IO.Ref (Array (Name × NameSet)) ← IO.mkRef #[]`:
@@ -41,29 +39,6 @@ pub fn init_fn_env_linter_options_ref()
     Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty)
         .as_obj()
         .clone())
-}
-
-/// `builtin_initialize addBuiltinLinterSet `linter.coreInternal <| NameSet.empty |>.insert
-/// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn`. v4.37
-/// (v4.37.0-rc2) inserts `linter.csimpNoncomputable` and `linter.redundantVisibility` after it.
-#[lean_obj::lean_export(
-    "_private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_core_internal_linter_set() -> Result<(), lean_types::init::system::io_error::Error> {
-    use slean_rt::containers::TreeSetExt as _;
-    let set = lean_types::lean_std::data::tree_set::basic::TreeSet::<lean_types::init::prelude::Name>::empty()
-        .insert(
-            slean_rt::containers::name::quick_cmp,
-            crate::core::rt::names::name(&["linter", "coreInternal", "internalModule"]),
-        );
-    let set = set;
-    crate::elab::linter::init::add_builtin_linter_set(
-        lean_obj::Shared::new(crate::core::rt::names::name(&["linter", "coreInternal"]))
-            .into_inner(),
-        lean_obj::Shared::new(set).into_inner(),
-    )
 }
 
 // ----- `linterSetsExt` and `envLinterSnapshotExt` (src/Lean/Linter/Init.lean:57, 176), ported by

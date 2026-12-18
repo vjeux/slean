@@ -126,7 +126,6 @@ lean_obj::lean_ports! {
     module "Lean.Elab.InfoTree";
     module "Lean.Elab.ConfigEval";
     module "Lean.Linter";
-    module "Lean.Linter.CodeQuality";
     module "Lean.Linter.EnvLinter";
     module "Lean.Elab.PreDefinition";
     module "Lean.Elab.Do";
@@ -147,7 +146,6 @@ lean_obj::lean_ports! {
     module "Lean.Compiler";
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
-    owns "Lean.Linter.CodeQuality.Basic";
     owns "Lean.Elab.Command.Scope";
     owns "Lean.Elab.MatchAltView";
     owns "Lean.Elab.ConfigEval.MetaInstances";
@@ -2482,8 +2480,8 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::keyed_decls_attribute::{"Lean.KeyedDeclsAttribute.OLeanEntry"} in "Lean.KeyedDeclsAttribute";
     derived ::lean_types::lean::language::basic::{"Lean.Language.Snapshot.Diagnostics", "Lean.Language.SnapshotTask.ReportingRange", "Lean.Language.SnapshotTree"} in "Lean.Language.Basic";
     derived ::lean_types::lean::level::{"Lean.Level.PP.Result", "Lean.LevelMVarId"} in "Lean.Level";
-    derived ::lean_types::lean::linter::code_quality::basic::{"Lean.Linter.CodeQuality.Entry", "Lean.Linter.CodeQuality.Source", "Lean.Linter.CodeQuality.Value"} in "Lean.Linter.CodeQuality.Basic";
     derived ::lean_types::lean::linter::deprecated::{"Lean.Linter.DeprecationEntry"} in "Lean.Linter.Deprecated";
+    derived ::lean_types::lean::linter::env_linter::frontend::{"Lean.Linter.EnvLinter.LintVerbosity"} in "Lean.Linter.EnvLinter.Frontend";
     derived ::lean_types::lean::linter::init::{"Lean.Linter.LinterSetsState"} in "Lean.Linter.Init";
     derived ::lean_types::lean::local_context::{"Lean.LocalContext", "Lean.LocalDecl", "Lean.LocalDeclKind"} in "Lean.LocalContext";
     derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageData", "Lean.MessageLog", "Lean.MessageSeverity", "Lean.SerialMessage", "Lean.TraceResult"} in "Lean.Message";

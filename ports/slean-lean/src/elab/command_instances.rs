@@ -9,25 +9,6 @@ use lean_types::lean::exception::{Exception, ExceptionApi};
 use lean_types::monad::CommandFamily;
 use lean_types::prelude::*;
 
-/// `LinterStateSpec := ⟨Unit, ⟨()⟩⟩` (the type erased).
-#[lean_obj::lean_export("Lean.Elab.Command.LinterStateSpec", module = "Lean.Elab.Command")]
-pub fn linter_state_spec() -> Obj {
-    lean_types::Prod::<Obj, Obj>::new(Obj::boxed(0), Obj::boxed(0)).into_obj()
-}
-
-/// `instInhabitedLinterState := LinterStateSpec.2`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Command.instInhabitedLinterState",
-    module = "Lean.Elab.Command"
-)]
-pub fn inst_inhabited_linter_state() -> Inhabited<Obj> {
-    Inhabited::from_obj(
-        lean_types::Prod::<Obj, Obj>::from_obj(linter_state_spec())
-            .snd()
-            .clone(),
-    )
-}
-
 static DEFAULT_EXCEPTION: LeanLazy<Exception> = LeanLazy::new(|| {
     Exception::error(
         lean_types::init::prelude::Syntax::missing(),

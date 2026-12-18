@@ -75,10 +75,7 @@ pub fn deprecated_get_param(
     let Some(text_q) = opt_arg(&stx, 2, 1, 0) else {
         return crate::core::rt::monad_env::throw_error(c, invalid());
     };
-    let Some(_type_changed_q) = opt_arg(&stx, 3, 1, 0) else {
-        return crate::core::rt::monad_env::throw_error(c, invalid());
-    };
-    let Some(since_q) = opt_arg(&stx, 4, 5, 3) else {
+    let Some(since_q) = opt_arg(&stx, 3, 5, 3) else {
         return crate::core::rt::monad_env::throw_error(c, invalid());
     };
     let new_name_q = match &id_q {

@@ -9,9 +9,9 @@ type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 /// `builtin_initialize deprecatedAttr : ParametricAttribute DeprecationEntry ←
 /// registerParametricAttribute { name := `deprecated, descr := "mark declaration as deprecated",
-/// getParam := … }` (v4.34.1).
+/// getParam := … }` (v4.33.1).
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.2338762012._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1161159230._hygCtx._hyg.2",
     io,
     boxed
 )]

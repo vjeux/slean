@@ -51,16 +51,6 @@ pub fn init_fn_add_def_prop_linter() -> Result<(), IoError> {
     add(crate::elab::linter::constants::def_prop_linter())
 }
 
-/// `builtin_initialize addLinter internalModuleLinter` (src/Lean/Linter/InternalModule.lean).
-#[lean_obj::lean_export(
-    "_private.Lean.Linter.InternalModule.0.Lean.Linter.InternalModule.initFn._@.Lean.Linter.InternalModule.2150894783._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_add_internal_module_linter() -> Result<(), IoError> {
-    add(crate::elab::linter::constants::internal_module_linter())
-}
-
 /// `builtin_initialize addLinter missingDocs` (src/Lean/Linter/MissingDocs.lean).
 #[lean_obj::lean_export(
     "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.2727349317._hygCtx._hyg.2",

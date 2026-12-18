@@ -22,7 +22,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_sig_ext<A1>(_x_1: A1) -> lean_obj::Obj 
 }
 /// `Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_0",
+    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._lam_0",
     world,
     boxed,
     types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
@@ -35,7 +35,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_decl_ext_aux_1_red_arg_lam_0<A1: lean_o
 }
 /// `Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_1`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_1",
+    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._lam_1",
     boxed,
     types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
 )]
@@ -46,7 +46,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_decl_ext_aux_1_red_arg_lam_1<A1: lean_o
 }
 /// `Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_2`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_2",
+    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._lam_2",
     boxed,
     types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
 )]
@@ -57,7 +57,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_decl_ext_aux_1_red_arg_lam_2<A1: lean_o
 }
 /// `Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_3`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._redArg._lam_3",
+    "Lean.Compiler.LCNF.instInhabitedDeclExt._aux_1._lam_3",
     boxed,
     types(x0 = "&lean_obj::Obj")
 )]
@@ -67,7 +67,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_decl_ext_aux_1_red_arg_lam_3<A1: lean_o
 }
 /// `Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_0`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_0",
+    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._lam_0",
     world,
     boxed,
     types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
@@ -80,7 +80,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_sig_ext_aux_1_red_arg_lam_0<A1: lean_ob
 }
 /// `Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_1`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_1",
+    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._lam_1",
     boxed,
     types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
 )]
@@ -91,7 +91,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_sig_ext_aux_1_red_arg_lam_1<A1: lean_ob
 }
 /// `Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_2`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_2",
+    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._lam_2",
     boxed,
     types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj")
 )]
@@ -102,7 +102,7 @@ pub fn lean_compiler_lcnf_inst_inhabited_sig_ext_aux_1_red_arg_lam_2<A1: lean_ob
 }
 /// `Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_3`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._redArg._lam_3",
+    "Lean.Compiler.LCNF.instInhabitedSigExt._aux_1._lam_3",
     boxed,
     types(x0 = "&lean_obj::Obj")
 )]
@@ -112,14 +112,14 @@ pub fn lean_compiler_lcnf_inst_inhabited_sig_ext_aux_1_red_arg_lam_3<A1: lean_ob
 }
 }
 lean_obj::import! {
-    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___redArg___lam__0___boxed" / 3;
-    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___redArg___lam__1___boxed" / 2;
-    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___redArg___lam__2___boxed" / 2;
-    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___redArg___lam__3___boxed" / 1;
-    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___redArg___lam__0___boxed" / 3;
-    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___redArg___lam__1___boxed" / 2;
-    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___redArg___lam__2___boxed" / 2;
-    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___redArg___lam__3___boxed" / 1;
+    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___lam__0___boxed" / 3;
+    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___lam__1___boxed" / 2;
+    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___lam__2___boxed" / 2;
+    pap fn pap_l_lean_compiler_lcnf_instinhabiteddeclext_aux_1_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedDeclExt___aux__1___lam__3___boxed" / 1;
+    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___lam__0___boxed" / 3;
+    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___lam__1___boxed" / 2;
+    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___lam__2___boxed" / 2;
+    pap fn pap_l_lean_compiler_lcnf_instinhabitedsigext_aux_1_redarg_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instInhabitedSigExt___aux__1___lam__3___boxed" / 1;
     pap fn pap_l_lean_instinhabitedenvextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed" / 1;
 }
 lean_types::lean_items! {

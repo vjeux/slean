@@ -470,21 +470,30 @@ pub fn grouped_by_filename(
     ))
 }
 
-/// `formatLinterResults results decls groupByFilename whereDesc numLinters useErrorFormat`.
+/// `formatLinterResults results decls groupByFilename whereDesc verbose numLinters useErrorFormat` (v4.33.1).
 pub fn format_linter_results(
     m: &mut CoreM<'_>,
     results: &LArray<Prod<NamedEnvLinter, HashMapOf<MessageData>>>,
     decls: &LArray<Name>,
     group_by_filename: bool,
     where_desc: &LString,
+    verbose: lean_types::lean::linter::env_linter::frontend::LintVerbosity,
     num_linters: &Nat,
     use_error_format: bool,
 ) -> R<MessageData> {
     use lean_types::lean::linter::env_linter::basic::EnvLinterApi as _;
+    use lean_types::lean::linter::env_linter::frontend::LintVerbosity;
     let mut formatted = Vec::new();
     for p in results.iter() {
         let (linter, res) = (p.fst(), p.snd());
         if res.is_empty() {
+            if matches!(verbose, LintVerbosity::High) {
+                formatted.push(cat(vec![
+                    msg("/- OK: "),
+                    linter.to_env_linter().no_errors_found().clone(),
+                    msg(" -/"),
+                ]));
+            }
             continue;
         }
         let warnings = if group_by_filename || use_error_format {
@@ -513,6 +522,9 @@ pub fn format_linter_results(
         }
     }
     let failed: u64 = results.iter().map(|p| p.snd().size() as u64).sum();
+    if matches!(verbose, LintVerbosity::Low) {
+        return Ok(s);
+    }
     let n = |v: u64| nat_msg(&Nat::from_u64(v));
     Ok(cat(vec![
         msg("-- Found "),
@@ -779,14 +791,15 @@ pub mod entries {
     ) -> Result<MessageData, Exception> {
         super::grouped_by_filename(m, results, use_error_format)
     }
-    /// `formatLinterResults results decls groupByFilename whereDesc numLinters useErrorFormat`.
-    #[lean_obj::lean_export("Lean.Linter.EnvLinter.formatLinterResults", boxed)]
+    /// `formatLinterResults results decls groupByFilename whereDesc verbose numLinters useErrorFormat` (v4.33.1).
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.formatLinterResults", boxed, repr(x4 = u8))]
     pub fn format_linter_results(
         m: &mut CoreM<'_>,
         results: LArray<Prod<NamedEnvLinter, super::HashMapOf<MessageData>>>,
         decls: &LArray<Name>,
         group_by_filename: bool,
         where_desc: LString,
+        verbose: lean_types::lean::linter::env_linter::frontend::LintVerbosity,
         num_linters: Nat,
         use_error_format: bool,
     ) -> Result<MessageData, Exception> {
@@ -796,6 +809,7 @@ pub mod entries {
             decls,
             group_by_filename,
             &where_desc,
+            verbose,
             &num_linters,
             use_error_format,
         )

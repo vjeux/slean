@@ -266,7 +266,6 @@ enum BuiltinLinter {
     UnreachableTactic,
     UnusedDecidableInType,
     GlobalAttributeIn,
-    InternalModule,
     IndexVariables,
     ListVariables,
     MissingDocs,
@@ -310,7 +309,6 @@ static BUILTIN_LINTER_KINDS: [BuiltinLinter; 24] = {
         UnusedDecidableInType,
         GlobalAttributeIn,
         GlobalAttributeIn,
-        InternalModule,
         IndexVariables,
         ListVariables,
         MissingDocs,
@@ -372,7 +370,6 @@ static BUILTIN_LINTER_NAMES: LeanLazy<LArray<Name>> = LeanLazy::new(|| {
             &["Lean", "Linter", "GlobalAttributeIn"],
             &["Lean", "Linter", "globalAttributeIn"],
         ),
-        name_of(&["Lean", "Linter", "InternalModule", "internalModuleLinter"]),
         name_of(&["Lean", "Linter", "List", "indexLinter"]),
         name_of(&["Lean", "Linter", "List", "listVariablesLinter"]),
         name_of(&["Lean", "Linter", "MissingDocs", "missingDocs"]),
@@ -397,8 +394,6 @@ fn classify_builtin(n: &Name) -> Option<BuiltinLinter> {
 
 static OPT_LINTER_ALL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["linter", "all"]));
 static OPT_LINTER_EXTRA: LeanLazy<Name> = LeanLazy::new(|| name_of(&["linter", "extra"]));
-static OPT_LINTER_CORE_INTERNAL: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["linter", "coreInternal"]));
 static OPT_SUSPICIOUS_UNEXPANDER: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["linter", "suspiciousUnexpanderPatterns"]));
 static OPT_CHECK_UNIVS: LeanLazy<Name> = LeanLazy::new(|| name_of(&["linter", "checkUnivs"]));
@@ -417,8 +412,6 @@ static OPT_UNREACHABLE_TACTIC: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["linter", "extra", "unreachableTactic"]));
 static OPT_UNUSED_DECIDABLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["linter", "extra", "unusedDecidableInType"]));
-static OPT_INTERNAL_MODULE: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["linter", "coreInternal", "internalModule"]));
 static OPT_INDEX_VARIABLES: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["linter", "indexVariables"]));
 static OPT_LIST_VARIABLES: LeanLazy<Name> = LeanLazy::new(|| name_of(&["linter", "listVariables"]));
@@ -571,12 +564,6 @@ pub fn builtin_linter_enabled(
             Some(OPT_LINTER_EXTRA.get()),
         ),
         GlobalAttributeIn => true,
-        InternalModule => eval_linter_opt(
-            opts,
-            OPT_INTERNAL_MODULE.get(),
-            false,
-            Some(OPT_LINTER_CORE_INTERNAL.get()),
-        ),
         IndexVariables => eval_linter_opt(opts, OPT_INDEX_VARIABLES.get(), false, None),
         ListVariables => eval_linter_opt(opts, OPT_LIST_VARIABLES.get(), false, None),
         MissingDocs => eval_linter_opt(opts, OPT_MISSING_DOCS.get(), false, None),
@@ -625,7 +612,6 @@ pub fn has_unknown_true_linter_opt(opts: &Options) -> bool {
         }
         let known = k == OPT_LINTER_ALL.get()
             || k == OPT_LINTER_EXTRA.get()
-            || k == OPT_LINTER_CORE_INTERNAL.get()
             || k == OPT_SUSPICIOUS_UNEXPANDER.get()
             || k == OPT_CHECK_UNIVS.get()
             || k == OPT_DEPRECATED_COERCIONS.get()
@@ -636,7 +622,6 @@ pub fn has_unknown_true_linter_opt(opts: &Options) -> bool {
             || k == OPT_UNNECESSARY_SEQ_FOCUS.get()
             || k == OPT_UNREACHABLE_TACTIC.get()
             || k == OPT_UNUSED_DECIDABLE.get()
-            || k == OPT_INTERNAL_MODULE.get()
             || k == OPT_INDEX_VARIABLES.get()
             || k == OPT_LIST_VARIABLES.get()
             || k == OPT_MISSING_DOCS.get()

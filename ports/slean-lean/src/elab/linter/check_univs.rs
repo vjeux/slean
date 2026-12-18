@@ -84,20 +84,11 @@ fn level_params(u: lean_types::lean::level::Level) -> Vec<Name> {
     st.params().iter().cloned().collect()
 }
 
-/// `univParamsGrouped e selfNames` (private): for each level of `e` (a sort, or a universe
-/// argument of a constant other than `selfNames` and their `.proof_*`), the parameters it
-/// mentions, in the set `Expr.forEach` builds (preorder, first occurrences).
-pub fn univ_params_grouped(
-    e: &Expr,
-    self_names: &std::collections::HashSet<Name>,
-    init: Obj,
-) -> Obj {
-    fn go(
-        e: &Expr,
-        self_names: &std::collections::HashSet<Name>,
-        seen: &mut std::collections::HashSet<usize>,
-        s: &mut Obj,
-    ) {
+/// `univParamsGrouped e nm₀` (private, v4.33.1): for each level of `e` (a sort, or a universe
+/// argument of a constant other than `nm₀.proof_*`), the parameters it mentions, in the set
+/// `Expr.forEach` builds (preorder, first occurrences).
+pub fn univ_params_grouped(e: &Expr, nm0: &Name, init: Obj) -> Obj {
+    fn go(e: &Expr, nm0: &Name, seen: &mut std::collections::HashSet<usize>, s: &mut Obj) {
         // A shared or repeated subexpression only re-inserts the elements already present.
         if !seen.insert(e.obj().addr()) {
             return;
@@ -108,11 +99,8 @@ pub fn univ_params_grouped(
                 *s = set_insert(t, level_params(u.clone()));
             }
             ExprView::Const { decl_name: n, us } => {
-                if self_names.contains(n) {
-                    return;
-                }
                 if let NameView::Str { pre, str } = n.view() {
-                    if self_names.contains(pre) && str.as_str().starts_with("proof_") {
+                    if pre == nm0 && str.as_str().starts_with("proof_") {
                         return;
                     }
                 }
@@ -127,8 +115,8 @@ pub fn univ_params_grouped(
             | ExprView::Lam {
                 binder_type, body, ..
             } => {
-                go(binder_type, self_names, seen, s);
-                go(body, self_names, seen, s);
+                go(binder_type, nm0, seen, s);
+                go(body, nm0, seen, s);
             }
             ExprView::LetE {
                 r#type,
@@ -136,21 +124,21 @@ pub fn univ_params_grouped(
                 body,
                 ..
             } => {
-                go(r#type, self_names, seen, s);
-                go(value, self_names, seen, s);
-                go(body, self_names, seen, s);
+                go(r#type, nm0, seen, s);
+                go(value, nm0, seen, s);
+                go(body, nm0, seen, s);
             }
             ExprView::App { r#fn, arg } => {
-                go(r#fn, self_names, seen, s);
-                go(arg, self_names, seen, s);
+                go(r#fn, nm0, seen, s);
+                go(arg, nm0, seen, s);
             }
-            ExprView::Mdata { expr, .. } => go(expr, self_names, seen, s),
-            ExprView::Proj { r#struct, .. } => go(r#struct, self_names, seen, s),
+            ExprView::Mdata { expr, .. } => go(expr, nm0, seen, s),
+            ExprView::Proj { r#struct, .. } => go(r#struct, nm0, seen, s),
             _ => {}
         }
     }
     let mut s = init;
-    go(e, self_names, &mut std::collections::HashSet::new(), &mut s);
+    go(e, nm0, &mut std::collections::HashSet::new(), &mut s);
     s
 }
 
@@ -188,10 +176,9 @@ fn s(text: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
 }
 
-/// `checkUnivsLinter.run`: every new declaration of the command (and an inductive's
-/// constructors) checked for universe parameters that only occur together.
+/// `checkUnivsLinter.run` (v4.33.1): every new declaration of the command checked for universe
+/// parameters that only occur together.
 pub fn run(m: &mut CommandM<'_>) -> R<()> {
-    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
     let lo = get_linter_options(m)?;
     if !crate::elab::linter::init::get_linter_value(&name(&["linter", "checkUnivs"]), true, &lo) {
@@ -207,8 +194,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
     // spec 023 FR8: read `getNewDecls` from the shared single-pass command summary.
     let summary = crate::elab::linter::info_summary::get_or_build(&trees);
     for ts in &summary.per_tree {
-        let decls = &ts.new_decls;
-        for decl_name in decls {
+        for decl_name in &ts.new_decls {
             if !seen.insert(decl_name.clone()) {
                 continue;
             }
@@ -216,24 +202,8 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
             let Some(info) = found.get().cloned() else {
                 continue;
             };
-            let mut self_names: std::collections::HashSet<Name> = decls.iter().cloned().collect();
-            if let ConstantInfoView::InductInfo { val } = info.view() {
-                self_names.extend(val.all().iter().cloned());
-            }
             let ty = crate::data::vocab::declaration::ci_type(&info);
-            let mut grouped = univ_params_grouped(&ty, &self_names, raw::empty(8));
-            if let ConstantInfoView::InductInfo { val } = info.view() {
-                for ctor in val.ctors().iter() {
-                    let found = crate::env::environment::find_q(env.clone(), ctor.clone(), false);
-                    if let Some(cv) = found.get() {
-                        let cty = crate::data::vocab::declaration::ci_type(cv);
-                        let g = univ_params_grouped(&cty, &self_names, raw::empty(8));
-                        for a in set_to_array(&g) {
-                            grouped = set_insert(grouped, a);
-                        }
-                    }
-                }
-            }
+            let grouped = univ_params_grouped(&ty, decl_name, raw::empty(8));
             let bad = bad_params(set_to_array(&grouped));
             if bad.is_empty() {
                 continue;

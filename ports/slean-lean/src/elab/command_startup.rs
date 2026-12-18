@@ -36,17 +36,6 @@ pub fn init_fn_module_linters_ref() -> Result<Obj, IoError> {
     mk_empty_array_ref()
 }
 
-/// `builtin_initialize statefulLintersRef : IO.Ref (Array StatefulLinterEntry) ← IO.mkRef #[]`:
-/// its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2404603129._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_stateful_linters_ref() -> Result<Obj, IoError> {
-    mk_empty_array_ref()
-}
-
 /// The trace classes `classes` registered in order, not inherited, with `ref := decl_name%` the
 /// `initFn`'s own name (hygiene context `ctx`, `namespace Lean.Elab.Command`).
 fn register_trace_classes(ctx: u64, classes: &[&[&str]]) -> Result<Obj, IoError> {

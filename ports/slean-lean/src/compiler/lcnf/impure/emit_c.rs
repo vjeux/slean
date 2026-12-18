@@ -2167,3 +2167,14 @@ pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
 pub fn quote_string_entry(s: LString) -> LString {
     LString::new(&quote_string(s.as_str()))
 }
+
+/// `_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit._closed_3._boxed_const_1`
+/// (v4.33.1: `box (instInhabitedUInt64 : UInt64)` = boxed `0u64`).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit._closed_3._boxed_const_1",
+    module = "Lean.Compiler.LCNF.EmitC"
+)]
+pub fn ground_name_mk_str_to_c_lit_boxed_const_1() -> lean_obj::Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<u64>::new(0))
+}

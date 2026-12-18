@@ -8,8 +8,6 @@ pub mod check_univs;
 pub mod init_globals;
 pub mod linter_startup;
 
-pub mod code_quality_frontend;
-
 pub mod coe;
 pub mod compiler_ir_startup;
 pub mod constants;
@@ -28,7 +26,6 @@ pub mod info_summary;
 pub mod info_util;
 pub mod init;
 pub mod init_startup;
-pub mod internal_module;
 pub mod linter_init;
 pub mod list;
 pub mod missing_docs;

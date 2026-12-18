@@ -37,16 +37,20 @@ fn enable_info_tree(m: &mut CommandM<'_>, flag: bool) {
 
 /// `withSetOptionIn cmd stx`: for `set_option o v in cmd'`, `cmd'` checked (recursively) under the
 /// option, set with info trees disabled and errors ignored; otherwise `cmd stx`.
-pub fn with_set_option_in(m: &mut CommandM<'_>, cmd: &Obj, stx: Syntax) -> Result<Obj, Exception> {
+pub fn with_set_option_in(m: &mut CommandM<'_>, cmd: &Obj, stx: Syntax) -> Result<(), Exception> {
     let set_option = kind(&stx) == name(&["Lean", "Parser", "Command", "in"])
         && kind(&arg(&stx, 0)) == name(&["Lean", "Parser", "Command", "set_option"]);
     if !set_option {
         return lean_obj::closure::Closure::from_obj(cmd.clone())
             .call(m, vec![stx.into_obj()])
+            .map(|_| ())
             .map_err(Exception::from_obj);
     }
     let inner = arg(&stx, 2);
-    with_set_option_scope(m, &arg(&stx, 0), |m| with_set_option_in(m, cmd, inner))
+    with_set_option_scope(m, &arg(&stx, 0), |m| {
+        with_set_option_in(m, cmd, inner).map(|()| Obj::boxed(0))
+    })
+    .map(|_| ())
 }
 
 /// `let opts ← withEnableInfoTree false try (·.1) <$> elabSetOption so[1] so[3] catch _ =>
@@ -118,13 +122,13 @@ pub fn with_set_option_scope(
 pub mod entries {
     use super::*;
 
-    /// `Lean.withSetOptionIn`.
-    #[lean_obj::lean_export("Lean.withSetOptionIn", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
+    /// `Lean.withSetOptionIn` (v4.33.1: `CommandElab → CommandElab`, non-polymorphic).
+    #[lean_obj::lean_export("Lean.withSetOptionIn", boxed)]
     pub fn with_set_option_in(
         m: &mut CommandM<'_>,
         cmd: Obj,
         stx: Syntax,
-    ) -> Result<Obj, Exception> {
+    ) -> Result<(), Exception> {
         super::with_set_option_in(m, &cmd, stx)
     }
 }

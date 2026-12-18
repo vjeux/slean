@@ -62,36 +62,6 @@ pub fn allowed_vector_names() -> List<LString> {
     SHARED_NAMES.get().clone()
 }
 
-/// `InternalModule.internalNameComponents`: `#["Internal"]`.
-#[lean_obj::lean_export(
-    "Lean.Linter.InternalModule.internalNameComponents",
-    module = "Lean.Linter.InternalModule"
-)]
-pub fn internal_name_components() -> LArray<LString> {
-    LArray::from_vec(vec![LString::new("Internal")])
-}
-/// `InternalModule.internalModulePrefixes`.
-#[lean_obj::lean_export(
-    "Lean.Linter.InternalModule.internalModulePrefixes",
-    module = "Lean.Linter.InternalModule"
-)]
-pub fn internal_module_prefixes() -> LArray<Name> {
-    LArray::from_vec(
-        ["Init.Omega", "Init.Grind", "Lean", "Lake", "IMLinterTest"]
-            .iter()
-            .map(|n| name(n))
-            .collect(),
-    )
-}
-/// `InternalModule.internalDeclNamespaces`: `#[`Lean, `Lake]`.
-#[lean_obj::lean_export(
-    "Lean.Linter.InternalModule.internalDeclNamespaces",
-    module = "Lean.Linter.InternalModule"
-)]
-pub fn internal_decl_namespaces() -> LArray<Name> {
-    LArray::from_vec(vec![name_dotted("Lean"), name_dotted("Lake")])
-}
-
 /// `Coe.coercionsBannedInCore`: `#[``optionCoe, ``instCoeSubarrayArray]`.
 #[lean_obj::lean_export("Lean.Linter.Coe.coercionsBannedInCore", module = "Lean.Linter.Coe")]
 pub fn coercions_banned_in_core() -> LArray<Name> {
@@ -163,11 +133,12 @@ pub fn suspicious_unexpander_patterns() -> lean_types::lean::elab::command::Lint
 }
 
 // The linters whose `run` is `withSetOptionIn fun stx => …`: `run` is `withSetOptionIn` applied
-// to a native closure of the ported lambda (its first, erased argument passed as `box(0)`).
+// to a native closure of the ported lambda (v4.33.1: `withSetOptionIn` is `CommandElab → CommandElab`,
+// arity 5).
 
 lean_obj::import! {
-    pap fn with_set_option_in_pap(erased: lean_obj::Obj, cmd: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_withSetOptionIn___boxed" / 6;
+    pap fn with_set_option_in_pap(cmd: lean_obj::Obj) -> lean_obj::closure::Closure =
+        "l_Lean_withSetOptionIn___boxed" / 5;
 }
 
 lean_obj::import! {
@@ -182,15 +153,8 @@ lean_obj::import! {
         "l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed" / 4;
 }
 
-// spec 036 FR4: `Lean.Linter.InternalModule` was added in v4.34.
-
-lean_obj::import! {
-    pap fn internal_module_linter_lam() -> lean_obj::closure::Closure =
-        "l_Lean_Linter_InternalModule_internalModuleLinter___lam__0___boxed" / 4;
-}
-
 fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Closure {
-    with_set_option_in_pap(lean_obj::Obj::boxed(0), lean_obj::Value::into_obj(cmd))
+    with_set_option_in_pap(lean_obj::Value::into_obj(cmd))
 }
 
 /// `CheckUnivs.checkUnivsLinter`.
@@ -226,18 +190,6 @@ pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(list_variables_linter_lam()),
         "Lean.Linter.List.listVariablesLinter",
-    )
-}
-
-/// `InternalModule.internalModuleLinter`.
-#[lean_obj::lean_export(
-    "Lean.Linter.InternalModule.internalModuleLinter",
-    module = "Lean.Linter.InternalModule"
-)]
-pub fn internal_module_linter() -> lean_types::lean::elab::command::Linter {
-    linter(
-        with_set_option_in(internal_module_linter_lam()),
-        "Lean.Linter.InternalModule.internalModuleLinter",
     )
 }
 

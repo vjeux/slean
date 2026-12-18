@@ -13,20 +13,17 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::LeanEnvironment;
 use std::sync::Mutex;
 
-/// One of the three linter registries.
+/// One of the two linter registries (v4.33.1: `lintersRef`, `moduleLintersRef`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Registry {
     /// `lintersRef`: the command linters.
     Linters,
     /// `moduleLintersRef`: the module linters.
     Module,
-    /// `statefulLintersRef`: the stateful linters (their states are kept by index).
-    Stateful,
 }
 
 static LINTER_TAGS: Mutex<Vec<Option<u64>>> = Mutex::new(Vec::new());
 static MODULE_LINTER_TAGS: Mutex<Vec<Option<u64>>> = Mutex::new(Vec::new());
-static STATEFUL_LINTER_TAGS: Mutex<Vec<Option<u64>>> = Mutex::new(Vec::new());
 
 impl Registry {
     fn cell(self) -> &'static Obj {
@@ -34,7 +31,6 @@ impl Registry {
         match self {
             Registry::Linters => c::LINTERS_REF.get(),
             Registry::Module => c::MODULE_LINTERS_REF.get(),
-            Registry::Stateful => c::STATEFUL_LINTERS_REF.get(),
         }
     }
 
@@ -43,7 +39,6 @@ impl Registry {
         match self {
             Registry::Linters => &LINTER_TAGS,
             Registry::Module => &MODULE_LINTER_TAGS,
-            Registry::Stateful => &STATEFUL_LINTER_TAGS,
         }
     }
 
@@ -131,11 +126,6 @@ fn participate() {
             name: "module-linter-modules",
             save: || encode_tags(&lock(Registry::Module)),
             restore: |b| restore_tags(&mut lock(Registry::Module), b),
-        });
-        participate(Participant {
-            name: "stateful-linter-modules",
-            save: || encode_tags(&lock(Registry::Stateful)),
-            restore: |b| restore_tags(&mut lock(Registry::Stateful), b),
         });
     });
 }

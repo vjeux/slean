@@ -317,24 +317,6 @@ fn array_map_changed<T: Value>(
     out.map(LArray::from_vec)
 }
 
-/// `Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }` (a closed
-/// term; `Dynamic.mk` is the pair of the type's name and the value).
-static LINTER_INFO_GROUP_INFO: LeanLazy<Info> = LeanLazy::new(|| {
-    let type_name =
-        crate::lean_globals::lean::elab::info_tree::basic::INST_TYPE_NAME_LINTER_INFO_GROUP
-            .get()
-            .clone()
-            .into_obj();
-    let value = Prod::<Obj, Obj>::new(type_name, Obj::boxed(0)).into_obj();
-    Info::of_custom_info(CustomInfo::mk(Syntax::missing(), value))
-});
-
-/// `mkLinterInfoGroupNode trees`.
-#[lean_obj::lean_export("Lean.Elab.mkLinterInfoGroupNode")]
-pub fn mk_linter_info_group_node(trees: Trees) -> InfoTree {
-    InfoTree::node(LINTER_INFO_GROUP_INFO.get().clone(), trees)
-}
-
 /// `pushInfoChild t child`: `child` appended to the children of a context's node.
 #[lean_obj::lean_export("Lean.Elab.pushInfoChild")]
 pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
@@ -652,20 +634,4 @@ pub fn info_state_substitute_lazy(
         lean_obj::Nat::from_u64(0).into_obj(),
         0,
     ))
-}
-
-/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
-/// use, and kept persistent.
-pub mod lean_consts {
-    use lean_obj::cst::s;
-    lean_obj::import! {
-        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
-    }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameLinterInfoGroup", module = "Lean.Elab.InfoTree.Basic")] pub c_l_lean_elab_insttypenamelinterinfogroup "Lean.Elab.instTypeNameLinterInfoGroup" = {
-        let v345_x_1 = s("LinterInfoGroup");
-        let v345_x_2 = s("Elab");
-        let v345_x_3 = s("Lean");
-        f_l_lean_name_mkstr3(v345_x_3.clone(), v345_x_2.clone(), v345_x_1.clone())
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7", module = "Lean.Elab.InfoTree.Basic")] pub c_lean_elab_instimpl_lean_elab_infotree_basic_357578575_hygctx_hyg_7 "Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.LinterInfoGroup")) } }
 }

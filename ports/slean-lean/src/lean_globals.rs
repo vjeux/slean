@@ -946,14 +946,10 @@ pub mod lean {
                 pub static INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M: lean_types::lean::exception::AddErrorMessageContext<lean_obj::Obj> = "l_Lean_Elab_Command_instAddErrorMessageContextCommandElabM";
                 /// `Lean.Elab.Command.instMonadOptionsCommandElabM`
                 pub static INST_MONAD_OPTIONS_COMMAND_ELAB_M: lean_types::lean::data::options::MonadOptions<lean_obj::Obj> = "l_Lean_Elab_Command_instMonadOptionsCommandElabM";
-                /// `Lean.Elab.Command.statefulLintersRef`
-                pub static STATEFUL_LINTERS_REF: lean_obj::Obj = "l_Lean_Elab_Command_statefulLintersRef";
                 /// `Lean.Elab.Command.instMonadRefCommandElabM`
                 pub static INST_MONAD_REF_COMMAND_ELAB_M: lean_types::init::prelude::MonadRef<lean_obj::Obj> = "l_Lean_Elab_Command_instMonadRefCommandElabM";
                 /// `Lean.Elab.Command.instAddMessageContextCommandElabM`
                 pub static INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M: lean_types::lean::message::AddMessageContext<lean_obj::Obj> = "l_Lean_Elab_Command_instAddMessageContextCommandElabM";
-                /// `Lean.Elab.Command.instInhabitedLinterState`
-                pub static INST_INHABITED_LINTER_STATE: lean_types::init::prelude::Inhabited<lean_obj::Obj> = "l_Lean_Elab_Command_instInhabitedLinterState";
             }
             pub mod scope {
                 lean_obj::global! {
@@ -1117,12 +1113,6 @@ pub mod lean {
             }
         }
         pub mod info_tree {
-            pub mod basic {
-                lean_obj::global! {
-                    /// `Lean.Elab.instTypeNameLinterInfoGroup`
-                    pub static INST_TYPE_NAME_LINTER_INFO_GROUP: lean_types::init::dynamic::TypeName<lean_types::lean::elab::info_tree::basic::LinterInfoGroup> = "l_Lean_Elab_instTypeNameLinterInfoGroup";
-                }
-            }
             pub mod inlay_hints {
                 lean_obj::global! {
                     /// `Lean.Elab.instTypeNameInlayHint`

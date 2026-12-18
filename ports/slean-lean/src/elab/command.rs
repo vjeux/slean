@@ -2195,50 +2195,7 @@ pub fn mk_state(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_obj::LArray::new(),
-        lean_types::Option::none(),
     )
-}
-
-/// `StatefulLinter.prevStateImpl l prev` (private in Lean): the linter's previous state, at its
-/// index (`prev[l.idx]!`, the state cast back).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.prevStateImpl._redArg",
-    boxed
-)]
-pub fn stateful_linter_prev_state_impl(l: &Obj, prev: &Obj) -> Obj {
-    let (l, prev) = (
-        Nat::from_obj(l.clone()),
-        lean_obj::LArray::<Obj>::from_obj(prev.clone()),
-    );
-    match l.to_small().and_then(|i| prev.get(i)) {
-        Some(s) => s.clone(),
-        None => lean_types::externs::init::prelude::panic_core(
-            crate::lean_globals::lean::elab::command::INST_INHABITED_LINTER_STATE.get(),
-            lean_obj::LString::new("Error: index out of bounds"),
-        ),
-    }
-}
-
-/// `StatefulLinter.preStateImpl l preSt` (private in Lean): the linter's pre-phase output, at its
-/// index (`preSt[l.idx]!`, none out of bounds).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.preStateImpl._redArg",
-    boxed
-)]
-pub fn stateful_linter_pre_state_impl(l: &Obj, pre_st: &Obj) -> Obj {
-    use lean_types::OptionApi as _;
-    use lean_types::init::prelude::InhabitedApi as _;
-    let (l, pre_st) = (
-        Nat::from_obj(l.clone()),
-        lean_obj::LArray::<Obj>::from_obj(pre_st.clone()),
-    );
-    match l.to_small().and_then(|i| pre_st.get(i)) {
-        Some(s) => s.clone(),
-        None => lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(lean_types::Option::<Obj>::none().into_obj()),
-            lean_obj::LString::new("Error: index out of bounds"),
-        ),
-    }
 }
 
 /// The trace message of `wrapAsyncAsSnapshot`'s `Elab.async` node (its `_lam_0`, `fun _ => return
@@ -2784,13 +2741,9 @@ fn elab_command_top_level_body(
     if contains_kind(stx, GUARD_MSGS_CMD.get()) {
         return Ok(());
     }
-    // `withLogging do runLintersAsync stx cmds; runStatefulLintersAsync stx` (`Command.tryCatch`:
-    // interrupts are not caught).
-    let linters = (|| {
-        crate::elab::command_linters::entries::run_linters_async(m, stx.clone(), cmds.clone())?;
-        crate::elab::command_linters::entries::run_stateful_linters_async(m, stx.clone())?;
-        Ok(())
-    })();
+    // `withLogging do runLintersAsync stx cmds` (`Command.tryCatch`: interrupts are not caught).
+    let linters =
+        crate::elab::command_linters::entries::run_linters_async(m, stx.clone(), cmds.clone());
     if let Err(ex) = linters {
         if crate::env::exception::is_interrupt(&ex) {
             return Err(ex);
@@ -2886,17 +2839,6 @@ pub fn throw_error_spec<M: lean_obj::Value>(m: &mut CommandM<'_>, msg: M) -> Com
         m,
         lean_types::lean::message::MessageData::from_obj(msg.into_obj()),
     )
-}
-
-/// `logException` specialized at `runLinters` (`CommandElabM`): [`log_exception`].
-#[lean_obj::lean_export(
-    "Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_3",
-    via = "Lean.Elab.Command.CommandElabM",
-    boxed
-)]
-pub fn log_exception_spec(m: &mut CommandM<'_>, ex: Obj) -> CommandResult<Obj> {
-    log_exception(m, Exception::from_obj(ex))?;
-    Ok(Obj::boxed(0))
 }
 
 /// `liftMacroM`'s instances at `CommandElabM` (Lean/Elab/Command.lean): the scope's options,
@@ -3154,7 +3096,3 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_command_wrapasyncassnapshot_auto_1_closed_6 "Lean.Elab.Command.wrapAsyncAsSnapshot._auto_1._closed_6" = { s("toString") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22", module = "Lean.Elab.Command")] pub c_lean_elab_command_instimpl_lean_elab_command_1415735107_hygctx_hyg_22 "Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Elab.Command.MacroExpandedSnapshot")) } }
 }
-
-/// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
-#[path = "command/derived.rs"]
-pub mod derived;
