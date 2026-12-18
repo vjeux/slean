@@ -859,6 +859,48 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{← ran a} {← ran b}\"
 ";
 
+/// spec 011 FR32: a module whose initializer registers a persistent extension that exports one
+/// entry from every module (its own name), so that a module's data lists it ([`ORDER_MAIN`]).
+const ORDER_A_MODULE: &str = "import Lean.Environment
+open Lean
+initialize orderA : PersistentEnvExtension Name Name Unit ←
+  registerPersistentEnvExtension {
+    mkInitial := pure ()
+    addImportedFn := fun _ => pure ()
+    addEntryFn := fun s _ => s
+    exportEntriesFn := fun _ => #[`orderA]
+  }
+";
+
+/// spec 011 FR32: [`ORDER_A_MODULE`]'s twin.
+const ORDER_B_MODULE: &str = "import Lean.Environment
+open Lean
+initialize orderB : PersistentEnvExtension Name Name Unit ←
+  registerPersistentEnvExtension {
+    mkInitial := pure ()
+    addImportedFn := fun _ => pure ()
+    addEntryFn := fun s _ => s
+    exportEntriesFn := fun _ => #[`orderB]
+  }
+";
+
+/// spec 011 FR32: an import of `SmokeOrderB` registers `orderB`; then an import of `SmokeOrderA`
+/// and `SmokeOrderB` registers `orderA`, after it. That import's module data lists the two
+/// extensions' entries as a fresh process importing its modules registers them: `orderA` first
+/// (a `lake build` worker that compiled such a first module wrote the next module's `.olean` with
+/// its entries in the worker's registration order, spec 031 FR66).
+const ORDER_MAIN: &str = "import Lean.Environment
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (args.headD \"\") [args.getD 1 \"\"]
+  enableInitializersExecution
+  let _ ← importModules #[{module := `SmokeOrderB}] {} (loadExts := true) (leakEnv := true)
+  enableInitializersExecution
+  let env ← importModules #[{module := `SmokeOrderA}, {module := `SmokeOrderB}] {} (loadExts := true) (leakEnv := true)
+  let data ← mkModuleData env
+  IO.println s!\"{data.entries.filterMap fun (n, _) => if n == `orderA || n == `orderB then some n else none}\"
+";
+
 /// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
 /// [`FLAGGED_IMPORT`]'s modules.
 const PRIVATE_IMPORT: &str = "module
@@ -1054,6 +1096,33 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
                 ));
             }
             Ok("the module's deriving handler, run for its importer only".into())
+        },
+    );
+    // spec 011 FR32: a module's data lists the persistent extensions' entries as a fresh process
+    // importing its modules registers the extensions, whatever another closure registered first
+    step(
+        &mut steps,
+        "env: a later closure's extensions' order",
+        || {
+            std::fs::write(dir.join("SmokeOrderA.lean"), ORDER_A_MODULE)
+                .map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("SmokeOrderB.lean"), ORDER_B_MODULE)
+                .map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("Order.lean"), ORDER_MAIN).map_err(|e| e.to_string())?;
+            lean(&["-o", "out/SmokeOrderA.olean", "SmokeOrderA.lean"])?;
+            lean(&["-o", "out/SmokeOrderB.olean", "SmokeOrderB.lean"])?;
+            let text = lean(&[
+                "--run",
+                "Order.lean",
+                &sysroot.to_string_lossy(),
+                &out.to_string_lossy(),
+            ])?;
+            if text.trim() != "#[orderA, orderB]" {
+                return Err(format!(
+                    "expected `#[orderA, orderB]` (the import's own order), got:\n{text}"
+                ));
+            }
+            Ok("the import's module data lists its extensions in its own modules' order".into())
         },
     );
     // spec 011 FR32: `importModules` goes through the environment loader: an import again is the

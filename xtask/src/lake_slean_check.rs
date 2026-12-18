@@ -5299,6 +5299,66 @@ pub fn run(args: &Args) -> Result<(), String> {
         rn.0 == 0 && rn.1.contains("B.lean:11:0: 42") && rn == ro,
         format!("slean's lake: {rn:?}\nstock Lake: {ro:?}"),
     );
+    // 81. A worker's later module is written as a `lean` of its own writes it (spec 031 FR66,
+    // spec 011 FR32): `M1` imports `ExtB`, whose `initialize` registers a persistent extension, so
+    // the worker registers that one first; `M2` imports `ExtA` (registering another) and then `M1`,
+    // and its `.olean` lists `ExtA`'s extension's entries first, as a fresh `lean` does. One worker
+    // runs every module (`LEAN_NUM_THREADS=1`); the control retires each worker after its first
+    // module (`SLEAN_TUNE=lake-worker-rss-mib=0`). Red first: `orderB`'s entries came first (a
+    // worker that ran Mathlib.Order.Defs.PartialOrder wrote Mathlib.Order.BoundedOrder.Basic's
+    // `.olean` files with `ToDual.translations` before `Push.pushExt`).
+    let eo = scratch.join("ext-order");
+    let _ = std::fs::remove_dir_all(&eo);
+    for side in ["worker", "fresh"] {
+        let d = eo.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"M2\"]\n[[lean_lib]]\nname = \"ExtA\"\n[[lean_lib]]\nname = \"ExtB\"\n\
+             [[lean_lib]]\nname = \"M1\"\n[[lean_lib]]\nname = \"M2\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        for x in ["A", "B"] {
+            self::write(
+                &d.join(format!("Ext{x}.lean")),
+                &format!(
+                    "import Lean.Environment\nopen Lean\n\
+                     initialize order{x} : PersistentEnvExtension Name Name Unit ←\n  \
+                     registerPersistentEnvExtension {{\n    mkInitial := pure ()\n    \
+                     addImportedFn := fun _ => pure ()\n    addEntryFn := fun s _ => s\n    \
+                     exportEntriesFn := fun _ => #[`order{x}]\n  }}\n"
+                ),
+            )?;
+        }
+        self::write(&d.join("M1.lean"), "import ExtB\n")?;
+        self::write(&d.join("M2.lean"), "import ExtA\nimport M1\n")?;
+    }
+    let one_worker = [("LEAN_NUM_THREADS", "1"), olean_env[0], olean_env[1]];
+    let fresh = [
+        ("LEAN_NUM_THREADS", "1"),
+        ("SLEAN_TUNE", "lake-worker-rss-mib=0"),
+        olean_env[0],
+        olean_env[1],
+    ];
+    let rw = run_in(&eo.join("worker"), &lake, &["build"], &one_worker)?;
+    let rf = run_in(&eo.join("fresh"), &lake, &["build"], &fresh)?;
+    let m2 = |side: &str| std::fs::read(eo.join(side).join(".lake/build/lib/lean/M2.olean")).ok();
+    let (mw, mf) = (m2("worker"), m2("fresh"));
+    step(
+        81,
+        "a worker's later module is a fresh lean's (FR66)",
+        rw.code == 0 && rf.code == 0 && mw.is_some() && mw == mf,
+        format!(
+            "one worker: exit {}\n{}{}\nfresh workers: exit {}\n{}{}\nM2.olean: {} bytes (one worker), {} (fresh)",
+            rw.code,
+            rw.out,
+            rw.err,
+            rf.code,
+            rf.out,
+            rf.err,
+            mw.as_ref().map_or(0, Vec::len),
+            mf.as_ref().map_or(0, Vec::len)
+        ),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
