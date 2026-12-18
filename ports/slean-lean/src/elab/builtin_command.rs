@@ -1150,6 +1150,8 @@ pub fn elab_check_core(
 
 static VERSO_COMMENT_BODY: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "versoCommentBody"]));
+static PARSE_FAILURE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Doc", "Syntax", "parseFailure"]));
 
 /// `runTermElabM fun _ => x` with a Rust body.
 fn run_term_elab_m_r(
@@ -1233,39 +1235,33 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         }
     }
     match body.view() {
-        SyntaxView::Node { kind, .. } if *kind == *VERSO_COMMENT_BODY.get() => {
-            use lean_types::lean::doc_string::add::{
-                VersoDocstringMarkupView, VersoDocstringViewApi as _,
-            };
-            let view = crate::doc::doc_string::add::verso_docstring_view_of(&TSyntax::from_obj(
-                stx.clone().into_obj(),
-            ));
-            match view.markup().view() {
-                VersoDocstringMarkupView::ParseFailure { .. } => {
-                    let view = lean_obj::Shared::new(view.clone());
-                    run_term_elab_m_r(m, move |m| {
-                        crate::doc::doc_string::add::report_verso_parse_failure(
-                            m.inner_mut().inner_mut(),
-                            view.get(),
-                        )
-                        .map(|()| lean_obj::Obj::boxed(0))
-                    })?;
-                }
-                VersoDocstringMarkupView::Document { doc } => {
-                    let (doc, range) = (
-                        lean_obj::Shared::new(doc.clone()),
-                        lean_obj::Shared::new(range.clone()),
-                    );
-                    run_term_elab_m_r(m, move |m| {
-                        crate::doc::doc_string::add::add_verso_mod_doc_string(
-                            m,
-                            range.get().clone(),
-                            doc.get(),
-                        )
-                        .map(|()| lean_obj::Obj::boxed(0))
-                    })?;
-                }
-                VersoDocstringMarkupView::_Phantom(..) => unreachable!(),
+        // `| Syntax.node _ ``Lean.Parser.Command.versoCommentBody args =>`
+        SyntaxView::Node { kind, args, .. } if *kind == *VERSO_COMMENT_BODY.get() => {
+            // `let docSyntax := args.getD 0 .missing`
+            let doc_syntax = args.get(0).cloned().unwrap_or_else(Syntax::missing);
+            let is_parse_failure =
+                slean_init::core_data::init::prelude::syntax_get_kind(doc_syntax.clone())
+                    == *PARSE_FAILURE.get();
+            let doc_syntax = lean_obj::Shared::new(doc_syntax);
+            if is_parse_failure {
+                // Report parser errors without attempting elaboration
+                run_term_elab_m_r(m, move |m| {
+                    crate::doc::doc_string::add::report_verso_parse_failure(
+                        m.inner_mut().inner_mut(),
+                        doc_syntax.get(),
+                    )
+                    .map(|()| lean_obj::Obj::boxed(0))
+                })?;
+            } else {
+                let range = lean_obj::Shared::new(range.clone());
+                run_term_elab_m_r(m, move |m| {
+                    crate::doc::doc_string::add::add_verso_mod_doc_string(
+                        m,
+                        range.get().clone(),
+                        &TSyntax::from_obj(doc_syntax.get().clone().into_obj()),
+                    )
+                    .map(|()| lean_obj::Obj::boxed(0))
+                })?;
             }
             Ok(())
         }
