@@ -124,6 +124,16 @@ pub fn store_at(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<St
 }
 
 fn open_store(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<Store>> {
+    // spec 035 FR22: a package pack holding a module is where it is held (`find_in_store`), but
+    // it is no store: the pack's readers read it.
+    let mut head = [0u8; 8];
+    let pack = std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && slean_pack::raw::is_pack(&head);
+    if pack {
+        return None;
+    }
     if path.is_file() {
         // The search path as it is now (a delta's base is looked for when its columns are first
         // decoded, which may be later).
