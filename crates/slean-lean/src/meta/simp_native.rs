@@ -20,34 +20,44 @@ pub(crate) fn shadow_enabled() -> bool {
 }
 
 thread_local! {
-    /// The default methods `mkDefaultMethodsCore` made (`Methods` object, its simprocs), newest
-    /// last: a `Simp.main` call with one of them runs `preDefault`/`postDefault` and
-    /// `dischargeDefault?` over those simprocs.
-    static DEFAULT_METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>)>> = const { RefCell::new(Vec::new()) };
+    /// The methods `mkMethods` made (`Methods` object, its simprocs, whether its discharger is
+    /// `dischargeDefault?`), newest last: a `Simp.main` call with one of them runs
+    /// `preDefault`/`postDefault` over those simprocs.
+    static METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>, bool)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Records `methods`, made by `mkDefaultMethodsCore simprocs`.
-pub(crate) fn register_default_methods(methods: &Methods, simprocs: &lean_obj::LArray<Simprocs>) {
+/// Records `methods`, made by `mkMethods simprocs` (`mkDefaultMethodsCore` when
+/// `default_discharge`).
+pub(crate) fn register_methods(
+    methods: &Methods,
+    simprocs: &lean_obj::LArray<Simprocs>,
+    default_discharge: bool,
+) {
     if !shadow_enabled() {
         return;
     }
-    DEFAULT_METHODS.with(|d| {
+    METHODS.with(|d| {
         let mut d = d.borrow_mut();
         if d.len() >= 64 {
             d.remove(0);
         }
-        d.push((methods.as_obj().clone(), simprocs.clone()));
+        d.push((
+            methods.as_obj().clone(),
+            simprocs.clone(),
+            default_discharge,
+        ));
     });
 }
 
-/// The simprocs of `methods` when they are default methods.
-fn default_simprocs(methods: &Methods) -> Option<lean_obj::LArray<Simprocs>> {
-    DEFAULT_METHODS.with(|d| {
+/// The simprocs of `methods` and whether its discharger is the default one, when `mkMethods`
+/// made them.
+fn registered_methods(methods: &Methods) -> Option<(lean_obj::LArray<Simprocs>, bool)> {
+    METHODS.with(|d| {
         d.borrow()
             .iter()
             .rev()
-            .find(|(o, _)| o.ptr_eq(methods.as_obj()))
-            .map(|(_, s)| s.clone())
+            .find(|(o, ..)| o.ptr_eq(methods.as_obj()))
+            .map(|(_, s, dd)| (s.clone(), *dd))
     })
 }
 
@@ -59,7 +69,8 @@ pub(crate) struct Before {
     /// Meta's resolution cache, for the engine's `synthPending`s.
     lean: Box<synth_shadow::LeanTiers>,
     num_steps: u64,
-    cache_empty: bool,
+    /// The state's cache (`Simp.State.cache`) as the call found it.
+    cache: Vec<(Expr, SimpResult)>,
 }
 
 impl Before {
@@ -73,14 +84,17 @@ impl Before {
         let tiers = meta_tiers::MetaTiers::of(m);
         let lean =
             synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
-        let (num_steps, cache_empty) = sm.with_simp_state(|s| {
+        let (num_steps, cache) = sm.with_simp_state(|s| {
             use lean_containers::SMapExt as _;
             let cache = <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(
                 s.cache(),
             );
             (
                 s.num_steps().to_u64().unwrap_or(u64::MAX),
-                cache.fold(true, |_, _, _| false),
+                cache.fold(Vec::new(), |mut v, k, r| {
+                    v.push((k.clone(), r.clone()));
+                    v
+                }),
             )
         });
         Before {
@@ -89,7 +103,7 @@ impl Before {
             tiers,
             lean,
             num_steps,
-            cache_empty,
+            cache,
         }
     }
 }
@@ -707,12 +721,13 @@ pub(crate) fn shadow(
     use lean_types::lean::meta::basic::ContextApi as _;
     let methods = sm.methods().clone();
     let ctx: SimpContext = sm.simp_ctx().clone();
-    let Some(simprocs) = default_simprocs(&methods) else {
+    let Some((simprocs, default_discharge)) = registered_methods(&methods) else {
         return skip("methods");
     };
-    if !before.cache_empty {
-        return skip("a cache from an earlier call");
-    }
+    let well_behaved = {
+        use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
+        methods.well_behaved_discharge()
+    };
     let m = sm.meta_m();
     {
         use lean_types::lean::data::options::OptionsApi as _;
@@ -855,8 +870,33 @@ pub(crate) fn shadow(
                     },
                     None => None,
                 };
+                // The cache the call starts with, decoded (its entries answer as in Lean).
+                let mut cache = Vec::with_capacity(before.cache.len());
+                for (k, v) in &before.cache {
+                    // A key the question cannot decode (a variable of an earlier call's binder,
+                    // a metavariable not in this context) matches no term of this call.
+                    let Some(dk) = dec.expr(&mut chk.st, k.as_obj()) else {
+                        continue;
+                    };
+                    let Some(dv) = dec.expr(&mut chk.st, v.expr().as_obj()) else {
+                        return Out::Skipped("decoding the cache");
+                    };
+                    let dp = match v.proof_q().get() {
+                        Some(p) => match dec.expr(&mut chk.st, p.as_obj()) {
+                            Some(p) => Some(p),
+                            None => return Out::Skipped("decoding the cache"),
+                        },
+                        None => None,
+                    };
+                    cache.push((dk, dv, dp, v.cache()));
+                }
                 let mut roots = vec![id, rid];
                 roots.extend(pid);
+                for &(k, v, p, _) in &cache {
+                    roots.push(k);
+                    roots.push(v);
+                    roots.extend(p);
+                }
                 for x in &lctx_fvars {
                     if let Some(f) = dec.expr(&mut chk.st, x.as_obj()) {
                         roots.push(f);
@@ -927,6 +967,19 @@ pub(crate) fn shadow(
                 }
                 let mut s =
                     slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, before.num_steps);
+                s.default_discharge = default_discharge;
+                s.well_behaved_discharge = well_behaved;
+                for (k, v, p, c) in cache {
+                    s.cache.insert(
+                        k,
+                        slean_meta_arena::simp::Res {
+                            expr: v,
+                            proof: p,
+                            cache: c,
+                        },
+                    );
+                    s.cache_order.push(k);
+                }
                 if let Err(why) = s.supported() {
                     return Out::Declined(why.to_string());
                 }

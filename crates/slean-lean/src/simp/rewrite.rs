@@ -1690,6 +1690,17 @@ pub fn mk_methods(
     discharge_q: Obj,
     well_behaved_discharge: bool,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
+    let methods = methods_of(s.clone(), discharge_q, well_behaved_discharge);
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &s, false);
+    methods
+}
+
+/// `mkMethods s discharge? wellBehavedDischarge`'s structure.
+fn methods_of(
+    s: SimprocsArray,
+    discharge_q: Obj,
+    well_behaved_discharge: bool,
+) -> lean_types::lean::meta::tactic::simp::types::Methods {
     use lean_types::lean::meta::tactic::simp::types::MethodsApi as _;
     lean_types::lean::meta::tactic::simp::types::Methods::mk(
         pre_default_pap(s.clone()).into_obj(),
@@ -1705,8 +1716,8 @@ pub fn mk_methods(
 pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
-    let methods = mk_methods(simprocs.clone(), discharge_default_pap().into_obj(), true);
-    crate::meta::whnf_shadow::simp_native::register_default_methods(&methods, &simprocs);
+    let methods = methods_of(simprocs.clone(), discharge_default_pap().into_obj(), true);
+    crate::meta::whnf_shadow::simp_native::register_methods(&methods, &simprocs, true);
     methods
 }
 

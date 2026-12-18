@@ -215,6 +215,10 @@ pub struct Simp {
     pub num_steps: u64,
     /// The terms `dsimp` left as they are (`Simp.State.dsimpCache`, which maps them to themselves).
     dsimp_cache: FxHashSet<ExprId>,
+    /// The methods' discharger is `dischargeDefault?` (another one is never run natively).
+    pub default_discharge: bool,
+    /// `Methods.wellBehavedDischarge`: without it, `withNewLemmas` starts a fresh cache.
+    pub well_behaved_discharge: bool,
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
@@ -233,6 +237,8 @@ impl Simp {
             cache_order: Vec::new(),
             num_steps,
             dsimp_cache: FxHashSet::default(),
+            default_discharge: true,
+            well_behaved_discharge: true,
             depth: 0,
             max_depth: u64::MAX,
             _parent: (),
@@ -481,10 +487,28 @@ fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             xs.push(x);
             t = chk.instantiate_body(b, x);
         }
-        let r = simp(chk, s, t)?;
+        let r = with_new_lemmas(chk, s, |chk, s| simp(chk, s, t))?;
         add_lambdas(chk, r, &xs)
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `withNewLemmas xs f` without `contextual`: `f`, in a fresh cache (`withFreshCache`: the old
+/// one back after) unless the discharger is well behaved.
+fn with_new_lemmas<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
+) -> R<T> {
+    if s.well_behaved_discharge {
+        return f(chk, s);
+    }
+    let cache = std::mem::take(&mut s.cache);
+    let order = std::mem::take(&mut s.cache_order);
+    let r = f(chk, s);
+    s.cache = cache;
+    s.cache_order = order;
     r
 }
 
