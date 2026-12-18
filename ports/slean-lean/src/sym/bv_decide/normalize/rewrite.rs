@@ -47,7 +47,7 @@ fn eval_ground_simproc() -> Obj {
     let config = EvalStepConfig::mk(Nat::small(255), Nat::small(65536), true);
     Closure::from_monadic_fn_with::<SimpFamily>(vec![config.into_obj()], 1, |d, caps, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
-        crate::sym::simp::eval_ground::entry_eval_ground(d, EvalStepConfig::cast_ref(&caps[0]), e)
+        crate::sym::simp::eval_ground::entry_eval_ground(d, EvalStepConfig::cast_ref(&caps[0]), &e)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     })

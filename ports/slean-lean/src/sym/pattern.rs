@@ -1932,10 +1932,6 @@ pub fn pattern_match_q(
     e: &Expr,
     zeta_delta: bool,
 ) -> Res<Option<MatchUnifyResult>> {
-    // spec 036 FR4: v4.37 reworked Pattern's unifier (occurs check, delayed `max` level
-    // constraints, OccursCheck): its ports are held there and Rust callers reach the compiled
-    // original.
-
     main(s, p, e, false, zeta_delta)
 }
 
@@ -1946,8 +1942,6 @@ pub fn pattern_unify_q(
     e: &Expr,
     zeta_delta: bool,
 ) -> Res<Option<MatchUnifyResult>> {
-    // spec 036 FR4: held on v4.37 (see `pattern_match_q`).
-
     main(s, p, e, true, zeta_delta)
 }
 

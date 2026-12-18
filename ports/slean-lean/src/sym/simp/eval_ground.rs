@@ -1151,7 +1151,7 @@ fn eval_bit_vec_of_nat_clamp(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -
     let (Some(n), Some(a)) = (get_nat_value(n), get_nat_value(a)) else {
         return Ok(rfl());
     };
-    let v = bvn(crate::sym::d_simp::eval_ground::of_nat_clamp_compat(&n, &a));
+    let v = bvn(slean_init::arith::init::data::bit_vec::basic_aux::of_nat_clamp(&n, &a));
     step_bv(d, cfg, &n, &v)
 }
 
@@ -1698,12 +1698,10 @@ fn eval_bv_of_nat(d: &mut SimpM<'_>, cfg: &Cfg, n: &Expr, a: &Expr) -> Res<SResu
 }
 
 /// `evalGround config e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) -> Res<SResult> {
-    eval_ground_core(d, config, e)
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.evalGround", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: &Expr) -> Res<SResult> {
+    eval_ground_core(d, config, e.clone())
 }
-
-// spec 036 FR4: held on v4.37 with `evalGround` (ports-compat.txt).
 
 /// `evalGroundCore._redArg e config` (private; the simproc `evalGround config` that compiled or
 /// interpreted code builds inline calls it, as in `post := Sym.Simp.evalGround >> rewrite`). The
@@ -1716,7 +1714,7 @@ pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) ->
 )]
 pub fn entry_eval_ground_core_red(
     s: &mut lean_types::monad::SymM<'_>,
-    e: lean_obj::Obj,
+    e: &lean_obj::Obj,
     config: &lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
@@ -1726,7 +1724,7 @@ pub fn entry_eval_ground_core_red(
     );
     let simp_config = Config::mk(Nat::from_u64(100_000), Nat::from_u64(2));
     crate::sym::simp::simp_m::simp_m_run_prime(s, &methods, simp_config, |d| {
-        eval_ground_core(d, config, Expr::from_obj(e))
+        eval_ground_core(d, config, <Expr as lean_obj::Value>::cast_ref(e).clone())
     })
     .map(lean_obj::Value::into_obj)
 }

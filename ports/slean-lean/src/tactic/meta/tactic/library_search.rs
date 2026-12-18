@@ -687,12 +687,6 @@ fn apply_marker(m: &mut MetaM<'_>, g: &MVarId, marker: &[&str]) -> MetaResult<Op
     })
 }
 
-/// `({} : Grind.Config)` for <= v4.34 (`Grind.Config` has neither `hom` nor `distrib`, and the
-/// bv_decide frontend is left out there, spec 036).
-fn default_grind_config_le_4_34() -> lean_types::init::grind::config::Config {
-    unreachable!("only called on <= v4.34")
-}
-
 /// `grindDischarger mvarId`: `grind` on the goal wrapped in `Grind.Marker` (so suggestions show
 /// `(by grind)`): `some []` when it closes it, `none` otherwise, also on an error (`try … catch _`,
 /// which lets interrupts and runtime exceptions through).
@@ -704,8 +698,10 @@ pub fn grind_discharger(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Optio
             let Some(subgoal) = apply_marker(m, &g, &["Lean", "Grind", "Marker"])? else {
                 return Ok(None);
             };
-            let params =
-                crate::grind::main_driver::exports::mk_default_params(m, default_grind_config())?;
+            let params = crate::grind::main_driver::exports::mk_default_params(
+                m,
+                crate::tactic::elab::tactic::bv_decide::default_grind_config(),
+            )?;
             let r = crate::grind::main_run::main(m, subgoal, params)?;
             Ok(if crate::grind::main_result::entry_result_has_failed(&r) {
                 None
@@ -889,70 +885,6 @@ pub mod discharger_exports {
 )]
 pub fn constants_per_import_task() -> lean_obj::Nat {
     lean_obj::Nat::small(6500)
-}
-
-/// `({} : Grind.Config)`: bv_decide's frontend builds it up to v4.36; v4.37's fields (`branches`,
-/// `maxChar`, `liaReorders`, `liaReorderCases`, `verbose := false`) are listed here, in declaration
-/// order (Init/Grind/Config.lean), as bv_decide's frontend is held there (spec 036 FR4).
-fn default_grind_config() -> lean_types::init::grind::config::Config {
-    {
-        use lean_types::init::grind::config::{Config, ConfigApi};
-        let n = lean_obj::Nat::small;
-        Config::mk(
-            false,                      // trace
-            false,                      // markInstances
-            false,                      // lax
-            false,                      // suggestions
-            false,                      // locals
-            n(1024),                    // branches
-            n(9),                       // splits
-            n(5),                       // ematch
-            n(8),                       // gen
-            n(8),                       // genLocal
-            n(1000),                    // instances
-            true,                       // matchEqs
-            true,                       // splitMatch
-            true,                       // splitIte
-            false,                      // splitIndPred
-            false,                      // splitImp
-            n(1000),                    // canonHeartbeats
-            true,                       // ext
-            false,                      // extAll
-            true,                       // etaStruct
-            true,                       // funext
-            true,                       // lookahead
-            false,                      // verbose
-            true,                       // clean
-            false,                      // qlia
-            true,                       // mbtc
-            true,                       // zetaDelta
-            true,                       // zeta
-            false,                      // distrib
-            n(0),                       // maxChar
-            true,                       // ring
-            n(100_000),                 // ringSteps
-            n(1024),                    // ringMaxDegree
-            true,                       // linarith
-            true,                       // lia
-            n(10_000),                  // liaSteps
-            n(8),                       // liaReorders
-            n(16),                      // liaReorderCases
-            true,                       // hom
-            true,                       // ac
-            n(1000),                    // acSteps
-            n(1_048_576),               // exp
-            true,                       // abstractProof
-            true,                       // inj
-            true,                       // order
-            n(10),                      // min
-            n(50),                      // detailed
-            true,                       // useSorry
-            false,                      // revert
-            true,                       // funCC
-            true,                       // reducible
-            lean_types::Option::none(), // maxSuggestions
-        )
-    }
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

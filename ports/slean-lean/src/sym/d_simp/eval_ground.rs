@@ -233,13 +233,6 @@ pub(crate) enum Val {
 }
 
 /// The low `bits` bits of `n` (`UIntN.ofNat`).
-
-/// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.34+'s compiled function; v4.33 has no
-/// `BitVec.ofNatClamp`, and DSimp is held there, spec 036).
-pub(crate) fn of_nat_clamp_compat(w: &Nat, a: &Nat) -> lean_types::init::prelude::BitVec {
-    bva::of_nat_clamp(w, a)
-}
-
 fn nat_bits(n: &Nat, bits: u32) -> u64 {
     if let Some(v) = n.to_u64() {
         return if bits == 64 {
@@ -1621,7 +1614,7 @@ pub fn eval_bitvec_of_nat_clamp(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<D
     if !safe_width(&n) {
         return Ok(rfl());
     }
-    let r = of_nat_clamp_compat(&n, &a);
+    let r = bva::of_nat_clamp(&n, &a);
     step(d, &Val::BitVec(n, bvn(r)))
 }
 
@@ -2013,15 +2006,16 @@ entry2!(
     entry_eval_bitvec_cast,
     eval_bitvec_cast
 );
-/// `evalBitVecShiftLeftZeroExtend a m` (v4.36's entry; v4.37's takes `maxShiftLeft` first and is
-/// held there).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+/// `evalBitVecShiftLeftZeroExtend maxShiftLeft a m` (v4.37: the shift bounded by
+/// `maxShiftLeft`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_bitvec_shift_left_zero_extend(
     d: &mut DSimpM<'_>,
-    a: Expr,
-    m: Expr,
+    max_shift_left: &Nat,
+    a: &Expr,
+    m: &Expr,
 ) -> Res<DResult> {
-    eval_bitvec_shift_left_zero_extend(d, &Nat::small(65536), &a, &m)
+    eval_bitvec_shift_left_zero_extend(d, max_shift_left, a, m)
 }
 entry2!(
     #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
@@ -2088,18 +2082,18 @@ pub fn entry_eval_pow(
     eval_pow(d, max_exponent, &alpha, &beta, &a, &b)
 }
 
-/// `evalShift left α β a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift", boxed, red_arg(x0, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
+/// `evalShift left maxShiftLeft α β a b` (v4.37: a left shift bounded by `maxShiftLeft`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift", boxed, red_arg(x0, x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_shift(
     d: &mut DSimpM<'_>,
     left: bool,
+    max_shift_left: &Nat,
     alpha: Expr,
     beta: Expr,
-    a: Expr,
-    b: Expr,
+    a: &Expr,
+    b: &Expr,
 ) -> Res<DResult> {
-    // v4.36's entry: no shift bound (v4.37's `evalShift` takes `maxShiftLeft` and is held there).
-    eval_shift(d, left, &Nat::small(65536), &alpha, &beta, &a, &b)
+    eval_shift(d, left, max_shift_left, &alpha, &beta, a, b)
 }
 
 /// `evalLog2 a maxExponent`.

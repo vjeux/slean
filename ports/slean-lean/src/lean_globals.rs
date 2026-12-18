@@ -2264,6 +2264,12 @@ pub mod lean {
                 lean_obj::global! {
                     /// `_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinInsts`
                     pub static BUILTIN_INSTS: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr> = "l___private_Lean_Meta_Sym_SynthInstance_0__Lean_Meta_Sym_builtinInsts";
+                    /// `_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.builtinAlgebraicInsts`
+                    pub static BUILTIN_ALGEBRAIC_INSTS: lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::lean::expr::Expr, lean_types::Option<lean_types::lean::expr::Expr>> = "l___private_Lean_Meta_Sym_SynthInstance_0__Lean_Meta_Sym_builtinAlgebraicInsts";
+                    /// `_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.intSemiring`
+                    pub static INT_SEMIRING: lean_types::lean::expr::Expr = "l___private_Lean_Meta_Sym_SynthInstance_0__Lean_Meta_Sym_intSemiring";
+                    /// `_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.natSemiring`
+                    pub static NAT_SEMIRING: lean_types::lean::expr::Expr = "l___private_Lean_Meta_Sym_SynthInstance_0__Lean_Meta_Sym_natSemiring";
                 }
             }
         }

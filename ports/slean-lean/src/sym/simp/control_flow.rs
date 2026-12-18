@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/ControlFlow.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/ControlFlow.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): simprocs for `ite`, `dite`, `cond` and `match`
 //! (conditions and discriminants simplified, branches taken when decided).
 //!
@@ -393,12 +393,10 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `simpMatch declName e` (private): a reducible `match` reduced, otherwise its discriminants
-/// simplified.
-#[allow(unreachable_code)]
+/// simplified; a `match` on a value discriminant (`"a"`, `5`, which `reduceMatcherApp?` does not
+/// decide at reducible transparency) is rewritten with its equations, the overlap hypotheses
+/// discharged by the simplifier (v4.37).
 pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> {
-    // spec 036 FR4: v4.37's simpMatch also reduces matches on literal discriminants with the match
-    // equations; it is held there and Rust callers reach the compiled original.
-
     if let Some(e2) = reduce_matcher_app_q(sym(d), &e)?.get().cloned() {
         let h = mk_eq_refl(sym(d), e2.clone())?;
         return Ok(SResult::step(e2, h, false, false));
@@ -418,10 +416,50 @@ pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> 
     match r.view() {
         ResultView::Step { .. } => Ok(r.clone()),
         ResultView::Rfl {
-            context_dependent, ..
-        } => Ok(mk_rfl_result(true, context_dependent)),
+            context_dependent: cd,
+            ..
+        } => {
+            let args = crate::data::vocab::expr::get_app_args(e.clone());
+            let mut has_value = false;
+            for arg in args.iter().take(stop).skip(start) {
+                if crate::meta_match::match_::value::is_match_value(meta(d), arg)? {
+                    has_value = true;
+                    break;
+                }
+            }
+            if !has_value {
+                return Ok(mk_rfl_result(true, cd));
+            }
+            let thms = crate::sym::simp::theorems_lookup::get_match_theorems(meta(d), decl_name)?;
+            let dis = lean_obj::Value::into_obj(discharge_simp_self_pap());
+            let r = crate::sym::simp::rewrite::theorems_rewrite(d, &thms, &dis, &e)?;
+            match r.view() {
+                ResultView::Step {
+                    e_prime,
+                    proof,
+                    done,
+                    context_dependent,
+                } => Ok(SResult::step(
+                    e_prime.clone(),
+                    proof.clone(),
+                    done,
+                    cd || context_dependent,
+                )),
+                ResultView::Rfl {
+                    context_dependent, ..
+                } => Ok(mk_rfl_result(true, cd || context_dependent)),
+                ResultView::_Phantom(..) => unreachable!(),
+            }
+        }
         ResultView::_Phantom(..) => unreachable!(),
     }
+}
+
+lean_obj::import! {
+    /// `dischargeSimpSelf` as a `Discharger` (`_boxed`: Simp's, Sym's, Meta's and Core's context
+    /// and state arguments, the expression and the world).
+    pap fn discharge_simp_self_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 11;
 }
 
 /// `simpControl e`.

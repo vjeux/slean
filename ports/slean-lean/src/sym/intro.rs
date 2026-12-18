@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Intro.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Intro.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `intro` for symbolic simulation (`introCore`, `intros`, `introN`),
 //! with the new free variables in the hash-consing table and the hypotheses' types maximally
 //! shared.
@@ -167,8 +167,8 @@ fn update_local_insts(
 }
 
 /// `introCore mvarId max names hygienic` (private): introduces at most `max` leading binders,
-/// named from `names` and then after their binder names.
-#[allow(unreachable_code)]
+/// named from `names` and then after their binder names; binders that end at an assigned
+/// metavariable continue with the binders of its value (v4.37).
 pub fn intro_core(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -176,9 +176,6 @@ pub fn intro_core(
     names: &LArray<Name>,
     hygienic: bool,
 ) -> Res<(Vec<FVarId>, MVarId)> {
-    // spec 036 FR4: v4.37 changed introCore (Lean/Meta/Sym/Intro.lean); it is held there and
-    // intros, introN and Grind's Goal.introN reach the compiled original.
-
     if max == 0 {
         return Ok((Vec::new(), mvar_id));
     }
@@ -255,14 +252,55 @@ pub fn intro_core(
                 ty = body;
                 i += 1;
             }
-            _ => break,
+            _ => {
+                if matches!(
+                    crate::data::vocab::expr::get_app_fn(&ty).view(),
+                    ExprView::Mvar { .. }
+                ) {
+                    let t = instantiate_rev_s(s, &ty, &LArray::from_vec(fvars.clone()))?;
+                    if let Some(t) =
+                        crate::sym::instantiate_mvars_s::instantiate_assigned_mvar_head_s_q(s, &t)?
+                    {
+                        // The remaining binders come from the metavariable's value.
+                        let goal = if fvars.is_empty() {
+                            crate::meta::meta_tactic::calls::set_type(s.inner_mut(), &mvar_id, t);
+                            mvar_id.clone()
+                        } else {
+                            finalize(s, &mvar_id, &mvar_decl, max, lctx, local_insts, &fvars, &t)?
+                        };
+                        let rest: Vec<Name> = names.iter().skip(i).cloned().collect();
+                        let (more, goal) =
+                            intro_core(s, goal, max - i, &LArray::from_vec(rest), hygienic)?;
+                        let mut ids: Vec<FVarId> = fvars.iter().map(fvar_id_bang).collect();
+                        ids.extend(more);
+                        return Ok((ids, goal));
+                    }
+                }
+                break;
+            }
         }
     }
-    // `finalize lctx localInsts fvars type`.
     if fvars.is_empty() {
         return Ok((Vec::new(), mvar_id));
     }
-    let ty = instantiate_rev_s(s, &ty, &LArray::from_vec(fvars.clone()))?;
+    let new_id = finalize(s, &mvar_id, &mvar_decl, max, lctx, local_insts, &fvars, &ty)?;
+    Ok((fvars.iter().map(fvar_id_bang).collect(), new_id))
+}
+
+/// `introCore.finalize lctx localInsts fvars type` for nonempty `fvars`: a new goal of the
+/// instantiated `type` in the extended context, `mvarId` assigned through it.
+#[allow(clippy::too_many_arguments)]
+fn finalize(
+    s: &mut SymM<'_>,
+    mvar_id: &MVarId,
+    mvar_decl: &MetavarDecl,
+    max: usize,
+    lctx: LocalContext,
+    local_insts: Vec<LocalInstance>,
+    fvars: &[Expr],
+    ty: &Expr,
+) -> Res<MVarId> {
+    let ty = instantiate_rev_s(s, ty, &LArray::from_vec(fvars.to_vec()))?;
     let new_mvar = crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(
         s.inner_mut(),
         lctx,
@@ -278,13 +316,13 @@ pub fn intro_core(
     let new_id = new_id.clone();
     mk_value_and_assign(
         s.inner_mut(),
-        &mvar_id,
-        &mvar_decl,
+        mvar_id,
+        mvar_decl,
         max,
-        &fvars,
+        fvars,
         new_id.clone(),
     )?;
-    Ok((fvars.iter().map(fvar_id_bang).collect(), new_id))
+    Ok(new_id)
 }
 
 /// `introCore.mkName lctx binderName i`.

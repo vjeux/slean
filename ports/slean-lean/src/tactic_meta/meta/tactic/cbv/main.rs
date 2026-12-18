@@ -686,7 +686,7 @@ pub fn cbv_pre(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: &Expr) -> Res<SResu
 /// `bitVecOfNat := true`).
 fn eval_ground(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let cfg = EvalStepConfig::mk(Nat::small(255), Nat::small(65536), true);
-    crate::sym::simp::eval_ground::entry_eval_ground(d, &cfg, e.clone())
+    crate::sym::simp::eval_ground::entry_eval_ground(d, &cfg, e)
 }
 
 /// `cbvPost simprocs e`: ground evaluation, the `eval` simprocs, [`handle_app`], then the `post`
