@@ -7,7 +7,6 @@ use crate::meta::imports::{self as lean, MetaResult};
 
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
 
-// `checkInferTypeCache`'s (held on v4.37).
 use slean_rt::containers::PersistentHashMapExt;
 
 use crate::core::rt::message::indent_expr;
@@ -435,29 +434,78 @@ fn infer_fvar_type(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<Expr> {
     }
 }
 
-/// `checkInferTypeCache e inferType`.
+/// `LevelSubst`: a universe level substitution `paramNames := lvls` still to be applied to the type
+/// of a constant. The quick predicates (`isPropQuick`, `isProofQuick`, `isTypeQuick`) walk the
+/// uninstantiated type and substitute only the levels they inspect, with the same results as on
+/// the instantiated type.
+#[derive(Clone, Default)]
+struct LevelSubst {
+    subst: Option<(List<Name>, List<Level>)>,
+}
+
+impl LevelSubst {
+    /// `σ.apply u`: `u.instantiateParams paramNames lvls`, unless there are no parameters.
+    fn apply(&self, u: &Level) -> Level {
+        use lean_types::ListApi as _;
+        match &self.subst {
+            Some((ps, vs)) if !ps.is_nil() => {
+                crate::data::vocab::level::instantiate_params(u.clone(), ps.clone(), vs.clone())
+            }
+            _ => u.clone(),
+        }
+    }
+    /// `σ.applyList us`.
+    fn apply_list(&self, us: &List<Level>) -> List<Level> {
+        use lean_types::ListApi as _;
+        match &self.subst {
+            Some((ps, _)) if !ps.is_nil() => {
+                List::from_vec(us.iter().map(|u| self.apply(u)).collect::<Vec<_>>())
+            }
+            _ => us.clone(),
+        }
+    }
+}
+
+/// `inferConstTypeLazy c us`: `inferConstType c us` as the uninstantiated type and the
+/// substitution still to apply to it.
+fn infer_const_type_lazy(
+    m: &mut MetaM<'_>,
+    c: &Name,
+    us: &List<Level>,
+) -> MetaResult<(Expr, LevelSubst)> {
+    enum Found {
+        Unknown,
+        BadLevels,
+        Ok(Expr, List<Name>),
+    }
+    let found = m.with_env_ref(|env| {
+        crate::env::environment::find_const_val_with(env, c, false, |cv| match cv {
+            None => Found::Unknown,
+            Some(cv) if cv.level_params().len() != us.len() => Found::BadLevels,
+            Some(cv) => Found::Ok(cv.r#type().clone(), cv.level_params().clone()),
+        })
+    });
+    match found {
+        Found::Ok(t, ps) => Ok((
+            t,
+            LevelSubst {
+                subst: Some((ps, us.clone())),
+            },
+        )),
+        Found::BadLevels => throw_incorrect_number_of_levels(m, c, us),
+        Found::Unknown => crate::core::rt::monad_env::throw_unknown_constant(m, c.clone()),
+    }
+}
+
+/// `checkInferTypeCache e inferType`: through `Meta.Cache.inferType`, a `BudgetedCache` (one
+/// candidate per hash, verified by a budgeted comparison and evicted when the budget runs out),
+/// for a term without metavariables; a type with metavariables is not stored.
 fn check_infer_type_cache(
     m: &mut MetaM<'_>,
     e: &Expr,
     infer: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Expr>,
 ) -> MetaResult<Expr> {
-    // v4.37's cache is a `BudgetedCache` (lookups by hash, verified by a budgeted comparison) this
-    // port does not read: `inferTypeImp` and `inferTypeImp.infer` are held there (ports-compat.txt),
-    // so this runs only up to v4.36.
-    {
-        let _ = e;
-        lean::core_check_interrupted(m.inner_mut())?;
-        infer(m)
-    }
-}
-
-/// `checkInferTypeCache e inferType` up to v4.36 (a `PersistentHashMap` keyed by expression and
-/// configuration).
-fn check_infer_type_cache_v436(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-    infer: impl FnOnce(&mut MetaM<'_>) -> MetaResult<Expr>,
-) -> MetaResult<Expr> {
+    use crate::data::data::budgeted_cache::{self as bc, Found};
     if !m.context().cache_infer_type() || e.has_mvar() {
         lean::core_check_interrupted(m.inner_mut())?;
         return infer(m);
@@ -466,7 +514,17 @@ fn check_infer_type_cache_v436(
         e.clone(),
         m.context().keyed_config().key(),
     );
-    let found = m.with_state(|s| s.cache().infer_type().find(&key).cloned());
+    let cache = m.with_state(|s| s.cache().infer_type().clone());
+    let found = match bc::find(&cache, &key, bc::DEFAULT_BUDGET) {
+        Found::Hit(t) => Some(t),
+        Found::Miss => None,
+        Found::Evicted(c) => {
+            // `onEvict`: `modifyInferTypeCache fun _ => c`.
+            lean::modify_meta_cache_field(m, lean::CACHE_INFER_TYPE, |_: InferTypeCache| c);
+            None
+        }
+    };
+    drop(cache);
     crate::meta::whnf_memo::log_lookup(
         lean::CACHE_INFER_TYPE,
         key.as_obj(),
@@ -480,17 +538,18 @@ fn check_infer_type_cache_v436(
     if !ty.has_mvar() {
         let t = ty.clone();
         crate::meta::whnf_memo::log_insert(lean::CACHE_INFER_TYPE, key.as_obj(), ty.as_obj());
-        lean::modify_meta_cache_field(
-            m,
-            lean::CACHE_INFER_TYPE,
-            |c: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                lean_types::lean::meta::basic::ExprConfigCacheKey,
-                Expr,
-            >| c.insert(key, t),
-        );
+        lean::modify_meta_cache_field(m, lean::CACHE_INFER_TYPE, |c: InferTypeCache| {
+            bc::insert(c, key, t)
+        });
     }
     Ok(ty)
 }
+
+/// `InferTypeCache`: `BudgetedCache ExprConfigCacheKey Expr`.
+pub type InferTypeCache = lean_types::lean::data::budgeted_cache::BudgetedCache<
+    lean_types::lean::meta::basic::ExprConfigCacheKey,
+    Expr,
+>;
 
 /// `withInferTypeConfig x`.
 pub fn with_infer_type_config<R>(
@@ -543,9 +602,6 @@ pub fn with_infer_type_config<R>(
 
 /// `inferTypeImp e` (`@[export lean_infer_type]`).
 pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    // Held on v4.37 (its inference cache changed, see `check_infer_type_cache`): Rust callers reach
-    // the compiled original there.
-
     m.with_inc_rec_depth(|m| with_infer_type_config(m, |m| infer(m, &e)))
 }
 
@@ -602,69 +658,81 @@ fn instantiate_level_mvars(m: &mut MetaM<'_>, u: &Level) -> Level {
     lean::instantiate_level_mvars(m, u.clone())
 }
 
-/// `isArrowProp type n`.
-fn is_arrow_prop(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResult<LBool> {
+/// `isArrowProp σ type n`.
+fn is_arrow_prop(m: &mut MetaM<'_>, s: &LevelSubst, e: &Expr, n: usize) -> MetaResult<LBool> {
     match (e.view(), n) {
         (ExprView::Sort { u }, 0) => Ok(LBool::of_bool(is_always_zero(&instantiate_level_mvars(
-            m, u,
+            m,
+            &s.apply(u),
         )))),
         (ExprView::ForallE { .. }, 0) => Ok(LBool::False),
-        (ExprView::ForallE { body, .. }, n) => is_arrow_prop(m, body, n - 1),
-        (ExprView::LetE { body, .. }, n) => is_arrow_prop(m, body, n),
-        (ExprView::Mdata { expr, .. }, n) => is_arrow_prop(m, expr, n),
+        (ExprView::ForallE { body, .. }, n) => is_arrow_prop(m, s, body, n - 1),
+        (ExprView::LetE { body, .. }, n) => is_arrow_prop(m, s, body, n),
+        (ExprView::Mdata { expr, .. }, n) => is_arrow_prop(m, s, expr, n),
         _ => Ok(LBool::Undef),
     }
 }
 
-/// `isPropQuickApp f n`.
-fn is_prop_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
+/// `isPropQuickApp σ f n`: whether `f` applied to `n` arguments is a proposition, `f` a subterm of
+/// a constant's type still to be instantiated with `σ`.
+fn is_prop_quick_app(
+    m: &mut MetaM<'_>,
+    s: &LevelSubst,
+    e: &Expr,
+    arity: usize,
+) -> MetaResult<LBool> {
     match e.view() {
         ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            is_arrow_prop(m, &t, arity)
+            let (t, s2) = infer_const_type_lazy(m, decl_name, &s.apply_list(us))?;
+            is_arrow_prop(m, &s2, &t, arity)
         }
         ExprView::Fvar { fvar_id } => {
             let t = infer_fvar_type(m, fvar_id)?;
-            is_arrow_prop(m, &t, arity)
+            is_arrow_prop(m, &LevelSubst::default(), &t, arity)
         }
         ExprView::Mvar { mvar_id } => {
             let t = infer_mvar_type(m, mvar_id)?;
-            is_arrow_prop(m, &t, arity)
+            is_arrow_prop(m, &LevelSubst::default(), &t, arity)
         }
-        ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, arity + 1),
-        ExprView::Mdata { expr, .. } => is_prop_quick_app(m, expr, arity),
-        ExprView::LetE { body, .. } => is_prop_quick_app(m, body, arity),
+        ExprView::App { r#fn, .. } => is_prop_quick_app(m, s, r#fn, arity + 1),
+        ExprView::Mdata { expr, .. } => is_prop_quick_app(m, s, expr, arity),
+        ExprView::LetE { body, .. } => is_prop_quick_app(m, s, body, arity),
         ExprView::Lam { .. } if arity == 0 => Ok(LBool::False),
-        ExprView::Lam { body, .. } => is_prop_quick_app(m, body, arity - 1),
+        ExprView::Lam { body, .. } => is_prop_quick_app(m, s, body, arity - 1),
         _ => Ok(LBool::Undef),
     }
 }
 
-/// `isPropQuick e`.
-pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    {
-        match e.view() {
-            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-            ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
-            ExprView::LetE { body, .. } | ExprView::ForallE { body, .. } => is_prop_quick(m, body),
-            ExprView::Mdata { expr, .. } => is_prop_quick(m, expr),
-            ExprView::Const { decl_name, us } => {
-                let t = infer_const_type(m, decl_name, us)?;
-                is_arrow_prop(m, &t, 0)
-            }
-            ExprView::Fvar { fvar_id } => {
-                let t = infer_fvar_type(m, fvar_id)?;
-                is_arrow_prop(m, &t, 0)
-            }
-            ExprView::Mvar { mvar_id } => {
-                let t = infer_mvar_type(m, mvar_id)?;
-                is_arrow_prop(m, &t, 0)
-            }
-            ExprView::App { r#fn, .. } => is_prop_quick_app(m, r#fn, 1),
-            _ => unreachable!("Expr: a constructor"),
+/// `isPropQuickCore σ e`: `isPropQuick` for a subterm of a constant's type still to be
+/// instantiated with `σ`.
+fn is_prop_quick_core(m: &mut MetaM<'_>, s: &LevelSubst, e: &Expr) -> MetaResult<LBool> {
+    match e.view() {
+        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::Lam { .. } => Ok(LBool::False),
+        ExprView::LetE { body, .. } | ExprView::ForallE { body, .. } => {
+            is_prop_quick_core(m, s, body)
         }
+        ExprView::Mdata { expr, .. } => is_prop_quick_core(m, s, expr),
+        ExprView::Const { decl_name, us } => {
+            let (t, s2) = infer_const_type_lazy(m, decl_name, &s.apply_list(us))?;
+            is_arrow_prop(m, &s2, &t, 0)
+        }
+        ExprView::Fvar { fvar_id } => {
+            let t = infer_fvar_type(m, fvar_id)?;
+            is_arrow_prop(m, &LevelSubst::default(), &t, 0)
+        }
+        ExprView::Mvar { mvar_id } => {
+            let t = infer_mvar_type(m, mvar_id)?;
+            is_arrow_prop(m, &LevelSubst::default(), &t, 0)
+        }
+        ExprView::App { r#fn, .. } => is_prop_quick_app(m, s, r#fn, 1),
+        _ => unreachable!("Expr: a constructor"),
     }
+}
+
+/// `isPropQuick e`: an approximate test that `e` is a proposition.
+pub fn is_prop_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
+    is_prop_quick_core(m, &LevelSubst::default(), e)
 }
 
 /// `isProp e`.
@@ -709,11 +777,12 @@ impl ArrowProp {
     }
 }
 
-/// `isArrowProposition'.checkProp e numArgs`.
-fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
+/// `isArrowProposition'.checkProp σ e numArgs`.
+fn check_prop(s: &LevelSubst, e: &Expr, num_args: usize) -> ArrowProp {
     match e.view() {
         ExprView::Sort { u } if num_args == 0 => {
-            if crate::data::vocab::level::is_never_zero(u) {
+            let u = s.apply(u);
+            if crate::data::vocab::level::is_never_zero(&u) {
                 ArrowProp::False
             } else if matches!(u.view(), LevelView::Zero) {
                 ArrowProp::True
@@ -721,10 +790,10 @@ fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
                 ArrowProp::Undef
             }
         }
-        ExprView::ForallE { body, .. } if num_args > 0 => check_prop(body, num_args - 1),
-        ExprView::Mdata { expr, .. } => check_prop(expr, num_args),
+        ExprView::ForallE { body, .. } if num_args > 0 => check_prop(s, body, num_args - 1),
+        ExprView::Mdata { expr, .. } => check_prop(s, expr, num_args),
         ExprView::App { r#fn, arg } if r#fn.const_name() == Some(N_OUT_PARAM.get()) => {
-            check_prop(arg, num_args)
+            check_prop(s, arg, num_args)
         }
         _ => ArrowProp::Undef,
     }
@@ -734,29 +803,34 @@ crate::static_name! {
     N_OUT_PARAM = "outParam";
 }
 
-/// `isArrowProposition'.processResult r binderType`.
-fn process_result(r: ArrowProp, binder_type: &Expr) -> ArrowProp {
+/// `isArrowProposition'.processResult σ r binderType`.
+fn process_result(s: &LevelSubst, r: ArrowProp, binder_type: &Expr) -> ArrowProp {
     match r {
-        ArrowProp::Bvar(0, num_args) => check_prop(binder_type, num_args),
+        ArrowProp::Bvar(0, num_args) => check_prop(s, binder_type, num_args),
         ArrowProp::Bvar(idx, num_args) => ArrowProp::Bvar(idx - 1, num_args),
         r => r,
     }
 }
 
-/// `isArrowProposition' type n`.
-fn is_arrow_proposition_prime(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResult<ArrowProp> {
+/// `isArrowProposition' σ type n`.
+fn is_arrow_proposition_prime(
+    m: &mut MetaM<'_>,
+    s: &LevelSubst,
+    e: &Expr,
+    n: usize,
+) -> MetaResult<ArrowProp> {
     match e.view() {
         ExprView::ForallE {
             binder_type, body, ..
         } if n > 0 => {
-            let r = is_arrow_proposition_prime(m, body, n - 1)?;
-            Ok(process_result(r, binder_type))
+            let r = is_arrow_proposition_prime(m, s, body, n - 1)?;
+            Ok(process_result(s, r, binder_type))
         }
         ExprView::LetE { r#type, body, .. } => {
-            let r = is_arrow_proposition_prime(m, body, n)?;
-            Ok(process_result(r, r#type))
+            let r = is_arrow_proposition_prime(m, s, body, n)?;
+            Ok(process_result(s, r, r#type))
         }
-        ExprView::Mdata { expr, .. } => is_arrow_proposition_prime(m, expr, n),
+        ExprView::Mdata { expr, .. } => is_arrow_proposition_prime(m, s, expr, n),
         ExprView::Bvar { de_bruijn_index } if n == 0 => Ok(ArrowProp::Bvar(
             de_bruijn_index.to_small().unwrap_or(usize::MAX),
             0,
@@ -771,32 +845,37 @@ fn is_arrow_proposition_prime(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResu
                     de_bruijn_index.to_small().unwrap_or(usize::MAX),
                     e.get_app_num_args(),
                 )),
-                _ => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
+                _ => Ok(ArrowProp::of_lbool(is_prop_quick_core(m, s, e)?)),
             }
         }
         _ => Ok(ArrowProp::Undef),
     }
 }
 
-/// `isArrowProposition type n`.
-fn is_arrow_proposition(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResult<LBool> {
-    Ok(is_arrow_proposition_prime(m, e, n)?.to_lbool())
+/// `isArrowProposition σ type n`.
+fn is_arrow_proposition(
+    m: &mut MetaM<'_>,
+    s: &LevelSubst,
+    e: &Expr,
+    n: usize,
+) -> MetaResult<LBool> {
+    Ok(is_arrow_proposition_prime(m, s, e, n)?.to_lbool())
 }
 
 /// `isProofQuickApp f n`.
 fn is_proof_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
     match e.view() {
         ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
-            is_arrow_proposition(m, &t, arity)
+            let (t, s) = infer_const_type_lazy(m, decl_name, us)?;
+            is_arrow_proposition(m, &s, &t, arity)
         }
         ExprView::Fvar { fvar_id } => {
             let t = infer_fvar_type(m, fvar_id)?;
-            is_arrow_proposition(m, &t, arity)
+            is_arrow_proposition(m, &LevelSubst::default(), &t, arity)
         }
         ExprView::Mvar { mvar_id } => {
             let t = infer_mvar_type(m, mvar_id)?;
-            is_arrow_proposition(m, &t, arity)
+            is_arrow_proposition(m, &LevelSubst::default(), &t, arity)
         }
         ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, arity + 1),
         ExprView::Mdata { expr, .. } => is_proof_quick_app(m, expr, arity),
@@ -809,30 +888,25 @@ fn is_proof_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<L
 
 /// `isProofQuick e`.
 pub fn is_proof_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    {
-        match e.view() {
-            ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
-            ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => {
-                Ok(LBool::False)
-            }
-            ExprView::Lam { body, .. } | ExprView::LetE { body, .. } => is_proof_quick(m, body),
-            ExprView::Mdata { expr, .. } => is_proof_quick(m, expr),
-            ExprView::Const { decl_name, us } => {
-                let t = infer_const_type(m, decl_name, us)?;
-                is_arrow_proposition(m, &t, 0)
-            }
-            ExprView::Fvar { fvar_id } => {
-                let t = infer_fvar_type(m, fvar_id)?;
-                is_arrow_proposition(m, &t, 0)
-            }
-            ExprView::Mvar { mvar_id } => {
-                let t = infer_mvar_type(m, mvar_id)?;
-                is_arrow_proposition(m, &t, 0)
-            }
-            ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
-            _ => unreachable!("Expr: a constructor"),
+    match e.view() {
+        ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
+        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(LBool::False),
+        ExprView::Lam { body, .. } | ExprView::LetE { body, .. } => is_proof_quick(m, body),
+        ExprView::Mdata { expr, .. } => is_proof_quick(m, expr),
+        ExprView::Const { decl_name, us } => {
+            let (t, s) = infer_const_type_lazy(m, decl_name, us)?;
+            is_arrow_proposition(m, &s, &t, 0)
         }
+        ExprView::Fvar { fvar_id } => {
+            let t = infer_fvar_type(m, fvar_id)?;
+            is_arrow_proposition(m, &LevelSubst::default(), &t, 0)
+        }
+        ExprView::Mvar { mvar_id } => {
+            let t = infer_mvar_type(m, mvar_id)?;
+            is_arrow_proposition(m, &LevelSubst::default(), &t, 0)
+        }
+        ExprView::App { r#fn, .. } => is_proof_quick_app(m, r#fn, 1),
+        _ => unreachable!("Expr: a constructor"),
     }
 }
 
@@ -863,8 +937,9 @@ fn is_arrow_type(e: &Expr, n: usize) -> LBool {
 /// `isTypeQuickApp f n`.
 fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LBool> {
     match e.view() {
+        // `isArrowType` inspects no levels.
         ExprView::Const { decl_name, us } => {
-            let t = infer_const_type(m, decl_name, us)?;
+            let (t, _) = infer_const_type_lazy(m, decl_name, us)?;
             Ok(is_arrow_type(&t, arity))
         }
         ExprView::Fvar { fvar_id } => {
@@ -886,7 +961,6 @@ fn is_type_quick_app(m: &mut MetaM<'_>, e: &Expr, arity: usize) -> MetaResult<LB
 
 /// `isTypeQuick e`.
 pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         match e.view() {
             ExprView::Bvar { .. } | ExprView::Proj { .. } => Ok(LBool::Undef),
@@ -895,7 +969,7 @@ pub fn is_type_quick(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<LBool> {
             ExprView::LetE { body, .. } => is_type_quick(m, body),
             ExprView::Mdata { expr, .. } => is_type_quick(m, expr),
             ExprView::Const { decl_name, us } => {
-                let t = infer_const_type(m, decl_name, us)?;
+                let (t, _) = infer_const_type_lazy(m, decl_name, us)?;
                 Ok(is_arrow_type(&t, 0))
             }
             ExprView::Fvar { fvar_id } => {
@@ -1004,8 +1078,10 @@ pub fn is_type_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 
 /// `isPropFormerType type`.
 pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    { Ok(type_former_type_level(m, ty)? == Some(Level::zero())) }
+    let Some(l) = type_former_type_level(m, ty)? else {
+        return Ok(false);
+    };
+    Ok(is_always_zero(&l))
 }
 
 /// `isTypeFormer e`.
@@ -1226,14 +1302,6 @@ pub mod exports {
     pub fn is_always_zero(u: &Level) -> bool {
         super::is_always_zero(u)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProp", boxed, ret_repr = u8)]
-    pub fn is_arrow_prop(m: &mut MetaM<'_>, e: Expr, n: Nat) -> MetaResult<LeanLBool> {
-        super::is_arrow_prop(m, &e, usize_of(&n)).map(lean_lbool)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isPropQuickApp", boxed, ret_repr = u8)]
-    pub fn is_prop_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {
-        super::is_prop_quick_app(m, &e, usize_of(&arity)).map(lean_lbool)
-    }
     #[lean_obj::lean_export("Lean.Meta.isPropQuick", boxed, ret_repr = u8)]
     pub fn is_prop_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LeanLBool> {
         super::is_prop_quick(m, &e).map(lean_lbool)
@@ -1245,32 +1313,6 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.ArrowPropResult.toLBool", boxed, ret_repr = u8)]
     pub fn arrow_prop_result_to_lbool(r: &ArrowPropResult) -> LeanLBool {
         lean_lbool(of_lean_arrow(r).to_lbool())
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'", boxed)]
-    pub fn is_arrow_proposition_prime(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        n: &Nat,
-    ) -> MetaResult<ArrowPropResult> {
-        super::is_arrow_proposition_prime(m, &e, usize_of(n)).map(to_lean_arrow)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp",
-        boxed
-    )]
-    pub fn check_prop(e: &Expr, num_args: Nat) -> ArrowPropResult {
-        to_lean_arrow(super::check_prop(e, usize_of(&num_args)))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.processResult",
-        boxed
-    )]
-    pub fn process_result(r: ArrowPropResult, binder_type: &Expr) -> ArrowPropResult {
-        to_lean_arrow(super::process_result(of_lean_arrow(&r), binder_type))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition", boxed, ret_repr = u8)]
-    pub fn is_arrow_proposition(m: &mut MetaM<'_>, e: Expr, n: &Nat) -> MetaResult<LeanLBool> {
-        super::is_arrow_proposition(m, &e, usize_of(n)).map(lean_lbool)
     }
     #[lean_obj::lean_export("_private.Lean.Meta.InferType.0.Lean.Meta.isProofQuickApp", boxed, ret_repr = u8)]
     pub fn is_proof_quick_app(m: &mut MetaM<'_>, e: Expr, arity: Nat) -> MetaResult<LeanLBool> {

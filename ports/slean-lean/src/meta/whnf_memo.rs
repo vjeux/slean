@@ -663,9 +663,9 @@ fn unlimited(m: &MetaM<'_>) -> bool {
     max.saturating_sub(used) >= max / 8
 }
 
-/// `key`'s entry in `Meta.Cache` field `field` of `c`; `Err` for a field this version's cache
-/// shape cannot be read here (v4.37's `BudgetedCache` inferType and `SynthInstanceCache`, whose
-/// ported paths are held there and log nothing): a lookup there is never verified.
+/// `key`'s entry in `Meta.Cache` field `field` of `c`; `Err` for a field whose lookups are never
+/// verified (the synthInstance cache logs none), or for an inferType lookup that would evict its
+/// candidate now (a write the recorded call did not make).
 fn cache_find(
     c: &lean_types::lean::meta::basic::Cache,
     field: usize,
@@ -698,23 +698,28 @@ fn cache_find(
     })
 }
 
-/// The inferType cache's entry for `key` (up to v4.36: a `PersistentHashMap`).
+/// The inferType cache's entry for `key`: `BudgetedCache.find?` at its default budget (`Err` when
+/// the lookup would evict the candidate).
 fn find_infer_type(c: &lean_types::lean::meta::basic::Cache, key: &Obj) -> Result<Option<Obj>, ()> {
-    {
-        let _ = (c, key);
-        Err(())
+    use crate::data::data::budgeted_cache::{DEFAULT_BUDGET, Found, find};
+    use lean_types::lean::meta::basic::{CacheApi as _, ExprConfigCacheKey};
+    match find(
+        c.infer_type(),
+        ExprConfigCacheKey::cast_ref(key),
+        DEFAULT_BUDGET,
+    ) {
+        Found::Hit(t) => Ok(Some(t.into_obj())),
+        Found::Miss => Ok(None),
+        Found::Evicted(_) => Err(()),
     }
 }
 
-/// The synthInstance cache's transient entry for `key` (up to v4.36: a `PersistentHashMap`).
+/// The synthInstance cache: its lookups are not logged, so never verified.
 fn find_synth_instance(
-    c: &lean_types::lean::meta::basic::Cache,
-    key: &Obj,
+    _c: &lean_types::lean::meta::basic::Cache,
+    _key: &Obj,
 ) -> Result<Option<Obj>, ()> {
-    {
-        let _ = (c, key);
-        Err(())
-    }
+    Err(())
 }
 
 /// `c` with `value` inserted at `key` in its field `field` (a replayed one).
@@ -728,9 +733,12 @@ fn cache_insert(
     use lean_types::lean::meta::basic::{CacheApi as _, DefEqCacheKey, ExprConfigCacheKey};
     match field {
         CACHE_INFER_TYPE => {
-            // Held there: no insert is logged.
-            let _ = (key, value);
-            c
+            let cache = crate::data::data::budgeted_cache::insert(
+                c.infer_type().clone(),
+                ExprConfigCacheKey::from_obj(key.clone()),
+                Expr::from_obj(value.clone()),
+            );
+            c.with_infer_type(cache)
         }
         CACHE_WHNF => {
             let map = c.whnf().clone().insert(
