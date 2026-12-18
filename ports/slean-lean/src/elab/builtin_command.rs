@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinCommand.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinCommand.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): scope management (`addScope`, `addScopes`, `addNamespace`, `popScopes`,
 //! `withNamespace`), the scope-name helpers, and the `namespace`/`universe` elaborators. The other
 //! command elaborators stay compiled for now.

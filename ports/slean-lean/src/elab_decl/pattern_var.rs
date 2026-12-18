@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PatternVar.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/PatternVar.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): collecting the pattern variables of `match` alternatives, and their errors (the
 //! constructor suggestions of `throwCtorExpected`, the parameter-name hints of
 //! `throwInvalidNamedArgs`). All of it is ported.

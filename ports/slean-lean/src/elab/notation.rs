@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Notation.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Notation.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on lean-obj's safe API: the `notation` command's helpers (antiquoting the right-hand
 //! side, the syntax items and pattern elements of the left-hand side, the unexpander's
 //! parenthesis removal).

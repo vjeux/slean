@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ElabRules.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/ElabRules.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on lean-obj's safe API: `elab_rules`, which becomes an `aux_def` of the category's
 //! elaborator type (`elabElabRulesAux`) after its alternatives are grouped by kind.
 

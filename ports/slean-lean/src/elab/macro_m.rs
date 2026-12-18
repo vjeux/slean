@@ -1,4 +1,4 @@
-//! `MacroM` (`ReaderT Macro.Context (EStateM Macro.Exception Macro.State)`, Lean v4.36.0
+//! `MacroM` (`ReaderT Macro.Context (EStateM Macro.Exception Macro.State)`, Lean v4.35.0
 //! `src/Init/Prelude.lean`, Copyright Microsoft Corporation, Apache 2.0) for ports of macros:
 //! entries take the context and the state and return an `EStateM.Result`; the port threads the
 //! state through [`MacroM`] and calls compiled `MacroM` functions with [`MacroM::call`].

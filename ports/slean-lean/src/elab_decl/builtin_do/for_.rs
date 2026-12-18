@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinDo/For.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/For.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): `for x in xs do body` as `forIn`. `expandDoFor` and the
 //! loop-annotation machinery (`invariant`/`decreasing` clauses and their gadgets) build syntax by
 //! quotation and stay compiled; a loop with an annotation is handed to the compiled `elabDoFor`

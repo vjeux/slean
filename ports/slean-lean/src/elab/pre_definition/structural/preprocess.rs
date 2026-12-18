@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/Preprocess.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/Structural/Preprocess.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): the preprocessing of a structurally recursive definition's
 //! body before `elimRecursion`.
 

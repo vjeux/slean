@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Main.lean` (Copyright Microsoft Corporation and
+//! Port of Lean v4.35.0's `src/Lean/Elab/InfoTree/Main.lean` (Copyright Microsoft Corporation and
 //! Lean FRO, Apache 2.0): the info-tree API the elaborators and tactics call. The monad-generic
 //! pilot (spec 023 DEC-1), in safe Rust over lean-types (SAFETY.md tier 3).
 //!

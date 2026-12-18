@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Types.lean` (Copyright Wojciech Nawrocki,
+//! Port of Lean v4.35.0's `src/Lean/Elab/InfoTree/Types.lean` (Copyright Wojciech Nawrocki,
 //! Leonardo de Moura and Sebastian Ullrich, Apache 2.0): the info-tree data types and the
 //! `MonadInfoTree` class. The types are lean-types' views (`lean_types::lean::elab::info_tree::
 //! types`); the class is [`InfoTreeM`], defined with its instances next to the functions of

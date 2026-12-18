@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/PersistentLintLog.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Linter/PersistentLintLog.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: reading every imported module's recorded lints and
 //! code-quality entries.
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `throwError` and `throwErrorAt` (`src/Lean/Exception.lean`, Copyright
+//! Port of Lean v4.35.0's `throwError` and `throwErrorAt` (`src/Lean/Exception.lean`, Copyright
 //! Microsoft Corporation, Apache 2.0) at `CoreM` and every monad over `MetaM` (through `TraceM`):
 //! the one Rust implementation the ports call, so they reach no compiled specialization.
 

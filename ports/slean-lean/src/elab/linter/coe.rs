@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Coe.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.35.0's `src/Lean/Linter/Coe.lean` (Copyright Lean FRO, Apache 2.0) on
 //! lean-obj's safe API: the coercion linter's `run` (`coeLinter._lam_0`), which every command runs:
 //! uses of deprecated coercions, and of coercions banned in Lean's core library.
 

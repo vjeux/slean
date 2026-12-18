@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Linter.TacticTypeCheck` (src/Lean/Linter/TacticTypeCheck.lean,
+//! Port of Lean v4.35.0's `Lean.Linter.TacticTypeCheck` (src/Lean/Linter/TacticTypeCheck.lean,
 //! Copyright Lean FRO, LLC, Apache 2.0): the off-by-default `linter.tacticCheckInstances`, which
 //! type-checks every tactic goal at `.implicit` transparency (after `.default`) and names the
 //! semireducible non-instance definitions unfolded only at `.default` as candidates for

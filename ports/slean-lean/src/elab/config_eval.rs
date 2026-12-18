@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Elab/ConfigEval.lean` and its modules
+//! Ports of Lean v4.35.0's `src/Lean/Elab/ConfigEval.lean` and its modules
 //! (`src/Lean/Elab/ConfigEval/*.lean`, Copyright Lean FRO, Apache 2.0): configuration
 //! elaboration, which every tactic with a configuration runs.
 

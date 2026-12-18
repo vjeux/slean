@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Util.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Util.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): `MacroScopesView.equalScope`/`format`, `getBetterRef`, `Syntax.prettyPrint`, `mkUnusedBaseName`,
 //! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
 //! rest of the module stays compiled.

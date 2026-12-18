@@ -1,4 +1,4 @@
-//! `Lean.Linter.CodeQuality.Frontend` (src/Lean/Linter/CodeQuality/Frontend.lean, Lean v4.36.0,
+//! `Lean.Linter.CodeQuality.Frontend` (src/Lean/Linter/CodeQuality/Frontend.lean, Lean v4.35.0,
 //! Apache 2.0): the package code quality checks' lookup and driver (the tactic-meta track), as
 //! `env_linter_frontend` does for the environment linters.
 

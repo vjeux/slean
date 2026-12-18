@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Import.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Import.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0), with slean's lean-patches 0040 (import images), in safe Rust over lean-types (SAFETY.md
 //! tier 3): the header's imports, the deprecated-import and module-name portability checks, and
 //! header processing. `importModulesWithImage` (the patch's import through heap images, with

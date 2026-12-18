@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Frontend.lean` (Copyright (c) 2019 Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Elab/Frontend.lean` (Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0): the command-line frontend — processing a file's commands through
 //! the Lean language processor (`IO.processCommandsIncrementally`, `IO.processCommands`,
 //! `process`), the incremental snapshots saved and loaded by `--incr-save`/`--incr-load`, and

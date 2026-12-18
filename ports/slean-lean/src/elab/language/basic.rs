@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Language/Basic.lean` (Copyright Lean FRO, Apache 2.0): the
+//! Port of Lean v4.35.0's `src/Lean/Language/Basic.lean` (Copyright Lean FRO, Apache 2.0): the
 //! generic snapshot interface of language processors, in safe Rust over lean-types (SAFETY.md
 //! tier 3). Snapshot tasks are Lean tasks: finished ones through `LTask`, spawned and bound ones
 //! through the runtime's `BaseIO.asTask`/`bindTask`, with the closures compiled Lean builds

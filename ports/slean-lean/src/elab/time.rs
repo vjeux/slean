@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Time.lean` (Copyright (c) 2021 Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/Time.lean` (Copyright (c) 2021 Microsoft Corporation,
 //! Apache 2.0; author Sebastian Ullrich): the `#time cmd` command.
 
 use crate::elab::options::name_of;

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/InternalModule.lean` (Copyright Lean FRO, Apache 2.0)
+//! Port of Lean v4.35.0's `src/Lean/Linter/InternalModule.lean` (Copyright Lean FRO, Apache 2.0)
 //! on lean-obj's safe API: which modules and declarations are internal, and the `internalModule`
 //! linter (`internalModuleLinter._lam_0`, under the compiled `withSetOptionIn`).
 

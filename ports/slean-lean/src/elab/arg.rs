@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Arg.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Arg.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): named and positional application arguments, and their `ToString`/`ToMessageData`
 //! instances (built from exported Rust functions).
 

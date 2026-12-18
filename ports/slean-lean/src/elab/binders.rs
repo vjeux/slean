@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Binders.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Binders.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): binder helpers and the arrow/`∀` elaborators. Binder elaboration itself (CPS over local
 //! declarations), the `fun`/`let` elaborators and the quotation-built macros stay compiled for now.
 

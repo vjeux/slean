@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Quotation.lean` (Copyright (c) 2019 Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Elab/Quotation.lean` (Copyright (c) 2019 Microsoft
 //! Corporation, Sebastian Ullrich, Apache 2.0), its `match` half: syntax quotations as patterns
 //! (`getHeadInfo`, `deduplicate`, `compileStxMatch`, `match_syntax.expand`).
 //!

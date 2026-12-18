@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/TerminationHint.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): termination hint queries, `ensureNone`, and the
 //! `[Monad m]`-generic `elabTerminationHints` as plain Rust in its callers' `TermElabM`, and
 //! `TerminationBy.checkVars`.

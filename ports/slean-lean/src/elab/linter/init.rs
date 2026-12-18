@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Init.lean` (Copyright Lars König, Apache 2.0) on
+//! Port of Lean v4.35.0's `src/Lean/Linter/Init.lean` (Copyright Lars König, Apache 2.0) on
 //! lean-obj's safe API: reading linter options (`getLinterAll`, `getLinterValue`,
 //! `isLinterEnabledByOptions`, `LinterOptions.getSet`), which every linter runs on every command.
 

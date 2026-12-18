@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Syntax.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Syntax.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0) on lean-obj's safe API: the helpers of the `syntax` command family (precedences, string
 //! patterns, rule kinds, node names from parser syntax).
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Open.lean` (Copyright (c) 2021 Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/Open.lean` (Copyright (c) 2021 Microsoft Corporation,
 //! Apache 2.0): `open` declarations elaborated (`OpenDecl.elabOpenDecl`) and identifiers resolved
 //! uniquely in a list of namespaces (`OpenDecl.resolveNameUsingNamespaces`), over `OpenDecl.M`'s
 //! local name-resolution state, so that `open A B` already sees `A` when resolving `B`.

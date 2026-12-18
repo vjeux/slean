@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinEvalCommand.lean` (Copyright Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinEvalCommand.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on lean-obj's safe API: the `#eval`, `#eval!`, `run_cmd`, `run_elab`
 //! and `run_meta` commands, which hand their term to `elabEvalCore`.
 

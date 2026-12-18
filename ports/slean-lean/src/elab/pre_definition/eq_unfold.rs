@@ -1,4 +1,4 @@
-//! Port of `tryURefl` and `getConstUnfoldEqnFor?` from Lean v4.36.0's
+//! Port of `tryURefl` and `getConstUnfoldEqnFor?` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/EqUnfold.lean` (Copyright Lean FRO, Apache 2.0).
 
 use crate::core::rt::CoreOps;

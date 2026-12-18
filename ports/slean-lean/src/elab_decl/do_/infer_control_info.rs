@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Do/InferControlInfo.lean` (Copyright (c) 2026 Lean FRO
+//! Port of Lean v4.35.0's `src/Lean/Elab/Do/InferControlInfo.lean` (Copyright (c) 2026 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): the control effects (`break`, `continue`, early
 //! `return`, reassignments, regular exits) of a `do` block. `ofElem` and `ofLetOrReassignArrow`
 //! are syntax-quotation matches (alternatives that parse as `choice` nodes included). The

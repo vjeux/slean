@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Mutual.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/Mutual.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `cleanPreDef` and `addPreDefAttributes`, shared by well-founded recursion and
 //! partial fixpoints, and `addPreDefsFromUnary`.
 

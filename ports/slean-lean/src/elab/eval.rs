@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Eval.lean` (Copyright (c) 2022 Sebastian Ullrich, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Eval.lean` (Copyright (c) 2022 Sebastian Ullrich, Apache
 //! 2.0): `evalTerm`, a term elaborated against a type and evaluated.
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).

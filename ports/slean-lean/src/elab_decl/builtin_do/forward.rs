@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinDo/Forward.lean` (Copyright (c) 2026 Lean FRO
+//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/Forward.lean` (Copyright (c) 2026 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): `do←` bodies forwarding their effects. An
 //! application with a `do←` argument reaches `tryElabForwardApp?`'s syntax quotations, so it is
 //! built through [`crate::elab_decl::quote`].

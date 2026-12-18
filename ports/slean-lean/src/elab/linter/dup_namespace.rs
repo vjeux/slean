@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Extra/DupNamespace.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Linter/Extra/DupNamespace.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: the off-by-default `linter.extra.dupNamespace`, which flags
 //! declarations whose names repeat a namespace component (`Nat.Nat.foo`).
 

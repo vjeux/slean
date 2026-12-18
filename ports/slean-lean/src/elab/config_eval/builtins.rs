@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ConfigEval/Builtins.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/ConfigEval/Builtins.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0) on lean-obj's safe API: the builtin elaborators of the `ensure_eval_*` commands.
 
 #![forbid(unsafe_code)]

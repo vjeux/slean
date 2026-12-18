@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/EqnsUtils.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/EqnsUtils.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `simpMatch?`, `simpIf?` and `tryContradiction`, helpers for proving equational
 //! theorems, `tryURefl`, `deltaLHS`, `whnfAux` and `whnfReducibleLHS?`.
 

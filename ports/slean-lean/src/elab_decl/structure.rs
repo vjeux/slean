@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Structure.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Structure.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `structure` command: its syntax and views, parents and fields (copied or as
 //! subobjects), field types and defaults, the constructor, projections, default-value
 //! declarations, coercions to parents, and registration.

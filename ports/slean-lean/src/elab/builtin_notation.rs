@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinNotation.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinNotation.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the built-in notation elaborators that need no syntax quotations to build terms
 //! (coercion notations, `@&`, `sorry`, `noindex`, `StateRefT`) and the cdot helpers. The others
 //! stay compiled for now.

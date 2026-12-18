@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Util/TestExtern.lean` and `src/Lean/Util/Reprove.lean`
+//! Ports of Lean v4.35.0's `src/Lean/Util/TestExtern.lean` and `src/Lean/Util/Reprove.lean`
 //! (Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the `test_extern` and `reprove`
 //! command elaborators (`@[command_elab]`, registered by the modules' builtin initializers).
 //! `Tactic.run`, `evalTactic` and `Meta.unfold` are slean-tactic's, reached through their

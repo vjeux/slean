@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Builtin.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.35.0's `src/Lean/Linter/Builtin.lean` (Copyright Lean FRO, Apache 2.0) on
 //! lean-obj's safe API: the on-by-default `suspiciousUnexpanderPatterns` linter, which every
 //! command runs: an `@[app_unexpander]` whose patterns match the function name literally.
 

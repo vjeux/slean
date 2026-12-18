@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/FloatRecApp.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/WF/FloatRecApp.lean` (Copyright Lean FRO,
 //! LLC, Apache 2.0): `floatRecApp`, floating the `RecApp` markers out of applications before
 //! well-founded recursion.
 

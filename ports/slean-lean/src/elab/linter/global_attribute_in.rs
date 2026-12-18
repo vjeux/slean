@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/GlobalAttributeIn.lean` (Copyright Lean FRO, Apache
+//! Port of Lean v4.35.0's `src/Lean/Linter/GlobalAttributeIn.lean` (Copyright Lean FRO, Apache
 //! 2.0) on lean-obj's safe API: the linter, which every command runs (under the compiled
 //! `withSetOptionIn`), rejecting `attribute [attr] id in cmd` where `attr` is global
 //! (`getGlobalAttributesIn?`, `globalAttributeIn._lam_0`).

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Language/Lean/Types.lean` (Copyright (c) 2023 Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Language/Lean/Types.lean` (Copyright (c) 2023 Lean FRO,
 //! Apache 2.0): the Lean language processor's snapshot types as snapshot trees (their
 //! `ToSnapshotTree` instances), `pushOpt` and `HeaderParsedSnapshot.processedResult`.
 //!

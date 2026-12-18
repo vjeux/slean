@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Basic.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.35.0's `src/Lean/Linter/Basic.lean` (Copyright Lean FRO, Apache 2.0) on
 //! lean-obj's safe API: `withSetOptionIn`, which the linters wrap their `run` in, so that
 //! `set_option ... in cmd` lints `cmd` under the option.
 

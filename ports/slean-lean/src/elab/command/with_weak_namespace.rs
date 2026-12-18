@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Command/WithWeakNamespace.lean` (Copyright Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Elab/Command/WithWeakNamespace.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): `resolveNamespaceRelative`, `withWeakNamespace` and its command
 //! elaborator.
 

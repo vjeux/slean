@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/AuxDef.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/AuxDef.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `aux_def` command, a `meta def` under a generated unique name built from the
 //! suggested identifiers and the main module. Its syntax quotation is rebuilt node by node as the
 //! compiled quotation builds it (atoms and nodes at the command's synthetic position, the

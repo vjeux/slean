@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/MissingDocs.lean` (Copyright Mario Carneiro, Apache
+//! Port of Lean v4.35.0's `src/Lean/Linter/MissingDocs.lean` (Copyright Mario Carneiro, Apache
 //! 2.0) on lean-obj's safe API: the missing documentation linter's lint messages, doc-status
 //! checks and syntax handlers. The linter's `run` (a lambda), the handler registry
 //! (`mkHandlerUnsafe`, `addHandler`, `getHandlers`) and the `in`/`mutual` handlers, which run

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/Util.lean` (Copyright Wojciech Nawrocki, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/InfoTree/Util.lean` (Copyright Wojciech Nawrocki, Apache
 //! 2.0): info-tree traversals (visits, folds, deepest nodes), positions of info nodes, hover and
 //! goal queries, in safe Rust over lean-types (SAFETY.md tier 3).
 //!

@@ -1,5 +1,5 @@
 //! The code `def_eval_config_item` and the `declare_*_config_elab` commands generate
-//! (Lean v4.36.0's `src/Lean/Elab/ConfigEval/DeriveEvalConfigItem.lean` and `Builtins.lean`,
+//! (Lean v4.35.0's `src/Lean/Elab/ConfigEval/DeriveEvalConfigItem.lean` and `Builtins.lean`,
 //! Copyright Lean FRO, LLC, Apache 2.0), as one implementation driven by the configuration
 //! structure's descriptor (spec 002 FR20, DEC-12).
 //!

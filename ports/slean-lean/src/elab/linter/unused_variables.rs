@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/UnusedVariables.lean` (Copyright Mario Carneiro and
+//! Port of Lean v4.35.0's `src/Lean/Linter/UnusedVariables.lean` (Copyright Mario Carneiro and
 //! Sebastian Ullrich, Apache 2.0) on lean-obj's safe API: the options, the alias resolution, the
 //! `sorry` check, the info-tree pass collecting the linter's references (`collectReferences`) and
 //! the walk over tactic metavariable assignments (`visitAssignments`), which the linter runs on

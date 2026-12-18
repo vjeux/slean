@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/SetOption.lean` (Copyright (c) 2021 Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Elab/SetOption.lean` (Copyright (c) 2021 Microsoft
 //! Corporation, Apache 2.0): `set_option`'s option name and value elaborated into `Options`
 //! (`elabSetOption`, `validateOptionValue`) and the deprecation warning
 //! (`checkDeprecatedOption`).

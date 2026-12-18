@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Quotation/Precheck.lean` (Copyright (c) 2021 Sebastian
+//! Port of Lean v4.35.0's `src/Lean/Elab/Quotation/Precheck.lean` (Copyright (c) 2021 Sebastian
 //! Ullrich, Apache 2.0): the eager name analysis of double-backtick quotations (`precheck`, the
 //! registered `[quot_precheck]` hooks, then macro expansion), the builtin hooks for identifiers,
 //! applications, type ascriptions, `@`, choice nodes and the expression-tree elaborators, and the

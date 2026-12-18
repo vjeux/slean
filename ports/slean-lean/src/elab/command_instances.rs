@@ -1,4 +1,4 @@
-//! Port of the closed instances of Lean v4.36.0's `src/Lean/Elab/Command.lean` (Copyright
+//! Port of the closed instances of Lean v4.35.0's `src/Lean/Elab/Command.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0), each the value its compiled initializer builds. Module
 //! handed to meta-match by frontend (Dec 11).
 

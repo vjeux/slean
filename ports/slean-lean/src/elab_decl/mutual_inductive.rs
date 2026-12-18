@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/MutualInductive.lean` (Copyright Lean FRO, LLC, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/MutualInductive.lean` (Copyright Lean FRO, LLC, Apache
 //! 2.0): the framework that elaborates (mutually recursive) inductive types: headers, their local
 //! declarations, index promotion, universe inference, and the declaration's finalization.
 //! The monad-generic helpers (`isInductiveCommand`, `checkValidInductiveModifier`,

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/InfoTree/InlayHints.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/InfoTree/InlayHints.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): inlay hints stored in the info tree as custom infos, and their deferred
 //! resolution, in safe Rust over lean-types (SAFETY.md tier 3).
 //!

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ErrorUtils.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/ErrorUtils.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): English ordinals (`Nat.toOrdinal`), Oxford-comma lists (`List.toOxford`) and
 //! plurals (`Nat.plural`) for error messages. Safe Rust over lean-types (SAFETY.md tier 3). The instances (`HasOxfordStrings`,
 //! `HasPluralDefaults`) are the module's constants, built by its initializer from Lean's code.

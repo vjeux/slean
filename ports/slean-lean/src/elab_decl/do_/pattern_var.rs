@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Do/PatternVar.lean` (Copyright (c) 2026 Lean FRO LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/Do/PatternVar.lean` (Copyright (c) 2026 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): the variables a `do` element's patterns and `let`
 //! declarations bind.
 

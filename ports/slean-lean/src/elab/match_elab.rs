@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Match.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Match.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): `match` elaboration helpers on the safe API. The pattern elaboration, dependent
 //! elimination and alternative elaboration stay compiled for now.
 

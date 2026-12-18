@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Linter/Extra/UnusedDecidableInType.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Linter/Extra/UnusedDecidableInType.lean` (Copyright Lean FRO,
 //! Apache 2.0) on lean-obj's safe API: the off-by-default `linter.extra.unusedDecidableInType`,
 //! which flags theorems taking `Decidable*` instances their statement does not use. The pure
 //! binder analyses, the theorem collection, the messages, the telescope-based usage analysis

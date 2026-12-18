@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Extra.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Extra.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the `binop%`/`binrel%` elaborators' coercion-insertion protocol (`applyCoe`, `toExpr`,
 //! `toExprCore`, the default-instance checks), building the operator tree (`toTree`, which
 //! expands the notation by hand to record the macro expansions), `analyze` and `hasCoe`,

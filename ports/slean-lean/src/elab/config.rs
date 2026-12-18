@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Config.lean` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Config.lean` (Copyright Microsoft Corporation, Apache
 //! 2.0): the elaborator's `isDefEq` configuration.
 
 use lean_types::lean::meta::basic::Config;

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Quotation/Util.lean` (Copyright (c) 2020 Sebastian
+//! Port of Lean v4.35.0's `src/Lean/Elab/Quotation/Util.lean` (Copyright (c) 2020 Sebastian
 //! Ullrich, Apache 2.0): the pattern variables of syntax patterns.
 
 use crate::elab::quot::{arg, is_of_kind, matches_null, name};

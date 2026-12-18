@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ConfigEval/Extra.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.35.0's `src/Lean/Elab/ConfigEval/Extra.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0) on lean-obj's safe API: setting `Options` from configuration items through the
 //! global option declarations.
 

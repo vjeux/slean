@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Coinductive.lean` (Copyright 2025 Lean FRO, LLC, Apache
+//! Port of Lean v4.35.0's `src/Lean/Elab/Coinductive.lean` (Copyright 2025 Lean FRO, LLC, Apache
 //! 2.0; author Wojciech Różowski): the `coinductive` keyword after the flat inductives are in the
 //! environment. The predicates are defined through `partialFixpoint` over the flat inductives'
 //! existential forms, then each gets its unfolding lemma, the user's constructors and a `casesOn`.

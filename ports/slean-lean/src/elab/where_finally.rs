@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/WhereFinally.lean` (Copyright Lean FRO, Apache 2.0):
+//! Port of Lean v4.35.0's `src/Lean/Elab/WhereFinally.lean` (Copyright Lean FRO, Apache 2.0):
 //! the `where ... finally` view.
 
 use lean_obj::closure::Closure;

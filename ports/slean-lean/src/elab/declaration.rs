@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Declaration.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Elab/Declaration.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0): the syntax queries on declaration commands and `findCommonPrefix`. The command
 //! elaborators and the quotation-built macros stay compiled for now.
 
