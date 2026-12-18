@@ -4549,3 +4549,35 @@ fn list_array_conversions_are_exported() {
         [Some(1), Some(2), Some(3)]
     );
 }
+
+/// spec 036 FR3: Init.Data.Nat.ExtendedGcd's derived instances (`deriving Repr, DecidableEq,
+/// Inhabited`, instantiated from lean-types' derives by slean-init's `derived` line) answer as
+/// stock v4.37.0's do (`#eval`): the structure's repr at any precedence and its decidable
+/// equality. With them the module's initializer has its table row (no init gap).
+#[test]
+fn extended_gcd_result_instances_are_stock_s() {
+    use lean_types::init::data::nat::extended_gcd::{ExtendedGcdResult, ExtendedGcdResultApi as _};
+    lean_obj::import! {
+        fn repr(x: ExtendedGcdResult, prec: &Nat) -> Format = "l_Nat_instReprExtendedGcdResult_repr";
+        fn dec_eq(x: &ExtendedGcdResult, y: &ExtendedGcdResult) -> bool = "l_Nat_instDecidableEqExtendedGcdResult_decEq";
+        fn fallback(a: Nat, b: Nat) -> ExtendedGcdResult = "lean_nat_extended_gcd_fallback";
+    }
+    let r = |a: u64, b: u64| fallback(Nat::from_u64(a), Nat::from_u64(b));
+    assert_eq!(
+        render(repr(r(240, 46), &Nat::small(0))),
+        "{ gcd := 2, coeffA := -9, coeffB := 47 }"
+    );
+    assert_eq!(
+        render(repr(r(3, 5), &Nat::small(1024))),
+        "{ gcd := 1, coeffA := 2, coeffB := -1 }"
+    );
+    let mk = |g: u64, a: i64, b: i64| {
+        ExtendedGcdResult::mk(
+            Nat::from_u64(g),
+            lean_obj::Int::from_i64(a),
+            lean_obj::Int::from_i64(b),
+        )
+    };
+    assert!(dec_eq(&r(240, 46), &mk(2, -9, 47)));
+    assert!(!dec_eq(&r(240, 46), &mk(2, -9, 48)));
+}

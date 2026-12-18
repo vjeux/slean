@@ -3692,22 +3692,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module init_data_nat_extendedgcd = "Init.Data.Nat.ExtendedGcd";
-    initializers runtime_initialize_Init_Data_Nat_ExtendedGcd, meta_initialize_Init_Data_Nat_ExtendedGcd, initialize_Init_Data_Nat_ExtendedGcd;
-    imports [
-        Init_Data_Nat_Gcd: runtime_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd;
-        Init_Data_Int_Basic: runtime_initialize_Init_Data_Int_Basic, initialize_Init_Data_Int_Basic;
-        Init_Data_Int_Repr: runtime_initialize_Init_Data_Int_Repr, initialize_Init_Data_Int_Repr;
-        Init_Data_Int_Lemmas: runtime_initialize_Init_Data_Int_Lemmas, initialize_Init_Data_Int_Lemmas;
-        Init_Data_AC: runtime_initialize_Init_Data_AC, initialize_Init_Data_AC;
-        Init_TacticsExtra: runtime_initialize_Init_TacticsExtra, initialize_Init_TacticsExtra;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Nat_Gcd, runtime_initialize_Init_Data_Int_Basic, runtime_initialize_Init_Data_Int_Repr, runtime_initialize_Init_Data_Int_Lemmas, runtime_initialize_Init_Data_AC, runtime_initialize_Init_TacticsExtra] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module init_data_nat_gcd = "Init.Data.Nat.Gcd";
     initializers runtime_initialize_Init_Data_Nat_Gcd, meta_initialize_Init_Data_Nat_Gcd, initialize_Init_Data_Nat_Gcd;
     imports [

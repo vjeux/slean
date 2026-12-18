@@ -231,6 +231,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::init::data::float::model::unpacked::sign::{"Float.Model.UnpackedFloat.Sign"} in "Init.Data.Float.Model.Unpacked.Sign";
     derived ::lean_types::init::data::format::basic::{"Std.Format", "Std.Format.FlattenAllowability", "Std.Format.FlattenBehavior", "_private.Init.Data.Format.Basic.0.Std.Format.SpaceResult"} in "Init.Data.Format.Basic";
     derived ::lean_types::init::data::int::linear::{"Int.Internal.Linear.Expr", "Int.Internal.Linear.Poly"} in "Init.Data.Int.Linear";
+    derived ::lean_types::init::data::nat::extended_gcd::{"Nat.ExtendedGcdResult"} in "Init.Data.Nat.ExtendedGcd";
     derived ::lean_types::init::data::nat::internal::linear::{"Nat.Internal.Linear.Expr", "Nat.Internal.Linear.PolyCnstr"} in "Init.Data.Nat.Internal.Linear";
     derived ::lean_types::init::data::nat::internal::som::{"Nat.Internal.SOM.Expr"} in "Init.Data.Nat.Internal.SOM";
     derived ::lean_types::init::data::ord::basic::{"Ordering"} in "Init.Data.Ord.Basic";

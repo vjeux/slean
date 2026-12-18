@@ -897,6 +897,16 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Simproc",
         ];
     }
+    "Init.Data.Nat.ExtendedGcd" {
+        imports ["Init.NotationExtra", "Init.RCases", "Init.Data.Int.Repr", "Init.Data.AC"];
+        steps [
+            exported l_Nat_instInhabitedExtendedGcdResult_default,
+            exported l_Nat_instInhabitedExtendedGcdResult,
+        ];
+        extern_boxed [
+            l_Nat_extendedGcd___boxed = lean_nat_extended_gcd(O borrowed, O borrowed) -> O;
+        ];
+    }
     "Init.Data.Nat.Fold" {
         imports [
             "Init.Control.Lawful.Basic",
