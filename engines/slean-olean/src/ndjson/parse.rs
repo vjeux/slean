@@ -5,7 +5,6 @@
 use crate::ndjson::BinderInfo;
 use crate::ndjson::json::{JResult, P};
 use crate::ndjson::{DefinitionSafety, QuotKind, ReducibilityHints};
-use slean_term::decl::IndFlags;
 
 /// A range of bytes in a chunk's text arena.
 #[derive(Clone, Copy, Debug)]
@@ -72,10 +71,6 @@ pub struct IndRec {
     pub is_rec: bool,
     pub is_unsafe: bool,
     pub is_reflexive: bool,
-    /// Lean 4.38's flags, when the file has them (spec 014 FR27).
-    pub flags: Option<IndFlags>,
-    /// Whether the record wrote `isReflexive` (lean4export 3.1's records have flags and none).
-    pub reflexive_written: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -437,13 +432,7 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
-                        let flags = ind_flags(p, &f)?;
-                        // Lean 4.38's first renovated exports (lean4export 3.1) write no
-                        // `isReflexive`; 3.2's write it again.
-                        let reflexive_written = f.is_reflexive.is_some();
-                        if flags.is_some() && !reflexive_written {
-                            f.is_reflexive = Some(false);
-                        }
+                        no_ind_flags(p, &f)?;
                         v.push(IndRec {
                             cval: f.cval(p)?,
                             num_params: need(p, f.num_params, "numParams")?,
@@ -454,8 +443,6 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                             is_rec: need(p, f.is_rec, "isRec")?,
                             is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
                             is_reflexive: need(p, f.is_reflexive, "isReflexive")?,
-                            flags,
-                            reflexive_written,
                         });
                     }
                     types = Some(v);
@@ -785,28 +772,16 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
     })
 }
 
-/// Lean 4.38's flags of an inductive type record: all five, or none (an export from Lean
-/// v4.36), spec 014 FR27.
-fn ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<Option<IndFlags>> {
-    match f.flags {
-        [None, None, None, None, None] => Ok(None),
-        [
-            Some(is_impredicative),
-            Some(is_k),
-            Some(has_projections),
-            Some(has_eta),
-            Some(has_large_elim),
-        ] => Ok(Some(IndFlags {
-            is_impredicative,
-            is_k,
-            has_projections,
-            has_eta,
-            has_large_elim,
-        })),
-        _ => p.err(
-            "an inductive type has some of isImpredicative, isK, hasProjections, hasEta and \
-             hasLargeElim, not all"
+/// spec 014 FR27: an inductive type record with any of Lean 4.38's flags (`isImpredicative`, `isK`,
+/// `hasProjections`, `hasEta`, `hasLargeElim`) is refused: it is an export of Lean 4.38, whose
+/// kernel slean does not have (slean targets Lean v4.36.0 alone, spec 036 DEC-4).
+fn no_ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<()> {
+    if f.flags.iter().any(Option::is_some) {
+        return p.err(
+            "an inductive type has Lean 4.38's flags (isImpredicative, isK, hasProjections, hasEta, \
+             hasLargeElim): an export of a Lean version slean does not check (Lean v4.36.0)"
                 .to_string(),
-        ),
+        );
     }
+    Ok(())
 }

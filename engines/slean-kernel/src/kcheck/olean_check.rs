@@ -181,7 +181,6 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         progress: None,
         keep_going: true,
         theorem_values: values,
-        renovation: None,
         session_budget: Some(OLEAN_SESSION_BUDGET),
     };
     Ok(match make {
@@ -397,7 +396,6 @@ pub fn main(args: &[String]) -> i32 {
         progress,
         keep_going: true,
         theorem_values: values.clone(),
-        renovation: None,
         session_budget: Some(OLEAN_SESSION_BUDGET),
     };
     let report = crate::nbe::check_nbe_with_env(store, &env, decls, &opts);
