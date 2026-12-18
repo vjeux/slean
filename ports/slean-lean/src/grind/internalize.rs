@@ -796,7 +796,7 @@ fn internalize_go(
     let p = || parent.clone();
     match e.view() {
         ExprView::Bvar { .. } => crate::grind::handles::panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go Lean.Meta.Tactic.Grind.Internalize:626:18: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go Lean.Meta.Tactic.Grind.Internalize:645:18: unreachable code has been reached",
         ),
         ExprView::Sort { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
@@ -1001,7 +1001,7 @@ fn internalize_args(
     if fun_cc {
         let ExprView::App { r#fn: curr, arg: a } = e.view() else {
             return crate::grind::handles::panic_m(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:749:31: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:769:31: unreachable code has been reached",
             );
         };
         let (curr, a) = (curr.clone(), a.clone());

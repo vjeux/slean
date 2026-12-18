@@ -90,8 +90,6 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
                 crate::grind::types_misc::get_lit_kind(meta(g), &curr)?,
                 crate::grind::types_misc::LitKind::NotLit
             );
-        // The assertions' positions in v4.37's Inv.lean, one line further down from here.
-        let dl = 1;
         if congr_checked {
             if let Some(e) = crate::grind::core::congr_table_find(g, &curr) {
                 let same = has_same_type(meta(g), app_fn(&e).clone(), app_fn(&curr).clone())?;
@@ -100,19 +98,19 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
                     check(
                         e.ptr_eq(&cr),
                         D,
-                        28 + dl,
+                        29,
                         10,
                         "isSameExpr e (← getCongrRoot curr)\n      ",
                     );
                 }
             } else {
                 let c = is_congr_root(g, &curr)?;
-                check(c, D, 30 + dl, 8, "(← isCongrRoot curr)\n    ");
+                check(c, D, 31, 8, "(← isCongrRoot curr)\n    ");
             }
         }
         if !root.heq_proofs() {
             let same = has_same_type(meta(g), curr.clone(), root.self_().clone())?;
-            check(same, D, 33 + dl, 6, "(← hasSameType curr root.self)\n    ");
+            check(same, D, 34, 6, "(← hasSameType curr root.self)\n    ");
         }
         let mut n = curr.clone();
         while let Some(t) = crate::grind::types_misc::get_target_q(g, &n)?
@@ -124,7 +122,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         check(
             n.ptr_eq(root.self_()),
             D,
-            41 + 1,
+            42,
             4,
             "isSameExpr n root.self\n    ",
         );
@@ -136,7 +134,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
     check(
         *root.size() == Nat::from_u64(size),
         D,
-        47 + 1,
+        48,
         2,
         "root.size == size\n\n",
     );
@@ -269,7 +267,7 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
                     return throw_error(g, m!("e: ", e2, ", parent: ", p2));
                 }
                 let ok = check_match_cond_parent(g, e, &parent)?;
-                check(ok, D, 76, 8, "(← checkMatchCondParent e parent)\n      ");
+                check(ok, D, 101, 8, "(← checkMatchCondParent e parent)\n      ");
             } else {
                 let mut found = false;
                 for arg in app_args(&parent) {
@@ -299,13 +297,13 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
                         return throw_error(g, m!("e: ", e2, ", parent: ", p2));
                     }
                     let ok = check_child(g, e, &f)?;
-                    check(ok, D, 94, 10, "(← checkChild e parent.getAppFn)\n    ");
+                    check(ok, D, 119, 10, "(← checkChild e parent.getAppFn)\n    ");
                 }
             }
         }
     } else {
         let empty = get_parents(g, e)?.parents().is_nil();
-        check(empty, D, 97, 6, "(← getParents e).isEmpty\n\n");
+        check(empty, D, 122, 6, "(← getParents e).isEmpty\n\n");
     }
     Ok(())
 }
@@ -322,11 +320,11 @@ pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
     for i in 0..exprs.len() {
         for j in (i + 1)..exprs.len() {
             let (e1, e2) = (&exprs[i], &exprs[j]);
-            check(!e1.ptr_eq(e2), D, 106, 6, "!isSameExpr e₁ e₂\n      ");
+            check(!e1.ptr_eq(e2), D, 131, 6, "!isSameExpr e₁ e₂\n      ");
             check(
                 !slean_leanobj::expr_eq::expr_equal(e1, e2),
                 D,
-                108,
+                133,
                 6,
                 "!Expr.equal e₁ e₂\n\n",
             );
@@ -382,7 +380,7 @@ pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
         .collect();
     for e in keys {
         let c = is_congr_root(g, &e)?;
-        check(c, D, 131, 4, "(← isCongrRoot e)\n    ");
+        check(c, D, 156, 4, "(← isCongrRoot e)\n    ");
         let Some(e2) = crate::grind::core::congr_table_find(g, &e) else {
             return throw_error(
                 g,
@@ -392,7 +390,7 @@ pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
                 ),
             );
         };
-        check(e.ptr_eq(&e2), D, 134, 4, "isSameExpr e e'\n\n");
+        check(e.ptr_eq(&e2), D, 159, 4, "isSameExpr e e'\n\n");
     }
     Ok(())
 }
@@ -418,7 +416,7 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
                 check(
                     lit.is_none(),
                     D,
-                    146,
+                    171,
                     8,
                     "(← Sym.Canon.normNumLit? node.self).isNone\n      ",
                 );

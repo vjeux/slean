@@ -111,10 +111,10 @@ pub fn throw_not_marked_with_grind_attribute(m: &mut CoreM<'_>, decl_name: Name)
 lean_obj::import! {
     /// `ExtensionState.addEntry` as a closure (the entry is Rust's).
     pap fn add_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_ExtensionState_addEntry" / 2;
-    /// `mkExtension`'s `exportEntry?` (`_lam_0`).
-    pap fn export_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__0___boxed" / 2;
-    /// `mkExtension`'s `finalizeImport` (`_lam_1`, `id`).
-    pap fn finalize_import_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__1___boxed" / 1;
+    /// `mkExtension`'s `exportEntry?` (`_lam_1`).
+    pap fn export_entry_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__1___boxed" / 2;
+    /// `mkExtension`'s `finalizeImport` (`_lam_0`, `id`).
+    pap fn finalize_import_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_mkExtension___lam__0___boxed" / 1;
 }
 
 /// `({} : ExtensionState)`: every table empty.
@@ -132,10 +132,10 @@ fn empty_extension_state() -> ExtensionState {
     )
 }
 
-/// `mkExtension`'s `exportEntry?` (`_lam_0`): an annotation on a private declaration only in the
+/// `mkExtension`'s `exportEntry?` (`_lam_1`): an annotation on a private declaration only in the
 /// private part of the `.olean`, others uniformly.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._lam_0", boxed)]
-pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._lam_1", boxed)]
+pub fn mk_extension_export_entry(_env: &Obj, e: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     use lean_types::lean::meta::tactic::grind::extension::{
         EMatchTheoremApi as _, InjectiveTheoremApi as _,
@@ -172,9 +172,9 @@ pub fn mk_extension_lam_0(_env: &Obj, e: Obj) -> Obj {
     }
 }
 
-/// `mkExtension`'s `finalizeImport` (`_lam_1`): `id`.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._lam_1", boxed)]
-pub fn mk_extension_lam_1(s: &Obj) -> Obj {
+/// `mkExtension`'s `finalizeImport` (`_lam_0`): `id`.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkExtension._lam_0", boxed)]
+pub fn mk_extension_finalize_import(s: &Obj) -> Obj {
     s.clone()
 }
 

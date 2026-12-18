@@ -81,7 +81,7 @@ fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Exp
     let us: Vec<Level> = info.us().iter().cloned().collect();
     let [u, _] = us.as_slice() else {
         return crate::grind::handles::panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.getInvFor? Lean.Meta.Tactic.Grind.PropagateInj:19:26: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.PropagateInj.0.Lean.Meta.Grind.getInvFor? Lean.Meta.Tactic.Grind.PropagateInj:20:26: unreachable code has been reached",
         );
     };
     let alpha = info.u3b1().clone();
