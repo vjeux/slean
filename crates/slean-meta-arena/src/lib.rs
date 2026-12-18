@@ -1328,6 +1328,12 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
+    /// A matcher's `MatcherInfo.arity` (`numParams + 1 + numDiscrs + numAlts`; `None` when
+    /// unknown).
+    fn matcher_arity(_chk: &mut Checker<'_, Self>, _c: NameId) -> Option<u32> {
+        None
+    }
+
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 

@@ -64,7 +64,7 @@ fn cleanup<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId) -> ExprId {
     }
 }
 
-fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+pub(crate) fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     while let ExprView::MData(_, x) = chk.st.expr_view(e) {
         e = x;
     }

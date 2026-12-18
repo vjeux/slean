@@ -1680,6 +1680,153 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
     Ok(r)
 }
 
+/// `Simp.mkCongr r₁ r₂` (Types.lean): `mkApp`, its proof `Meta.mkCongrFun`/`mkCongrArg`/
+/// `mkCongr` of the proofs there are.
+fn res_mk_congr<C: SimpHost>(chk: &mut Checker<'_, C>, r1: Res, r2: Res) -> R<Res> {
+    let e = chk.st.mk_app(r1.expr, r2.expr);
+    let proof = match (r1.proof, r2.proof) {
+        (None, None) => None,
+        (Some(h), None) => Some(mk_congr_fun(chk, h, r2.expr)?),
+        (None, Some(h)) => Some(mk_congr_arg(chk, r1.expr, h)?),
+        (Some(h1), Some(h2)) => Some(mk_congr_meta(chk, h1, h2)?),
+    };
+    Ok(Res {
+        expr: e,
+        proof,
+        cache: true,
+    })
+}
+
+/// `Simp.mkCongrFun r a` (Types.lean)
+fn res_mk_congr_fun<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, a: ExprId) -> R<Res> {
+    let e = chk.st.mk_app(r.expr, a);
+    let proof = match r.proof {
+        None => None,
+        Some(h) => Some(mk_congr_fun(chk, h, a)?),
+    };
+    Ok(Res {
+        expr: e,
+        proof,
+        cache: true,
+    })
+}
+
+/// `Meta.mkCongr h₁ h₂` (Lean/Meta/AppBuilder.lean)
+fn mk_congr_meta<C: SimpHost>(chk: &mut Checker<'_, C>, h1: ExprId, h2: ExprId) -> R<ExprId> {
+    // `h.isAppOf ``Eq.refl`, then `h.appArg!`
+    let refl = name(chk, "Eq.refl");
+    let refl_arg = |chk: &Checker<'_, C>, h: ExprId| match chk.st.expr_view(h) {
+        ExprView::App(_, a) => {
+            matches!(chk.st.expr_view(chk.st.app_head(h)), ExprView::Const(c, _) if c == refl)
+                .then_some(a)
+        }
+        _ => None,
+    };
+    if let Some(a) = refl_arg(chk, h1) {
+        return mk_congr_arg(chk, a, h2);
+    }
+    if let Some(a) = refl_arg(chk, h2) {
+        return mk_congr_fun(chk, h1, a);
+    }
+    let t1 = infer_whnf_d(chk, h1)?;
+    let t2 = infer_whnf_d(chk, h2)?;
+    let (Some((rho, f, g)), Some((alpha, a, b))) = (eq_q(chk, t1), eq_q(chk, t2)) else {
+        return decline("simp: mkCongr of a non-equality");
+    };
+    let rho = crate::funinfo::default_whnf(chk, rho)?;
+    let Some((_, beta_)) = arrow_q(chk, rho) else {
+        return decline("simp: mkCongr of a dependent function");
+    };
+    let u = get_level(chk, alpha)?;
+    let v = get_level(chk, beta_)?;
+    let k = mk_const(chk, "congr", &[u, v]);
+    Ok(chk.st.mk_apps(k, &[alpha, beta_, f, g, a, b, h1, h2]))
+}
+
+/// `simpMatch e` (Rewrite.lean): with `iota`, `reduceRecMatcher?` at the meta configuration,
+/// then a matcher's discriminants (`simpMatchDiscrs?`); its equation theorems (`simpMatchCore`,
+/// whose `Match.getEquationsFor` may make them) are declined.
+fn simp_match<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Option<Step>> {
+    if !s.cfg.iota {
+        return Ok(None);
+    }
+    // `reduceRecMatcher?`: annotations consumed, an application.
+    let e0 = crate::simp_arith::consume_mdata(chk, e);
+    if matches!(chk.st.expr_view(e0), ExprView::App(..)) {
+        let meta_cfg = s.meta_cfg;
+        if let Some(r) = with_cfg(chk, meta_cfg, |chk| C::reduce_app(chk, e0))? {
+            return Ok(Some(Step::Visit(Res::of(r))));
+        }
+    }
+    let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e)) else {
+        return Ok(None);
+    };
+    if !C::is_matcher(chk, c) {
+        return Ok(None);
+    }
+    let (Some((prefix, ndiscrs)), Some(arity)) =
+        (C::matcher_discrs(chk, c), C::matcher_arity(chk, c))
+    else {
+        return decline("simp: simpMatch without the matcher's information");
+    };
+    if let Some(r) =
+        simp_match_discrs(chk, s, e, prefix as usize, ndiscrs as usize, arity as usize)?
+    {
+        return Ok(Some(Step::Visit(r)));
+    }
+    decline("simp: simpMatch's equation theorems")
+}
+
+/// `simpMatchDiscrs? info e`: the discriminants simplified (`simp` where no later argument
+/// depends on them or the function is an arrow there, else `dsimp`), if one changed.
+fn simp_match_discrs<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    prefix: usize,
+    ndiscrs: usize,
+    arity: usize,
+) -> R<Option<Res>> {
+    let (head, all) = spine(chk, e);
+    if all.len() < arity {
+        return Ok(None);
+    }
+    let n = all.len() - prefix;
+    // `e.stripArgsN n`
+    let f = chk.st.mk_apps(head, &all[..prefix]);
+    let infos = crate::funinfo::full_fun_info(chk, f, n)?;
+    let args = &all[prefix..];
+    let mut r = Res::of(f);
+    let mut modified = false;
+    for (i, &arg) in args.iter().enumerate().take(ndiscrs) {
+        let no_fwd = i < infos.params.len() && !infos.params[i].has_fwd_deps;
+        let simp_it = no_fwd || {
+            let t = infer_whnf_d(chk, r.expr)?;
+            arrow_q(chk, t).is_some()
+        };
+        if simp_it {
+            let a2 = simp(chk, s, arg)?;
+            if !slean_kernel::expr_eqv(&chk.st, a2.expr, arg) {
+                modified = true;
+            }
+            r = res_mk_congr(chk, r, a2)?;
+        } else {
+            let a2 = dsimp(chk, s, arg)?;
+            if !slean_kernel::expr_eqv(&chk.st, a2, arg) {
+                modified = true;
+            }
+            r = res_mk_congr_fun(chk, r, a2)?;
+        }
+    }
+    if !modified {
+        return Ok(None);
+    }
+    for &a in &args[ndiscrs..] {
+        r = res_mk_congr_fun(chk, r, a)?;
+    }
+    Ok(Some(r))
+}
+
 /// `pre e` with the default methods (`preDefault`): `rewritePre`, `simpMatch`, the simprocs
 /// and `simpUsingDecide`.
 fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
@@ -1690,11 +1837,8 @@ fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step
             return Ok(Step::Visit(r));
         }
     }
-    // `simpMatch`
-    if let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e))
-        && C::is_matcher(chk, c)
-    {
-        return decline("simp: simpMatch");
+    if let Some(step) = simp_match(chk, s, e)? {
+        return Ok(step);
     }
     // `userPreSimprocs`, then `simpUsingDecide` (`decide := false`).
     Ok(simproc::user_simprocs(chk, s, e, false)?.unwrap_or(Step::Continue(None)))
@@ -2053,7 +2197,7 @@ fn is_eqn_thm_hypothesis<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bo
     while let ExprView::Pi(_, d, b, _) = chk.st.expr_view(t) {
         let ok = is_app_of_arity(chk, d, "Eq", 3)
             || is_app_of_arity(chk, d, "HEq", 4)
-            || has_loose_bvar0(chk, b, 0);
+            || crate::assign::has_loose_bvar(chk, b, 0);
         if !ok {
             return false;
         }
@@ -2063,27 +2207,6 @@ fn is_eqn_thm_hypothesis<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bo
     let t = crate::simp_arith::cleanup_annotations(chk, t);
     let f = name(chk, "False");
     matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == f)
-}
-
-/// `e.hasLooseBVar i`
-fn has_loose_bvar0<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId, i: u32) -> bool {
-    if chk.st.expr(e).loose_bvar_range() <= i {
-        return false;
-    }
-    match chk.st.expr_view(e) {
-        ExprView::BVar(j) => j == i,
-        ExprView::App(f, a) => has_loose_bvar0(chk, f, i) || has_loose_bvar0(chk, a, i),
-        ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
-            has_loose_bvar0(chk, d, i) || has_loose_bvar0(chk, b, i + 1)
-        }
-        ExprView::Let(_, t, v, b, _) => {
-            has_loose_bvar0(chk, t, i)
-                || has_loose_bvar0(chk, v, i)
-                || has_loose_bvar0(chk, b, i + 1)
-        }
-        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => has_loose_bvar0(chk, x, i),
-        _ => false,
-    }
 }
 
 /// `dischargeDefault? e`: an equation theorem's hypothesis (`dischargeUsingAssumption?`,
