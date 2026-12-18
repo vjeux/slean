@@ -469,9 +469,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
-        // Structure eta before reducing the major premise, as in Lean after lean4 PR #15351
-        // (the result is the same, and a major without a weak head normal form reduces).
-        if self.tag(major) != Tag::Str
+        // A query's terms are Lean's (spec 014 FR29): Lean v4.36.0's order (`inductive_reduce_rec`,
+        // src/kernel/inductive.h), the major premise reduced first, then structure eta for one
+        // that is not a literal. A check takes structure eta first, as Lean after lean4 PR #15351
+        // (the same result; a major without a weak head normal form reduces): its verdicts are
+        // Lean's (tests/elab/kernel_is_prop_issue's `Issue.controlSeed`, which Lean rejects, is
+        // accepted in the other order).
+        if !self.query
+            && self.tag(major) != Tag::Str
             && let Some(induct) = self.major_induct(r)
         {
             major = self.ctor_when_structure(r, induct, major)?;
@@ -484,6 +489,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_ctx.pop();
         }
         major = mw?;
+        if self.query
+            && !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
+            && let Some(induct) = self.major_induct(r)
+        {
+            major = self.ctor_when_structure(r, induct, major)?;
+        }
         // A `Nat` literal's constructor and field are read off the literal, without making the
         // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
         let mut lit: Option<Option<V>> = None;
@@ -726,7 +737,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `check_nat_size`: a numeral of `bytes` bytes past `LEAN_NAT_MAX_SIZE` is refused.
     pub(super) fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
-            return reject(crate::tc::NAT_TOO_BIG);
+            return crate::tc::reject_other(crate::tc::NAT_TOO_BIG);
         }
         Ok(())
     }
@@ -734,7 +745,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
         match v.to_u32() {
             Some(k) => Ok(k),
-            None => reject(format!(
+            None => crate::tc::reject_other(format!(
                 "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
             )),
         }
@@ -914,7 +925,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             3 => {
                 let k = self.count_arg(v2, "Nat.pow")?;
                 if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {
-                    return reject(crate::tc::POW_TOO_BIG);
+                    return crate::tc::reject_other(crate::tc::POW_TOO_BIG);
                 }
                 v1.pow(k)
             }

@@ -113,6 +113,9 @@ fn pair(a: V, b: V) -> (u32, u32) {
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
 
+/// Steps of Lean's lazy delta reduction replayed for its refusals, at most (spec 014 FR42).
+const REPLAY_STEPS: u32 = 32;
+
 /// Steps for comparing the arguments of two applications of the same regular definition
 /// before reducing either side ([`Vk::def_eq_core`]).
 const EARLY_PROBE: u64 = 16384;
@@ -327,7 +330,16 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     _ => ABBREV_PROBE,
                 };
                 match self.probe(budget, |k| k.def_eq_args(t, s))? {
-                    Some(true) => return Ok(true),
+                    Some(true) => {
+                        if !self.open(t) && !self.open(s) {
+                            self.refuse_as_lean(t)?;
+                            self.refuse_as_lean(s)?;
+                            if !matches!(h, ReducibilityHints::Regular(_)) {
+                                self.refuse_unfolded_as_lean(t, s)?;
+                            }
+                        }
+                        return Ok(true);
+                    }
                     Some(false) => {
                         self.deq_fail.insert(key, ());
                         self.log(super::region::Undo::DeqFail(key));
@@ -426,6 +438,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::FVar => {
                 let ty = self.lctx[self.node(v).a as usize].ty;
+                if ty.is_none() {
+                    return false;
+                }
                 match self.tag(ty) {
                     Tag::Sort => true,
                     Tag::Const | Tag::App => self.const_head(ty).is_some_and(|(c, _, k)| {
@@ -745,6 +760,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             let (t0, s0) = (*t_n, *s_n);
                             let r = self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))?;
                             if r == Some(true) {
+                                self.refuse_unfolded_as_lean(t0, s0)?;
                                 return Ok(Status::Equal);
                             }
                             self.deq_fail.insert(key, ());
@@ -767,16 +783,119 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
+    /// spec 014 FR42: Lean's kernel evaluates a closed built-in `Nat` operation at the top of each
+    /// lazy delta step (`reduce_nat`), its arguments first, where the limits on its numerals, or on
+    /// those an argument computes (`Nat.mod (…) (2 ^ 4294967296)`), can refuse the declaration. Where this kernel settles a comparison without evaluating such a side (the
+    /// early argument probe, FR34's argument probe and its wait), it evaluates the side all the
+    /// same, on a small budget, for those refusals only: the value is dropped, and a side whose
+    /// arguments are not literals within the budget is left as it is.
+    fn refuse_as_lean(&mut self, v: V) -> R<()> {
+        if self.is_nat_op_app(v) {
+            self.probe(ABBREV_PROBE, |k| k.reduce_nat(v))?;
+        }
+        Ok(())
+    }
+
+    /// spec 014 FR42: Lean's kernel compares the arguments of a common head first only for a regular
+    /// definition. It unfolds both sides of a common abbreviation (a projection function such as
+    /// `HPow.hPow`), and the unfolding can reach a built-in `Nat` operation, which it evaluates and
+    /// can refuse. Where this kernel settled such a comparison by the arguments, and a side holds a
+    /// numeral as large as Lean's limits refuse in an operation ([`Self::holds_big_nat`]), Lean's
+    /// lazy delta reduction is replayed on a small budget ([`Self::replay_lazy_delta`]) for its
+    /// refusals only.
+    fn refuse_unfolded_as_lean(&mut self, t: V, s: V) -> R<()> {
+        if self.open(t) || self.open(s) || !(self.holds_big_nat(t, 3) || self.holds_big_nat(s, 3)) {
+            return Ok(());
+        }
+        self.probe(ABBREV_PROBE, |k| k.replay_lazy_delta(t, s))?;
+        Ok(())
+    }
+
+    /// Lean's `lazy_delta_reduction` of closed `t` and `s` (src/kernel/type_checker.cpp), for at
+    /// most [`REPLAY_STEPS`] steps and without this kernel's shortcuts: a side that applies a built-in
+    /// `Nat` operation is evaluated at the top of each step ([`Self::refuse_as_lean`]); otherwise the
+    /// side of the greater height unfolds, or both, after their arguments for a common regular head.
+    /// It ends when the two sides meet, or where Lean's would leave lazy delta reduction.
+    fn replay_lazy_delta(&mut self, mut t: V, mut s: V) -> R<()> {
+        for _ in 0..REPLAY_STEPS {
+            if self.quick(t, s)? == Some(true) {
+                return Ok(());
+            }
+            for v in [t, s] {
+                if self.is_nat_op_app(v) {
+                    return self.refuse_as_lean(v);
+                }
+            }
+            match (
+                self.delta_info(t).map(|(_, h)| h),
+                self.delta_info(s).map(|(_, h)| h),
+            ) {
+                (None, None) => return Ok(()),
+                (Some(_), None) => match self.unfold_proj_app(s)? {
+                    Some(u) => s = u,
+                    None => t = self.unfold_whnf_core(t)?,
+                },
+                (None, Some(_)) => match self.unfold_proj_app(t)? {
+                    Some(u) => t = u,
+                    None => s = self.unfold_whnf_core(s)?,
+                },
+                (Some(ht), Some(hs)) => {
+                    let c = compare_hints(ht, hs);
+                    if c < 0 {
+                        t = self.unfold_whnf_core(t)?;
+                    } else if c > 0 {
+                        s = self.unfold_whnf_core(s)?;
+                    } else {
+                        if let (Some((ct, _, _)), Some((cs, _, _))) =
+                            (self.const_head(t), self.const_head(s))
+                            && ct == cs
+                            && matches!(ht, ReducibilityHints::Regular(_))
+                            && self.def_eq_args(t, s)?
+                        {
+                            return Ok(());
+                        }
+                        t = self.unfold_whnf_core(t)?;
+                        s = self.unfold_whnf_core(s)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether `v`, or an argument of it to `depth` applications, is a `Nat` literal that Lean's
+    /// limits can refuse in an operation: a `Nat.pow` count from `LEAN_NAT_MAX_SIZE` / 8 (its result
+    /// too large) or 2^32, or one of more than half `LEAN_NAT_MAX_SIZE` bytes (a product too large).
+    fn holds_big_nat(&self, v: V, depth: u32) -> bool {
+        let max = crate::tc::nat_max_size();
+        match self.tag(v) {
+            // A literal from 2^64 on is past every count.
+            Tag::NatBig => true,
+            Tag::Nat => {
+                let count = (max / 8).min(1 << 32) as u64;
+                self.nat_small(v).is_some_and(|x| x >= count) || crate::tc::WORD_NAT_BYTES > max / 2
+            }
+            Tag::App if depth > 0 => {
+                let (_, k) = self.head(v);
+                (0..k).any(|i| self.holds_big_nat(self.arg(v, i), depth - 1))
+            }
+            _ => false,
+        }
+    }
+
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
     fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
         let mut past = Past::new();
         let mut streak = 0i32;
+        // The side FR34 last left unevaluated, once FR42 evaluated it.
+        let mut checked = V::NONE;
         loop {
             if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
                 return Ok(Some(r));
             }
             let mut wait = Wait::Neither;
-            if (!self.open(*t_n) && !self.open(*s_n)) || self.eager {
+            let closed = !self.open(*t_n) && !self.open(*s_n);
+            if closed || self.eager {
                 let (t_op, s_op) = (self.is_nat_op_app(*t_n), self.is_nat_op_app(*s_n));
                 if t_op || s_op {
                     wait = nat_wait(
@@ -798,11 +917,24 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     if !self.deq_fail.contains_key(&key) {
                         let (t0, s0) = (*t_n, *s_n);
                         if self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true) {
+                            if closed {
+                                self.refuse_as_lean(t0)?;
+                                self.refuse_as_lean(s0)?;
+                            }
                             return Ok(Some(true));
                         }
                         self.deq_fail.insert(key, ());
                         self.log(super::region::Undo::DeqFail(key));
                     }
+                }
+                let waiting = match wait {
+                    Wait::Left => *t_n,
+                    Wait::Right => *s_n,
+                    Wait::Neither => V::NONE,
+                };
+                if closed && waiting != V::NONE && waiting != checked {
+                    self.refuse_as_lean(waiting)?;
+                    checked = waiting;
                 }
                 if self.debug {
                     self.debug_ctx.push("lazy-nat");
@@ -1304,5 +1436,227 @@ mod tests {
         w.budget = 0;
         assert!(w.def_eq_binding(tv, sv).is_err());
         assert!(w.scope.is_empty(), "the outer binder's local is closed");
+    }
+
+    /// spec 014 FR42: a comparison settled by its arguments (the early argument probe, FR34's
+    /// argument probe, lazy delta's probe of an abbreviation's arguments) or by the other side's
+    /// unfolding (FR34's wait) still refuses a `Nat.pow` or `Nat.shiftLeft` whose count Lean's
+    /// kernel refuses to evaluate, also one an abbreviation unfolds to (Lean v4.37's
+    /// tests/elab/bitvec_huge_width), and accepts the same shapes with a small count.
+    #[test]
+    fn a_comparison_by_arguments_refuses_what_lean_s_evaluation_refuses() {
+        use slean_term::decl::{
+            AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
+            ExportDecl, InductiveVal, ReducibilityHints,
+        };
+        use slean_term::{ExprId, LevelsId};
+        let store = slean_term::Store::new();
+        let (decls, cases) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let nat = n(&mut b, NameId::ANONYMOUS, "Nat");
+            let (zero, succ, add, pow, shl) = (
+                n(&mut b, nat, "zero"),
+                n(&mut b, nat, "succ"),
+                n(&mut b, nat, "add"),
+                n(&mut b, nat, "pow"),
+                n(&mut b, nat, "shiftLeft"),
+            );
+            let (big, small, x) = (
+                n(&mut b, NameId::ANONYMOUS, "big"),
+                n(&mut b, NameId::ANONYMOUS, "small"),
+                n(&mut b, NameId::ANONYMOUS, "x"),
+            );
+            let (nat_mod, mod_big, mod_small) = (
+                n(&mut b, nat, "mod"),
+                n(&mut b, NameId::ANONYMOUS, "modBig"),
+                n(&mut b, NameId::ANONYMOUS, "modSmall"),
+            );
+            let (pow_a, id_r, id_r2) = (
+                n(&mut b, NameId::ANONYMOUS, "powA"),
+                n(&mut b, NameId::ANONYMOUS, "idR"),
+                n(&mut b, NameId::ANONYMOUS, "idR2"),
+            );
+            let one = b.mk_succ(LevelId::ZERO);
+            let ty = b.mk_sort(one);
+            let e_nat = b.mk_const(nat, LevelsId::EMPTY);
+            let d = BinderInfo::Default;
+            let nat_nat = b.mk_pi(x, e_nat, e_nat, d);
+            let nat2 = b.mk_pi(x, e_nat, nat_nat, d);
+            // `fun x y => x`: the kernel computes the operations on literals, not by their values.
+            let first = {
+                let v1 = b.mk_bvar(1);
+                let l = b.mk_lam(x, e_nat, v1, d);
+                b.mk_lam(x, e_nat, l, d)
+            };
+            let (c_add, c_pow, c_shl) = (
+                b.mk_const(add, LevelsId::EMPTY),
+                b.mk_const(pow, LevelsId::EMPTY),
+                b.mk_const(shl, LevelsId::EMPTY),
+            );
+            let lit = |b: &mut slean_term::Builder<'_>, v: u64| b.mk_nat_small(v);
+            let (l1, l2, l9, l10) = (
+                lit(&mut b, 1),
+                lit(&mut b, 2),
+                lit(&mut b, 9),
+                lit(&mut b, 10),
+            );
+            let (huge, huge_pred) = (lit(&mut b, 1 << 32), lit(&mut b, (1 << 32) - 1));
+            let one_plus_one = b.mk_apps(c_add, &[l1, l1]);
+            let huge_by_add = b.mk_apps(c_add, &[huge_pred, l1]);
+            let nine_plus_one = b.mk_apps(c_add, &[l9, l1]);
+            let pow_huge = b.mk_apps(c_pow, &[l2, huge]);
+            let pow_ten = b.mk_apps(c_pow, &[l2, l10]);
+            // `1 % 2 ^ 4294967296`: `Nat.mod` is not refused itself, but its argument is.
+            let c_mod = b.mk_const(nat_mod, LevelsId::EMPTY);
+            let mod_huge = b.mk_apps(c_mod, &[l1, pow_huge]);
+            let mod_ten = b.mk_apps(c_mod, &[l1, pow_ten]);
+            // `fun x y => Nat.pow x y` and `fun x => x`.
+            let pow_body = {
+                let (v1, v0) = (b.mk_bvar(1), b.mk_bvar(0));
+                let p = b.mk_apps(c_pow, &[v1, v0]);
+                let l = b.mk_lam(x, e_nat, p, d);
+                b.mk_lam(x, e_nat, l, d)
+            };
+            let id_body = {
+                let v0 = b.mk_bvar(0);
+                b.mk_lam(x, e_nat, v0, d)
+            };
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let def = |name, ty, value, h| {
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(name, ty),
+                    value,
+                    hints: ReducibilityHints::Regular(h),
+                    safety: DefinitionSafety::Safe,
+                    all: vec![name],
+                }))
+            };
+            let ctor = |name, ty, cidx, num_fields| ConstructorVal {
+                cval: cval(name, ty),
+                induct: nat,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![InductiveVal {
+                        cval: cval(nat, ty),
+                        num_params: 0,
+                        num_indices: 0,
+                        all: vec![nat],
+                        ctors: vec![zero, succ],
+                        num_nested: 0,
+                        is_rec: true,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }],
+                    ctors: vec![ctor(zero, e_nat, 0, 0), ctor(succ, nat_nat, 1, 1)],
+                    recs: vec![],
+                },
+                def(add, nat2, first, 1),
+                def(pow, nat2, first, 1),
+                // An axiom: no early argument probe, so FR34's probe compares the applications.
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(shl, nat2),
+                    is_unsafe: false,
+                })),
+                def(big, e_nat, pow_huge, 2),
+                def(small, e_nat, pow_ten, 2),
+                // An abbreviation, as `HPow.hPow` is: Lean's kernel unfolds it without comparing
+                // its arguments.
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(pow_a, nat2),
+                    value: pow_body,
+                    hints: ReducibilityHints::Abbrev,
+                    safety: DefinitionSafety::Safe,
+                    all: vec![pow_a],
+                })),
+                def(id_r, nat_nat, id_body, 1),
+                def(id_r2, nat_nat, id_body, 1),
+                def(nat_mod, nat2, first, 1),
+                def(mod_big, e_nat, mod_huge, 2),
+                def(mod_small, e_nat, mod_ten, 2),
+            ];
+            let (e_mod_big, e_mod_small) = (
+                b.mk_const(mod_big, LevelsId::EMPTY),
+                b.mk_const(mod_small, LevelsId::EMPTY),
+            );
+            let (c_pow_a, c_id_r, c_id_r2) = (
+                b.mk_const(pow_a, LevelsId::EMPTY),
+                b.mk_const(id_r, LevelsId::EMPTY),
+                b.mk_const(id_r2, LevelsId::EMPTY),
+            );
+            let pow_a_huge = b.mk_apps(c_pow_a, &[l2, huge]);
+            let pow_a_ten = b.mk_apps(c_pow_a, &[l2, l10]);
+            let pow_a_sum_huge = b.mk_apps(c_pow_a, &[one_plus_one, huge]);
+            let pow_a_sum_ten = b.mk_apps(c_pow_a, &[one_plus_one, l10]);
+            let e_big = b.mk_const(big, LevelsId::EMPTY);
+            let e_small = b.mk_const(small, LevelsId::EMPTY);
+            // (left, right, whether Lean's kernel refuses to evaluate a side)
+            let cases: Vec<(ExprId, ExprId, bool)> = vec![
+                // The early argument probe: `Nat.pow (1 + 1) 4294967296 =?= Nat.pow 2 4294967296`.
+                (b.mk_apps(c_pow, &[one_plus_one, huge]), pow_huge, true),
+                (b.mk_apps(c_pow, &[one_plus_one, l10]), pow_ten, false),
+                // FR34's probe: `Nat.shiftLeft 1 (4294967295 + 1) =?= Nat.shiftLeft 1 4294967296`.
+                (
+                    b.mk_apps(c_shl, &[l1, huge_by_add]),
+                    b.mk_apps(c_shl, &[l1, huge]),
+                    true,
+                ),
+                (
+                    b.mk_apps(c_shl, &[l1, nine_plus_one]),
+                    b.mk_apps(c_shl, &[l1, l10]),
+                    false,
+                ),
+                // FR34's wait: `big` unfolds to the very `Nat.pow 2 4294967296`.
+                (pow_huge, e_big, true),
+                (e_big, pow_huge, true),
+                (pow_ten, e_small, false),
+                // FR34's wait on an operation whose argument Lean's kernel refuses to evaluate.
+                (mod_huge, e_mod_big, true),
+                (mod_ten, e_mod_small, false),
+                // The early argument probe on an abbreviation: `powA (1 + 1) 4294967296 =?= powA 2
+                // 4294967296`, where Lean's kernel unfolds both sides to `Nat.pow`.
+                (pow_a_sum_huge, pow_a_huge, true),
+                (pow_a_sum_ten, pow_a_ten, false),
+                // Lazy delta's probe of an abbreviation's arguments, once `idR` and `idR2` unfolded.
+                (
+                    b.mk_app(c_id_r, pow_a_sum_huge),
+                    b.mk_app(c_id_r2, pow_a_huge),
+                    true,
+                ),
+                (
+                    b.mk_app(c_id_r, pow_a_sum_ten),
+                    b.mk_app(c_id_r2, pow_a_ten),
+                    false,
+                ),
+                // The same term on both sides: Lean's kernel does not evaluate it either.
+                (pow_huge, pow_huge, false),
+                (pow_a_huge, pow_a_huge, false),
+            ];
+            (decls, cases)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        for (i, (l, r, refused)) in cases.into_iter().enumerate() {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            let lv = w.eval(l, EnvId::EMPTY, Sub::ID).expect("a value");
+            let rv = w.eval(r, EnvId::EMPTY, Sub::ID).expect("a value");
+            match w.def_eq(lv, rv) {
+                Ok(eq) => assert!(!refused && eq, "case {i}: {eq}, not refused"),
+                Err(e) => assert!(
+                    refused && e.msg.contains("does not fit in a 32-bit unsigned integer"),
+                    "case {i}: {}",
+                    e.msg
+                ),
+            }
+        }
     }
 }

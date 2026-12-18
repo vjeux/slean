@@ -83,12 +83,6 @@ pub struct Export {
     /// drops (spec 014 FR22): Lean's kernel compares `Eq`'s and `Eq.refl`'s types with the
     /// expected ones structurally, `mdata` included, when it adds the quotient.
     pub mdata_types: Vec<NameId>,
-    /// Lean 4.38's flags of each inductive type (spec 014 FR27), which its exports write on every
-    /// inductive type: empty for an export from Lean v4.36.
-    pub renovation: Vec<(NameId, IndFlags)>,
-    /// The inductive types whose record wrote no `isReflexive` (lean4export 3.1, for Lean 4.38),
-    /// read as false: a checker comparing its own value with the file's has none to compare.
-    pub reflexive_unwritten: Vec<NameId>,
     /// spec 014 FR26: the theorems' values the store leaves out (their declarations hold
     /// `ExprId::NONE`), when it leaves some out.
     pub cold: Option<cold::ColdProofs>,
@@ -1012,8 +1006,6 @@ fn read_fast_with(
         meta,
         line,
         mdata_types,
-        renovation,
-        reflexive_unwritten,
         ..
     } = load;
     // spec 014 FR26: the declarations' terms at their store ids, and the theorems' values
@@ -1036,8 +1028,6 @@ fn read_fast_with(
         decls,
         lines: line,
         mdata_types,
-        renovation,
-        reflexive_unwritten,
         cold,
     })
 }
@@ -1166,8 +1156,6 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
         meta,
         line,
         mdata_types,
-        renovation,
-        reflexive_unwritten,
         ..
     } = load;
     Ok(Export {
@@ -1176,8 +1164,6 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
         decls,
         lines: line,
         mdata_types,
-        renovation,
-        reflexive_unwritten,
         cold: None,
     })
 }
@@ -1280,12 +1266,6 @@ struct Load<'s, 'm> {
     mdata: std::collections::HashSet<u64>,
     /// [`Export::mdata_types`].
     mdata_types: Vec<NameId>,
-    /// [`Export::renovation`], and whether the file's inductive types have the flags (the first
-    /// one decides: a file has them on every inductive type or on none).
-    renovation: Vec<(NameId, IndFlags)>,
-    renovated: Option<bool>,
-    /// [`Export::reflexive_unwritten`].
-    reflexive_unwritten: Vec<NameId>,
 }
 
 impl<'s, 'm> Load<'s, 'm> {
@@ -1301,9 +1281,6 @@ impl<'s, 'm> Load<'s, 'm> {
             max_expr_ref: std::sync::atomic::AtomicU64::new(0),
             mdata: std::collections::HashSet::new(),
             mdata_types: Vec::new(),
-            renovation: Vec::new(),
-            renovated: None,
-            reflexive_unwritten: Vec::new(),
         }
     }
 
@@ -1563,27 +1540,6 @@ impl<'s, 'm> Load<'s, 'm> {
             DRec::Inductive { types, ctors, recs } => {
                 let mut tv = Vec::with_capacity(types.len());
                 for t in types {
-                    if *self.renovated.get_or_insert(t.flags.is_some()) != t.flags.is_some() {
-                        let name = self.name(t.cval.name)?;
-                        return Err(format!(
-                            "inductive type '{}' {} Lean 4.38's flags, and the file's first inductive type {}",
-                            self.b.name_to_string(name),
-                            if t.flags.is_some() { "has" } else { "lacks" },
-                            if t.flags.is_some() {
-                                "lacks them"
-                            } else {
-                                "has them"
-                            },
-                        ));
-                    }
-                    if let Some(f) = t.flags {
-                        let name = self.name(t.cval.name)?;
-                        self.renovation.push((name, f));
-                    }
-                    if !t.reflexive_written {
-                        let name = self.name(t.cval.name)?;
-                        self.reflexive_unwritten.push(name);
-                    }
                     tv.push(InductiveVal {
                         cval: self.cval(&t.cval)?,
                         num_params: Self::u32(t.num_params, "numParams")?,
