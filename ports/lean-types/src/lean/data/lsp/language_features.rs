@@ -505,7 +505,7 @@ pub struct ResolvableCompletionList {
 
 #[lean_obj::lean_enum("Lean.Lsp.SemanticTokenModifier")]
 #[derive(LeanToJson, LeanFromJson, LeanBEq, LeanHashable, LeanRepr)]
-#[lean(skip(BEq), skip(Hashable), skip(Repr), skip(Elim))]
+#[lean(skip(Elim))]
 pub enum SemanticTokenModifier {
     Declaration,
     Definition,
@@ -527,8 +527,9 @@ pub enum SemanticTokenModifier {
     ctor = "_private.Lean.Data.Lsp.LanguageFeatures.0.Lean.Lsp.SemanticTokenModifiers.mk",
     trivial
 )]
-#[derive(LeanHashable, LeanInhabited, LeanDecidableEq)]
+#[derive(LeanHashable, LeanInhabited, LeanDecidableEq, LeanBEq)]
 #[lean(default = <SemanticTokenModifiers as SemanticTokenModifiersApi>::mk(lean_obj::Nat::from_u64(0)))]
+#[lean(skip(BEq))]
 pub struct SemanticTokenModifiers {
     to_bits: lean_obj::Nat,
 }
