@@ -1965,10 +1965,13 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindlemmamin_closed_0 "Lean.Parser.Tactic.grindLemmaMin._closed_0" = { s("grindLemmaMin") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindlemmamin_closed_2 "Lean.Parser.Tactic.grindLemmaMin._closed_2" = { s("!") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grindParam", module = "Init.Grind.Interactive")] pub c_l_lean_parser_tactic_grindparam "Lean.Parser.Tactic.grindParam" = {
-        let v3615_x_1 = c_l_lean_parser_tactic_anchor();
-        let v3615_x_2 = c_l_lean_parser_tactic_grindlemma();
+        // v4.37: `grindErase <|> grindLemmaMin <|> atomic(anchor) <|> grindLemma`.
+        let v3614_x_1 = c_l_lean_parser_tactic_anchor();
+        let v3614_x_2 = c_l_lean_parser_tactic_grindparam_closed_5();
+        let v3614_x_3 = ctor(1, [v3614_x_2.clone(), v3614_x_1.clone()], 0).finish();
+        let v3615_x_1 = c_l_lean_parser_tactic_grindlemma();
         let v3615_x_3 = c_l_lean_parser_tactic_grindparam_closed_3();
-        let v3616_x_1 = ctor(2, [v3615_x_3.clone(), v3615_x_2.clone(), v3615_x_1.clone()], 0).finish();
+        let v3616_x_1 = ctor(2, [v3615_x_3.clone(), v3614_x_3.clone(), v3615_x_1.clone()], 0).finish();
         let v3616_x_2 = c_l_lean_parser_tactic_grindlemmamin();
         let v3616_x_3 = c_l_lean_parser_tactic_grindparam_closed_3();
         let v3617_x_1 = ctor(2, [v3616_x_3.clone(), v3616_x_2.clone(), v3616_x_1.clone()], 0).finish();
@@ -1985,4 +1988,5 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindparam_closed_0 "Lean.Parser.Tactic.grindParam._closed_0" = { s("grindParam") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindparam_closed_3 "Lean.Parser.Tactic.grindParam._closed_3" = { let x_1 = s("orelse"); f_l_lean_name_mkstr1(x_1.clone()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grindparam_closed_5 "Lean.Parser.Tactic.grindParam._closed_5" = { let x_1 = s("atomic"); f_l_lean_name_mkstr1(x_1.clone()) } }
 }
