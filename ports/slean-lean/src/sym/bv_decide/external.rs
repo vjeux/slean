@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): running the external SAT solver on a DIMACS problem and reading its
 //! verdict, and the solver options.
 //!
@@ -29,6 +29,15 @@ pub(crate) fn throw_error<T>(m: &mut CoreM<'_>, msg: &str) -> Res<T> {
     use crate::core::rt::trace::TraceM;
     let r = m.ref_();
     let msg = m.add_message_context(crate::m!(msg.to_string()))?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwError msg`.
+fn throw_error_msg<T>(m: &mut CoreM<'_>, msg: crate::core::rt::message::MessageData) -> Res<T> {
+    use crate::core::rt::core_m::CoreOps;
+    use crate::core::rt::trace::TraceM;
+    let r = m.ref_();
+    let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
 }
 
@@ -74,12 +83,14 @@ pub fn sat_options_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
         .with_options(options)
 }
 
-/// `SatOptions.addIncremental opts`.
+/// `SatOptions.addIncremental opts`: `ilb` (taken from bitwuzla), and `lucky` off (quadratic on
+/// incremental solves, as each check call visits all variables).
 pub fn sat_options_add_incremental(opts: SatOptions) -> SatOptions {
     let options = opts
         .options()
         .clone()
-        .push(Prod::new(LString::new("ilb"), int32(2)));
+        .push(Prod::new(LString::new("ilb"), int32(2)))
+        .push(Prod::new(LString::new("lucky"), int32(0)));
     opts.with_options(options)
 }
 
@@ -245,9 +256,6 @@ fn sat_query_external(
         TimedOutView::Success { x } => {
             let stdout = x.stdout().as_str().to_string();
             let stderr = x.stderr().as_str().to_string();
-            if x.exit_code() == 255 {
-                return throw_error(m, &format!("Failed to execute external prover:\n{stderr}"));
-            }
             if stdout.starts_with("s UNSATISFIABLE") {
                 Ok(SolverResult::unsat())
             } else if stdout.starts_with("s SATISFIABLE") {
@@ -716,8 +724,24 @@ pub fn run_interruptible(
     use lean_types::lean::meta::tactic::bv_decide::external::{TimedOut, TimedOutApi};
     // `{ args with stdout := .piped, stderr := .piped, stdin := .null }`
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
+    let cmd = args.cmd().clone();
     let args = args.with_to_stdio_config(cfg.clone());
-    let child = lift_io(m, lean_types::externs::init::system::io::spawn(args))?;
+    let child = match lean_types::externs::init::system::io::spawn(args) {
+        Ok(child) => child,
+        Err(e) => {
+            // `throwError "Failed to execute external prover `{args.cmd}`:\n{e}\n\n..."`: the
+            // error through its `ToFormat` (`toString`).
+            let e = slean_init::system::init::system::io_error::to_string(e);
+            let msg = crate::m!(
+                "Failed to execute external prover `",
+                cmd.as_str(),
+                "`:\n",
+                crate::core::rt::message::of_text(e.as_str()),
+                "\n\nThe prover can be configured with the option `sat.solver`."
+            );
+            return throw_error_msg(m, msg);
+        }
+    };
     // `Task.Priority.dedicated`
     let dedicated = lean_obj::Nat::small(9);
     type ReadTask = lean_types::Task<
