@@ -546,8 +546,8 @@ lean_obj::import! {
     pap fn finally_inst_pap(monad: Obj) -> Closure = "l_Lake_EStateT_instMonadFinallyOfMonad___redArg___lam__0" / 6;
     pap fn finally_inst_k_pap(pure: Obj, f: Obj, bind: Obj) -> Closure = "l_Lake_EStateT_instMonadFinallyOfMonad___redArg___lam__2" / 4;
     pap fn inhabited_k_pap(e: Obj, pure: Obj) -> Closure = "l___private_Lake_Util_EStateT_0__Lake_EStateT_instInhabitedOfPure___redArg___lam__0" / 3;
-    pap fn result_map_pap() -> Closure = "l_Lake_EResult_instFunctor___redArg___lam__0" / 4;
-    pap fn result_map_const_pap(map: Obj) -> Closure = "l_Lake_EResult_instFunctor___redArg___lam__1" / 5;
+    pap fn result_map_pap() -> Closure = "l_Lake_EResult_instFunctor___lam__0" / 4;
+    pap fn result_map_const_pap(map: Obj) -> Closure = "l_Lake_EResult_instFunctor___lam__1" / 5;
 }
 
 /// `Lake.EStateT.instMonad._redArg._lam_0`: `bind`'s continuation.
@@ -820,21 +820,21 @@ pub fn inst_inhabited_of_pure_lam_0(e: Obj, pure: Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.EResult.instFunctor`: `⟨EResult.map⟩` and its `mapConst`.
-#[lean_obj::lean_export("Lake.EResult.instFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.EResult.instFunctor", erased = [0, 1])]
 pub fn result_inst_functor() -> Obj {
     let map = result_map_pap().into_obj();
     let map_const = result_map_const_pap(map.clone()).into_obj();
     Obj::new_ctor(0, [map, map_const], 0).finish()
 }
 
-/// `Lake.EResult.instFunctor._redArg._lam_0`: `EResult.map`.
-#[lean_obj::lean_export("Lake.EResult.instFunctor._redArg._lam_0", erased = [0, 1])]
+/// `Lake.EResult.instFunctor._lam_0`: `EResult.map`.
+#[lean_obj::lean_export("Lake.EResult.instFunctor._lam_0", erased = [0, 1])]
 pub fn result_inst_functor_lam_0(f: Obj, r: Obj) -> Obj {
     map(f, r)
 }
 
-/// `Lake.EResult.instFunctor._redArg._lam_1`: `mapConst a := map (Function.const _ a)`.
-#[lean_obj::lean_export("Lake.EResult.instFunctor._redArg._lam_1", erased = [1, 2])]
+/// `Lake.EResult.instFunctor._lam_1`: `mapConst a := map (Function.const _ a)`.
+#[lean_obj::lean_export("Lake.EResult.instFunctor._lam_1", erased = [1, 2])]
 pub fn result_inst_functor_lam_1(map: Obj, a: Obj, r: Obj) -> Obj {
     let k = const_a_pap(erased(), erased(), a).into_obj();
     app(&map, vec![erased(), erased(), k, r])

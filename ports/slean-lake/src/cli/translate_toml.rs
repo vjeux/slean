@@ -464,9 +464,7 @@ pub fn inst_beq_file_path() -> Obj {
 /// `⟨encodeFacets⟩`.
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Translate.Toml.0.Lake.instEncodeFieldLeanLibConfigMkStr1ArrayName",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
+    boxed
 )]
 pub fn inst_encode_field_lean_lib_config_default_facets(_n: &Name) -> Obj {
     encode_facets_pap().into_obj()
@@ -498,7 +496,7 @@ pub fn inst_to_toml_str_pat_descr() -> Obj {
 
 /// `instToTomlTarget` (`⟨(·.key.toString)⟩`): the compiler's closure is
 /// `instToTomlPartialBuildKey`'s.
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlTarget", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Toml.0.Lake.instToTomlTarget", erased = [0])]
 pub fn inst_to_toml_target() -> Obj {
     inst_to_toml_partial_build_key()
 }

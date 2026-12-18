@@ -46,13 +46,13 @@ lean_obj::import! {
 // ----- Construction and lookup
 
 /// `Lake.RBArray.empty`: `⟨.empty, .empty⟩`.
-#[lean_obj::lean_export("Lake.RBArray.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.RBArray.empty", erased = [0, 1], boxed)]
 pub fn empty(_cmp: &Obj) -> Obj {
     mk(tree::empty(), LArray::<Obj>::new().into_obj())
 }
 
 /// `Lake.RBArray.instEmptyCollection` (private): `⟨empty⟩`.
-#[lean_obj::lean_export("_private.Lake.Util.RBArray.0.Lake.RBArray.instEmptyCollection", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lake.Util.RBArray.0.Lake.RBArray.instEmptyCollection", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn inst_empty_collection(cmp: &Obj) -> lean_types::init::core::EmptyCollection<Obj> {
     lean_types::init::core::EmptyCollection::from_obj(empty(cmp))
 }

@@ -533,7 +533,7 @@ fn barrel_url_in(
     let api = LString::cast_ref(field(&env, 3)).clone();
     let name = crate::config::package::reservoir_name(p.clone());
     let enc = |s: &LString| {
-        crate::util::url::uri_encode(s, LString::new(""))
+        crate::util::url::uri_encode(s.clone(), LString::new(""))
             .as_str()
             .to_string()
     };

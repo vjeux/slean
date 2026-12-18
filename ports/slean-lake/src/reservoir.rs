@@ -61,7 +61,7 @@ fn reservoir_api_url(lake_env: &Obj) -> String {
 /// `{lakeEnv.reservoirApiUrl}/packages/{uriEncode owner}/{uriEncode pkg}`.
 fn pkg_url(lake_env: &Obj, owner: &LString, pkg: &LString) -> String {
     let enc = |s: &LString| {
-        crate::util::url::uri_encode(s, LString::new(""))
+        crate::util::url::uri_encode(s.clone(), LString::new(""))
             .as_str()
             .to_string()
     };
@@ -74,15 +74,15 @@ fn pkg_url(lake_env: &Obj, owner: &LString, pkg: &LString) -> String {
 }
 
 /// `Reservoir.pkgApiUrl lakeEnv owner pkg`: the package's Reservoir API endpoint.
-#[lean_obj::lean_export("Lake.Reservoir.pkgApiUrl", boxed)]
-pub fn pkg_api_url(lake_env: Obj, owner: &LString, pkg: &LString) -> LString {
-    LString::new(&pkg_url(&lake_env, owner, pkg))
+#[lean_obj::lean_export("Lake.Reservoir.pkgApiUrl")]
+pub fn pkg_api_url(lake_env: Obj, owner: LString, pkg: LString) -> LString {
+    LString::new(&pkg_url(&lake_env, &owner, &pkg))
 }
 
 /// `Reservoir.pkgVersionsApiUrl lakeEnv owner pkg`: the endpoint of the package's versions.
-#[lean_obj::lean_export("Lake.Reservoir.pkgVersionsApiUrl", boxed)]
-pub fn pkg_versions_api_url(lake_env: Obj, owner: &LString, pkg: &LString) -> LString {
-    LString::new(&format!("{}/versions", pkg_url(&lake_env, owner, pkg)))
+#[lean_obj::lean_export("Lake.Reservoir.pkgVersionsApiUrl")]
+pub fn pkg_versions_api_url(lake_env: Obj, owner: LString, pkg: LString) -> LString {
+    LString::new(&format!("{}/versions", pkg_url(&lake_env, &owner, &pkg)))
 }
 
 /// A Reservoir lookup's response body: `getUrl url Reservoir.lakeHeaders`, its failure logged as
@@ -146,10 +146,10 @@ fn decode_resp(
 /// `Reservoir.fetchPkg? lakeEnv owner pkg : LogIO (Option RegistryPkg)`: the package's Reservoir
 /// metadata, `none` when Reservoir does not know it (404).
 #[lean_obj::lean_export("Lake.Reservoir.fetchPkg?", world, boxed)]
-pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Obj {
+pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: LString, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
-        let url = pkg_api_url(lake_env, &owner, pkg);
+        let url = pkg_api_url(lake_env, owner.clone(), pkg.clone());
         let out = lookup(&mut log, url, owner.as_str(), pkg.as_str())?;
         let resp = decode_resp(
             &mut log,
@@ -179,10 +179,10 @@ pub fn fetch_pkg_q(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Ob
 /// `Reservoir.fetchPkgVersions lakeEnv owner pkg : LogIO (Array RegistryVer)`: the package's
 /// versions on Reservoir.
 #[lean_obj::lean_export("Lake.Reservoir.fetchPkgVersions", world, boxed)]
-pub fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Obj {
+pub fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: LString, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = (|| {
-        let url = pkg_versions_api_url(lake_env, &owner, pkg);
+        let url = pkg_versions_api_url(lake_env, owner.clone(), pkg.clone());
         let out = lookup(&mut log, url, owner.as_str(), pkg.as_str())?;
         let resp = decode_resp(
             &mut log,

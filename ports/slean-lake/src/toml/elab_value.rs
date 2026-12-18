@@ -95,8 +95,8 @@ fn dec_num(s: &str) -> Nat {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecNum s`.
-#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecNum", boxed)]
-pub fn decode_dec_num(s: &LString) -> Nat {
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeDecNum")]
+pub fn decode_dec_num(s: LString) -> Nat {
     dec_num(s.as_str())
 }
 
@@ -155,8 +155,8 @@ fn mantissa(s: &str) -> (Nat, Nat) {
 }
 
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeMantissa s`.
-#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeMantissa", boxed)]
-pub fn decode_mantissa(s: &LString) -> Prod<Nat, Nat> {
+#[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeMantissa")]
+pub fn decode_mantissa(s: LString) -> Prod<Nat, Nat> {
     let (m, e) = mantissa(s.as_str());
     Prod::new(m, e)
 }
@@ -576,7 +576,7 @@ pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreRe
     );
     let f = lean_obj::closure::Closure::cast_ref(&elab_val);
     // `NameDict (Option Value)`: `some` for a static value, `none` for a partial table.
-    let mut t = super::dict::empty_red_arg();
+    let mut t = super::dict::empty_dict();
     for (i, kv) in kvs.iter().enumerate() {
         if i % 2 != 0 {
             continue;
@@ -628,7 +628,7 @@ pub fn elab_inline_table(m: &mut CoreM<'_>, x: TSyntax, elab_val: Obj) -> CoreRe
     // `t.filterMap fun _ v => v`: the static values, in order.
     let items = t.ctor().expect("an RBDict").field(0).clone();
     let items = LArray::<Obj>::from_obj(items);
-    let mut out = super::dict::empty_red_arg();
+    let mut out = super::dict::empty_dict();
     for e in items.iter() {
         let c = e.ctor().expect("a pair");
         if let Some(v) = c.field(1).ctor() {

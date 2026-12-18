@@ -301,7 +301,7 @@ pub fn dummy_dir() -> lean_types::init::system::file_path::FilePath {
 }
 
 /// `Lake.DSL.dummyGetConfig? key`: the `opaque`'s default, `none`.
-#[lean_obj::lean_export("Lake.DSL.dummyGetConfig?", boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.DSL.dummyGetConfig?", boxed)]
 pub fn dummy_get_config_q(_key: &Name) -> Opt<LString> {
     use lean_types::OptionApi as _;
     Opt::none()

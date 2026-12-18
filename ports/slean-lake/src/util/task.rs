@@ -228,7 +228,7 @@ pub fn inst_inhabited_base_io_task(a: lean_types::init::prelude::Inhabited<Obj>)
 }
 
 /// `Lake.instInhabitedOptionIOTask`: `⟨failure⟩`, a finished task of `none`.
-#[lean_obj::lean_export("Lake.instInhabitedOptionIOTask", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instInhabitedOptionIOTask", erased = [0])]
 pub fn inst_inhabited_option_io_task() -> Obj {
     pure(Obj::boxed(0))
 }

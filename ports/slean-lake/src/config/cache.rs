@@ -578,7 +578,7 @@ fn append(endpoint: &str, scope: &str) -> String {
     let mut s = endpoint.to_string();
     for component in scope.split('/') {
         s.push('/');
-        s = crate::util::url::uri_encode(&LString::new(component), LString::new(&s))
+        s = crate::util::url::uri_encode(LString::new(component), LString::new(&s))
             .as_str()
             .to_string();
     }
@@ -637,7 +637,7 @@ pub fn reservoir_artifacts_url(s: Obj, scope: Obj) -> LString {
 }
 
 fn encode(s: &str, init: String) -> String {
-    crate::util::url::uri_encode(&LString::new(s), LString::new(&init))
+    crate::util::url::uri_encode(LString::new(s), LString::new(&init))
         .as_str()
         .to_string()
 }

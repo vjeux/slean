@@ -23,7 +23,7 @@ fn elems(s: &Obj) -> &LArray<Obj> {
 }
 
 lean_obj::import! {
-    pap fn coe_hash_set_pap() -> Closure = "l_Lake_OrdHashSet_instCoeHashSet___redArg___lam__0___boxed" / 1;
+    pap fn coe_hash_set_pap() -> Closure = "l_Lake_OrdHashSet_instCoeHashSet___lam__0___boxed" / 1;
     pap fn append_pap(erased: Obj, hash: Obj, beq: Obj) -> Closure = "l_Lake_OrdHashSet_append" / 5;
     pap fn append_array_pap(erased: Obj, hash: Obj, beq: Obj) -> Closure = "l_Lake_OrdHashSet_appendArray" / 5;
     pap fn inst_for_in_step_pap(f: Obj) -> Closure = "l_Lake_OrdHashSet_instForInOfMonad___redArg___lam__0" / 4;
@@ -34,13 +34,13 @@ lean_obj::import! {
 // ----- Construction
 
 /// `Lake.OrdHashSet.empty`: `⟨∅, .empty⟩`.
-#[lean_obj::lean_export("Lake.OrdHashSet.empty", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.OrdHashSet.empty", erased = [0], boxed)]
 pub fn empty(_hash: &Hashable<Obj>, _beq: &BEq<Obj>) -> Obj {
     mk(hmap::empty(8), LArray::<Obj>::new().into_obj())
 }
 
 /// `Lake.OrdHashSet.instEmptyCollection`: `⟨empty⟩`.
-#[lean_obj::lean_export("Lake.OrdHashSet.instEmptyCollection", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.OrdHashSet.instEmptyCollection", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn inst_empty_collection(
     hash: &Hashable<Obj>,
     beq: &BEq<Obj>,
@@ -55,13 +55,13 @@ pub fn mk_empty(hash: &Hashable<Obj>, beq: &BEq<Obj>, _size: &Nat) -> Obj {
 }
 
 /// `Lake.OrdHashSet.instCoeHashSet`: `⟨toHashSet⟩`.
-#[lean_obj::lean_export("Lake.OrdHashSet.instCoeHashSet", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.OrdHashSet.instCoeHashSet", erased = [0], boxed)]
 pub fn inst_coe_hash_set(_hash: &Hashable<Obj>, _beq: &BEq<Obj>) -> Obj {
     coe_hash_set_pap().into_obj()
 }
 
-/// `Lake.OrdHashSet.instCoeHashSet._redArg._lam_0`: `OrdHashSet.toHashSet`.
-#[lean_obj::lean_export("Lake.OrdHashSet.instCoeHashSet._redArg._lam_0", boxed)]
+/// `Lake.OrdHashSet.instCoeHashSet._lam_0`: `OrdHashSet.toHashSet`.
+#[lean_obj::lean_export("Lake.OrdHashSet.instCoeHashSet._lam_0", boxed)]
 pub fn inst_coe_hash_set_lam_0(s: &Obj) -> Obj {
     s.ctor().expect("an OrdHashSet").field(0).clone()
 }

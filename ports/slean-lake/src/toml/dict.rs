@@ -324,12 +324,6 @@ pub fn fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
     })
 }
 
-/// `Lake.Toml.RBDict.empty._redArg`: without the comparison.
-#[lean_obj::lean_export("Lake.Toml.RBDict.empty._redArg", world, boxed)]
-pub fn empty_red_arg() -> Obj {
-    empty(&Obj::boxed(0))
-}
-
 /// `Lake.Toml.RBDict.size._redArg`: without the comparison.
 #[lean_obj::lean_export("Lake.Toml.RBDict.size._redArg", boxed)]
 pub fn size_red_arg(t: &Obj) -> Nat {
@@ -410,7 +404,7 @@ lean_obj::import! {
 }
 
 /// `Lake.Toml.RBDict.instEmptyCollection`: `⟨RBDict.empty⟩`.
-#[lean_obj::lean_export("Lake.Toml.RBDict.instEmptyCollection", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.Toml.RBDict.instEmptyCollection", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn inst_empty_collection(cmp: &Obj) -> Obj {
     empty(cmp)
 }

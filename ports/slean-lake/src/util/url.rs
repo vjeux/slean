@@ -68,8 +68,8 @@ pub fn uri_encode_char(c: char, s: LString) -> LString {
 }
 
 /// `Lake.uriEncode s init`: `init` then each character of `s` encoded.
-#[lean_obj::lean_export("Lake.uriEncode", boxed)]
-pub fn uri_encode(s: &LString, init: LString) -> LString {
+#[lean_obj::lean_export("Lake.uriEncode")]
+pub fn uri_encode(s: LString, init: LString) -> LString {
     let mut out = init.as_str().to_string();
     for c in s.as_str().chars() {
         encode_char(c, &mut out);

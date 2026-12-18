@@ -625,8 +625,7 @@ fn opt_config(decl_val: lean_types::Option<TSyntax>) -> Syntax {
 /// `package $n $[$declVal?]?`.
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Translate.Lean.0.Lake.PackageConfig.mkCommand",
-    boxed,
-    red_arg(x1, x2)
+    boxed
 )]
 pub fn package_config_mk_command(_p: &Name, n: Name, cfg: Obj) -> TSyntax {
     let decl_val = mk_decl_val_where_q(&package_config_mk_decl_fields(cfg, LArray::new()));
@@ -942,7 +941,7 @@ lean_obj::import! {
     pap fn lean_ver_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_LeanVer_toLean" / 1;
     pap fn partial_build_key_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PartialBuildKey_toLean" / 1;
     pap fn str_pat_descr_to_lean_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_StrPatDescr_toLean" / 1;
-    pap fn to_lean_target_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanTargetMkStr1___redArg___lam__0" / 1;
+    pap fn to_lean_target_lam() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanTargetMkStr1___lam__0" / 1;
     pap fn to_lean_q_of_to_lean_lam(inst: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLean_x3fOfToLeanMkStr1___redArg___lam__0" / 2;
     pap fn path_pat_descr_to_lean_q_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PathPatDescr_toLean_x3f" / 1;
     pap fn pattern_descr_to_lean_q_pap(inst: Obj) -> lean_obj::closure::Closure = "l___private_Lake_CLI_Translate_Lean_0__Lake_PatternDescr_toLean_x3f___redArg" / 2;
@@ -1052,7 +1051,7 @@ pub fn inst_to_lean_str_pat_descr() -> Obj {
 }
 
 /// `instToLeanTargetMkStr1` (`⟨(·.key.toLean)⟩`).
-#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1", erased = [0])]
 pub fn inst_to_lean_target() -> Obj {
     to_lean_target_lam().into_obj()
 }
@@ -1179,9 +1178,7 @@ pub fn to_lean_file_path(path: Obj) -> Obj {
 
 /// `instToLeanTargetMkStr1`'s `toLean t`: its key's encoding (`(·.key.toLean)`; a `Target` is its
 /// key).
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1._redArg._lam_0"
-)]
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanTargetMkStr1._lam_0")]
 pub fn to_lean_target(key: Obj) -> Obj {
     use lean_types::ListApi;
     partial_build_key_to_lean_go(key, lean_types::List::nil()).into_obj()

@@ -60,8 +60,8 @@ pub fn value_ref(v: &Obj) -> Syntax {
 }
 
 /// `Lake.Toml.ppString`: a basic string with TOML's escapes.
-#[lean_obj::lean_export("Lake.Toml.ppString", boxed)]
-pub fn pp_string(s: &LString) -> LString {
+#[lean_obj::lean_export("Lake.Toml.ppString")]
+pub fn pp_string(s: LString) -> LString {
     LString::new(&pp_str(s.as_str()))
 }
 

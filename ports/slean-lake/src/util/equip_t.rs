@@ -51,7 +51,7 @@ lean_obj::import! {
     pap fn bind_pap(bind: Obj) -> Closure = "l_Lake_EquipT_instBind___redArg___lam__1" / 6;
     pap fn inst_bind_k_pap(f: Obj, r: Obj) -> Closure = "l_Lake_EquipT_instBind___redArg___lam__0" / 3;
     pap fn lift_pap(e1: Obj, e2: Obj) -> Closure = "l_Lake_EquipT_lift___boxed" / 5;
-    pap fn monad_map_pap() -> Closure = "l_Lake_EquipT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn monad_map_pap() -> Closure = "l_Lake_EquipT_instMonadFunctor___lam__0" / 4;
     pap fn failure_pap(failure: Obj) -> Closure = "l_Lake_EquipT_instAlternative___redArg___lam__0___boxed" / 3;
     pap fn or_else_pap(or_else: Obj) -> Closure = "l_Lake_EquipT_instAlternative___redArg___lam__2" / 5;
     pap fn throw_pap(exc: Obj) -> Closure = "l_Lake_EquipT_instMonadExceptOf___redArg___lam__0___boxed" / 4;
@@ -348,19 +348,19 @@ pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
 }
 
 /// `Lake.EquipT.instMonadLift`: `⟨EquipT.lift⟩`.
-#[lean_obj::lean_export("Lake.EquipT.instMonadLift", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.EquipT.instMonadLift", erased = [0, 1])]
 pub fn inst_monad_lift() -> MonadLift<Obj> {
     MonadLift::from_obj(lift_pap(erased(), erased()).into_obj())
 }
 
 /// `Lake.EquipT.instMonadFunctor`: `monadMap f x := .mk fun ctx => f (x.run ctx)`.
-#[lean_obj::lean_export("Lake.EquipT.instMonadFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.EquipT.instMonadFunctor", erased = [0, 1])]
 pub fn inst_monad_functor() -> MonadFunctor<Obj> {
     MonadFunctor::from_obj(monad_map_pap().into_obj())
 }
 
-/// `Lake.EquipT.instMonadFunctor._redArg._lam_0`.
-#[lean_obj::lean_export("Lake.EquipT.instMonadFunctor._redArg._lam_0", erased = [0])]
+/// `Lake.EquipT.instMonadFunctor._lam_0`.
+#[lean_obj::lean_export("Lake.EquipT.instMonadFunctor._lam_0", erased = [0])]
 pub fn inst_monad_functor_lam_0(f: Obj, x: Obj, r: Obj) -> Obj {
     let xr = app(&x, vec![r]);
     app(&f, vec![erased(), xr])
