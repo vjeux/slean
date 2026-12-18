@@ -74,7 +74,7 @@ impl Environment {
         // spec 036 FR2: v4.37 removed `const2ModIdx` from `KernelEnvironment` (moved into
         // `ConstMap.map₁`); `header` is equally immutable across `addDecl`s of one import closure.
         KernelEnvironment::cast_ref(&self.0)
-            .const2_mod_idx()
+            .header()
             .as_obj()
             .clone()
     }

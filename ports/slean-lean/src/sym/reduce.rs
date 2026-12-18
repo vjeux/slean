@@ -44,6 +44,18 @@ pub fn reduce_zeta_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     // v4.37 also reduces a telescope at the head of an application, `(let x := v; f[x]) a` to
     // `f[v] a` (spec 036 FR4).
 
+    if matches!(e.view(), ExprView::App { .. }) {
+        let f = e.get_app_fn();
+        if !matches!(f.view(), ExprView::LetE { .. }) {
+            return Ok(LOption::none());
+        }
+        let Some(f) = reduce_zeta_q(s, &f)?.get().cloned() else {
+            return Ok(LOption::none());
+        };
+        let args = LArray::from_vec(e.get_app_args());
+        return Ok(LOption::some(mk_app_n_s(s, f, &args)?));
+    }
+
     if !matches!(e.view(), ExprView::LetE { .. }) {
         return Ok(LOption::none());
     }

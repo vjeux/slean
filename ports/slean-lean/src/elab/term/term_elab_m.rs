@@ -275,9 +275,12 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
 /// moved the switch to Core's context, `checkDeprecated := .none` (Lean/Elab/Term/TermElabM.lean).
 pub fn without_check_deprecated<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> T) -> T {
     {
-        use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-        let ctx = m.ctx().clone().with_check_deprecated(false);
-        m.with_ctx(&ctx, x)
+        use lean_types::lean::core_m::ContextApi as _;
+        crate::elab::port_util::with_core_ctx_t(
+            m,
+            |ctx| ctx.with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None),
+            x,
+        )
     }
 }
 
@@ -290,15 +293,19 @@ pub fn save_context(m: &mut TermM<'_>) -> TermResult<SavedContext> {
     let options = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let level_names = m.with_state(|s| s.level_names().clone());
     // v4.37 also saves Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `saveContext`).
-    Ok(SavedContext::mk(
-        ctx.decl_name_q().clone(),
-        options,
-        cold.open_decls().clone(),
-        ctx.macro_stack().clone(),
-        ctx.err_to_sorry(),
-        level_names,
-        ctx.fixed_term_elabs().clone(),
-    ))
+    Ok({
+        use lean_types::lean::core_m::ContextApi as _;
+        SavedContext::mk(
+            ctx.decl_name_q().clone(),
+            options,
+            cold.open_decls().clone(),
+            ctx.macro_stack().clone(),
+            ctx.err_to_sorry(),
+            level_names,
+            ctx.fixed_term_elabs().clone(),
+            m.inner().inner().ctx().check_deprecated(),
+        )
+    })
 }
 
 /// `tryPostpone`: throws `Exception.postpone` when the context allows postponing.
@@ -620,7 +627,7 @@ pub(crate) fn with_saved_context_r<T>(
         .with_open_decls(saved_ctx.open_decls().clone());
     let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
     // v4.37 also restores Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `withSavedContext`).
-    let core = core;
+    let core = core.with_check_deprecated(saved_ctx.check_deprecated());
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))

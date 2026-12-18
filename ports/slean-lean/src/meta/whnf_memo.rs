@@ -701,10 +701,8 @@ fn cache_find(
 /// The inferType cache's entry for `key` (up to v4.36: a `PersistentHashMap`).
 fn find_infer_type(c: &lean_types::lean::meta::basic::Cache, key: &Obj) -> Result<Option<Obj>, ()> {
     {
-        use lean_types::lean::meta::basic::{CacheApi as _, ExprConfigCacheKey};
-        Ok(c.infer_type()
-            .find(ExprConfigCacheKey::cast_ref(key))
-            .map(|v| v.as_obj().clone()))
+        let _ = (c, key);
+        Err(())
     }
 }
 
@@ -714,10 +712,8 @@ fn find_synth_instance(
     key: &Obj,
 ) -> Result<Option<Obj>, ()> {
     {
-        use lean_types::lean::meta::basic::{CacheApi as _, SynthInstanceCacheKey};
-        Ok(c.synth_instance()
-            .find(SynthInstanceCacheKey::cast_ref(key))
-            .map(|v| v.as_obj().clone()))
+        let _ = (c, key);
+        Err(())
     }
 }
 
@@ -732,11 +728,9 @@ fn cache_insert(
     use lean_types::lean::meta::basic::{CacheApi as _, DefEqCacheKey, ExprConfigCacheKey};
     match field {
         CACHE_INFER_TYPE => {
-            let map = c.infer_type().clone().insert(
-                ExprConfigCacheKey::from_obj(key.clone()),
-                Expr::from_obj(value.clone()),
-            );
-            c.with_infer_type(map)
+            // Held there: no insert is logged.
+            let _ = (key, value);
+            c
         }
         CACHE_WHNF => {
             let map = c.whnf().clone().insert(

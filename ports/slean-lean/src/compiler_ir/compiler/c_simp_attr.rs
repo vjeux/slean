@@ -166,9 +166,9 @@ pub fn init_fn_lam_0(
     // v4.37's `CSimp.add` also runs `lintComputable` (the `linter.csimpNoncomputable` warning on
     // a replaced definition that is not `noncomputable`); it is held there, so the attribute
     // calls the compiled original.
-    {
-        add(m, decl, kind)?;
-    }
+
+    add_v4_37(m, decl, kind as u8)?;
+
     Ok(Obj::boxed(0))
 }
 

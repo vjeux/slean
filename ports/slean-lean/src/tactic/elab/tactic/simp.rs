@@ -1749,8 +1749,7 @@ fn push_unused_simp_args_info(
     // `Dynamic.mk`: the type's `TypeName` (its name) paired with the value.
     // v4.37's constants module does not close over this instance (spec 036 FR4): its name, as
     // before v4.36.
-    let type_name =
-        Name::from_obj(crate::tactic::elab::tactic::simp::lean_consts::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo());
+    let type_name = crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "UnusedSimpArgsInfo"]);
     let value = lean_types::Prod::new(type_name, mask).into_obj();
     let info = Info::of_custom_info(CustomInfo::mk(simp_stx, value));
     crate::elab::info_tree::main::push_info_leaf(m, info);

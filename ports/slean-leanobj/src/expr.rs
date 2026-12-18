@@ -9,7 +9,7 @@ use std::ffi::CStr;
 
 /// `lean_expr_mk_data`'s hash argument: a `uint64_t` (its low 32 bits kept) until v4.36, a `uint32_t` from
 /// v4.37 (spec 036 FR3).
-pub type DataHash = u64;
+pub type DataHash = u32;
 
 /// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`, the block step of MurmurHash3_x86_32 with
 /// `k ^= k >> 15` in place of its rotation; v4.37's `Expr.Data` hashes combine with it.

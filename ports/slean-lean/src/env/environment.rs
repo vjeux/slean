@@ -1111,7 +1111,7 @@ type NameNatMap = PersistentHashMap<Name, Nat>;
 /// `constants.find?`, the current module's map first (a local name would walk a trie path).
 #[lean_obj::lean_export("Lean.Kernel.Environment.find?", symbol = "lean_environment_find")]
 pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
-    let c = env.constants().find_prime(&n);
+    let c = env.constants().find(&n);
     LOption::from_option(c.cloned())
 }
 /// `Kernel.Environment.markQuotInit env` (`lean_environment_mark_quot_init`).
@@ -1698,7 +1698,27 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
 /// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
 /// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    base_get(env).const2_mod_idx().get(n).cloned()
+    {
+        use slean_rt::containers::const_trie::find_mod_idx;
+        use lean_types::lean::environment::KernelEnvironmentApi as _;
+        let k = base_get(env);
+        let (consts, extra) = (
+            k.constants().imported_obj(),
+            k.imported_extra_consts().as_obj(),
+        );
+        let (first, second) = if slean_rt::containers::const_map::looks_like_codegen_name(n) {
+            (extra, consts)
+        } else {
+            (consts, extra)
+        };
+        match find_mod_idx(first, n) {
+            0 => match find_mod_idx(second, n) {
+                0 => None,
+                i => Some(Nat::from_u64(i as u64 - 1)),
+            },
+            i => Some(Nat::from_u64(i as u64 - 1)),
+        }
+    }
 }
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]
@@ -5050,7 +5070,7 @@ pub fn rc_lam_3(
                 .get()
                 .as_obj(),
         ));
-    let replay = rc_lam_2_pap(
+    let replay = rc37_lam_2_pap(
         Obj::boxed(t as usize),
         exts,
         new_priv.clone().into_obj(),
@@ -5199,8 +5219,13 @@ pub fn realize_const(
     // v4.37 numbers the lambdas differently and passes the replay `doCheck := !env.isRealizing`
     // (`_lam_6`, given this environment and `true`); its `_lam_4` extends `allRealizations`.
     let (bind_fn, all_fn) = (
-        rc_lam_5_pap(ex_promise.clone().into_obj(), res.replay_kernel().clone()),
-        rc_lam_6_pap(new_priv.into_obj()),
+        rc37_lam_6_pap(
+            ex_promise.clone().into_obj(),
+            res.replay_kernel().clone(),
+            env1.clone().into_obj(),
+            Obj::boxed(1),
+        ),
+        rc37_lam_4_pap(new_priv.into_obj()),
     );
     let checked = lean_types::externs::init::system::io::base_io_bind_task::<
         KernelEnvironment,

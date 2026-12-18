@@ -229,8 +229,14 @@ pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
         // v4.37: `env.constants.map₁.foldl (fun m n c => m.insert n c) ({} : Std.HashMap Name
         // ConstantInfo)` (the imported constants in their tries' order); before, `map₁` itself.
         let map1: HashMap<Name, ConstantInfo> = {
-            use lean_types::lean::data::s_map::SMapApi;
-            constants.map1().clone()
+            use lean_types::lean::const_map::ConstMapApi as _;
+            slean_rt::containers::const_trie::fold(
+                lean_obj::Value::as_obj(constants.map1()),
+                HashMap::empty(),
+                |m: HashMap<Name, ConstantInfo>, n, c| {
+                    m.insert(n.clone(), ConstantInfo::cast_ref(c).clone())
+                },
+            )
         };
         kernel_replay(map1, slean_lean::env::environment::to_kernel_env(empty))?;
         Ok(())

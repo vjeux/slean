@@ -101,6 +101,16 @@ pub fn get_type_q(e: &Expr) -> Option<Expr> {
     }
     // v4.37: `HAdd.hAdd α β γ …`/`HSub.hSub α β γ …` only when homogeneous (`homoType? α β γ`).
 
+    for f in [HADD.get(), HSUB.get()] {
+        if let Some(a) = app_of(&head, &args, f, 6) {
+            return if a[0].ptr_eq(&a[1]) && a[0].ptr_eq(&a[2]) {
+                Some(a[0].clone())
+            } else {
+                None
+            };
+        }
+    }
+
     for (f, n) in [
         (LE.get(), 4),
         (LT.get(), 4),
@@ -121,6 +131,16 @@ pub fn get_type_q(e: &Expr) -> Option<Expr> {
 )]
 pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_type_q(&e))
+}
+
+/// `getType?`'s v4.37 C entry signature (`e` borrowed).
+pub fn entry_get_type_q_v437(e: &Expr) -> LOption<Expr> {
+    LOption::from_option(get_type_q(e))
+}
+
+/// `internalize e parent?`'s v4.37 C entry signature (`parent?` borrowed).
+pub fn entry_internalize_v437(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
+    internalize(g, e, parent.clone())
 }
 
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
@@ -276,11 +296,56 @@ pub fn update_term_map(g: &mut GoalM<'_>, e: Expr, e_new: Expr, h: Expr, alpha: 
     Ok(())
 }
 
-/// `mkNode.getOriginal? e`: the original of an auxiliary term, recording a natural cast of an
-/// internalized term on the way.
+/// `toNatTerm? e` (v4.37): the `Nat` term `a` whose translation by `Arith.Cutsat.natToInt` may
+/// be the `Int` term `e` (a candidate: the caller checks `natToInt a` is `e`).
+pub fn to_nat_term_q(e: &Expr) -> Option<Expr> {
+    let (head, args) = spine(e);
+    if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HADD.get(), 6) {
+        return Some(crate::data::vocab::expr3::mk_nat_add(
+            to_nat_term_q(a)?,
+            to_nat_term_q(b)?,
+        ));
+    }
+    if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HMUL_NT.get(), 6) {
+        return Some(crate::data::vocab::expr3::mk_nat_mul(
+            to_nat_term_q(a)?,
+            to_nat_term_q(b)?,
+        ));
+    }
+    if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HDIV_NT.get(), 6) {
+        return Some(crate::grind::homomorphism::mk_nat_div(
+            to_nat_term_q(a)?,
+            to_nat_term_q(b)?,
+        ));
+    }
+    if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HMOD_NT.get(), 6) {
+        return Some(crate::grind::homomorphism::mk_nat_mod(
+            to_nat_term_q(a)?,
+            to_nat_term_q(b)?,
+        ));
+    }
+    if let Some([_, _, _, _, a, k]) = app_of(&head, &args, HPOW_NT.get(), 6) {
+        return Some(crate::data::vocab::expr3::mk_nat_pow(
+            to_nat_term_q(a)?,
+            k.clone(),
+        ));
+    }
+    if let Some([_, _, a]) = app_of(&head, &args, NAT_CAST.get(), 3) {
+        return Some(a.clone());
+    }
+    let n = crate::data::vocab::expr2::int_q(e).get().cloned()?;
+    if n < lean_obj::Int::from_i64(0) {
+        return None;
+    }
+    Some(crate::data::vocab::expr::mk_nat_lit(n.to_nat()))
+}
+
+/// `mkNode.getOriginal? e` (v4.37, in `OrderM`): the original of an auxiliary term, recording a
+/// natural cast of an internalized term on the way, else the `Nat` term `natToInt` translated to
+/// `e` (`getNatTerm?`).
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode.getOriginal?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    let s = get_prime(g)?;
+pub fn get_original_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    let s = get_prime(m.inner_mut())?;
     if let Some(p) = PersistentHashMap::<ExprPtr, Prod<Expr, Expr>>::cast_ref(s.term_map_inv())
         .find(&ExprPtr::mk(e.clone()))
     {
@@ -288,15 +353,38 @@ pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
     }
     let (head, args) = spine(&e);
     let Some([alpha, _, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
-        return Ok(LOption::none());
+        return get_nat_term_q(m, e);
     };
     let (alpha, a) = (alpha.clone(), a.clone());
-    if crate::grind::goal_types::already_internalized(g, &a)? {
-        let h = mk_eq_refl(meta(g), e.clone())?;
-        update_term_map(g, a.clone(), e, h, alpha)?;
+    if crate::grind::goal_types::already_internalized(m.inner_mut(), &a)? {
+        let h = mk_eq_refl(meta(m.inner_mut()), e.clone())?;
+        update_term_map(m.inner_mut(), a.clone(), e, h, alpha)?;
         return Ok(LOption::some(a));
     }
     Ok(LOption::none())
+}
+
+/// `mkNode.getNatTerm? e` (v4.37): the internalized `Nat` term `a` with `natToInt a` the node
+/// `e`, recorded as `a ↦ e` in the term map.
+fn get_nat_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<Expr>> {
+    if !super::order_m::is_int(m)? {
+        return Ok(LOption::none());
+    }
+    let Some(a) = to_nat_term_q(&e) else {
+        return Ok(LOption::none());
+    };
+    let a = crate::sym::sym_m::share_common(sym(m.inner_mut()), a)?;
+    if !crate::grind::goal_types::already_internalized(m.inner_mut(), &a)? {
+        return Ok(LOption::none());
+    }
+    let r = crate::grind::arith::cutsat::nat::nat_to_int(m.inner_mut(), a.clone())?;
+    let (e2, h) = (r.fst().clone(), r.snd().clone());
+    if !e.ptr_eq(&e2) {
+        return Ok(LOption::none());
+    }
+    let int = crate::sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
+    update_term_map(m.inner_mut(), a.clone(), e, h, int)?;
+    Ok(LOption::some(a))
 }
 
 /// `mkNode e`: `e`'s node, created (with empty edge lists) on first use.
@@ -350,7 +438,7 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
             e.clone(),
         )?;
     }
-    let original = get_original_q(m.inner_mut(), e)?;
+    let original = get_original_q(m, e)?;
     if let Some(e2) = original.get().cloned() {
         crate::grind::solver_ext::entry_mark_term(
             m.inner_mut(),
@@ -601,6 +689,10 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
         return Ok(());
     };
     // v4.37 checks the parent before `adapt` (which records `Nat` translations in the term map).
+
+    if is_forbidden_parent(parent.clone()) {
+        return Ok(());
+    }
 
     let r = adapt(g, alpha, e)?;
     let (alpha, e) = (r.fst().clone(), r.snd().clone());

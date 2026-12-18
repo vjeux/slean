@@ -229,9 +229,13 @@ pub fn instantiate_level_params_call(
 
 /// `{} : CollectFVars.State` (`instInhabitedState`'s default).
 pub fn collect_fvars_state_default() -> lean_types::lean::util::collect_f_vars::State {
-    crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-        .get()
-        .clone()
+    {
+        use lean_types::init::prelude::InhabitedApi as _;
+        crate::lean_globals::lean::util::collect_f_vars::INST_INHABITED_STATE
+            .get()
+            .default()
+            .clone()
+    }
 }
 
 /// `Lean.Expr.isTrue e` (direct Rust call).

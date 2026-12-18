@@ -119,6 +119,26 @@ fn to_expr_prime(m: &mut SimpM<'_>, n: &Nat, a: &BitVec) -> R<Expr> {
     }
 }
 
+/// `BitVec.clzFast x`, the compiled `BitVec.clz` of v4.37 (`clz` is noncomputable there and
+/// `@[csimp] clz_eq_clzFast` replaces it, Init/Data/BitVec/Basic.lean): `w` on zero, else
+/// `w - (x.toNat.log2 + 1)`, where `x.toNat.log2 + 1` is the bit length of `x.toNat`.
+fn clz_fast(w: &Nat, x: &BitVec) -> BitVec {
+    let v: Nat = lean_obj::Value::from_obj(lean_obj::Value::as_obj(x).clone());
+    let bits = match v.limbs() {
+        Some(l) => {
+            let top = *l.last().expect("a big number has limbs");
+            64 * (l.len() as u64 - 1) + u64::from(64 - top.leading_zeros())
+        }
+        None => u64::from(64 - v.to_u64().expect("a small number").leading_zeros()),
+    };
+    let r = if bits == 0 {
+        w.clone()
+    } else {
+        w.sub(&Nat::from_u64(bits))
+    };
+    lean_obj::Value::from_obj(lean_obj::Value::into_obj(r))
+}
+
 fn reduce_unary(
     m: &mut SimpM<'_>,
     e: &Expr,
@@ -527,7 +547,7 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("BitVec.reduceClz", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_clz(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_unary(m, e, N_CLZ.get(), 2, bv::clz)
+        reduce_unary(m, e, N_CLZ.get(), 2, super::clz_fast)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceCpop",

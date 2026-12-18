@@ -92,6 +92,8 @@ pub(crate) fn with_solver_terms_of(
 pub fn push_solver_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
 
+    return crate::grind::solvers_v437::push_solver_diseq_of(g, id, lhs, rhs);
+
     let id2 = id.clone();
     with_solver_terms_of(g, id, lhs, rhs, move |g, l, r| {
         push_to_process(g, ToProcessElement::solver_diseq(id2, l, r));
@@ -168,6 +170,8 @@ pub fn solver_extension_mark_term(
     e: Expr,
 ) -> Res<()> {
     // spec 036 FR4: v4.37 reworked this function (solvers_v437).
+
+    return crate::grind::solvers_v437::mark_term(g, ext, e);
 
     let root = get_root_enode(g, &e)?;
     let id = ext.id().clone();

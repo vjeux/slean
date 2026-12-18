@@ -3132,7 +3132,7 @@ pub fn start_loading_references(
             .iter()
             {
                 let loaded: Result<(), IoError> = (|| {
-                    if false {
+                    if true {
                         // `FS.realPath` failing is a load error like any other: skipped.
                         let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
                             return Ok(());
@@ -4566,7 +4566,7 @@ fn kill_child(
     cfg: &lean_types::init::system::io::StdioConfig,
     child: &lean_types::init::system::io::Child,
 ) -> Result<Obj, IoError> {
-    lean_types::externs::init::system::io::kill(cfg, child)
+    lean_types::externs::init::system::io::kill(cfg, child, true)
 }
 
 // ---------------------------------------------------------------------------------------------

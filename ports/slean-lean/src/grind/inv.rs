@@ -85,9 +85,13 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         );
         // From v4.37 literals are not in the congruence table: given `x = 1`, `-1` is congruent to
         // `-x`, but the satellite solvers are responsible for `-x = -1`.
-        let congr_checked = is_app(&curr) && true;
+        let congr_checked = is_app(&curr)
+            && matches!(
+                crate::grind::lit_kind_v437::get_lit_kind(meta(g), &curr)?,
+                crate::grind::lit_kind_v437::LitKind::NotLit
+            );
         // The assertions' positions in v4.37's Inv.lean, one line further down from here.
-        let dl = 0;
+        let dl = 1;
         if congr_checked {
             if let Some(e) = crate::grind::core::congr_table_find(g, &curr) {
                 let same = has_same_type(meta(g), app_fn(&e).clone(), app_fn(&curr).clone())?;
@@ -120,7 +124,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         check(
             n.ptr_eq(root.self_()),
             D,
-            41 + 0,
+            41 + 1,
             4,
             "isSameExpr n root.self\n    ",
         );
@@ -132,7 +136,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
     check(
         *root.size() == Nat::from_u64(size),
         D,
-        47 + 0,
+        47 + 1,
         2,
         "root.size == size\n\n",
     );
@@ -173,10 +177,22 @@ pub fn check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: &Expr) -> Re
                 return Ok(true);
             }
 
+            if !crate::grind::match_cond::has_loose_bvars(&lhs)
+                && check_match_cond_nested_child(g, e, &lhs, &rhs)?
+            {
+                return Ok(true);
+            }
+
             let _ = rhs;
         } else if let Some([alpha, lhs, _, rhs]) = app_of(&h, &args, HEQ.get(), 4) {
             let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
             if check_child(g, e, &alpha)? || check_child(g, e, &lhs)? {
+                return Ok(true);
+            }
+
+            if !crate::grind::match_cond::has_loose_bvars(&lhs)
+                && check_match_cond_nested_child(g, e, &lhs, &rhs)?
+            {
                 return Ok(true);
             }
 

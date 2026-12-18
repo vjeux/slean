@@ -22,9 +22,15 @@ crate::builtin_options! {
 /// `Nat.pow` aborts on such an exponent).
 #[lean_obj::lean_export("Lean.checkExponent", boxed)]
 pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, Exception> {
-    let opt = crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD
-        .get()
-        .clone();
+    let opt = {
+        // v4.37 adds `Lean.shiftLeft.threshold` to the same module, so `abi-gen` disambiguates
+        // the global name there (spec 036 FR4).
+        lean_obj::global! {
+            pub static THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> =
+                "l_Lean_exponentiation_threshold";
+        }
+        THRESHOLD.get().clone()
+    };
     let threshold: Nat = crate::env::core_m_ops::get_recorded_option_nat(m, &opt)?;
     if n <= threshold {
         return Ok(true);

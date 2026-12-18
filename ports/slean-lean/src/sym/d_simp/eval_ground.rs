@@ -597,7 +597,22 @@ pub(crate) fn bv_clz(
     w: &Nat,
     x: &lean_types::init::prelude::BitVec,
 ) -> lean_types::init::prelude::BitVec {
-    slean_init::arith::init::data::bit_vec::basic::clz(w, x)
+    {
+        let v: Nat = lean_obj::Value::from_obj(lean_obj::Value::as_obj(x).clone());
+        let bits = match v.limbs() {
+            Some(l) => {
+                let top = *l.last().expect("a big number has limbs");
+                64 * (l.len() as u64 - 1) + u64::from(64 - top.leading_zeros())
+            }
+            None => u64::from(64 - v.to_u64().expect("a small number").leading_zeros()),
+        };
+        let r = if bits == 0 {
+            w.clone()
+        } else {
+            w.sub(&Nat::from_u64(bits))
+        };
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(r))
+    }
 }
 
 /// `Nat.shiftLeft a s` (`@[extern "lean_nat_shiftl"]`: the runtime's).
@@ -1282,19 +1297,13 @@ pub fn eval_bne(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 /// `isSafeBitVecWidth w` (Lean/Util/SafeExponentiation.lean, v4.37): `w < UInt32.size`. v4.36 has no
 /// such guard (spec 036 FR4).
 fn safe_width(w: &Nat) -> bool {
-    {
-        let _ = w;
-        true
-    }
+    w < &Nat::small(1usize << 32)
 }
 
 /// `isSafeShiftLeft a n maxShift` (v4.37): `a == 0 || (n ≤ maxShift && n < UInt32.size)`; v4.36 has
 /// no such guard (spec 036 FR4).
 fn safe_shift_left(a: &Nat, n: &Nat, max_shift: &Nat) -> bool {
-    {
-        let _ = (a, n, max_shift);
-        true
-    }
+    a.is_zero() || (n <= max_shift && n < &Nat::small(1usize << 32))
 }
 
 /// `isSafeShiftLeftLits maxShiftLeft α β a b` (v4.37): `false` when `a <<< b` on literals is not safe
@@ -1639,10 +1648,7 @@ fn max_exponent(config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalS
 fn max_shift_left(
     config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
 ) -> Nat {
-    {
-        let _ = config;
-        Nat::small(65536)
-    }
+    config.max_shift_left().clone()
 }
 
 /// The `n`th argument of an application of `name` to `arity` arguments (`match_expr`).
@@ -1879,14 +1885,14 @@ pub fn eval_ground(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `evalGround config e`.
+/// `evalGround config e`; v4.37's entry borrows `e` (spec 036 FR4).
 #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_ground(
     d: &mut DSimpM<'_>,
     config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
-    e: Expr,
+    e: &Expr,
 ) -> Res<DResult> {
-    eval_ground(d, config, e)
+    eval_ground(d, config, e.clone())
 }
 
 /// `skipIfUnchanged e result`.

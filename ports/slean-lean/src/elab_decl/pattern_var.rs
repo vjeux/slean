@@ -231,7 +231,7 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     let resolve = |m: &mut lean_types::monad::TermM<'_>| {
         crate::elab::term::term_elab_m::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)
     };
-    let f = resolve(m.inner_mut())?;
+    let f = crate::elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)?;
     let Some(f) = f.get().cloned() else {
         return process_var(m, stx);
     };
@@ -356,7 +356,7 @@ pub fn process_ctor_app_core(
     let resolve = |m: &mut lean_types::monad::TermM<'_>| {
         crate::elab::term::term_elab_m::resolve_id_q(m, f_id.clone(), LString::new("pattern"), true)
     };
-    let r = resolve(m.inner_mut())?;
+    let r = crate::elab::term::term_elab_m::without_check_deprecated(m.inner_mut(), resolve)?;
     let f_name = match r.get().map(|e| e.view()) {
         Some(ExprView::Const { decl_name, .. }) => decl_name.clone(),
         _ => return throw_ctor_expected_t(m, LOption::some(f_id)),

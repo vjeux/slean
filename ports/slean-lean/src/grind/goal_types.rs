@@ -827,7 +827,7 @@ fn _c(g: &mut GoalM<'_>) {
 #[lean_obj::lean_export("Lean.Meta.Grind.pushEqHEq", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     // v4.37: `hasSameTypeI` (solvers only receive equalities whose types pass it).
-    let heq = !has_same_type(meta(g), lhs.clone(), rhs.clone())?;
+    let heq = !crate::grind::solvers_v437::has_same_type_i(g, &lhs, &rhs)?;
     push_eq_core(g, lhs, rhs, proof, heq)
 }
 

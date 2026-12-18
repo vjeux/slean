@@ -287,7 +287,7 @@ pub fn get_sparse_cases_on_info_core(
             .clone();
     crate::env::env_extension::map_find(
         // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
-        inhabited,
+        &inhabited,
         ext,
         env.clone(),
         name.clone(),

@@ -206,15 +206,11 @@ fn compute_imported_relevant_constants(
     // `env.constants.map₁.keysArray.filter`; from v4.37 `env.constants.map₁.foldl (fun cs n _ =>
     // cs.push n) #[] |>.filter` (the imported constants in their tries' order).
     let keys: Vec<Name> = {
-        use lean_types::lean::data::s_map::SMapApi as _;
-        slean_rt::containers::hash_map::raw::fold(
-            constants.map1().as_obj(),
-            Vec::new(),
-            |mut v, k, _| {
-                v.push(Name::cast_ref(k).clone());
-                v
-            },
-        )
+        use lean_types::lean::const_map::ConstMapApi as _;
+        slean_rt::containers::const_trie::fold(constants.map1().as_obj(), Vec::new(), |mut v, n, _| {
+            v.push(n.clone());
+            v
+        })
     };
     let names: Vec<Name> = keys
         .into_iter()

@@ -70,10 +70,13 @@ pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 fn cache_result(d: &mut DSimpM<'_>, e: &Expr, r: DResult) -> DResult {
     let key = ExprPtr::mk(e.clone());
     // v4.37 caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let transient = false;
+    let transient = crate::data::vocab::expr::has_mvar(e);
     d.inner_mut().state().update(|st| {
         if transient {
-            unreachable!()
+            {
+                let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
+                st.with_transient_cache(c.into_obj())
+            }
         } else {
             let c = Cache::from_obj(st.cache().clone()).insert(key, r.clone());
             st.with_cache(c.into_obj())
@@ -107,9 +110,13 @@ pub fn dsimp_impl(d: &mut DSimpM<'_>, e1: Expr) -> Res<DResult> {
         }
         let key = ExprPtr::mk(e1.clone());
         // v4.37 looks a term with metavariables up in `transientCache` (spec 036 FR4).
-        let transient = false;
+        let transient = crate::data::vocab::expr::has_mvar(&e1);
         if let Some(r) = d.inner().with_state(|st| {
-            let c = if transient { st.cache() } else { st.cache() };
+            let c = if transient {
+                st.transient_cache()
+            } else {
+                st.cache()
+            };
             Cache::cast_ref(c).find(&key).cloned()
         }) {
             return Ok(r);

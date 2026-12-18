@@ -304,8 +304,16 @@ fn with_decl_attrs_stx(
     stx: &Syntax,
 ) -> lean_obj::LArray<Attribute> {
     {
-        let _ = stx;
-        attrs
+        use lean_types::lean::elab::attributes::AttributeApi as _;
+        lean_obj::LArray::from_vec(
+            attrs
+                .iter()
+                .map(|a| {
+                    a.clone()
+                        .with_decl_attrs_stx_q(lean_types::Option::some(stx.clone()))
+                })
+                .collect(),
+        )
     }
 }
 

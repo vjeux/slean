@@ -29,7 +29,7 @@ crate::static_name! {
 
 /// Whether the test runs: the walk models v4.36's unifier only, so other versions unify every
 /// candidate.
-pub const ENABLED: bool = true;
+pub const ENABLED: bool = false;
 
 /// What the test reads of the context, fixed for one candidate.
 struct Ctx<'a> {

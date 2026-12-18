@@ -118,7 +118,7 @@ pub fn pack_mutual(
         )?;
         let ty = mk_forall_fvars(m, &ys, ty)?;
         let pre_def_new = first.clone().with_decl_name(new_fn.clone()).with_type(ty);
-        crate::elab::pre_definition::basic::add_as_axiom(m, &pre_def_new)?;
+        crate::elab::pre_definition::basic::add_as_axiom(m, pre_def_new.clone())?;
         let us = first
             .level_params()
             .iter()
@@ -204,7 +204,7 @@ pub fn pre_defs_from_unary_non_rec(
             .fold(lean_types::List::nil(), |l, n| {
                 lean_types::List::cons(lean_types::lean::level::Level::param(n.clone()), l)
             });
-        crate::elab::pre_definition::basic::add_as_axiom(m, unary)?;
+        crate::elab::pre_definition::basic::add_as_axiom(m, (*unary).clone())?;
         let mut out = Vec::with_capacity(pre_defs.len());
         for (fidx, pre_def) in pre_defs.iter().enumerate() {
             let perm = perm_bang(fpp, fidx);

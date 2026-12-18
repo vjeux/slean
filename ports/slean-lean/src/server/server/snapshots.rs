@@ -131,6 +131,7 @@ pub fn snapshot_run_command_elab_m(
         LOption::none(),
         LOption::none(),
         false,
+        lean_types::lean::core_m::DeprecationCheck::All,
     );
     // `c.run ctx |>.run' snap.cmdState`.
     let st = LeanRef::<CommandState>::alloc(snap.cmd_state().clone());

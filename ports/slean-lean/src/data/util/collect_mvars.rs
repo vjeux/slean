@@ -9,13 +9,24 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::HashSetExt;
 
-/// Up to v4.36: the visited subterms, compared structurally (`Std.HashSet Expr`).
-type Visited = HashSet<Expr>;
-fn key(e: &Expr) -> &Expr {
-    e
+use slean_rt::containers::TreeSetExt;
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+
+/// v4.37: the visited subterms, compared by pointer (`Std.HashSet Meta.Sym.ExprPtr`).
+type Visited = HashSet<lean_types::lean::meta::sym::expr_ptr::ExprPtr>;
+/// `{ expr := e }`: an `ExprPtr` is represented by its expression.
+fn key(e: &Expr) -> &lean_types::lean::meta::sym::expr_ptr::ExprPtr {
+    Value::cast_ref(e.as_obj())
 }
-/// Up to v4.36 the state has no set of the collected metavariables.
-type MVarSet = ();
+/// v4.37's `MVarIdSet` order: `Name.quickCmp` on the ids' names.
+fn mvar_cmp(a: &MVarId, b: &MVarId) -> std::cmp::Ordering {
+    slean_rt::containers::name::quick_cmp(
+        lean_types::init::prelude::Name::cast_ref(a.as_obj()),
+        lean_types::init::prelude::Name::cast_ref(b.as_obj()),
+    )
+}
+/// v4.37's `mvarSet`: the metavariables in `result`.
+type MVarSet = TreeSet<MVarId>;
 
 /// The state's fields, owned (in place when the state is exclusive).
 struct St {
@@ -31,15 +42,12 @@ impl St {
 
         St {
             visited: HashSet::from_obj(m.take(0)),
-            mvar_set: (),
-            result: LArray::from_obj(m.take(1)),
+            mvar_set: TreeSet::from_obj(m.take(1)),
+            result: LArray::from_obj(m.take(2)),
         }
     }
     fn state(self) -> State {
-        {
-            let () = self.mvar_set;
-            State::mk(self.visited, self.result)
-        }
+        State::mk(self.visited, self.mvar_set, self.result)
     }
     fn visit(&mut self, e: &Expr) {
         if !e.has_expr_mvar() || self.visited.contains(key(e)) {
@@ -80,6 +88,13 @@ impl St {
                 // v4.37 visits equal metavariables that are different objects, so it skips the
                 // ones already in `result` (`mvarSet`); up to v4.36 the structural visited set
                 // did.
+
+                if self.mvar_set.contains(mvar_cmp, mvar_id) {
+                    return;
+                }
+                let s = std::mem::replace(&mut self.mvar_set, TreeSet::empty());
+                self.mvar_set = s.insert(mvar_cmp, mvar_id.clone());
+
                 let r = std::mem::replace(&mut self.result, LArray::new());
                 self.result = r.push(mvar_id.clone());
             }
@@ -124,5 +139,10 @@ pub fn inst_inhabited_state() -> lean_obj::Obj {
     .finish();
     let empty: LArray<lean_obj::Obj> = LArray::new();
 
-    lean_obj::Obj::new_ctor(0, [set, empty.into_obj()], 0).finish()
+    lean_obj::Obj::new_ctor(
+        0,
+        [set, TreeSet::<MVarId>::empty().into_obj(), empty.into_obj()],
+        0,
+    )
+    .finish()
 }

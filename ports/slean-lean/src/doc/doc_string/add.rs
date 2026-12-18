@@ -1055,7 +1055,7 @@ pub fn add_inherited_doc_string_term(
         let inhabited = Inhabited::mk(Name::anonymous());
         crate::env::env_extension::map_find(
             // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
-            inhabited,
+            &inhabited,
             &ext,
             env,
             n.clone(),

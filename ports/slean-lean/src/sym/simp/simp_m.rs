@@ -265,7 +265,7 @@ pub fn cache_result(d: &mut SimpM<'_>, e: &Expr, r: SResult) -> SResult {
     use slean_rt::containers::PersistentHashMapExt;
     let key = ExprPtr::mk(e.clone());
     // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let cd = result_is_context_dependent(&r) || false;
+    let cd = result_is_context_dependent(&r) || crate::data::vocab::expr::has_mvar(e);
     d.inner_mut().state().update(|st| {
         if cd {
             let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
@@ -447,7 +447,7 @@ pub fn cache_result_red_arg(
     use slean_rt::containers::PersistentHashMapExt;
     let e = Expr::from_obj(e);
     // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let has_mvar = false;
+    let has_mvar = crate::data::vocab::expr::has_mvar(&e);
     let key = ExprPtr::mk(e);
     let r = SResult::from_obj(r);
     let cd = result_is_context_dependent(&r) || has_mvar;

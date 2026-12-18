@@ -444,8 +444,11 @@ fn check_infer_type_cache(
     // v4.37's cache is a `BudgetedCache` (lookups by hash, verified by a budgeted comparison) this
     // port does not read: `inferTypeImp` and `inferTypeImp.infer` are held there (ports-compat.txt),
     // so this runs only up to v4.36.
-
-    check_infer_type_cache_v436(m, e, infer)
+    {
+        let _ = e;
+        lean::core_check_interrupted(m.inner_mut())?;
+        infer(m)
+    }
 }
 
 /// `checkInferTypeCache e inferType` up to v4.36 (a `PersistentHashMap` keyed by expression and

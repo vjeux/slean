@@ -375,9 +375,9 @@ fn format_q_dynlib_facet_config() -> Closure {
 // `importInfoFacetConfig`: v4.37 rewrote it (its lambdas changed), and ports-compat holds it there,
 // so the facet map takes Lean's compiled global.
 
-lean_obj::import! {
-    pap fn fetch_import_info() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__0___boxed" / 8;
-    pap fn format_import_info_facet_config_lam_1() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__1___boxed" / 2;
+lean_obj::global! {
+    /// v4.37's compiled `Lake.Module.importInfoFacetConfig`.
+    pub static IMPORT_INFO_FACET_CONFIG: Obj = "l_Lake_Module_importInfoFacetConfig";
 }
 configs! {
     #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig", module = "Lake.Build.Module")] module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info().into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_1().into_obj(), true, true;

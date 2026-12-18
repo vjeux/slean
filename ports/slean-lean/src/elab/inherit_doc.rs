@@ -159,7 +159,7 @@ fn find_inherited(env: LeanEnvironment, n: &Name) -> Option<Name> {
     let inhabited = Inhabited::mk(Name::anonymous());
     crate::env::env_extension::map_find(
         // v4.37's compiled `MapDeclarationExtension.find?` borrows the instance.
-        inhabited,
+        &inhabited,
         &ext,
         env,
         n.clone(),

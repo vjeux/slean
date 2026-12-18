@@ -329,7 +329,7 @@ pub fn config_to_key(c: &Config) -> u64 {
         | (b(c.zeta_unused()) << 22)
         | b(c.can_unfold_predicate_config()) << 23;
     // v4.37's `stringLitToCtor` (Lean/Meta/Basic.lean:248 there).
-    key
+    key | (b(c.string_lit_to_ctor()) << 24)
 }
 
 /// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.

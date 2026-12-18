@@ -140,7 +140,7 @@ pub fn terminal_action(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
-    let saved = None;
+    let saved = save_state_if_tracing(m)?;
     let goal0 = goal.clone();
     let (progress, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
@@ -151,7 +151,7 @@ pub fn terminal_action(
     if progress {
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
-        } else if false {
+        } else if tracing(m)? {
             let r = call_k(m, kp, goal2)?;
             record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
         } else {
@@ -242,7 +242,10 @@ pub fn solver_action(
     })?;
     // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
     // no fact was propagated.
-    let result = result;
+    let result = match result {
+        CheckResult::Progress => CheckResult::Propagated,
+        r => r,
+    };
     match result {
         CheckResult::None => call_k(m, kna, goal2),
         CheckResult::Progress => call_k(m, kp, goal2),
@@ -483,7 +486,7 @@ pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     }
     if let ActionResultView::Closed { seq } = r.view() {
         let seq = seq.clone();
-        if false {
+        if seq.is_nil() {
             return Ok(r);
         }
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();

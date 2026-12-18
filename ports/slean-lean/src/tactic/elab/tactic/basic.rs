@@ -250,7 +250,14 @@ pub(crate) fn without_check_deprecated_tactic<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
 ) -> R {
-    { with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x) }
+    {
+        use lean_types::lean::core_m::ContextApi as _;
+        let ctx = core(t)
+            .ctx()
+            .clone()
+            .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
+        with_core_ctx(t, &ctx, x)
+    }
 }
 
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
@@ -440,7 +447,7 @@ pub fn mk_initial_tactic_info(t: &mut TacticM<'_>, stx: &Syntax) -> lean_obj::Ob
     // On >= v4.37, stock `evalTactic` may call this function while omitting unused `Core.State`
     // (`x8`), so avoid reading `core(t)` there (defense in depth, spec 036 FR4).
     let goals_before = get_unsolved_goals(t);
-    let info_disabled = !core(t).with_state(|s| s.info_state().enabled());
+    let info_disabled = false;
     let mctx_before = if info_disabled || crate::elab::info_tree::batch::elide_tactic_before_state()
     {
         crate::core::rt::imports::metavar_context_default()
@@ -831,8 +838,7 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     let s = t.save_state()?;
                     // v4.33-v4.35 do not turn the check off under a deprecated tactic; v4.37
                     // runs `evalTactic` compiled (spec 036).
-                    let deprecated =
-                        crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind);
+                    let deprecated = false;
                     if deprecated {
                         without_check_deprecated_tactic(t, |t| {
                             expand_eval_entry(t, stx, s, macros, eval_fns)

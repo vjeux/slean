@@ -406,7 +406,7 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
         .async_mode()
         .clone();
     let Some(info) = crate::env::env_extension::map_find(
-        inst,
+        &inst,
         &ext,
         env,
         decl_name.clone(),
@@ -774,7 +774,7 @@ pub(crate) fn eqn_info_find(
         .async_mode()
         .clone();
     crate::env::env_extension::map_find(
-        inst,
+        &inst,
         &ext,
         env,
         n.clone(),

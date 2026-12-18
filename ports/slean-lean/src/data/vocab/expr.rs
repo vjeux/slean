@@ -91,8 +91,8 @@ pub fn is_strict_implicit(bi: BinderInfo) -> bool {
 /// `Expr.Data.hash` (`UInt32` from v4.37, `UInt64` up to v4.36, spec 036 FR3).
 
 #[lean_obj::lean_export("Lean.Expr.Data.hash", boxed)]
-pub fn data_hash(c: u64) -> u64 {
-    c as u32 as u64
+pub fn data_hash(c: u64) -> u32 {
+    c as u32
 }
 
 /// `Expr.Data.approxDepth`.

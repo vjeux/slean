@@ -62,6 +62,11 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 /// disabled (`Context.anchors`).
 #[lean_obj::lean_export("Lean.Meta.Grind.getAnchor", boxed)]
 pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
+    use lean_types::lean::meta::tactic::grind::types::ContextApi as _;
+    if !g.inner().ctx().anchors() {
+        return Ok(0);
+    }
+
     get_anchor_core(g, e)
 }
 
@@ -225,4 +230,48 @@ pub fn inst_has_anchor_expr_with_anchor() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| anchor_paps::has_anchor_lam().into_obj());
     V.get().clone()
+}
+
+/// `registerFVarAnchor fvarId` (Types.lean, v4.37): the anchor of a local variable just
+/// introduced in the current goal, `mixHash introBase (hash numIntros)` (when anchors are enabled).
+pub fn register_fvar_anchor(
+    g: &mut lean_types::monad::GoalM<'_>,
+    fvar_id: &lean_types::lean::expr::FVarId,
+) -> Res<()> {
+    use lean_types::lean::meta::tactic::grind::types::{
+        ContextApi as _, GoalApi as _, GoalStateApi as _,
+    };
+    if !crate::grind::handles::grind_ctx(g).anchors() {
+        return Ok(());
+    }
+    let (intro_base, num_intros) = g.with_state(|goal| {
+        let gs = goal.to_goal_state();
+        (gs.intro_base(), gs.num_intros().clone())
+    });
+    let anchor = mix_hash(intro_base, nat_hash(&num_intros));
+    let next = num_intros.add(&Nat::small(1));
+    crate::grind::goal_types::modify_goal_state(g, |gs| gs.update(|s| s.with_num_intros(next)));
+    let key = fvar_id.clone();
+    g.inner_mut().inner_mut().state().update(|s| {
+        let m = PersistentHashMap::<lean_types::lean::expr::FVarId, Boxed<u64>>::from_obj(
+            s.fvar_anchors().clone(),
+        )
+        .insert(key, Boxed::new(anchor));
+        s.with_fvar_anchors(m.into_obj())
+    });
+    Ok(())
+}
+
+/// `Goal.setIntroBase goal base` (v4.37): the provenance of the variables introduced next.
+pub fn goal_set_intro_base(
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    base: u64,
+) -> lean_types::lean::meta::tactic::grind::types::Goal {
+    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
+    let gs = goal
+        .to_goal_state()
+        .clone()
+        .with_intro_base(base)
+        .with_num_intros(Nat::small(0));
+    goal.with_to_goal_state(gs)
 }

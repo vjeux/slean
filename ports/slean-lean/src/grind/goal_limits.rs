@@ -44,7 +44,7 @@ pub fn check_max_instances_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
 pub fn check_max_case_split(g: &mut GoalM<'_>) -> Res<bool> {
     // spec 036 FR4: v4.37 counts case splits differently (its Split.State has no `num`): its compiled original.
 
-    check_max_case_split_v436(g)
+    check_max_case_split_c(g)
 }
 
 fn check_max_case_split_v436(g: &mut GoalM<'_>) -> Res<bool> {

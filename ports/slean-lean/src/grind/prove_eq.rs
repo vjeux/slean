@@ -61,7 +61,7 @@ fn go(g: &mut GoalM<'_>, s: &mut Abs, offset: usize, lhs: &Expr, rhs: &Expr) -> 
     if lhs.ptr_eq(rhs) {
         return Ok(Some(lhs.clone()));
     }
-    let depth = 0;
+    let depth = offset;
     let key = Prod::new(lhs.clone(), rhs.clone());
     if let Some(e) = s.cache.get(depth).and_then(|c| c.get(&key)) {
         return Ok(Some(e.clone()));
@@ -213,10 +213,6 @@ fn go_core(
 /// `x_i`. Before v4.37 Lean never increments its counter, so every binder is named `_x_0`.
 fn mk_lambda_with_body_and_var_type(var_types: &[Expr], b: Expr) -> Expr {
     var_types.iter().enumerate().fold(b, |f, (i, t)| {
-        let i = {
-            let _ = i;
-            0
-        };
         let name = slean_init::core_data::init::meta::defs::name_append_index_after(
             X.get().clone(),
             Nat::from_u64(i as u64),
@@ -257,6 +253,9 @@ fn abstract_ground_mismatches_q(
     );
     // From v4.37 `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
     let (mut lhss, mut rhss) = (s.lhss, s.rhss);
+
+    lhss.reverse();
+    rhss.reverse();
 
     let l = lhss.into_iter().fold(f.clone(), Expr::app);
     let r = rhss.into_iter().fold(f, Expr::app);

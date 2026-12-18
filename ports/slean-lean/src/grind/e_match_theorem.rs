@@ -404,6 +404,7 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
             false,                      // lax
             false,                      // suggestions
             false,                      // locals
+            n(1024),                    // branches
             n(9),                       // splits
             n(5),                       // ematch
             n(8),                       // gen
@@ -420,19 +421,22 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
             true,                       // etaStruct
             true,                       // funext
             true,                       // lookahead
-            true,                       // verbose
+            false,                      // verbose
             true,                       // clean
             false,                      // qlia
             true,                       // mbtc
             true,                       // zetaDelta
             true,                       // zeta
             false,                      // distrib
+            n(0),                       // maxChar
             true,                       // ring
             n(100000),                  // ringSteps
             n(1024),                    // ringMaxDegree
             true,                       // linarith
             true,                       // lia
             n(10000),                   // liaSteps
+            n(8),                       // liaReorders
+            n(16),                      // liaReorderCases
             true,                       // hom
             true,                       // ac
             n(1000),                    // acSteps

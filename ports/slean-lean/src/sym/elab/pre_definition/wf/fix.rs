@@ -1032,6 +1032,7 @@ fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context 
 fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState {
     use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
 
+    // v4.37's `Term.State` gains `stuckTCMVars` (an empty set).
     TermState::mk(
         lean_types::List::nil(),
         Obj::boxed(1),
@@ -1040,6 +1041,7 @@ fn term_state_default() -> lean_types::lean::elab::term::term_elab_m::TermState 
         lean_types::List::nil(),
         Obj::boxed(1),
         lean_types::List::nil(),
+        Obj::boxed(1),
     )
 }
 

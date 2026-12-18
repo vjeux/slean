@@ -676,6 +676,8 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
 pub fn register_reserved_name_predicate(
     p: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    return register_reserved_name_predicate_with(always_candidate(), p);
+
     #[allow(unreachable_code)]
     if !crate::data::util::importing_flag::initializing() {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};

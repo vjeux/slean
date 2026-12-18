@@ -174,7 +174,7 @@ pub fn un_replace_rec_apps(
     }
     crate::sym::elab::pre_definition::util::without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
-            crate::elab::pre_definition::basic::add_as_axiom(m, p)?;
+            crate::elab::pre_definition::basic::add_as_axiom(m, (*p).clone())?;
         }
         let perm_bang = |i: usize| -> LArray<lean_types::Option<Nat>> {
             match fixed_param_perms.perms().get(i) {

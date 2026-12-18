@@ -121,12 +121,12 @@ pub fn mk_int_lit_k(k: &Int) -> Expr {
 
 /// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.
 fn coeff_expr(k: &Int) -> Expr {
-    int_to_expr(k)
+    mk_int_lit_k(k)
 }
 
 /// A variable, exponent or cast numeral: `toExpr n` before v4.37, `mkRawNatLit n` from it.
 fn nat_arg_expr(n: &Nat) -> Expr {
-    nat_to_expr(n)
+    crate::data::vocab::expr::mk_raw_nat_lit(n.clone())
 }
 
 /// `ofPower p`: `Power.mk x k`.

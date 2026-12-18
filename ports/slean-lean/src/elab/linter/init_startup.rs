@@ -58,7 +58,15 @@ pub fn init_fn_core_internal_linter_set() -> Result<(), lean_types::init::system
             slean_rt::containers::name::quick_cmp,
             crate::core::rt::names::name(&["linter", "coreInternal", "internalModule"]),
         );
-    let set = set;
+    let set = set
+        .insert(
+            slean_rt::containers::name::quick_cmp,
+            crate::core::rt::names::name(&["linter", "csimpNoncomputable"]),
+        )
+        .insert(
+            slean_rt::containers::name::quick_cmp,
+            crate::core::rt::names::name(&["linter", "redundantVisibility"]),
+        );
     crate::elab::linter::init::add_builtin_linter_set(
         lean_obj::Shared::new(crate::core::rt::names::name(&["linter", "coreInternal"]))
             .into_inner(),

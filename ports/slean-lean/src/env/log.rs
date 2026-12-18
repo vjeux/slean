@@ -499,7 +499,7 @@ pub fn append_description_widget_if_named(msg: MessageData) -> MessageData {
     };
     // v4.36 ports the constant (generated); other versions read the compiled original's.
     let javascript_hash =
-        Module::cast_ref(&crate::env::log::lean_consts::c_l_lean_errordescriptionwidget())
+        Module::cast_ref(&crate::elab::error_explanation::error_description_widget())
             .javascript_hash();
     let code = slean_init::core_data::init::data::to_string::name::name_to_string(error_name, true);
     let mut url = String::from(

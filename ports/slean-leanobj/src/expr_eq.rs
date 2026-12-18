@@ -632,6 +632,11 @@ lean_obj::export! {
 // v4.37's budgeted equality (`Expr.eqvBudgeted`/`equalBudgeted`, a `BaseIO LBool` whose C
 // function takes no world and returns the `LBool`), ported in [`crate::expr_eq_budgeted`].
 
+lean_obj::export! {
+    native fn lean_expr_eqv_budgeted(a: &Expr, b: &Expr, budget: usize) -> u8 = crate::expr_eq_budgeted::expr_eqv_budgeted;
+    native fn lean_expr_equal_budgeted(a: &Expr, b: &Expr, budget: usize) -> u8 = crate::expr_eq_budgeted::expr_equal_budgeted;
+}
+
 #[cfg(test)]
 mod pair_cache_tests {
     use super::PairCache;

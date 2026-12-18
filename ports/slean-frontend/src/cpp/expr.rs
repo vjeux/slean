@@ -7,7 +7,7 @@ use slean_leanobj::abi::internal_panic;
 // `lean_expr_mk_data`'s hash: a `uint64_t` until v4.36, a `uint32_t` from v4.37 (spec 036 FR3).
 
 lean_obj::export! {
-    native fn lean_expr_mk_data(hash: u64, bvar_range: &Nat, approx_depth: u32, has_fvar: u8, has_expr_mvar: u8, has_level_mvar: u8, has_level_param: u8) -> u64 = crate::cpp::expr::mk_data;
+    native fn lean_expr_mk_data(hash: u32, bvar_range: &Nat, approx_depth: u32, has_fvar: u8, has_expr_mvar: u8, has_level_mvar: u8, has_level_param: u8) -> u64 = crate::cpp::expr::mk_data;
 }
 
 lean_obj::export! {

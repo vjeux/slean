@@ -1036,7 +1036,11 @@ pub fn simprocs_add(
     let opts = c.ctx().to_cold().options().clone();
     // v4.37 takes a builtin simproc from the builtin table first (a builtin simproc is missing
     // from environments that do not import its module), then `getSimprocFromDecl`.
-    let builtin_first = None;
+    let builtin_first = builtin_simproc_decls_ref()
+        .get()
+        .procs()
+        .get(&decl_name)
+        .cloned();
     // `getSimprocFromDecl` lifted from `ImportM` (`liftIOCore`: an IO error at the current ref).
     let from_decl = match builtin_first {
         Some(p) => Ok(p),

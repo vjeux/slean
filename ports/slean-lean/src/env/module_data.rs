@@ -342,6 +342,8 @@ pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
+    return save_module_data_parts_v4_37(m, parts.clone());
+
     #[allow(unreachable_code)]
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {

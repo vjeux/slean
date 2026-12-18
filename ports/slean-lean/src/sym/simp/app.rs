@@ -765,7 +765,7 @@ fn mk_non_rfl_result(
     // v4.37: `subst` with the original arguments in place of the simplified ones, kept only when
     // there is a `.subsingletonInst` argument (its class changed exactly when it differs between
     // the two instantiations), spec 036 FR4.
-    let v437 = false;
+    let v437 = true;
     let keep_old = v437 && has_inst;
     let mut subst_old: Vec<Expr> = Vec::new();
     let args = e.get_app_args();

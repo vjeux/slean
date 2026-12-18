@@ -37,9 +37,7 @@ const MACROS: [(&str, &str, bool); 6] = [
     lean_src = "Lean/Elab/ErrorExplanation.lean:20"
 )]
 pub fn error_description_widget() -> lean_obj::Obj {
-    // The module built here (no generated constant on <= v4.35 or v4.37; Lean/Log.lean's
-    // definition is the same in all three).
-    #[allow(dead_code)] // v4.36 reads its generated constant.
+    // The module built here (v4.37's IR has no closed constant of it).
     fn built() -> lean_obj::Obj {
         {
             static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -54,7 +52,7 @@ pub fn error_description_widget() -> lean_obj::Obj {
         }
     }
 
-    crate::env::log::lean_consts::c_l_lean_errordescriptionwidget()
+    built()
 }
 
 /// `expandNamedErrorMacro stx`: ``(Lean.<fn> $[$ref]? $(quote id.getId) m! $msg)`` for an

@@ -1002,7 +1002,7 @@ fn add_import_closure() -> Obj {
 pub(crate) fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
     // v4.37's constants module does not close over it (spec 036 FR4): built, as before v4.36.
 
-    List::from_obj(crate::tactic::meta::tactic::library_search::lean_consts::c_l_lean_meta_librarysearch_droppedkeys())
+    dropped_keys_built()
 }
 
 /// `droppedKeys` built value by value.

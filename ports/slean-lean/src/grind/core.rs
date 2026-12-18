@@ -450,7 +450,7 @@ fn add_eq_go(
     let heq_proofs = is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs();
     // v4.37 (#15871): `rhsRoot` is retrieved again, since it may be a parent of `lhsRoot.self` whose
     // `congr` field `reinsertParents` updated; the merge below uses the retrieved node.
-    let rhs_root_now = rhs_root.clone();
+    let rhs_root_now = get_enode(g, rhs_root.self_())?;
     let rhs_root = &rhs_root_now;
     let new_rhs = rhs_root
         .clone()
@@ -462,7 +462,7 @@ fn add_eq_go(
     propagate_beta(g, &lams1, &fns1)?;
     propagate_beta(g, &lams2, &fns2)?;
     let to_propagate_solvers =
-        crate::grind::types_solvers::solvers_merge_terms(g, rhs_root, lhs_root)?;
+        crate::grind::solvers_v437::merge_terms(g, rhs_root, lhs_root, heq_proofs)?;
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
     if !is_inconsistent(g)? {
@@ -597,6 +597,24 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     r
 }
 
+/// v4.37's `ToProcessElement.internalizeRhsAddEq lhs rhs proof gen` (`processToDoImpl`):
+/// `internalize rhs gen`, then `addEqStep lhs rhs proof false`. `false` for another element.
+fn process_internalize_rhs_add_eq(g: &mut GoalM<'_>, el: &ToProcessElement) -> Res<bool> {
+    let ToProcessElementView::InternalizeRhsAddEq {
+        lhs,
+        rhs,
+        proof,
+        generation,
+    } = el.view()
+    else {
+        return Ok(false);
+    };
+    let (l, r, p, gen_) = (lhs.clone(), rhs.clone(), proof.clone(), generation.clone());
+    crate::grind::internalize::internalize_impl(g, r.clone(), gen_, LOption::none())?;
+    add_eq_step(g, l, r, p, false)?;
+    Ok(true)
+}
+
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl", symbol = "lean_grind_process_to_do", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
@@ -651,7 +669,9 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                     solvers_new_diseq(g, &id, l, r)?;
                 }
                 _ => {
-                    return Ok(());
+                    if !process_internalize_rhs_add_eq(g, &next)? {
+                        return Ok(());
+                    }
                 }
             }
         };
@@ -867,7 +887,7 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
 /// `hasSameTypeI` from v4.37 (the congruence is missed when the types are definitionally equal only
 /// with `default` transparency).
 fn same_type_for_congr(g: &mut GoalM<'_>, f: &Expr, h: &Expr) -> Res<bool> {
-    has_same_type(meta(g), f.clone(), h.clone())
+    crate::grind::solvers_v437::has_same_type_i(g, f, h)
 }
 
 fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {
@@ -1118,7 +1138,7 @@ pub fn propagate_unit_const_funs(
         let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
         let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
         // v4.37: the proof relates the two lambdas used (v4.36 used each list's first).
-        let h = crate::grind::proof::mk_eq_proof(g, l1[0].clone(), l2[0].clone())?;
+        let h = crate::grind::proof::mk_eq_proof(g, lam1.clone(), lam2.clone())?;
         let cf = crate::meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
         let p = crate::grind::meta_calls::mk_expected_prop_hint(cf, eq);

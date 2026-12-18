@@ -460,12 +460,13 @@ pub mod mutual {
     /// `t₁ ⊕' t₂ ⊕' t₃` as the right-nested chain of v4.36.
     pub fn pack_type(m: &mut MetaM<'_>, ds: &[Expr]) -> R<Expr> {
         {
-            let (last, rest) = ds.split_last().expect("Mutual.packType: an empty array");
-            let mut r = last.clone();
-            for d in rest.iter().rev() {
-                r = crate::meta::app_builder::mk_app_m(m, N_PSUM.get(), &[d.clone(), r])?;
+            if ds.len() <= 1 {
+                return Ok(ds.first().cloned().unwrap_or_else(default_expr));
             }
-            Ok(r)
+            let k = num_left(ds.len());
+            let l = pack_type(m, &ds[..k])?;
+            let r = pack_type(m, &ds[k..])?;
+            crate::meta::app_builder::mk_app_m(m, N_PSUM.get(), &[l, r])
         }
     }
 
@@ -490,8 +491,9 @@ pub mod mutual {
                     );
                 };
                 {
-                    let mut r = vec![ab[0].clone()];
-                    r.extend(unpack_type(m, n - 1, &ab[1])?);
+                    let k = num_left(n);
+                    let mut r = unpack_type(m, k, &ab[0])?;
+                    r.extend(unpack_type(m, n - k, &ab[1])?);
                     Ok(r)
                 }
             }
@@ -541,30 +543,58 @@ pub mod mutual {
                 ))
             }
         }
-        { go(m, num_funcs, fidx, arg, 0, domain) }
+        {
+            let _ = go;
+            if num_funcs <= 1 {
+                return Ok(arg.clone());
+            }
+            let t = whnf_d(m, domain.clone())?;
+            let f = t.get_app_fn().clone();
+            let args = t.get_app_args();
+            if args.len() != 2 {
+                return Ok(panic_expr(
+                    "Lean.Meta.ArgsPacker.Mutual.pack",
+                    283,
+                    4,
+                    "assertion violation: args.size == 2\n    ",
+                ));
+            }
+            let k = num_left(num_funcs);
+            if fidx < k {
+                let r = pack(m, k, &args[0], fidx, arg)?;
+                Ok(app_n(
+                    konst(N_PSUM_INL.get(), const_levels(&f)),
+                    &[args[0].clone(), args[1].clone(), r],
+                ))
+            } else {
+                let r = pack(m, num_funcs - k, &args[1], fidx - k, arg)?;
+                Ok(app_n(
+                    konst(N_PSUM_INR.get(), const_levels(&f)),
+                    &[args[0].clone(), args[1].clone(), r],
+                ))
+            }
+        }
     }
 
     /// `Mutual.unpack numFuncs expr`.
     pub fn unpack(num_funcs: usize, expr: &Expr) -> Option<(usize, Expr)> {
         {
-            let mut funidx = 0;
-            let mut e = expr.clone();
-            while funidx + 1 < num_funcs {
-                if crate::data::vocab::expr::is_app_of_arity(&e, N_PSUM_INR.get(), Nat::small(3)) {
-                    e = e.get_app_args()[2].clone();
-                    funidx += 1;
-                } else if crate::data::vocab::expr::is_app_of_arity(
-                    &e,
-                    N_PSUM_INL.get(),
-                    Nat::small(3),
-                ) {
-                    e = e.get_app_args()[2].clone();
-                    break;
-                } else {
-                    return None;
-                }
+            if num_funcs <= 1 {
+                return Some((0, expr.clone()));
             }
-            Some((funidx, e))
+            let k = num_left(num_funcs);
+            if crate::data::vocab::expr::is_app_of_arity(expr, N_PSUM_INL.get(), Nat::small(3)) {
+                unpack(k, &expr.get_app_args()[2])
+            } else if crate::data::vocab::expr::is_app_of_arity(
+                expr,
+                N_PSUM_INR.get(),
+                Nat::small(3),
+            ) {
+                let (funidx, e) = unpack(num_funcs - k, &expr.get_app_args()[2])?;
+                Some((k + funidx, e))
+            } else {
+                None
+            }
         }
     }
 
@@ -606,7 +636,10 @@ pub mod mutual {
                 Ok(instantiate1(&binding_body(&types[i]), x))
             }
         }
-        { go(m, types, &u, x, 0) }
+        {
+            let _ = go;
+            go_balanced(m, &u, types, x)
+        }
     }
 
     /// v4.37's `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
@@ -729,7 +762,7 @@ pub mod mutual {
     /// `casesOn x codomain alts` (private). From v4.37 on, the case splits follow the balanced `PSum`
     /// tree.
     fn cases_on(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
-        cases_on_chain(m, x, codomain, alts)
+        cases_on_balanced(m, x, codomain, alts)
     }
 
     /// v4.37's `casesOn x codomain alts`: `PSum.casesOn` on `x`, each half of `alts` in a branch.

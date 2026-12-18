@@ -23,7 +23,7 @@ fn id_of(
     pick: impl FnOnce(ClassifyResultView<'_>) -> Option<&Nat>,
 ) -> Res {
     // v4.37: slean-sym's `classify?` port takes the type borrowed there.
-    let r = crate::sym::arith::classify::entry_classify_q(sym(g), ty)?;
+    let r = crate::sym::arith::classify::classify_q(sym(g), &ty)?;
     Ok(LOption::from_option(pick(r.view()).cloned()))
 }
 

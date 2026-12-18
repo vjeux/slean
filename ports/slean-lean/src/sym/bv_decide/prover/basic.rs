@@ -146,6 +146,8 @@ macro_rules! compiled_bv_logical_to_string {
     };
 }
 
+compiled_bv_logical_to_string!();
+
 /// `closeWithBVReflection g unsatProver`: the goal reflected (`reflectBV`, under its context) and
 /// handed to `unsatProver`, in a fresh `LemmaM` run (its lemmas dropped).
 pub fn close_with_bv_reflection(

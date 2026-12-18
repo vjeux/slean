@@ -1497,7 +1497,7 @@ fn build_induction_body_core(
                 crate::env::core_m_ops::mk_arrow(m.inner_mut(), e_type, goal.clone())?;
             // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
             let (mask, abs_motive_body) =
-                mk_lambda_fvars_masked_with(m, &discrs, &motive_body, false)?;
+                mk_lambda_fvars_masked_with(m, &discrs, &motive_body, true)?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let ds = discrs.clone();
             let on_alt = m2_closure(4, move |m, st, mut args| {
@@ -1573,7 +1573,7 @@ fn build_induction_body_core(
         // A match not refining the parameter, still split into separate cases.
         if remaining.is_empty() {
             // `(checkTypeCorrect := true)` from v4.37 (spec 036 FR4).
-            let (mask, abs_motive_body) = mk_lambda_fvars_masked_with(m, &discrs, goal, false)?;
+            let (mask, abs_motive_body) = mk_lambda_fvars_masked_with(m, &discrs, goal, true)?;
             let (te, tc, r) = (to_erase.to_vec(), to_clear.to_vec(), is_rec_call.clone());
             let (o, n) = (old_ih.clone(), new_ih.clone());
             let on_alt = m2_closure(4, move |m, st, mut args| {
@@ -3446,7 +3446,7 @@ fn map_decl_find<T: Value>(
         .clone();
     // `EnvExtension.find?` borrows its `Inhabited` instance from v4.37 (spec 036 FR4).
     crate::env::env_extension::map_find(
-        inst,
+        &inst,
         ext,
         env,
         n.clone(),
@@ -4096,6 +4096,7 @@ pub mod exports {
         super::abstract_independent_mvars(m, &v, crate::tactic::calls::nat_to_usize(&index), &e)
     }
 
+    /// v4.37's entry takes `checkTypeCorrect` too.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.mkLambdaFVarsMasked",
         boxed
@@ -4104,10 +4105,11 @@ pub mod exports {
         m: &mut MetaM<'_>,
         xs: LArray<Expr>,
         e: Expr,
+        check_type_correct: bool,
     ) -> MetaResult<Prod<LArray<lean_types::Boxed<bool>>, Expr>> {
         crate::tactic_meta::init_ports();
         let v: Vec<Expr> = xs.iter().cloned().collect();
-        super::mk_lambda_fvars_masked(m, &v, &e).map(|(mask, e)| {
+        super::mk_lambda_fvars_masked_with(m, &v, &e, check_type_correct).map(|(mask, e)| {
             Prod::new(
                 LArray::from_vec(mask.into_iter().map(lean_types::Boxed::new).collect()),
                 e,

@@ -481,7 +481,15 @@ pub mod defaults {
 
         // v4.37 added `natCastSet`, `natCasts` and `hasIntCast` (spec 036 FR4).
 
-        RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
+        RingState::mk(
+            VARS_EMPTY.get().clone(),
+            m.clone(),
+            m,
+            lean_types::lean::data::persistent_hash_set::PersistentHashSet::<ExprPtr>::empty()
+                .into_obj(),
+            VARS_EMPTY.get().clone(),
+            false,
+        )
     });
     static COMM_RING_STATE: LeanLazy<CommRingState> = LeanLazy::new(|| {
         let a = COMM_RING_ARRAY_EMPTY.get().clone();

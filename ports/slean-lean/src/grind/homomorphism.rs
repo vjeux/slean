@@ -451,7 +451,22 @@ fn fire_preds(g: &mut GoalM<'_>, e: &Expr, generation: &Nat) -> Res<()> {
 /// #15859), heterogeneous ones too from v4.37, and raw `Nat` literals (#15857, v4.37) are not
 /// internalized. Before v4.37 only `Eq` applications are skipped.
 fn is_forbidden(e: &Expr) -> bool {
-    const_head(e).is_some_and(|h| h == EQ.get())
+    {
+        let mut f = e;
+        while let ExprView::App { r#fn, .. } = f.view() {
+            f = r#fn;
+        }
+        match f.view() {
+            ExprView::Const { decl_name, .. } => {
+                decl_name == EQ.get() || decl_name == HEQ_FORBIDDEN.get()
+            }
+            ExprView::Lit { a0 } => matches!(
+                a0.view(),
+                lean_types::lean::expr::LiteralView::NatVal { .. }
+            ),
+            _ => false,
+        }
+    }
 }
 
 /// `internalize e parent?`: `e` rewritten by the homomorphism theorems (the result asserted equal
@@ -497,7 +512,14 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
         crate::grind::handles::trace_goal(g, CLS_HOM.get(), |_| Ok(m!(a, "\n===>\n", b)))?;
         // v4.37: ground evaluation steps proved by `Eq.refl` may only type check at default
         // transparency (#15867): the proof carries the expected proposition.
-        let h = h;
+        let h = {
+            let eq = crate::grind::meta_calls::mk_eq(
+                crate::grind::handles::meta(g),
+                e.clone(),
+                rexpr.clone(),
+            )?;
+            crate::meta::app_builder::mk_expected_prop_hint(h, eq)
+        };
         crate::grind::goal_types::push_eq(g, e, rexpr, h)
     } else {
         fire_preds(g, &e, &generation)
@@ -1159,9 +1181,9 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
     let thms = get_thms(g)?;
     let config =
         // v4.37 added `maxShiftLeft := 65536` (spec 036 FR4).
-
-            EvalStepConfig::mk(Nat::from_u64(255), false)
-
+        
+            EvalStepConfig::mk(Nat::from_u64(255), Nat::from_u64(65536), false)
+        
     ;
     Ok(mk_rewriter_lam_0_pap(
         goal.into_obj(),

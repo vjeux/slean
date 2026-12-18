@@ -23,11 +23,12 @@ use slean_sat::bitblast::{
 };
 use slean_sat::lrat::Nat;
 
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
-    BoolExpr, BoolExprView, Gate,
+/// `Std.Tactic.BVDecide.BVLogicalExpr`: from v4.37 an inductive of its own (the same
+/// constructors, with a computed `hashCode`) instead of `BoolExpr BVPred`.
+pub use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+    BVLogicalExprView as BoolExprView, Gate,
 };
-/// `Std.Tactic.BVDecide.BVLogicalExpr`.
-pub type BVLogicalExpr = BoolExpr<BVPred>;
 
 /// Widths and indices past this are left to the compiled original.
 const LIMIT: u64 = 1 << 32;

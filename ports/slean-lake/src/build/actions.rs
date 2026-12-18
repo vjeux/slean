@@ -258,12 +258,10 @@ pub fn compile_exe(
 pub fn download(url: LString, file: FilePath, headers: &LArray<LString>, log: Obj) -> Obj {
     run(log, |log| {
         {
-            if slean_init::system::init::system::io::path_exists(&file) {
-                log.io(lean_types::externs::init::system::io::remove_file(&file))?;
-            } else {
-                create_parent_dirs(log, &file)?;
-            }
-        };
+            create_parent_dirs(log, &file)?;
+            log.io(crate::util::io::remove_file_if_exists(&file))?;
+        }
+
         let mut args: Vec<String> = ["-s", "-S", "-f", "-o"].map(String::from).to_vec();
         args.extend([s(&file), "-L".to_string(), url.as_str().to_string()]);
         for h in headers.iter() {

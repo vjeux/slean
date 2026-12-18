@@ -20,10 +20,9 @@ use lean_types::{List, ListApi};
 // From v4.37, Lean made `instantiateLevelParams` a native of its own
 // (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp).
 
-pub mod hook_entries {
-    pub fn entry_points() -> Vec<*const ()> {
-        Vec::new()
-    }
+lean_obj::export! {
+    natives hook_entries;
+    native fn lean_expr_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: &lean_types::List<lean_types::init::prelude::Name>, us: &lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::meta::level_params::instantiate_borrowed;
 }
 
 /// v4.37's `lean_expr_instantiate_level_params e ps us` (`instantiateLevelParamsImpl`, its

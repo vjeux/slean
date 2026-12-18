@@ -1823,9 +1823,10 @@ pub fn with_erased_fvars(
                         .filter(|li| {
                             // v4.37's `LocalInstances.eraseAll` keeps an instance whose `fvar` is
                             // not a free variable, where v4.36's `fvarId!` panics.
-                            {
-                                let id = crate::data::vocab::expr::fvar_id_bang(li.fvar());
-                                !ids.iter().any(|x| *x == id)
+
+                            match li.fvar().view() {
+                                ExprView::Fvar { fvar_id } => !ids.iter().any(|x| x == fvar_id),
+                                _ => true,
                             }
                         })
                         .cloned()

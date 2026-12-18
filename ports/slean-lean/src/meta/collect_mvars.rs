@@ -40,13 +40,7 @@ fn collect_mvars(m: &mut MetaM<'_>, e: Expr, s: State) -> State {
 /// `{} : CollectMVars.State`: v4.37 added the `mvarSet` field and visits by pointer
 /// (Lean/Util/CollectMVars.lean), so it takes slean-data's default there.
 fn empty_state() -> State {
-    {
-        use slean_rt::containers::HashSetExt as _;
-        State::mk(
-            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-            LArray::from_vec(Vec::new()),
-        )
-    }
+    lean_obj::Value::from_obj(crate::data::util::collect_mvars::inst_inhabited_state())
 }
 
 /// `getMVars e`.

@@ -54,9 +54,9 @@ name! {
 
 // `cond_true`/`cond_false` are `Bool.cond_true`/`Bool.cond_false` in v4.37 (spec 036 FR4).
 static COND_TRUE: lean_obj::statics::LeanLazy<Name> =
-    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("cond_true"));
+    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("Bool.cond_true"));
 static COND_FALSE: lean_obj::statics::LeanLazy<Name> =
-    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("cond_false"));
+    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("Bool.cond_false"));
 
 /// `f.constLevels!` as a vector.
 fn const_levels(f: &Expr) -> Vec<lean_types::lean::level::Level> {

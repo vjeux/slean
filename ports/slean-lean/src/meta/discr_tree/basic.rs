@@ -91,15 +91,8 @@ fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
     // star key of a suffix without computing the subterm's key (`matchesSuffix`), so the trie's
     // shape decides which keys a lookup computes, as well as what it finds.
     {
-        let mut t =
-            lean_types::compat::discr_trie_node(LArray::from_vec(vec![v.clone()]), LArray::new());
-        for j in (i..keys.len()).rev() {
-            t = lean_types::compat::discr_trie_chain(
-                keys.get(j).cloned().unwrap_or_else(|| unreachable!()),
-                t,
-            );
-        }
-        t
+        use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+        Trie::suffix(keys.clone(), lean_obj::Nat::small(i), v.clone())
     }
 }
 

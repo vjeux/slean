@@ -207,6 +207,8 @@ pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> 
     };
     // v4.37: activating guards internalizes terms, which queues work (see `ematch'`).
 
+    crate::grind::core::process_to_do(g)?;
+
     if config(g).mark_instances() {
         insert_instances(g, s.instance_map());
     }

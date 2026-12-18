@@ -326,7 +326,7 @@ pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
                 return Ok(());
             };
             // v4.37: also ignored without an ordered additive structure.
-            let no_order_add = false;
+            let no_order_add = s.ordered_add_inst_q().get().is_none();
             if no_order_add || (strict && s.lawful_order_lt_inst_q().get().is_none()) {
                 ignore(m, e.clone());
                 return Ok(());

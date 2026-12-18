@@ -965,7 +965,7 @@ pub fn run_frontend(
         );
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default: 5, then 6 in v4.37 (Lean/Server/References.lean).
-            Nat::small(5),
+            Nat::small(6),
             main_module_name.clone(),
             crate::server::server::references::collect_imports(
                 lean_types::init::prelude::TSyntax::mk(snap.stx().clone()),

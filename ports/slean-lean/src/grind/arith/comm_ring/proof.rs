@@ -933,6 +933,7 @@ pub fn with_proof_context(
         empty_decls(),
         empty_decls(),
         empty_decls(),
+        empty_decls(),
     );
     let (r, _) = StateLayer::run(init, m.reborrow(), |sl| {
         let mut pm = ReaderLayer::new(&pctx, sl.reborrow());

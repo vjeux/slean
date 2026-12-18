@@ -506,7 +506,7 @@ fn rat_to_string(v: &Rat) -> String {
 pub fn cutsat_pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<LOption<MessageData>> {
     // spec 036 FR4: cutsat is held on v4.37 (its state was reworked there).
 
-    cutsat_pp_q_v436(m, goal)
+    crate::grind::arith::cutsat::pp_q(m, goal)
 }
 
 #[allow(dead_code)]

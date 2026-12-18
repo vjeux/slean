@@ -85,7 +85,7 @@ pub fn with_rec_funs_as_axioms<R>(
     crate::meta::imports::meta_modify_env(m, |_| unlocked);
     let r = (|| -> Res<R> {
         for p in pre_defs {
-            crate::elab::pre_definition::basic::add_as_axiom(m, p)?;
+            crate::elab::pre_definition::basic::add_as_axiom(m, (*p).clone())?;
         }
         k(m)
     })();

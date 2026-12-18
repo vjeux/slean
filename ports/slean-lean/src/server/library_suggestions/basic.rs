@@ -860,9 +860,10 @@ pub fn random(
     // `env.const2ModIdx.keysArray`; from v4.37 `env.constants.map₁.foldl (fun cs n _ => cs.push n) #[]`
     // (the imported constants in their tries' order).
     let consts: Vec<Name> = {
-        let c2m = crate::env::environment::const2_mod_idx(env.clone());
-        slean_rt::containers::hash_map::raw::fold(c2m.as_obj(), Vec::new(), |mut v, k, _| {
-            v.push(Name::cast_ref(k).clone());
+        use lean_types::lean::const_map::ConstMapApi as _;
+        let consts = crate::env::environment::constants(env.clone());
+        slean_rt::containers::const_trie::fold(consts.map1().as_obj(), Vec::new(), |mut v, n, _| {
+            v.push(n.clone());
             v
         })
     };

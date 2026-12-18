@@ -89,6 +89,10 @@ pub fn mk_params(
     // v4.37 added `identity := `grind` and `interactive := false` (spec 036 FR4).
     Ok(Params::mk(
         config.clone(),
+        {
+            use lean_types::init::prelude::{Name, NameApi as _};
+            Name::str(Name::anonymous(), lean_obj::LString::new("grind"))
+        },
         extensions,
         empty(),
         empty(),
@@ -97,6 +101,7 @@ pub fn mk_params(
         norm,
         norm_procs,
         lean_types::Option::none(),
+        false,
     ))
 }
 

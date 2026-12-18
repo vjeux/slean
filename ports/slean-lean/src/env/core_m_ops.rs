@@ -874,6 +874,54 @@ pub fn wa_lam_1(
     )
 }
 
+/// v4.37's `_lam_1`: [`wa_lam_1`] with the context's `checkDeprecated` (a `DeprecationCheck`,
+/// new in v4.37), passed after `suppressElabErrors`.
+#[allow(clippy::too_many_arguments)]
+pub fn wa_lam_1_v4_37(
+    heartbeats: Obj,
+    act: Obj,
+    st: Obj,
+    opts: Obj,
+    file_name: Obj,
+    file_map: Obj,
+    ns: Obj,
+    open_decls: Obj,
+    init_heartbeats: Obj,
+    max_heartbeats: Obj,
+    quot_context: Obj,
+    macro_scope: Obj,
+    cancel_tk: Obj,
+    rec_depth: Obj,
+    r#ref: Obj,
+    suppress: u8,
+    check_deprecated: u8,
+    recording: u8,
+    _t: u8,
+    a: Obj,
+) -> Obj {
+    wa_lam_1_core(
+        heartbeats,
+        act,
+        st,
+        opts,
+        file_name,
+        file_map,
+        ns,
+        open_decls,
+        init_heartbeats,
+        max_heartbeats,
+        quot_context,
+        macro_scope,
+        cancel_tk,
+        rec_depth,
+        r#ref,
+        suppress,
+        Some(check_deprecated),
+        recording,
+        a,
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn wa_lam_1_core(
     heartbeats: Obj,
@@ -931,7 +979,13 @@ fn wa_lam_1_core(
         recording != 0,
     );
     let _ = check_deprecated;
-    let ctx = ctx;
+    let ctx = match check_deprecated {
+        Some(v) => lean_types::compat::core_ctx_with_check_deprecated(
+            ctx,
+            lean_types::lean::core_m::DeprecationCheck::from_repr(v),
+        ),
+        None => ctx,
+    };
     let action = wa_lam_0_pap(heartbeats, act, a).into_obj();
     let (r, _st) = {
         lean_obj::monad::Layer::run_io(&ctx, State::from_obj(st), |m| {
@@ -1017,6 +1071,7 @@ pub fn wrap_async(
         ctx.curr_rec_depth().clone().into_obj(),
         ctx.r#ref().clone().into_obj(),
         Obj::boxed(ctx.suppress_elab_errors() as usize),
+        Obj::boxed(ctx.check_deprecated() as usize),
         Obj::boxed(0),
         Obj::boxed(1),
     );

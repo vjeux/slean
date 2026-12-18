@@ -1605,7 +1605,16 @@ pub fn parser_extension_mk_initial() -> IoResult<State> {
     // v4.37's state also holds the parser aliases (`parserAliasesRef`, which imported
     // initializers may have extended).
 
-    Ok(State::mk(tokens.get(), kinds.get(), categories.get()))
+    {
+        let aliases: lean_obj::monad::LeanRef<Obj> =
+            builtin_ref(crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get())?;
+        Ok(State::mk(
+            tokens.get(),
+            kinds.get(),
+            categories.get(),
+            aliases.get(),
+        ))
+    }
 }
 
 /// `updateBuiltinTokens info declName` (private): the parser's tokens added to the builtin token
@@ -1811,7 +1820,16 @@ pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::O
             // (`p.info.firstTokens`), so that importing it can defer its compilation.
             let _ = (leading, p);
 
-            OLeanEntry::parser(cat_name.clone(), decl_name.clone(), prio.clone())
+            {
+                use lean_types::lean::parser::types::{ParserApi as _, ParserInfoApi as _};
+                OLeanEntry::parser(
+                    cat_name.clone(),
+                    decl_name.clone(),
+                    leading,
+                    p.info().first_tokens().clone(),
+                    prio.clone(),
+                )
+            }
         }
         EntryView::_Phantom(never, _) => match never {},
     }
@@ -2166,15 +2184,10 @@ pub fn compile_parser_descr(
             let compile = descr_imports::compile_parser_descr_pap(categories.clone().into_obj());
 
             {
-                let r = descr_imports::mk_parser_of_constant_unsafe(
-                    decl_name.clone(),
-                    compile.into_obj(),
-                    ctx,
-                )?;
-                match r.ctor() {
-                    Some(c) => Parser::from_obj(c.field(1).clone()),
-                    None => Parser::from_obj(r),
-                }
+                // v4.37's compiled `mkParserOfConstantUnsafe` is pure, with other arguments:
+                // this (v4.36-shaped, ImportM) pipeline uses its own port.
+                let ictx = lean_types::lean::environment::Context::from_obj(ctx.clone());
+                mk_parser_of_constant_unsafe(decl_name.clone(), &compile.into_obj(), &ictx)?.1
             }
         }
         V::Cat { cat_name, rbp } => match get_parser_category(categories, cat_name).get() {
@@ -2220,7 +2233,7 @@ pub fn olean_entry_to_entry(
     ctx: &Obj,
 ) -> IoResult<Entry> {
     use lean_types::lean::parser::extension::{EntryApi as _, OLeanEntryView as V};
-    if false {
+    if true {
         return Err(user_error(
             "ParserExtension.OLeanEntry.toEntry: held on v4.37 (its compiled original imports parser entries)".to_string(),
         ));

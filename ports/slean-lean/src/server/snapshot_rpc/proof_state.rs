@@ -121,7 +121,6 @@ fn default_term_context() -> TermContext {
         LOption::none(),  // tacSnap?
         true,             // saveRecAppSyntax
         false,            // holesAsSyntheticOpaque
-        true,             // checkDeprecated
         LArray::new(),    // fixedTermElabs
     )
 }

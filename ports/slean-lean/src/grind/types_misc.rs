@@ -37,6 +37,8 @@ name! {
 pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
 
+    return crate::grind::lit_kind_v437::is_interpreted(m, &e);
+
     if expr_is_true(&e) || expr_is_false(&e) {
         return Ok(true);
     }

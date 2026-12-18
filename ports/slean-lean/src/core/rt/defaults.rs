@@ -52,6 +52,7 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         true,
         true,
         false,
+        true,
     );
     let key = crate::meta::basic_state::exports::config_to_key(&config);
     Context::mk(
@@ -143,7 +144,7 @@ pub fn term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
             )
         };
     }
-    context!(true)
+    context!()
 }
 
 /// `Term.State`'s `{}`.
@@ -164,5 +165,5 @@ pub fn term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
             )
         };
     }
-    state!()
+    state!(leaf())
 }

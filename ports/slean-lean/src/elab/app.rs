@@ -5480,6 +5480,31 @@ mod tuple_hint_paps {
     }
 }
 
+/// `Nat.toOrdinal n` (Lean/Elab/ErrorUtils.lean, public in v4.37, which compiles no symbol for
+/// it): "zeroth" to "tenth", then `n` with `th` for 11-19 modulo 100, `nd` or `rd` for a last digit
+/// 2 or 3, and `th` otherwise (`1` included, as Lean has it).
+fn nat_to_ordinal_v437(n: &Nat) -> LString {
+    const SMALL: [&str; 11] = [
+        "zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
+        "ninth", "tenth",
+    ];
+    if let Some(k) = n.to_u64().filter(|k| *k <= 10) {
+        return LString::new(SMALL[k as usize]);
+    }
+    let m100 = n.modulo(&Nat::small(100)).to_u64().expect("below 100");
+    let m10 = m100 % 10;
+    let suffix = if m100 > 10 && m100 < 20 {
+        "th"
+    } else if m10 == 2 {
+        "nd"
+    } else if m10 == 3 {
+        "rd"
+    } else {
+        "th"
+    };
+    LString::new(&format!("{n}{suffix}"))
+}
+
 /// `mkTupleHint eType idx ref` (private in Lean), in `CoreM`: for a projection `.idx` past the
 /// components of an n-tuple, the hint (with a code action when `ref` has a source position) that
 /// n-tuples are nested pairs.
@@ -5534,7 +5559,7 @@ fn mk_tuple_hint_core(
         LOption::none(),
         DiffGranularity::Auto,
     );
-    let ordinal = crate::elab::error_utils::to_ordinal(idx);
+    let ordinal = nat_to_ordinal_v437(&idx);
     let msg = [
         text("n-tuples in Lean are actually nested pairs. To access the "),
         crate::data::vocab::message_format::string_to_message_data_port(ordinal),

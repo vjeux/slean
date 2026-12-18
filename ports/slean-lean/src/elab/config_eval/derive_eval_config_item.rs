@@ -1552,8 +1552,13 @@ pub fn def_eval_config_item(
     // field, deprecated ones included; their uses in configuration syntax are reported when the
     // configuration is elaborated.
     {
-        crate::elab::command::elab_command(m, cmd)?;
-    };
+        use lean_types::lean::elab::command::ContextApi as _;
+        let ctx = m
+            .ctx()
+            .clone()
+            .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
+        m.with_ctx(&ctx, |m| crate::elab::command::elab_command(m, cmd))?;
+    }
     Ok(())
 }
 

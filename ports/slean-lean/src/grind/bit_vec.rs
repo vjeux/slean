@@ -269,18 +269,22 @@ fn unary_bv(
 
 /// v4.37's `isSafeBitVecWidth w` guard of the evaluating propagators (`true` before v4.37).
 fn safe_width(w: &Nat) -> bool {
-    {
-        let _ = w;
-        true
-    }
+    crate::env::safe_exponentiation::is_safe_bit_vec_width(w)
 }
 
 /// v4.37's `checkShiftLeft v.toNat i` guard of left shifts (`true` before v4.37 and for the other
 /// shifts).
 fn safe_left_shift(g: &mut GoalM<'_>, is_left_shift: bool, v: &BitVec, i: &Nat) -> Res<bool> {
     {
-        let _ = (g, is_left_shift, v, i);
-        Ok(true)
+        if !is_left_shift {
+            return Ok(true);
+        }
+        crate::env::safe_exponentiation::check_shift_left(
+            crate::grind::handles::core(g),
+            &bv_nat(v),
+            i.clone(),
+            true,
+        )
     }
 }
 
@@ -466,7 +470,7 @@ pub fn propagate_bv_not(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVClz", boxed)]
 pub fn propagate_bv_clz(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     // v4.37's `BitVec.clz` is noncomputable; compiled code runs `BitVec.clzFast` (`@[csimp]`).
-    unary_bv(g, &e, CLZ.get(), 2, |n, v| bv::clz(n, v))
+    unary_bv(g, &e, CLZ.get(), 2, |n, v| clz_fast(n, v))
 }
 
 /// `propagateBVCpop e`.

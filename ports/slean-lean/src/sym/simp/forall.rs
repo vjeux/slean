@@ -746,7 +746,7 @@ fn under<R>(d: &mut SimpM<'_>, xs: &[Expr], k: impl FnOnce(&mut SimpM<'_>) -> Re
 /// `simpForall'.close xs e`.
 fn close(d: &mut SimpM<'_>, xs: &[Expr], e: &Expr) -> Res<Expr> {
     // v4.37 calls `instantiateRevS` unconditionally (it returns a closed term as is), spec 036 FR4.
-    if crate::data::vocab::expr::has_loose_bvars(e) {
+    if true {
         instantiate_rev_s(sym(d), e, &LArray::from_vec(xs.to_vec()))
     } else {
         Ok(e.clone())
