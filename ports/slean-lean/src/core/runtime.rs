@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! the runtime's limits and library versions, as Lean constants. Each `…Fn`/`get…` is an
 //! `@[extern]` runtime function; the constants are their values. The `get…` ones are `static
 //! inline` in lean.h (no symbol to call), so their values are the runtime's own constants.
@@ -52,6 +52,13 @@ pub fn lib_uv_version() -> Nat {
 #[lean_obj::lean_export("Lean.openSSLVersion", module = "Lean.Runtime")]
 pub fn open_ssl_version() -> Nat {
     lean_types::externs::lean::runtime::open_ssl_version_fn(Obj::boxed(0))
+}
+
+/// `openSSLLinkedVersion := openSSLLinkedVersionFn ()` (`OpenSSL_version_num()` of the OpenSSL the
+/// runtime is linked against: slean links none, and reports the version Lean v4.37.0 bundles)
+#[lean_obj::lean_export("Lean.openSSLLinkedVersion", module = "Lean.Runtime")]
+pub fn open_ssl_linked_version() -> Nat {
+    lean_types::externs::lean::runtime::open_ssl_linked_version_fn(Obj::boxed(0))
 }
 
 /// `getMaxCtorNumObjs ()` (`@[extern "lean_get_max_ctor_num_objs"]`, `static inline` in lean.h):

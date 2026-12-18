@@ -114,7 +114,10 @@ pub fn inst_empty_collection_state() -> State {
 }
 
 /// `instance : Inhabited State := ⟨{}⟩`.
-#[lean_obj::lean_export("Lean.CollectFVars.instInhabitedState", module = "Lean.Util.CollectFVars")]
+#[lean_obj::lean_export(
+    "Lean.CollectFVars.instInhabitedState",
+    module = "Lean.Util.CollectFVars"
+)]
 pub fn inst_inhabited_state() -> State {
     inst_empty_collection_state()
 }

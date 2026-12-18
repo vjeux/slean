@@ -16124,6 +16124,27 @@ lean_obj::lean_module_init! {
             init l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4_ -> l_Lean_ResolveName_backward_privateInPublic_warn,
         ];
     }
+    "Lean.Runtime" {
+        imports ["Init.Prelude"];
+        steps [
+            exported l_Lean_maxCtorNumObjs,
+            exported l_Lean_maxCtorScalarsSize,
+            exported l_Lean_maxCtorTag,
+            exported l_Lean_usizeSize,
+            exported l_Lean_closureMaxArgs,
+            exported l_Lean_maxSmallNat,
+            exported l_Lean_libUVVersion,
+            exported l_Lean_openSSLVersion,
+            exported l_Lean_openSSLLinkedVersion,
+        ];
+        extern_boxed [
+            l_Lean_openSSLVersionFn___boxed = lean_openssl_version(O) -> O;
+            l_Lean_libUVVersionFn___boxed = lean_libuv_version(O) -> O;
+            l_Lean_openSSLLinkedVersionFn___boxed = lean_openssl_linked_version(O) -> O;
+            l_Lean_closureMaxArgsFn___boxed = lean_closure_max_args(O) -> O;
+            l_Lean_maxSmallNatFn___boxed = lean_max_small_nat(O) -> O;
+        ];
+    }
     "Lean.ScopedEnvExtension" {
         imports ["Lean.Attributes"];
         globals [l_Lean_scopedEnvExtensionsRef];

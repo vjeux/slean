@@ -2,6 +2,9 @@ lean_obj::import! {
     /// `Lean.openSSLVersionFn`
     #[slot]
     pub fn open_ssl_version_fn(a0: lean_obj::Obj) -> lean_obj::Nat = "lean_openssl_version";
+    /// `Lean.openSSLLinkedVersionFn`
+    #[slot]
+    pub fn open_ssl_linked_version_fn(a0: lean_obj::Obj) -> lean_obj::Nat = "lean_openssl_linked_version";
     /// `Lean.libUVVersionFn`
     #[slot]
     pub fn lib_uv_version_fn(a0: lean_obj::Obj) -> lean_obj::Nat = "lean_libuv_version";
