@@ -377,6 +377,140 @@ fn infer_whnf_d<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
     crate::funinfo::default_whnf(chk, ty)
 }
 
+/// `mkAppM c xs` (Lean/Meta/AppBuilder.lean) under `withNewMCtxDepth`: the constant at fresh
+/// universe metavariables (`mkFun`), a metavariable for each implicit binder (`mkAppMArgs`: a
+/// synthetic one for an instance binder), each explicit argument's type unified with its binder's
+/// (`isDefEq d xType`), the type reduced by `whnfD` past its binders; then `mkAppMFinal`
+/// (instance arguments, which `synthAppInstances` resolves, are declined).
+fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId]) -> R<ExprId> {
+    let n = name(chk, c);
+    let Some(info) = chk.find_or_load_const(n) else {
+        return decline("mkAppM: an unknown constant");
+    };
+    let nlv = info.cval().level_params.len();
+    let (depth, level_depth) = {
+        let m = chk.ctx.mctx();
+        (m.depth, m.level_assign_depth)
+    };
+    {
+        let m = chk.ctx.mctx_mut();
+        m.depth = depth + 1;
+        m.level_assign_depth = depth + 1;
+    }
+    let r = (|| {
+        let us: Vec<LevelId> = (0..nlv)
+            .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
+            .collect();
+        let ls = chk.st.intern_levels(&us);
+        let f = chk.st.mk_const(n, ls);
+        let mut ty = crate::infer::infer_type(chk, f)?;
+        let mut args: Vec<ExprId> = Vec::new();
+        let (mut i, mut j) = (0, 0);
+        while i < xs.len() {
+            match chk.st.expr_view(ty) {
+                ExprView::Pi(_, d, b, bi) => {
+                    let d = chk.instantiate_rev(d, &args[j..]);
+                    match bi {
+                        slean_term::BinderInfo::Default => {
+                            let x = xs[i];
+                            let xt = crate::infer::infer_type(chk, x)?;
+                            if !crate::defeq::is_def_eq(chk, d, xt)? {
+                                return decline("mkAppM: an argument's type");
+                            }
+                            args.push(x);
+                            i += 1;
+                        }
+                        slean_term::BinderInfo::InstImplicit => {
+                            return decline("mkAppM: an instance argument");
+                        }
+                        _ => {
+                            let scope = chk.ctx.mctx().current_lctx();
+                            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+                                &mut chk.st,
+                                d,
+                                crate::MVarKind::Natural,
+                                scope,
+                                0,
+                            );
+                            args.push(m);
+                        }
+                    }
+                    ty = b;
+                }
+                _ => {
+                    let t = chk.instantiate_rev(ty, &args[j..]);
+                    let t = crate::funinfo::default_whnf(chk, t)?;
+                    if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
+                        return decline("mkAppM: too many explicit arguments");
+                    }
+                    j = args.len();
+                    ty = t;
+                }
+            }
+        }
+        // `mkAppMFinal`: `instantiateMVars (mkAppN f args)`, no metavariable of the new depth left.
+        let e = chk.st.mk_apps(f, &args);
+        let e = inst(chk, e);
+        if has_assignable_mvar(chk, e) {
+            return decline("mkAppM: a metavariable left");
+        }
+        Ok(e)
+    })();
+    let m = chk.ctx.mctx_mut();
+    m.depth = depth;
+    m.level_assign_depth = level_depth;
+    r
+}
+
+/// `simpLambda e`: `lambdaTelescopeDSimp` (each domain `dsimp`ed, then a variable for it:
+/// `withLocalDecl`), the body simplified (`withNewLemmas`: with the default methods, whose
+/// discharger is well behaved and without `contextual`, the same cache), `Result.addLambdas`.
+fn simp_lambda<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    // The variables are in the local context of the metavariables made under them.
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        let mut xs = Vec::new();
+        let mut t = e;
+        while let ExprView::Lam(n, d, b, bi) = chk.st.expr_view(t) {
+            let d = dsimp(chk, s, d)?;
+            chk.ctx.mctx_mut().skip_name();
+            let x = chk.mk_local_decl(n, d, bi);
+            let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+            chk.ctx.mctx_mut().open_locals.push(c);
+            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            xs.push(x);
+            t = chk.instantiate_body(b, x);
+        }
+        let r = simp(chk, s, t)?;
+        add_lambdas(chk, r, &xs)
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `Result.addLambdas r xs` (Types.lean): `mkLambdaFVars xs r.expr`, and the proof through
+/// `funext` from the innermost variable out.
+fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> R<Res> {
+    if xs.is_empty() {
+        return Ok(r);
+    }
+    let e = crate::synth::mk_lambda_fvars(chk, xs, r.expr, false)?;
+    let Some(h) = r.proof else {
+        return Ok(Res::of(e));
+    };
+    let mut p = h;
+    for &x in xs.iter().rev() {
+        let l = crate::synth::mk_lambda_fvars(chk, &[x], p, false)?;
+        // `mkFunExt`: `mkAppM ``funext #[h]`.
+        p = mk_app_m(chk, "funext", &[l])?;
+    }
+    Ok(Res {
+        expr: e,
+        proof: Some(p),
+        cache: true,
+    })
+}
+
 /// `getLevel ty`
 fn get_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
     crate::infer::get_level(chk, ty)
@@ -749,20 +883,27 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         // (`withLocalDecl`: `mkFreshFVarId`, and `withNewFVar`'s `isClass?`), then the body.
         ExprView::Pi(..) | ExprView::Lam(..) => {
             let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
-            let mut t = e;
-            loop {
-                let (name, d, b, bi) = match chk.st.expr_view(t) {
-                    ExprView::Pi(n, d, b, bi) if pi => (n, d, b, bi),
-                    ExprView::Lam(n, d, b, bi) if !pi => (n, d, b, bi),
-                    _ => break,
-                };
-                dsimp_visit(chk, s, d)?;
-                chk.ctx.mctx_mut().skip_name();
-                let x = chk.mk_local_decl(name, d, bi);
-                crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
-                t = chk.instantiate_body(b, x);
-            }
-            dsimp_visit(chk, s, t)?;
+            let open = chk.ctx.mctx().open_locals.len();
+            let r = (|| {
+                let mut t = e;
+                loop {
+                    let (name, d, b, bi) = match chk.st.expr_view(t) {
+                        ExprView::Pi(n, d, b, bi) if pi => (n, d, b, bi),
+                        ExprView::Lam(n, d, b, bi) if !pi => (n, d, b, bi),
+                        _ => break,
+                    };
+                    dsimp_visit(chk, s, d)?;
+                    chk.ctx.mctx_mut().skip_name();
+                    let x = chk.mk_local_decl(name, d, bi);
+                    let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+                    chk.ctx.mctx_mut().open_locals.push(c);
+                    crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+                    t = chk.instantiate_body(b, x);
+                }
+                dsimp_visit(chk, s, t)
+            })();
+            chk.ctx.mctx_mut().open_locals.truncate(open);
+            r?;
         }
         // `e.updateMData! (← visit b)`, `e.updateProj! (← visit b)`
         ExprView::MData(_, b) | ExprView::Proj(_, _, b) => dsimp_visit(chk, s, b)?,
@@ -909,7 +1050,7 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         }
         ExprView::MData(..) => decline("simp: mdata"),
         ExprView::Proj(..) => decline("simp: projection"),
-        ExprView::Lam(..) => decline("simp: lambda"),
+        ExprView::Lam(..) => simp_lambda(chk, s, e),
         ExprView::Pi(..) => decline("simp: forall"),
         ExprView::Let(..) => decline("simp: let"),
         ExprView::BVar(_) => decline("simp: loose bound variable"),
@@ -1451,16 +1592,17 @@ fn forall_meta_telescope_reducing<C: SimpHost>(
     loop {
         if let ExprView::Pi(_, d, b, bi) = chk.st.expr_view(t) {
             let d = chk.instantiate_rev(d, &xs[j..]);
+            // `mkFreshExprMVar d k n`: an instance-implicit binder's is synthetic.
             let kind = if bi == slean_term::BinderInfo::InstImplicit {
-                1
+                crate::MVarKind::Synthetic
             } else {
-                0
+                crate::MVarKind::Natural
             };
             let scope = chk.ctx.mctx().current_lctx();
             let m = chk
                 .ctx
                 .mctx_mut()
-                .mk_fresh_aux_mvar(&mut chk.st, d, scope, kind);
+                .mk_fresh_expr_mvar_in(&mut chk.st, d, kind, scope, 0);
             xs.push(m);
             bis.push(bi);
             t = b;
@@ -1485,9 +1627,16 @@ fn try_theorem_with_extra_args<C: SimpHost>(
     thm: &SimpThm,
     num_extra: usize,
 ) -> R<Option<Res>> {
-    // `withNewMCtxDepth`
-    let depth = chk.ctx.mctx().depth;
-    chk.ctx.mctx_mut().depth = depth + 1;
+    // `withNewMCtxDepth` (`incDepth`: universe metavariables of the outer depths read-only too).
+    let (depth, level_depth) = {
+        let m = chk.ctx.mctx();
+        (m.depth, m.level_assign_depth)
+    };
+    {
+        let m = chk.ctx.mctx_mut();
+        m.depth = depth + 1;
+        m.level_assign_depth = depth + 1;
+    }
     let r = (|| {
         let val = thm_value(chk, thm)?;
         let ty = crate::infer::infer_type(chk, val)?;
@@ -1499,7 +1648,9 @@ fn try_theorem_with_extra_args<C: SimpHost>(
         };
         try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, thm, num_extra)
     })();
-    chk.ctx.mctx_mut().depth = depth;
+    let m = chk.ctx.mctx_mut();
+    m.depth = depth;
+    m.level_assign_depth = level_depth;
     r
 }
 

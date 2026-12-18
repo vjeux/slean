@@ -1093,7 +1093,7 @@ impl MCtx {
         self.mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, num_scope_args)
     }
 
-    fn mk_fresh_expr_mvar_in(
+    pub(crate) fn mk_fresh_expr_mvar_in(
         &mut self,
         st: &mut slean_term::Local<'_>,
         ty: ExprId,
