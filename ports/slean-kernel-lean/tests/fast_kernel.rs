@@ -246,7 +246,9 @@ fn kernel_queries_are_the_fast_kernels() {
 /// that is not a proposition, a type and a function expected under binders of one name, unknown
 /// and declared constants, free variables, an unsafe constant, an undefined universe, an unsafe
 /// definition's value, an inductive type, a nested occurrence that is not well-typed). The
-/// messages whose Lean words print no term are Lean's; none is declined (the census).
+/// messages whose Lean words print no term are Lean's; none is declined (the census). A declaration's
+/// type mismatch is Lean's `declTypeMismatch`, with the value's type, for a program that matches on
+/// the exception's kind (Lean v4.37's tests/elab/12520_1).
 #[test]
 fn rejections_are_reported_by_the_check_that_decides() {
     let Some(lean) = lean() else {
@@ -275,6 +277,7 @@ fn rejections_are_reported_by_the_check_that_decides() {
         "(kernel) constant has already been declared 'Nat.add'",
         "(kernel) declaration has free variables 'bad10'",
         "(kernel) invalid return type for 'BadInd.mk'",
+        "declTypeMismatch, the value's type Bool",
     ] {
         assert!(nbe.contains(words), "{words}: {nbe}");
     }
@@ -321,7 +324,7 @@ fn an_environment_of_other_imports_starts_afresh() {
     assert!(!out.contains("accepted"), "{out}");
 }
 
-/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.36.0's `type_checker.cpp` has it
+/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.35.0's `type_checker.cpp` has it
 /// too): `Bool.true` is the constant of no universe levels. An export that declares a
 /// `Bool.true.{u}` does not prove `Bool.true.{1}` by `Bool.true.mk.{0}`: a kernel whose shortcut
 /// for proofs by reflection compared the names alone (as the reference kernel's did) takes
@@ -513,12 +516,12 @@ fn data(name: &str) -> PathBuf {
 /// The output Lean's test suite expects of its test at `path`: its `.out.expected`, else none.
 fn lean_test_expected(path: &std::path::Path) -> String {
     let mut p = path.as_os_str().to_owned();
-    // Lean v4.36.0's tests keep their expected output in `<file>.out.expected`.
+    // Lean v4.35.0's tests keep their expected output in `<file>.out.expected`.
     p.push(".out.expected");
     std::fs::read_to_string(p).unwrap_or_default()
 }
 
-/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.36.0's, run
+/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.35.0's, run
 /// as [`run`] runs slean (from the file's directory, on its name), with the test's environment.
 fn expected(file: &str) -> String {
     let p = data(file).with_extension("expected");
@@ -823,8 +826,8 @@ fn the_fast_kernel_forgets_freed_regions() {
 /// spec 014 FR31: a declaration the fast kernel rejects is reported as its rejection, though Lean's
 /// kernel, counting its heartbeats, would stop with a deterministic timeout first (`fib_big`, Lean's
 /// tests/elab/kernel_maxheartbeats; spec 001 DEC-6: both reject, the oracle compares verdicts); an
-/// inductive block, which the port checks counting heartbeats as Lean's kernel does, is a
-/// deterministic timeout past the limit.
+/// inductive block Lean's kernel times out on, whose field's type reduces `fib 10000`, is decided
+/// in time (FR39: no heartbeat parity).
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let Some(lean) = lean() else {
@@ -841,14 +844,12 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
         HEARTBEATS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = expected(HEARTBEATS);
-    assert_eq!(verdicts(&nbe), verdicts(&reference), "{nbe}");
+    let reference = verdicts(&expected(HEARTBEATS));
+    let block = "fast_kernel_heartbeats.lean:27:0";
+    let want: Vec<&str> = reference.lines().filter(|l| *l != block).collect();
+    assert_eq!(verdicts(&nbe).lines().collect::<Vec<_>>(), want, "{nbe}");
     assert!(
         nbe.contains("heartbeats.lean:14:0: error: (kernel) declaration type mismatch, 'fib_big'"),
-        "{nbe}"
-    );
-    assert!(
-        nbe.contains("heartbeats.lean:27:0: error: (kernel) deterministic timeout"),
         "{nbe}"
     );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
@@ -900,7 +901,7 @@ fn diagnostics_count_the_kernel_s_unfoldings() {
     }
 }
 
-/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.36's kernel takes,
+/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.35's kernel takes,
 /// and past any structure's fields) is an invalid projection, as Lean reports it, in the queries
 /// and the declaration; a reduction that makes a new such projection, which slean-kernel gives back
 /// only as the term it was decoded from, is refused (DIFFERENCES.md, terms slean's kernel cannot
@@ -947,10 +948,9 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
 }
 
 /// spec 014 FR9, FR31: an inductive block whose constructor's type is ill-typed is rejected by
-/// the check that decides, the evaluation-based checker on a copy of the term (Aeneas'
-/// Data/ListN.lean's case: the type names the block's own type, which the check declares), where
-/// Lean's kernel rejects it and with Lean's kind: the reference's diagnostics' first lines, the
-/// terms they print left out (DIFFERENCES.md).
+/// the check that decides, the block checker (Aeneas' Data/ListN.lean's case: the type names the
+/// block's own type, which the check declares), where Lean's kernel rejects it and with Lean's
+/// exception, its terms included: the reference's diagnostics.
 #[test]
 fn an_inductive_blocks_rejection_is_the_deciding_checks() {
     let Some(lean) = lean() else {
@@ -968,12 +968,7 @@ fn an_inductive_blocks_rejection_is_the_deciding_checks() {
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
     let reference = expected(EXCEPTION_ENV);
-    let firsts: Vec<&str> = reference
-        .lines()
-        .filter(|l| l.contains(": error: (kernel) application type mismatch"))
-        .collect();
-    assert_eq!(firsts.len(), 2, "{reference}");
-    assert_eq!(nbe.lines().collect::<Vec<_>>(), firsts, "{nbe}");
+    assert_eq!(nbe.trim_end(), reference.trim_end(), "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {
@@ -1024,7 +1019,7 @@ fn numerals_are_bounded_as_lean_bounds_them() {
 /// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
 /// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
 /// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
-/// leaves the default, a negative number wraps around. Stock Lean v4.36.0's output under each value.
+/// leaves the default, a negative number wraps around. Stock Lean v4.35.0's output under each value.
 #[test]
 fn small_numerals_are_bounded_as_lean_bounds_them() {
     let Some(lean) = lean() else {
@@ -1086,7 +1081,8 @@ fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
 /// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own
 /// rejection) is rejected with an exception that holds that `sorry`, as Lean's does, so the
 /// elaborator leaves the error out: Lean's output (Lean's tests/elab/issue14484), not the fast
-/// kernel's message for `fromOpq` and `fromOpqThm`, which both kernels reject.
+/// kernel's message for `fromOpq` and `fromOpqThm`, which both kernels reject. A numeral refusal (Lean's `other`, which holds no
+/// term) is reported beside an earlier error's `sorry`, as Lean reports it (`refusedBesideSorry`).
 #[test]
 fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
     let Some(lean) = lean() else {
@@ -1106,6 +1102,10 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
     let text = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     assert_eq!(verdicts(&nbe), verdicts(&expected(SORRY)), "{nbe}");
+    assert!(
+        nbe.contains("(kernel) the kernel refused to evaluate `Nat.pow`"),
+        "{nbe}"
+    );
     for name in ["fromOpq", "fromOpqThm"] {
         assert!(
             text.contains(&format!("slean-kernel: {name} fast=reject")),

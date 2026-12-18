@@ -32,3 +32,4 @@ but function has type
 fast_kernel_exceptions.lean:37:0: error: (kernel) invalid return type for 'BadInd.mk'
 fast_kernel_exceptions.lean:43:0: error: (kernel) invalid projection
   w.1
+declTypeMismatch, the value's type Bool

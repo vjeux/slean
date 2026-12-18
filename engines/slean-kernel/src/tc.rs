@@ -110,13 +110,19 @@ pub fn reject<T>(msg: impl Into<String>) -> R<T> {
 /// A rejection Lean's kernel reports as `Kernel.Exception.other msg`, with this message (spec 014
 /// FR31).
 pub fn reject_other<T>(msg: impl Into<String>) -> R<T> {
+    reject_as(msg, Detail::Other, false)
+}
+
+/// A rejection Lean's kernel reports as `detail`, whose terms are closed (spec 014 FR31): raised
+/// `in_value` when the declaration was visible to its own check.
+pub fn reject_as<T>(msg: impl Into<String>, detail: Detail, in_value: bool) -> R<T> {
     Err(Box::new(KernelError {
         failure: Failure::Reject,
         msg: msg.into(),
         detail: Some(Box::new(Rejection {
-            detail: Detail::Other,
+            detail,
             lctx: Vec::new(),
-            in_value: false,
+            in_value,
             declared: Vec::new(),
         })),
     }))
@@ -347,11 +353,6 @@ pub struct Checker<'a, C = Kernel> {
     /// The declarations decoded into this session's overlay for a check
     /// ([`crate::nbe::Worker::check_decoded`]), by name, with their order.
     own_consts: FxHashMap<NameId, (Rc<ConstantInfo>, u32)>,
-    /// Lean 4.38's flags of the inductive types of the block being added (spec 014 FR27),
-    /// auxiliary ones for nested occurrences included, which the environment's table lacks.
-    pub(crate) block_flags: FxHashMap<NameId, IndFlags>,
-    /// `is_unit_like` of the types asked (spec 014 FR27), a cache like the others.
-    unit_like: FxHashMap<ExprId, bool>,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
     /// A lookup found no constant where the loader may have had one: a rejection that follows
@@ -423,36 +424,6 @@ impl<'a> Checker<'a, Kernel> {
         c.set_loader(loading);
         c
     }
-
-    /// The declarations `decode` writes into this checker's overlay (at orders 1.., index 0 never
-    /// checked), checked one after another by the reference port alone: the check whose rejection
-    /// the bridge reports as Lean's kernel does (spec 014 FR31).
-    pub fn check_own_decoded(
-        &mut self,
-        decode: impl FnOnce(&mut Local<'a>) -> Vec<ExportDecl>,
-    ) -> R<()> {
-        let decls = decode(&mut self.st);
-        self.set_own(&decls);
-        let mut r = Ok(());
-        for k in 1..decls.len() {
-            r = crate::check_decl(self, &decls, k);
-            if r.is_err() {
-                break;
-            }
-        }
-        self.clear_own();
-        r
-    }
-
-    /// [`Checker::add_inductive`] of the block `decode` writes into this checker's overlay (its
-    /// terms dropped with the session; spec 014 FR15).
-    pub fn add_inductive_decoded(
-        &mut self,
-        decode: impl FnOnce(&mut Local<'a>) -> crate::inductive::IndDecl,
-    ) -> R<Vec<ConstantInfo>> {
-        let d = decode(&mut self.st);
-        self.add_inductive(&d)
-    }
 }
 
 impl<'a, C: ReduceCtx> Checker<'a, C> {
@@ -492,8 +463,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             related_done: FxHashSet::default(),
             builtins: None,
             own_consts: FxHashMap::default(),
-            block_flags: FxHashMap::default(),
-            unit_like: FxHashMap::default(),
             epoch: 0,
             missed: std::cell::Cell::new(false),
             success: FxHashSet::default(),
@@ -652,15 +621,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.unfold_cache.clear();
         self.success.clear();
         self.failure.clear();
-        self.unit_like.clear();
-    }
-
-    /// Clears the caches whose entries depend on the declaration being checked.
-    pub fn begin_declaration(&mut self, lparams: Option<Vec<NameId>>, safety: DefinitionSafety) {
-        self.infer_cache[0].clear();
-        self.lparams = lparams;
-        self.safety = safety;
-        self.eager_reduce = false;
     }
 
     // -----------------------------------------------------------------------------
@@ -801,47 +761,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// Holds the declarations `1..` of `decls`, decoded into this session's overlay, as the
-    /// check's own constants, each at its order.
-    pub(crate) fn set_own(&mut self, decls: &[ExportDecl]) {
-        self.own_consts.clear();
-        for (k, d) in decls.iter().enumerate().skip(1) {
-            for c in crate::loader::constants_of(d) {
-                // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
-                if c.name() != NameId::ANONYMOUS {
-                    self.own_consts.insert(c.name(), (Rc::new(c), k as u32));
-                }
-            }
-        }
-    }
-
-    /// Forgets the own constants of the last [`Checker::set_own`].
-    pub(crate) fn clear_own(&mut self) {
-        self.own_consts.clear();
-    }
-
-    /// The constant named `n` among the check's own constants or the environment's, whatever
-    /// its order.
-    pub(crate) fn own_or_env(&self, n: NameId) -> Option<ConstantInfo> {
-        match self.own_consts.get(&n) {
-            Some((c, _)) => Some((**c).clone()),
-            None => self.env.get(n).map(|e| e.info.clone()),
-        }
-    }
-
-    /// `r` as a verdict: with a loader, a rejection after a lookup no load answered is a
-    /// decline. Clears the mark.
-    pub(crate) fn loaded_verdict<T>(&self, r: R<T>) -> R<T> {
-        let missed = self.missed.replace(false);
-        match r {
-            Err(mut e) if missed && e.failure != Failure::Decline => {
-                e.failure = Failure::Decline;
-                Err(e)
-            }
-            r => r,
-        }
-    }
-
     /// The constant named `n`, or an "unknown constant" rejection.
     pub fn get_const(&self, n: NameId) -> R<CRef<'a>> {
         match self.find_const(n) {
@@ -856,18 +775,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Whether `n` is a visible constructor.
     fn is_constructor(&self, n: NameId) -> bool {
         matches!(self.find_const(n).as_deref(), Some(ConstantInfo::Ctor(_)))
-    }
-
-    /// Lean 4.38's flags of inductive type `n` (spec 014 FR27): the block being added's, or the
-    /// export's; none from Lean v4.36.
-    pub fn flags_of(&self, n: NameId) -> Option<IndFlags> {
-        if !self.env.renovated() {
-            return None;
-        }
-        self.block_flags
-            .get(&n)
-            .copied()
-            .or_else(|| self.env.ind_flags(n))
     }
 
     /// Lean's `is_non_rec_structure`.
@@ -1300,24 +1207,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(())
     }
 
-    /// Where Lean's kernel makes a new `type_checker` (`add_inductive_fn::tc()`, the final checks of
-    /// `add_inductive`), its caches start empty: with unfoldings counted, so do these, and the counts
-    /// under `diagnostics` are Lean's (spec 014 FR15). Otherwise they stay, as they change no verdict.
-    pub fn fresh_for_counts(&mut self) {
-        if self.unfolds.is_none() {
-            return;
-        }
-        for c in &mut self.infer_cache {
-            c.clear();
-        }
-        self.whnf_core_cache.clear();
-        self.whnf_cache.clear();
-        self.unfold_cache.clear();
-        self.unit_like.clear();
-        self.success.clear();
-        self.failure.clear();
-    }
-
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {
@@ -1339,15 +1228,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// parameters (`check`).
     pub fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
         let saved = self.lparams.replace(lparams.to_vec());
-        let r = self.infer_core(e, false);
-        self.lparams = saved;
-        r
-    }
-
-    /// `check_ignore_undefined_universes` (`Kernel.check`, spec 014 FR29): checks `e` and returns its
-    /// type, with every universe parameter allowed.
-    pub fn check_ignore_undefined_universes(&mut self, e: ExprId) -> R<ExprId> {
-        let saved = self.lparams.take();
         let r = self.infer_core(e, false);
         self.lparams = saved;
         r
@@ -1723,12 +1603,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ConstantInfo::Induct(i_val) = &*i_info else {
             return self.reject_at("invalid projection", Detail::InvalidProj(e));
         };
-        // Lean 4.38 (spec 014 FR27): only a type declaring projections has them, and its
-        // fields are no larger than it (an impredicative type cannot declare them).
-        let renovated = self.flags_of(i_name);
-        if renovated.is_some_and(|f| !f.has_projections) {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        }
         if i_val.ctors.len() != 1 || args.len() != (i_val.num_params + i_val.num_indices) as usize {
             return self.reject_at("invalid projection", Detail::InvalidProj(e));
         }
@@ -1744,7 +1618,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             };
             r = instantiate1(&mut self.st, b, arg);
         }
-        let is_prop_type = renovated.is_none() && self.is_prop(ty)?;
+        let is_prop_type = self.is_prop(ty)?;
         for i in 0..idx {
             r = self.whnf(r)?;
             let ExprView::Pi(_, d, b, _) = self.view(r) else {
@@ -2173,31 +2047,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(self.expand_eta_struct(e_type, e))
     }
 
-    /// Lean 4.38's `to_cnstr_when_structure` (src/kernel/inductive.h, spec 014 FR27): `e`, of a
-    /// type declaring eta and no constructor application, as its constructor applied to its
-    /// projections, proofs included.
-    fn to_cnstr_when_eta(
-        &mut self,
-        induct: NameId,
-        e: ExprId,
-        cheap_rec: bool,
-        cheap_proj: bool,
-    ) -> R<ExprId> {
-        self.ensure_head(e)?;
-        let h = self.st.app_head(e);
-        if let ExprView::Const(c, _) = self.view(h)
-            && self.is_constructor(c)
-        {
-            return Ok(e);
-        }
-        let t = self.infer(e)?;
-        let e_type = self.whnf_major(t, cheap_rec, cheap_proj)?;
-        if !self.is_const_named(self.st.app_head(e_type), induct) {
-            return Ok(e);
-        }
-        Ok(self.expand_eta_struct(e_type, e))
-    }
-
     /// `nat_lit_to_constructor`
     pub fn nat_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
         let v = self.nat_value(e).expect("a natural number literal");
@@ -2248,30 +2097,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(None);
         }
         let mut major = rec_args[major_idx];
-        let renovated = if self.env.renovated() {
-            self.major_induct(rec_val)
-                .and_then(|i| self.flags_of(i).map(|f| (i, f)))
-        } else {
-            None
-        };
-        if let Some((induct, f)) = renovated {
-            // Lean 4.38 (`inductive_reduce_rec`, src/kernel/inductive.h, spec 014 FR27): a type
-            // without large elimination has no rules; a proof is not reduced; eta for a type
-            // declaring it, proofs included.
-            if rec_val.rules.is_empty() || !f.has_large_elim {
-                return Ok(None);
-            }
-            if rec_val.k {
-                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
-            }
-            let mt = self.infer(major)?;
-            if !self.is_prop(mt)? {
-                major = self.whnf_major(major, cheap_rec, cheap_proj)?;
-            }
-            if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit) && f.has_eta {
-                major = self.to_cnstr_when_eta(induct, major, cheap_rec, cheap_proj)?;
-            }
-        } else if self.v4_36_rec_order {
+        if self.v4_36_rec_order {
             // Lean v4.36.0 (`inductive_reduce_rec`, src/kernel/inductive.h): the major premise reduced
             // first, then structure eta for one that is not a constructor application or a literal.
             if rec_val.k {
@@ -2383,20 +2209,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let i = mk_val.num_params as usize + idx as usize;
         Ok(args.get(i).copied())
-    }
-
-    /// The result of a check, with a rejection reached after a theorem's value could not be
-    /// loaded (and so was not unfolded) made a decline: Lean's kernel may have unfolded it, and
-    /// leaving a constant folded can only lose definitional equalities (spec 014 FR15).
-    pub(crate) fn settle<T>(&mut self, r: R<T>) -> R<T> {
-        let missing = std::mem::take(&mut self.value_missing);
-        let r = self.loaded_verdict(r);
-        match r {
-            Err(e) if missing && e.failure == Failure::Reject => {
-                decline("the value of a theorem is not available")
-            }
-            r => r,
-        }
     }
 
     /// `is_delta`: the definition or theorem at the head of `e`, if it can be unfolded.
@@ -2868,10 +2680,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ConstantInfo::Ctor(fv) = &*info else {
             return Ok(false);
         };
-        if let Some(f) = self.flags_of(fv.induct) {
-            let fv = fv.clone();
-            return self.try_eta_struct_renovated(t, s, &fv, f);
-        }
         if s_args.len() != (fv.num_params + fv.num_fields) as usize {
             return Ok(false);
         }
@@ -2887,56 +2695,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let induct = fv.induct;
         for (i, &arg) in s_args.iter().enumerate().skip(np) {
             let proj = self.st.mk_proj(induct, (i - np) as u32, t);
-            if !self.is_def_eq(proj, arg)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    /// Lean 4.38's `try_eta_struct_core` (src/kernel/type_checker.cpp, Lean 4.38.0), for a
-    /// structure declaring its flags (spec 014 FR27): eta holds for a type declaring it, also
-    /// against its constructor applied to fewer than all its parameters and fields (both sides
-    /// then take the missing arguments as fresh free variables).
-    fn try_eta_struct_renovated(
-        &mut self,
-        t: ExprId,
-        s: ExprId,
-        fv: &ConstructorVal,
-        f: IndFlags,
-    ) -> R<bool> {
-        if !f.has_eta {
-            return Ok(false);
-        }
-        let t_type = self.infer(t)?;
-        let mut s_type = self.infer(s)?;
-        if !self.is_def_eq(t_type, s_type)? {
-            return Ok(false);
-        }
-        let num_ctor_args = (fv.num_params + fv.num_fields) as usize;
-        let (mut t, mut s) = (t, s);
-        let n = self.spine(s).1.len();
-        if n > num_ctor_args {
-            return Ok(false);
-        }
-        if n < num_ctor_args {
-            // `s` is a constructor application: its type is `As -> fields -> I As` syntactically.
-            let mut fvars = Vec::new();
-            while let ExprView::Pi(x, d, b, bi) = self.view(s_type) {
-                let v = self.mk_local_decl(x, d, bi);
-                fvars.push(v);
-                s_type = instantiate1(&mut self.st, b, v);
-            }
-            t = self.st.mk_apps(t, &fvars);
-            s = self.st.mk_apps(s, &fvars);
-        }
-        let (_, s_args) = self.spine(s);
-        if s_args.len() != num_ctor_args {
-            return Ok(false);
-        }
-        let np = fv.num_params as usize;
-        for (i, &arg) in s_args.iter().enumerate().skip(np) {
-            let proj = self.st.mk_proj(fv.induct, (i - np) as u32, t);
             if !self.is_def_eq(proj, arg)? {
                 return Ok(false);
             }
@@ -3153,71 +2911,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(None)
     }
 
-    /// Lean's `is_unit_like` (src/kernel/type_checker.cpp, Lean's master after 4.38's inductive
-    /// flags, spec 014 FR27): `t`, after any arrows, is a structure declaring eta each of whose
-    /// fields is a proposition or unit-like.
-    fn is_unit_like(&mut self, t: ExprId) -> R<bool> {
-        if let Some(&r) = self.unit_like.get(&t) {
-            return Ok(r);
-        }
-        let r = self.is_unit_like_core(t)?;
-        self.unit_like.insert(t, r);
-        Ok(r)
-    }
-
-    fn is_unit_like_core(&mut self, t: ExprId) -> R<bool> {
-        let mut i = self.whnf(t)?;
-        while let ExprView::Pi(n, d, b, bi) = self.view(i) {
-            let x = self.mk_local_decl(n, d, bi);
-            let bx = instantiate1(&mut self.st, b, x);
-            i = self.whnf(bx)?;
-        }
-        let (head, args) = self.spine(i);
-        let ExprView::Const(i_name, ls) = self.view(head) else {
-            return Ok(false);
-        };
-        self.ensure(i_name)?;
-        if !self.flags_of(i_name).is_some_and(|f| f.has_eta) {
-            return Ok(false);
-        }
-        let ctor = match self.find_const(i_name).as_deref() {
-            Some(ConstantInfo::Induct(v)) => v.ctors[0],
-            _ => return Ok(false),
-        };
-        let c_info = self.get_const(ctor)?;
-        let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
-        let lvls: Vec<LevelId> = self.st.levels(ls).to_vec();
-        let mut ct = instantiate_lparams(&mut self.st, cty, &cps, &lvls);
-        // A structure has no indices, and `I As` is a type: `args` are its parameters.
-        for _ in 0..args.len() {
-            let ExprView::Pi(_, _, b, _) = self.view(ct) else {
-                return Ok(false);
-            };
-            ct = b;
-        }
-        ct = instantiate_rev(&mut self.st, ct, &args);
-        while let ExprView::Pi(n, d, b, bi) = self.view(ct) {
-            if !self.is_prop(d)? && !self.is_unit_like(d)? {
-                return Ok(false);
-            }
-            let x = self.mk_local_decl(n, d, bi);
-            let bx = instantiate1(&mut self.st, b, x);
-            ct = self.whnf(bx)?;
-        }
-        Ok(true)
-    }
-
     fn is_def_eq_unit_like(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        if self.env.renovated() {
-            // Lean's `is_def_eq_unit_like` after 4.38's flags (spec 014 FR27): of a unit-like type.
-            let tt = self.infer(t)?;
-            let t_type = self.whnf(tt)?;
-            if !self.is_unit_like(t_type)? {
-                return Ok(false);
-            }
-            let ts = self.infer(s)?;
-            return self.is_def_eq_core(t_type, ts);
-        }
         let tt = self.infer(t)?;
         let t_type = self.whnf(tt)?;
         let i = self.st.app_head(t_type);
@@ -3225,12 +2919,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(false);
         };
         self.ensure(i_name)?;
-        // Lean 4.38 (spec 014 FR27): a type declaring eta; Lean v4.36: a structure.
-        let eta = match self.flags_of(i_name) {
-            Some(f) => f.has_eta,
-            None => self.is_non_rec_structure(i_name),
-        };
-        if !eta {
+        if !self.is_non_rec_structure(i_name) {
             return Ok(false);
         }
         let ctor = match self.find_const(i_name).as_deref() {

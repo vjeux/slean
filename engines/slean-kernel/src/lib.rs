@@ -21,7 +21,6 @@
 
 pub mod alloc;
 pub mod builtins;
-mod copy;
 pub mod ctx;
 mod decl;
 pub mod env;
@@ -144,46 +143,6 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
     Ok(())
 }
 
-/// Checks declaration `k` of an export with `tc`, whose environment holds the whole
-/// export.
-pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()> {
-    decline_if_too_deep(&tc.st, &decls[k])?;
-    tc.limit = k as u32;
-    match &decls[k] {
-        ExportDecl::Constant(c) => {
-            let mut block = Vec::new();
-            if let ConstantInfo::Defn(d) = c
-                && d.safety != DefinitionSafety::Safe
-            {
-                for &n in &d.all {
-                    if n == d.cval.name {
-                        continue;
-                    }
-                    let Some(m) = tc.own_or_env(n) else {
-                        continue;
-                    };
-                    // Lean adds a mutual block at once (`add_mutual`): definitions of the same
-                    // safety and universe parameters, of that block (spec 014 FR20). Any other name
-                    // of `all` is not of the block: the kernel does not read `all` (Lean's replay
-                    // adds each definition alone), and Mathlib's `compile_inductive` gives its
-                    // partial definitions their inductive types' `all`.
-                    if let ConstantInfo::Defn(md) = &m
-                        && md.safety == d.safety
-                        && md.cval.level_params == d.cval.level_params
-                        && md.all == d.all
-                    {
-                        block.push(m);
-                    }
-                }
-            }
-            tc.check_constant(c, &block)
-        }
-        ExportDecl::Inductive { types, ctors, recs } => {
-            tc.check_inductive_block(types, ctors, recs)
-        }
-    }
-}
-
 /// What [`nbe::check_export_nbe`] checks and measures.
 #[derive(Clone, Debug)]
 pub struct CheckOptions {
@@ -201,9 +160,6 @@ pub struct CheckOptions {
     pub keep_going: bool,
     /// Where the values of theorems left out of the store (`ExprId::NONE`) come from.
     pub theorem_values: Option<TheoremSource>,
-    /// Lean 4.38's flags of the export's inductive types (spec 014 FR27): with them, the
-    /// declarations are checked as Lean 4.38 checks them.
-    pub renovation: Option<std::sync::Arc<env::Renovation>>,
     /// The values the evaluation-based checker's workers keep together before their sessions
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
@@ -259,7 +215,6 @@ impl Default for CheckOptions {
             progress: None,
             keep_going: false,
             theorem_values: None,
-            renovation: None,
             session_budget: None,
         }
     }

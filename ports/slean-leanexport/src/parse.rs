@@ -301,10 +301,6 @@ fn decl(d: DRec, s: State) -> P<Obj> {
         DRec::Inductive { types, ctors, recs } => {
             let mut s = s;
             for t in &types {
-                // Lean v4.36's reader needs `isReflexive`, which Lean 4.38's exports can leave out.
-                if !t.reflexive_written {
-                    return fail("inductInfo invalid");
-                }
                 let cv = constant_val(&t.cval, &s)?;
                 let all = get_name_list(&t.all, &s)?;
                 let cs = get_name_list(&t.ctors, &s)?;
