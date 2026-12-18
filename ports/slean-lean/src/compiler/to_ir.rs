@@ -1,16 +1,17 @@
-//! Port of `Lean.Compiler.IR.ToIR` (`src/Lean/Compiler/IR/ToIR.lean`): lowering LCNF's impure
-//! phase to the IR. The builder's state (variable and join point bindings, counters) is Rust data
-//! (spec 023 FR71); the IR it builds is Lean's.
+//! Port of `Lean.Compiler.IR.ToIR` (`src/Lean/Compiler/IR/ToIR.lean`, Lean v4.35.0): lowering
+//! LCNF's impure phase to the IR. The builder's state (variable and join point bindings, the index
+//! counter variables and join points share) is Rust data (spec 023 FR71); the IR it builds is
+//! Lean's.
 
 use crate::compiler::to_ir_type::{name_to_ir_type, to_ir_type};
 use crate::compiler_ir::compiler::ir::basic::{ir_type_is_scalar, mk_dummy_extern_decl};
 use crate::compiler_ir::compiler::ir::compiler_m::add_decl_to_env;
 use crate::core::rt::core_m::CoreOps;
-use lean_obj::{LArray, Nat, Obj};
+use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::ir::basic as ir;
 use lean_types::lean::compiler::ir::basic::{
-    AltApi as _, ArgApi as _, CtorInfoApi as _, DeclApi as _, ExprApi as _, FnBodyApi as _,
-    JoinPointIdApi as _, LitValApi as _, ParamApi as _, VarIdApi as _,
+    AltApi as _, ArgApi as _, CtorInfoApi as _, DeclApi as _, DeclInfoApi as _, ExprApi as _,
+    FnBodyApi as _, JoinPointIdApi as _, LitValApi as _, ParamApi as _, VarIdApi as _,
 };
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValueView, LetDecl,
@@ -28,8 +29,7 @@ type Res<T> = Result<T, Exception>;
 struct Builder {
     vars: HashMap<FVarId, ir::Arg>,
     join_points: HashMap<FVarId, ir::JoinPointId>,
-    next_var_id: u64,
-    next_jp_id: u64,
+    next_id: u64,
 }
 
 impl Builder {
@@ -37,8 +37,7 @@ impl Builder {
         Builder {
             vars: HashMap::default(),
             join_points: HashMap::default(),
-            next_var_id: 1,
-            next_jp_id: 1,
+            next_id: 1,
         }
     }
 
@@ -64,25 +63,22 @@ impl Builder {
 
     /// `Lean.IR.ToIR.bindVar`: a fresh variable (an existing binding stays: `insertIfNew`).
     fn bind_var(&mut self, fvar_id: &FVarId) -> ir::VarId {
-        let var_id = ir::VarId::mk(Nat::from_u64(self.next_var_id));
+        let var_id = ir::VarId::mk(Nat::from_u64(self.next_id));
         self.vars
             .entry(fvar_id.clone())
             .or_insert_with(|| ir::Arg::var(var_id.clone()));
-        self.next_var_id += 1;
+        self.next_id += 1;
         var_id
     }
 
-    /// `Lean.IR.ToIR.bindJoinPoint`.
+    /// `Lean.IR.ToIR.bindJoinPoint`: a fresh join point (an existing binding stays:
+    /// `insertIfNew`).
     fn bind_join_point(&mut self, fvar_id: &FVarId) -> ir::JoinPointId {
-        let id = {
-            let n = self.next_var_id;
-            self.next_var_id += 1;
-            n
-        };
-        let jp = ir::JoinPointId::mk(Nat::from_u64(id));
+        let jp = ir::JoinPointId::mk(Nat::from_u64(self.next_id));
         self.join_points
             .entry(fvar_id.clone())
             .or_insert_with(|| jp.clone());
+        self.next_id += 1;
         jp
     }
 
@@ -121,16 +117,16 @@ impl Builder {
 }
 
 /// `unreachable!` in `M FnBody`: the panic, then CoreM's `Inhabited` error.
-fn unreachable_code(line: u32, col: u32) -> Res<ir::FnBody> {
-    crate::compiler_ir::panic_at(
-        Obj::boxed(0),
-        "Lean.IR.ToIR.lowerCode",
-        "Lean.Compiler.IR.ToIR",
-        line,
-        col,
-        "unreachable code has been reached",
-    );
-    Ok(ir::FnBody::unreachable())
+fn unreachable_code(line: u64, col: u64) -> Res<ir::FnBody> {
+    crate::core::rt::monad_env::panic_throw_default(
+        slean_init::system::init::util::mk_panic_message_with_decl(
+            &lean_obj::LString::new("Lean.Compiler.IR.ToIR"),
+            &lean_obj::LString::new("Lean.IR.ToIR.lowerCode"),
+            Nat::from_u64(line),
+            Nat::from_u64(col),
+            &lean_obj::LString::new("unreachable code has been reached"),
+        ),
+    )
 }
 
 /// The variable an LCNF variable is bound to (`let .var x ← getFVarValue fvarId | unreachable!`).
@@ -238,7 +234,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
             CodeView::Cases { cases } => {
                 let cv = cases.view();
                 let Some(var_id) = var_of(b, cv.discr) else {
-                    break unreachable_code(96, 58)?;
+                    break unreachable_code(95, 53)?;
                 };
                 let mut alts = Vec::with_capacity(cv.alts.len());
                 for alt in cv.alts.iter() {
@@ -256,7 +252,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
             CodeView::Oset { fvar_id, i, y, k } => {
                 let y = b.lower_arg(y);
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(107, 44)?;
+                    break unreachable_code(106, 44)?;
                 };
                 frames.push(Frame::Set(x, i.clone(), y));
                 c = k;
@@ -270,27 +266,27 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 k,
             } => {
                 let Some(y) = var_of(b, y) else {
-                    break unreachable_code(110, 34)?;
+                    break unreachable_code(109, 34)?;
                 };
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(111, 44)?;
+                    break unreachable_code(110, 44)?;
                 };
                 frames.push(Frame::Sset(x, i.clone(), offset.clone(), y, to_ir_type(ty)));
                 c = k;
             }
             CodeView::Uset { fvar_id, i, y, k } => {
                 let Some(y) = var_of(b, y) else {
-                    break unreachable_code(114, 34)?;
+                    break unreachable_code(113, 34)?;
                 };
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(115, 44)?;
+                    break unreachable_code(114, 44)?;
                 };
                 frames.push(Frame::Uset(x, i.clone(), y));
                 c = k;
             }
             CodeView::SetTag { fvar_id, cidx, k } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(118, 41)?;
+                    break unreachable_code(117, 41)?;
                 };
                 frames.push(Frame::SetTag(x, cidx.clone()));
                 c = k;
@@ -303,7 +299,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 k,
             } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(121, 41)?;
+                    break unreachable_code(120, 41)?;
                 };
                 frames.push(Frame::Inc(x, n.clone(), check, persistent));
                 c = k;
@@ -317,14 +313,14 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                 ..
             } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(124, 41)?;
+                    break unreachable_code(123, 41)?;
                 };
                 frames.push(Frame::Dec(x, n.clone(), check, persistent));
                 c = k;
             }
             CodeView::Del { fvar_id, k } => {
                 let Some(x) = var_of(b, fvar_id) else {
-                    break unreachable_code(127, 41)?;
+                    break unreachable_code(126, 41)?;
                 };
                 frames.push(Frame::Del(x));
                 c = k;
@@ -429,14 +425,12 @@ fn lower_decl(m: &mut CoreM<'_>, b: &mut Builder, d: &Decl) -> Res<Option<ir::De
     match dv.value.view() {
         DeclValueView::Code { code } => {
             let body = lower_code(m, b, code)?;
-            let max_jp = Nat::from_u64(b.next_jp_id - 1);
-            let max_var = Nat::from_u64(b.next_var_id - 1);
             Ok(Some(ir::Decl::fdecl(
                 sig.name.clone(),
                 params,
                 result_type,
                 body,
-                lean_types::compat::ir_decl_info_mk(LOption::none(), max_jp, max_var),
+                ir::DeclInfo::mk(LOption::none()),
             )))
         }
         DeclValueView::Extern { extern_attr_data } => {

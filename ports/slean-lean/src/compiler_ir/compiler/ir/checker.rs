@@ -1,5 +1,5 @@
-//! Port of `Lean.Compiler.IR.Checker` (`src/Lean/Compiler/IR/Checker.lean`): the IR's
-//! well-formedness check (indices used once, known variables and join points, arities, types),
+//! Port of `Lean.Compiler.IR.Checker` (`src/Lean/Compiler/IR/Checker.lean`, Lean v4.35.0): the
+//! IR's well-formedness check (indices used once, known variables and join points, arities, types),
 //! run on every compiled declaration. The checker's context and state are Rust data: they never
 //! escape (spec 023 FR71).
 
@@ -10,7 +10,9 @@ use crate::compiler_ir::compiler::ir::basic::{
 use crate::compiler_ir::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::compiler_ir::compiler::ir::format::{format_ir_type, pretty};
 
-use crate::lean_globals::lean::runtime::{MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE};
+use crate::lean_globals::lean::runtime::{
+    MAX_CTOR_FIELDS, MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE,
+};
 
 // v4.33 and v4.34: the runtime's limits are `Lean.IR.Checker`'s own (`getMaxCtorTag ()` & co.).
 
@@ -32,8 +34,8 @@ type Res<T> = Result<T, Exception>;
 struct Checker<'d> {
     current_decl: &'d Decl,
     decls: &'d DeclIndex<'d>,
+    /// `CheckerState.foundVars`: the indices used so far, by variables and join points alike.
     found_vars: FxHashSet<Idx>,
-    found_jps: FxHashSet<Idx>,
 }
 
 /// `toString (x : VarId)`.
@@ -64,28 +66,26 @@ impl Checker<'_> {
         crate::compiler_ir::throw_error(m, msg)
     }
 
-    /// `Lean.IR.Checker.markVar`.
-    fn mark_var(&mut self, m: &mut CoreM<'_>, x: &VarId) -> Res<()> {
-        if self.found_vars.contains(&Idx::of(var_idx(x))) {
+    /// `Lean.IR.Checker.markIndex`.
+    fn mark_index(&mut self, m: &mut CoreM<'_>, i: &Nat) -> Res<()> {
+        if self.found_vars.contains(&Idx::of(i)) {
             return self.throw_checker_error(
                 m,
-                &format!("variable index {} has already been used", var_idx(x)),
+                &format!("variable / join point index {i} has already been used"),
             );
         }
-        self.found_vars.insert(Idx::of(var_idx(x)));
+        self.found_vars.insert(Idx::of(i));
         Ok(())
+    }
+
+    /// `Lean.IR.Checker.markVar`.
+    fn mark_var(&mut self, m: &mut CoreM<'_>, x: &VarId) -> Res<()> {
+        self.mark_index(m, var_idx(x))
     }
 
     /// `Lean.IR.Checker.markJP`.
     fn mark_jp(&mut self, m: &mut CoreM<'_>, j: &JoinPointId) -> Res<()> {
-        if self.found_jps.contains(&Idx::of(jp_idx(j))) {
-            return self.throw_checker_error(
-                m,
-                &format!("join point index {} has already been used", jp_idx(j)),
-            );
-        }
-        self.found_jps.insert(Idx::of(jp_idx(j)));
-        Ok(())
+        self.mark_index(m, jp_idx(j))
     }
 
     /// `Lean.IR.Checker.getDecl`.
@@ -279,18 +279,15 @@ impl Checker<'_> {
                     );
                 }
                 // `!c.size < maxCtorFields`
-                let too_many_objs =
-                    v.size >= crate::lean_globals::lean::runtime::MAX_CTOR_FIELDS.get();
-                if too_many_objs {
+                if v.size >= MAX_CTOR_FIELDS.get() {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many fields", name()),
                     );
                 }
                 let scalars = v.ssize.add(&v.usize.mul(USIZE_SIZE.get()));
-                // `!(… < maxCtorScalarsSize)`
-                let too_many_scalars = &scalars >= MAX_CTOR_SCALARS_SIZE.get();
-                if too_many_scalars {
+                // `!c.ssize + c.usize * usizeSize < maxCtorScalarsSize`
+                if &scalars >= MAX_CTOR_SCALARS_SIZE.get() {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many scalar fields", name()),
@@ -573,7 +570,6 @@ fn check_decl_in(m: &mut CoreM<'_>, decls: &DeclIndex<'_>, decl: &Decl) -> Res<O
         current_decl: decl,
         decls,
         found_vars: FxHashSet::default(),
-        found_jps: FxHashSet::default(),
     };
     c.check_decl(m, &mut Scope::default(), decl)?;
     Ok(Obj::boxed(0))

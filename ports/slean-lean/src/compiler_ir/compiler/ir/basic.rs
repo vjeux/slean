@@ -1,5 +1,5 @@
-//! Port of `Lean.Compiler.IR.Basic` (`src/Lean/Compiler/IR/Basic.lean`): λPure/λRc's IR — the
-//! types' helpers, function bodies' shape operations, declarations, the local context and alpha
+//! Port of `Lean.Compiler.IR.Basic` (`src/Lean/Compiler/IR/Basic.lean`, Lean v4.35.0):
+//! λPure/λRc's IR — the types' helpers, function bodies' shape operations, declarations, the local context and alpha
 //! equivalence. The data types (and their derived instances) stay Lean's: compiled code and the
 //! interpreter read them.
 
@@ -9,9 +9,9 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::extern_attr::ExternAttrData;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltApi, AltView, Arg, ArgView, CtorInfo, CtorInfoApi, CtorInfoView, Decl, DeclApi,
-    DeclInfo, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType, IRTypeApi,
-    IRTypeView, JoinPointId, LitVal, LitValView, LocalContextEntry, LocalContextEntryApi,
-    LocalContextEntryView, Param, ParamApi, VarId,
+    DeclInfo, DeclInfoApi, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType,
+    IRTypeApi, IRTypeView, JoinPointId, LitVal, LitValView, LocalContextEntry,
+    LocalContextEntryApi, LocalContextEntryView, Param, ParamApi, VarId,
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -384,9 +384,9 @@ fn reshape_aux_rs(mut a: LArray<FnBody>, mut i: usize, mut b: FnBody) -> FnBody 
                 FnBody::unreachable(),
                 "Array.swapAt!",
                 "Init.Data.Array.Basic",
-                0,
-                0,
-                "index out of bounds",
+                463,
+                4,
+                &format!("index {i} out of bounds"),
             )
         };
         b = fn_body_set_body(curr, b);
@@ -475,7 +475,7 @@ pub fn decl_is_extern(d: &Decl) -> bool {
 pub fn decl_get_info(d: &Decl) -> DeclInfo {
     match d.view() {
         DeclView::Fdecl { info, .. } => info.clone(),
-        _ => lean_types::compat::ir_decl_info_mk(LOption::none(), Nat::small(0), Nat::small(0)),
+        _ => DeclInfo::mk(LOption::none()),
     }
 }
 
@@ -509,7 +509,7 @@ pub fn mk_dummy_extern_decl(f: Name, xs: LArray<Param>, ty: IRType) -> Decl {
         xs,
         ty,
         FnBody::unreachable(),
-        lean_types::compat::ir_decl_info_mk(LOption::none(), Nat::small(0), Nat::small(0)),
+        DeclInfo::mk(LOption::none()),
     )
 }
 
@@ -519,12 +519,8 @@ pub fn mk_index_set(idx: Nat) -> TreeSet<Nat> {
     TreeSet::<Nat>::empty().insert(index_cmp, idx)
 }
 
+/// `Lean.IR.LocalContext`: `Std.TreeMap Index LocalContextEntry`.
 type LocalContext = TreeMap<Nat, LocalContextEntry>;
-type JpCheckArg<'a> = &'a JoinPointId;
-type VarCheckArg<'a> = &'a VarId;
-
-#[allow(dead_code)]
-type JpEntry = Prod<LArray<Param>, FnBody>;
 
 /// `Lean.IR.LocalContext.addLocal`.
 #[lean_obj::lean_export("Lean.IR.LocalContext.addLocal")]
@@ -573,14 +569,10 @@ pub fn local_context_add_params(ctx: LocalContext, ps: &LArray<Param>) -> LocalC
 }
 
 /// `Lean.IR.LocalContext.isJP`.
-#[lean_obj::lean_export(
-    "Lean.IR.LocalContext.isJP",
-    boxed,
-    types(x1 = "&lean_types::lean::compiler::ir::basic::JoinPointId")
-)]
-pub fn local_context_is_jp(ctx: &LocalContext, j: JpCheckArg<'_>) -> bool {
+#[lean_obj::lean_export("Lean.IR.LocalContext.isJP", boxed)]
+pub fn local_context_is_jp(ctx: &LocalContext, idx: &Nat) -> bool {
     matches!(
-        ctx.get(index_cmp, jp_idx(j)).map(|e| e.view()),
+        ctx.get(index_cmp, idx).map(|e| e.view()),
         Some(LocalContextEntryView::JoinPoint { .. })
     )
 }
@@ -608,13 +600,8 @@ fn var_entry<'a>(ctx: &'a LocalContext, x: &Nat) -> Option<&'a LocalContextEntry
 }
 
 /// `Lean.IR.LocalContext.isParam`.
-#[lean_obj::lean_export(
-    "Lean.IR.LocalContext.isParam",
-    boxed,
-    types(x1 = "&lean_types::lean::compiler::ir::basic::VarId")
-)]
-pub fn local_context_is_param(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
-    let idx: &Nat = var_idx(x);
+#[lean_obj::lean_export("Lean.IR.LocalContext.isParam", boxed)]
+pub fn local_context_is_param(ctx: &LocalContext, idx: &Nat) -> bool {
     matches!(
         var_entry(ctx, idx).map(|e| e.view()),
         Some(LocalContextEntryView::Param { .. })
@@ -622,17 +609,18 @@ pub fn local_context_is_param(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
 }
 
 /// `Lean.IR.LocalContext.isLocalVar`.
-#[lean_obj::lean_export(
-    "Lean.IR.LocalContext.isLocalVar",
-    boxed,
-    types(x1 = "&lean_types::lean::compiler::ir::basic::VarId")
-)]
-pub fn local_context_is_local_var(ctx: &LocalContext, x: VarCheckArg<'_>) -> bool {
-    let idx: &Nat = var_idx(x);
+#[lean_obj::lean_export("Lean.IR.LocalContext.isLocalVar", boxed)]
+pub fn local_context_is_local_var(ctx: &LocalContext, idx: &Nat) -> bool {
     matches!(
         var_entry(ctx, idx).map(|e| e.view()),
         Some(LocalContextEntryView::LocalVar { .. })
     )
+}
+
+/// `Lean.IR.LocalContext.contains`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.contains", boxed)]
+pub fn local_context_contains(ctx: &LocalContext, idx: &Nat) -> bool {
+    ctx.contains(index_cmp, idx)
 }
 
 /// `Lean.IR.LocalContext.eraseJoinPointDecl`.

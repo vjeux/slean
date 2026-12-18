@@ -508,35 +508,6 @@ pub fn discr_trie_chain<T0: lean_obj::Value>(
     }
 }
 
-/// Construct `Lean.IR.DeclInfo` (unboxed 1-field `sorry_dep_q` in <= v4.35, boxed 3-field
-/// `(sorry_dep_q, max_jp, max_var)` in >= v4.36; spec 036 FR4).
-#[inline]
-pub fn ir_decl_info_mk(
-    sorry_dep_q: crate::Option<Name>,
-    max_jp: lean_obj::Nat,
-    max_var: lean_obj::Nat,
-) -> crate::lean::compiler::ir::basic::DeclInfo {
-    #[allow(unused_imports)]
-    use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
-    let _ = (&max_jp, &max_var);
-
-    DeclInfo::mk(sorry_dep_q)
-}
-
-/// `{ info with sorryDep? := v }` across `<= v4.35` (unboxed 1-field) and `>= v4.36` (3-field)
-/// (spec 036 FR4).
-#[inline]
-pub fn ir_decl_info_with_sorry_dep_q(
-    info: crate::lean::compiler::ir::basic::DeclInfo,
-    sorry_dep_q: crate::Option<Name>,
-) -> crate::lean::compiler::ir::basic::DeclInfo {
-    #[allow(unused_imports)]
-    use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
-    let _ = &info;
-
-    crate::lean::compiler::ir::basic::DeclInfo::mk(sorry_dep_q)
-}
-
 /// Construct `Lean.Core.State` (drops `recorded_deps` in <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]

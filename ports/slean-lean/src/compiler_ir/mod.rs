@@ -188,6 +188,19 @@ pub fn hash_map_get_bang_missing<T>(default: T) -> T {
     default
 }
 
+/// The panic of `Option.get!` on `none`, returning `default`.
+pub fn option_get_bang_none<T>(default: T) -> T {
+    panic_at(
+        Obj::boxed(0),
+        "Option.get!",
+        "Init.Data.Option.BasicAux",
+        22,
+        14,
+        "value is none",
+    );
+    default
+}
+
 /// The panic of `TreeMap.get!` on a missing key (`DTreeMap.Internal.Impl.Const.get!`: `FVarIdMap`,
 /// `NameMap`), returning `default` (spec 001 FR11).
 pub fn tree_map_get_bang_missing<T>(default: T) -> T {
@@ -200,6 +213,18 @@ pub fn tree_map_get_bang_missing<T>(default: T) -> T {
         "Key is not present in map",
     );
     default
+}
+
+/// `new.take (new.length - old.length)`: the entries an environment extension's `replay?` treats
+/// as added after `old` (Lean v4.35.0's replays of `ClosedTermCache`, `SimpleGroundExpr`,
+/// `CompilerM`'s caches and `PublicDeclsExt` write it inline).
+pub fn list_take_length_diff<T: Value>(
+    new: &lean_types::List<T>,
+    old: &lean_types::List<T>,
+) -> lean_types::List<T> {
+    use lean_types::ListApi as _;
+    let n = new.len().saturating_sub(old.len());
+    lean_types::List::from_vec(new.iter().take(n).cloned().collect())
 }
 
 /// The runtime's out-of-bounds panic of `a[i]!` (`lean_array_get_panic`), returning `default`.

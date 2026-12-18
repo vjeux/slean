@@ -697,15 +697,8 @@ impl Simp {
 
     // --- DefaultAlt.lean
 
-    /// `addDefaultAlt.hasNoUsedParams`.
-    fn has_no_used_params(&self, alt: &Alt) -> bool {
-        match alt.view() {
-            AltView::Alt { params, .. } => params.iter().all(|p| !self.is_used(p.fvar_id())),
-            _ => true,
-        }
-    }
-
-    /// `addDefaultAlt`: the alternatives equivalent to a root one merged into a default.
+    /// `addDefaultAlt`: the alternatives alpha-equivalent to the first one whose body the most
+    /// alternatives share (`getMaxOccs`) merged into a default.
     fn add_default_alt(&mut self, m: &mut CompilerM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
         if alts.len() <= 1
             || alts

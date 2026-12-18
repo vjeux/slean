@@ -230,15 +230,6 @@ pub enum LitVal {
     Str { v: lean_obj::LString },
 }
 
-#[lean_obj::lean_struct("Lean.IR.LocalContext")]
-pub struct LocalContext {
-    vars: crate::lean_std::data::tree_map::basic::TreeMap<lean_obj::Nat, LocalContextEntry>,
-    jps: crate::lean_std::data::tree_map::basic::TreeMap<
-        lean_obj::Nat,
-        crate::Prod<lean_obj::LArray<Param>, FnBody>,
-    >,
-}
-
 #[lean_obj::lean_enum("Lean.IR.LocalContextEntry")]
 pub enum LocalContextEntry {
     Param(IRType),
@@ -300,7 +291,6 @@ pub mod kinds {
     pub struct IRType;
     pub struct JoinPointId;
     pub struct LitVal;
-    pub struct LocalContext;
     pub struct LocalContextEntry;
     pub struct Param;
     pub struct VarId;

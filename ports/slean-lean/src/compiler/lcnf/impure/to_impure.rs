@@ -1,13 +1,12 @@
-//! Port of `Lean.Compiler.LCNF.ToImpure` (`src/Lean/Compiler/LCNF/ToImpure.lean`): the
-//! conversion of mono code to impure code (constructor layouts, projections, boxed calls, spill
-//! objects). The builder's substitution and join point masks are Rust data (spec 023 FR71); the
-//! attribute and the pass structure stay Lean's.
+//! Port of `Lean.Compiler.LCNF.ToImpure` (`src/Lean/Compiler/LCNF/ToImpure.lean`, Lean v4.35.0):
+//! the conversion of mono code to impure code (constructor layouts, projections, boxed calls). The
+//! builder's substitution and join point masks are Rust data (spec 023 FR71); the attribute and the
+//! pass structure stay Lean's.
 
 use crate::compiler::lcnf::impure::lcnf_m::{expr_is_erased, expr_is_scalar, expr_is_void};
 use crate::compiler::lcnf::impure::to_impure_type::has_trivial_impure_structure_q;
 use crate::compiler::lcnf::impure::to_impure_type::{
-    ctor_field_info_spill_depth, get_ctor_layout, name_to_impure_type, num_spill_objs,
-    spill_ctor_info, spill_link_idx, to_impure_type,
+    get_ctor_layout, name_to_impure_type, to_impure_type,
 };
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
@@ -34,7 +33,6 @@ type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
 
 crate::static_name! {
-    SPILL = "_spill";
     OVERAP = "overap";
     OBJ_N = "obj";
     TOBJ_N = "tobj";
@@ -50,6 +48,22 @@ crate::static_name! {
 
 fn ty(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
+}
+
+/// `panic! msg` at `line:col` of the private `decl` of ToImpure.lean, in `ToImpureM`: Lean's panic
+/// report, then the monad's `Inhabited` default (`throw default`).
+fn panic_m<T>(decl: &str, line: u64, col: u64, msg: &str) -> Res<T> {
+    crate::core::rt::monad_env::panic_throw_default(
+        slean_init::system::init::util::mk_panic_message_with_decl(
+            &lean_obj::LString::new("Lean.Compiler.LCNF.ToImpure"),
+            &lean_obj::LString::new(&format!(
+                "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.{decl}"
+            )),
+            Nat::from_u64(line),
+            Nat::from_u64(col),
+            &lean_obj::LString::new(msg),
+        ),
+    )
 }
 
 /// `ToImpureM`'s `BuilderState`.
@@ -153,81 +167,8 @@ fn param_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, p: &Param) -> Res<Par
     Ok(p)
 }
 
-/// `Lean.Compiler.LCNF.lowerSpillObjs`: the first `depth` spill objects of `base`.
-fn lower_spill_objs(m: &mut CompilerM<'_>, base: &FVarId, depth: &Nat) -> Res<Vec<LetDecl>> {
-    let mut decls = Vec::new();
-    let mut curr = base.clone();
-    let n = depth.to_u64().unwrap_or(0);
-    for _ in 0..n {
-        let name = crate::compiler::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(
-            m,
-            SPILL.get().clone(),
-        )?;
-        let d = crate::compiler::lcnf::compiler_m_ports::entries::mk_let_decl(
-            m,
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
-            name,
-            ty(OBJ_N.get()),
-            LetValue::oproj(spill_link_idx(), curr.clone()),
-        )?;
-        curr = d.fvar_id().clone();
-        decls.push(d);
-    }
-    Ok(decls)
-}
-
-/// `Lean.Compiler.LCNF.mkSpillObjs`: the spill objects of `objArgs` (innermost first) and the
-/// constructor object's arguments.
-fn mk_spill_objs(
-    m: &mut CompilerM<'_>,
-    ctor_name: &Name,
-    obj_args: Vec<Arg>,
-) -> Res<(Vec<LetDecl>, Vec<Arg>)> {
-    let mut decls = Vec::new();
-    let mut args = obj_args;
-    let n = num_spill_objs(&Nat::from_u64(args.len() as u64))
-        .to_u64()
-        .unwrap_or(0);
-    let link = spill_link_idx().to_u64().unwrap_or(u64::MAX) as usize;
-    for d in (0..n as usize).rev() {
-        let start = ((d + 1) * link).min(args.len());
-        let spill_args: Vec<Arg> = args[start..].to_vec();
-        let name = crate::compiler::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(
-            m,
-            SPILL.get().clone(),
-        )?;
-        let info = spill_ctor_info(ctor_name, Nat::from_u64(spill_args.len() as u64));
-        let decl = crate::compiler::lcnf::compiler_m_ports::entries::mk_let_decl(
-            m,
-            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(IMPURE),
-            name,
-            ty(OBJ_N.get()),
-            LetValue::ctor(info, LArray::from_vec(spill_args)),
-        )?;
-        args.truncate(start);
-        args.push(Arg::fvar(decl.fvar_id().clone()));
-        decls.push(decl);
-    }
-    Ok((decls, args))
-}
-
-/// `Lean.Compiler.LCNF.attachLetDecls`.
-fn attach_let_decls(decls: &[LetDecl], code: Code) -> Code {
-    decls
-        .iter()
-        .rev()
-        .fold(code, |code, d| Code::r#let(d.clone(), code))
-}
-
 /// `Lean.Compiler.LCNF.lowerProj`.
-fn lower_proj(
-    base: &FVarId,
-    spills: &[LetDecl],
-    ctor_info: &CtorInfo,
-    field: &CtorFieldInfo,
-) -> (LetValue, Expr) {
-    let _ = spills;
-
+fn lower_proj(base: &FVarId, ctor_info: &CtorInfo, field: &CtorFieldInfo) -> (LetValue, Expr) {
     match field.view() {
         CtorFieldInfoView::Object { i, r#type } => {
             (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
@@ -294,9 +235,9 @@ pub fn lower_result_type(
             _ => {
                 t = crate::compiler_ir::panic_at(
                     Expr::bvar(Nat::small(0)),
-                    "Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
+                    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
                     "Lean.Compiler.LCNF.ToImpure",
-                    113,
+                    83,
                     11,
                     "invalid arity",
                 );
@@ -396,26 +337,16 @@ fn lower_let(
                             _ => None,
                         };
                     let Some(ctor_name) = ctor_name else {
-                        crate::compiler_ir::panic_at(
-                            Obj::boxed(0),
-                            "Lean.Compiler.LCNF.lowerLet",
-                            "Lean.Compiler.LCNF.ToImpure",
-                            145,
-                            12,
-                            "projection of non-structure type",
-                        );
-                        return Ok(Step::Done(Code::unreach(ty(TOBJ_N.get()))));
+                        return panic_m("lowerLet", 116, 12, "projection of non-structure type");
                     };
                     let layout = get_ctor_layout(m.inner_mut(), &ctor_name)?;
                     let i = idx.to_u64().unwrap_or(u64::MAX) as usize;
                     let field = field_at(layout.field_info(), i);
-                    let spills = lower_spill_objs(m, &base, &ctor_field_info_spill_depth(&field))?;
-                    let (result, t) = lower_proj(&base, &spills, layout.ctor_info(), &field);
+                    let (result, t) = lower_proj(&base, layout.ctor_info(), &field);
                     if matches!(result.view(), LetValueView::Erased) {
                         b.add_subst(&fvar, Arg::erased());
                         return Ok(Step::Continue);
                     }
-                    frames.extend(spills.into_iter().map(Frame::Let));
                     continue_let(m, frames, LetDecl::mk(fvar, binder, t, result))
                 }
                 Norm::Erased => {
@@ -496,15 +427,12 @@ fn lower_let(
                         }
                         let mut obj_args = Vec::new();
                         for (i, f) in fields.iter().enumerate() {
-                            let is_obj_or_spilled =
-                                matches!(f.view(), CtorFieldInfoView::Object { .. });
-                            if is_obj_or_spilled {
+                            if matches!(f.view(), CtorFieldInfoView::Object { .. }) {
                                 obj_args.push(ir_args.get(i).cloned().unwrap_or_else(|| {
                                     crate::compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
                                 }));
                             }
                         }
-                        let (spills, obj_args) = mk_spill_objs(m, name, obj_args)?;
                         let ctor_info = layout.ctor_info().clone();
                         let d = LetDecl::mk(
                             fvar.clone(),
@@ -513,7 +441,6 @@ fn lower_let(
                             LetValue::ctor(ctor_info.clone(), LArray::from_vec(obj_args)),
                         );
                         add_let_decl(m, &d);
-                        frames.extend(spills.into_iter().map(Frame::Let));
                         frames.push(Frame::Let(d));
                         // `lowerNonObjectFields`.
                         let iv = ctor_info.view();
@@ -571,17 +498,7 @@ fn lower_let(
                         )
                     }
                 },
-                None => {
-                    crate::compiler_ir::panic_at(
-                        Obj::boxed(0),
-                        "Lean.Compiler.LCNF.lowerLet",
-                        "Lean.Compiler.LCNF.ToImpure",
-                        220,
-                        14,
-                        "reference to unbound name",
-                    );
-                    Ok(Step::Done(Code::unreach(ty(TOBJ_N.get()))))
-                }
+                None => panic_m("lowerLet", 185, 14, "reference to unbound name"),
             }
         }
         LetValueView::Fvar { fvar_id, args } => {
@@ -749,15 +666,44 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         .get()
                         .cloned()
                 {
+                    if cv.alts.len() != 1 {
+                        return panic_m(
+                            "Code.toImpure",
+                            251,
+                            6,
+                            "assertion violation: c.alts.size == 1\n      ",
+                        );
+                    }
                     let Some(AltView::Alt {
+                        ctor_name,
                         params: ps,
                         code: k,
-                        ..
                     }) = cv.alts.get(0).map(|a| a.view())
                     else {
-                        break Code::unreach(ty(TOBJ_N.get()));
+                        return panic_m(
+                            "Code.toImpure",
+                            252,
+                            45,
+                            "unreachable code has been reached",
+                        );
                     };
+                    if ctor_name != info.ctor_name() {
+                        return panic_m(
+                            "Code.toImpure",
+                            253,
+                            6,
+                            "assertion violation: ctorName == info.ctorName\n      ",
+                        );
+                    }
                     let field_idx = info.field_idx().to_u64().unwrap_or(u64::MAX) as usize;
+                    if field_idx >= ps.len() {
+                        return panic_m(
+                            "Code.toImpure",
+                            254,
+                            6,
+                            "assertion violation: info.fieldIdx < ps.size\n      ",
+                        );
+                    }
                     for (idx, p) in ps.iter().enumerate() {
                         if idx == field_idx {
                             b.add_subst(p.fvar_id(), Arg::fvar(cv.discr.clone()));
@@ -782,8 +728,8 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                             Name::anonymous(),
                             "Lean.Expr.constName!",
                             "Lean.Expr",
-                            0,
-                            0,
+                            986,
+                            17,
                             "constant expected",
                         ),
                     };
@@ -804,15 +750,12 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                 break Code::unreach(to_impure_type(m.inner_mut(), r#type)?);
             }
             _ => {
-                crate::compiler_ir::panic_at(
-                    Obj::boxed(0),
-                    "Lean.Compiler.LCNF.Code.toImpure",
-                    "Lean.Compiler.LCNF.ToImpure",
-                    302,
-                    14,
+                return panic_m(
+                    "Code.toImpure",
+                    272,
+                    15,
                     "all local functions should be λ-lifted",
                 );
-                break Code::unreach(ty(TOBJ_N.get()));
             }
         }
     };
@@ -848,17 +791,11 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
         } => {
             let layout = get_ctor_layout(m.inner_mut(), ctor_name)?;
             let fields = layout.field_info();
-            let depth = fields.iter().fold(Nat::small(0), |acc, f| {
-                let d = ctor_field_info_spill_depth(f);
-                if acc < d { d } else { acc }
-            });
-            let spills = lower_spill_objs(m, discr, &depth)?;
             let ctor_info = layout.ctor_info();
             // `lowerParams`.
             let mut decls = Vec::new();
-            let mut ok = params.len() == fields.len();
             for (p, f) in params.iter().zip(fields.iter()) {
-                let (result, t) = lower_proj(discr, &spills, ctor_info, f);
+                let (result, t) = lower_proj(discr, ctor_info, f);
                 if matches!(result.view(), LetValueView::Erased) {
                     b.add_subst(p.fvar_id(), Arg::erased());
                 } else {
@@ -867,26 +804,15 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
                     decls.push(d);
                 }
             }
-            let body = if ok {
-                code_to_impure(m, b, code)?
-            } else {
-                ok = false;
-                crate::compiler_ir::panic_at(
-                    Obj::boxed(0),
-                    "Lean.Compiler.LCNF.Alt.toImpure",
-                    "Lean.Compiler.LCNF.ToImpure",
-                    324,
-                    23,
-                    "mismatched fields and params",
-                );
-                Code::unreach(ty(TOBJ_N.get()))
-            };
-            let _ = ok;
-            let body = attach_let_decls(&decls, body);
-            Ok(Alt::ctor_alt(
-                ctor_info.clone(),
-                attach_let_decls(&spills, body),
-            ))
+            if params.len() != fields.len() {
+                return panic_m("Alt.toImpure.loop", 293, 18, "mismatched fields and params");
+            }
+            let body = code_to_impure(m, b, code)?;
+            let body = decls
+                .iter()
+                .rev()
+                .fold(body, |code, d| Code::r#let(d.clone(), code));
+            Ok(Alt::ctor_alt(ctor_info.clone(), body))
         }
         AltView::Default { code } => Ok(Alt::default(code_to_impure(m, b, code)?)),
         _ => Ok(alt.clone()),

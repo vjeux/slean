@@ -1,7 +1,7 @@
 //! Startup code of `Lean.Compiler.LCNF.Simp.ConstantFold`
-//! (`src/Lean/Compiler/LCNF/Simp/ConstantFold.lean`): the `folderExt` extension, with the lambdas
-//! its `initFn` registers as exported entries (spec 002 FR26). Ported by kernel perf (the Sym/LCNF
-//! startup slice, for compiler-ir's startup work).
+//! (`src/Lean/Compiler/LCNF/Simp/ConstantFold.lean`, Lean v4.35.0): the `folderExt` extension, with
+//! the lambdas its `initFn` registers as exported entries (spec 002 FR26). Ported by kernel perf
+//! (the Sym/LCNF startup slice, for compiler-ir's startup work).
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Shared, Value as _};
@@ -23,19 +23,19 @@ crate::static_name! {
 
 lean_obj::import! {
     /// `folderExt`'s `exportEntriesFnEx` (`initFn._lam_0`).
-    pap fn export_entries_fn_ex() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__0_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2____boxed" / 2;
+    pap fn export_entries_fn_ex() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__0_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2____boxed" / 2;
     /// Its `statsFn` (`initFn._lam_1`).
-    pap fn stats_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2____boxed" / 1;
+    pap fn stats_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__1_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2____boxed" / 1;
     /// Its `exportEntriesFn` (`initFn._lam_2`).
-    pap fn export_entries_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__2_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2_" / 1;
+    pap fn export_entries_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__2_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2_" / 1;
     /// Its `addEntryFn` (`initFn._lam_3`).
-    pap fn add_entry_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__3_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2_" / 2;
+    pap fn add_entry_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__3_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2_" / 2;
     /// Its `replay?` (`initFn._lam_4`).
-    pap fn replay_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__4_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2____boxed" / 4;
+    pap fn replay_fn() -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__4_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2____boxed" / 4;
     /// Its `addImportedFn` (`initFn._lam_5`, over the hoisted `builtinFolders` and `[]`).
-    pap fn add_imported_fn(builtin: Obj, nil: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__5_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2____boxed" / 5;
+    pap fn add_imported_fn(builtin: Obj, nil: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__5_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2____boxed" / 5;
     /// Its `mkInitial` (`initFn._lam_6`, over the hoisted `([], builtinFolders)`).
-    pap fn mk_initial(initial: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__6_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2____boxed" / 2;
+    pap fn mk_initial(initial: Obj) -> Closure = "l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__6_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_4249470166____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `builtinFolders`.
@@ -61,7 +61,7 @@ fn olean_entries(s: &Obj) -> LArray<Obj> {
 /// FolderEntry × SMap Name Folder) ← registerPersistentEnvExtension {…}`: its `initFn` (`name :=
 /// decl_name%`, `asyncMode := .sync`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -97,7 +97,7 @@ pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
 
 /// `exportEntriesFnEx _ s := exportEntriesFn s` at every level (`initFn._lam_0`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_0._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_0._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_0(_env: &Obj, s: Obj) -> Obj {
@@ -108,7 +108,7 @@ pub fn init_fn_lam_0(_env: &Obj, s: Obj) -> Obj {
 
 /// `statsFn _ := .nil` (the field's default, `initFn._lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_1._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_1._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_1(_s: &Obj) -> Obj {
@@ -118,7 +118,7 @@ pub fn init_fn_lam_1(_s: &Obj) -> Obj {
 /// `exportEntriesFn (entries, _) := entries.reverse.toArray.map (·.toFolderOleanEntry)`
 /// (`initFn._lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_2._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2"
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_2._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2"
 )]
 pub fn init_fn_lam_2(s: Obj) -> Obj {
     olean_entries(&s).into_obj()
@@ -127,7 +127,7 @@ pub fn init_fn_lam_2(s: Obj) -> Obj {
 /// `addEntryFn (entries, map) entry := (entry :: entries, map.insert entry.declName
 /// entry.folder)` (`initFn._lam_3`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_3._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2"
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_3._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2"
 )]
 pub fn init_fn_lam_3(s: Obj, entry: Obj) -> Obj {
     let s = Prod::<Obj, Obj>::from_obj(s);
@@ -140,22 +140,28 @@ pub fn init_fn_lam_3(s: Obj, entry: Obj) -> Obj {
     Prod::<Obj, Obj>::new(entries.into_obj(), map.into_obj()).into_obj()
 }
 
-/// `replay? := some fun oldState newState _ s => let newEntries := takeNewEntries newState.1
-/// oldState.1; (newEntries ++ s.1, newEntries.foldl (init := s.2) fun s e => s.insert e.declName
-/// (newState.2.find! e.declName))` (`initFn._lam_4`). Every new entry is in `newState.2` (its
-/// `addEntryFn` put it there), so `find!` is taken at insertion rather than in the compiled code's
-/// eta-expanded closure: the same folder either way.
+/// `replay? := some fun oldState newState _ s => let newEntries := newState.1.take
+/// (newState.1.length - oldState.1.length); (newEntries ++ s.1, newEntries.foldl (init := s.2) fun
+/// s e => s.insert e.declName (newState.2.find! e.declName))` (`initFn._lam_4`). Every new entry is
+/// in `newState.2` (its `addEntryFn` put it there), so `find!` is taken at insertion rather than in
+/// the compiled code's eta-expanded closure: the same folder either way.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_4._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_4._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_4(old_state: &Obj, new_state: Obj, _consts: &Obj, s: Obj) -> Obj {
     let new_state = Prod::<Obj, Obj>::from_obj(new_state);
     let old = Prod::<Obj, Obj>::cast_ref(old_state);
-    let new_entries = crate::env::environment::take_new_entries(
-        List::<Obj>::from_obj(new_state.fst().clone()),
-        List::<Obj>::cast_ref(old.fst()),
-    );
+    let new_list = List::<Obj>::cast_ref(new_state.fst());
+    let new_entries: Vec<Obj> = new_list
+        .iter()
+        .take(
+            new_list
+                .len()
+                .saturating_sub(List::<Obj>::cast_ref(old.fst()).len()),
+        )
+        .cloned()
+        .collect();
     let s = Prod::<Obj, Obj>::from_obj(s);
     let new_map = Folders::cast_ref(new_state.snd());
     let mut map = Folders::from_obj(s.snd().clone());
@@ -183,7 +189,7 @@ pub fn init_fn_lam_4(old_state: &Obj, new_state: Obj, _consts: &Obj, s: Obj) -> 
 /// (`initFn._lam_5`, over the hoisted `builtinFolders` and `[]`): the `EST.Out` the compiled
 /// lambda returns.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_5._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_5._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -215,7 +221,7 @@ pub fn init_fn_lam_5(builtin: Obj, nil: Obj, entries: &Obj, ctx: &Obj) -> Obj {
 /// `mkInitial := return ([], builtinFolders)` (`initFn._lam_6`, over its hoisted value): the
 /// `EST.Out` the compiled lambda returns.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_6._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_6._@.Lean.Compiler.LCNF.Simp.ConstantFold.4249470166._hygCtx._hyg.2",
     world,
     boxed
 )]

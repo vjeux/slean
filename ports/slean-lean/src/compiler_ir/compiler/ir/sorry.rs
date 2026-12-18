@@ -1,6 +1,6 @@
-//! Port of `Lean.Compiler.IR.Sorry` (`src/Lean/Compiler/IR/Sorry.lean`): the `sorryDep?` of
-//! compiled declarations (the declaration through which each one uses `sorryAx`). The analysis'
-//! state is Rust data (spec 023 FR71).
+//! Port of `Lean.Compiler.IR.Sorry` (`src/Lean/Compiler/IR/Sorry.lean`, Lean v4.35.0): the
+//! `sorryDep?` of compiled declarations (the declaration through which each one uses `sorryAx`).
+//! The analysis' state is Rust data (spec 023 FR71).
 
 use crate::compiler_ir::compiler::ir::basic::{
     alt_body_ref, fn_body_body_ref, fn_body_is_terminal,
@@ -10,7 +10,7 @@ use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::ir::basic::{
-    Decl, DeclApi, DeclInfoApi, DeclView, Expr, ExprView, FnBody, FnBodyView,
+    Decl, DeclApi, DeclInfo, DeclInfoApi, DeclView, Expr, ExprView, FnBody, FnBodyView,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
@@ -141,17 +141,14 @@ pub fn update_sorry_dep(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<LArray<De
                     xs,
                     r#type,
                     body,
-                    info,
+                    ..
                 } => match s.local_sorry_map.get(f) {
                     Some(g) => Decl::fdecl(
                         f.clone(),
                         xs.clone(),
                         r#type.clone(),
                         body.clone(),
-                        lean_types::compat::ir_decl_info_with_sorry_dep_q(
-                            info.clone(),
-                            LOption::some(g.clone()),
-                        ),
+                        DeclInfo::mk(LOption::some(g.clone())),
                     ),
                     None => decl.clone(),
                 },

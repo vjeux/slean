@@ -1,6 +1,6 @@
 //! Port of `Lean.Compiler.LCNF.Simp.ConstantFold` (`src/Lean/Compiler/LCNF/Simp/ConstantFold.lean`,
-//! Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: compile-time evaluation of literal
-//! arithmetic, comparisons, conversions, string, hash, task and array-literal operations.
+//! Lean v4.35.0, Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: compile-time evaluation
+//! of literal arithmetic, comparisons, conversions, string, task and array-literal operations.
 //!
 //! `foldConstants` looks the called constant up in `folderExt`'s map like Lean's. A builtin folder
 //! (the map entry is the builtin table's own closure) runs as Rust below; a folder registered by
@@ -29,7 +29,6 @@ lean_obj::import! {
     fn nat_big_lor(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_lor";
     fn nat_big_xor(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_xor";
     fn nat_big_shiftr(a: &Nat, b: &Nat) -> Nat = "lean_nat_big_shiftr";
-    fn uint64_mix_hash(a: u64, b: u64) -> u64 = "lean_uint64_mix_hash";
     /// `PersistentEnvExtension.getState` (its type arguments erased).
     fn persistent_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l_Lean_PersistentEnvExtension_getState___redArg";
@@ -118,11 +117,6 @@ fn nat_shiftr(a: &Nat, b: &Nat) -> Nat {
         Some((x, y)) => Nat::from_u64(if y >= 64 { 0 } else { x >> y }),
         None => nat_big_shiftr(a, b),
     }
-}
-
-lean_obj::import! {
-    /// `Nat.shiftLeft` (`@[extern "lean_nat_shiftl"]`, both arguments borrowed).
-    fn lean_nat_shiftl_c(a: &Nat, b: &Nat) -> Nat = "lean_nat_shiftl";
 }
 
 fn nat_shiftl(a: &Nat, b: &Nat) -> Nat {
@@ -219,7 +213,7 @@ fn is_valid_char(n: u64) -> bool {
 }
 
 /// `Char.ofNat n`: `n` when a valid scalar value, else `'\0'`.
-fn char_of_nat(n: &Nat) -> u32 {
+pub(crate) fn char_of_nat(n: &Nat) -> u32 {
     match n.to_u64() {
         Some(v) if is_valid_char(v) => v as u32,
         _ => 0,
@@ -328,17 +322,15 @@ impl FolderM<'_, '_> {
                 lean_types::List::nil(),
                 LArray::new(),
             ),
+            // `mkNatWrapperInstance Char.ofNat ``Char.ofNat Char.toNat`'s `mkLit`: the natural
+            // literal as an auxiliary declaration, wrapped in `Char.ofNat`.
             Lit::Char(c) => {
-                if phase_lt_mono(self.m)? {
-                    let nat_id = self.mk_aux_lit(Lit::Nat(Nat::from_u64(c as u64)))?;
-                    LetValue::r#const(
-                        name(&["Char", "ofNat"]),
-                        lean_types::List::nil(),
-                        LArray::from_vec(vec![Arg::fvar(nat_id)]),
-                    )
-                } else {
-                    LetValue::lit(LitValue::uint32(c))
-                }
+                let nat_id = self.mk_aux_lit(Lit::Nat(Nat::from_u64(c as u64)))?;
+                LetValue::r#const(
+                    name(&["Char", "ofNat"]),
+                    lean_types::List::nil(),
+                    LArray::from_vec(vec![Arg::fvar(nat_id)]),
+                )
             }
             Lit::U8(v) => LetValue::lit(LitValue::uint8(v)),
             Lit::U16(v) => LetValue::lit(LitValue::uint16(v)),
@@ -392,9 +384,6 @@ enum F {
     BinaryDecision(Ty, Ty, fn(&Lit, &Lit) -> bool),
     BinaryUSizeDecision(fn(u64, u64) -> bool, fn(u32, u32) -> bool),
     BinaryUSize(fn(u64, u64) -> u64, fn(u32, u32) -> u32),
-    UnaryUSize(fn(u64) -> u64, fn(u32) -> u32),
-    UnaryToUSize(Ty, fn(&Lit) -> u64, fn(&Lit) -> u32),
-    UnaryOfUSize(fn(u64) -> Lit, fn(u32) -> Lit),
     LeftNeutralUSize(u64, u32),
     RightNeutralUSize(u64, u32),
     LeftAnnihilatorUSize(u64, u32, u64),
@@ -403,9 +392,6 @@ enum F {
     RightNeutral(Ty, Lit),
     LeftAnnihilator(Ty, Lit, Lit),
     RightAnnihilator(Ty, Lit, Lit),
-    SameArg(Lit),
-    SameArgUSize(u64),
-    Idempotent,
     /// `divShift`/`mulRhsShift`/`mulLhsShift` (the shift's name, the operand type, `lhs`).
     Shift(&'static [&'static str], Ty, ShiftKind),
     DivShiftUSize,
@@ -413,16 +399,9 @@ enum F {
     MulLhsShiftUSize,
     First(Vec<F>),
     NatPow,
-    /// v4.37's `foldNatShiftLeft` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): `Nat.shiftLeft`
-    /// of two literals, folded only when the shift is below `natShiftLeftThreshold` (65536); the
-    /// runtime's `Nat.shiftLeft` aborts on a shift that does not fit in 32 bits.
-    NatShiftLeft,
     OfNat(fn(&Nat) -> LitValue),
     OfNatLT(fn(&Nat) -> LitValue),
-    CharOfNat,
     ToNat,
-    GetObjTagNat,
-    NatCtorIdx,
     ArrayLiteral,
     TaskGet,
 }
@@ -555,22 +534,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             Ok(Some(fm.mk_lit(op(x))?))
         }
-        F::NatShiftLeft => {
-            let Some((a, b)) = args2(args) else {
-                return Ok(None);
-            };
-            let Some(x) = get_lit(fm.m, Ty::Nat, &a)? else {
-                return Ok(None);
-            };
-            let Some(y) = get_lit(fm.m, Ty::Nat, &b)? else {
-                return Ok(None);
-            };
-            // `natShiftLeftThreshold`
-            if nat(y.clone()) >= Nat::from_u64(65536) {
-                return Ok(None);
-            }
-            Ok(Some(fm.mk_lit(nat_shl_l(x, y))?))
-        }
         F::Binary(ta, tb, op) => {
             let Some((a, b)) = args2(args) else {
                 return Ok(None);
@@ -637,45 +600,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 return Ok(None);
             }
             Ok(Some(mk_usize_lit(r64)))
-        }
-        F::UnaryUSize(f64, f32) => {
-            let Some(a) = args1(args) else {
-                return Ok(None);
-            };
-            let Some(x) = get_usize_lit(fm.m, &a)? else {
-                return Ok(None);
-            };
-            let r64 = f64(x);
-            if r64 as u32 != f32(x as u32) {
-                return Ok(None);
-            }
-            Ok(Some(mk_usize_lit(r64)))
-        }
-        F::UnaryToUSize(ty, f64, f32) => {
-            let Some(a) = args1(args) else {
-                return Ok(None);
-            };
-            let Some(x) = get_lit(fm.m, *ty, &a)? else {
-                return Ok(None);
-            };
-            let r64 = f64(&x);
-            if r64 as u32 != f32(&x) {
-                return Ok(None);
-            }
-            Ok(Some(mk_usize_lit(r64)))
-        }
-        F::UnaryOfUSize(f64, f32) => {
-            let Some(a) = args1(args) else {
-                return Ok(None);
-            };
-            let Some(x) = get_usize_lit(fm.m, &a)? else {
-                return Ok(None);
-            };
-            let r64 = f64(x);
-            if r64 != f32(x as u32) {
-                return Ok(None);
-            }
-            Ok(Some(fm.mk_lit(r64)?))
         }
         F::LeftNeutralUSize(n64, n32) => {
             let Some((a, b)) = args2(args) else {
@@ -776,33 +700,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 return Ok(None);
             }
             Ok(Some(fm.mk_lit(zero.clone())?))
-        }
-        F::SameArg(zero) => {
-            let Some((a, b)) = args2(args) else {
-                return Ok(None);
-            };
-            if a != b {
-                return Ok(None);
-            }
-            Ok(Some(fm.mk_lit(zero.clone())?))
-        }
-        F::SameArgUSize(z64) => {
-            let Some((a, b)) = args2(args) else {
-                return Ok(None);
-            };
-            if a != b {
-                return Ok(None);
-            }
-            Ok(Some(mk_usize_lit(*z64)))
-        }
-        F::Idempotent => {
-            let Some((a, b)) = args2(args) else {
-                return Ok(None);
-            };
-            if a != b {
-                return Ok(None);
-            }
-            Ok(Some(LetValue::fvar(a, LArray::new())))
         }
         F::Shift(shift, ty, kind) => {
             let shift_name = name(shift);
@@ -915,12 +812,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             Ok(Some(LetValue::lit(mk(&v))))
         }
-        F::CharOfNat => {
-            if phase_lt_mono(fm.m)? {
-                return Ok(None);
-            }
-            run(fm, &F::OfNat(|v| LitValue::uint32(char_of_nat(v))), args)
-        }
         F::ToNat => {
             let Some(a) = args1(args) else {
                 return Ok(None);
@@ -953,53 +844,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 }
                 _ => None,
             })
-        }
-        F::GetObjTagNat => {
-            use lean_types::lean::declaration::{
-                ConstantInfoView, ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
-            };
-            let [_, second] = args else { return Ok(None) };
-            let Some(f) = fvar_arg(second) else {
-                return Ok(None);
-            };
-            let Some(v) = find_let_value(fm.m, &f)? else {
-                return Ok(None);
-            };
-            let LetValueView::Const { decl_name, .. } = v.view() else {
-                return Ok(None);
-            };
-            let env = crate::core::rt::core_m::CoreOps::env(fm.m.inner());
-            let found = crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
-            let Some(ConstantInfoView::CtorInfo { val: ctor_val }) = found.get().map(|c| c.view())
-            else {
-                return Ok(None);
-            };
-            let found_ind = crate::env::environment::find_q(env, ctor_val.induct().clone(), false);
-            let Some(ConstantInfoView::InductInfo { val: ind_val }) =
-                found_ind.get().map(|c| c.view())
-            else {
-                return Ok(None);
-            };
-            let num_ctors = ind_val.ctors().iter().count();
-            if num_ctors == 1
-                || crate::compiler::lcnf::util::is_runtime_builtin_type(
-                    ind_val.to_constant_val().name(),
-                )
-            {
-                return Ok(None);
-            }
-            Ok(Some(LetValue::lit(LitValue::nat(ctor_val.cidx().clone()))))
-        }
-        F::NatCtorIdx => {
-            let Some(a) = args1(args) else {
-                return Ok(None);
-            };
-            let Some(v) = get_nat_lit(fm.m, &a)? else {
-                return Ok(None);
-            };
-            Ok(Some(LetValue::lit(LitValue::nat(Nat::small(
-                if v == Nat::small(0) { 0 } else { 1 },
-            )))))
         }
         F::ArrayLiteral => {
             let [_, second] = args else { return Ok(None) };
@@ -1134,7 +978,6 @@ macro_rules! uint_ops {
     ($m:ident, $t:ty, $ctor:ident, $bits:expr) => {
         mod $m {
             use super::Lit;
-            pub const MAX: $t = <$t>::MAX;
             pub fn g(l: Lit) -> $t {
                 match l {
                     Lit::$ctor(v) => v,
@@ -1154,10 +997,6 @@ macro_rules! uint_ops {
                 let y = g(b);
                 Lit::$ctor(if y == 0 { 0 } else { g(a) / y })
             }
-            pub fn rem(a: Lit, b: Lit) -> Lit {
-                let (x, y) = (g(a), g(b));
-                Lit::$ctor(if y == 0 { x } else { x % y })
-            }
             pub fn shl(a: Lit, b: Lit) -> Lit {
                 Lit::$ctor(g(a).wrapping_shl((g(b) % $bits) as u32))
             }
@@ -1172,12 +1011,6 @@ macro_rules! uint_ops {
             }
             pub fn xor(a: Lit, b: Lit) -> Lit {
                 Lit::$ctor(g(a) ^ g(b))
-            }
-            pub fn complement(a: Lit) -> Lit {
-                Lit::$ctor(!g(a))
-            }
-            pub fn neg(a: Lit) -> Lit {
-                Lit::$ctor(g(a).wrapping_neg())
             }
             pub fn eq(a: &Lit, b: &Lit) -> bool {
                 g(a.clone()) == g(b.clone())
@@ -1200,14 +1033,6 @@ macro_rules! uint_ops {
                         m.to_u64().unwrap() as $t
                     }
                 }
-            }
-            /// `UIntN.ofNatClamp n`.
-            pub fn of_nat_clamp(l: Lit) -> Lit {
-                let n = super::nat(l);
-                Lit::$ctor(match n.to_u64() {
-                    Some(v) if v <= <$t>::MAX as u64 => v as $t,
-                    _ => <$t>::MAX,
-                })
             }
         }
     };
@@ -1235,9 +1060,6 @@ fn nat_mul(a: Lit, b: Lit) -> Lit {
 fn nat_div_l(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat_div(&nat(a), &nat(b)))
 }
-fn nat_mod_l(a: Lit, b: Lit) -> Lit {
-    Lit::Nat(nat_mod(&nat(a), &nat(b)))
-}
 fn nat_shl_l(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat_shiftl(&nat(a), &nat(b)))
 }
@@ -1252,18 +1074,6 @@ fn nat_lor_l(a: Lit, b: Lit) -> Lit {
 }
 fn nat_xor_l(a: Lit, b: Lit) -> Lit {
     Lit::Nat(nat_xor(&nat(a), &nat(b)))
-}
-fn nat_beq(a: Lit, b: Lit) -> Lit {
-    Lit::Bool(nat(a) == nat(b))
-}
-fn nat_ble(a: Lit, b: Lit) -> Lit {
-    Lit::Bool(nat(a) <= nat(b))
-}
-fn nat_blt(a: Lit, b: Lit) -> Lit {
-    Lit::Bool(nat(a) < nat(b))
-}
-fn nat_test_bit(a: Lit, b: Lit) -> Lit {
-    Lit::Bool(slean_init::arith::init::data::nat::bitwise::basic::test_bit(&nat(a), &nat(b)))
 }
 fn nat_dec_eq(a: &Lit, b: &Lit) -> bool {
     a == b
@@ -1280,10 +1090,6 @@ fn lit_eq(a: &Lit, b: &Lit) -> bool {
 
 fn n(v: usize) -> Lit {
     Lit::Nat(Nat::small(v))
-}
-
-fn bool_to_u64(l: &Lit) -> u64 {
-    matches!(l, Lit::Bool(true)) as u64
 }
 
 /// The builtin folder for `n`, if `builtinFolders` has one (`arithmeticFolders ++
@@ -1437,7 +1243,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
         "USize.decLe" => BinaryUSizeDecision(|x, y| x <= y, |x, y| x <= y),
         "USize.ofNat" => OfNat(|v| LitValue::usize(u64ops::of_nat(v))),
         "USize.toNat" => ToNat,
-        // A plain conversion in every phase (v4.36's `Folder.charOfNat` waits for the mono phase).
+        // `Folder.ofNat (fun v => .uint32 (Char.ofNat v).val)`.
         "Char.ofNat" => OfNat(|v| LitValue::uint32(char_of_nat(v))),
         "List.toArray" => ArrayLiteral,
         "String.append" => First(vec![
@@ -1854,26 +1660,6 @@ pub fn mk_bool_lit_entry(_fm: &mut lean_types::monad::LcnfFolderM<'_>, b: bool) 
     ))
 }
 
-/// `getCharLit fvarId`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getCharLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn get_char_lit_entry(
-    m: &mut CompilerM<'_>,
-    fvar_id: &FVarId,
-) -> Res<lean_types::Option<lean_types::Boxed<u32>>> {
-    Ok(lean_types::Option::from_option(
-        match get_lit(m, Ty::Char, fvar_id)? {
-            Some(Lit::Char(c)) => Some(lean_types::Boxed::new(c)),
-            _ => None,
-        },
-    ))
-}
-
-/// `mkCharLit c`: `Char.ofNat` of a natural literal before the mono phase, else the `UInt32`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkCharLit", boxed)]
-pub fn mk_char_lit_entry(fm: &mut lean_types::monad::LcnfFolderM<'_>, c: char) -> Res<LetValue> {
-    with_folder(fm, |f| f.mk_lit(Lit::Char(c as u32)))
-}
-
 /// `getUSizeLit fvarId`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.getUSizeLit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_usize_lit_entry(
@@ -2060,14 +1846,23 @@ fn one_fvar(args: &LArray<Arg>) -> Option<FVarId> {
 }
 
 /// `assert! c` (the module's `panic!` message), then on.
-fn folder_assert(c: bool, what: &str) {
-    if !c {
-        let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(
-            &none,
-            LString::new(&format!("assertion violation: {what}\n  ")),
-        );
+/// `assert! zero64.toUInt32 == zero32` at line `line` (column 2) of `Folder.<decl>`: on failure,
+/// Lean's panic report, then `FolderM`'s `Inhabited` default (`throw default`).
+fn assert_zero_usize(decl: &str, line: u64, zero64: u64, zero32: u32) -> Res<()> {
+    if zero64 as u32 == zero32 {
+        return Ok(());
     }
+    crate::core::rt::monad_env::panic_throw_default(
+        slean_init::system::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Compiler.LCNF.Simp.ConstantFold"),
+            &LString::new(&format!(
+                "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.{decl}"
+            )),
+            Nat::from_u64(line),
+            Nat::small(2),
+            &LString::new("assertion violation: zero64.toUInt32 == zero32\n  "),
+        ),
+    )
 }
 
 fn boxed_u64(x: u64) -> Obj {
@@ -2222,70 +2017,6 @@ pub fn folder_mk_binary_usize(
     fsome(mk_usize_lit(r64))
 }
 
-/// `Folder.mkUnaryUSize f64 f32 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
-pub fn folder_mk_unary_usize(fm: &mut FolderH<'_>, f64: Obj, f32: Obj, args: &LArray<Arg>) -> FOpt {
-    let Some(v) = one_fvar(args) else {
-        return fnone();
-    };
-    let Some(a) = get_usize_lit(fm.inner_mut(), &v)? else {
-        return fnone();
-    };
-    let r64 = unbox_u64(Closure::from_obj(f64).apply1(boxed_u64(a)));
-    let r32 = unbox_u32(Closure::from_obj(f32).apply1(boxed_u32(a as u32)));
-    if r64 as u32 != r32 {
-        return fnone();
-    }
-    fsome(mk_usize_lit(r64))
-}
-
-/// `Folder.mkUnaryToUSize f64 f32 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryToUSize", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn folder_mk_unary_to_usize(
-    fm: &mut FolderH<'_>,
-    inst_a: LiteralD,
-    f64: Obj,
-    f32: Obj,
-    args: &LArray<Arg>,
-) -> FOpt {
-    let Some(v) = one_fvar(args) else {
-        return fnone();
-    };
-    let Some(a) = get_lit_d(fm, &inst_a, &v)? else {
-        return fnone();
-    };
-    let r64 = unbox_u64(Closure::from_obj(f64).apply1(a.clone()));
-    let r32 = unbox_u32(Closure::from_obj(f32).apply1(a));
-    if r64 as u32 != r32 {
-        return fnone();
-    }
-    fsome(mk_usize_lit(r64))
-}
-
-/// `Folder.mkUnaryOfUSize f64 f32 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.mkUnaryOfUSize", erased = [0], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn folder_mk_unary_of_usize(
-    fm: &mut FolderH<'_>,
-    inst_b: LiteralD,
-    beq_b: lean_types::init::prelude::BEq<Obj>,
-    f64: Obj,
-    f32: Obj,
-    args: &LArray<Arg>,
-) -> FOpt {
-    let Some(v) = one_fvar(args) else {
-        return fnone();
-    };
-    let Some(a) = get_usize_lit(fm.inner_mut(), &v)? else {
-        return fnone();
-    };
-    let r64 = Closure::from_obj(f64).apply1(boxed_u64(a));
-    let r32 = Closure::from_obj(f32).apply1(boxed_u32(a as u32));
-    if !beq_d(&beq_b, &r64, &r32) {
-        return fnone();
-    }
-    fsome(mk_lit_d(fm, &inst_b, r64)?)
-}
-
 /// `Folder.leftNeutralUSize n64 n32 args`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutralUSize", monad = LcnfFolderM, boxed, red_arg(x0, x1, x2 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn folder_left_neutral_usize(
@@ -2347,7 +2078,7 @@ pub fn folder_left_annihilator_usize(
     if !(a == a64 && a as u32 == a32) {
         return fnone();
     }
-    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
+    assert_zero_usize("leftAnnihilatorUSize", 289, zero64, zero32)?;
     fsome(mk_usize_lit(zero64))
 }
 
@@ -2372,7 +2103,7 @@ pub fn folder_right_annihilator_usize(
     if !(a == a64 && a as u32 == a32) {
         return fnone();
     }
-    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
+    assert_zero_usize("rightAnnihilatorUSize", 297, zero64, zero32)?;
     fsome(mk_usize_lit(zero64))
 }
 
@@ -2420,14 +2151,12 @@ pub fn folder_right_neutral(
     fsome(LetValue::fvar(f1, LArray::new()))
 }
 
-/// `Folder.leftAnnihilator annihilator zero op args`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator", erased = [0, 1, 2, 9], monad = LcnfFolderM, boxed, red_arg(x3, x4, x5, x6, x7, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
+/// `Folder.leftAnnihilator annihilator zero op args` (one type: `op : α → α → α`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator", erased = [0, 6], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn folder_left_annihilator(
     fm: &mut FolderH<'_>,
     inst_a: LiteralD,
     beq_a: lean_types::init::prelude::BEq<Obj>,
-    inst_c: LiteralD,
     annihilator: Obj,
     zero: Obj,
     _op: &Obj,
@@ -2444,17 +2173,15 @@ pub fn folder_left_annihilator(
     if !beq_d(&beq_a, &a, &annihilator) {
         return fnone();
     }
-    fsome(mk_lit_d(fm, &inst_c, zero)?)
+    fsome(mk_lit_d(fm, &inst_a, zero)?)
 }
 
-/// `Folder.rightAnnihilator annihilator zero op args`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator", erased = [0, 1, 2, 9], monad = LcnfFolderM, boxed, red_arg(x3, x4, x5, x6, x7, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
+/// `Folder.rightAnnihilator annihilator zero op args` (one type: `op : α → α → α`).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator", erased = [0, 6], monad = LcnfFolderM, boxed, red_arg(x1, x2, x3, x4, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn folder_right_annihilator(
     fm: &mut FolderH<'_>,
     inst_b: LiteralD,
     beq_b: lean_types::init::prelude::BEq<Obj>,
-    inst_c: LiteralD,
     annihilator: Obj,
     zero: Obj,
     _op: &Obj,
@@ -2471,55 +2198,7 @@ pub fn folder_right_annihilator(
     if !beq_d(&beq_b, &a, &annihilator) {
         return fnone();
     }
-    fsome(mk_lit_d(fm, &inst_c, zero)?)
-}
-
-/// `Folder.sameArg zero op args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg", erased = [0, 1, 5], monad = LcnfFolderM, boxed, red_arg(x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn folder_same_arg(
-    fm: &mut FolderH<'_>,
-    inst_c: LiteralD,
-    zero: Obj,
-    _op: &Obj,
-    args: &LArray<Arg>,
-) -> FOpt {
-    let Some((f1, f2)) = two_fvars(args) else {
-        return fnone();
-    };
-    if f1 != f2 {
-        return fnone();
-    }
-    fsome(mk_lit_d(fm, &inst_c, zero)?)
-}
-
-/// `Folder.sameArgUSize zero64 zero32 args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArgUSize", monad = LcnfFolderM, boxed)]
-pub fn folder_same_arg_usize(
-    _fm: &mut FolderH<'_>,
-    zero64: u64,
-    zero32: u32,
-    args: &LArray<Arg>,
-) -> FOpt {
-    let Some((f1, f2)) = two_fvars(args) else {
-        return fnone();
-    };
-    if f1 != f2 {
-        return fnone();
-    }
-    folder_assert(zero64 as u32 == zero32, "zero64.toUInt32 == zero32");
-    fsome(mk_usize_lit(zero64))
-}
-
-/// `Folder.idempotent op args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent", erased = [0, 2], monad = LcnfFolderM, boxed, red_arg(x3 borrowed, void), red_arg_boxed)]
-pub fn folder_idempotent(_fm: &mut FolderH<'_>, _op: &Obj, args: &LArray<Arg>) -> FOpt {
-    let Some((f1, f2)) = two_fvars(args) else {
-        return fnone();
-    };
-    if f1 != f2 {
-        return fnone();
-    }
-    fsome(LetValue::fvar(f1, LArray::new()))
+    fsome(mk_lit_d(fm, &inst_b, zero)?)
 }
 
 /// `Folder.divShift` / `mulRhsShift` / `mulLhsShift`: `lit` (at `lit_left`'s side) a power of two,
@@ -2740,12 +2419,10 @@ pub fn folder_left_right_annihilator(
         zero.clone(),
         op.clone(),
     );
-    let i3 = inst.clone();
-    let i4 = inst.clone();
     first2(
         fm,
-        |fm| folder_left_annihilator(fm, inst, beq, i3, annihilator, zero, &op, &args),
-        |fm| folder_right_annihilator(fm, i2, b2, i4, a2, z2, &o2, &args),
+        |fm| folder_left_annihilator(fm, inst, beq, annihilator, zero, &op, &args),
+        |fm| folder_right_annihilator(fm, i2, b2, a2, z2, &o2, &args),
     )
 }
 
@@ -2846,28 +2523,10 @@ pub fn folder_of_nat_lt(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOp
     fsome(LetValue::lit(lit))
 }
 
-/// `Folder.charOfNat args` (from the mono phase on).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.charOfNat", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn folder_char_of_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
-    run_builtin(fm, &F::CharOfNat, args)
-}
-
 /// `Folder.toNat args`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.toNat", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn folder_to_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::ToNat, args)
-}
-
-/// `Folder.getObjTagNat args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.getObjTagNat", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
-pub fn folder_get_obj_tag_nat(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
-    run_builtin(fm, &F::GetObjTagNat, args)
-}
-
-/// `Folder.natCtorIdx args`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.natCtorIdx", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn folder_nat_ctor_idx(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
-    run_builtin(fm, &F::NatCtorIdx, args)
 }
 
 /// `foldTaskGet args`: `Task.get (Task.pure v)` is `v`.
@@ -3000,19 +2659,120 @@ fn literal_of(get: lean_obj::closure::Closure, mk: lean_obj::closure::Closure) -
     Literal::<Obj>::mk(get.into_obj(), mk.into_obj()).into_obj()
 }
 
-/// `getCharLit`/`mkCharLit` arrived in v4.36 (spec 036 FR4).
-fn char_literal_instance() -> Obj {
-    Obj::boxed(0)
+lean_obj::import! {
+    pap fn nat_wrapper_get_lit(of_nat: Obj, of_nat_name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatWrapperInstance___redArg___lam__0___boxed" / 8;
+    pap fn nat_wrapper_mk_lit(to_nat: Obj, inst: Obj, of_nat_name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_mkNatWrapperInstance___redArg___lam__1___boxed" / 10;
+    /// `Char.ofNat` and `Char.toNat` as functions (`instLiteralChar`'s arguments).
+    pap fn char_of_nat_pap() -> lean_obj::closure::Closure = "l_Char_ofNat___boxed" / 1;
+    pap fn char_to_nat_pap() -> lean_obj::closure::Closure = "l_Char_toNat___boxed" / 1;
+}
+
+/// `getLitAux fvarId ofNat ofNatName` (private): `ofNat n` for a let value `.const ofNatName _
+/// #[.fvar x]` whose `x` is the natural literal `n`.
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.getLitAux", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
+pub fn get_lit_aux_entry(
+    m: &mut CompilerM<'_>,
+    fvar_id: &FVarId,
+    of_nat: Obj,
+    of_nat_name: &Name,
+) -> Res<lean_types::Option<Obj>> {
+    let none = || Ok(lean_types::Option::none());
+    let Some(v) = find_let_value(m, fvar_id)? else {
+        return none();
+    };
+    let LetValueView::Const {
+        decl_name, args, ..
+    } = v.view()
+    else {
+        return none();
+    };
+    let Some(arg) = args1(&args.iter().cloned().collect::<Vec<_>>()) else {
+        return none();
+    };
+    if decl_name != of_nat_name {
+        return none();
+    }
+    let Some(n) = get_nat_lit(m, &arg)? else {
+        return none();
+    };
+    Ok(lean_types::Option::some(
+        Closure::from_obj(of_nat).apply1(n.into_obj()),
+    ))
+}
+
+/// `mkNatWrapperInstance ofNat ofNatName toNat`'s `getLit` (`_redArg._lam_0`): `getLitAux fvarId
+/// ofNat ofNatName`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.mkNatWrapperInstance._redArg._lam_0",
+    via = "Lean.Compiler.LCNF.CompilerM",
+    boxed
+)]
+pub fn nat_wrapper_get_lit_lam(
+    m: &mut CompilerM<'_>,
+    of_nat: Obj,
+    of_nat_name: &Name,
+    fvar_id: &FVarId,
+) -> Res<lean_types::Option<Obj>> {
+    get_lit_aux_entry(m, fvar_id, of_nat, of_nat_name)
+}
+
+/// `mkNatWrapperInstance ofNat ofNatName toNat`'s `mkLit` (`_redArg._lam_1`, over `instLiteralNat`):
+/// `let helperId ← mkAuxLit <| toNat x; return .const ofNatName [] #[.fvar helperId]`.
+#[lean_obj::lean_export(
+    "Lean.Compiler.LCNF.Simp.ConstantFold.mkNatWrapperInstance._redArg._lam_1",
+    via = "Lean.Compiler.LCNF.Simp.ConstantFold.FolderM",
+    boxed
+)]
+pub fn nat_wrapper_mk_lit_lam(
+    fm: &mut lean_types::monad::LcnfFolderM<'_>,
+    to_nat: Obj,
+    inst_literal_nat: LiteralD,
+    of_nat_name: Name,
+    x: Obj,
+) -> Res<LetValue> {
+    let n = Closure::from_obj(to_nat).apply1(x);
+    let helper_id = mk_aux_lit_entry(fm, inst_literal_nat, n, name(&["_x"]))?;
+    Ok(LetValue::r#const(
+        of_nat_name,
+        lean_types::List::nil(),
+        LArray::from_vec(vec![Arg::fvar(helper_id)]),
+    ))
+}
+
+/// The instance `mkNatWrapperInstance` builds, its `mkLit` over the `Literal Nat` instance
+/// `inst_literal_nat`.
+fn nat_wrapper_instance(inst_literal_nat: Obj, of_nat: Obj, of_nat_name: Name, to_nat: Obj) -> Obj {
+    literal_of(
+        nat_wrapper_get_lit(of_nat, of_nat_name.clone().into_obj()),
+        nat_wrapper_mk_lit(to_nat, inst_literal_nat, of_nat_name.into_obj()),
+    )
+}
+
+/// `mkNatWrapperInstance ofNat ofNatName toNat : Literal α`: a literal is `ofNatName` applied to a
+/// natural literal.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.mkNatWrapperInstance", erased = [0], red_arg(x1, x2, x3))]
+pub fn mk_nat_wrapper_instance(of_nat: Obj, of_nat_name: Name, to_nat: Obj) -> Obj {
+    nat_wrapper_instance(inst_literal_nat(), of_nat, of_nat_name, to_nat)
 }
 
 /// The instances, built once (spec 002 FR16): Nat, String, Bool, Char, UInt8, UInt16, UInt32, UInt64.
 static LITERAL_INSTANCES: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     use lean_obj::Value as _;
+    let nat = literal_of(get_nat_lit_pap(), mk_nat_lit_pap());
+    // `instance : Literal Char := mkNatWrapperInstance Char.ofNat ``Char.ofNat Char.toNat`
+    let char = nat_wrapper_instance(
+        nat.clone(),
+        char_of_nat_pap().into_obj(),
+        name(&["Char", "ofNat"]),
+        char_to_nat_pap().into_obj(),
+    );
     LArray::from_vec(vec![
-        literal_of(get_nat_lit_pap(), mk_nat_lit_pap()),
+        nat,
         literal_of(get_string_lit_pap(), mk_string_lit_pap()),
         literal_of(get_bool_lit_pap(), mk_bool_lit_pap()),
-        char_literal_instance(),
+        char,
         mk_uint_instance(uint8_match_pap().into_obj(), uint8_ctor_pap().into_obj()),
         mk_uint_instance(uint16_match_pap().into_obj(), uint16_ctor_pap().into_obj()),
         mk_uint_instance(uint32_match_pap().into_obj(), uint32_ctor_pap().into_obj()),
@@ -3052,7 +2812,7 @@ pub fn inst_literal_string() -> Obj {
 pub fn inst_literal_bool() -> Obj {
     literal_instance(2)
 }
-/// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
+/// `instLiteralChar`: `mkNatWrapperInstance Char.ofNat ``Char.ofNat Char.toNat`.
 #[lean_obj::lean_export(
     "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralChar",
     module = "Lean.Compiler.LCNF.Simp.ConstantFold"
@@ -3152,22 +2912,4 @@ pub fn inst_literal_uint64_lam_0(v: &Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64._lam_1", boxed)]
 pub fn inst_literal_uint64_lam_1(x: u64) -> Obj {
     lean_obj::Value::into_obj(LitValue::uint64(x))
-}
-
-/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
-/// use, and kept persistent.
-pub mod lean_consts {
-    use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1", module = "Lean.Compiler.LCNF.Simp.ConstantFold")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" = {
-        let x_1 = 1u32;
-        boxed(x_1 as usize)
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1", module = "Lean.Compiler.LCNF.Simp.ConstantFold")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" = {
-        let x_1 = 4294967295u32;
-        boxed(x_1 as usize)
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1", module = "Lean.Compiler.LCNF.Simp.ConstantFold")] pub c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" = {
-        let x_1 = 0u32;
-        boxed(x_1 as usize)
-    } }
 }

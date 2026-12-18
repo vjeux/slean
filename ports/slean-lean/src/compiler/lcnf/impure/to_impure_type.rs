@@ -1,10 +1,9 @@
-//! Port of `Lean.Compiler.LCNF.ToImpureType` (`src/Lean/Compiler/LCNF/ToImpureType.lean`): the
-//! impure (IR) types of mono types, an inductive's impure type (`computeImpureType`) and the
-//! constructor layouts (`setCtorLayout`) and `compileDecls`' caches for inductive types
-//! (`compileInductives`).
+//! Port of `Lean.Compiler.LCNF.ToImpureType` (`src/Lean/Compiler/LCNF/ToImpureType.lean`, Lean
+//! v4.35.0): the impure (IR) types of mono types, an inductive's impure type
+//! (`computeImpureType`) and the constructor layouts (`setCtorLayout`) and `compileDecls`' caches
+//! for inductive types (`compileInductives`).
 
 use crate::compiler::to_ir_type::name1;
-// `MAX_CTOR_NUM_OBJS` only exists in >= v4.36 (spec 036 FR4).
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
@@ -39,7 +38,6 @@ crate::static_name! {
     FLOAT32_N = "Float32";
     ERASED_N = "lcErased";
     VOID_N = "lcVoid";
-    SPILL_N = "spill";
 }
 
 /// `.const n []`, an `ImpureType` value.
@@ -152,7 +150,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
         let found = crate::env::environment::find_q(env.clone(), ctor_name, false);
         let Some(ConstantInfoView::CtorInfo { val: ctor_info }) = found.get().map(|ci| ci.view())
         else {
-            // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
+            // `unreachable!` at ToImpureType.lean 92:58: the panic, then `CoreM`'s `default`
             // (throwing the default exception).
             let e = crate::compiler_ir::panic_at(
                 crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
@@ -161,8 +159,8 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
                     .clone(),
                 "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
                 "Lean.Compiler.LCNF.ToImpureType",
-                93,
-                61,
+                92,
+                58,
                 "unreachable code has been reached",
             );
             return Err(e);
@@ -323,7 +321,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
                     let args = crate::data::vocab::expr::get_app_args(t.clone());
                     to_impure_type_visit_app(m, &decl_name.clone(), &args)
                 }
-                _ => Ok(unreachable_expr(139, 29)),
+                _ => unreachable_at("Lean.Compiler.LCNF.toImpureType", 138, 41),
             }
         }
         ExprView::ForallE { body, .. } => {
@@ -334,20 +332,8 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
             }
         }
         ExprView::Mdata { expr, .. } => to_impure_type(m, &expr.clone()),
-        _ => Ok(unreachable_expr(150, 9)),
+        _ => unreachable_at("Lean.Compiler.LCNF.toImpureType", 150, 9),
     }
-}
-
-/// `unreachable!` at `Expr` in `toImpureType` (Expr's default, `.bvar 0`, after the panic).
-fn unreachable_expr(line: u32, col: u32) -> Expr {
-    crate::compiler_ir::panic_at(
-        Expr::bvar(Nat::small(0)),
-        "Lean.Compiler.LCNF.toImpureType",
-        "Lean.Compiler.LCNF.ToImpureType",
-        line,
-        col,
-        "unreachable code has been reached",
-    )
 }
 
 /// `Lean.Compiler.LCNF.toImpureType.visitApp`.
@@ -391,42 +377,6 @@ pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
     to_impure_type(m, &t)
 }
 
-/// `Lean.Compiler.LCNF.CtorFieldInfo.spillDepth`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CtorFieldInfo.spillDepth", boxed)]
-pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
-    let _ = f;
-
-    Nat::small(0)
-}
-
-/// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
-#[lean_obj::lean_export(
-    "Lean.Compiler.LCNF.spillLinkIdx",
-    module = "Lean.Compiler.LCNF.ToImpureType"
-)]
-pub fn spill_link_idx() -> Nat {
-    Nat::small(255)
-}
-
-/// `Lean.Compiler.LCNF.numSpillObjs`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.numSpillObjs", boxed)]
-pub fn num_spill_objs(num_objs: &Nat) -> Nat {
-    let _ = num_objs;
-
-    Nat::small(0)
-}
-
-/// `Lean.Compiler.LCNF.spillCtorInfo`.
-pub fn spill_ctor_info(ctor_name: &Name, size: Nat) -> CtorInfo {
-    CtorInfo::mk(
-        slean_init::core_data::init::prelude::name_append(ctor_name.clone(), SPILL_N.get().clone()),
-        Nat::small(0),
-        size,
-        Nat::small(0),
-        Nat::small(0),
-    )
-}
-
 /// `Lean.Compiler.LCNF.getCtorLayout`: the recorded layout of constructor `ctorName`.
 pub fn get_ctor_layout(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
     match map_find(ctor_layout_ext(), m.env(), ctor_name.clone()) {
@@ -455,12 +405,6 @@ pub fn builtin_impure_type_q_entry(name: &Name) -> lean_types::Option<Expr> {
 #[lean_obj::lean_export("Lean.Compiler.LCNF.nameToImpureType", boxed)]
 pub fn name_to_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
     name_to_impure_type(m, &name)
-}
-
-/// `Lean.Compiler.LCNF.spillCtorInfo` (owned name).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.spillCtorInfo")]
-pub fn spill_ctor_info_entry(ctor_name: Name, size: Nat) -> CtorInfo {
-    spill_ctor_info(&ctor_name, size)
 }
 
 /// `Lean.Compiler.LCNF.getCtorLayout` (owned name).
@@ -617,8 +561,6 @@ lean_obj::global! {
 crate::static_name! {
     SUBTYPE_N = "Subtype";
     VOID_NONEMPTY_TYPE_N = "Void.nonemptyType";
-    // v4.37 moved `Void` to `ST.Internal.Void`.
-    VOID_NONEMPTY_TYPE_N_V4_37 = "ST.Internal.Void.nonemptyType";
 }
 
 /// This module's name and `setCtorLayout.fillCache`'s, for its `unreachable!` panics.
@@ -724,8 +666,6 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
         return Ok(());
     }
     let layout = set_ctor_layout_fill_cache(m, &ctor_name)?;
-    // v4.35 on: the layout is checked against the runtime's limits.
-
     set_ctor_layout_check_ctor_layout(m, &layout)?;
 
     m.modify_env(|env| {
@@ -739,8 +679,8 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
     Ok(())
 }
 
-/// `setCtorLayout.checkCtorLayout layout`: `layout.ctorInfo.checkValid` (the runtime's tag, object
-/// and scalar limits; v4.35 on).
+/// `setCtorLayout.checkCtorLayout layout`: `layout.ctorInfo.checkValid` (the runtime's tag, field
+/// and scalar limits).
 pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout) -> Res<()> {
     use lean_types::lean::compiler::lcnf::to_impure_type::CtorLayoutApi as _;
     lean_obj::import! {
@@ -751,13 +691,13 @@ pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout)
 }
 
 /// `setCtorLayout.fillCache`: the layout of constructor `ctorName` from its fields' impure types
-/// (in a telescope of its type): object fields in order (past `maxCtorNumObjs`, spilled into a
-/// chain of spill objects), then the `USize` fields, then the scalars by decreasing size.
+/// (in a telescope of its type): object fields in order, then the `USize` fields, then the scalars
+/// by decreasing size.
 pub fn set_ctor_layout_fill_cache(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
     use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
     let found = crate::env::environment::find_q(m.env(), ctor_name.clone(), false);
     let Some(ConstantInfoView::CtorInfo { val }) = found.get().map(|ci| ci.view()) else {
-        return unreachable_at(FILL_CACHE, 227, 66);
+        return unreachable_at(FILL_CACHE, 199, 66);
     };
     let cidx = val.cidx().clone();
     let num_params = val.num_params().to_small().unwrap_or(usize::MAX);
@@ -840,7 +780,7 @@ fn fill_cache_layout(
             has8 = true;
             scalar(8)
         } else {
-            return unreachable_at(FILL_CACHE, 266, 15);
+            return unreachable_at(FILL_CACHE, 238, 15);
         };
         fields.push(f);
     }

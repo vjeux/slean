@@ -381,7 +381,6 @@ pub use crate::lean::compiler::ir::basic::FnBodyApi as _;
 pub use crate::lean::compiler::ir::basic::IRTypeApi as _;
 pub use crate::lean::compiler::ir::basic::JoinPointIdApi as _;
 pub use crate::lean::compiler::ir::basic::LitValApi as _;
-pub use crate::lean::compiler::ir::basic::LocalContextApi as _;
 pub use crate::lean::compiler::ir::basic::LocalContextEntryApi as _;
 pub use crate::lean::compiler::ir::basic::ParamApi as _;
 pub use crate::lean::compiler::ir::basic::VarIdApi as _;
