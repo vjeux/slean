@@ -544,7 +544,7 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
     match o.get() {
         Some(e) => Ok(e.clone()),
         None => crate::grind::handles::panic_m(
-            "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
         ),
     }
 }
@@ -557,7 +557,7 @@ fn field_char0(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
         Some(p) => p.fst().clone(),
         None => {
             return crate::grind::handles::panic_m(
-                "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+                "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
             );
         }
     };

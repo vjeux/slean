@@ -543,7 +543,7 @@ pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
                         goal(m),
                         MODULE,
                         "Lean.Meta.Grind.Arith.CommRing.EqCnstr.checkConstant",
-                        211,
+                        224,
                         27,
                     );
                 }
@@ -1053,7 +1053,7 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             goal(m),
             MODULE,
             "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.diseqToEq",
-            433,
+            449,
             42,
         );
     };
@@ -1100,7 +1100,7 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             goal(m),
             MODULE,
             "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.diseqZeroToEq",
-            446,
+            462,
             42,
         );
     };
@@ -1507,7 +1507,7 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
                 goal(m),
                 MODULE,
                 "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.propagateEqs",
-                555,
+                589,
                 36,
             );
         };
