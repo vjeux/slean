@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+slean-base = { path = "../slean-base" }
 slean-db = { path = "../slean-db" }
 slean-olean = { path = "../slean-olean" }
 # spec 001 DEC-9: a module's IR decoded, to compare it up to the renumbering (`ir_equiv`).

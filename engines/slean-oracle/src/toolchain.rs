@@ -1,13 +1,14 @@
-//! The reference Lean: the official v4.36.0 release, installed with elan.
+//! The reference Lean: the official release this branch implements (`slean_base::lean_release`),
+//! installed with elan.
 
 use crate::process::{self, Spec};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// The toolchain slean is compared against.
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
+/// The toolchain slean is compared against: the stock toolchain of the branch's release.
+pub const TOOLCHAIN: &str = slean_base::lean_release::TOOLCHAIN;
 /// Its commit (`Lean.githash`), checked so that a different build is never used by accident.
-pub const GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+pub const GITHASH: &str = slean_base::lean_release::GITHASH;
 
 /// Variables of the oracle's environment that would change what a Lean tool does; they are
 /// removed from every command that runs the reference or slean.
@@ -50,8 +51,8 @@ pub fn elan_home() -> PathBuf {
     }
 }
 
-/// elan's directory name for a toolchain: `leanprover/lean4:v4.36.0` →
-/// `leanprover--lean4---v4.36.0`.
+/// elan's directory name for a toolchain: `leanprover/lean4:v4.37.0` →
+/// `leanprover--lean4---v4.37.0`.
 pub fn elan_dir_name(toolchain: &str) -> String {
     toolchain.replace('/', "--").replace(':', "---")
 }
@@ -100,8 +101,9 @@ impl Reference {
             .to_string();
         if githash != GITHASH && !allow_other {
             return Err(format!(
-                "{} is not Lean v4.36.0 ({version}); pass --allow-other-reference to use it anyway",
-                dir.display()
+                "{} is not Lean {} ({version}); pass --allow-other-reference to use it anyway",
+                dir.display(),
+                slean_base::lean_release::TAG
             ));
         }
         Ok(Reference {

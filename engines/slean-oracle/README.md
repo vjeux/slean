@@ -1,7 +1,7 @@
 # slean-oracle
 
 Every compatibility claim in slean is checked against the reference Lean, the official
-Lean v4.36.0 release, with one command:
+Lean v4.37.0 release (this branch's), with one command:
 
 ```
 cargo xtask oracle <corpus> [--mode kernel|elab|decls|oleans|edits] [--filter S] [--slean BIN]
@@ -39,11 +39,11 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 | `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests. The reference passes all 4563 (two Lake tests disabled upstream, which exit before running anything, are left out). | elab |
 | `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …). The reference's verdicts equal those of the arena's own `official` checker on all 272 default tests. | kernel |
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
-| `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.36.0 project | elab, kernel, decls, oleans |
-| `mathlib` | Mathlib v4.36.0 from its cache: the export of the whole library, and the whole closure checked from its `.olean` files (`olean/Mathlib`) | kernel, decls |
+| `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.37.0 project (`mathlib-v4.37.0`) | elab, kernel, decls, oleans |
+| `mathlib` | Mathlib v4.37.0 from its cache: the export of the whole library, and the whole closure checked from its `.olean` files (`olean/Mathlib`) | kernel, decls |
 | `mathlib-slice` | the closure of `Mathlib.Order.Basic`, built by the reference's Lake; every Mathlib module of it compiled again on each side with Lake's own command line and setup file | elab (messages and outputs) |
 | `mathlib-modules` | the same for all of Mathlib (built here first: hours) | elab (messages and outputs) |
-| `grh` | lsernau/grh-lean's grh-compact ported to Mathlib v4.36.0 (once the port is in `corpora/grh-compact`): modules, the whole export | elab, kernel, decls |
+| `grh` | lsernau/grh-lean's grh-compact ported to Mathlib v4.37.0 (once the port is in `corpora/grh-compact`): modules, the whole export | elab, kernel, decls |
 | `heartbeats` | per-command heartbeat parity on a fixed sample: every 20th tests/elab file and lean-bench's core programs through [`data/heartbeat-driver.lean`](data/heartbeat-driver.lean), and the runtime track's probe | elab (heartbeats) |
 | `edits` | edit replay on Lake projects: lean-bench's 42-module `LakeParallel`, the closure of `Mathlib.Order.Basic` | edits |
 

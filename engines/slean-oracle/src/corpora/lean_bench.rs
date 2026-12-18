@@ -30,8 +30,10 @@ use std::time::Duration;
 pub const URL: &str = "https://github.com/vjeux/lean-bench";
 /// lean-bench's main on 7 December 2026.
 pub const REV: &str = "05164e870ec2639d46b4e937f2c5a067ac39e1ec";
-/// The Lake project of the `mathlib/…` programs for Lean v4.36.0 (Mathlib fc4f59e).
-const MATHLIB_DIR: &str = "mathlib-v4.36.0";
+/// The Lake project of the `mathlib/…` programs for the branch's Lean release: `mathlib-v4.37.0`.
+fn mathlib_dir() -> String {
+    format!("mathlib-{}", slean_base::lean_release::TAG)
+}
 /// Bump to rebuild the exports after a change to how they are made.
 const EXPORT_VERSION: u64 = 1;
 
@@ -308,9 +310,10 @@ impl Corpus for LeanBench {
     }
 }
 
-/// Makes `<work>/lean-bench/mathlib` a built copy of the suite's Mathlib project for v4.36.0
-/// (Mathlib's prebuilt oleans from its cache, then the vendored grh library) and returns its
-/// `LEAN_PATH`.
+/// Makes `<work>/lean-bench/mathlib` a built copy of the suite's Mathlib project for the branch's
+/// Lean release (Mathlib's prebuilt oleans from its cache, then the vendored grh library) and
+/// returns its `LEAN_PATH`. Fails, naming it, when the suite has no such project: another
+/// release's Mathlib would not load on this one.
 fn prepare_mathlib(ctx: &Ctx, root: &Path) -> Result<Vec<PathBuf>, String> {
     let proj = ctx.work.join("lean-bench").join("mathlib");
     let key = KeyBuilder::new("lean-bench-mathlib")
@@ -324,7 +327,16 @@ fn prepare_mathlib(ctx: &Ctx, root: &Path) -> Result<Vec<PathBuf>, String> {
     if !std::fs::read_to_string(&marker).is_ok_and(|s| s.trim() == key) {
         eprintln!("oracle: preparing lean-bench's Mathlib project (downloads Mathlib's oleans)");
         fetch::remove_tree(&proj)?;
-        fetch::copy_tree(&root.join(MATHLIB_DIR), &proj, &[".lake"])?;
+        let src = root.join(mathlib_dir());
+        if !src.join("lakefile.lean").is_file() && !src.join("lakefile.toml").is_file() {
+            return Err(format!(
+                "lean-bench at {} has no Mathlib project for Lean {} ({} is missing)",
+                &REV[..7],
+                slean_base::lean_release::TAG,
+                src.display()
+            ));
+        }
+        fetch::copy_tree(&src, &proj, &[".lake"])?;
         let long = Duration::from_secs(4 * 3600);
         process::run_checked(
             &ctx.reference

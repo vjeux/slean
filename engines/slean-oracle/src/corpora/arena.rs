@@ -2,7 +2,8 @@
 //! exports with an expected verdict, for `slean check`.
 //!
 //! The exports are built the way the arena's own harness (`lka.py build-test`) builds them,
-//! with the reference toolchain (the arena's `tests/lean-toolchain` is v4.36.0 too):
+//! with the arena's own toolchain (its `tests/lean-toolchain`: v4.36.0 at [`REV`], whose results
+//! hold the expected exports), which is the reference when it names the branch's release:
 //! - `file`: a checked-in export;
 //! - `leanfile`: the file as module `Test` of a trivial Lake project, built with
 //!   `lake build Test` and exported with `lake env leanexport Test [-- <export-decls>]`;
@@ -511,7 +512,7 @@ fn build_tools(ctx: &Ctx, src: &Path, logs: &Path) -> Result<BuildTools, String>
         .unwrap_or_default()
         .trim()
         .to_string();
-    if tc.is_empty() || tc == crate::toolchain::TOOLCHAIN || tc == "v4.36.0" {
+    if tc.is_empty() || tc == crate::toolchain::TOOLCHAIN || tc == slean_base::lean_release::TAG {
         return Ok(BuildTools {
             bin: ctx.reference.dir.join("bin"),
             leanexport: ctx.reference.bin("leanexport"),

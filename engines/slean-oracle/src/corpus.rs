@@ -2979,7 +2979,7 @@ mod tests {
         }
         let reference = Reference {
             dir: dir.clone(),
-            version: "Lean (version 4.36.0)".into(),
+            version: "Lean (version 4.37.0)".into(),
             githash: "abc".into(),
         };
         let healthy = reference_identity(&reference).unwrap();

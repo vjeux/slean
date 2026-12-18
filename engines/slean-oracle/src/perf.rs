@@ -558,7 +558,8 @@ pub fn table(history: &[PerfReport]) -> String {
     let _ = writeln!(s, "# Performance\n");
     let _ = writeln!(
         s,
-        "slean against the reference Lean v4.36.0 on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`, summed over all threads) and wall time, one process at a time, the two sides alternating round after round, best of N rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n"
+        "slean against the reference Lean {} on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`, summed over all threads) and wall time, one process at a time, the two sides alternating round after round, best of N rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n",
+        slean_base::lean_release::TAG
     );
     // (corpus, mode) → the latest report measuring it.
     let mut groups: Vec<((String, Mode), &PerfReport)> = vec![];

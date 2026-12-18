@@ -4,7 +4,7 @@
 //!
 //! - `slean check <export.ndjson>`: type checks every declaration of a lean4export file.
 //!   Exit code 0 accepts, 1 rejects, 2 declines (the Lean Kernel Arena's protocol).
-//! - `slean lean <lean arguments…>`: behaves like Lean v4.36.0's `lean` with the same
+//! - `slean lean <lean arguments…>`: behaves like Lean v4.37.0's `lean` with the same
 //!   arguments: the same messages on stdout and stderr, the same exit code, the same files
 //!   written (`-o`, `-i`, `--c`, …).
 //! - `slean export <modules…> [-- <constants…>]`: like the toolchain's `leanexport` (the

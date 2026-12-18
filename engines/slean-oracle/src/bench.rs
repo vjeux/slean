@@ -4,8 +4,8 @@
 //!
 //! `cargo xtask bench-summary --dir <results>` reads `<results>/manifest.json`:
 //! ```json
-//! {"runs": [{"name": "A", "files": ["raw/A/v4.36.0.json", "raw/A/slean-default.json"]},
-//!           {"name": "B", "files": ["raw/B/*/v4.36.0.json", "raw/B/*/slean-fast.json"],
+//! {"runs": [{"name": "A", "files": ["raw/A/v4.37.0.json", "raw/A/slean-default.json"]},
+//!           {"name": "B", "files": ["raw/B/*/v4.37.0.json", "raw/B/*/slean-fast.json"],
 //!            "engagement": {"config": "slean-fast", "logs": "raw/engagement/t-{program}-{log}.log",
 //!                           "require": {"images": ["core/simp"], "aot": ["mathlib/"]}}}],
 //!  "groups": {"versions_13": ["core/", "!core/compiled"], "all": [""]}}
@@ -463,16 +463,16 @@ mod tests {
         let mut with_ref = rows.clone();
         for r in &rows {
             with_ref.push(Row {
-                config: "v4.36.0".into(),
+                config: "v4.37.0".into(),
                 counted: true,
                 ..r.clone()
             });
         }
         let t = totals(&with_ref, &groups);
-        assert_eq!(t["B:v4.36.0"]["all"].programs, 4);
-        assert_eq!(t["B:v4.36.0"]["all"].common_programs, 3);
+        assert_eq!(t["B:v4.37.0"]["all"].programs, 4);
+        assert_eq!(t["B:v4.37.0"]["all"].common_programs, 3);
         assert!(
-            (t["B:v4.36.0"]["all"].common_seconds - t["B:slean-fast"]["all"].common_seconds).abs()
+            (t["B:v4.37.0"]["all"].common_seconds - t["B:slean-fast"]["all"].common_seconds).abs()
                 < 1e-9
         );
         assert_eq!(best(&[s(57.1, 16_365), s(3.6, 0)]), Some((3.6, 0)));

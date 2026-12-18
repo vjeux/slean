@@ -1,4 +1,4 @@
-//! The slean oracle: runs the reference Lean (v4.36.0) and slean on a corpus and compares
+//! The slean oracle: runs the reference Lean (v4.37.0) and slean on a corpus and compares
 //! kernel verdicts, messages and per-declaration exports, so that every compatibility claim
 //! can be checked with one command, `cargo xtask oracle <corpus>`.
 //!

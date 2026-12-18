@@ -1423,6 +1423,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "signal-hook",
+ "slean-base",
  "slean-db",
  "slean-ir",
  "slean-olean",

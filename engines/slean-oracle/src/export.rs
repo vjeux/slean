@@ -1,4 +1,4 @@
-//! Reader for the lean4export NDJSON format (format 3.x, as written by Lean v4.36.0's
+//! Reader for the lean4export NDJSON format (format 3.x, as written by Lean v4.37.0's
 //! `leanexport`; its writer is `src/lean/LeanExport/Basic.lean` in the toolchain), with a
 //! structural hash of every name, level and expression, and a per-declaration comparison of
 //! two exports.
@@ -1144,7 +1144,7 @@ pub fn compare(left: &Export, right: &Export, max_explained: usize) -> Compariso
 mod tests {
     use super::*;
 
-    const META: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"x","version":"4.36.0"}}}"#;
+    const META: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"x","version":"4.37.0"}}}"#;
 
     /// `def T : Type := Prop` with `T` and `Prop` written in a given order.
     fn small(swap: bool, value_sort: u64) -> String {

@@ -1,4 +1,4 @@
-//! lsernau/grh-lean's grh-compact, ported to Lean and Mathlib v4.36.0 and to the module system
+//! lsernau/grh-lean's grh-compact, ported to Lean and Mathlib v4.37.0 and to the module system
 //! (`engines/slean-oracle/corpora/grh-compact`, see its README): 794 modules of real Mathlib-based
 //! mathematics. Built by the reference's Lake (Mathlib from its cache), then:
 //! - elab: every module compiled again on each side with Lake's own command line and setup file
@@ -29,7 +29,7 @@ impl Corpus for Grh {
     }
 
     fn description(&self) -> &'static str {
-        "lsernau/grh-lean's grh-compact on Mathlib v4.36.0: modules, kernel and declarations"
+        "lsernau/grh-lean's grh-compact on Mathlib v4.37.0: modules, kernel and declarations"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
@@ -40,7 +40,7 @@ impl Corpus for Grh {
                 src.display()
             ));
         }
-        // The project's own Mathlib (its manifest pins v4.36.0) comes from Mathlib's cache.
+        // The project's own Mathlib (its manifest pins v4.37.0) comes from Mathlib's cache.
         let mut k = KeyBuilder::new("grh-sources");
         let mut files = vec![];
         crate::fetch::files_under(&src, Path::new(""), &[".lake"], &mut files)?;
