@@ -248,7 +248,9 @@ pub fn filter_subtrees(
 /// `traceContainer? data`: the container `addTraceAsMessages` makes (``.tagged `trace <| .trace
 /// _ _ roots``, maybe inside context wrappers) as the function rebuilding it from new roots and
 /// its roots; `none` for any other message data.
-#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.traceContainer?")]
+#[lean_obj::lean_export(
+    "_private.Lean.PostprocessTraces.Basic.0.Lean.PostprocessTraces.traceContainer?"
+)]
 pub fn trace_container_q(
     data: MessageData,
 ) -> lean_types::Option<lean_types::Prod<Obj, LArray<MessageData>>> {
@@ -311,7 +313,10 @@ fn trace_container_go(
 
 /// `postprocessMessage post msg`: a trace message's roots through `post` (a
 /// `TracePostprocessor`), `none` when it drops them all; any other message unchanged.
-#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.postprocessMessage", boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.PostprocessTraces.Basic.0.Lean.PostprocessTraces.postprocessMessage",
+    boxed
+)]
 pub fn postprocess_message(
     m: &mut CoreM<'_>,
     post: Obj,
@@ -838,7 +843,10 @@ fn meta_set_env(m: &mut TermM<'_>, env: lean_types::lean::environment::LeanEnvir
 
 /// `evalPostprocessorTopLevel post`: the postprocessor evaluated by `runTermElabM`, the trace
 /// state restored afterwards so that the term's own elaboration leaves no traces.
-#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel", boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel",
+    boxed
+)]
 pub fn eval_postprocessor_top_level(
     m: &mut CommandM<'_>,
     post: lean_types::init::prelude::TSyntax,
@@ -863,7 +871,10 @@ pub fn eval_postprocessor_top_level(
 /// `runAndCollectMessages cmd`: every message the command produces, synchronous ones and its
 /// snapshot tasks' (which are then cleared, so nothing is reported twice); the message log and
 /// the info trees recorded before are restored around it, even on an exception.
-#[lean_obj::lean_export("Lean.Elab.PostprocessTraces.runAndCollectMessages", boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.runAndCollectMessages",
+    boxed
+)]
 pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult<LArray<Message>> {
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     use lean_types::lean::language::basic::{
@@ -917,7 +928,7 @@ pub fn run_and_collect_messages(m: &mut CommandM<'_>, cmd: Syntax) -> CoreResult
 
 /// `logException ex` in `CommandElabM`.
 fn log_exception(m: &mut CommandM<'_>, ex: Exception) -> CoreResult<()> {
-    crate::elab::command::log_exception_spec(m, ::lean_obj::retype(ex)).map(|_| ())
+    crate::elab::command::log_exception(m, ex)
 }
 
 /// `elabPostprocessTraces` (`@[command_elab postprocessTracesCmd]`): `postprocess_traces post in
@@ -1010,34 +1021,6 @@ pub fn inst_inhabited_trace_postprocessor_lam_0(
     Ok(roots)
 }
 
-lean_obj::import! {
-    /// `throwError` at `CommandElabM` (Lean/Exception.lean through
-    /// `instAddErrorMessageContextCommandElabM`, Lean/Elab/Command.lean): slean-elab's port, under
-    /// the symbol of its `elabCommandUsing` specialization (the same function).
-    pap fn command_throw_error_pap() -> Closure = "l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0___boxed" / 5;
-}
-
-/// `Lean.throwError` specialized at `elabStoreTraceAs` (StoredTraces.lean's `store_traces_as`
-/// command, through `addConstInfo`'s unknown-constant error; `CommandElabM`): `throwError msg` in
-/// `CommandElabM`, which [`command_throw_error_pap`] is.
-#[lean_obj::lean_export("Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.PostprocessTraces.elabStoreTraceAs.spec_3.spec_5.spec_6.spec_9.spec_12.spec_14.spec_16.spec_18", erased = [0], world, boxed)]
-pub fn throw_error_at_elab_store_trace_as(msg: Obj, ctx: &Obj, s: &Obj) -> Obj {
-    command_throw_error_pap().apply(vec![
-        Obj::boxed(0),
-        msg,
-        ctx.clone(),
-        s.clone(),
-        Obj::boxed(0),
-    ])
-}
-
-/// Specializations plugins compiled by slean reuse from Lean's specialization cache, so slean
-/// exports them whatever else references them (spec 016 keeps an internal export a Rust string
-/// names): tests/misc_dir/plugin's `SnakeLinter` calls the first.
-pub const PLUGIN_ABI: &[&str] = &[
-    "l_Lean_throwError___at___00Lean_throwErrorAt___at___00Lean_throwUnknownIdentifierAt___at___00Lean_throwUnknownConstantAt___at___00Lean_throwUnknownConstant___at___00Lean_getConstVal___at___00Lean_mkConstWithLevelParams___at___00Lean_Elab_addConstInfo___at___00Lean_Elab_PostprocessTraces_elabStoreTraceAs_spec__3_spec__5_spec__6_spec__9_spec__12_spec__14_spec__16_spec__18",
-];
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -1057,7 +1040,7 @@ pub mod lean_consts {
         let v1555_x_1 = G_L_LEAN_MESSAGEDATA_NIL.get().clone();
         ctor(1, [v1555_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessTracesCmd", module = "Lean.PostprocessTraces.PostprocessTracesCommand")] pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PostprocessTraces.postprocessTracesCmd", module = "Lean.PostprocessTraces.Basic")] pub c_l_lean_postprocesstraces_postprocesstracescmd "Lean.PostprocessTraces.postprocessTracesCmd" = {
         let v1584_x_1 = nat(0);
         let v1583_x_1 = s("command");
         let v1584_x_2 = f_l_lean_name_mkstr1(v1583_x_1.clone());

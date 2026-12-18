@@ -65,8 +65,6 @@ lean_obj::lean_ports! {
     module "Lean.Data.Lsp";
     module "Lean.PostprocessTraces";
     module "Lean.PostprocessTraces.Basic";
-    module "Lean.PostprocessTraces.Postprocessors";
-    module "Lean.PostprocessTraces.PostprocessTracesCommand";
     module "Lean.Data.Iterators";
     module "Lean.Data.NameMap.AdditionalOperations";
     module "Lean.Data.Iterators.Producers";
@@ -296,8 +294,8 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Hygiene.0.Lean.mkFreshInaccessibleUserName" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Hygiene.0.Lean.sanitizeSyntaxAux" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.LoadDynlib.0.Lean.Dynlib.SymbolImpl" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.containsSubstr" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.formatMs" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
+    unreferenced "_private.Lean.PostprocessTraces.Basic.0.Lean.PostprocessTraces.containsSubstr" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
+    unreferenced "_private.Lean.PostprocessTraces.Basic.0.Lean.PostprocessTraces.formatMs" = "oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.BinderInfo.ctorElim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.BinderInfo.default.elim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.BinderInfo.implicit.elim._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
@@ -2601,7 +2599,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::parser::module::{"Lean.Parser.ModuleParserState"} in "Lean.Parser.Module";
     derived ::lean_types::lean::parser::types::{"Lean.Parser.CacheableParserContext", "Lean.Parser.Error", "Lean.Parser.FirstTokens"} in "Lean.Parser.Types";
     derived ::lean_types::lean::postprocess_traces::basic::{"Lean.PostprocessTraces.TraceTree"} in "Lean.PostprocessTraces.Basic";
-    derived ::lean_types::lean::postprocess_traces::stored_traces::{"Lean.PostprocessTraces.StoredTrace"} in "Lean.PostprocessTraces.StoredTraces";
     derived ::lean_types::lean::pretty_printer::delaborator::basic::{"Lean.PrettyPrinter.Delaborator.OmissionReason"} in "Lean.PrettyPrinter.Delaborator.Basic";
     derived ::lean_types::lean::pretty_printer::delaborator::builtins::{"Lean.PrettyPrinter.Delaborator.AppImplicitArg", "Lean.PrettyPrinter.Delaborator.ParamKind"} in "Lean.PrettyPrinter.Delaborator.Builtins";
     derived ::lean_types::lean::pretty_printer::delaborator::sub_expr::{"Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator"} in "Lean.PrettyPrinter.Delaborator.SubExpr";
