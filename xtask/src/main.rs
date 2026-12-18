@@ -48,11 +48,11 @@ mod module_init;
 mod nightly;
 mod oracle;
 mod owners;
-mod panic_positions;
 mod pack;
 mod pack_bench;
 mod pack_package;
 mod pack_stats;
+mod panic_positions;
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
