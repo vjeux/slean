@@ -1,48 +1,24 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver terms of
-//! E-classes: `SolverExtension.markTerm` (a solver's representative recorded at the root, with the
-//! equalities and disequalities it implies queued), `getTerm`, `hasTermAtRoot`, and the
-//! disequality walk `forEachDiseq` behind it.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver terms of
+//! E-classes: `SolverExtension.markTerm` (a solver's representative recorded at the root, the
+//! solver told of the equalities and disequalities it implies), `getTerm`, `hasTermAtRoot`, and
+//! the solver-terms walk of `propagateDiseqOf`.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::grind::goal_types::{
-    get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, set_enode,
-};
+use crate::grind::goal_types::{get_parents, get_root_enode, has_same_type, set_enode};
 use crate::grind::handles::{Res, meta};
 use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, ParentSet, SolverExtension, SolverTerms, SolverTermsView,
+    ENode, SolverExtension, SolverTerms, SolverTermsView,
 };
 
-use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
-
-use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
-}
-
-fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
-    crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.modify_field(
-            crate::grind::goal_types::gs_field::TO_PROCESS,
-            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| {
-                lean_obj::Value::as_obj(s.to_process())
-            },
-            |tp| {
-                let tp = <lean_obj::LArray<ToProcessElement> as lean_obj::Value>::from_obj(tp);
-                lean_obj::Value::into_obj(tp.push(el))
-            },
-        )
-    });
-}
-
-/// `withSolverTermsOf id lhs rhs k` (private): `k` on the solver's terms of the two classes.
+/// `propagateDiseqOf id lhs rhs`'s `visitLhs`/`visitRhs` (private): `k` on the solver's terms of
+/// the two classes, if both have one.
 pub(crate) fn with_solver_terms_of(
     g: &mut GoalM<'_>,
     id: &Nat,
@@ -87,40 +63,8 @@ pub(crate) fn with_solver_terms_of(
     }
 }
 
-/// `pushSolverDiseqOf id lhs rhs` (private): the solver's disequality queued.
-#[allow(unreachable_code)]
-pub fn push_solver_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    let id2 = id.clone();
-    with_solver_terms_of(g, id, lhs, rhs, move |g, l, r| {
-        push_to_process(g, ToProcessElement::solver_diseq(id2, l, r));
-        Ok(())
-    })
-}
-
-/// `forEachDiseq parents k`, specialized to `pushSolverDiseqOf id`: each parent `b = c` known
-/// false, until one whose sides are already equal.
-fn for_each_diseq_push(g: &mut GoalM<'_>, parents: &ParentSet, id: &Nat) -> Res<()> {
-    let elems: Vec<Expr> = parents.parents().iter().cloned().collect();
-    for parent in elems {
-        let (head, args) = spine(&parent);
-        let Some([_, b, c]) = app_of(&head, &args, EQ.get(), 3) else {
-            continue;
-        };
-        let (b, c) = (b.clone(), c.clone());
-        if is_eq_false(g, &parent)? {
-            if is_eqv(g, &b, &c)? {
-                return Ok(());
-            }
-            push_solver_diseq_of(g, id, &b, &c)?;
-        }
-    }
-    Ok(())
-}
-
-/// `SolverExtension.markTerm.go`: the solver's term inserted in the id-sorted list, an
-/// equality with the solver's existing term queued (unless heterogeneous); the list itself back
+/// `SolverExtension.markTerm.go`: the solver's term inserted in the id-sorted list, the solver's
+/// `newEq` run on it and the solver's existing term (unless heterogeneous); the list itself back
 /// when unchanged.
 fn mark_go(
     g: &mut GoalM<'_>,
@@ -137,12 +81,12 @@ fn mark_go(
         } => {
             if solver_id == id {
                 if !root.heq_proofs() || has_same_type(meta(g), e.clone(), e2.clone())? {
-                    {
-                        push_to_process(
-                            g,
-                            ToProcessElement::solver_eq(id.clone(), e.clone(), e2.clone()),
-                        );
-                    }
+                    let ext = crate::grind::types_solvers::extension(id);
+                    crate::grind::types_solvers::call(
+                        g,
+                        ext.new_eq(),
+                        vec![e.clone().into_obj(), e2.clone().into_obj()],
+                    )?;
                 }
                 return Ok(s_terms.clone());
             }
@@ -161,14 +105,11 @@ fn mark_go(
 }
 
 /// `SolverExtension.markTerm ext e`.
-#[allow(unreachable_code)]
 pub fn solver_extension_mark_term(
     g: &mut GoalM<'_>,
     ext: &SolverExtension<lean_obj::Obj>,
     e: Expr,
 ) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
     let root = get_root_enode(g, &e)?;
     let id = ext.id().clone();
     let new_terms = mark_go(g, &root, &id, &e, root.s_terms())?;
@@ -178,7 +119,9 @@ pub fn solver_extension_mark_term(
     let self_ = root.self_().clone();
     set_enode(g, self_.clone(), root.clone().with_s_terms(new_terms))?;
     let parents = get_parents(g, &self_)?;
-    for_each_diseq_push(g, &parents, &id)
+    crate::grind::types_solvers::for_each_diseq(g, &parents, |g, b, c| {
+        crate::grind::types_solvers::propagate_diseq_of(g, &id, b, c)
+    })
 }
 
 /// `SolverExtension.getTerm ext e`.
@@ -232,7 +175,6 @@ pub fn is_same_solver_terms(a: &SolverTerms, b: &SolverTerms) -> bool {
 /// `SolverExtension.markTerm`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.markTerm", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_mark_term(g: &mut GoalM<'_>, ext: SolverExtension<lean_obj::Obj>, e: Expr) -> Res<()> {
-    // `solver_extension_mark_term` dispatches to v4.37's port (`if_ge_4_37!`).
     solver_extension_mark_term(g, &ext, e)
 }
 
@@ -244,15 +186,6 @@ pub fn entry_has_term_at_root(
     e: Expr,
 ) -> Res<bool> {
     solver_extension_has_term_at_root(g, ext, &e)
-}
-
-/// `pushSolverDiseqOf`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.pushSolverDiseqOf",
-    boxed
-)]
-pub fn entry_push_solver_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    push_solver_diseq_of(g, &id, &lhs, &rhs)
 }
 
 /// `SolverExtension.getState ext` (`ext.getStateCore (← get)`): the solver's state in the goal.

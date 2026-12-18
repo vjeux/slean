@@ -1,9 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the pattern
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the pattern
 //! gadgets E-matching reads on every argument: offset patterns (`mkOffsetPattern`,
 //! `isOffsetPattern?`), backward equality patterns (`isEqBwdPattern`, `isEqBwdPattern?`),
 //! generalized patterns (`mkGenPattern`, `mkGenHEqPattern`, `isGenPattern?`), ground patterns
-//! (`mkGroundPattern`, `groundPattern?`), the don't-care pattern (`isPatternDontCare`), and
-//! `isOpaqueForIndexing`.
+//! (`mkGroundPattern`, `groundPattern?`) and the don't-care pattern (`isPatternDontCare`).
 //!
 //! Safe code over lean-types handles; entries from export!.
 
@@ -24,10 +23,6 @@ name! {
     GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern",
     GROUND_PAT = "grind.ground_pat",
     DONT_CARE = "[grind_dontcare]",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    ITE = "ite",
 }
 
 fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
@@ -164,19 +159,6 @@ pub fn ground_pattern_q(e: &Expr) -> LOption<Expr> {
 #[lean_obj::lean_export("Lean.Meta.Grind.isPatternDontCare", boxed)]
 pub fn is_pattern_dont_care(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, us } if decl_name == DONT_CARE.get() && us.is_nil())
-}
-
-/// `isOpaqueForIndexing declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isOpaqueForIndexing", boxed)]
-pub fn is_opaque_for_indexing(decl_name: &Name) -> bool {
-    [
-        OF_NAT_OF_NAT.get(),
-        NESTED_PROOF.get(),
-        EQ_BWD_PATTERN.get(),
-        NESTED_DECIDABLE.get(),
-        ITE.get(),
-    ]
-    .contains(&decl_name)
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
@@ -395,9 +377,7 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
     lean_obj::LeanLazy::new(|| {
         use lean_types::init::grind::config::{Config, ConfigApi};
         let n = |x: u64| lean_obj::Nat::from_u64(x);
-        // `Init/Grind/Config.lean`'s defaults, in field order (v4.37 added `branches`, `maxChar`,
-        // `liaReorders` and `liaReorderCases`, and `verbose` became `false`).
-
+        // `Init/Grind/Config.lean`'s defaults, in field order.
         Config::mk(
             false,                      // trace
             false,                      // markInstances
@@ -426,7 +406,6 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
             true,                       // mbtc
             true,                       // zetaDelta
             true,                       // zeta
-            false,                      // distrib
             true,                       // ring
             n(100000),                  // ringSteps
             n(1024),                    // ringMaxDegree

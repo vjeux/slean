@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Propagate.lean`: the propagators of
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Propagate.lean`: the propagators of
 //! `Nat`'s bitwise operations on numerals (`propagateNatBinOp` for `&&&`, `|||`, `^^^`, `<<<`,
 //! `>>>`) and of multiplication by `0` and `1` in semirings no solver handles (`propagateMul`).
 //!
@@ -225,7 +225,6 @@ pub fn is_supported_semiring_quick(ty: &Expr) -> bool {
 /// `isUnsupportedSemiring? type` (private): the semiring instance of a type only the generic
 /// ring machinery knows.
 pub fn is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<LOption<Expr>> {
-    use lean_types::lean::meta::sym::arith::types::{RingApi, SemiringApi};
     if is_supported_semiring_quick(ty) {
         return Ok(LOption::none());
     }
@@ -233,10 +232,12 @@ pub fn is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<LOption<Ex
         return Ok(LOption::none());
     }
     use lean_obj::monad::MonadHandle;
-    use lean_types::lean::meta::sym::arith::types::CommSemiringApi;
     use lean_types::lean::meta::tactic::grind::arith::comm_ring as cr;
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+        CommSemiringApi as _, RingApi as _, SemiringApi as _,
+    };
     if let Some(id) = get_comm_semiring_id(g, ty.clone())?.get().cloned() {
-        // `SemiringM.run id (return (← Sym.Arith.getSemiring).semiringInst)`
+        // `SemiringM.run id (return (← getSemiring).semiringInst)`
         let ctx = <cr::semiring_m::Context as cr::semiring_m::ContextApi>::mk(id);
         let mut m = lean_types::monad::SemiringM::new(&ctx, g.reborrow());
         let s = crate::grind::arith::comm_ring::semiring_m::get_comm_semiring(&mut m)?;

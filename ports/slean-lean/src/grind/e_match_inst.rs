@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the instantiation of a
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the instantiation of a
 //! theorem from a complete match: instance arguments (`synthesizeInsts`), generalized
 //! patterns' delayed proofs (`mkGeneralizedPatternEqProof`, `assignGeneralizedPatternProof`,
 //! `findOriginalGeneralizedPatternLhs`, `processDelayed`), the assignment's values
@@ -111,7 +111,7 @@ fn without_modifying_state<R>(
     use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = crate::grind::handles::get_goal(g);
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::new()))
+        gsm.update(|gs| gs.with_new_facts(LArray::new()))
     });
     let r = x(g);
     g.state().set(saved);
@@ -143,7 +143,7 @@ fn mk_generalized_pattern_eq_proof(
     let proof = without_modifying_state(goal(m), |g| {
         let generation = get_generation(g, &lhs_c)?;
         crate::grind::internalize::internalize_impl(g, rhs_c.clone(), generation, LOption::none())?;
-        crate::grind::core::process_to_do(g)?;
+        crate::grind::core::process_new_facts(g)?;
         if is_eqv(g, &lhs_c, &rhs_c)? {
             if heq {
                 Ok(Some(crate::grind::proof::mk_heq_proof(

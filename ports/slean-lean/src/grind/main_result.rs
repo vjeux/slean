@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the result report:
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the result report:
 //! `countersToMessageData`, `splitDiagInfoToMessageData`, `mkGlobalDiag`, `Result.hasFailed` and
 //! `Result.toMessageData` (the message of a failed `grind`, with the issues and the diagnostics
 //! in verbose mode). `mkEMatchDiagMessages` (EMatchDiagnostics.lean) stays Lean's.
@@ -228,12 +228,10 @@ pub fn result_has_failed(r: &GrindResult) -> bool {
 pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<MessageData> {
     let mut msgs = Vec::new();
     if let Some(goal) = result.failure_q().get() {
-        let rings = result.rings().clone();
         msgs.push(crate::grind::pp::goal_to_message_data(
             m,
             goal,
             result.config(),
-            &rings,
         )?);
     }
     if result.config().verbose() {

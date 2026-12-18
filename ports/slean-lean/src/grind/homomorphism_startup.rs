@@ -24,10 +24,7 @@ fn initial_state() -> Obj {
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::empty()
             .into_obj()
     };
-    let thms = Theorems::mk(
-        DiscrTree::<Theorem>::from_obj(empty()),
-        DiscrTree::<Theorem>::from_obj(empty()),
-    );
+    let thms = Theorems::mk(DiscrTree::<Theorem>::from_obj(empty()));
     let source_types = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::from_obj(
         crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
             .get()

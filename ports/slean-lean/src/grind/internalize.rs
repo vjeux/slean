@@ -1,35 +1,35 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
 //! internalization of terms into the E-graph (`internalizeImpl`, Lean's `lean_grind_internalize`,
 //! with its argument walk and the function-congruence traversal), the application index
 //! (`updateIndicesFound`, `updateAppMap`), case-split candidates (`checkAndAddSplitCandidate`,
-//! the extensionality candidates of `addSplitCandidatesForExt`), cast congruences, eta, literals,
-//! and the constants' theorem activation walk (`activateTheoremsForConstsIn`). `addCongrTable` and
-//! `isMorallyIff` are in `core.rs`. Theorem activation itself (`activateTheorems`,
-//! `activateTheorem`, `preprocessTheorem`, `internalizePattern`), `addMatchEqns`,
-//! `internalizeMatchCond`, `propagateEtaStruct` and `useFunCongrAtDecl` stay Lean's.
+//! the extensionality candidates of `addSplitCandidatesForExt`), cast congruences, eta and
+//! literals. `addCongrTable` and `isMorallyIff` are in `core.rs`. Theorem activation itself
+//! (`activateTheorems`, `activateTheorem`, `preprocessTheorem`, `internalizePattern`),
+//! `addMatchEqns`, `internalizeMatchCond`, `propagateEtaStruct` and `useFunCongrAtDecl` stay
+//! Lean's.
 //!
 //! Safe code over lean-types handles and lean-containers; entries from export!.
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::core::add_congr_table_port as add_congr_table;
 use crate::grind::goal_types::{
-    already_internalized, mk_enode, mk_enode_core, push_eq, push_eq_true, push_heq,
-    push_propagate_up, register_parent,
+    already_internalized, mk_enode, mk_enode_core, push_eq, push_eq_true, push_heq, register_parent,
 };
 use crate::grind::grind_m::is_split;
 use crate::grind::handles::{
-    Res, config, core, grind, grind_ctx, is_tracing_enabled, meta, report_issue, sym, throw_error,
-    trace_goal, with_inc_rec_depth,
+    Res, config, core, grind, grind_ctx, is_tracing_enabled, meta, report_issue, sym, trace_goal,
+    with_inc_rec_depth,
 };
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::grind::meta_calls::{get_level, is_prop, type_former_type_level};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d, whnf};
 use crate::grind::split_info::{add_lookahead_candidate, add_split_candidate};
+use crate::grind::types_misc::propagate_up;
 use crate::grind::types_solvers::solvers_internalize;
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::head_index::{HeadIndex, HeadIndexApi};
@@ -39,7 +39,6 @@ use lean_types::lean::meta::whnf::ReduceMatcherResultView;
 use lean_types::monad::{GoalM, GrindM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-use slean_rt::containers::Key;
 use slean_rt::containers::key::KeyOps;
 
 name! {
@@ -299,11 +298,6 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                     )?;
                 }
                 add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
-            } else if let ExprView::ForallE { body, .. } = d.view()
-                && body.loose_bvar_range() > 0
-                && is_prop(meta(g), d.clone())?
-            {
-                add_split_candidate(g, <SplitInfo as SplitInfoApi>::imp(e, source))?;
             }
             Ok(())
         }
@@ -498,96 +492,6 @@ pub fn is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     Ok(false)
 }
 
-/// `activateTheoremsForConstsIn e generation` (private): the theorems of every constant in `e`
-/// (`Expr.forEach'`: each structurally distinct subterm once, in pre-order, without entering an
-/// application whose head is opaque for indexing).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheoremsForConstsIn",
-    boxed
-)]
-pub fn activate_theorems_for_consts_in(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
-    struct Key(Expr);
-    impl PartialEq for Key {
-        fn eq(&self, o: &Self) -> bool {
-            lean_glue::instances::lean_expr_eqv(self.0.obj(), o.0.obj())
-        }
-    }
-    impl Eq for Key {}
-    impl std::hash::Hash for Key {
-        fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-            h.write_u64(self.0.key_hash());
-        }
-    }
-    fn visit(
-        g: &mut GoalM<'_>,
-        e: &Expr,
-        generation: &Nat,
-        seen: &mut std::collections::HashSet<Key>,
-    ) -> Res<()> {
-        if seen.contains(&Key(e.clone())) {
-            return Ok(());
-        }
-        let go_on = match e.view() {
-            ExprView::Const { decl_name, .. } => {
-                let n = decl_name.clone();
-                update_indices_found(g, HeadIndex::r#const(n.clone()))?;
-                crate::grind::internalize_thms::activate_theorems(g, n, generation.clone())?;
-                false
-            }
-            ExprView::App { .. } => match app_fn(e).view() {
-                ExprView::Const { decl_name, .. } => {
-                    !crate::grind::e_match_theorem::is_opaque_for_indexing(decl_name)
-                }
-                _ => true,
-            },
-            _ => true,
-        };
-        if go_on {
-            match e.view() {
-                ExprView::ForallE {
-                    binder_type, body, ..
-                }
-                | ExprView::Lam {
-                    binder_type, body, ..
-                } => {
-                    let (d, b) = (binder_type.clone(), body.clone());
-                    visit(g, &d, generation, seen)?;
-                    visit(g, &b, generation, seen)?;
-                }
-                ExprView::LetE {
-                    r#type,
-                    value,
-                    body,
-                    ..
-                } => {
-                    let (t, v, b) = (r#type.clone(), value.clone(), body.clone());
-                    visit(g, &t, generation, seen)?;
-                    visit(g, &v, generation, seen)?;
-                    visit(g, &b, generation, seen)?;
-                }
-                ExprView::App { r#fn, arg } => {
-                    let (f, a) = (r#fn.clone(), arg.clone());
-                    visit(g, &f, generation, seen)?;
-                    visit(g, &a, generation, seen)?;
-                }
-                ExprView::Mdata { expr, .. } => {
-                    let b = expr.clone();
-                    visit(g, &b, generation, seen)?;
-                }
-                ExprView::Proj { r#struct, .. } => {
-                    let b = r#struct.clone();
-                    visit(g, &b, generation, seen)?;
-                }
-                _ => {}
-            }
-        }
-        seen.insert(Key(e.clone()));
-        Ok(())
-    }
-    let mut seen = std::collections::HashSet::new();
-    visit(g, &e, &generation, &mut seen)
-}
-
 /// `internalizeNonParametricLiteral e generation parent?` (private).
 pub fn internalize_non_parametric_literal(
     g: &mut GoalM<'_>,
@@ -596,7 +500,6 @@ pub fn internalize_non_parametric_literal(
     parent: LOption<Expr>,
 ) -> Res<()> {
     mk_enode(g, e.clone(), generation.clone(), false)?;
-    activate_theorems_for_consts_in(g, e.clone(), generation.clone())?;
     solvers_internalize(g, e, parent)?;
     Ok(())
 }
@@ -821,30 +724,7 @@ pub fn internalize_impl(
             trace_goal(g, CLS_DEBUG_INTERNALIZE.get(), |_| {
                 Ok(m!("already internalized: ", e2.clone()))
             })?;
-
-            if grind_ctx(g).debug() {
-                let inside = g.with_state(|goal| {
-                    goal.to_goal_state()
-                        .internalizing()
-                        .iter()
-                        .any(|x| x.ptr_eq(&e))
-                });
-                if inside {
-                    return throw_error(
-                        g,
-                        m!(
-                            "`grind` internal error, `internalize` reached an application whose arguments are still being internalized",
-                            indent_expr(&e)
-                        ),
-                    );
-                }
-            }
-
             solvers_internalize(g, e.clone(), parent.clone())?;
-            // v4.37: a lambda that occurs as the argument of a second application is also recorded
-            // under that application (function extensionality candidates are indexed by the parent
-            // function symbol and argument position).
-
             return Ok(());
         }
         internalize_go(g, &e, &generation, &parent)?;
@@ -869,7 +749,7 @@ fn internalize_go(
     let p = || parent.clone();
     match e.view() {
         ExprView::Bvar { .. } => crate::grind::handles::panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go Lean.Meta.Tactic.Grind.Internalize:626:18: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.go Lean.Meta.Tactic.Grind.Internalize:561:18: unreachable code has been reached",
         ),
         ExprView::Sort { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
@@ -884,14 +764,12 @@ fn internalize_go(
         }
         ExprView::LetE { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
-            activate_theorems_for_consts_in(g, e.clone(), generation.clone())?;
             solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Lam { .. } => {
             add_split_candidates_for_funext(g, e.clone(), generation.clone(), p())?;
             mk_enode_prime(g, e.clone(), generation, false)?;
-            activate_theorems_for_consts_in(g, e.clone(), generation.clone())?;
             try_eta(g, e.clone(), generation.clone())?;
             solvers_internalize(g, e.clone(), p())?;
             Ok(())
@@ -903,15 +781,13 @@ fn internalize_go(
             mk_enode_prime(g, e.clone(), generation, false)?;
             internalize_impl(g, d.clone(), generation.clone(), LOption::some(e.clone()))?;
             register_parent(g, e.clone(), &d)?;
-            if b.loose_bvar_range() > 0 {
-                activate_theorems_for_consts_in(g, b, generation.clone())?;
-            } else {
+            if b.loose_bvar_range() == 0 {
                 internalize_impl(g, b.clone(), generation.clone(), LOption::some(e.clone()))?;
                 register_parent(g, e.clone(), &b)?;
                 add_congr_table(g, e.clone())?;
             }
             if is_prop(meta(g), d)? && is_prop(meta(g), e.clone())? {
-                push_propagate_up(g, e.clone())?;
+                propagate_up(g, e.clone())?;
                 check_and_add_split_candidate(g, e.clone())?;
             }
             solvers_internalize(g, e.clone(), p())?;
@@ -981,21 +857,11 @@ fn internalize_go(
             update_app_map(g, e.clone())?;
             check_and_add_split_candidate(g, e.clone())?;
             add_match_eqns(g, f.clone(), generation.clone())?;
-            if grind_ctx(g).debug() {
-                modify_internalizing(g, |a| a.push(e.clone()));
-                let r = internalize_args(g, e, &f, &args, fun_cc, generation);
-                modify_internalizing(g, |mut a| {
-                    a.make_mut().pop();
-                    a
-                });
-                r?;
-            } else {
-                internalize_args(g, e, &f, &args, fun_cc, generation)?;
-            }
+            internalize_args(g, e, &f, &args, fun_cc, generation)?;
             push_cast_heqs(g, e.clone())?;
             add_congr_table(g, e.clone())?;
             solvers_internalize(g, e.clone(), p())?;
-            push_propagate_up(g, e.clone())?;
+            propagate_up(g, e.clone())?;
             crate::grind::beta::propagate_beta_for_new_app(g, e.clone())?;
             crate::grind::propagate_inj::mk_inj_eq(g, e.clone())?;
 
@@ -1005,19 +871,8 @@ fn internalize_go(
     }
 }
 
-fn modify_internalizing(g: &mut GoalM<'_>, f: impl FnOnce(LArray<Expr>) -> LArray<Expr>) {
-    {
-        crate::grind::goal_types::modify_goal_state(g, |gsm| {
-            gsm.modify_struct(
-                crate::grind::goal_types::gs_field::INTERNALIZING,
-                |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.internalizing(),
-                f,
-            )
-        });
-    }
-}
-
-/// `internalizeImpl.internalizeArgs f args funCC`.
+/// The arguments' part of `internalizeImpl.go`'s application case: visits the arguments of `e`
+/// and registers `e` as their parent.
 fn internalize_args(
     g: &mut GoalM<'_>,
     e: &Expr,
@@ -1044,11 +899,8 @@ fn internalize_args(
     }
     if is_const_of(f, ITE.get()) && args.len() == 5 {
         let c = args[1].clone();
-        internalize_impl(g, c, generation.clone(), pe())?;
-        for arg in args {
-            register_parent(g, e.clone(), arg)?;
-        }
-        return Ok(());
+        internalize_impl(g, c.clone(), generation.clone(), pe())?;
+        return register_parent(g, e.clone(), &c);
     }
     if let ExprView::Const { decl_name, .. } = f.view() {
         let n = decl_name.clone();
@@ -1213,7 +1065,7 @@ pub fn internalize_match_cond(g: &mut GoalM<'_>, match_cond: Expr, generation: N
         internalize_impl(g, lhs.clone(), generation.clone(), LOption::none())?;
         register_parent(g, match_cond.clone(), lhs)?;
     }
-    push_propagate_up(g, match_cond.clone())?;
+    propagate_up(g, match_cond.clone())?;
     internalize_impl(g, e2.clone(), generation.clone(), LOption::none())?;
     {
         let f = crate::data::vocab::expr::get_app_fn(&e2);

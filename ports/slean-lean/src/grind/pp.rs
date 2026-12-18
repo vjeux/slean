@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
 //! printers (`Goal.ppENodeRef`, `ppENodeRef`, `ppENodeDeclValue`, `ppENodeDecl`), `Goal.ppState`,
 //! `ppGoals`, `ppExprArray`, the support-term filter (`isArithOfCastLike`, `isSupportApp`),
 //! `ppEqc`, and the diagnostics report (`ppEqcs`, the E-matching patterns, cutsat's assignment
@@ -66,9 +66,6 @@ name! {
 }
 
 /// `.trace { cls, collapsed } msg children` (the other `TraceData` fields at their defaults).
-/// `Array Sym.Arith.CommRing`.
-type Rings = LArray<lean_types::lean::meta::sym::arith::types::CommRing>;
-
 fn trace_node(
     cls: &Name,
     collapsed: bool,
@@ -682,12 +679,11 @@ fn pp_cases_trace(goal: &Goal, out: &mut Vec<MessageData>) {
     ));
 }
 
-/// `goalDiagToMessageData goal config rings header collapsedMain`.
+/// `goalDiagToMessageData goal config header collapsedMain`.
 pub fn goal_diag_to_message_data(
     m: &mut MetaM<'_>,
     goal: &Goal,
     config: &Config,
-    rings: &Rings,
     header: &str,
     collapsed_main: bool,
 ) -> Res<MessageData> {
@@ -708,23 +704,18 @@ pub fn goal_diag_to_message_data(
     pp_active_theorem_patterns(goal, &mut out);
     pp_cutsat(m, goal, &mut out)?;
     pp_linarith(m, goal, &mut out)?;
-    pp_comm_ring(m, goal, rings, &mut out)?;
+    pp_comm_ring(m, goal, &mut out)?;
     pp_ac(m, goal, &mut out)?;
     pp_thresholds(m, goal, config, &mut out)?;
     Ok(trace_node(CLS_GRIND.get(), false, of_str(header), out))
 }
 
-/// `goalToMessageData goal config rings`: the goal, with the diagnostics report in verbose mode.
-pub fn goal_to_message_data(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-    config: &Config,
-    rings: &Rings,
-) -> Res<MessageData> {
+/// `goalToMessageData goal config`: the goal, with the diagnostics report in verbose mode.
+pub fn goal_to_message_data(m: &mut MetaM<'_>, goal: &Goal, config: &Config) -> Res<MessageData> {
     let mvar_id = goal.mvar_id().clone();
     m.with_mvar_context(&mvar_id, |m| {
         if config.verbose() {
-            let gm = goal_diag_to_message_data(m, goal, config, rings, "Goal diagnostics", true)?;
+            let gm = goal_diag_to_message_data(m, goal, config, "Goal diagnostics", true)?;
             let r = m!(MessageData::of_goal(goal.mvar_id().clone()), "\n", gm);
             crate::core::rt::trace::TraceM::add_message_context(m, r)
         } else {
@@ -791,11 +782,10 @@ pub fn entry_goal_diag_to_message_data(
     m: &mut MetaM<'_>,
     goal: &Goal,
     config: Config,
-    rings: &Rings,
     header: LString,
     collapsed_main: bool,
 ) -> Res<MessageData> {
-    goal_diag_to_message_data(m, goal, &config, rings, header.as_str(), collapsed_main)
+    goal_diag_to_message_data(m, goal, &config, header.as_str(), collapsed_main)
 }
 
 /// `goalToMessageData`'s C entry signature.
@@ -804,9 +794,8 @@ pub fn entry_goal_to_message_data(
     m: &mut MetaM<'_>,
     goal: Goal,
     config: Config,
-    rings: Rings,
 ) -> Res<MessageData> {
-    goal_to_message_data(m, &goal, &config, &rings)
+    goal_to_message_data(m, &goal, &config)
 }
 
 /// `isGadget declName` (private, `PP.lean`).
@@ -845,14 +834,9 @@ fn pp_linarith(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Re
     Ok(())
 }
 
-/// `ppCommRing rings` (private): the rings' report.
-fn pp_comm_ring(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-    rings: &Rings,
-    out: &mut Vec<MessageData>,
-) -> Res<()> {
-    if let Some(msg) = crate::grind::arith::comm_ring::pp::pp_q(m, goal, rings)?.get() {
+/// `ppCommRing` (private): the rings' report.
+fn pp_comm_ring(m: &mut MetaM<'_>, goal: &Goal, out: &mut Vec<MessageData>) -> Res<()> {
+    if let Some(msg) = crate::grind::arith::comm_ring::pp::pp_q(m, goal)?.get() {
         push_msg(out, msg.clone());
     }
     Ok(())

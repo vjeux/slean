@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
+//! Ports of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Reify.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Internalize.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's
 //! reification of int-module terms as linear expressions (other terms become variables), and its
 //! internalization hook.
@@ -9,11 +9,12 @@
 use super::linear_m::{get_struct, run, set_term_struct_id};
 use super::var::mk_var;
 use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{Res, config, meta, report_issue, throw_error, trace};
+use crate::grind::handles::{Res, config, meta, report_issue, trace};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
+use lean_obj::Nat;
 use lean_obj::monad::MonadHandle;
 use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
 use lean_types::init::prelude::Name;
@@ -41,7 +42,6 @@ name! {
     LE = "LE.le",
     HDIV = "HDiv.hDiv",
     HMOD = "HMod.hMod",
-    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
     NAT_CAST_NONNEG = "Lean.Grind.OrderedRing.natCast_nonneg",
     CLS_INTERNALIZE = "grind.linarith.internalize",
 }
@@ -133,12 +133,9 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
     }
 }
 
-/// `assertNatCastNonneg a` (private): `0 ≤ ↑a` in an ordered ring with a lawful `<`.
+/// `assertNatCastNonneg a` (private): `0 ≤ ↑a` in an ordered ring.
 fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
     let s = get_struct(m)?;
-    let Some(lawful) = s.lawful_order_lt_inst_q().get().cloned() else {
-        return Ok(());
-    };
     let c = Expr::r#const(
         NAT_CAST_NONNEG.get().clone(),
         List::from_vec(vec![s.u().clone()]),
@@ -148,7 +145,7 @@ fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
         get_bang(s.ring_inst_q())?,
         get_bang(s.le_inst_q())?,
         get_bang(s.lt_inst_q())?,
-        lawful,
+        get_bang(s.lawful_order_lt_inst_q())?,
         get_bang(s.is_preorder_inst_q())?,
         get_bang(s.ordered_ring_inst_q())?,
         a.clone(),
@@ -167,24 +164,23 @@ fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
     Ok(())
 }
 
-/// `reify?.toVar e`.
-fn to_var(m: &mut LinearM<'_>, e: Expr) -> Res<LinExpr> {
+/// `reify?.toVar e`: `e`'s variable, `e` internalized at `generation` first when it is not yet.
+fn to_var(m: &mut LinearM<'_>, e: Expr, generation: &Nat) -> Res<LinExpr> {
     if !crate::grind::goal_types::already_internalized(m.inner_mut(), &e)? {
-        return throw_error(
+        crate::grind::internalize::internalize_impl(
             m.inner_mut(),
-            m!(
-                "`grind` internal error, linarith term has not been internalized",
-                indent_expr(&e)
-            ),
-        );
+            e.clone(),
+            generation.clone(),
+            LOption::none(),
+        )?;
     }
     Ok(LinExpr::var(mk_var(m, e, true)?))
 }
 
 /// `reify?.asVar e`.
-fn as_var(m: &mut LinearM<'_>, e: Expr) -> Res<LinExpr> {
+fn as_var(m: &mut LinearM<'_>, e: Expr, generation: &Nat) -> Res<LinExpr> {
     report_inst_issue(m.inner_mut(), e.clone())?;
-    to_var(m, e)
+    to_var(m, e, generation)
 }
 
 /// `reify?.isOfNatZero e`.
@@ -194,7 +190,13 @@ fn is_of_nat_zero(m: &mut LinearM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `reify?.processSMul i a b`.
-fn process_smul(m: &mut LinearM<'_>, i: &Expr, a: &Expr, b: &Expr) -> Res<Option<LinExpr>> {
+fn process_smul(
+    m: &mut LinearM<'_>,
+    generation: &Nat,
+    i: &Expr,
+    a: &Expr,
+    b: &Expr,
+) -> Res<Option<LinExpr>> {
     let s = get_struct(m)?;
     if is_smul_int_inst(&s, i) {
         let Some(k) =
@@ -204,7 +206,7 @@ fn process_smul(m: &mut LinearM<'_>, i: &Expr, a: &Expr, b: &Expr) -> Res<Option
         else {
             return Ok(None);
         };
-        return Ok(Some(LinExpr::int_mul(k, go(m, b.clone())?)));
+        return Ok(Some(LinExpr::int_mul(k, go(m, generation, b.clone())?)));
     }
     if is_smul_nat_inst(&s, i) {
         let Some(k) = crate::meta::lit_values::exports::get_nat_value_q(meta(m.inner_mut()), a)?
@@ -213,76 +215,83 @@ fn process_smul(m: &mut LinearM<'_>, i: &Expr, a: &Expr, b: &Expr) -> Res<Option
         else {
             return Ok(None);
         };
-        return Ok(Some(LinExpr::nat_mul(k, go(m, b.clone())?)));
+        return Ok(Some(LinExpr::nat_mul(k, go(m, generation, b.clone())?)));
     }
     Ok(None)
 }
 
 /// `reify?.go e`: a subterm (an unexpected instance reported and its term made a variable).
-fn go(m: &mut LinearM<'_>, e: Expr) -> Res<LinExpr> {
+fn go(m: &mut LinearM<'_>, generation: &Nat, e: Expr) -> Res<LinExpr> {
     let (head, args) = spine(&e);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HADD.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         if is_add_inst(&get_struct(m)?, &i) {
-            let ra = go(m, a)?;
-            return Ok(LinExpr::add(ra, go(m, b)?));
+            let ra = go(m, generation, a)?;
+            return Ok(LinExpr::add(ra, go(m, generation, b)?));
         }
-        return as_var(m, e);
+        return as_var(m, e, generation);
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HSUB.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         if is_sub_inst(&get_struct(m)?, &i) {
-            let ra = go(m, a)?;
-            return Ok(LinExpr::sub(ra, go(m, b)?));
+            let ra = go(m, generation, a)?;
+            return Ok(LinExpr::sub(ra, go(m, generation, b)?));
         }
-        return as_var(m, e);
+        return as_var(m, e, generation);
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HSMUL.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
-        return match process_smul(m, &i, &a, &b)? {
+        return match process_smul(m, generation, &i, &a, &b)? {
             Some(r) => Ok(r),
-            None => as_var(m, e),
+            None => as_var(m, e, generation),
         };
     }
     if let Some([_, i, a]) = app_of(&head, &args, NEG.get(), 3) {
         let (i, a) = (i.clone(), a.clone());
         if is_neg_inst(&get_struct(m)?, &i) {
-            return Ok(LinExpr::neg(go(m, a)?));
+            return Ok(LinExpr::neg(go(m, generation, a)?));
         }
-        return as_var(m, e);
+        return as_var(m, e, generation);
     }
     if let Some([_, i]) = app_of(&head, &args, ZERO.get(), 2) {
         let i = i.clone();
         if is_zero_inst(&get_struct(m)?, &i) {
             return Ok(LinExpr::zero());
         }
-        return as_var(m, e);
+        return as_var(m, e, generation);
     }
     if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
         if is_of_nat_zero(m, &e)? {
             return Ok(LinExpr::zero());
         }
-        return to_var(m, e);
+        return to_var(m, e, generation);
     }
     if let Some([_, _, a]) = app_of(&head, &args, NAT_CAST.get(), 3) {
         let a = a.clone();
         if get_struct(m)?.ordered_ring_inst_q().get().is_some() {
             assert_nat_cast_nonneg(m, a)?;
         }
-        return to_var(m, e);
+        return to_var(m, e, generation);
     }
-    to_var(m, e)
+    to_var(m, e, generation)
 }
 
-/// `reify? e skipVar`: `e` as a linear expression; at the top, a non-arithmetic term (or one
-/// with an unexpected instance) is `none` when `skipVar`, else a variable.
+/// `reify? e skipVar generation`: `e` as a linear expression; at the top, a non-arithmetic term
+/// (or one with an unexpected instance) is `none` when `skipVar`, else a variable (internalized at
+/// `generation` when it is not yet).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.reify?", boxed)]
-pub fn reify_q(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<LOption<LinExpr>> {
+pub fn reify_q(
+    m: &mut LinearM<'_>,
+    e: Expr,
+    skip_var: bool,
+    generation: Nat,
+) -> Res<LOption<LinExpr>> {
+    let generation = &generation;
     let to_top_var = |m: &mut LinearM<'_>, e: Expr| -> Res<LOption<LinExpr>> {
         if skip_var {
             Ok(LOption::none())
         } else {
-            Ok(LOption::some(to_var(m, e)?))
+            Ok(LOption::some(to_var(m, e, generation)?))
         }
     };
     let as_top_var = |m: &mut LinearM<'_>, e: Expr| -> Res<LOption<LinExpr>> {
@@ -290,29 +299,29 @@ pub fn reify_q(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<LOption<LinE
         if skip_var {
             Ok(LOption::none())
         } else {
-            Ok(LOption::some(as_var(m, e)?))
+            Ok(LOption::some(as_var(m, e, generation)?))
         }
     };
     let (head, args) = spine(&e);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HADD.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         if is_add_inst(&get_struct(m)?, &i) {
-            let ra = go(m, a)?;
-            return Ok(LOption::some(LinExpr::add(ra, go(m, b)?)));
+            let ra = go(m, generation, a)?;
+            return Ok(LOption::some(LinExpr::add(ra, go(m, generation, b)?)));
         }
         return as_top_var(m, e);
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HSUB.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
         if is_sub_inst(&get_struct(m)?, &i) {
-            let ra = go(m, a)?;
-            return Ok(LOption::some(LinExpr::sub(ra, go(m, b)?)));
+            let ra = go(m, generation, a)?;
+            return Ok(LOption::some(LinExpr::sub(ra, go(m, generation, b)?)));
         }
         return as_top_var(m, e);
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HSMUL.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());
-        return match process_smul(m, &i, &a, &b)? {
+        return match process_smul(m, generation, &i, &a, &b)? {
             Some(r) => Ok(LOption::some(r)),
             None => as_top_var(m, e),
         };
@@ -320,7 +329,7 @@ pub fn reify_q(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<LOption<LinE
     if let Some([_, i, a]) = app_of(&head, &args, NEG.get(), 3) {
         let (i, a) = (i.clone(), a.clone());
         if is_neg_inst(&get_struct(m)?, &i) {
-            return Ok(LOption::some(LinExpr::neg(go(m, a)?)));
+            return Ok(LOption::some(LinExpr::neg(go(m, generation, a)?)));
         }
         return as_top_var(m, e);
     }
@@ -377,8 +386,8 @@ pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(get_type_q(&e))
 }
 
-/// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
-/// or `OfNatModule.toQ`.
+/// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/` or
+/// `%`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent",
     boxed
@@ -395,7 +404,6 @@ pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
         || app_of(&head, &args, LE.get(), 4).is_some()
         || app_of(&head, &args, HDIV.get(), 6).is_some()
         || app_of(&head, &args, HMOD.get(), 6).is_some()
-        || app_of(&head, &args, TO_Q.get(), 3).is_some()
 }
 
 /// `markVars.isNumeral e`.
@@ -418,8 +426,6 @@ fn mark_var(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 /// looked through).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.markVars", boxed)]
 pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isIntValue a`/`isNatValue a` are `(getIntValue? a).isSome`/`(getNatValue? a).isSome`
-    // (no `if_ge_4_37!` needed).
     let (head, args) = spine(&e);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HADD.get(), 6) {
         let (i, a, b) = (i.clone(), a.clone(), b.clone());

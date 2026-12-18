@@ -1,7 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/SimpUtil.lean`, part one: the legacy
-//! normalizer's simprocs on `Meta.Simp` (`simpEq` with `isBoolEqTarget`, `simpDIte`, `pushNot`,
-//! `simpOr`, `reduceCtorEqCheap`, `unfoldReducibleSimproc`), and the normalizer's set-up: `getNormTheorems`,
-//! `getSimprocs` and (tactic-meta track) `getSimpContext`. `registerNormTheorems` stays Lean's.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/SimpUtil.lean`: the normalizer's
+//! simprocs on `Meta.Simp` (`simpEq` with `isBoolEqTarget`, `simpDIte`, `pushNot`, `simpOr`,
+//! `reduceCtorEqCheap`, `unfoldReducibleSimproc`), the normalizer's set-up: `getNormTheorems`,
+//! `getSimprocs` and (tactic-meta track) `getSimpContext`, `registerNormTheorems`, and
+//! `normalizeImp` (Lean's `lean_grind_normalize`).
 //!
 //! Safe code over the `MetaSimpM` handle and lean-types views; entries from export!.
 
@@ -57,8 +58,6 @@ name! {
     NOT_EXISTS = "Lean.Grind.not_exists",
     INT_NOT_LE_EQ = "Int.not_le_eq",
     NAT_NOT_LE_EQ = "Nat.not_le_eq",
-    NOT_IMPLIES = "Lean.Grind.not_implies",
-    NOT_FORALL = "Lean.Grind.not_forall",
     TRUE_OR = "true_or",
     FALSE_OR = "false_or",
     OR_ASSOC = "Lean.Grind.or_assoc",
@@ -383,34 +382,8 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         }
         return Ok(cont());
     }
-    if let ExprView::ForallE {
-        binder_name,
-        binder_type,
-        body,
-        binder_info,
-    } = p.view()
-    {
-        let (n, alpha, b, info) = (
-            binder_name.clone(),
-            binder_type.clone(),
-            body.clone(),
-            binder_info.clone(),
-        );
-        if !has_loose_bvars(&b) && crate::grind::meta_calls::is_prop(meta(m), alpha.clone())? {
-            let expr = app_n(c(AND.get()), &[alpha.clone(), mk_not(b.clone())]);
-            return Ok(visit(expr, Some(app_n(c(NOT_IMPLIES.get()), &[alpha, b]))));
-        }
-        let q = Expr::lam(n.clone(), alpha.clone(), b.clone(), info);
-        let not_p = Expr::lam(n, alpha.clone(), mk_not(b), info);
-        let u = crate::grind::meta_calls::get_level(meta(m), alpha.clone())?;
-        let us = List::from_vec(vec![u]);
-        let expr = app_n(
-            Expr::r#const(EXISTS.get().clone(), us.clone()),
-            &[alpha.clone(), not_p],
-        );
-        let h = app_n(Expr::r#const(NOT_FORALL.get().clone(), us), &[alpha, q]);
-        return Ok(visit(expr, Some(h)));
-    }
+    // v4.35.0's last case matches `e`, the `Not` application itself, against a `∀`, which never
+    // succeeds: `¬ ∀ …` and `¬ (p → q)` are left as they are.
     Ok(cont())
 }
 
@@ -722,4 +695,27 @@ pub fn register_norm_theorems(
         }
     }
     Ok(())
+}
+
+/// `normalizeImp e config` (`lean_grind_normalize`): `e` simplified with `grind`'s `simp` context
+/// and simprocs.
+#[lean_obj::lean_export("Lean.Meta.Grind.normalizeImp", symbol = "lean_grind_normalize", owned_slots = [0, 1, 2, 3], boxed)]
+pub fn normalize_imp(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    config: lean_types::init::grind::config::Config,
+) -> Res<Expr> {
+    let ctx = get_simp_context(m, &config)?;
+    let simprocs = get_simprocs(m)?;
+    let stats =
+        crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get();
+    let r = crate::simp::main::exports::meta_simp(
+        m,
+        e,
+        ctx,
+        simprocs,
+        LOption::<lean_obj::Obj>::none(),
+        stats,
+    )?;
+    Ok(r.fst().expr().clone())
 }

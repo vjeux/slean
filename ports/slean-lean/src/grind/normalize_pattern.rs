@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
 //! `NormalizePattern`: E-matching patterns normalized for the matcher (support arguments,
 //! proofs and metavariable-containing terms as don't-cares, ground subterms marked, offsets
 //! re-encoded), collecting the indexing symbols and the pattern variables found
@@ -9,8 +9,7 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::e_match_theorem::{
-    is_offset_pattern_q, is_opaque_for_indexing, is_pattern_dont_care, mk_ground_pattern,
-    mk_offset_pattern,
+    is_offset_pattern_q, is_pattern_dont_care, mk_ground_pattern, mk_offset_pattern,
 };
 use crate::grind::handles::Res;
 use crate::grind::internalize::HeadIndexOps;
@@ -37,6 +36,10 @@ name! {
     GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern",
     EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
     DONT_CARE = "[grind_dontcare]",
+    OF_NAT_OF_NAT = "OfNat.ofNat",
+    NESTED_PROOF = "Lean.Grind.nestedProof",
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
+    ITE = "ite",
 }
 
 /// `SymbolPriorities.getPrio s declName` (`eval_prio default` = 1000 when absent).
@@ -155,8 +158,14 @@ fn save_symbols_at(st: &mut St<'_>, e: &Expr) {
             return;
         }
         if matches!(e.view(), ExprView::App { .. } | ExprView::Const { .. }) {
+            // Function symbols with special handling in the internalizer are ignored.
             if let ExprView::Const { decl_name, .. } = app_fn(e).view() {
-                if is_opaque_for_indexing(decl_name) {
+                if decl_name == OF_NAT_OF_NAT.get()
+                    || decl_name == NESTED_PROOF.get()
+                    || decl_name == EQ_BWD_PATTERN.get()
+                    || decl_name == NESTED_DECIDABLE.get()
+                    || decl_name == ITE.get()
+                {
                     return;
                 }
             }

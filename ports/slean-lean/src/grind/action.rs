@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Action.lean`: the actions grind's search
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Action.lean`: the actions grind's search
 //! runs at every step (`terminalAction`, `solverAction`, the `mbtc` action) and their helpers
 //! (`saveStateIfTracing`, `closeWith`, `concatTactic`, with `src/Lean/Meta/Tactic/Grind/Types.lean`'s `Grind.saveState` and
 //! `GoalM.run`). The continuations and the solvers' checks are Lean closures; `checkSeqAt`
@@ -240,14 +240,11 @@ pub fn solver_action(
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
-    // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
-    // no fact was propagated.
-    let result = result;
     match result {
         CheckResult::None => call_k(m, kna, goal2),
         CheckResult::Progress => call_k(m, kp, goal2),
         CheckResult::Propagated => {
-            let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_to_do)?;
+            let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_new_facts)?;
             if inconsistent(&goal3) {
                 close_with(m, mk_tac)
             } else if tracing(m)? {

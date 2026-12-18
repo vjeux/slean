@@ -1,22 +1,19 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's Gröbner basis procedure —
 //! equations and disequalities, their simplification by the basis, superposition, the basis and
 //! queue, implied equalities, the Rabinowitsch transformation of field disequalities, and the
 //! solver's `check`.
 //!
-//! The generic `toRingExpr?`/`toSemiringExpr?` are written at the monads they are used at.
-//! `Sym.Arith`'s denotations and operator getters are generic and stay Lean's: the ports call the
-//! compiled module's specializations at `RingM`/`SemiringM` (calls-aux.txt). A `(← …)` in a
-//! `trace[…]`/`trace_goal[…]` message runs only when the class is enabled (after `updateLastTag`
-//! for `trace_goal`): both are `doElem` macros, expanded before the do-notation lifts nested
-//! actions, so the actions land inside their `if (← isTracingEnabledFor cls)` branch.
+//! The generic `toRingExpr?`/`toSemiringExpr?` are written at the monads they are used at. A
+//! `(← …)` in a `trace[…]`/`trace_goal[…]` message runs only when the class is enabled (after
+//! `updateLastTag` for `trace_goal`): both are `doElem` macros, expanded before the do-notation
+//! lifts nested actions, so the actions land inside their `if (← isTracingEnabledFor cls)` branch.
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::non_comm::{
-    get_term_non_comm_ring_id_q, get_term_non_comm_semiring_id_q, nc_get_ring, nc_get_ring_state,
-    nc_get_semiring_state,
+    get_term_non_comm_ring_id_q, get_term_non_comm_semiring_id_q, nc_get_ring, nc_get_semiring,
 };
 use super::proof::{
     diseq_cnstr_set_unsat, eq_cnstr_set_unsat, get_multiplier, propagate_eq,
@@ -24,20 +21,18 @@ use super::proof::{
 };
 use super::reify::reify_q;
 use super::ring_m::{
-    check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring, get_comm_ring_state,
-    get_prime, get_term_ring_id_q, has_char, inc_steps, is_field, is_queue_empty, no_zero_divisors,
+    check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring, get_prime,
+    get_term_ring_id_q, has_char, inc_steps, is_field, is_queue_empty, modify_comm_ring,
+    no_zero_divisors,
 };
 use super::semiring_m::expr_denote_as_ring_expr as denote_as_ring_expr;
-use super::semiring_m::{get_comm_semiring, get_semiring_state, get_term_semiring_id_q};
+use super::semiring_m::{get_comm_semiring, get_term_semiring_id_q};
 use super::types::{
-    modify_comm_ring_state, non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p,
-    ring_m_run, semiring_m_run, with_check_coeff_dvd,
+    non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p, ring_m_run, semiring_m_run,
+    with_check_coeff_dvd,
 };
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_text};
-use crate::grind::arith::comm_ring::types::{
-    CompatRingState as RingState, CompatSemiringState as SemiringState,
-};
 use crate::grind::arith::util::gcd_ext;
 use crate::grind::check_result::join;
 use crate::grind::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
@@ -58,6 +53,10 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+    CommRingApi as _, CommSemiringApi as _, Ring as RingState, RingApi as _,
+    Semiring as SemiringState, SemiringApi as _,
+};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     DiseqCnstr, EqCnstr, EqCnstrProof, PolyDerivation,
 };
@@ -151,10 +150,6 @@ fn is_num(p: &Poly) -> bool {
     matches!(p.view(), PolyView::Num { .. })
 }
 
-fn is_num_zero(p: &Poly) -> bool {
-    matches!(p.view(), PolyView::Num { k } if *k == zero())
-}
-
 /// `Expr.sub a b` of the ring solver.
 fn ring_sub(a: RingExpr, b: RingExpr) -> RingExpr {
     RingExpr::sub(a, b)
@@ -174,7 +169,10 @@ fn eq_denote(m: &mut RingM<'_>, c: &EqCnstr) -> Res<Expr> {
 
 /// `p.denoteExpr` at `RingM`.
 fn poly_denote(m: &mut RingM<'_>, p: &Poly) -> Res<Expr> {
-    crate::sym::arith::denote_expr::denote_poly(&mut super::arith_insts::RingArith(m), p)
+    crate::grind::arith::comm_ring::denote_expr::denote_poly(
+        &mut super::arith_insts::RingArith(m),
+        p,
+    )
 }
 
 /// `d.denoteExpr` at `RingM`.
@@ -248,11 +246,11 @@ pub fn in_same_non_comm_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res
 }
 
 /// `mkEqCnstr p h`: a new equation with the next id, its sugar the polynomial's degree.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkEqCnstr", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkEqCnstr", boxed)]
 pub fn mk_eq_cnstr(m: &mut RingM<'_>, p: Poly, h: EqCnstrProof) -> Res<EqCnstr> {
-    let id = get_comm_ring_state(m)?.next_id().clone();
+    let id = get_comm_ring(m)?.next_id().clone();
     let sugar = poly_degree(&p);
-    modify_comm_ring_state(m, |s| {
+    modify_comm_ring(m, |s| {
         let n = s.next_id().add(&Nat::small(1));
         s.with_next_id(n)
     });
@@ -278,9 +276,7 @@ fn to_ring_expr_q(g: &mut GoalM<'_>, ring: &RingState, e: &Expr) -> Res<Option<R
 
 /// `toRingExpr? e` at `RingM`.
 fn ring_to_ring_expr_q(m: &mut RingM<'_>, e: &Expr) -> Res<Option<RingExpr>> {
-    let ring =
-        crate::grind::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?)
-            .clone();
+    let ring = get_comm_ring(m)?.to_ring().clone();
     to_ring_expr_q(goal(m), &ring, e)
 }
 
@@ -309,11 +305,9 @@ fn to_semiring_expr_q(
 /// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findSimp?", boxed)]
 pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let check_coeff = check_coeff_dvd(m)?;
     let no_zero_div = no_zero_divisors(m)?;
-    let basis = get_comm_ring_state(m)?.basis().clone();
+    let basis = get_comm_ring(m)?.basis().clone();
     for c in basis.iter() {
         if (!check_coeff || no_zero_div || k.emod(&poly_lc(c.p())) == zero())
             && poly_divides(c.p(), mon)
@@ -372,12 +366,12 @@ pub fn poly_derivation_simplify_with(
 }
 
 /// `PolyDerivation.simplifyNumEq0 d`: `d.p` normalized by the constant equation `numEq0?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.simplifyNumEq0", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.simplifyNumEq0", boxed)]
 pub fn poly_derivation_simplify_num_eq0(
     m: &mut RingM<'_>,
     d: PolyDerivation,
 ) -> Res<PolyDerivation> {
-    let Some(num_eq0) = get_comm_ring_state(m)?.num_eq0_q().get().cloned() else {
+    let Some(num_eq0) = get_comm_ring(m)?.num_eq0_q().get().cloned() else {
         return Ok(d);
     };
     let k = match num_eq0.p().view() {
@@ -459,9 +453,9 @@ pub fn simplify_with_exhaustively(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -
 }
 
 /// `EqCnstr.simplifyUsingNumEq0 c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyUsingNumEq0", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyUsingNumEq0", boxed)]
 pub fn simplify_using_num_eq0(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
-    let Some(c2) = get_comm_ring_state(m)?.num_eq0_q().get().cloned() else {
+    let Some(c2) = get_comm_ring(m)?.num_eq0_q().get().cloned() else {
         return Ok(c);
     };
     let k = match c2.p().view() {
@@ -519,7 +513,7 @@ pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
             let h = EqCnstrProof::mul(int(-1), c.clone());
             c = c.with_p(Poly::num(n.clone())).with_h(h);
         }
-        if let Some(c2) = get_comm_ring_state(m)?.num_eq0_q().get().cloned() {
+        if let Some(c2) = get_comm_ring(m)?.num_eq0_q().get().cloned() {
             let mm = match c2.p().view() {
                 PolyView::Num { k } => k.clone(),
                 _ => {
@@ -527,7 +521,7 @@ pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
                         goal(m),
                         MODULE,
                         "Lean.Meta.Grind.Arith.CommRing.EqCnstr.checkConstant",
-                        211,
+                        209,
                         27,
                     );
                 }
@@ -546,7 +540,7 @@ pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
             c = c.with_p(Poly::num(g)).with_h(h);
         }
         let c3 = c.clone();
-        modify_comm_ring_state(m, move |s| {
+        modify_comm_ring(m, move |s| {
             s.with_num_eq0_q(LOption::some(c3))
                 .with_num_eq0_updated(true)
         });
@@ -598,7 +592,7 @@ pub fn add_sorted(c: EqCnstr, cs: List<EqCnstr>) -> List<EqCnstr> {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addToBasisCore", boxed)]
 pub fn add_to_basis_core(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     trace_lazy!(goal(m), CLS_DEBUG_BASIS.get(), m!(eq_denote(m, &c)?));
-    modify_comm_ring_state(m, move |s| {
+    modify_comm_ring(m, move |s| {
         let basis = add_sorted(c, s.basis().clone());
         s.with_basis(basis).with_recheck(true)
     });
@@ -618,11 +612,11 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_degree(goal(m), c.p())? {
         return Ok(());
     }
-    // In place: the queue (field 4 in >= v4.36 CommRingState, field 11 in <= v4.35 CommRing).
-    modify_comm_ring_state(m, move |s| {
+    // In place: the queue (object field 11 of `CommRing`).
+    modify_comm_ring(m, move |s| {
         crate::core::rt::fields::modify_field(
             s,
-            4,
+            11,
             |s| lean_obj::Value::as_obj(s.queue()),
             |q| {
                 let q = <lean_types::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as lean_obj::Value>::from_obj(q);
@@ -644,7 +638,7 @@ pub fn superpose_with(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
         PolyView::Add { v, .. } => v.clone(),
         _ => return Ok(()),
     };
-    let basis = get_comm_ring_state(m)?.basis().clone();
+    let basis = get_comm_ring(m)?.basis().clone();
     for c2 in basis.iter() {
         let shares = match c2.p().view() {
             PolyView::Add { v, .. } => mon_shares_var(&mon, v),
@@ -751,9 +745,9 @@ pub fn simplify_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
             PolyView::Add { v, .. } => v.clone(),
             _ => return Ok(()),
         };
-        let basis = get_comm_ring_state(m)?.basis().clone();
+        let basis = get_comm_ring(m)?.basis().clone();
         let basis = simplify_basis_go(m, c, &mon, basis, List::nil())?;
-        modify_comm_ring_state(m, move |s| s.with_basis(basis));
+        modify_comm_ring(m, move |s| s.with_basis(basis));
         Ok(())
     })
 }
@@ -829,9 +823,9 @@ pub fn add_to_basis_after_simp(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     boxed
 )]
 pub fn check_num_eq0_updated(m: &mut RingM<'_>) -> Res<()> {
-    if get_comm_ring_state(m)?.num_eq0_updated() {
-        let basis = get_comm_ring_state(m)?.basis().clone();
-        modify_comm_ring_state(m, |s| s.with_num_eq0_updated(false).with_basis(List::nil()));
+    if get_comm_ring(m)?.num_eq0_updated() {
+        let basis = get_comm_ring(m)?.basis().clone();
+        modify_comm_ring(m, |s| s.with_num_eq0_updated(false).with_basis(List::nil()));
         for c in basis.iter() {
             add_to_queue(m, c.clone())?;
         }
@@ -901,7 +895,7 @@ pub fn diseq_cnstr_simplify(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr>
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.saveDiseq", boxed)]
 pub fn save_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
     trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(diseq_denote(m, &c)?));
-    modify_comm_ring_state(m, move |s| {
+    modify_comm_ring(m, move |s| {
         let ds = PersistentArray::<DiseqCnstr>::cast_ref(s.diseqs())
             .clone()
             .push(c);
@@ -959,34 +953,24 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
                 CLS_ASSERT.get(),
                 m!(mk_eq(meta(s.inner_mut()), a.clone(), b.clone())?)
             );
-            let st = get_semiring_state(s)?;
-            let Some(sa) = to_semiring_expr_q(
-                s.inner_mut(),
-                crate::grind::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
-                &a,
-            )?
-            else {
+            let st = get_comm_semiring(s)?;
+            let Some(sa) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &a)? else {
                 return Ok(());
             };
-            let st = get_semiring_state(s)?;
-            let Some(sb) = to_semiring_expr_q(
-                s.inner_mut(),
-                crate::grind::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
-                &b,
-            )?
-            else {
+            let st = get_comm_semiring(s)?;
+            let Some(sb) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &b)? else {
                 return Ok(());
             };
-            let ga = crate::grind::goal_types::get_generation(s.inner_mut(), &a)?;
-            let lhs = denote_as_ring_expr(s, sa.clone(), ga)?;
-            let gb = crate::grind::goal_types::get_generation(s.inner_mut(), &b)?;
-            let rhs = denote_as_ring_expr(s, sb.clone(), gb)?;
+            let lhs = denote_as_ring_expr(s, sa.clone())?;
+            let rhs = denote_as_ring_expr(s, sb.clone())?;
             let ring_id = get_comm_semiring(s)?.ring_id().clone();
             ring_m_run(s.inner_mut(), ring_id, |m| {
-                let Some(ra) = reify_q(m, lhs, false)?.get().cloned() else {
+                let ga = crate::grind::goal_types::get_generation(m.inner_mut(), &a)?;
+                let Some(ra) = reify_q(m, lhs, false, ga)?.get().cloned() else {
                     return Ok(());
                 };
-                let Some(rb) = reify_q(m, rhs, false)?.get().cloned() else {
+                let gb = crate::grind::goal_types::get_generation(m.inner_mut(), &b)?;
+                let Some(rb) = reify_q(m, rhs, false, gb)?.get().cloned() else {
                     return Ok(());
                 };
                 let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
@@ -1030,26 +1014,32 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             goal(m),
             MODULE,
             "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.diseqToEq",
-            433,
+            429,
             42,
         );
     };
-    let sub_fn = crate::sym::arith::functions::get_sub_fn(&mut super::arith_insts::RingArith(m))?;
+    let sub_fn = crate::grind::arith::comm_ring::functions::get_sub_fn(
+        &mut super::arith_insts::RingArith(m),
+    )?;
     let e = pre(goal(m), Expr::app(Expr::app(sub_fn, a.clone()), b.clone()))?;
     let e2 = e.clone();
-    modify_comm_ring_state(m, move |s| {
+    modify_comm_ring(m, move |s| {
         let set = PersistentHashSet::<Expr>::cast_ref(s.inv_set())
             .clone()
             .insert(e2);
         s.with_inv_set(set.into_obj())
     });
-    let inv_fn = crate::sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
+    let inv_fn = crate::grind::arith::comm_ring::functions::get_inv_fn(
+        &mut super::arith_insts::RingArith(m),
+    )?;
     let e_inv = pre(goal(m), Expr::app(inv_fn, e.clone()))?;
-    let mul_fn = crate::sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
+    let mul_fn = crate::grind::arith::comm_ring::functions::get_mul_fn(
+        &mut super::arith_insts::RingArith(m),
+    )?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, e), e_inv))?;
     crate::grind::internalize::internalize_impl(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
-    let one = crate::grind::arith::comm_ring::ring_m::get_one(m)?;
+    let one = super::functions::get_one(&mut super::arith_insts::RingArith(m))?;
     let h = crate::grind::diseq::mk_diseq_proof(goal(m), a.clone(), b.clone())?;
     let ring = ring.to_ring().clone();
     let proof = [ring.r#type().clone(), field_inst, a, b, h]
@@ -1077,24 +1067,28 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             goal(m),
             MODULE,
             "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.diseqZeroToEq",
-            446,
+            442,
             42,
         );
     };
     let a2 = a.clone();
-    modify_comm_ring_state(m, move |s| {
+    modify_comm_ring(m, move |s| {
         let set = PersistentHashSet::<Expr>::cast_ref(s.inv_set())
             .clone()
             .insert(a2);
         s.with_inv_set(set.into_obj())
     });
-    let inv_fn = crate::sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
+    let inv_fn = crate::grind::arith::comm_ring::functions::get_inv_fn(
+        &mut super::arith_insts::RingArith(m),
+    )?;
     let a_inv = pre(goal(m), Expr::app(inv_fn, a.clone()))?;
-    let mul_fn = crate::sym::arith::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
+    let mul_fn = crate::grind::arith::comm_ring::functions::get_mul_fn(
+        &mut super::arith_insts::RingArith(m),
+    )?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, a.clone()), a_inv))?;
     crate::grind::internalize::internalize_impl(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
-    let one = crate::grind::arith::comm_ring::ring_m::get_one(m)?;
+    let one = super::functions::get_one(&mut super::arith_insts::RingArith(m))?;
     let h = crate::grind::diseq::mk_diseq_proof(goal(m), a.clone(), b)?;
     let ring = ring.to_ring().clone();
     let proof = [ring.r#type().clone(), field_inst, a, h].into_iter().fold(
@@ -1119,8 +1113,6 @@ fn mk_not_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Expr> {
     boxed
 )]
 pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     trace_goal_lazy!(goal(m), CLS_ASSERT.get(), m!(mk_not_eq(goal(m), &a, &b)?));
     let Some(ra) = ring_to_ring_expr_q(m, &a)? else {
         return Ok(());
@@ -1160,46 +1152,33 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
     boxed
 )]
 pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
-    if crate::sym::arith::functions::get_add_right_cancel_inst_q(
-        &mut super::arith_insts::SemiringArith(s),
-    )?
-    .is_some()
+    if super::semiring_m::get_add_right_cancel_inst_q(s)?
+        .get()
+        .is_some()
     {
         trace_goal_lazy!(
             s.inner_mut(),
             CLS_ASSERT.get(),
             m!(mk_not_eq(s.inner_mut(), &a, &b)?)
         );
-        let st = get_semiring_state(s)?;
-        let Some(sa) = to_semiring_expr_q(
-            s.inner_mut(),
-            crate::grind::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
-            &a,
-        )?
-        else {
+        let st = get_comm_semiring(s)?;
+        let Some(sa) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &a)? else {
             return Ok(());
         };
-        let st = get_semiring_state(s)?;
-        let Some(sb) = to_semiring_expr_q(
-            s.inner_mut(),
-            crate::grind::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
-            &b,
-        )?
-        else {
+        let st = get_comm_semiring(s)?;
+        let Some(sb) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &b)? else {
             return Ok(());
         };
-        let ga = crate::grind::goal_types::get_generation(s.inner_mut(), &a)?;
-        let lhs = denote_as_ring_expr(s, sa.clone(), ga)?;
-        let gb = crate::grind::goal_types::get_generation(s.inner_mut(), &b)?;
-        let rhs = denote_as_ring_expr(s, sb.clone(), gb)?;
+        let lhs = denote_as_ring_expr(s, sa.clone())?;
+        let rhs = denote_as_ring_expr(s, sb.clone())?;
         let ring_id = get_comm_semiring(s)?.ring_id().clone();
         ring_m_run(s.inner_mut(), ring_id, |m| {
-            let Some(ra) = reify_q(m, lhs, false)?.get().cloned() else {
+            let ga = crate::grind::goal_types::get_generation(m.inner_mut(), &a)?;
+            let Some(ra) = reify_q(m, lhs, false, ga)?.get().cloned() else {
                 return Ok(());
             };
-            let Some(rb) = reify_q(m, rhs, false)?.get().cloned() else {
+            let gb = crate::grind::goal_types::get_generation(m.inner_mut(), &b)?;
+            let Some(rb) = reify_q(m, rhs, false, gb)?.get().cloned() else {
                 return Ok(());
             };
             let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
@@ -1223,22 +1202,12 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
             )
         })
     } else {
-        let st = get_semiring_state(s)?;
-        let Some(sa) = to_semiring_expr_q(
-            s.inner_mut(),
-            crate::grind::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
-            &a,
-        )?
-        else {
+        let st = get_comm_semiring(s)?;
+        let Some(sa) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &a)? else {
             return Ok(());
         };
-        let st = get_semiring_state(s)?;
-        let Some(sb) = to_semiring_expr_q(
-            s.inner_mut(),
-            crate::grind::arith::comm_ring::types::comm_semiring_state_to_semiring(&st),
-            &b,
-        )?
-        else {
+        let st = get_comm_semiring(s)?;
+        let Some(sb) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &b)? else {
             return Ok(());
         };
         if poly_beq(&cs::to_poly(sa.clone()), &cs::to_poly(sb.clone())) {
@@ -1254,13 +1223,11 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
     boxed
 )]
 pub fn process_new_diseq_non_comm_ring(n: &mut NonCommRingM<'_>, a: Expr, b: Expr) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
-    let st = nc_get_ring_state(n)?;
+    let st = nc_get_ring(n)?;
     let Some(ra) = to_ring_expr_q(n.inner_mut(), &st, &a)? else {
         return Ok(());
     };
-    let st = nc_get_ring_state(n)?;
+    let st = nc_get_ring(n)?;
     let Some(rb) = to_ring_expr_q(n.inner_mut(), &st, &b)? else {
         return Ok(());
     };
@@ -1288,13 +1255,11 @@ pub fn process_new_diseq_non_comm_semiring(
     a: Expr,
     b: Expr,
 ) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
-    let st = nc_get_semiring_state(n)?;
+    let st = nc_get_semiring(n)?;
     let Some(sa) = to_semiring_expr_q(n.inner_mut(), &st, &a)? else {
         return Ok(());
     };
-    let st = nc_get_semiring_state(n)?;
+    let st = nc_get_semiring(n)?;
     let Some(sb) = to_semiring_expr_q(n.inner_mut(), &st, &b)? else {
         return Ok(());
     };
@@ -1324,12 +1289,15 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 }
 
 /// `needCheck` (private): the queue is not empty or the basis changed since the last check.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.needCheck", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.needCheck",
+    boxed
+)]
 pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
     if !is_queue_empty(m)? {
         return Ok(true);
     }
-    Ok(get_comm_ring_state(m)?.recheck())
+    Ok(get_comm_ring(m)?.recheck())
 }
 
 /// `checkDiseqs` (private): the stored disequalities simplified again by the new basis.
@@ -1338,8 +1306,8 @@ pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
     boxed
 )]
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
-    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
-    modify_comm_ring_state(m, |s| {
+    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring(m)?.diseqs()).clone();
+    modify_comm_ring(m, |s| {
         s.with_diseqs(PersistentArray::<DiseqCnstr>::empty().into_obj())
     });
     for i in 0..PersistentArrayExt::size(&diseqs) {
@@ -1410,10 +1378,7 @@ pub fn propagate_eqs(m: &mut RingM<'_>) -> Res<bool> {
 /// The `go` loop of `propagateEqs`: variables first, then the reified terms; it stops at the
 /// step limit.
 fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
-    let vars = PersistentArray::<Expr>::cast_ref(
-        crate::grind::arith::comm_ring::types::comm_ring_state_vars(&get_comm_ring_state(m)?),
-    )
-    .clone();
+    let vars = PersistentArray::<Expr>::cast_ref(get_comm_ring(m)?.to_ring().vars()).clone();
     for i in 0..PersistentArrayExt::size(&vars) {
         let Some(a) = vars.get(i).cloned() else {
             break;
@@ -1426,14 +1391,14 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
                 goal(m),
                 MODULE,
                 "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.propagateEqs",
-                555,
+                551,
                 36,
             );
         };
         propagate_eqs_process(m, st, a, ra)?;
     }
     let entries =
-        PersistentArray::<Prod<Expr, RingExpr>>::cast_ref(get_comm_ring_state(m)?.denote_entries())
+        PersistentArray::<Prod<Expr, RingExpr>>::cast_ref(get_comm_ring(m)?.denote_entries())
             .clone();
     for i in 0..PersistentArrayExt::size(&entries) {
         let Some(e) = entries.get(i).cloned() else {
@@ -1477,21 +1442,6 @@ fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: Rin
             };
             let d = poly_derivation_simplify(m, PolyDerivation::input(p))?;
             let dp = poly_derivation_p(&d);
-            if !is_num_zero(&dp) {
-                trace_goal_lazy!(
-                    goal(m),
-                    CLS_IMP_EQ.get(),
-                    m!(
-                        "skip: ",
-                        mk_eq(meta(goal(m)), a.clone(), b.clone())?,
-                        ", k: ",
-                        of_text(&ks),
-                        ", not zero: ",
-                        poly_denote(m, &dp)?
-                    )
-                );
-                return Ok(());
-            }
             if get_multiplier(&d) != int(1) && !no_zero_divisors(m)? {
                 trace_goal_lazy!(
                     goal(m),
@@ -1560,7 +1510,7 @@ pub fn check_ring(m: &mut RingM<'_>) -> Res<CheckResult> {
     if propagate_eqs(m)? {
         return Ok(CheckResult::Propagated);
     }
-    modify_comm_ring_state(m, |s| s.with_recheck(false));
+    modify_comm_ring(m, |s| s.with_recheck(false));
     Ok(CheckResult::Progress)
 }
 

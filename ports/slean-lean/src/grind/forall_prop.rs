@@ -1,7 +1,6 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/ForallProp.lean` (Copyright Microsoft
-//! Corporation, Apache 2.0), part one: the propagators for `∀`/`→` and `∃`, and the local
-//! E-matching theorems of a true `∀`. The `simpForall`/`simpExists` simprocs and
-//! `addForallSimproc` stay Lean's.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/ForallProp.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0): the propagators for `∀`/`→` and `∃`, the local E-matching theorems
+//! of a true `∀`, the `simpForall`/`simpExists` simprocs and `addForallSimproc`.
 //!
 //! Safe code over lean-types handles and slean-meta's `MetaOps`;
 //! entries from export!.
@@ -521,9 +520,11 @@ name! {
     SP_NONEMPTY = "Nonempty",
     SP_TRUE_IMP_EQ = "Lean.Grind.true_imp_eq",
     SP_FALSE_IMP_EQ = "Lean.Grind.false_imp_eq",
-    SP_IMPLIES_TRUE = "implies_true",
+    SP_IMP_TRUE_EQ = "Lean.Grind.imp_true_eq",
     SP_IMP_FALSE_EQ = "Lean.Grind.imp_false_eq",
     SP_IMP_SELF_EQ = "Lean.Grind.imp_self_eq",
+    SP_FORALL_IMP_EQ_OR = "Lean.Grind.forall_imp_eq_or",
+    SP_FORALL_AND = "Lean.Grind.forall_and",
     SP_FORALL_TRUE = "Lean.Grind.forall_true",
     SP_FORALL_FALSE = "forall_false",
     SP_FORALL_FORALL_OR = "Lean.Grind.forall_forall_or",
@@ -590,8 +591,8 @@ fn is_forall_or_not_q(e: &Expr) -> Option<(Name, Expr, Expr)> {
     None
 }
 
-/// `simpForall` (simproc): the `True`/`False` implication rules, `forall_true`/`forall_false`,
-/// `forall_forall_or`/`forall_or_forall`, then `forallImpAnd?`.
+/// `simpForall` (simproc): the `True`/`False` implication rules, `forall_imp_eq_or`,
+/// `forall_true`/`forall_false`, then `forall_forall_or`/`forall_or_forall` and `forall_and`.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.simpForall",
     lean_src = "Lean/Meta/Tactic/Grind/ForallProp.lean:192",
@@ -624,13 +625,38 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
                     Expr::app(c(SP_FALSE_IMP_EQ.get()), b),
                 ));
             }
+        } else if let ExprView::ForallE {
+            binder_name: a_name,
+            binder_type: alpha,
+            body: p_raw,
+            binder_info: info2,
+        } = d.view()
+        {
+            if has_loose_bvars(p_raw) && is_prop(mt, d.clone())? {
+                let (a_name, alpha, p_raw, info2) =
+                    (a_name.clone(), alpha.clone(), p_raw.clone(), info2.clone());
+                let p = Expr::lam(a_name.clone(), alpha.clone(), p_raw.clone(), info2.clone());
+                let q = b.clone();
+                let u = get_level(mt, alpha.clone())?;
+                let not_p = Expr::lam(a_name, alpha.clone(), mk_not(p_raw), info2);
+                let ex = apps(
+                    Expr::r#const(EXISTS.get().clone(), List::from_vec(vec![u.clone()])),
+                    [alpha.clone(), not_p],
+                );
+                let expr = sp_or(ex, q.clone());
+                let h = apps(
+                    Expr::r#const(SP_FORALL_IMP_EQ_OR.get().clone(), List::from_vec(vec![u])),
+                    [alpha, p, q],
+                );
+                return Ok(sp_visit(expr, h));
+            }
         } else if is_const_named(&b, SP_TRUE.get()) {
-            let u = get_level(mt, d.clone())?;
-            let h = Expr::app(
-                Expr::r#const(SP_IMPLIES_TRUE.get().clone(), List::from_vec(vec![u])),
-                d,
-            );
-            return Ok(sp_done(c(SP_TRUE.get()), h));
+            if is_prop(mt, d.clone())? {
+                return Ok(sp_done(
+                    c(SP_TRUE.get()),
+                    Expr::app(c(SP_IMP_TRUE_EQ.get()), d),
+                ));
+            }
         } else if is_const_named(&b, SP_FALSE.get()) {
             if is_prop(mt, d.clone())? {
                 return Ok(sp_visit(
@@ -745,16 +771,21 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
                 );
                 return Ok(sp_visit(expr, h));
             }
+        } else if b_decl == SP_AND.get() {
+            let (p_raw, q_raw) = (left.clone(), right.clone());
+            let p = Expr::lam(var_name.clone(), d.clone(), p_raw.clone(), info.clone());
+            let q = Expr::lam(var_name.clone(), d.clone(), q_raw.clone(), info.clone());
+            let expr = sp_and(
+                Expr::forall_e(var_name.clone(), d.clone(), p_raw, info.clone()),
+                Expr::forall_e(var_name.clone(), d.clone(), q_raw, info.clone()),
+            );
+            let u = get_level(mt, d.clone())?;
+            let h = apps(
+                Expr::r#const(SP_FORALL_AND.get().clone(), List::from_vec(vec![u])),
+                [d, p, q],
+            );
+            return Ok(sp_visit(expr, h));
         }
-    }
-    if let Some(r) = crate::grind::forall_and::forall_imp_and_q(mt, e.clone())?
-        .get()
-        .cloned()
-    {
-        use lean_types::ProdApi;
-        let (lhs, rest) = (r.fst().clone(), r.snd().clone());
-        let (rhs, h) = (rest.fst().clone(), rest.snd().clone());
-        return Ok(sp_visit(sp_and(lhs, rhs), h));
     }
     Ok(sp_continue())
 }

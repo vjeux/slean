@@ -1,11 +1,11 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Inv.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Inv.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's invariants, checked when
 //! `grind.debug` is set.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
 use super::eq_cnstr::panic_goal;
-use super::ring_m::{get_comm_ring_state, get_prime};
+use super::ring_m::{get_comm_ring, get_prime};
 use super::types::{poly_derivation_p, ring_m_run};
 use crate::grind::handles::{Res, grind};
 use crate::sym::arith::poly::{poly_check_coeffs, poly_check_no_unit_mon};
@@ -16,6 +16,9 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::DiseqCnstr;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+    CommRingApi as _, RingApi as _,
+};
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
 use slean_init::tactics::init::grind::ring::comm_solver::is_sorted;
@@ -44,9 +47,7 @@ fn private(name: &str) -> String {
     boxed
 )]
 pub fn check_vars(m: &mut RingM<'_>) -> Res<()> {
-    let s =
-        crate::grind::arith::comm_ring::types::comm_ring_state_to_ring(&get_comm_ring_state(m)?)
-            .clone();
+    let s = get_comm_ring(m)?.to_ring().clone();
     let vars = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
     let entries: Vec<(Expr, Nat)> = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map()).foldl(
         Vec::new(),
@@ -125,7 +126,7 @@ pub fn check_poly(m: &mut RingM<'_>, p: &Poly) -> Res<()> {
     boxed
 )]
 pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
-    let basis = get_comm_ring_state(m)?.basis().clone();
+    let basis = get_comm_ring(m)?.basis().clone();
     for c in basis.iter() {
         check_poly(m, c.p())?;
     }
@@ -138,7 +139,7 @@ pub fn check_basis(m: &mut RingM<'_>) -> Res<()> {
     boxed
 )]
 pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
-    let queue = get_comm_ring_state(m)?.queue().clone();
+    let queue = get_comm_ring(m)?.queue().clone();
     let cs = queue.foldl(Vec::new(), |mut v, c| {
         v.push(c.clone());
         v
@@ -155,7 +156,7 @@ pub fn check_queue(m: &mut RingM<'_>) -> Res<()> {
     boxed
 )]
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
-    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
+    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring(m)?.diseqs()).clone();
     for i in 0..PersistentArrayExt::size(&diseqs) {
         if let Some(c) = diseqs.get(i).cloned() {
             check_poly(m, &poly_derivation_p(c.d()))?;

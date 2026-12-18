@@ -226,7 +226,6 @@ pub fn eval_finish_trace(
                             let finish_tac = crate::grind::collect_params::mk_finish_tactic(
                                 g.inner_mut().inner_mut().inner_mut().inner_mut(),
                                 seq.clone(),
-                                &lean_obj::LArray::new(),
                             )?;
                             let seq_tac = lean_obj::retype::<_, lean_types::init::prelude::TSyntax>(
                                 crate::grind::action::entry_mk_grind_seq(seq),

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Proof.lean`, part one: the
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Proof.lean`, part one: the
 //! proof terms of linarith's justifications (`IneqCnstr`/`DiseqCnstr`/`EqCnstr`
 //! `toExprProof`, `UnsatProof.toExprProofCore`, the CommRing-side `RingIneqCnstr`/
 //! `RingEqCnstr`/`RingDiseqCnstr` `toExprProof`), `caching` and the theorem prefixes.
@@ -1529,10 +1529,13 @@ fn mk_ring_context(m: &mut LinearProofM<'_>, h: Expr) -> Res<Expr> {
     );
     let all = {
         use lean_obj::monad::MonadHandle;
+        use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+            CommRingApi as _, RingApi as _,
+        };
         let mut rm = lean_obj::monad::ReaderLayer::new(&rctx, goal(m).reborrow());
-        let st = crate::grind::arith::comm_ring::ring_m::get_comm_ring_state(&mut rm)?;
+        let ring = crate::grind::arith::comm_ring::ring_m::get_comm_ring(&mut rm)?;
         lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
-            crate::grind::arith::comm_ring::types::comm_ring_state_vars(&st),
+            ring.to_ring().vars(),
         )
         .clone()
     };

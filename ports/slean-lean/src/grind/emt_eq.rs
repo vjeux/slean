@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part four: equational
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part four: equational
 //! E-matching theorems (`mkEMatchEqTheoremCore`, `mkEMatchEqBwdTheoremCore`, `mkEMatchEqTheorem`,
 //! `mkEMatchEqTheoremsForDef?`), theorems from declarations (`getProofFor`, `mkEMatchTheorem`,
 //! `mkEMatchTheoremForDecl`), `inferEMatchProofType`, `splitWhileForbidden`, `mkEqBwdPattern`, and
@@ -254,7 +254,7 @@ pub fn mk_ematch_eq_theorem_core(
         let pat = crate::grind::emt_collect::preprocess_pattern(m, pat, normalize_pattern)?;
         if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), CLS_PATTERN.get()) {
             let cfg = crate::grind::e_match_theorem::norm_config();
-            let n = crate::grind::normalizer::normalize_imp(m, pat.clone(), cfg)?;
+            let n = crate::grind::simp_util::normalize_imp(m, pat.clone(), cfg)?;
             let p = pat.clone();
             trace(m, || {
                 m!("mkEMatchEqTheoremCore: after preprocessing: ", p, ", ", n)

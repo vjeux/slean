@@ -329,7 +329,7 @@ pub fn eval_check(
                 m!("`", of_name(&tactic_name), "` failed"),
             );
         }
-        crate::grind::core::process_to_do(g)?;
+        crate::grind::core::process_new_facts(g)?;
         if !crate::grind::handles::config(g).verbose() {
             return Ok(());
         }
@@ -391,11 +391,7 @@ pub fn eval_ring(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         t,
         RING.get(),
         crate::grind::arith::comm_ring::eq_cnstr::check_prime,
-        |s, goal| {
-            use lean_types::lean::meta::sym::arith::types::StateApi;
-            let st = crate::sym::arith::types::get_arith_state(s)?;
-            crate::grind::arith::comm_ring::pp::pp_q(s.inner_mut(), goal, st.rings())
-        },
+        |s, goal| crate::grind::arith::comm_ring::pp::pp_q(s.inner_mut(), goal),
     )
 }
 

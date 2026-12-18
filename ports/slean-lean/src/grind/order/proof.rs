@@ -1,18 +1,20 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Proof.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Order/Proof.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the proof terms of the order solver, for plain
 //! preorders/partial/linear orders (`…Core`) and ordered rings with offsets (`…Offset`).
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use super::order_m::{get_order, get_struct, is_ring, nodes};
+use super::order_m::{get_struct, is_ring, nodes};
 use crate::grind::handles::{Res, panic_m};
 use crate::name;
 use crate::sym::arith::to_expr::int_to_expr;
 use lean_obj::{Int, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::order::types::{ProofInfo, Weight};
+use lean_types::lean::meta::tactic::grind::order::types::{
+    ProofInfo, Struct, StructApi as _, Weight,
+};
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -74,8 +76,8 @@ fn eager_refl_bool_true() -> Expr {
 }
 
 /// `mkConst declName [s.u]`.
-fn head(m: &mut OrderM<'_>, decl_name: &Name) -> Res<(Expr, super::order_m::CompatOrder)> {
-    let s = get_order(m)?;
+fn head(m: &mut OrderM<'_>, decl_name: &Name) -> Res<(Expr, Struct)> {
+    let s = get_struct(m)?;
     Ok((
         Expr::r#const(decl_name.clone(), List::from_vec(vec![s.u().clone()])),
         s,
@@ -128,7 +130,7 @@ pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     boxed
 )]
 pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
     Ok(Expr::app(h, s.is_preorder_inst().clone()))
 }
@@ -136,7 +138,7 @@ pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr
 /// `mkLeLtLinearPrefix declName`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLtLinearPrefix", boxed)]
 pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
     Ok(Expr::app(h, get_bang(s.is_linear_pre_inst_q())?))
 }
@@ -152,7 +154,7 @@ pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 /// `mkOrdRingPrefix declName`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkOrdRingPrefix", boxed)]
 pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     let h = mk_le_lt_preorder_prefix(m, decl_name)?;
     Ok(app_n(
         h,
@@ -166,7 +168,7 @@ pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 /// `mkLinearOrdRingPrefix declName`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLinearOrdRingPrefix", boxed)]
 pub fn mk_linear_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     let h = mk_le_lt_linear_prefix(m, decl_name)?;
     Ok(app_n(
         h,
@@ -690,7 +692,7 @@ pub fn mk_eq_proof_of_le_of_le_offset(
     h2: Expr,
 ) -> Res<Expr> {
     let h = mk_le_partial_prefix(m, EQ_OF_LE_OF_LE_0.get().clone())?;
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     let h = Expr::app(h, get_bang(s.ring_inst_q())?);
     Ok(app_n(h, [u, v, h1, h2]))
 }

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/CollectParams.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/CollectParams.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the parameters of a generated `grind` tactic script, for
 //! the single-shot `finish only [...]` and the top-level `grind only [...]` suggestions. The
 //! syntax patterns are checked as Lean's compiled quotation patterns check them.
@@ -254,22 +254,12 @@ fn brackets(info: &SourceInfo, params: Vec<Syntax>) -> Syntax {
     )
 }
 
-/// `mkFinishTactic seq extraParams`: `finish only [params]` with the script's parameters and
-/// anchors, then `extraParams`.
+/// `mkFinishTactic seq`: `finish only [params]` with the script's parameters and anchors.
 #[lean_obj::lean_export("Lean.Meta.Grind.mkFinishTactic", boxed)]
-pub fn mk_finish_tactic(
-    m: &mut CoreM<'_>,
-    seq: List<TSyntax>,
-    extra_params: &LArray<TSyntax>,
-) -> Res<TSyntax> {
+pub fn mk_finish_tactic(m: &mut CoreM<'_>, seq: List<TSyntax>) -> Res<TSyntax> {
     let (_, params, anchors) = collect_params_core(m, &seq);
     let mut all = params;
     all.extend(anchors);
-    all.extend(
-        extra_params
-            .iter()
-            .map(|p| Syntax::from_obj(p.clone().into_obj())),
-    );
     let info = ref_info(m);
     let stx = node(
         &info,

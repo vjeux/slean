@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's state access, variables and
 //! occurrences, the partial model's evaluation, and the constraints' printing, denotation and
 //! triviality tests.
@@ -8,7 +8,7 @@
 
 use crate::core::rt::message::of_text;
 use crate::grind::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};
-use crate::grind::handles::{Res, config, meta, throw_error};
+use crate::grind::handles::{Res, meta, throw_error};
 use crate::m;
 use crate::name;
 use crate::sym::arith::to_expr::int_to_expr;
@@ -162,12 +162,6 @@ pub fn supported_type(ty: &Expr) -> bool {
     ]
     .into_iter()
     .any(|c| app_of(&head, &args, c, 0).is_some())
-}
-
-/// `isCutsatType type`: cutsat is on (`lia`) and supports `type`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isCutsatType", boxed, red_arg(x0, x3 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
-    Ok(config(g).lia() && supported_type(&ty))
 }
 
 /// `canBeEvaluated α`: the embedded values of `α`'s numerals can be computed (its modulus is
@@ -854,9 +848,10 @@ pub fn poly_norm_comm_ring_q(
         let e = crate::sym::canon::sym_canon(crate::grind::handles::sym(r.inner_mut()), e)?;
         let e = crate::sym::sym_m::share_common(crate::grind::handles::sym(r.inner_mut()), e)?;
         let generation = poly_get_generation_go(r.inner_mut(), &p, Nat::small(0))?;
-        let Some(re) = crate::grind::arith::comm_ring::reify::reify_q(r, e, true)?
-            .get()
-            .cloned()
+        let Some(re) =
+            crate::grind::arith::comm_ring::reify::reify_q(r, e, true, generation.clone())?
+                .get()
+                .cloned()
         else {
             return Ok(LOption::none());
         };
@@ -866,7 +861,7 @@ pub fn poly_norm_comm_ring_q(
         else {
             return Ok(LOption::none());
         };
-        let e1 = crate::sym::arith::denote_expr::denote_poly(
+        let e1 = crate::grind::arith::comm_ring::denote_expr::denote_poly(
             &mut crate::grind::arith::comm_ring::arith_insts::RingArith(r),
             &p1,
         )?;

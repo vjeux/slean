@@ -9,8 +9,6 @@ use super::linear_m::get_struct;
 use crate::grind::handles::Res;
 use slean_init::tactics::init::grind::ring::comm_solver::{cancel_var_prime, mul_const};
 
-use slean_init::tactics::init::grind::ring::comm_solver::max_degree_of;
-
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::Poly as RingPoly;
@@ -59,7 +57,7 @@ fn cleanup<A: Clone>(
             return Ok(c);
         };
         let (val, x) = (vx.fst().clone(), vx.snd().clone());
-        let n = max_degree_of(&p, &x);
+        let n = crate::sym::arith::poly::poly_max_degree_of(&p, &x);
         let p = mul_const(&slean_rt::nat::pow(&val, &n).to_int(), p);
         let val = val.to_int();
         // `Poly.cancelVar c x p` is `cancelVar' c x p (.num 0)`.

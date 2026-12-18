@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/ReorderVars.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/ReorderVars.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's variable order, by decreasing cost
-//! of the constraints' coefficients, applied by renaming every stored constraint and asserting
-//! it again.
+//! of the constraints' coefficients, applied (at most once) by renaming every stored constraint
+//! and asserting it again.
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! entries from export!.
@@ -11,7 +11,7 @@ use super::eq_cnstr::{diseq_assert, diseq_norm, eq_norm};
 use super::inv::check_invariants;
 use super::le_cnstr;
 use super::util::{at, eliminated, get, modify, vars};
-use crate::core::rt::message::{format_text, of_format, of_list, of_text};
+use crate::core::rt::message::{format_text, of_format, of_list};
 use crate::grind::handles::{Res, trace};
 use crate::m;
 use crate::name;
@@ -30,11 +30,10 @@ use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::{List, Option as LOption};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 
 name! {
-    CLS_REORDER = "grind.lia.reorder",
     CLS_SEARCH_REORDER = "grind.debug.lia.search.reorder",
 }
 
@@ -312,41 +311,21 @@ fn nat_list_msg(v: &[usize]) -> lean_types::lean::message::MessageData {
     of_list(List::from_vec(msgs))
 }
 
-/// `reorderVars`: the variables renamed by `cmp`'s order when a variable is out of place (any
-/// on the first reordering, one with `cost₁ > 1` afterwards).
+/// `reorderVars`: the variables renamed by `cmp`'s order, at most once (`vars'` keeps the order
+/// before it for the proofs).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVars", boxed)]
 pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
     let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s));
-    if n == 0 {
+    if PersistentArrayExt::size(vars(&s)) == 0 {
         return Ok(());
     }
-    drop(s);
+    if PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars_prime())) != 0 {
+        return Ok(());
+    }
+    check_invariants(g)?;
     let infos = collect_var_info(g)?;
     let new2old = sort_vars(&infos);
     let old2new = mk_perm_inv(&new2old);
-    let s = get(g)?;
-    let (first_time, epoch) = {
-        let history = PersistentArray::<Obj>::cast_ref(s.vars_history()).clone();
-        let sz = PersistentArrayExt::size(&history);
-        (sz == 0, sz + 1)
-    };
-    let needed = (0..n).any(|x| {
-        old2new.get(x).copied().unwrap_or(0) != x
-            && (first_time || cost1_of(&infos[x]) > Nat::small(1))
-    });
-    if !needed {
-        return Ok(());
-    }
-    drop(s);
-    trace(g, CLS_REORDER.get(), |_| {
-        Ok(m!(
-            "reordering variables, epoch: ",
-            of_text(&epoch.to_string())
-        ))
-    })?;
-    check_invariants(g)?;
-    let s = get(g)?;
     let o2n = to_nats(&old2new);
     let dvds: Vec<DvdCnstr> = all(PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()))
         .into_iter()
@@ -411,14 +390,10 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
             PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs()).clone(),
             TreeSet::<Nat>::empty(),
         );
-        let s = {
-            let history = PersistentArray::<Obj>::cast_ref(s.vars_history())
-                .clone()
-                .push(Prod::new(vs.into_obj(), var_map.into_obj()).into_obj());
-            s.with_vars_history(history.into_obj())
-        };
         s.with_vars(new_vars.into_obj())
             .with_var_map(new_var_map.into_obj())
+            .with_vars_prime(vs.into_obj())
+            .with_var_map_prime(var_map.into_obj())
             .with_nat_def(nat_def.into_obj())
             .with_dvds(dvds.into_obj())
             .with_lowers(lowers.into_obj())

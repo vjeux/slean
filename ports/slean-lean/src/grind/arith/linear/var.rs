@@ -1,14 +1,15 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Var.lean` and
+//! Ports of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Var.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/DenoteExpr.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0), the latter for
 //! `LinearM`: linarith's variables, and the terms its polynomials and constraints denote, ring
 //! polynomials included (`CommRing.Poly.denoteAsIntModuleExpr`/`toIntModuleExpr`, their monomials
-//! through `LinearM`'s instances, `LinearArith`, on slean-sym's `denoteMon`).
+//! through `LinearM`'s instances, `LinearArith`, on the ring solver's `denoteMon`).
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
 
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
+use crate::grind::arith::comm_ring::arith_insts::no_instance;
 use crate::grind::handles::{Res, panic_m, throw_error};
 use crate::m;
 use crate::name;
@@ -21,6 +22,9 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+    CommRing as CrCommRing, CommSemiring as CrCommSemiring, Ring as CrRing, Semiring as CrSemiring,
+};
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
     DiseqCnstr, EqCnstr, IneqCnstr, Struct,
 };
@@ -257,7 +261,8 @@ pub fn poly_denote_as_int_module_expr(
             let (k, v, p) = (k.clone(), v.clone(), p.clone());
             let add = get_struct(m)?.add_fn().clone();
             let zsmul = get_struct(m)?.zsmul_fn().clone();
-            let mon = crate::sym::arith::denote_expr::denote_mon(&mut LinearArith(m), &v)?;
+            let mon =
+                crate::grind::arith::comm_ring::denote_expr::denote_mon(&mut LinearArith(m), &v)?;
             let rest = poly_denote_as_int_module_expr(m, p)?;
             let term = Expr::app(
                 Expr::app(zsmul, crate::data::vocab::expr3::mk_int_lit(&k)),
@@ -288,95 +293,54 @@ pub fn poly_to_int_module_expr(
     Ok(e)
 }
 
-/// `LinearM`'s instances (`LinearM.lean`): `MonadCanon`, `MonadRing` (the structure's ring, read
-/// with `getRing?` and modified through `withRingM`) and `MonadGetVar` (the ring state's
-/// variables); no `MonadCommRing`, `MonadSemiring` or `MonadMkVar`.
+/// `LinearM`'s instances (`LinearM.lean`): `MonadCanon` and `MonadRing` (the structure's ring,
+/// read with `getRing?` and modified in `RingM.run` of the structure's ring id); no
+/// `MonadCommRing` or `MonadSemiring`.
 pub struct LinearArith<'b, 'a>(pub &'b mut LinearM<'a>);
 
-impl<'b, 'a> crate::sym::arith::monad::ArithM<'a> for LinearArith<'b, 'a> {
+impl<'b, 'a> crate::grind::arith::comm_ring::arith_insts::RingOps<'a> for LinearArith<'b, 'a> {
     fn meta(&mut self) -> &mut lean_types::monad::MetaM<'a> {
         crate::grind::handles::meta(self.0.inner_mut())
     }
-    fn canon_expr(&mut self, e: lean_types::lean::expr::Expr) -> Res<lean_types::lean::expr::Expr> {
+    fn goal(&mut self) -> Option<&mut lean_types::monad::GoalM<'a>> {
+        Some(self.0.inner_mut())
+    }
+    fn canon_expr(&mut self, e: Expr) -> Res<Expr> {
         crate::grind::arith::comm_ring::arith_insts::goal_canon_expr(self.0.inner_mut(), e)
     }
-    fn synth_instance_q(
-        &mut self,
-        ty: lean_types::lean::expr::Expr,
-    ) -> Res<Option<lean_types::lean::expr::Expr>> {
+    fn synth_instance_q(&mut self, ty: Expr) -> Res<Option<Expr>> {
         crate::grind::arith::comm_ring::arith_insts::goal_synth_instance_q(self.0.inner_mut(), ty)
     }
-    fn get_ring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::Ring> {
+    fn get_ring(&mut self) -> Res<CrRing> {
         super::linear_m::linear_m_get_ring(self.0)
     }
-    fn modify_ring(
-        &mut self,
-        f: impl FnOnce(
-            lean_types::lean::meta::sym::arith::types::Ring,
-        ) -> lean_types::lean::meta::sym::arith::types::Ring,
-    ) -> Res<()> {
+    fn modify_ring(&mut self, f: impl FnOnce(CrRing) -> CrRing) -> Res<()> {
         super::linear_m::with_ring_m(self.0, |r| {
             crate::grind::arith::comm_ring::arith_insts::RingArith(r).modify_ring(f)
         })
     }
-    fn get_comm_ring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::CommRing> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadCommRing LinearM")
+    fn get_comm_ring(&mut self) -> Res<CrCommRing> {
+        no_instance(self.meta(), "MonadCommRing LinearM")
     }
-    fn modify_comm_ring(
-        &mut self,
-        _: impl FnOnce(
-            lean_types::lean::meta::sym::arith::types::CommRing,
-        ) -> lean_types::lean::meta::sym::arith::types::CommRing,
-    ) -> Res<()> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadCommRing LinearM")
+    fn modify_comm_ring(&mut self, _: impl FnOnce(CrCommRing) -> CrCommRing) -> Res<()> {
+        no_instance(self.meta(), "MonadCommRing LinearM")
     }
-    fn get_semiring(&mut self) -> Res<lean_types::lean::meta::sym::arith::types::Semiring> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadSemiring LinearM")
+    fn get_semiring(&mut self) -> Res<CrSemiring> {
+        no_instance(self.meta(), "MonadSemiring LinearM")
     }
-    fn modify_semiring(
-        &mut self,
-        _: impl FnOnce(
-            lean_types::lean::meta::sym::arith::types::Semiring,
-        ) -> lean_types::lean::meta::sym::arith::types::Semiring,
-    ) -> Res<()> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadSemiring LinearM")
+    fn modify_semiring(&mut self, _: impl FnOnce(CrSemiring) -> CrSemiring) -> Res<()> {
+        no_instance(self.meta(), "MonadSemiring LinearM")
     }
-    fn get_comm_semiring(
-        &mut self,
-    ) -> Res<lean_types::lean::meta::sym::arith::types::CommSemiring> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadCommSemiring LinearM")
+    fn get_comm_semiring(&mut self) -> Res<CrCommSemiring> {
+        no_instance(self.meta(), "MonadCommSemiring LinearM")
     }
     fn modify_comm_semiring(
         &mut self,
-        _: impl FnOnce(
-            lean_types::lean::meta::sym::arith::types::CommSemiring,
-        ) -> lean_types::lean::meta::sym::arith::types::CommSemiring,
+        _: impl FnOnce(CrCommSemiring) -> CrCommSemiring,
     ) -> Res<()> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadCommSemiring LinearM")
+        no_instance(self.meta(), "MonadCommSemiring LinearM")
     }
-    fn get_var(&mut self, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
-        // `(← getRingState).vars[x]!`, `getRingState` through `withRingM`.
-        let s = super::linear_m::with_ring_m(self.0, |r| {
-            crate::grind::arith::comm_ring::ring_m::get_comm_ring_state(r)
-        })?;
-        Ok(
-            crate::grind::arith::comm_ring::arith_insts::vars_get_bang(
-                <lean_types::lean::data::persistent_array::PersistentArray<
-                    lean_types::lean::expr::Expr,
-                > as lean_obj::Value>::cast_ref(
-                    crate::grind::arith::comm_ring::types::comm_ring_state_vars(&s),
-                ),
-                x,
-            ),
-        )
-    }
-    fn mk_var(&mut self, _: &lean_types::lean::expr::Expr) -> Res<Nat> {
-        crate::sym::arith::monad::no_instance(self.meta(), "MonadMkVar LinearM")
-    }
-    fn report_issue_if_verbose(&mut self, msg: lean_types::lean::message::MessageData) -> Res<()> {
-        crate::grind::arith::comm_ring::arith_insts::goal_report_issue_if_verbose(
-            self.0.inner_mut(),
-            msg,
-        )
+    fn set_term_id(&mut self, _: Expr) -> Res<()> {
+        no_instance(self.meta(), "MonadSetTermId LinearM")
     }
 }

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, in part: the E-graph's node
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, in part: the E-graph's node
 //! accessors (`getENode?`, roots, next pointers, generations, equivalence tests), the queue of
 //! equalities and facts to process, parent sets, node creation and the inconsistency flag.
 //!
@@ -21,7 +21,7 @@ use lean_types::lean::meta::tactic::grind::types::{
 };
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-use lean_types::lean::meta::tactic::grind::types::ToProcessElement;
+use lean_types::lean::meta::tactic::grind::types::{NewFact, NewFactApi as _};
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
@@ -46,16 +46,14 @@ pub(crate) mod gs_field {
     pub const CONGR_TABLE: usize = 4;
     pub const APP_MAP: usize = 5;
     pub const INDICES_FOUND: usize = 6;
-    pub const TO_PROCESS: usize = 7;
-
-    pub const INTERNALIZING: usize = 8;
-    pub const NEW_RAW_FACTS: usize = 10;
-    pub const FACTS: usize = 11;
-    pub const EMATCH: usize = 13;
-    pub const INJ: usize = 14;
-    pub const SPLIT: usize = 15;
-    pub const CLEAN: usize = 16;
-    pub const SSTATES: usize = 17;
+    pub const NEW_FACTS: usize = 7;
+    pub const NEW_RAW_FACTS: usize = 9;
+    pub const FACTS: usize = 10;
+    pub const EMATCH: usize = 12;
+    pub const INJ: usize = 13;
+    pub const SPLIT: usize = 14;
+    pub const CLEAN: usize = 15;
+    pub const SSTATES: usize = 16;
 }
 
 /// The goal's `GoalState`, taken out of the goal for an update ([`modify_goal_state`]): a field
@@ -429,14 +427,15 @@ pub fn goal_get_target_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
     }
 }
 
-fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
+/// `modify fun s => { s with newFacts := s.newFacts.push fact }`.
+pub(crate) fn push_to_new_facts(g: &mut GoalM<'_>, fact: NewFact) {
     modify_goal_state(g, |gs| {
         gs.modify_field(
-            gs_field::TO_PROCESS,
-            |s: &GoalState| s.to_process().as_obj(),
-            |tp| {
-                lean_obj::LArray::<ToProcessElement>::from_obj(tp)
-                    .push(el)
+            gs_field::NEW_FACTS,
+            |s: &GoalState| s.new_facts().as_obj(),
+            |nf| {
+                lean_obj::LArray::<NewFact>::from_obj(nf)
+                    .push(fact)
                     .into_obj()
             },
         )
@@ -505,9 +504,7 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
             trace(g, CLS_GRIND_DEBUG.get(), |_| Ok(m!("pushEqCore: ", ex)))?;
         }
     }
-    {
-        push_to_process(g, ToProcessElement::eq(lhs, rhs, proof, is_heq));
-    }
+    push_to_new_facts(g, NewFact::eq(lhs, rhs, proof, is_heq));
     Ok(())
 }
 
@@ -517,24 +514,6 @@ pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     let ta = infer_type(m, a)?;
     let tb = infer_type(m, b)?;
     is_def_eq_d(m, ta, tb)
-}
-
-/// `pushPropagateUp e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.pushPropagateUp", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn push_propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    {
-        push_to_process(g, ToProcessElement::propagate_up(e));
-        Ok(())
-    }
-}
-
-/// `pushNewFactCore prop proof generation`.
-#[lean_obj::lean_export("Lean.Meta.Grind.pushNewFactCore", boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed)]
-pub fn push_new_fact_core(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
-    {
-        push_to_process(g, ToProcessElement::fact(prop, proof, generation));
-    }
-    Ok(())
 }
 
 /// `pushEqTrue a proof`.

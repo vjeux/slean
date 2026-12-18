@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/IneqCnstr.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/IneqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): asserting linarith inequalities (stored as
 //! lower/upper bounds of their leading variable), and the propagation of decided `≤`/`<` atoms
 //! from ordered commutative rings, int modules and `Nat` modules.
@@ -7,8 +7,8 @@
 //! export!.
 
 use super::linear_m::{
-    get_struct, has_lawful_lt, ineq_cnstr_satisfied, is_linear_order, is_ordered_comm_ring,
-    modify_struct_with, poly_update_occs, reset_assignment_from, run,
+    get_struct, ineq_cnstr_satisfied, is_linear_order, is_ordered_comm_ring, modify_struct_with,
+    poly_update_occs, reset_assignment_from, run,
 };
 use super::var::ineq_cnstr_denote_expr;
 use super::var::poly_to_int_module_expr as to_int_module_expr;
@@ -107,7 +107,7 @@ pub fn ineq_cnstr_assert(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<()> {
     Ok(())
 }
 
-/// `withRingM (reify? e (skipVar := false))`.
+/// `withRingM (CommRing.reify? e (skipVar := false))`.
 fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     let s = get_struct(m)?;
     let Some(ring_id) = s.ring_id_q().get().cloned() else {
@@ -116,7 +116,7 @@ fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
     Ok(
-        crate::grind::arith::comm_ring::reify::reify_q(&mut r, e, false)?
+        crate::grind::arith::comm_ring::reify::reify_q(&mut r, e, false, Nat::small(0))?
             .get()
             .cloned(),
     )
@@ -131,12 +131,6 @@ fn ignore(m: &mut LinearM<'_>, e: Expr) {
     });
 }
 
-fn linear_reify(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<Option<LinExpr>> {
-    Ok(crate::grind::arith::linear::reify::reify_q(m, e, skip_var)?
-        .get()
-        .cloned())
-}
-
 /// The normalized ring constraint `p ≤ 0` (or `< 0`), back as an int-module constraint.
 fn assert_ring_cnstr(
     m: &mut LinearM<'_>,
@@ -145,8 +139,8 @@ fn assert_ring_cnstr(
     generation: Nat,
 ) -> Res<()> {
     let c = crate::grind::arith::linear::den::ring_ineq_cnstr_cleanup_denominators(m, c)?;
-    let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = crate::grind::arith::linear::reify::reify_q(m, lhs, false)?
+    let lhs = to_int_module_expr(m, c.p().clone(), generation.clone())?;
+    let Some(lhs) = crate::grind::arith::linear::reify::reify_q(m, lhs, false, generation)?
         .get()
         .cloned()
     else {
@@ -181,7 +175,7 @@ pub fn propagate_comm_ring_ineq(
         let c = RingIneqCnstr::mk(p, strict, RingIneqCnstrProof::core(e, lhs, rhs));
         return assert_ring_cnstr(m, c, strict, generation);
     }
-    if is_linear_order(m)? && has_lawful_lt(m)? {
+    if is_linear_order(m)? {
         let p = to_poly(RingExpr::sub(rhs.clone(), lhs.clone()));
         let strict = !strict;
         let c = RingIneqCnstr::mk(p, strict, RingIneqCnstrProof::not_core(e, lhs, rhs));
@@ -204,13 +198,15 @@ pub fn propagate_int_module_ineq(
     strict: bool,
     eq_true: bool,
 ) -> Res<()> {
-    let Some(lhs) = crate::grind::arith::linear::reify::reify_q(m, lhs, false)?
+    let gl = crate::grind::goal_types::get_generation(m.inner_mut(), &lhs)?;
+    let Some(lhs) = crate::grind::arith::linear::reify::reify_q(m, lhs, false, gl)?
         .get()
         .cloned()
     else {
         return Ok(());
     };
-    let Some(rhs) = crate::grind::arith::linear::reify::reify_q(m, rhs, false)?
+    let gr = crate::grind::goal_types::get_generation(m.inner_mut(), &rhs)?;
+    let Some(rhs) = crate::grind::arith::linear::reify::reify_q(m, rhs, false, gr)?
         .get()
         .cloned()
     else {
@@ -223,7 +219,7 @@ pub fn propagate_int_module_ineq(
             IneqCnstr::mk(p, strict, IneqCnstrProof::core(e, lhs, rhs)),
         );
     }
-    if is_linear_order(m)? && has_lawful_lt(m)? {
+    if is_linear_order(m)? {
         let p = expr_norm(LinExpr::sub(rhs.clone(), lhs.clone()));
         return ineq_cnstr_assert(
             m,
@@ -249,21 +245,23 @@ pub fn propagate_nat_module_ineq(
     eq_true: bool,
 ) -> Res<()> {
     let ns = crate::grind::arith::linear::of_nat_module::get_nat_struct(m)?;
-    let lhs1 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, lhs)?
+    let lhs1 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, lhs.clone())?
         .fst()
         .clone();
-    let rhs1 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, rhs)?
+    let rhs1 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, rhs.clone())?
         .fst()
         .clone();
     let (sid, nid) = (ns.struct_id().clone(), ns.id().clone());
     run(m.inner_mut(), sid, |m| {
-        let Some(lhs2) = crate::grind::arith::linear::reify::reify_q(m, lhs1, false)?
+        let gl = crate::grind::goal_types::get_generation(m.inner_mut(), &lhs)?;
+        let Some(lhs2) = crate::grind::arith::linear::reify::reify_q(m, lhs1, false, gl)?
             .get()
             .cloned()
         else {
             return Ok(());
         };
-        let Some(rhs2) = crate::grind::arith::linear::reify::reify_q(m, rhs1, false)?
+        let gr = crate::grind::goal_types::get_generation(m.inner_mut(), &rhs)?;
+        let Some(rhs2) = crate::grind::arith::linear::reify::reify_q(m, rhs1, false, gr)?
             .get()
             .cloned()
         else {
@@ -325,12 +323,6 @@ pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
             } else {
                 return Ok(());
             };
-            // v4.37: also ignored without an ordered additive structure.
-            let no_order_add = false;
-            if no_order_add || (strict && s.lawful_order_lt_inst_q().get().is_none()) {
-                ignore(m, e.clone());
-                return Ok(());
-            }
             if is_ordered_comm_ring(m)? {
                 propagate_comm_ring_ineq(m, e.clone(), lhs.clone(), rhs.clone(), strict, eq_true)
             } else {

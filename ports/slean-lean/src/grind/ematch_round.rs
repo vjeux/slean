@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, its round drivers: `ematch'`,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, its round drivers: `ematch'`,
 //! `ematch` and `ematchOnly`, with `ematchCore` (one E-matching round: the active theorems with
 //! the modification-time filter, the new and extra theorems without it, then the new theorems
 //! moved to the active set) and `ematchOnly.go` run natively. Both run under
@@ -173,12 +173,15 @@ pub fn ematch_prime(
         )
     });
     let map = ematch_core(g, &extra)?;
-    let progress = g.with_state(|s| {
+    let (progress, delayed) = g.with_state(|s| {
         let em = s.to_goal_state().ematch();
-        *em.num_instances() != num_instances || *em.num_delayed_instances() != num_delayed
+        let delayed = *em.num_delayed_instances() != num_delayed;
+        (*em.num_instances() != num_instances || delayed, delayed)
     });
-    // Matching offset patterns and activating guards internalizes terms, which queues work.
-    crate::grind::core::process_to_do(g)?;
+    // New guards may have been internalized when delayed instances were produced.
+    if delayed {
+        crate::grind::core::process_new_facts(g)?;
+    }
     if config(g).mark_instances() {
         insert_instances(g, &map);
     }

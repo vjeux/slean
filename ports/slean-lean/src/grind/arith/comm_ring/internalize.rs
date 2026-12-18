@@ -1,28 +1,23 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Internalize.lean`
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Internalize.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's internalization
 //! hook — the terms of a (semi)ring reified and recorded, the facts about numeral and atom
 //! inverses in fields, and the `PowIdentity` equations of new variables.
 //!
-//! `Sym.Arith`'s generic `isNegInst`, `denoteNum`, `getInvFn` and `getMulFn` stay Lean's: the
-//! ports call the compiled specializations at `RingM` (calls-aux.txt).
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
+//! Safe code over lean-types handles; entries from export!.
 
-use super::eq_cnstr::pre;
-use super::non_comm::{set_term_non_comm_ring_id, set_term_non_comm_semiring_id};
-use super::reify::{ncreify_q, ncsreify_q, reify_q, sreify_q};
+use super::arith_insts::{RingArith, mark_ring_term};
+use super::non_comm::{
+    nc_modify_ring, nc_modify_semiring, set_term_non_comm_ring_id, set_term_non_comm_semiring_id,
+};
+use super::reify::{
+    is_int_cast_inst, is_nat_cast_inst, is_neg_inst, ncreify_q, ncsreify_q, reify_q, sreify_q,
+};
 use super::ring_id::{
-    get_comm_ring_id, get_comm_semiring_id, get_non_comm_ring_id, get_non_comm_semiring_id,
+    get_comm_ring_id_q, get_comm_semiring_id_q, get_non_comm_ring_id_q, get_non_comm_semiring_id_q,
 };
-use super::ring_m::{
-    get_char_inst, get_comm_ring, get_comm_ring_state, has_char, set_term_ring_id,
-};
-use super::semiring_m::set_term_semiring_id;
-use super::types::{
-    modify_comm_ring_state, modify_nc_ring_state, modify_nc_semiring_state, modify_semiring_state,
-    non_comm_ring_m_run, non_comm_semiring_m_run, ring_m_run, semiring_m_run,
-};
+use super::ring_m::{get_char_inst, get_comm_ring, has_char, modify_comm_ring, set_term_ring_id};
+use super::semiring_m::{modify_comm_semiring, set_term_semiring_id};
+use super::types::{non_comm_ring_m_run, non_comm_semiring_m_run, ring_m_run, semiring_m_run};
 use crate::core::rt::message::of_text;
 use crate::grind::arith::util::is_int_module_virtual_parent;
 use crate::grind::handles::{Res, config, meta, trace_goal};
@@ -37,6 +32,9 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
+    CommRingApi as _, CommSemiringApi as _, RingApi as _, SemiringApi as _,
+};
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -137,7 +135,7 @@ pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
 }
 
 /// `isForbiddenParent parent?` (private): a parent that is itself an operation the solver
-/// handles, or a division or modulus.
+/// handles, an order relation, or a division or modulus.
 pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     let Some(parent) = parent.get() else {
         return false;
@@ -145,7 +143,10 @@ pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     if get_type_q(parent).get().is_some() {
         return true;
     }
-    match_app(parent, HDIV.get(), 6).is_some() || match_app(parent, HMOD.get(), 6).is_some()
+    match_app(parent, LT.get(), 4).is_some()
+        || match_app(parent, LE.get(), 4).is_some()
+        || match_app(parent, HDIV.get(), 6).is_some()
+        || match_app(parent, HMOD.get(), 6).is_some()
 }
 
 /// The export of `isForbiddenParent`.
@@ -157,60 +158,50 @@ pub fn entry_is_forbidden_parent(parent: LOption<Expr>) -> bool {
     is_forbidden_parent(&parent)
 }
 
-/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
-pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
-    let Some(parent) = parent.get() else {
-        return false;
-    };
-    match_app(parent, LE.get(), 4).is_some() || match_app(parent, LT.get(), 4).is_some()
+/// `toInt? e` (private): the integer a numeral denotes, through negations and casts at the
+/// ring's own instances.
+fn to_int(m: &mut RingM<'_>, e: &Expr) -> Res<Option<Int>> {
+    let e = crate::meta::offset::instantiate_mvars_if_mvar_app(meta(goal(m)), e);
+    if let Some(a) = match_app(&e, NEG.get(), 3) {
+        let (i, a) = (a[1].clone(), a[2].clone());
+        if is_neg_inst(&mut RingArith(m), &i)? {
+            return Ok(to_int(m, &a)?.map(|v| v.neg()));
+        }
+        return Ok(None);
+    }
+    if let Some(a) = match_app(&e, INT_CAST.get(), 3) {
+        let (i, a) = (a[1].clone(), a[2].clone());
+        if is_int_cast_inst(&mut RingArith(m), &i)? {
+            return crate::meta::lit_values::get_int_value_q(meta(goal(m)), &a);
+        }
+        return Ok(None);
+    }
+    if let Some(a) = match_app(&e, NAT_CAST.get(), 3) {
+        let (i, a) = (a[1].clone(), a[2].clone());
+        if is_nat_cast_inst(&mut RingArith(m), &i)? {
+            let Some(v) = crate::meta::lit_values::get_nat_value_q(meta(goal(m)), &a)? else {
+                return Ok(None);
+            };
+            return Ok(Some(Int::of_nat(&v)));
+        }
+        return Ok(None);
+    }
+    if let Some(a) = match_app(&e, OF_NAT.get(), 3) {
+        let Some(v) = crate::meta::lit_values::get_nat_value_q(meta(goal(m)), &a[1])? else {
+            return Ok(None);
+        };
+        return Ok(Some(Int::of_nat(&v)));
+    }
+    Ok(None)
 }
 
-/// The export of `isIneqParent`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent",
-    boxed
-)]
-pub fn entry_is_ineq_parent(parent: LOption<Expr>) -> bool {
-    is_ineq_parent(&parent)
-}
-
-/// `toInt? e` (private): `k` when `e` is the numeral `denoteInt k` (`OfNat.ofNat _ n _`, or
-/// `-OfNat.ofNat _ n _` with `n ≠ 0` and the ring's `Neg` instance).
+/// `toInt?`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.toInt?",
     boxed
 )]
 pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
-    let e = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(goal(m)), e)?;
-    if let Some(a) = match_app(&e, NEG.get(), 3) {
-        let (i, a) = (a[1].clone(), a[2].clone());
-        if !crate::sym::arith::reify::is_neg_inst(&mut super::arith_insts::RingArith(m), &i)? {
-            return Ok(LOption::none());
-        }
-        let Some(b) = match_app(&a, OF_NAT.get(), 3) else {
-            return Ok(LOption::none());
-        };
-        let Some(v) = crate::meta::lit_values::exports::get_nat_value_q(meta(goal(m)), &b[1])?
-            .get()
-            .cloned()
-        else {
-            return Ok(LOption::none());
-        };
-        if v.is_zero() {
-            return Ok(LOption::none());
-        }
-        return Ok(LOption::some(Int::of_nat(&v).neg()));
-    }
-    if let Some(a) = match_app(&e, OF_NAT.get(), 3) {
-        let Some(v) = crate::meta::lit_values::exports::get_nat_value_q(meta(goal(m)), &a[1])?
-            .get()
-            .cloned()
-        else {
-            return Ok(LOption::none());
-        };
-        return Ok(LOption::some(Int::of_nat(&v)));
-    }
-    Ok(LOption::none())
+    Ok(LOption::from_option(to_int(m, &e)?))
 }
 
 /// `isInvInst inst` (private): `inst` is the field's `Inv` instance.
@@ -222,17 +213,14 @@ pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
     if get_comm_ring(m)?.field_inst_q().get().is_none() {
         return Ok(false);
     }
-    let inv_fn = crate::sym::arith::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
+    let inv_fn = super::functions::get_inv_fn(&mut RingArith(m))?;
     Ok(crate::data::vocab::expr::app_arg_bang(&inv_fn).ptr_eq(inst))
 }
 
-/// `pushInvFact expected proof` (private): a fact about a numeral inverse asserted without
-/// preprocessing (the normalizer would rewrite `k * k⁻¹ = 1` to `True`).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.pushInvFact", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> {
-    let expected = pre(goal(m), expected)?;
-    let h = mk_expected_prop_hint(proof, expected.clone());
-    crate::grind::goal_types::push_new_fact_core(goal(m), expected, h, Nat::small(0)).map(|_| ())
+/// `pushNewFact <| mkExpectedPropHint proof expected`.
+fn push_hinted_fact(m: &mut RingM<'_>, proof: Expr, expected: Expr) -> Res<()> {
+    let h = mk_expected_prop_hint(proof, expected);
+    crate::grind::simp::push_new_fact(goal(m), h, Nat::small(0))
 }
 
 /// `processInv e inst a` (private): for `e = a⁻¹`, `a * a⁻¹ = 1` when `a` is a numeral, otherwise
@@ -249,11 +237,11 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
     let Some(field_inst) = ring.field_inst_q().get().cloned() else {
         return Ok(());
     };
-    if PersistentHashSet::<Expr>::cast_ref(get_comm_ring_state(m)?.inv_set()).contains(&a) {
+    if PersistentHashSet::<Expr>::cast_ref(get_comm_ring(m)?.inv_set()).contains(&a) {
         return Ok(());
     }
     let a2 = a.clone();
-    modify_comm_ring_state(m, move |s| {
+    modify_comm_ring(m, move |s| {
         let set = PersistentHashSet::<Expr>::cast_ref(s.inv_set())
             .clone()
             .insert(a2);
@@ -261,10 +249,10 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
     });
     let r = ring.to_ring();
     let (u, ty) = (r.u().clone(), r.r#type().clone());
-    if let Some(k) = to_int_q(m, a.clone())?.get().cloned() {
+    if let Some(k) = to_int(m, &a)? {
         if k == Int::from_i64(0) {
             let h = apps(cnst(INV_ZERO.get(), &u), [ty, field_inst]);
-            return crate::grind::goal_types::push_eq(goal(m), e, a, h).map(|_| ());
+            return crate::grind::goal_types::push_eq(goal(m), e, a, h);
         }
         if has_char(m)? {
             let ci = get_char_inst(m)?;
@@ -273,13 +261,8 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                 .get()
                 .clone();
             if c.is_zero() {
-                let mul_fn = crate::sym::arith::functions::get_mul_fn(
-                    &mut super::arith_insts::RingArith(m),
-                )?;
-                let one = crate::sym::arith::denote_expr::denote_num(
-                    &mut super::arith_insts::RingArith(m),
-                    &Int::from_i64(1),
-                )?;
+                let mul_fn = super::functions::get_mul_fn(&mut RingArith(m))?;
+                let one = super::denote_expr::denote_num(&mut RingArith(m), &Int::from_i64(1))?;
                 let expected = mk_eq(meta(goal(m)), apps(mul_fn, [a, e]), one)?;
                 let h = apps(
                     cnst(INV_INT_EQ.get(), &u),
@@ -291,12 +274,9 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                         refl,
                     ],
                 );
-                push_inv_fact(m, expected, h)?;
+                push_hinted_fact(m, h, expected)?;
             } else if k.emod(&Int::of_nat(&c)) == Int::from_i64(0) {
-                let zero = crate::sym::arith::denote_expr::denote_num(
-                    &mut super::arith_insts::RingArith(m),
-                    &Int::from_i64(0),
-                )?;
+                let zero = super::denote_expr::denote_num(&mut RingArith(m), &Int::from_i64(0))?;
                 let expected = mk_eq(meta(goal(m)), e, zero)?;
                 let h = apps(
                     cnst(INV_ZERO_EQ_C.get(), &u),
@@ -309,15 +289,10 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                         refl,
                     ],
                 );
-                push_inv_fact(m, expected, h)?;
+                push_hinted_fact(m, h, expected)?;
             } else {
-                let mul_fn = crate::sym::arith::functions::get_mul_fn(
-                    &mut super::arith_insts::RingArith(m),
-                )?;
-                let one = crate::sym::arith::denote_expr::denote_num(
-                    &mut super::arith_insts::RingArith(m),
-                    &Int::from_i64(1),
-                )?;
+                let mul_fn = super::functions::get_mul_fn(&mut RingArith(m))?;
+                let one = super::denote_expr::denote_num(&mut RingArith(m), &Int::from_i64(1))?;
                 let expected = mk_eq(meta(goal(m)), apps(mul_fn, [a, e]), one)?;
                 let h = apps(
                     cnst(INV_INT_EQ_C.get(), &u),
@@ -330,13 +305,13 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
                         refl,
                     ],
                 );
-                push_inv_fact(m, expected, h)?;
+                push_hinted_fact(m, h, expected)?;
             }
             return Ok(());
         }
     }
     let h = apps(cnst(INV_SPLIT.get(), &u), [ty, field_inst, a]);
-    crate::grind::simp::push_new_fact(goal(m), h, Nat::small(0)).map(|_| ())
+    crate::grind::simp::push_new_fact(goal(m), h, Nat::small(0))
 }
 
 /// `processPowIdentityVars` (private): `x ^ p = x` for each new variable of a ring with
@@ -346,8 +321,8 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
     boxed
 )]
 pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
-    let pi_opt = get_comm_ring(m)?.pow_identity_inst_q().get().cloned();
-    let Some(pi) = pi_opt else {
+    let ring = get_comm_ring(m)?;
+    let Some(pi) = ring.pow_identity_inst_q().get().cloned() else {
         return Ok(());
     };
     let (pow_identity_inst, cs_inst, p) = (
@@ -355,27 +330,16 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
         pi.snd().fst().clone(),
         pi.snd().snd().clone(),
     );
-    let st = get_comm_ring_state(m)?;
-    let start = st.pow_identity_var_count().clone();
-    let vars = PersistentArray::<Expr>::cast_ref(
-        crate::grind::arith::comm_ring::types::comm_ring_state_vars(&st),
-    )
-    .clone();
+    let start = ring.pow_identity_var_count().clone();
+    let r = ring.to_ring();
+    let vars = PersistentArray::<Expr>::cast_ref(r.vars()).clone();
     let size = PersistentArrayExt::size(&vars);
     if start >= Nat::small(size) {
         return Ok(());
     }
-    let ring = get_comm_ring(m)?;
-    let r = ring.to_ring();
     let ps = p.to_string();
     for i in start.to_small().unwrap_or(size)..size {
-        let x = vars.get(i).cloned().unwrap_or_else(|| {
-            // not a Lean exception: `panic_m`'s default, after its message.
-            let _ = crate::grind::handles::panic_m::<()>(
-                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-            );
-            Expr::bvar(Nat::small(0))
-        });
+        let x = super::arith_insts::vars_get_bang(&vars, &Nat::small(i));
         let x2 = x.clone();
         let ps2 = ps.clone();
         trace_goal(goal(m), CLS_RING.get(), move |_| {
@@ -398,7 +362,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
         );
         crate::grind::simp::push_new_fact(goal(m), proof, Nat::small(0))?;
     }
-    modify_comm_ring_state(m, move |s| s.with_pow_identity_var_count(Nat::small(size)));
+    modify_comm_ring(m, move |s| s.with_pow_identity_var_count(Nat::small(size)));
     Ok(())
 }
 
@@ -408,23 +372,29 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     boxed
 )]
 pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    let e2 = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(g), e.clone())?;
+    let e2 = crate::meta::offset::instantiate_mvars_if_mvar_app(meta(g), &e);
     let Some(a) = match_app(&e2, INV.get(), 3) else {
         return Ok(false);
     };
     let (alpha, inst, a) = (a[0].clone(), a[1].clone(), a[2].clone());
-    let Some(ring_id) = get_comm_ring_id(g, alpha)?.get().cloned() else {
+    let Some(ring_id) = get_comm_ring_id_q(g, &alpha)? else {
         return Ok(true);
     };
     ring_m_run(g, ring_id, |m| process_inv(m, e, &inst, a))?;
     Ok(true)
 }
 
+/// `denote.insert { expr := e } re` on a `PHashMap ExprPtr RingExpr` field.
+fn denote_insert(denote: &lean_obj::Obj, e: Expr, re: RingExpr) -> lean_obj::Obj {
+    PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(denote)
+        .clone()
+        .insert(ExprPtr::mk(e), re)
+        .into_obj()
+}
+
 /// `internalize e parent?`: the ring solver's internalization hook.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
-    // v4.37 holds CommRing's ports and its solver extension's registration (ports-compat.txt), so
-    // this port does not run there (no `if_ge_4_37!` dispatch needed).
     if !config(g).ring() {
         return Ok(());
     }
@@ -440,13 +410,9 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     if is_forbidden_parent(&parent) {
         return Ok(());
     }
-    if is_ineq_parent(&parent) && crate::grind::arith::cutsat::util::is_cutsat_type(g, ty.clone())?
-    {
-        return Ok(());
-    }
-    if let Some(ring_id) = get_comm_ring_id(g, ty.clone())?.get().cloned() {
+    if let Some(ring_id) = get_comm_ring_id_q(g, &ty)? {
         ring_m_run(g, ring_id.clone(), |m| {
-            let Some(re) = reify_q(m, e.clone(), true)?.get().cloned() else {
+            let Some(re) = reify_q(m, e.clone(), true, Nat::small(0))?.get().cloned() else {
                 return Ok(());
             };
             let ids = ring_id.to_string();
@@ -455,28 +421,19 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("[", of_text(&ids), "]: ", e2))
             })?;
             set_term_ring_id(m, e.clone())?;
-            crate::grind::solver_ext::entry_mark_term(
-                goal(m),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
-                e.clone(),
-            )?;
-            modify_comm_ring_state(m, move |s| {
-                let rs = crate::grind::arith::comm_ring::types::comm_ring_state_to_ring(&s).clone();
-                let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(rs.denote())
-                    .clone()
-                    .insert(ExprPtr::mk(e.clone()), re.clone());
+            mark_ring_term(goal(m), &e)?;
+            modify_comm_ring(m, move |s| {
+                let rs = s.to_ring().clone();
+                let denote = denote_insert(rs.denote(), e.clone(), re.clone());
                 let entries = PersistentArray::<Prod<Expr, RingExpr>>::cast_ref(s.denote_entries())
                     .clone()
                     .push(Prod::new(e, re));
-                crate::grind::arith::comm_ring::types::comm_ring_state_with_to_ring(
-                    s,
-                    rs.with_denote(denote.into_obj()),
-                )
-                .with_denote_entries(entries.into_obj())
+                s.with_to_ring(rs.with_denote(denote))
+                    .with_denote_entries(entries.into_obj())
             });
             process_pow_identity_vars(m)
         })
-    } else if let Some(id) = get_comm_semiring_id(g, ty.clone())?.get().cloned() {
+    } else if let Some(id) = get_comm_semiring_id_q(g, &ty)? {
         semiring_m_run(g, id.clone(), |s| {
             let Some(re) = sreify_q(s, e.clone())?.get().cloned() else {
                 return Ok(());
@@ -487,27 +444,16 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("semiring [", of_text(&ids), "]: ", e2))
             })?;
             set_term_semiring_id(s, e.clone())?;
-            crate::grind::solver_ext::entry_mark_term(
-                s.inner_mut(),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
-                e.clone(),
-            )?;
-            modify_semiring_state(s, move |st| {
-                let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(
-                    crate::grind::arith::comm_ring::types::comm_semiring_state_denote(&st),
-                )
-                .clone()
-                .insert(ExprPtr::mk(e), re);
-                crate::grind::arith::comm_ring::types::comm_semiring_state_with_denote(
-                    st,
-                    denote.into_obj(),
-                )
-            });
-            Ok(())
+            mark_ring_term(s.inner_mut(), &e)?;
+            modify_comm_semiring(s, move |cs| {
+                let sr = cs.to_semiring().clone();
+                let denote = denote_insert(sr.denote(), e, re);
+                cs.with_to_semiring(sr.with_denote(denote))
+            })
         })
-    } else if let Some(id) = get_non_comm_ring_id(g, ty.clone())?.get().cloned() {
+    } else if let Some(id) = get_non_comm_ring_id_q(g, &ty)? {
         non_comm_ring_m_run(g, id.clone(), |n| {
-            let Some(re) = ncreify_q(n, e.clone(), true)?.get().cloned() else {
+            let Some(re) = ncreify_q(n, e.clone(), true, Nat::small(0))?.get().cloned() else {
                 return Ok(());
             };
             let ids = id.to_string();
@@ -516,20 +462,14 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("(non-comm) ring [", of_text(&ids), "]: ", e2))
             })?;
             set_term_non_comm_ring_id(n, e.clone())?;
-            crate::grind::solver_ext::entry_mark_term(
-                n.inner_mut(),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
-                e.clone(),
-            )?;
-            modify_nc_ring_state(n, move |st| {
-                let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(st.denote())
-                    .clone()
-                    .insert(ExprPtr::mk(e), re);
-                st.with_denote(denote.into_obj())
+            mark_ring_term(n.inner_mut(), &e)?;
+            nc_modify_ring(n, move |st| {
+                let denote = denote_insert(st.denote(), e, re);
+                st.with_denote(denote)
             });
             Ok(())
         })
-    } else if let Some(id) = get_non_comm_semiring_id(g, ty)?.get().cloned() {
+    } else if let Some(id) = get_non_comm_semiring_id_q(g, &ty)? {
         non_comm_semiring_m_run(g, id.clone(), |n| {
             let Some(re) = ncsreify_q(n, e.clone())?.get().cloned() else {
                 return Ok(());
@@ -540,16 +480,10 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
                 Ok(m!("(non-comm) semiring [", of_text(&ids), "]: ", e2))
             })?;
             set_term_non_comm_semiring_id(n, e.clone())?;
-            crate::grind::solver_ext::entry_mark_term(
-                n.inner_mut(),
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT.get().clone())),
-                e.clone(),
-            )?;
-            modify_nc_semiring_state(n, move |st| {
-                let denote = PersistentHashMap::<ExprPtr, RingExpr>::cast_ref(st.denote())
-                    .clone()
-                    .insert(ExprPtr::mk(e), re);
-                st.with_denote(denote.into_obj())
+            mark_ring_term(n.inner_mut(), &e)?;
+            nc_modify_semiring(n, move |st| {
+                let denote = denote_insert(st.denote(), e, re);
+                st.with_denote(denote)
             });
             Ok(())
         })

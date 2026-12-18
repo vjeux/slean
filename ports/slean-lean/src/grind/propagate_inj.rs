@@ -1,16 +1,15 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/PropagateInj.lean` and
-//! `src/Lean/Meta/Tactic/Grind/PropagateChar.lean` (Copyright Microsoft Corporation, Apache 2.0): injective functions'
-//! left inverses (`Function.Injective f` true makes `leftInv f (f a) = a` for each `f a`), and
-//! the evaluation of `Char.toNat`, `Char.val` and `Char.ofNat` on literal classes.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/PropagateInj.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0): injective functions' left inverses (`Function.Injective f` true makes
+//! `leftInv f (f a) = a` for each `f a`).
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use crate::grind::handles::{Res, get_goal, meta, sym, trace};
+use crate::grind::handles::{Res, get_goal, trace};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::head_index::HeadIndex;
@@ -19,7 +18,7 @@ use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::types::InjectiveInfo;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{BoxedApi, List, Option as LOption, Prod};
+use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::key::KeyOps;
 
@@ -29,14 +28,6 @@ name! {
     LEFT_INV_EQ = "Lean.Grind.leftInv_eq",
     INJECTIVE = "Function.Injective",
     CLS_INJ = "grind.inj.assert",
-    CHAR = "Char",
-    CHAR_TO_NAT = "Char.toNat",
-    CHAR_VAL = "Char.val",
-    CHAR_OF_NAT = "Char.ofNat",
-    UINT32 = "UInt32",
-    NAT = "Nat",
-    EQ_TRANS = "Eq.trans",
-    EQ_REFL = "Eq.refl",
 }
 
 fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
@@ -127,7 +118,6 @@ pub fn mk_inj_eq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let Some((inv, heq)) = get_inv_for_q(g, &f, &a)? else {
         return Ok(());
     };
-    // v4.37: `Sym.Internal.mkAppS inv e` (maximally shared).
     let inv_app = Expr::app(inv, e.clone());
     let generation = crate::grind::goal_types::get_generation(g, &e)?;
     crate::grind::internalize::internalize_impl(g, inv_app.clone(), generation, LOption::none())?;
@@ -231,147 +221,6 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         f,
         crate::meta::app_builder::exports::mk_of_eq_true_core_e(e, h),
     )
-}
-
-/// The class root of `x` (`(← getRootENode x).self`).
-fn root_self(g: &mut GoalM<'_>, x: &Expr) -> Res<Expr> {
-    Ok(
-        crate::grind::goal_types::entry_get_root_enode(g, x.clone())?
-            .self_()
-            .clone(),
-    )
-}
-
-/// `h : e = n` from `h₁ : e = f c` (`Eq.trans h₁ rfl` at type `ty`), then internalizes `n` and
-/// pushes the equation.
-fn push_char_eq(g: &mut GoalM<'_>, e: Expr, ty: Expr, fc: Expr, n: Expr, h1: Expr) -> Res<()> {
-    let one = Level::succ(Level::zero());
-    let refl = app_n(
-        konst(EQ_REFL.get(), vec![one.clone()]),
-        [ty.clone(), n.clone()],
-    );
-    let h = app_n(
-        konst(EQ_TRANS.get(), vec![one]),
-        [ty, e.clone(), fc, n.clone(), h1, refl],
-    );
-    let generation = crate::grind::goal_types::get_generation(g, &e)?;
-    crate::grind::internalize::internalize_impl(
-        g,
-        n.clone(),
-        generation,
-        LOption::some(e.clone()),
-    )?;
-    crate::grind::goal_types::push_eq(g, e, n, h)?;
-    Ok(())
-}
-
-/// `propagateCharToNatUp` (`↑Char.toNat`).
-#[lean_obj::builtin_grind_propagator(
-    "Char.toNat",
-    decl = "Lean.Meta.Grind.propagateCharToNatUp",
-    lean_src = "Lean/Meta/Tactic/Grind/PropagateChar.lean:22",
-    up
-)]
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateCharToNatUp", boxed)]
-pub fn propagate_char_to_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let (head, args) = spine(&e);
-    let Some([x]) = app_of(&head, &args, CHAR_TO_NAT.get(), 1) else {
-        return Ok(());
-    };
-    let x = x.clone();
-    let c = root_self(g, &x)?;
-    let Some(v) = crate::meta::lit_values::exports::get_char_value_q(meta(g), c.clone())?
-        .get()
-        .cloned()
-    else {
-        return Ok(());
-    };
-    let n = crate::sym::sym_m::share_common(
-        sym(g),
-        crate::data::vocab::expr::mk_nat_lit(Nat::small(v.get() as usize)),
-    )?;
-    let fun = konst(CHAR_TO_NAT.get(), vec![]);
-    let pxc = crate::grind::proof::mk_eq_proof(g, x, c.clone())?;
-    let h1 = crate::meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pxc)?;
-    push_char_eq(g, e, konst(NAT.get(), vec![]), Expr::app(fun, c), n, h1)
-}
-
-/// `propagateCharValUp` (`↑Char.val`).
-#[lean_obj::builtin_grind_propagator(
-    "Char.val",
-    decl = "Lean.Meta.Grind.propagateCharValUp",
-    lean_src = "Lean/Meta/Tactic/Grind/PropagateChar.lean:33",
-    up
-)]
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateCharValUp", boxed)]
-pub fn propagate_char_val_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let (head, args) = spine(&e);
-    let Some([x]) = app_of(&head, &args, CHAR_VAL.get(), 1) else {
-        return Ok(());
-    };
-    let x = x.clone();
-    let c = root_self(g, &x)?;
-    let Some(v) = crate::meta::lit_values::exports::get_char_value_q(meta(g), c.clone())?
-        .get()
-        .cloned()
-    else {
-        return Ok(());
-    };
-    let u32_ty = konst(UINT32.get(), vec![]);
-    let num = crate::meta::app_builder::exports::mk_numeral(
-        meta(g),
-        u32_ty.clone(),
-        Nat::small(v.get() as usize),
-    )?;
-    let n = crate::sym::sym_m::share_common(sym(g), num)?;
-    let fun = konst(CHAR_VAL.get(), vec![]);
-    let pxc = crate::grind::proof::mk_eq_proof(g, x, c.clone())?;
-    let h1 = crate::meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pxc)?;
-    push_char_eq(g, e, u32_ty, Expr::app(fun, c), n, h1)
-}
-
-/// `Char.ofNat n`: the character, or `'\0'` when `n` is not a Unicode scalar value.
-fn char_of_nat(n: &Nat) -> u32 {
-    match n.to_small() {
-        Some(v) if v < 0xd800 || (0xdfff < v && v < 0x110000) => v as u32,
-        _ => 0,
-    }
-}
-
-/// `propagateCharOfNatUp` (`↑Char.ofNat`).
-#[lean_obj::builtin_grind_propagator(
-    "Char.ofNat",
-    decl = "Lean.Meta.Grind.propagateCharOfNatUp",
-    lean_src = "Lean/Meta/Tactic/Grind/PropagateChar.lean:45",
-    up
-)]
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateCharOfNatUp", boxed)]
-pub fn propagate_char_of_nat_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    let (head, args) = spine(&e);
-    let Some([n]) = app_of(&head, &args, CHAR_OF_NAT.get(), 1) else {
-        return Ok(());
-    };
-    let n = n.clone();
-    if crate::data::vocab::expr::is_char_lit(&e) {
-        return Ok(());
-    }
-    let k = root_self(g, &n)?;
-    let Some(v) = crate::meta::lit_values::exports::get_nat_value_q(meta(g), &k)?
-        .get()
-        .cloned()
-    else {
-        return Ok(());
-    };
-    // `toExpr (Char.ofNat v)`: `Char.ofNat (rawNatLit c.toNat)`.
-    let fun = konst(CHAR_OF_NAT.get(), vec![]);
-    let lit = Expr::app(
-        fun.clone(),
-        crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(char_of_nat(&v) as usize)),
-    );
-    let c = crate::sym::sym_m::share_common(sym(g), lit)?;
-    let pnk = crate::grind::proof::mk_eq_proof(g, n, k.clone())?;
-    let h1 = crate::meta::app_builder::exports::mk_congr_arg(meta(g), fun.clone(), pnk)?;
-    push_char_eq(g, e, konst(CHAR.get(), vec![]), Expr::app(fun, k), c, h1)
 }
 
 /// `getInvFor?`'s C entry signature.

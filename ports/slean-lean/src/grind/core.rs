@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Core.lean`, in part: the congruence
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Core.lean`, in part: the congruence
 //! closure's merge step (`addEqStep`: proof-forest inversion, root updates, congruence-table
-//! maintenance, parent propagation), the processing loop (`processToDoImpl`, Lean's
-//! `lean_grind_process_to_do`), the assertion of facts and equalities, `propagateBeta` and
+//! maintenance, parent propagation), the processing loop (`processNewFactsImpl`, Lean's
+//! `lean_grind_process_new_facts`), the assertion of facts and equalities, `propagateBeta` and
 //! `propagateUnitConstFuns`.
 //!
 //! Safe code over lean-types handles and lean-containers; entries from export!.
@@ -17,7 +17,6 @@ use crate::grind::types_misc::close_goal;
 use crate::grind::types_misc::{propagate_down, propagate_up};
 use crate::grind::types_solvers::{
     pending_solver_propagations_propagate as propagate_pending, solvers_internalize,
-    solvers_new_diseq, solvers_new_eq,
 };
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -29,7 +28,7 @@ use lean_types::lean::meta::tactic::grind::types::{DelayedTheoremInstance, ENode
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-use lean_types::lean::meta::tactic::grind::types::{ToProcessElement, ToProcessElementView};
+use lean_types::lean::meta::tactic::grind::types::{NewFact, NewFactView};
 
 use crate::m;
 use crate::name;
@@ -158,14 +157,14 @@ pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     Ok(())
 }
 
-/// `isCongrRelevant parent` (private): an application other than a match condition, or an arrow.
+/// `isCongrRelevant parent` (private): an application or an arrow.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.isCongrRelevant",
     boxed
 )]
 pub fn is_congr_relevant(parent: &Expr) -> bool {
     match parent.view() {
-        ExprView::App { .. } => !crate::grind::util::is_match_cond(parent),
+        ExprView::App { .. } => true,
         ExprView::ForallE { body, .. } => body.loose_bvar_range() == 0,
         _ => false,
     }
@@ -570,26 +569,26 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
     Ok(())
 }
 
-/// `resetToProcess` (private).
-fn reset_to_process(g: &mut GoalM<'_>) {
+/// `resetNewFacts` (private).
+fn reset_new_facts(g: &mut GoalM<'_>) {
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::new()))
+        gsm.update(|gs| gs.with_new_facts(LArray::new()))
     });
 }
 
-/// `popToProcess?` (private): the last queued element.
-fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
-    let r = g.with_state(|goal| goal.to_goal_state().to_process().iter().last().cloned());
+/// `popNextFact?` (private): the last queued fact.
+fn pop_next_fact(g: &mut GoalM<'_>) -> Option<NewFact> {
+    let r = g.with_state(|goal| goal.to_goal_state().new_facts().iter().last().cloned());
     if r.is_some() {
         crate::grind::goal_types::modify_goal_state(g, |gs| {
             use lean_types::lean::meta::tactic::grind::types::GoalState;
             gs.modify_field(
-                crate::grind::goal_types::gs_field::TO_PROCESS,
-                |s: &GoalState| s.to_process().as_obj(),
-                |tp| {
-                    let mut tp = LArray::<ToProcessElement>::from_obj(tp);
-                    tp.make_mut().pop();
-                    tp.into_obj()
+                crate::grind::goal_types::gs_field::NEW_FACTS,
+                |s: &GoalState| s.new_facts().as_obj(),
+                |nf| {
+                    let mut nf = LArray::<NewFact>::from_obj(nf);
+                    nf.make_mut().pop();
+                    nf.into_obj()
                 },
             )
         });
@@ -597,64 +596,39 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     r
 }
 
-/// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
+/// `processNewFactsImpl` (`lean_grind_process_new_facts`): the queue drained until empty or
 /// inconsistent.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl", symbol = "lean_grind_process_to_do", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
-pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processNewFactsImpl", symbol = "lean_grind_process_new_facts", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
+pub fn process_new_facts(g: &mut GoalM<'_>) -> Res<()> {
     loop {
         if is_inconsistent(g)? {
-            reset_to_process(g);
+            reset_new_facts(g);
             return Ok(());
         }
         crate::env::core_m_ops::check_system(core(g), LString::new("grind"))?;
-
-        {
-            let Some(next) = pop_to_process(g) else {
-                return Ok(());
-            };
-            match next.view() {
-                ToProcessElementView::Eq {
-                    lhs,
-                    rhs,
-                    proof,
-                    is_h_eq,
-                } => {
-                    let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
-                    add_eq_step(g, l, r, p, h)?;
-                }
-                ToProcessElementView::Fact {
-                    prop,
-                    proof,
-                    generation,
-                } => {
-                    let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
-                    add_fact_step(g, p, q, gen_)?;
-                }
-                ToProcessElementView::PropagateUp { e } => {
-                    let e = e.clone();
-                    propagate_up(g, e)?;
-                }
-                ToProcessElementView::SolverEq {
-                    solver_id,
-                    lhs,
-                    rhs,
-                } => {
-                    let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
-                    solvers_new_eq(g, &id, l, r)?;
-                }
-                ToProcessElementView::SolverDiseq {
-                    solver_id,
-                    lhs,
-                    rhs,
-                } => {
-                    let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
-                    solvers_new_diseq(g, &id, l, r)?;
-                }
-                _ => {
-                    return Ok(());
-                }
-            }
+        let Some(next) = pop_next_fact(g) else {
+            return Ok(());
         };
+        match next.view() {
+            NewFactView::Eq {
+                lhs,
+                rhs,
+                proof,
+                is_h_eq,
+            } => {
+                let (l, r, p, h) = (lhs.clone(), rhs.clone(), proof.clone(), is_h_eq);
+                add_eq_step(g, l, r, p, h)?;
+            }
+            NewFactView::Fact {
+                prop,
+                proof,
+                generation,
+            } => {
+                let (p, q, gen_) = (prop.clone(), proof.clone(), generation.clone());
+                add_fact_step(g, p, q, gen_)?;
+            }
+            _ => return Ok(()),
+        }
     }
 }
 
@@ -665,7 +639,7 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
 )]
 pub fn add_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
     add_eq_step(g, lhs, rhs, proof, is_heq)?;
-    process_to_do(g)
+    process_new_facts(g)
 }
 
 /// `storeFact fact` (private).
@@ -786,7 +760,7 @@ fn go_eq(
     add_eq_core(g, lhs, rhs, proof.clone(), is_heq)
 }
 
-/// `add fact proof generation`: a fact asserted after the queue is drained.
+/// `add fact proof generation`: the queue reset, then the fact asserted.
 #[lean_obj::lean_export("Lean.Meta.Grind.add", boxed)]
 pub fn add(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<()> {
     if expr_is_true(&fact) {
@@ -795,10 +769,7 @@ pub fn add(g: &mut GoalM<'_>, fact: Expr, proof: Expr, generation: Nat) -> Res<(
     if is_inconsistent(g)? {
         return Ok(());
     }
-    process_to_do(g)?;
-    if is_inconsistent(g)? {
-        return Ok(());
-    }
+    reset_new_facts(g);
     add_fact_step(g, fact, proof, generation)
 }
 

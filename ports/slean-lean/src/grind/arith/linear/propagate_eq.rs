@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/PropagateEq.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/PropagateEq.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's equalities (as pairs of
 //! inequalities in ordered modules, else as elimination equations substituted into every bound
 //! and disequality mentioning the eliminated variable) and disequalities.
@@ -183,10 +183,16 @@ fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     let ctx = RingContext::mk(ring_id, false);
     let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
     Ok(
-        crate::grind::arith::comm_ring::reify::reify_q(&mut r, e, false)?
+        crate::grind::arith::comm_ring::reify::reify_q(&mut r, e, false, Nat::small(0))?
             .get()
             .cloned(),
     )
+}
+
+/// `reify? e (skipVar := false) (← getGeneration of)`.
+fn reify_at(m: &mut LinearM<'_>, e: Expr, of: &Expr) -> Res<Option<LinExpr>> {
+    let generation = crate::grind::goal_types::get_generation(m.inner_mut(), of)?;
+    Ok(reify_q(m, e, false, generation)?.get().cloned())
 }
 
 fn max_generation(m: &mut LinearM<'_>, a: &Expr, b: &Expr) -> Res<Nat> {
@@ -209,7 +215,7 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
     let c = RingEqCnstr::mk(p, RingEqCnstrProof::core(a, b, lhs, rhs));
     let c = crate::grind::arith::linear::den::ring_eq_cnstr_cleanup_denominators(m, c)?;
     let lhs = to_int_module_expr(m, c.p().clone(), generation.clone())?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let Some(lhs) = reify_q(m, lhs, false, generation.clone())?.get().cloned() else {
         return Ok(());
     };
     let p = expr_norm(lhs.clone());
@@ -224,8 +230,8 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
         slean_init::tactics::init::grind::ring::comm_solver::mul_const(&int(-1), c.p().clone());
     let c = RingEqCnstr::mk(cp, RingEqCnstrProof::symm(c));
     let p = mul(p, &int(-1));
-    let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let lhs = to_int_module_expr(m, c.p().clone(), generation.clone())?;
+    let Some(lhs) = reify_q(m, lhs, false, generation)?.get().cloned() else {
         return Ok(());
     };
     ineq_cnstr_assert(m, IneqCnstr::mk(p, false, IneqCnstrProof::ring_eq(c, lhs)))
@@ -233,10 +239,10 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
 
 /// `processNewIntModuleEq' a b` (private).
 fn process_new_int_module_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = reify_q(m, a.clone(), false)?.get().cloned() else {
+    let Some(lhs) = reify_at(m, a.clone(), &a)? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, b.clone(), false)?.get().cloned() else {
+    let Some(rhs) = reify_at(m, b.clone(), &b)? else {
         return Ok(());
     };
     let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
@@ -638,10 +644,10 @@ fn process_new_comm_ring_eq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `processNewIntModuleEq a b` (private).
 fn process_new_int_module_eq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = reify_q(m, a.clone(), false)?.get().cloned() else {
+    let Some(lhs) = reify_at(m, a.clone(), &a)? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, b.clone(), false)?.get().cloned() else {
+    let Some(rhs) = reify_at(m, b.clone(), &b)? else {
         return Ok(());
     };
     let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
@@ -667,10 +673,10 @@ fn nat_module_reify(
         .clone();
     let (sid, nid) = (ns.struct_id().clone(), ns.id().clone());
     run(m.inner_mut(), sid, |m| {
-        let Some(lhs) = reify_q(m, a2, false)?.get().cloned() else {
+        let Some(lhs) = reify_at(m, a2, a)? else {
             return Ok(());
         };
-        let Some(rhs) = reify_q(m, b2, false)?.get().cloned() else {
+        let Some(rhs) = reify_at(m, b2, b)? else {
             return Ok(());
         };
         k(m, nid, lhs, rhs)
@@ -769,8 +775,8 @@ fn process_new_comm_ring_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()>
     let c = RingDiseqCnstr::mk(p, RingDiseqCnstrProof::core(a.clone(), b.clone(), lhs, rhs));
     let c = crate::grind::arith::linear::den::ring_diseq_cnstr_cleanup_denominators(m, c)?;
     let generation = max_generation(m, &a, &b)?;
-    let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = reify_q(m, lhs, false)?.get().cloned() else {
+    let lhs = to_int_module_expr(m, c.p().clone(), generation.clone())?;
+    let Some(lhs) = reify_q(m, lhs, false, generation)?.get().cloned() else {
         return Ok(());
     };
     let p = expr_norm(lhs.clone());
@@ -779,10 +785,10 @@ fn process_new_comm_ring_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()>
 
 /// `processNewIntModuleDiseq a b` (private).
 fn process_new_int_module_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()> {
-    let Some(lhs) = reify_q(m, a.clone(), false)?.get().cloned() else {
+    let Some(lhs) = reify_at(m, a.clone(), &a)? else {
         return Ok(());
     };
-    let Some(rhs) = reify_q(m, b.clone(), false)?.get().cloned() else {
+    let Some(rhs) = reify_at(m, b.clone(), &b)? else {
         return Ok(());
     };
     let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));

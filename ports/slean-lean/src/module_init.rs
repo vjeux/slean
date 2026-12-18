@@ -9188,7 +9188,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Injection",
             "Lean.Meta.Tactic.Grind.Core",
             "Lean.Meta.Tactic.Grind.Propagate",
-            "Lean.Meta.Tactic.Grind.PropagateChar",
             "Lean.Meta.Tactic.Grind.BitVec",
             "Lean.Meta.Tactic.Grind.Parser",
             "Lean.Meta.Tactic.Grind.EMatch",
@@ -9326,13 +9325,16 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Log2",
             "Init.Data.Nat.MinMax",
             "Init.Omega",
-            "Init.Data.Array.Lemmas",
             "Init.Data.Ord.Array",
             "Init.Data.BitVec.Basic",
+            "Init.Data.Nat.PowMod",
+            "Init.Grind.Util",
+            "Init.Data.List.Impl",
             "Init.Data.BitVec.Bootstrap",
             "Init.Grind.Norm",
             "Init.Data.Ord.SInt",
-            "Init.Data.String.Compare",
+            "Init.Data.String.Basic",
+            "Init.Data.Ord.UInt",
             "Init.Data.Vector.Basic",
         ];
         steps [
@@ -9446,7 +9448,7 @@ lean_obj::lean_module_init! {
         imports ["Lean.Meta.Tactic.Grind.Action", "Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr"];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr" {
-        imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.Types", "Lean.Meta.Sym.Arith.DenoteExpr"];
+        imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.Functions"];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr" {
         imports [
@@ -9459,13 +9461,15 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly",
         ];
     }
+    "Lean.Meta.Tactic.Grind.Arith.CommRing.Functions" {
+        imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing"];
+    }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.CommRing.RingId",
             "Lean.Meta.Tactic.Grind.Simp",
             "Lean.Meta.Tactic.Grind.Arith.Util",
             "Lean.Meta.Tactic.Grind.Arith.CommRing.Reify",
-            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Util",
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Inv" {
@@ -9473,20 +9477,11 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM" {
         imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.RingM"];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadRingNonCommRingM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateNonCommRingM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarNonCommRingM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarNonCommRingM,
-        ];
+        steps [exported l_Lean_Meta_Grind_Arith_CommRing_instMonadRingNonCommRingM];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM" {
         imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM"];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringNonCommSemiringM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateNonCommSemiringM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarNonCommSemiringM,
-        ];
+        steps [exported l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringNonCommSemiringM];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.PP" {
         imports [
@@ -9495,8 +9490,6 @@ lean_obj::lean_module_init! {
         ];
         steps [
             exported l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM,
-            exported l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateM,
-            exported l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM,
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Power" {
@@ -9524,39 +9517,36 @@ lean_obj::lean_module_init! {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM",
             "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM",
-            "Lean.Meta.Sym.Arith.Reify",
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.RingId" {
-        imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.RingM", "Lean.Meta.Sym.Arith.Classify"];
+        imports [
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM",
+            "Lean.Meta.Tactic.Grind.Arith.Insts",
+        ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM" {
         imports [
             "Lean.Meta.Tactic.Grind.SynthInstance",
-            "Lean.Meta.Tactic.Grind.Arith.CommRing.Types",
-            "Lean.Meta.Sym.Arith.Functions",
-            "Lean.Meta.Sym.Arith.MonadVar",
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing",
         ];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingRingM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateRingM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadGetVarRingM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarRingM,
-        ];
+        steps [exported l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingRingM];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly" {
-        imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.RingM", "Lean.Meta.Sym.Arith.SafePoly"];
+        imports [
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM",
+            "Lean.Meta.Tactic.Grind.Arith.EvalNum",
+        ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.SemiringM" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM",
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadSemiring",
             "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr",
         ];
         steps [
             exported l_Lean_Meta_Grind_Arith_CommRing_instMonadCommSemiringSemiringM,
             exported l_Lean_Meta_Grind_Arith_CommRing_instMonadCommRingSemiringM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadSemiringStateSemiringM,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instMonadMkVarSemiringM,
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Types" {
@@ -9569,12 +9559,14 @@ lean_obj::lean_module_init! {
         steps [
             exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedEqCnstrProof,
             exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedEqCnstr,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState_default,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRingState_default,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRingState,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRingState_default,
-            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRingState,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiring_default,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiring,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRing_default,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedRing,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRing_default,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommRing,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommSemiring_default,
+            exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedCommSemiring,
             exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState_default,
             exported l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState,
             init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_Arith_CommRing_ringExt,
@@ -9593,7 +9585,6 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1544613409____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2341206022____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1905195225____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3762227469____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_537780665____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3140426734____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2860508919____hygCtx___hyg_2_,
@@ -9696,10 +9687,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.Arith.VarRename",
             "Lean.Meta.Sym.Arith.ToExpr",
         ];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls_default,
-            exported l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls,
-        ];
         extern_boxed [
             l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_EqCnstr_toExprProof___boxed = lean_cutsat_eq_cnstr_to_proof(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
         ];
@@ -9773,12 +9760,14 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.VarRename" {
         imports ["Init.Data.Int.Linear", "Lean.Meta.Tactic.Grind.VarRename"];
     }
+    "Lean.Meta.Tactic.Grind.Arith.EvalNum" {
+        imports ["Lean.Meta.Tactic.Grind.Types"];
+    }
     "Lean.Meta.Tactic.Grind.Arith.FieldNormNum" {
-        imports [
-            "Lean.Meta.Basic",
-            "Init.Grind.FieldNormNum",
-            "Lean.Meta.Tactic.Grind.SynthInstance",
-        ];
+        imports ["Lean.Meta.Basic", "Lean.Meta.Tactic.Grind.SynthInstance"];
+    }
+    "Lean.Meta.Tactic.Grind.Arith.Insts" {
+        imports ["Lean.Meta.Tactic.Grind.Arith.EvalNum", "Lean.Meta.Tactic.Grind.SynthInstance"];
     }
     "Lean.Meta.Tactic.Grind.Arith.IsRelevant" {
         imports [
@@ -9853,6 +9842,7 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.Linear.Internalize" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.Linear.OfNatModule",
+            "Lean.Meta.Tactic.Grind.Arith.Util",
             "Lean.Meta.Tactic.Grind.Arith.Linear.StructId",
             "Lean.Meta.Tactic.Grind.Arith.Linear.Reify",
         ];
@@ -9868,11 +9858,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Arith.Linear.Types",
             "Lean.Meta.Tactic.Grind.Arith.CommRing.RingM",
         ];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM,
-            exported l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM,
-            exported l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM,
-        ];
+        steps [exported l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM];
     }
     "Lean.Meta.Tactic.Grind.Arith.Linear.MBTC" {
         imports [
@@ -9893,7 +9879,6 @@ lean_obj::lean_module_init! {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.Linear.LinearM",
             "Lean.Meta.Tactic.Grind.Diseq",
-            "Lean.Meta.Tactic.Grind.Arith.Util",
             "Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr",
         ];
     }
@@ -9906,7 +9891,6 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.Linear.Proof" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.Util",
-            "Init.Grind.Module.OfNatModule",
             "Lean.Data.RArray",
             "Lean.Meta.Tactic.Grind.Arith.Linear.ToExpr",
             "Lean.Meta.Tactic.Grind.Diseq",
@@ -9949,6 +9933,7 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.Linear.StructId" {
         imports [
             "Lean.Meta.Tactic.Grind.Types",
+            "Lean.Meta.Tactic.Grind.OrderInsts",
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.Util",
             "Lean.Meta.Tactic.Grind.Arith.CommRing.RingId",
             "Lean.Meta.Tactic.Grind.Arith.Linear.Var",
@@ -10107,7 +10092,11 @@ lean_obj::lean_module_init! {
         imports ["Lean.Meta.Tactic.Grind.BVDecide.Types"];
     }
     "Lean.Meta.Tactic.Grind.BVDecide.Types" {
-        imports ["Lean.Meta.Tactic.Grind.Types"];
+        imports [
+            "Lean.Meta.Tactic.Grind.Types",
+            "Lean.Meta.Sym.DSimp.DSimpM",
+            "Lean.Meta.Sym.Simp.SimpM",
+        ];
         globals [l_Lean_Meta_Grind_BVDecide_bvExt];
         steps [
             init l___private_Lean_Meta_Tactic_Grind_BVDecide_Types_0__Lean_Meta_Grind_BVDecide_initFn_00___x40_Lean_Meta_Tactic_Grind_BVDecide_Types_499943386____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_BVDecide_bvExt,
@@ -10167,7 +10156,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Tactic.Grind.CastLike" {
-        imports ["Lean.Expr", "Init.Grind.Ring.Envelope", "Init.Grind.Module.Envelope"];
+        imports ["Lean.Expr"];
     }
     "Lean.Meta.Tactic.Grind.CheckResult" {
         imports ["Init.Data.Repr"];
@@ -10316,14 +10305,10 @@ lean_obj::lean_module_init! {
         ];
         steps [exported l_Lean_Meta_Grind_Action_maxIterationsDefault];
     }
-    "Lean.Meta.Tactic.Grind.ForallAnd" {
-        imports ["Lean.Meta.Basic", "Lean.Meta.InferType", "Lean.Meta.AppBuilder"];
-    }
     "Lean.Meta.Tactic.Grind.ForallProp" {
         imports [
             "Init.Grind.Propagator",
             "Init.Simproc",
-            "Lean.Meta.Tactic.Grind.ForallAnd",
             "Lean.Meta.Tactic.Grind.Internalize",
             "Lean.Meta.Tactic.Grind.Anchor",
             "Lean.Meta.Tactic.Grind.EqResolution",
@@ -10332,14 +10317,13 @@ lean_obj::lean_module_init! {
             "Init.Grind.Propagator",
             "Init.Simproc",
             "Init.Grind.Norm",
-            "Lean.Meta.Tactic.Grind.ForallAnd",
             "Lean.Meta.Tactic.Grind.Internalize",
             "Lean.Meta.Tactic.Grind.Anchor",
             "Lean.Meta.Tactic.Grind.EqResolution",
         ];
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0__Lean_Meta_Grind_propagateExistsDown___regBuiltin_Lean_Meta_Grind_propagateExistsDown_declare__1_00___x40_Lean_Meta_Tactic_Grind_ForallProp_1871237267____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateExistsDown" GrindDownPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0____regBuiltin_Lean_Meta_Grind_simpForall_declare__35_00___x40_Lean_Meta_Tactic_Grind_ForallProp_1284325388____hygCtx___hyg_12_ "Lean.Meta.Grind.simpForall" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0____regBuiltin_Lean_Meta_Grind_simpForall_declare__35_00___x40_Lean_Meta_Tactic_Grind_ForallProp_4143869776____hygCtx___hyg_12_ "Lean.Meta.Grind.simpForall" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0____regBuiltin_Lean_Meta_Grind_simpExists_declare__40_00___x40_Lean_Meta_Tactic_Grind_ForallProp_173604616____hygCtx___hyg_11_ "Lean.Meta.Grind.simpExists" SimprocDecl,
         ];
     }
@@ -10359,9 +10343,9 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Homomorphism" {
         imports [
             "Lean.Meta.Tactic.Grind.Types",
+            "Lean.Meta.Sym.Simp.SimpM",
             "Lean.Meta.Tactic.Grind.Diseq",
             "Lean.Meta.Sym.Simp.Rewrite",
-            "Lean.Meta.Sym.Simp.EvalGround",
         ];
         globals [l_Lean_Meta_Grind_Homo_homExt];
         steps [
@@ -10439,7 +10423,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Intro",
             "Lean.Meta.Tactic.Grind.Solve",
             "Lean.Meta.Tactic.Grind.SimpUtil",
-            "Lean.Meta.Tactic.Grind.Normalizer",
             "Lean.Meta.Tactic.Grind.LawfulEqCmp",
             "Lean.Meta.Tactic.Grind.ReflCmp",
             "Lean.Meta.Tactic.Grind.EMatchDiagnostics",
@@ -10468,35 +10451,6 @@ lean_obj::lean_module_init! {
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_MatchDiscrOnly_0____regBuiltin_Lean_Meta_Grind_reduceSimpMatchDiscrsOnly_declare__11_00___x40_Lean_Meta_Tactic_Grind_MatchDiscrOnly_1997758855____hygCtx___hyg_11_ "Lean.Meta.Grind.reduceSimpMatchDiscrsOnly" SimprocDecl,
         ];
-    }
-    "Lean.Meta.Tactic.Grind.NormSym" {
-        imports [
-            "Lean.Meta.Tactic.Grind.Types",
-            "Lean.Meta.Tactic.Grind.Simp",
-            "Lean.Meta.Tactic.Grind.SimpUtil",
-            "Lean.Meta.Sym.Simp.Rewrite",
-            "Lean.Meta.Sym.Simp.EvalGround",
-            "Lean.Meta.Sym.Simp.Arith",
-            "Lean.Meta.Tactic.Grind.NormSymProcs",
-            "Lean.Meta.Sym.Simp.Reduce",
-            "Lean.Meta.Sym.DSimp",
-            "Lean.Meta.Sym.Simp.ControlFlow",
-        ];
-        steps [
-            init l___private_Lean_Meta_Tactic_Grind_NormSym_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_NormSym_448808965____hygCtx___hyg_2_,
-        ];
-    }
-    "Lean.Meta.Tactic.Grind.NormSymProcs" {
-        imports [
-            "Lean.Meta.Sym.Simp.SimpM",
-            "Lean.Meta.Sym.Simp.Result",
-            "Lean.Meta.Sym.Simp.App",
-            "Lean.Meta.Sym.SynthInstance",
-            "Lean.Meta.Tactic.Grind.ForallAnd",
-        ];
-    }
-    "Lean.Meta.Tactic.Grind.Normalizer" {
-        imports ["Lean.Meta.Tactic.Grind.SimpUtil", "Lean.Meta.Tactic.Grind.NormSym"];
     }
     "Lean.Meta.Tactic.Grind.Order" {
         imports ["Lean.Meta.Tactic.Grind.Order.Types", "Lean.Meta.Tactic.Grind.Order.Internalize"];
@@ -10547,7 +10501,12 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Tactic.Grind.Order.StructId" {
-        imports ["Lean.Meta.Tactic.Grind.Order.Types", "Lean.Meta.Sym.Arith.Classify"];
+        imports [
+            "Lean.Meta.Tactic.Grind.Order.Types",
+            "Lean.Meta.Tactic.Grind.OrderInsts",
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.RingId",
+            "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM",
+        ];
     }
     "Lean.Meta.Tactic.Grind.Order.Types" {
         imports ["Lean.Meta.Tactic.Grind.Types"];
@@ -10576,6 +10535,9 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Grind_Order_instLEWeight,
             exported l_Lean_Meta_Grind_Order_instLTWeight,
         ];
+    }
+    "Lean.Meta.Tactic.Grind.OrderInsts" {
+        imports ["Lean.Meta.Tactic.Grind.Types"];
     }
     "Lean.Meta.Tactic.Grind.PP" {
         imports [
@@ -10691,18 +10653,6 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_Tactic_Grind_Propagate_0__Lean_Meta_Grind_propagateBoolNotDown___regBuiltin_Lean_Meta_Grind_propagateBoolNotDown_declare__1_00___x40_Lean_Meta_Tactic_Grind_Propagate_434325315____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBoolNotDown" GrindDownPropagator,
         ];
     }
-    "Lean.Meta.Tactic.Grind.PropagateChar" {
-        imports [
-            "Init.Grind.Propagator",
-            "Lean.Meta.LitValues",
-            "Lean.Meta.Tactic.Grind.PropagatorAttr",
-        ];
-        steps [
-            builtin l___private_Lean_Meta_Tactic_Grind_PropagateChar_0__Lean_Meta_Grind_propagateCharToNatUp___regBuiltin_Lean_Meta_Grind_propagateCharToNatUp_declare__1_00___x40_Lean_Meta_Tactic_Grind_PropagateChar_2780309645____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateCharToNatUp" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_PropagateChar_0__Lean_Meta_Grind_propagateCharValUp___regBuiltin_Lean_Meta_Grind_propagateCharValUp_declare__1_00___x40_Lean_Meta_Tactic_Grind_PropagateChar_3780693866____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateCharValUp" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_PropagateChar_0__Lean_Meta_Grind_propagateCharOfNatUp___regBuiltin_Lean_Meta_Grind_propagateCharOfNatUp_declare__1_00___x40_Lean_Meta_Tactic_Grind_PropagateChar_1207922169____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateCharOfNatUp" GrindUpPropagator,
-        ];
-    }
     "Lean.Meta.Tactic.Grind.PropagateInj" {
         imports [
             "Lean.Meta.Tactic.Grind.Types",
@@ -10741,8 +10691,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Types",
             "Lean.Meta.Tactic.Grind.MatchDiscrOnly",
             "Lean.Meta.Tactic.Grind.MarkNestedSubsingletons",
-            "Lean.Meta.Sym.Simp.Main",
-            "Lean.Meta.Sym.DSimp.Main",
         ];
     }
     "Lean.Meta.Tactic.Grind.SimpUtil" {
@@ -10757,7 +10705,7 @@ lean_obj::lean_module_init! {
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_simpEq_declare__11_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_3241500959____hygCtx___hyg_13_ "Lean.Meta.Grind.simpEq" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_simpDIte_declare__16_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_2954503720____hygCtx___hyg_14_ "Lean.Meta.Grind.simpDIte" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_pushNot_declare__21_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_2942474041____hygCtx___hyg_11_ "Lean.Meta.Grind.pushNot" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_pushNot_declare__21_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_3137565202____hygCtx___hyg_11_ "Lean.Meta.Grind.pushNot" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_simpOr_declare__26_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_902628210____hygCtx___hyg_12_ "Lean.Meta.Grind.simpOr" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_reduceCtorEqCheap_declare__31_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_3634819044____hygCtx___hyg_14_ "Lean.Meta.Grind.reduceCtorEqCheap" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Grind_SimpUtil_0____regBuiltin_Lean_Meta_Grind_unfoldReducibleSimproc_declare__36_00___x40_Lean_Meta_Tactic_Grind_SimpUtil_1981575202____hygCtx___hyg_10_ "Lean.Meta.Grind.unfoldReducibleSimproc" SimprocDecl,
@@ -10791,13 +10739,10 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Attr",
             "Lean.Meta.Tactic.Grind.CheckResult",
             "Lean.Meta.Sym.Canon",
-            "Lean.Meta.Sym.Simp.SimpM",
-            "Lean.Meta.Sym.DSimp.DSimpM",
         ];
         meta ["Init.Data.String.Basic"];
         globals [
             l_Lean_Meta_Grind_grind_debug,
-            l_Lean_Meta_Grind_backward_grind_normalizer,
             l_Lean_Meta_Grind_grind_debug_proofs,
             l_Lean_Meta_Grind_grind_warning,
             l_Lean_Meta_Grind_grind_unusedLemmaThreshold,
@@ -10810,7 +10755,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Grind_congrPlaceholderProof,
             exported l_Lean_Meta_Grind_eqCongrSymmPlaceholderProof,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_1294673021____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug,
-            init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4279394152____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_backward_grind_normalizer,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_669249035____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug_proofs,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4176544910____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_warning,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4222408854____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_unusedLemmaThreshold,
@@ -10873,18 +10817,13 @@ lean_obj::lean_module_init! {
         extern_boxed [
             l_Lean_Meta_Grind_mkEqProof___boxed = lean_grind_mk_eq_proof(O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
             l_Lean_Meta_Grind_mkHEqProof___boxed = lean_grind_mk_heq_proof(O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
-            l_Lean_Meta_Grind_processToDo___boxed = lean_grind_process_to_do(O, O, O, O, O, O, O, O, O, O, void) -> O;
             l_Lean_Meta_Grind_preprocess___boxed = lean_grind_preprocess(O, O, O, O, O, O, O, O, O, O, O, void) -> O;
+            l_Lean_Meta_Grind_processNewFacts___boxed = lean_grind_process_new_facts(O, O, O, O, O, O, O, O, O, O, void) -> O;
             l_Lean_Meta_Grind_internalize___boxed = lean_grind_internalize(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
         ];
     }
     "Lean.Meta.Tactic.Grind.Util" {
-        imports [
-            "Lean.Meta.Tactic.Simp.Simproc",
-            "Init.Simproc",
-            "Lean.Meta.Sym.Util",
-            "Init.Grind.Config",
-        ];
+        imports ["Lean.Meta.Tactic.Simp.Simproc", "Init.Simproc", "Lean.Meta.Sym.Util"];
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_Util_0____regBuiltin_Lean_Meta_Grind_reducePreMatchCond_declare__50_00___x40_Lean_Meta_Tactic_Grind_Util_2249970803____hygCtx___hyg_11_ "Lean.Meta.Grind.reducePreMatchCond" SimprocDecl,
         ];
@@ -10896,7 +10835,6 @@ lean_obj::lean_module_init! {
         imports [
             "Init.Data.Array.QSort.Basic",
             "Std.Data.HashSet.Basic",
-            "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
             "Std.Data.DHashMap.Internal.RawLemmas",

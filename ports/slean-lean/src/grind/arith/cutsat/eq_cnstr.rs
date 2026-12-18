@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's equalities (eliminated eagerly,
 //! substituted into every stored constraint), disequalities, the nonlinear terms an
 //! elimination linearizes, the core's equalities and disequalities, and the internalization of
@@ -20,7 +20,7 @@ use super::util::{
 use super::var::{mk_var, to_poly};
 use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{
-    Res, config, meta, panic_m, report_issue, sym, throw_error, trace, with_inc_rec_depth,
+    Res, config, meta, panic_m, sym, throw_error, trace, with_inc_rec_depth,
 };
 use crate::m;
 use crate::name;
@@ -662,22 +662,10 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
     Ok(true)
 }
 
-/// `Sym.Arith.checkExp k` (Lean/Meta/Sym/Arith/EvalNum.lean), `OptionT SymM Unit` run: false
-/// (after reporting) when `k` exceeds the exponent threshold.
+/// `checkExp k` (`Grind.Arith.checkExp`, `OptionT GrindM Unit` run): false (after reporting) when
+/// `k` exceeds the exponent threshold.
 fn check_exp(g: &mut GoalM<'_>, k: &Nat) -> Res<bool> {
-    let exp = crate::sym::arith::types::get_exp_threshold(sym(g))?;
-    if *k > exp {
-        let msg = m!(
-            "exponent ",
-            of_text(&k.to_string()),
-            " exceeds threshold for exponentiation `(exp := ",
-            of_text(&exp.to_string()),
-            ")`"
-        );
-        report_issue(g, msg)?;
-        return Ok(false);
-    }
-    Ok(true)
+    Ok(crate::grind::arith::eval_num::check_exp(crate::grind::handles::grind(g), k)?.is_some())
 }
 
 /// `propagateNonlinearPow x` (private): `a ^ b` once both are known constants.
@@ -1578,10 +1566,8 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
         m
     };
     let marker = crate::sym::sym_m::share_common(sym(g), marker)?;
-    if !crate::grind::goal_types::already_internalized(g, &marker)? {
-        let generation = crate::grind::goal_types::get_generation(g, &e)?;
-        crate::grind::internalize::internalize_impl(g, marker, generation, LOption::none())?;
-    }
+    let generation = crate::grind::goal_types::get_generation(g, &e)?;
+    crate::grind::internalize::internalize_impl(g, marker, generation, LOption::none())?;
     Ok(())
 }
 

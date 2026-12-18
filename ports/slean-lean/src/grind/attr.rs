@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
 //! `grind` attribute modifier's kind, the quotation patterns of `Parser.Attr.grindMod` as the
 //! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
 //! and `getAttrKindFromOpt`. The tactic-meta track adds the extension queries and updates
@@ -44,7 +44,6 @@ crate::name! {
     K_NORM = "Lean.Parser.Attr.grindNorm",
     K_UNFOLD = "Lean.Parser.Attr.grindUnfold",
     K_HOM = "Lean.Parser.Attr.grindHom",
-    K_HOM_FALLBACK = "Lean.Parser.Attr.grindHomFallback",
     K_HOM_PRED = "Lean.Parser.Attr.grindHomPred",
     K_SYM = "Lean.Parser.Attr.grindSym",
     K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
@@ -186,10 +185,7 @@ pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
         return Ok(AttrKind::unfold());
     }
     if of_kind(&x, K_HOM.get()) {
-        return Ok(AttrKind::homo(false));
-    }
-    if of_kind(&x, K_HOM_FALLBACK.get()) {
-        return Ok(AttrKind::homo(true));
+        return Ok(AttrKind::homo());
     }
     if of_kind(&x, K_HOM_PRED.get()) {
         return Ok(AttrKind::homo_pred());
@@ -662,17 +658,12 @@ pub fn entry_lam_add(
             }
             unit()
         }
-        AttrKindView::Homo { .. } => {
+        AttrKindView::Homo => {
             only_default(m, "homomorphism rules")?;
-            let fallback = match k.view() {
-                AttrKindView::Homo { fallback } => fallback,
-                _ => false,
-            };
             crate::grind::homomorphism::add_homo_attr(
                 m,
                 decl_name,
                 lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
-                fallback,
             )?;
             unit()
         }

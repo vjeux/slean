@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, small helpers of the goal
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, small helpers of the goal
 //! and its E-graph: `isInterpreted`, `ENode.isRoot`, `ENode.isCongrRoot`, `ParentSet`'s
 //! operations, the context flags (`isDebugEnabled`, `isEmatchDiagEnabled`), `getTarget?`, `throwNonInternalizedExpr`,
 //! `MVarId.assignFalseProof`, `closeGoal`, `internalizeLocalDecl` and `getExtTheorems`.
@@ -145,7 +145,7 @@ pub fn internalize_local_decl(g: &mut GoalM<'_>, local_decl: LocalDecl) -> Res<(
     let e = crate::data::vocab::local_context::to_expr(local_decl);
     let e = crate::sym::sym_m::share_common(sym(g), e)?;
     crate::grind::internalize::internalize_impl(g, e, Nat::small(0), LOption::none())?;
-    crate::grind::core::process_to_do(g)
+    crate::grind::core::process_new_facts(g)
 }
 
 /// `getExtTheorems type`: the extensionality theorems of `type` (cached per goal).
@@ -420,7 +420,7 @@ pub(crate) fn expr_is_false(e: &Expr) -> bool {
     }
 }
 
-/// `withoutModifyingState x` (`Types.lean`): `x` with an empty `toProcess`, the goal restored
+/// `withoutModifyingState x` (`Types.lean`): `x` with an empty `newFacts`, the goal restored
 /// afterwards (`try … finally`).
 pub fn without_modifying_state<R>(
     g: &mut GoalM<'_>,
@@ -429,7 +429,7 @@ pub fn without_modifying_state<R>(
     use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = get_goal(g);
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
+        gsm.update(|gs| gs.with_new_facts(LArray::from_vec(Vec::new())))
     });
     let r = x(g);
     g.state().update(move |_| saved);

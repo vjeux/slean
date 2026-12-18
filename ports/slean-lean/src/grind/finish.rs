@@ -1,10 +1,10 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Finish.lean` and `src/Lean/Meta/Tactic/Grind/Solve.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Finish.lean` and `src/Lean/Meta/Tactic/Grind/Solve.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the `finish` action every `grind` call runs
-//! (intros, assertAll, then the solvers, E-matching, case splits and model-based theory
-//! combination in a loop), built as Lean builds it, from closures over `mkFinish`'s lambdas
-//! (exported Rust entries) and the actions' exported entries; and `solve`, which runs it.
+//! (the script check, intros, assertAll, then the solvers, E-matching, case splits and
+//! model-based theory combination in a loop), built as Lean builds it, from closures over
+//! `mkFinish`'s lambdas (exported Rust entries) and the actions' exported entries; and `solve`,
+//! which runs it.
 
-// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::grind::action::{action_loop, action_run, entry_and_then, entry_or_else};
 use crate::grind::handles::Res;
 use lean_obj::{Nat, Obj, Value};
@@ -29,7 +29,10 @@ lean_obj::import! {
     pap fn lam_2(a: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_mkFinish___lam__2___boxed" / 15;
     pap fn lam_3(max_iterations: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_mkFinish___lam__3___boxed" / 15;
     pap fn lam_4(f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_mkFinish___lam__4___boxed" / 14;
-    pap fn lam_5(x: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_mkFinish___lam__5___boxed" / 15;
+    pap fn lam_5(f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_mkFinish___lam__5___boxed" / 14;
+    pap fn lam_6(x: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_mkFinish___lam__6___boxed" / 15;
+    /// `Action.checkTactic warnOnly`.
+    pap fn check_tactic(warn_only: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Action_checkTactic___boxed" / 14;
 }
 
 /// `mkFinish`'s `_lam_0`: `splitNext <|> f`.
@@ -110,13 +113,30 @@ pub fn entry_lam_4(m: &mut GrindM<'_>, f: Obj, goal: Obj, kna: Obj, kp: Obj) -> 
     entry_and_then(m, assert_all().into_obj(), f, Goal::from_obj(goal), kna, kp)
 }
 
-/// `mkFinish`'s `_lam_5`: `x >> f`.
+/// `mkFinish`'s `_lam_5`: `intros 0 >> f`.
 #[lean_obj::lean_export(
     "Lean.Meta.Grind.Action.mkFinish._lam_5",
     via = "Lean.Meta.Grind.GrindM",
     boxed
 )]
-pub fn entry_lam_5(
+pub fn entry_lam_5(m: &mut GrindM<'_>, f: Obj, goal: Obj, kna: Obj, kp: Obj) -> Res<ActionResult> {
+    entry_and_then(
+        m,
+        intros(Nat::small(0).into_obj()).into_obj(),
+        f,
+        Goal::from_obj(goal),
+        kna,
+        kp,
+    )
+}
+
+/// `mkFinish`'s `_lam_6`: `x >> f`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Action.mkFinish._lam_6",
+    via = "Lean.Meta.Grind.GrindM",
+    boxed
+)]
+pub fn entry_lam_6(
     m: &mut GrindM<'_>,
     x: Obj,
     f: Obj,
@@ -127,9 +147,9 @@ pub fn entry_lam_5(
     entry_and_then(m, x, f, Goal::from_obj(goal), kna, kp)
 }
 
-/// `Action.mkFinish maxIterations`: `intros 0 >> assertAll >> (solvers <|> instantiate <|>
-/// splitNext <|> mbtc).loop maxIterations`, the closures built as Lean's compiled code builds
-/// them.
+/// `Action.mkFinish maxIterations`: `checkTactic (warnOnly := true) >> intros 0 >> assertAll >>
+/// (solvers <|> instantiate <|> splitNext <|> mbtc).loop maxIterations`, the closures built as
+/// Lean's compiled code builds them.
 pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::io_error::Error> {
     let solvers = solvers_mk_action()?;
     let split_or_mbtc = lam_0(mbtc().into_obj()).into_obj();
@@ -137,7 +157,8 @@ pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::i
     let step = lam_2(solvers, rest).into_obj();
     let looped = lam_3(max_iterations.into_obj(), step).into_obj();
     let after_intros = lam_4(looped).into_obj();
-    Ok(lam_5(intros(Nat::small(0).into_obj()).into_obj(), after_intros).into_obj())
+    let with_intros = lam_5(after_intros).into_obj();
+    Ok(lam_6(check_tactic(Obj::boxed(1)).into_obj(), with_intros).into_obj())
 }
 
 /// `Grind.solve goal`: `none` when the `finish` action closes every subgoal, else the first

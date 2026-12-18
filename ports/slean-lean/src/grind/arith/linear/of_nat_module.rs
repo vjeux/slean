@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/OfNatModule.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/OfNatModule.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: `Nat` modules' records, and the
 //! translation of their terms into the int-module envelope (`toQ`), with the congruence proofs.
 //! `normNatModuleDiseq` with its `ReifyM`.
@@ -143,7 +143,7 @@ fn insert_term(m: &mut OfNatModuleM<'_>, e: Expr, r: Prod<Expr, Expr>) {
     });
 }
 
-/// `mkOfNatModuleVar e` (private): `toQ e`, internalized, with `rfl`.
+/// `mkOfNatModuleVar e` (private): `toQ e`, with `rfl`.
 fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> {
     if let Some(r) = term_map(&get_nat_struct(m)?).find(&ExprPtr::mk(e.clone())) {
         return Ok((r.fst().clone(), r.snd().clone()));
@@ -152,13 +152,6 @@ fn mk_of_nat_module_var(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<(Expr, Expr)> 
     let to_qe = crate::sym::sym_m::share_common(
         sym(m.inner_mut()),
         Expr::app(s.to_q_fn().clone(), e.clone()),
-    )?;
-    let generation = crate::grind::goal_types::get_generation(m.inner_mut(), &e)?;
-    crate::grind::internalize::internalize_impl(
-        m.inner_mut(),
-        to_qe.clone(),
-        generation,
-        LOption::none(),
     )?;
     let h = Expr::app(s.rfl_q().clone(), to_qe.clone());
     insert_term(m, e.clone(), Prod::new(to_qe.clone(), h.clone()));
@@ -307,8 +300,7 @@ pub fn entry_of_nat_module_prime(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<
     Ok(Prod::new(a, b))
 }
 
-/// `ofNatModule e`: `e`'s preprocessed image in the envelope (internalized under the int-module
-/// virtual parent) and the proof `toQ e = e'`, cached.
+/// `ofNatModule e`: `e`'s preprocessed image in the envelope and the proof `toQ e = e'`, cached.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofNatModule", boxed)]
 pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     if let Some(r) = term_map(&get_nat_struct(m)?).find(&ExprPtr::mk(e.clone())) {
@@ -326,13 +318,6 @@ pub fn of_nat_module(m: &mut OfNatModuleM<'_>, e: Expr) -> Res<Prod<Expr, Expr>>
         }
         None => (r.expr().clone(), h),
     };
-    let generation = crate::grind::goal_types::get_generation(m.inner_mut(), &e)?;
-    crate::grind::internalize::internalize_impl(
-        m.inner_mut(),
-        e2.clone(),
-        generation,
-        LOption::some(crate::grind::arith::util::get_int_module_virtual_parent()),
-    )?;
     set_term_nat_struct_id(m, e.clone())?;
     insert_term(m, e, Prod::new(e2.clone(), h.clone()));
     Ok(Prod::new(e2, h))

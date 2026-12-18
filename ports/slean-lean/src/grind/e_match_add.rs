@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the last step of an
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the last step of an
 //! E-matching instance: `addNewInstance` (with its `go`), which marks the instance proof when
 //! instances are traced, annotates equation theorems' conditions (`annotateEqnTypeConds`,
 //! `annotateMatchEqnType`) and hands the instance to `addTheoremInstance`. The universe
@@ -399,7 +399,7 @@ pub fn assign_unassigned_level_mvars(
                     lean_types::init::prelude::Name::anonymous(),
                 )),
                 lean_obj::LString::new(
-                    "PANIC at Lean.Expr.constName! Lean.Expr:985:17: constant expected",
+                    "PANIC at Lean.Expr.constName! Lean.Expr:986:17: constant expected",
                 ),
             )),
         };

@@ -2515,8 +2515,6 @@ pub mod lean {
                         pub static COST_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold";
                         /// `Lean.Meta.Grind.grind.ematch.diagnostics`
                         pub static DIAGNOSTICS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_ematch_diagnostics";
-                        /// `Lean.Meta.Grind.backward.grind.normalizer`
-                        pub static NORMALIZER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_backward_grind_normalizer";
                         /// `Lean.Meta.Grind.grind.ematch.diagnostics.branchThreshold`
                         pub static BRANCH_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold";
                         /// `Lean.Meta.Grind.grind.unusedLemmaThreshold`

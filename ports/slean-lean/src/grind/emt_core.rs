@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the coverage check
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the coverage check
 //! of E-matching patterns (`checkTypeFVars`, `canBeSynthesized`, `checkCoverage`: every theorem
 //! parameter is found by a pattern, determined by one through types, synthesizable as an
 //! instance, or a proposition over found ones) and `mkEMatchTheoremCore`. `ppParamsAt` and
@@ -175,7 +175,7 @@ pub(crate) fn check_coverage(
             let _ = slean_init::core_data::init::prelude::panic(
                 &none,
                 lean_obj::LString::new(
-                    "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkCoverage Lean.Meta.Tactic.Grind.EMatchTheorem:769:4: assertion violation: numParams == xs.size\n    ",
+                    "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.checkCoverage Lean.Meta.Tactic.Grind.EMatchTheorem:761:4: assertion violation: numParams == xs.size\n    ",
                 ),
             );
         }

@@ -50,8 +50,6 @@ macro_rules! nat_options {
 
 bool_options! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4", io, boxed)] init_fn_grind_debug = "grind.debug", false, "check invariants after updates";
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4279394152._hygCtx._hyg.4", io, boxed)] init_fn_backward_grind_normalizer = "backward.grind.normalizer", true,
-        "use the legacy `simp`-based `grind` normalizer instead of the `Sym.simp`-based one";
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.669249035._hygCtx._hyg.4", io, boxed)] init_fn_grind_debug_proofs = "grind.debug.proofs", false,
         "check proofs between the elements of all equivalence classes";
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4176544910._hygCtx._hyg.4", io, boxed)] init_fn_grind_warning = "grind.warning", false, "generate a warning whenever `grind` is used";

@@ -1,6 +1,6 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Intro.lean`, part one: `isAlreadyNorm?`,
-//! `preprocessHypothesis`, `mkBaseName`, `mkCleanName` and `intro1`. `introNext`, the
-//! hypothesis assertion and the `intro`/`assert` actions stay Lean's (and call these).
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Intro.lean`: `isAlreadyNorm?`,
+//! `preprocessHypothesis`, `mkBaseName`, `mkCleanName`, `intro1`, `introNext`, the hypothesis
+//! assertion and the `intro`/`assert` actions.
 //!
 //! Safe code over the `GoalM` handle, lean-types views and lean-containers; entries from export!.
 
@@ -39,8 +39,6 @@ fn is_already_norm_q(e: &Expr) -> Option<Expr> {
 /// `preprocessHypothesis e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.preprocessHypothesis", boxed)]
 pub fn preprocess_hypothesis(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
-    // v4.37: only a condition whose equations' right-hand sides are patterns stays unsimplified
-    // (`isMatchCondHyp`, #15697).
     let match_cond = crate::grind::cases_match::is_match_cond_candidate(&e);
     if match_cond {
         crate::grind::simp::preprocess_impl(g, crate::grind::util::mark_as_pre_match_cond(e))
@@ -217,7 +215,6 @@ pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name>
     boxed
 )]
 pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
-    // v4.37's change is gated in `intro1` (`if_ge_4_37!`).
     intro1(g)
 }
 
@@ -491,7 +488,6 @@ pub fn entry_intro_next(
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
     generation: Nat,
 ) -> Res<IntroResult> {
-    // v4.37's `registerFVarAnchor` is gated in `intro_next_step` (`if_ge_4_37!`).
     intro_next(m, goal, &generation)
 }
 
@@ -567,33 +563,6 @@ fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
     })
 }
 
-/// `simpTarget goal` (private): the target normalized.
-fn simp_target(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
-    with_goal_context(m, &goal.clone(), |m| {
-        let target =
-            crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
-        let r = crate::grind::simp::simp_core(m, target.clone())?;
-        if slean_leanobj::expr_eq::expr_eqv(r.expr(), &target) {
-            return Ok(goal);
-        }
-        let mm = grind_meta(m);
-        let id = match r.proof_q().get() {
-            Some(h) => crate::meta::meta_tactic::replace::exports::replace_target_eq(
-                mm,
-                goal.mvar_id().clone(),
-                r.expr().clone(),
-                h.clone(),
-            )?,
-            None => crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
-                mm,
-                goal.mvar_id().clone(),
-                r.expr().clone(),
-            )?,
-        };
-        Ok(goal.with_mvar_id(id))
-    })
-}
-
 fn call_k(
     m: &mut GrindMH<'_>,
     k: &lean_obj::Obj,
@@ -606,17 +575,14 @@ fn call_k(
     Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
 }
 
-/// `Action.applyCases? goal fvarId generation kp` (private): eager cases on the new local.
+/// `Action.applyCases? goal fvarId kp` (private): eager cases on the new local.
 fn apply_cases_q(
     m: &mut GrindMH<'_>,
     goal: GoalT,
     fvar_id: &FVarId,
-    generation: &Nat,
     kp: &lean_obj::Obj,
 ) -> Res<Option<lean_types::lean::meta::tactic::grind::types::ActionResult>> {
-    use lean_types::lean::meta::tactic::grind::types::{
-        ActionResult, ActionResultView, EMatchStateApi,
-    };
+    use lean_types::lean::meta::tactic::grind::types::{ActionResult, ActionResultView};
     with_goal_context(m, &goal.clone(), |m| {
         let fty =
             crate::meta::meta_basic::exports::fvar_id_get_type(grind_meta(m), fvar_id.clone())?;
@@ -627,49 +593,17 @@ fn apply_cases_q(
         if crate::grind::grind_m::cheap_cases_only(m)? && !is_cheap_inductive(m, &ty)? {
             return Ok(None);
         }
-        let Some(decl_name) = head_const(&ty) else {
-            return Ok(None);
-        };
-        crate::grind::types_ematch::save_cases(m, decl_name.clone())?;
-        let goal = if !crate::grind::cases::is_builtin_eager_cases(&decl_name)
-            && crate::grind::meta_calls::is_prop(grind_meta(m), ty.clone())?
-        {
-            let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
-                crate::grind::core::add_hypothesis(g, fvar_id.clone(), generation.clone())?;
-                let t =
-                    crate::meta::meta_basic::exports::fvar_id_get_type(meta(g), fvar_id.clone())?;
-                crate::grind::split_info::mark_case_split_as_resolved(g, t)
-            })?;
-            goal
-        } else {
-            goal
-        };
-        if goal.to_goal_state().inconsistent() {
-            return Ok(Some(call_k(m, kp, goal)?));
+        if let Some(decl_name) = head_const(&ty) {
+            crate::grind::types_ematch::save_cases(m, decl_name.clone())?;
         }
         let ids = crate::grind::cases::cases(
             grind_meta(m),
             goal.mvar_id().clone(),
             Expr::fvar(fvar_id.clone()),
         )?;
-        // v4.37: each subgoal's introduced variables take anchors derived from the case's.
-        let anchor = 0u64;
         let subgoals: Vec<GoalT> = ids
             .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let gs = goal.to_goal_state().clone();
-                let em = gs.ematch().clone().with_num(Nat::small(0));
-                let sub = goal
-                    .clone()
-                    .with_mvar_id(id.clone())
-                    .with_to_goal_state(gs.with_ematch(em));
-
-                {
-                    let _ = (anchor, i);
-                    sub
-                }
-            })
+            .map(|id| goal.clone().with_mvar_id(id.clone()))
             .collect();
         let mut seq_new = Vec::new();
         let mut stuck_new = Vec::new();
@@ -714,15 +648,7 @@ pub fn action_intro(
     match r.view() {
         V::Done { goal } => {
             let goal = exfalso_if_not_prop(m, goal.clone())?;
-            let goal = simp_target(m, goal)?;
-            let target =
-                crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
-            if matches!(
-                target.view(),
-                ExprView::ForallE { .. } | ExprView::LetE { .. }
-            ) {
-                call_k(m, kp, goal)
-            } else if let Some(id) =
+            if let Some(id) =
                 crate::grind::util::mvar_id_by_contra_q(grind_meta(m), goal.mvar_id().clone())?
                     .get()
             {
@@ -735,7 +661,7 @@ pub fn action_intro(
         V::NewDepHyp { goal } => call_k(m, kp, goal.clone()),
         V::NewLocal { fvar_id, goal } => {
             let (fvar_id, goal) = (fvar_id.clone(), goal.clone());
-            match apply_cases_q(m, goal.clone(), &fvar_id, generation, kp)? {
+            match apply_cases_q(m, goal.clone(), &fvar_id, kp)? {
                 Some(r) => Ok(r),
                 None => call_k(m, kp, goal),
             }
@@ -752,7 +678,7 @@ pub fn action_intro(
                 let id = id.clone();
                 return call_k(m, kp, goal.with_mvar_id(id));
             }
-            if let Some(r) = apply_cases_q(m, goal.clone(), &fvar_id, generation, kp)? {
+            if let Some(r) = apply_cases_q(m, goal.clone(), &fvar_id, kp)? {
                 return Ok(r);
             }
             let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
@@ -806,11 +732,7 @@ fn assert_at(
             prop.clone(),
             proof,
         )?;
-        // v4.37: the introduced variables take anchors derived from the proposition's.
-        let new_goal = {
-            let _ = &prop;
-            goal.with_mvar_id(id)
-        };
+        let new_goal = goal.with_mvar_id(id);
         return crate::grind::action::intros(m, generation, new_goal, kna, kp);
     }
     with_goal_context(m, &goal.clone(), |m| {

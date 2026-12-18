@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Assert.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Order/Assert.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the order solver's graph of weighted edges `u -(k)-> v`
 //! (`u ≤ v + k`, strict for `<`), its all-pairs shortest-path closure, unsatisfiable cycles, and
 //! the truth values and equalities it propagates to the core.
@@ -208,7 +208,10 @@ fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
 }
 
 /// `isShorter u v k`: no known path from `u` to `v`, or a longer one.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isShorter", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x12 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isShorter",
+    boxed
+)]
 pub fn is_shorter(m: &mut OrderM<'_>, u: &Nat, v: &Nat, k: &Weight) -> Res<bool> {
     Ok(match get_dist_q(m, u, v)?.get() {
         Some(k2) => weight_lt(k, k2),

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/StructId.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/StructId.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's structures, one per type with an
 //! `IntModule` (or a `NatModule`, through the int-module envelope `OfNatModule.Q`), recording the
 //! instances, the canonical operations and the facts `0 < 1`/`0 ≠ 1` when they hold.
@@ -9,17 +9,17 @@
 use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
 use super::var::mk_var;
 use crate::core::rt::message::indent_expr;
+use crate::grind::arith::insts::entry_get_is_char_inst_q as get_is_char_inst_q;
 use crate::grind::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::grind::meta_calls::is_def_eq_d;
-use crate::m;
-use crate::name;
-use crate::sym::arith::insts::{
-    entry_get_is_char_inst_q as get_is_char_inst_q,
+use crate::grind::order_insts::{
     entry_mk_is_linear_order_inst_q as mk_is_linear_order_inst_q,
     entry_mk_is_partial_order_inst_q as mk_is_partial_order_inst_q,
     entry_mk_is_preorder_inst_q as mk_is_preorder_inst_q,
     entry_mk_lawful_order_lt_inst_q as mk_lawful_order_lt_inst_q,
 };
+use crate::m;
+use crate::name;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ordered::linarith::Poly;
@@ -32,6 +32,7 @@ use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::CommRingApi as _;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
     DiseqCnstr, DiseqCnstrProof, EqCnstr, IneqCnstr, IneqCnstrProof, NatStruct, State, Struct,
 };
@@ -243,6 +244,25 @@ pub fn add_zero_ne_one(m: &mut LinearM<'_>, one: Nat) -> Res<()> {
 )]
 pub fn is_non_trivial_is_char_inst(c: &LOption<Prod<Expr, Nat>>) -> bool {
     c.get().is_some_and(|p| *p.snd() != Nat::small(1))
+}
+
+/// `isCutsatType type` (private): cutsat is on (`lia`) and supports `type`, so it handles it.
+fn is_cutsat_type(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
+    if config(g).lia() && crate::grind::arith::cutsat::util::is_supported_type(g, ty.clone())? {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// `isCutsatType`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.isCutsatType",
+    boxed,
+    red_arg(x0, x3 borrowed, x8 borrowed, void),
+    red_arg_boxed
+)]
+pub fn entry_is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
+    is_cutsat_type(g, &ty)
 }
 
 /// `getCommRingInst? ringId?` (private).
@@ -679,7 +699,7 @@ pub fn go_q_q(g: &mut GoalM<'_>, ty: Expr, base: Expr, nat_module_inst: Expr) ->
         return Ok(LOption::none());
     };
     let le_inst = get_inst_q(g, LE.get().clone(), u.clone(), base.clone())?;
-    let is_preorder = mk_is_preorder_inst_q(sym(g), u.clone(), base.clone(), le_inst.clone())?;
+    let is_preorder = mk_is_preorder_inst_q(g, u.clone(), base.clone(), le_inst.clone())?;
     let ordered_add: LOption<Expr> = match (le_inst.get(), is_preorder.get()) {
         (Some(le), Some(pre)) => {
             let add_inst = get_bin_homo_inst(g, HADD.get().clone(), u.clone(), base.clone())?;
@@ -729,7 +749,7 @@ pub fn go_q_q(g: &mut GoalM<'_>, ty: Expr, base: Expr, nat_module_inst: Expr) ->
     });
     let linear_q = match &premises {
         Some((le, _, ord)) => {
-            let lin = mk_is_linear_order_inst_q(sym(g), u.clone(), base.clone(), le_inst.clone())?;
+            let lin = mk_is_linear_order_inst_q(g, u.clone(), base.clone(), le_inst.clone())?;
             lin.get()
                 .map(|lin| q_inst(INST_IS_LINEAR_ORDER_Q.get(), le, lin, ord))
         }
@@ -975,16 +995,11 @@ pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     let ring_id = crate::grind::arith::comm_ring::ring_id::get_comm_ring_id(g, ty.clone())?;
     let le_inst = get_inst_q(g, LE.get().clone(), u.clone(), ty.clone())?;
     let lt_inst = get_inst_q(g, LT.get().clone(), u.clone(), ty.clone())?;
-    let lawful = mk_lawful_order_lt_inst_q(
-        sym(g),
-        u.clone(),
-        ty.clone(),
-        lt_inst.clone(),
-        le_inst.clone(),
-    )?;
-    let is_preorder = mk_is_preorder_inst_q(sym(g), u.clone(), ty.clone(), le_inst.clone())?;
-    let is_partial = mk_is_partial_order_inst_q(sym(g), u.clone(), ty.clone(), le_inst.clone())?;
-    let is_linear = mk_is_linear_order_inst_q(sym(g), u.clone(), ty.clone(), le_inst.clone())?;
+    let lawful =
+        mk_lawful_order_lt_inst_q(g, u.clone(), ty.clone(), lt_inst.clone(), le_inst.clone())?;
+    let is_preorder = mk_is_preorder_inst_q(g, u.clone(), ty.clone(), le_inst.clone())?;
+    let is_partial = mk_is_partial_order_inst_q(g, u.clone(), ty.clone(), le_inst.clone())?;
+    let is_linear = mk_is_linear_order_inst_q(g, u.clone(), ty.clone(), le_inst.clone())?;
     if config(g).ring() && ring_id.get().is_some() && is_preorder.get().is_none() {
         forbid(g, &ty);
         return Ok(LOption::none());
@@ -1063,7 +1078,7 @@ pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         is_preorder.clone(),
     )?;
     let char_inst = match semiring_inst.get() {
-        Some(si) => get_is_char_inst_q(sym(g), u.clone(), ty.clone(), si.clone())?,
+        Some(si) => get_is_char_inst_q(g, u.clone(), ty.clone(), si.clone())?,
         None => LOption::none(),
     };
     let no_nat_div = mk_no_nat_zero_div_inst_q(g, u.clone(), ty.clone())?;
@@ -1200,7 +1215,6 @@ pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     let id = structs_size(g)?;
     let has_ring = ring_inst.get().is_some();
     let has_ordered_ring = ordered_ring.get().is_some();
-    let has_lawful = lawful.get().is_some();
     let has_field = field_inst.get().is_some();
     let nontrivial_char = is_non_trivial_is_char_inst(&char_inst);
     let mut s = mk_struct(
@@ -1242,7 +1256,7 @@ pub fn go_core_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         && has_ring
     {
         run(g, id.clone(), |m| {
-            if has_ordered_ring && has_lawful {
+            if has_ordered_ring {
                 let x = mk_var(m, one.clone(), false)?;
                 add_zero_lt_one(m, x.clone())?;
                 add_zero_ne_one(m, x)
@@ -1276,7 +1290,7 @@ pub fn get_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     if !config(g).linarith() {
         return Ok(LOption::none());
     }
-    if crate::grind::arith::cutsat::util::is_cutsat_type(g, ty.clone())? {
+    if is_cutsat_type(g, &ty)? {
         return Ok(LOption::none());
     }
     let st = get_prime(g)?;
@@ -1333,15 +1347,10 @@ pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>
     };
     let le_inst = get_inst_q(g, LE.get().clone(), u.clone(), ty.clone())?;
     let lt_inst = get_inst_q(g, LT.get().clone(), u.clone(), ty.clone())?;
-    let is_preorder = mk_is_preorder_inst_q(sym(g), u.clone(), ty.clone(), le_inst.clone())?;
-    let lawful = mk_lawful_order_lt_inst_q(
-        sym(g),
-        u.clone(),
-        ty.clone(),
-        lt_inst.clone(),
-        le_inst.clone(),
-    )?;
-    let is_linear = mk_is_linear_order_inst_q(sym(g), u.clone(), ty.clone(), le_inst.clone())?;
+    let is_preorder = mk_is_preorder_inst_q(g, u.clone(), ty.clone(), le_inst.clone())?;
+    let lawful =
+        mk_lawful_order_lt_inst_q(g, u.clone(), ty.clone(), lt_inst.clone(), le_inst.clone())?;
+    let is_linear = mk_is_linear_order_inst_q(g, u.clone(), ty.clone(), le_inst.clone())?;
     let add_inst = get_bin_homo_inst(g, HADD.get().clone(), u.clone(), ty.clone())?;
     let add_fn = internalize_fn(
         g,
@@ -1425,7 +1434,7 @@ pub fn get_nat_struct_id_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     {
         return Ok(LOption::none());
     }
-    if crate::grind::arith::cutsat::util::is_cutsat_type(g, ty.clone())? {
+    if is_cutsat_type(g, &ty)? {
         return Ok(LOption::none());
     }
     let st = get_prime(g)?;

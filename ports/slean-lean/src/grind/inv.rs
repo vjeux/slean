@@ -1,13 +1,11 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): the E-graph's invariant checks run under `grind.debug`
-//! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`,
-//! `checkCongrTable`, `checkInvariants`).
+//! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`, `checkInvariants`).
 //!
 //! A failed `assert!` prints Lean's panic message and goes on, as the compiled code does.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::core::rt::message::indent_expr;
 use crate::grind::goal_types::{
     get_congr_root, get_next, get_parents, get_root, get_root_q, has_same_type, is_congr_root,
     is_root, use_fun_cc,
@@ -16,7 +14,7 @@ use crate::grind::handles::{Res, meta, throw_error, trace_goal};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Nat, Obj};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
 use lean_types::monad::GoalM;
@@ -298,46 +296,13 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `checkCongrTable`: every entry of the congruence table is a congruence root found by a
-/// lookup with its own key.
-pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
-    const D: &str = "Lean.Meta.Grind.checkCongrTable";
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi};
-    let table = g.with_state(|goal| goal.to_goal_state().congr_table().clone());
-    // `table.toList`: the keys consed in `foldl` order, so reversed.
-    let keys: Vec<Expr> =
-        slean_rt::containers::phash_map::raw::foldl(&table, Vec::new(), |mut v, k, _| {
-            v.push(Expr::cast_ref(k).clone());
-            v
-        })
-        .into_iter()
-        .rev()
-        .collect();
-    for e in keys {
-        let c = is_congr_root(g, &e)?;
-        check(c, D, 131, 4, "(← isCongrRoot e)\n    ");
-        let Some(e2) = crate::grind::core::congr_table_find(g, &e) else {
-            return throw_error(
-                g,
-                m!(
-                    "`grind` internal error, stale congruence table entry",
-                    indent_expr(&e)
-                ),
-            );
-        };
-        check(e.ptr_eq(&e2), D, 134, 4, "isSameExpr e e'\n\n");
-    }
-    Ok(())
-}
-
-/// `checkInvariants expensive`: with `grind.debug`, the congruence table, every term's parents,
-/// interpreted terms' numerals and every class (all pairs of terms distinct and the solvers'
-/// invariants when `expensive`); with `grind.debug.proofs` too, the class proofs.
+/// `checkInvariants expensive`: with `grind.debug`, every term's parents, interpreted terms'
+/// numerals and every class (all pairs of terms distinct and the solvers' invariants when
+/// `expensive`); with `grind.debug.proofs` too, the class proofs.
 pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     const D: &str = "Lean.Meta.Grind.checkInvariants";
     use slean_rt::containers::PersistentArrayExt;
     if crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
-        check_congr_table(g)?;
         let exprs: Vec<Expr> =
             crate::grind::goal_types::get_exprs(g)?.foldl(Vec::new(), |mut v, e| {
                 v.push(e.clone());
@@ -351,7 +316,7 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
                 check(
                     lit.is_none(),
                     D,
-                    146,
+                    130,
                     8,
                     "(← Sym.Canon.normNumLit? node.self).isNone\n      ",
                 );
@@ -444,15 +409,6 @@ pub fn entry_check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
 )]
 pub fn entry_check_proofs(g: &mut GoalM<'_>) -> Res<()> {
     check_proofs(g)
-}
-
-/// `checkCongrTable`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkCongrTable",
-    boxed
-)]
-pub fn entry_check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
-    check_congr_table(g)
 }
 
 /// `Goal.checkInvariants`' C entry signature.

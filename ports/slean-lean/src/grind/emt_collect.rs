@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part three: pattern
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part three: pattern
 //! inference. The `CollectorM` collectors (`OldCollector.collect` and the new `collect` with
 //! `normalizePattern?`), `collectPatterns?`, `collectGroundPattern?`, `collectSingletons`,
 //! `collectUsedPriorities`, `getPropTypes`, `EMatchTheoremKind.gen`,
@@ -611,7 +611,6 @@ fn collect_ground_pattern_q(
     };
     for place in search_places {
         let place = preprocess_pattern(m, place.clone(), true)?;
-        let place = abstract_xs(&place, xs);
         if let Some(r) = visit_ground(m, &mut c, &place)? {
             return Ok(Some((r, List::from_vec(c.np.symbols.clone()))));
         }
@@ -1046,7 +1045,7 @@ pub fn preprocess_pattern(m: &mut MetaM<'_>, pat: Expr, normalize_pattern: bool)
     let pat = crate::sym::sym_m::entry_unfold_reducible(m, pat)?;
     let pat = if normalize_pattern {
         let cfg = crate::grind::e_match_theorem::norm_config();
-        let n = crate::grind::normalizer::normalize_imp(m, pat, cfg)?;
+        let n = crate::grind::simp_util::normalize_imp(m, pat, cfg)?;
         crate::sym::eta::eta_reduce_all(m.inner_mut(), n)?
     } else {
         pat

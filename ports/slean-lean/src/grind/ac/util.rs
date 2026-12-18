@@ -195,7 +195,10 @@ fn app_fn(e: &Expr) -> &Expr {
 
 /// `isArithOpInOtherModules op f` (private): `+`, `*`, `-`, `/`, `^` over a (semi)ring the ring
 /// module handles.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.isArithOpInOtherModules", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.isArithOpInOtherModules",
+    boxed
+)]
 pub fn is_arith_op_in_other_modules(g: &mut GoalM<'_>, op: &Expr, f: &Expr) -> Res<bool> {
     if !config(g).ring() {
         return Ok(false);

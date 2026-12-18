@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver framework's
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver framework's
 //! dispatch: the registered solver extensions (`solverExtensionsRef`) called on internalization
 //! (`Solvers.internalize`), on equalities and disequalities (`Solvers.newEq`,
 //! `Solvers.newDiseq`, `Solvers.propagateDiseqs`, `propagateDiseqOf`) and for checks
@@ -49,7 +49,7 @@ fn extensions() -> LArray<SolverExtension<Obj>> {
 }
 
 /// `(← solverExtensionsRef.get)[id]!`.
-fn extension(id: &Nat) -> SolverExtension<Obj> {
+pub(crate) fn extension(id: &Nat) -> SolverExtension<Obj> {
     let exts = extensions();
     let i = id.to_u64().map_or(usize::MAX, |v| v as usize);
     match exts.get(i) {
@@ -69,7 +69,7 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
     }
 }
 
-fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
+pub(crate) fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
     Closure::cast_ref(f)
         .call(g, args)
         .map_err(Exception::from_obj)
@@ -123,7 +123,7 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
         }
     }
     if !result.is_empty() {
-        crate::grind::core::process_to_do(g)?;
+        crate::grind::core::process_new_facts(g)?;
         Ok(LOption::some(LArray::from_vec(result)))
     } else {
         Ok(LOption::none())
@@ -199,29 +199,13 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
     }
 }
 
-/// `propagateDiseqOf id lhs rhs` (private).
-#[allow(unreachable_code)]
+/// `propagateDiseqOf id lhs rhs` (private): the `newDiseq` callback of the solver `id` on its
+/// terms of the classes of `lhs` and `rhs`, if both have one.
 pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
     crate::grind::solver_ext::with_solver_terms_of(g, id, lhs, rhs, |g, a, b| {
         let ext = extension(id);
         call(g, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(|_| ())
     })
-}
-
-/// `Solvers.newEq solverId lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newEq", boxed)]
-pub fn solvers_new_eq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    let ext = extension(solver_id);
-    call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
-}
-
-/// `Solvers.newDiseq solverId lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.newDiseq", boxed)]
-pub fn solvers_new_diseq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    let ext = extension(solver_id);
-    call(g, ext.new_diseq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
 }
 
 /// `forEachDiseq parents k`: `k b c` for each parent `b = c` known false (stopping at a
@@ -425,8 +409,8 @@ pub fn entry_solvers_merge_terms(
     "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.propagateDiseqOf",
     boxed
 )]
-pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: Nat, lhs: Expr, rhs: Expr) -> Res<()> {
-    propagate_diseq_of(g, &id, &lhs, &rhs)
+pub fn entry_propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: Expr, rhs: Expr) -> Res<()> {
+    propagate_diseq_of(g, id, &lhs, &rhs)
 }
 
 /// `forEachDiseq`'s C entry signature (`k` a Lean closure in `GoalM`).

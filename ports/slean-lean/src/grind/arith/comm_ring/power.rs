@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Power.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Power.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the propagator splitting `a ^ (b₁ + b₂)` into
 //! `a ^ b₁ * a ^ b₂` for every sum in the exponent's equivalence class.
 //!

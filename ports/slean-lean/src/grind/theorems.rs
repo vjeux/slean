@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): collections of E-matching and injectivity theorems
 //! indexed by symbol and by origin. The `MetaM` functions (getProofWithFreshMVarLevels,
 //! Theorems.eraseDecl, getProofForDecl) and the derived instances stay Lean's.
@@ -141,7 +141,7 @@ pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Ob
 /// `Theorems.insert`'s `unreachable!`: Lean's panic, then the default theorems.
 fn unreachable_insert() -> Theorems<Obj> {
     let msg = LString::new(
-        "PANIC at Lean.Meta.Grind.Theorems.insert Lean.Meta.Tactic.Grind.Theorems:83:6: unreachable code has been reached",
+        "PANIC at Lean.Meta.Grind.Theorems.insert Lean.Meta.Tactic.Grind.Theorems:82:6: unreachable code has been reached",
     );
     ::lean_obj::retype(slean_init::core_data::init::prelude::panic(
         &Inhabited::mk(::lean_obj::retype(mk_empty())),

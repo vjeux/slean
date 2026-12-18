@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Search.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Search.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the bounds of a variable under the
 //! candidate assignment, the values its disequalities exclude, the choice of an integer or a
 //! rational between its bounds, the resolution of a lower/upper bound conflict, and the search
@@ -634,8 +634,7 @@ pub fn process_var(m: &mut LinearSearchM<'_>, x: &Nat) -> Res<()> {
                 resolve_lower_upper_conflict(m.inner_mut(), c1, c2)
             } else if rat_eq(&lower, &upper) {
                 if let Some(d) = find_diseq_q(&lower, &dvals).get().cloned() {
-                    let linear = super::linear_m::is_linear_order(m.inner_mut())?
-                        && super::linear_m::has_lawful_lt(m.inner_mut())?;
+                    let linear = super::linear_m::is_linear_order(m.inner_mut())?;
                     if linear {
                         resolve_lower_diseq_conflict(m, c1, d)
                     } else {

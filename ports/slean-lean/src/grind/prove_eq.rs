@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/ProveEq.lean` (Copyright Microsoft
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/ProveEq.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): `proveEq?`/`proveHEq?`, equalities proved from the goal's congruence
 //! closure without changing the goal, and `abstractGroundMismatches?`, which abstracts equal
 //! ground subterms under binders so that congruence closure sees them.
@@ -8,7 +8,7 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use crate::grind::core::process_to_do;
+use crate::grind::core::process_new_facts;
 use crate::grind::goal_types::already_internalized;
 use crate::grind::handles::{Res, get_goal, meta, sym, trace};
 use crate::grind::meta_calls::get_level;
@@ -88,7 +88,7 @@ fn go_core(
     if in_binder(offset) && lhs.loose_bvar_range() == 0 && rhs.loose_bvar_range() == 0 {
         let l = ensure_internalized(g, lhs.clone())?;
         let r = ensure_internalized(g, rhs.clone())?;
-        process_to_do(g)?;
+        process_new_facts(g)?;
         if crate::grind::goal_types::is_eqv(g, &l, &r)?
             && crate::grind::goal_types::has_same_type(meta(g), l.clone(), r.clone())?
         {
@@ -255,15 +255,12 @@ fn abstract_ground_mismatches_q(
         ),
         f,
     );
-    // From v4.37 `s.lhss[0]` is bound by the innermost binder of `f`, so it is the last argument.
-    let (mut lhss, mut rhss) = (s.lhss, s.rhss);
-
-    let l = lhss.into_iter().fold(f.clone(), Expr::app);
-    let r = rhss.into_iter().fold(f, Expr::app);
+    let l = s.lhss.into_iter().fold(f.clone(), Expr::app);
+    let r = s.rhss.into_iter().fold(f, Expr::app);
     Ok(Some((l, r)))
 }
 
-/// `withoutModifyingState x`: `x` with an empty `toProcess`, the goal restored afterwards
+/// `withoutModifyingState x`: `x` with an empty `newFacts`, the goal restored afterwards
 /// (`try … finally`).
 fn without_modifying_state<R>(
     g: &mut GoalM<'_>,
@@ -271,7 +268,7 @@ fn without_modifying_state<R>(
 ) -> Res<R> {
     let saved = get_goal(g);
     crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
+        gsm.update(|gs| gs.with_new_facts(LArray::from_vec(Vec::new())))
     });
     let r = x(g);
     g.state().update(move |_| saved);
@@ -289,7 +286,7 @@ fn try_abstract(g: &mut GoalM<'_>, lhs0: Expr, rhs0: Expr) -> Res<Option<Expr>> 
     })?;
     let lhs = ensure_internalized(g, lhs)?;
     let rhs = ensure_internalized(g, rhs)?;
-    process_to_do(g)?;
+    process_new_facts(g)?;
     if crate::grind::goal_types::is_eqv(g, &lhs, &rhs)? {
         return Ok(Some(crate::grind::proof::mk_eq_proof(g, lhs, rhs)?));
     }
@@ -321,7 +318,7 @@ pub fn prove_eq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, abstract_: bool) -> R
         without_modifying_state(g, |g| {
             let lhs = ensure_internalized(g, lhs)?;
             let rhs = ensure_internalized(g, rhs)?;
-            process_to_do(g)?;
+            process_new_facts(g)?;
             if crate::grind::goal_types::is_eqv(g, &lhs, &rhs)? {
                 Ok(Some(crate::grind::proof::mk_eq_proof(g, lhs, rhs)?))
             } else if abstract_ {
@@ -348,7 +345,7 @@ pub fn prove_heq_q(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<LOption<Expr>
     without_modifying_state(g, |g| {
         let lhs = ensure_internalized(g, lhs)?;
         let rhs = ensure_internalized(g, rhs)?;
-        process_to_do(g)?;
+        process_new_facts(g)?;
         if !crate::grind::goal_types::is_eqv(g, &lhs, &rhs)? {
             return Ok(LOption::none());
         }

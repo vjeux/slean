@@ -4,6 +4,7 @@ pub mod action;
 pub mod arith_insts;
 pub mod denote_expr;
 pub mod eq_cnstr;
+pub mod functions;
 pub mod instances;
 pub mod internalize;
 pub mod inv;

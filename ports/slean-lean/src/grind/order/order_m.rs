@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Order/OrderM.lean`, with `get'`/`modify'`
 //! from `src/Lean/Meta/Tactic/Grind/Order/Types.lean` and the `Weight` operations of `src/Lean/Meta/Tactic/Grind/Order/Util.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the order solver's state, its per-structure graphs, and
 //! the `OrderM` reader (the structure id).
@@ -14,8 +14,6 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
-
-pub use lean_types::lean::meta::sym::arith::types::Order as CompatOrder;
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
@@ -87,85 +85,31 @@ fn struct_idx(m: &OrderM<'_>) -> usize {
     m.ctx().struct_id().to_small().unwrap_or(usize::MAX)
 }
 
-/// `getOrder`: the order structure's description (from `Sym.Arith` in >= v4.36, inline in `Order.Struct` in <= v4.35).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getOrder", boxed)]
-pub fn get_order(m: &mut OrderM<'_>) -> Res<CompatOrder> {
-    {
-        let s = crate::sym::arith::types::get_arith_state(sym(m.inner_mut()))?;
-        let i = struct_idx(m);
-        match s.orders().get(i) {
-            Some(o) => Ok(o.clone()),
-            None => throw_error(
-                m.inner_mut(),
-                m!("`grind` internal error, invalid order structure id"),
-            ),
-        }
+/// `getStruct`: the current structure (an internal error for an invalid id).
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getStruct", boxed)]
+pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
+    let i = struct_idx(m);
+    let s = get_prime(m.inner_mut())?;
+    match s.structs().get(i) {
+        Some(st) => Ok(st.clone()),
+        None => throw_error(
+            m.inner_mut(),
+            m!("`grind` internal error, invalid order structure id"),
+        ),
     }
 }
 
-/// `{ id := structId }`: an empty structure.
-fn empty_struct(id: Nat) -> Struct {
-    struct_template().with_id(id)
-}
-
-static STRUCT_TEMPLATE: lean_obj::LeanLazy<Struct> = lean_obj::LeanLazy::new(|| {
-    use lean_types::lean::meta::tactic::grind::order::types::StructApi;
-    let parray = || {
-        lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty()
-            .into_obj()
-    };
-    let phashmap = || {
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            lean_types::lean::meta::sym::expr_ptr::ExprPtr,
-            Nat,
-        >::empty()
-        .into_obj()
-    };
-    // Every field but `id` has a default (`Order/Types.lean`).
-
-    Struct::mk(
-        Nat::small(0),
-        parray(),
-        phashmap(),
-        phashmap(),
-        phashmap(),
-        parray(),
-        parray(),
-        parray(),
-        lean_types::List::nil(),
-    )
-});
-
-/// `{ id := 0 }`, the base of `{ id := structId }`, built once.
-fn struct_template() -> Struct {
-    STRUCT_TEMPLATE.get().clone()
-}
-
-/// `getStruct`: the current structure (`structs.getD structId { id := structId }`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getStruct", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
-    let i = struct_idx(m);
-    let id = m.ctx().struct_id().clone();
-    let s = get_prime(m.inner_mut())?;
-    Ok(s.structs()
-        .get(i)
-        .cloned()
-        .unwrap_or_else(|| empty_struct(id)))
-}
-
-/// `modifyStruct f`: `structs` padded with empty structures up to `structId`, then `f` applied.
+/// `modifyStruct f`: `structs.modify structId f` (no change for an invalid id).
 pub fn modify_struct_with(m: &mut OrderM<'_>, f: impl FnOnce(Struct) -> Struct) {
     let i = struct_idx(m);
-    let id = m.ctx().struct_id().clone();
     modify_with(m.inner_mut(), move |s| {
-        let mut structs: Vec<Struct> = s.structs().iter().cloned().collect();
+        let structs = s.structs().clone();
         let s = s.with_structs(LArray::new());
-        while structs.len() < i + 1 {
-            structs.push(empty_struct(id.clone()));
-        }
-        let cur = std::mem::replace(&mut structs[i], empty_struct(id));
-        structs[i] = f(cur);
-        s.with_structs(LArray::from_vec(structs))
+        s.with_structs(crate::grind::arith::comm_ring::ring_m::arr_modify(
+            structs,
+            &Nat::small(i),
+            f,
+        ))
     });
 }
 
@@ -211,7 +155,7 @@ fn idx(n: &Nat) -> usize {
 }
 
 /// `getExpr u`: the term of node `u`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getExpr", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getExpr", boxed)]
 pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
     let s = get_struct(m)?;
     match nodes(&s).get(idx(u)) {
@@ -221,7 +165,7 @@ pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
 }
 
 /// `getDist? u v`: the weight of the shortest known path from `u` to `v`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getDist?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getDist?", boxed)]
 pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
     let s = get_struct(m)?;
     match targets(&s).get(idx(u)) {
@@ -231,7 +175,7 @@ pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> 
 }
 
 /// `getProof? u v`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof?", boxed)]
 pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
     let s = get_struct(m)?;
     match proofs(&s).get(idx(u)) {
@@ -241,7 +185,7 @@ pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInf
 }
 
 /// `getNodeId e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getNodeId", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getNodeId", boxed)]
 pub fn get_node_id(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     let s = get_struct(m)?;
     if let Some(n) = node_map(&s).find(&ExprPtr::mk(e.clone())) {
@@ -257,7 +201,7 @@ pub fn get_node_id(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
 }
 
 /// `getProof u v`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof", boxed)]
 pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
     if let Some(p) = get_proof_q(m, u, v)?.get().cloned() {
         return Ok(p);
@@ -276,7 +220,7 @@ pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
 }
 
 /// `getCnstr? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getCnstr?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.getCnstr?", boxed)]
 pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
     let s = get_struct(m)?;
     Ok(LOption::from_option(
@@ -287,31 +231,31 @@ pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
 /// `isRing`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.isRing", boxed)]
 pub fn is_ring(m: &mut OrderM<'_>) -> Res<bool> {
-    Ok(get_order(m)?.ring_id_q().get().is_some())
+    Ok(get_struct(m)?.ring_id_q().get().is_some())
 }
 
 /// `isPartialOrder`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.isPartialOrder", boxed)]
 pub fn is_partial_order(m: &mut OrderM<'_>) -> Res<bool> {
-    Ok(get_order(m)?.is_partial_inst_q().get().is_some())
+    Ok(get_struct(m)?.is_partial_inst_q().get().is_some())
 }
 
 /// `isLinearPreorder`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.isLinearPreorder", boxed)]
 pub fn is_linear_preorder(m: &mut OrderM<'_>) -> Res<bool> {
-    Ok(get_order(m)?.is_linear_pre_inst_q().get().is_some())
+    Ok(get_struct(m)?.is_linear_pre_inst_q().get().is_some())
 }
 
 /// `hasLt`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.hasLt", boxed)]
 pub fn has_lt(m: &mut OrderM<'_>) -> Res<bool> {
-    Ok(get_order(m)?.lawful_order_lt_inst_q().get().is_some())
+    Ok(get_struct(m)?.lawful_order_lt_inst_q().get().is_some())
 }
 
 /// `isInt`: the structure's type is (pointer-equal to) `Int`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.isInt", boxed)]
 pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
-    let o = get_order(m)?;
+    let o = get_struct(m)?;
     let int = crate::sym::sym_m::get_int_expr(sym(m.inner_mut()))?;
     Ok(o.r#type().ptr_eq(&int))
 }
@@ -485,7 +429,7 @@ pub fn entry_cnstr_get_weight(c: &Cnstr<lean_obj::Obj>) -> Weight {
 }
 
 /// `ToPropagate.pp`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.ToPropagate.pp", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.ToPropagate.pp", boxed)]
 pub fn entry_to_propagate_pp(
     m: &mut OrderM<'_>,
     todo: lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
@@ -522,7 +466,7 @@ pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::mes
 }
 
 /// `Cnstr.pp`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Cnstr.pp", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Cnstr.pp", boxed)]
 pub fn entry_cnstr_pp(
     m: &mut OrderM<'_>,
     c: &Cnstr<Nat>,

@@ -1,86 +1,28 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Types.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Types.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the order of the ring solver's equations, the
-//! polynomial of a derivation, and the per-goal states of each (semi)ring id. The structures,
-//! their derived instances, `ringExt` and the `@[inline]` updates taking closures (`modify'`,
-//! `State.modifyRing`, …) stay Lean's for compiled callers; their Rust forms here serve the
-//! ports (`get'` is ring_m's `get_prime`).
+//! polynomial of a derivation, the `Inhabited` instances of its records, and `modify'`. The
+//! structures and `ringExt` stay Lean's; their Rust forms here serve the ports (`get'` is
+//! ring_m's `get_prime`).
 //!
-//! `RingM.run`, `RingM.modifyCommRingState` and `withCheckCoeffDvd` (abbreviations of RingM.lean
-//! and SemiringM.lean without compiled symbols of their own) are written here at their monads.
+//! `RingM.run`, `SemiringM.run`, `NonCommRingM.run`, `NonCommSemiringM.run` and
+//! `withCheckCoeffDvd` (abbreviations of RingM.lean, SemiringM.lean, NonCommRingM.lean and
+//! NonCommSemiringM.lean) are written here at their monads.
 //!
-//! Safe code over lean-types handles; entries from
-//! export!.
+//! Safe code over lean-types handles; entries from export!.
 
 use super::ring_m::modify_with;
 use crate::grind::handles::Res;
 use lean_obj::monad::{MonadHandle, ReaderLayer};
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Context as NonCommRingContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_semiring_m::Context as NonCommSemiringContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::Context as SemiringContext;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    EqCnstr, PolyDerivation, PolyDerivationView, State,
+    EqCnstr, PolyDerivation, PolyDerivationView,
 };
 
-pub use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRingState as CompatCommRingState, CommRingStateApi as CompatCommRingStateApi,
-    RingState as CompatRingState, RingStateApi as CompatRingStateApi,
-    SemiringState as CompatSemiringState, SemiringState as CompatCommSemiringState,
-    SemiringStateApi as CompatSemiringStateApi,
-};
-
-type CommRingState = CompatCommRingState;
-type RingState = CompatRingState;
-type SemiringState = CompatSemiringState;
-type CommSemiringState = CompatCommSemiringState;
-
-pub fn comm_ring_state_to_ring(s: &CompatCommRingState) -> &CompatRingState {
-    s.to_ring_state()
-}
-
-pub fn comm_ring_state_with_to_ring(
-    s: CompatCommRingState,
-    r: CompatRingState,
-) -> CompatCommRingState {
-    s.with_to_ring_state(r)
-}
-
-pub fn comm_ring_state_vars(s: &CompatCommRingState) -> &lean_obj::Obj {
-    comm_ring_state_to_ring(s).vars()
-}
-
-pub fn comm_semiring_state_vars(s: &CompatCommSemiringState) -> &lean_obj::Obj {
-    s.vars()
-}
-
-pub fn comm_semiring_state_var_map(s: &CompatCommSemiringState) -> &lean_obj::Obj {
-    s.var_map()
-}
-
-pub fn comm_semiring_state_to_semiring(s: &CompatCommSemiringState) -> &CompatSemiringState {
-    s
-}
-
-pub fn comm_semiring_state_denote(s: &CompatCommSemiringState) -> &lean_obj::Obj {
-    comm_semiring_state_to_semiring(s).denote()
-}
-
-pub fn comm_semiring_state_with_denote(
-    s: CompatCommSemiringState,
-    d: lean_obj::Obj,
-) -> CompatCommSemiringState {
-    s.with_denote(d)
-}
-
-pub fn comm_semiring_state_with_vars_and_map(
-    s: CompatCommSemiringState,
-    v: lean_obj::Obj,
-    m: lean_obj::Obj,
-) -> CompatCommSemiringState {
-    s.with_vars(v).with_var_map(m)
-}
 use crate::sym::arith::poly::poly_degree;
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
@@ -113,112 +55,6 @@ pub fn poly_derivation_p(d: &PolyDerivation) -> Poly {
         PolyDerivationView::NormEq0 { p, .. } => p.clone(),
         _ => unreachable!(),
     }
-}
-
-/// `s.getD i {}` for a per-goal state array: the entry, or `dflt` beyond the array.
-fn get_d<T: Value>(a: &LArray<T>, i: &Nat, dflt: &T) -> T {
-    match i.to_small().and_then(|i| a.get(i)) {
-        Some(x) => x.clone(),
-        None => dflt.clone(),
-    }
-}
-
-/// `State.getRing s ringId`: the commutative ring's solver state, empty if unused.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.getRing", boxed)]
-pub fn state_get_ring(s: &State, ring_id: &Nat) -> CommRingState {
-    let dflt = defaults::inst_inhabited_comm_ring_state_default();
-    get_d(s.rings(), ring_id, &dflt)
-}
-
-/// `State.getSemiring s semiringId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.getSemiring", boxed)]
-pub fn state_get_semiring(s: &State, semiring_id: &Nat) -> CommSemiringState {
-    let dflt = defaults::inst_inhabited_comm_semiring_state_default();
-    get_d(s.semirings(), semiring_id, &dflt)
-}
-
-/// `State.getNCRing s ringId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.getNCRing", boxed)]
-pub fn state_get_nc_ring(s: &State, ring_id: &Nat) -> RingState {
-    let dflt = defaults::inst_inhabited_ring_state_default();
-    get_d(s.nc_rings(), ring_id, &dflt)
-}
-
-/// `State.getNCSemiring s semiringId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.getNCSemiring", boxed)]
-pub fn state_get_nc_semiring(s: &State, semiring_id: &Nat) -> SemiringState {
-    let dflt = defaults::inst_inhabited_semiring_state_default();
-    get_d(s.nc_semirings(), semiring_id, &dflt)
-}
-
-/// `padAndModify a i f` (private): `(a.rightpad (i + 1) default).modify i f`, in place when the
-/// array is exclusive.
-fn pad_and_modify<T: Value>(a: LArray<T>, i: &Nat, dflt: &T, f: impl FnOnce(T) -> T) -> LArray<T> {
-    let Some(i) = i.to_small() else {
-        return a;
-    };
-    let mut a = a;
-    {
-        let mut m = a.make_mut();
-        while m.len() < i + 1 {
-            m.push(dflt.clone());
-        }
-        let x = m.take(i);
-        m.set(i, f(x));
-    }
-    a
-}
-
-/// `State.modifyRing s ringId f`.
-pub fn state_modify_ring(
-    s: State,
-    ring_id: &Nat,
-    f: impl FnOnce(CommRingState) -> CommRingState,
-) -> State {
-    let rings = s.rings().clone();
-    let s = s.with_rings(LArray::new());
-    let dflt = defaults::inst_inhabited_comm_ring_state_default();
-    let rings = pad_and_modify(rings, ring_id, &dflt, f);
-    s.with_rings(rings)
-}
-
-/// `State.modifySemiring s semiringId f`.
-pub fn state_modify_semiring(
-    s: State,
-    semiring_id: &Nat,
-    f: impl FnOnce(CommSemiringState) -> CommSemiringState,
-) -> State {
-    let a = s.semirings().clone();
-    let s = s.with_semirings(LArray::new());
-    let dflt = defaults::inst_inhabited_comm_semiring_state_default();
-    let a = pad_and_modify(a, semiring_id, &dflt, f);
-    s.with_semirings(a)
-}
-
-/// `State.modifyNCRing s ringId f`.
-pub fn state_modify_nc_ring(
-    s: State,
-    ring_id: &Nat,
-    f: impl FnOnce(RingState) -> RingState,
-) -> State {
-    let a = s.nc_rings().clone();
-    let s = s.with_nc_rings(LArray::new());
-    let dflt = defaults::inst_inhabited_ring_state_default();
-    let a = pad_and_modify(a, ring_id, &dflt, f);
-    s.with_nc_rings(a)
-}
-
-/// `State.modifyNCSemiring s semiringId f`.
-pub fn state_modify_nc_semiring(
-    s: State,
-    semiring_id: &Nat,
-    f: impl FnOnce(SemiringState) -> SemiringState,
-) -> State {
-    let a = s.nc_semirings().clone();
-    let s = s.with_nc_semirings(LArray::new());
-    let dflt = defaults::inst_inhabited_semiring_state_default();
-    let a = pad_and_modify(a, semiring_id, &dflt, f);
-    s.with_nc_semirings(a)
 }
 
 /// `RingM.run ringId x` (RingM.lean): `x` with the ring id, `checkCoeffDvd := false`.
@@ -274,62 +110,8 @@ pub fn with_check_coeff_dvd<R>(
     m.with_ctx(&ctx, |m| x(m))
 }
 
-/// `RingM.modifyCommRingState f` (RingM.lean): `modify' fun s => s.modifyRing ringId f`.
-pub fn modify_comm_ring_state(m: &mut RingM<'_>, f: impl FnOnce(CommRingState) -> CommRingState) {
-    let ring_id = m.ctx().ring_id().clone();
-    modify_with(m.inner_mut(), |s| state_modify_ring(s, &ring_id, f));
-}
-
-/// `SemiringM.modifySemiringState f` (SemiringM.lean).
-pub fn modify_semiring_state(
-    m: &mut SemiringM<'_>,
-    f: impl FnOnce(CommSemiringState) -> CommSemiringState,
-) {
-    let id = m.ctx().semiring_id().clone();
-    modify_with(m.inner_mut(), |s| state_modify_semiring(s, &id, f));
-}
-
-/// `NonCommRingM.modifyRingState f` (NonCommRingM.lean).
-pub fn modify_nc_ring_state(m: &mut NonCommRingM<'_>, f: impl FnOnce(RingState) -> RingState) {
-    let id = m.ctx().ring_id().clone();
-    modify_with(m.inner_mut(), |s| state_modify_nc_ring(s, &id, f));
-}
-
-/// `NonCommSemiringM.modifySemiringState f` (NonCommSemiringM.lean).
-pub fn modify_nc_semiring_state(
-    m: &mut NonCommSemiringM<'_>,
-    f: impl FnOnce(SemiringState) -> SemiringState,
-) {
-    let id = m.ctx().semiring_id().clone();
-    modify_with(m.inner_mut(), |s| state_modify_nc_semiring(s, &id, f));
-}
-
 fn apply_state_fn<T: Value>(f: &lean_obj::Obj, x: T) -> T {
     T::from_obj(lean_obj::closure::Closure::cast_ref(f).apply1(x.into_obj()))
-}
-
-/// `State.modifyRing`'s C entry signature (`f` a Lean function).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.modifyRing", boxed)]
-pub fn entry_state_modify_ring(s: State, ring_id: &Nat, f: lean_obj::Obj) -> State {
-    state_modify_ring(s, ring_id, |x| apply_state_fn(&f, x))
-}
-
-/// `State.modifySemiring`'s C entry signature (`f` a Lean function).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.modifySemiring", boxed)]
-pub fn entry_state_modify_semiring(s: State, semiring_id: &Nat, f: lean_obj::Obj) -> State {
-    state_modify_semiring(s, semiring_id, |x| apply_state_fn(&f, x))
-}
-
-/// `State.modifyNCRing`'s C entry signature (`f` a Lean function).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.modifyNCRing", boxed)]
-pub fn entry_state_modify_nc_ring(s: State, ring_id: &Nat, f: lean_obj::Obj) -> State {
-    state_modify_nc_ring(s, ring_id, |x| apply_state_fn(&f, x))
-}
-
-/// `State.modifyNCSemiring`'s C entry signature (`f` a Lean function).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.State.modifyNCSemiring", boxed)]
-pub fn entry_state_modify_nc_semiring(s: State, semiring_id: &Nat, f: lean_obj::Obj) -> State {
-    state_modify_nc_semiring(s, semiring_id, |x| apply_state_fn(&f, x))
 }
 
 fn call_x<M: lean_obj::monad::MonadHandle>(m: &mut M, x: &lean_obj::Obj) -> Res<lean_obj::Obj> {
@@ -387,39 +169,18 @@ pub fn entry_with_check_coeff_dvd(m: &mut RingM<'_>, x: lean_obj::Obj) -> Res<le
     with_check_coeff_dvd(m, |m| call_x(m, &x))
 }
 
-/// `withCheckingNumEq0 k` (`CommRing/EqCnstr.lean`): `k`, then `checkNumEq0Updated` in a `finally`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.withCheckingNumEq0", boxed)]
-pub fn entry_with_checking_num_eq0(m: &mut RingM<'_>, k: lean_obj::Obj) -> Res<()> {
-    let r = call_x(m, &k);
-    crate::grind::arith::comm_ring::eq_cnstr::check_num_eq0_updated(m)?;
-    r.map(|_| ())
-}
-
-/// The `Inhabited` instances' values (spec 002 FR16: built once per process, one object per
-/// distinct closed term, as Lean's closed-term cache shares them).
+/// The values of the handwritten `Inhabited` instances (spec 002 FR16: built once per process, one
+/// object per distinct closed term, as Lean's closed-term cache shares them). The derived ones
+/// (`Semiring`, `Ring`, `CommRing`, `CommSemiring`, `State`) are lib.rs's `derived` line.
 pub mod defaults {
-    use super::{
-        CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
-        CompatCommSemiringState as CommSemiringState, CompatRingState as RingState,
-        CompatRingStateApi as RingStateApi, CompatSemiringState as SemiringState,
-        CompatSemiringStateApi as SemiringStateApi,
-    };
-    use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
+    use lean_obj::{LeanLazy, Nat};
     use lean_types::List;
     use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly};
-    use lean_types::lean::data::persistent_array::PersistentArray;
-    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
     use lean_types::lean::expr::Expr;
-    use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
     use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-        EqCnstr, EqCnstrApi, EqCnstrProof, EqCnstrProofApi, State, StateApi,
+        EqCnstr, EqCnstrApi, EqCnstrProof, EqCnstrProofApi,
     };
-    use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use lean_types::prelude::*;
-    use slean_rt::containers::{
-        PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
-    };
 
     crate::name! {
         INHABITED_EXPR_DUMMY = "_inhabitedExprDummy",
@@ -451,78 +212,6 @@ pub mod defaults {
         )
     });
 
-    /// The empty `PHashMap` of `SemiringState`'s fields.
-    static SEMIRING_MAP_EMPTY: LeanLazy<Obj> =
-        LeanLazy::new(|| PersistentHashMap::<ExprPtr, Obj>::empty().into_obj());
-    /// The empty `PHashMap` of `RingState`'s and `State`'s fields.
-    static RING_MAP_EMPTY: LeanLazy<Obj> =
-        LeanLazy::new(|| PersistentHashMap::<ExprPtr, Obj>::empty().into_obj());
-    /// The empty `PArray` of the (semi)ring states' `vars`.
-    static VARS_EMPTY: LeanLazy<Obj> =
-        LeanLazy::new(|| PersistentArray::<Expr>::empty().into_obj());
-    /// The empty `PArray` of `CommRingState`'s `denoteEntries` and `diseqs`.
-    static COMM_RING_ARRAY_EMPTY: LeanLazy<Obj> =
-        LeanLazy::new(|| PersistentArray::<Obj>::empty().into_obj());
-    /// The empty `PHashSet` of `CommRingState.invSet`.
-    static INV_SET_EMPTY: LeanLazy<Obj> =
-        LeanLazy::new(|| PersistentHashSet::<ExprPtr>::empty().into_obj());
-    /// `#[]`, `State`'s arrays.
-    static ARRAY_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| LArray::<Obj>::new().into_obj());
-
-    static SEMIRING_STATE: LeanLazy<SemiringState> = LeanLazy::new(|| {
-        let m = SEMIRING_MAP_EMPTY.get().clone();
-
-        SemiringState::mk(m.clone(), VARS_EMPTY.get().clone(), m)
-    });
-    static COMM_SEMIRING_STATE: LeanLazy<CommSemiringState> =
-        LeanLazy::new(|| SEMIRING_STATE.get().clone());
-    static RING_STATE: LeanLazy<RingState> = LeanLazy::new(|| {
-        let m = RING_MAP_EMPTY.get().clone();
-
-        // v4.37 added `natCastSet`, `natCasts` and `hasIntCast` (spec 036 FR4).
-
-        RingState::mk(VARS_EMPTY.get().clone(), m.clone(), m)
-    });
-    static COMM_RING_STATE: LeanLazy<CommRingState> = LeanLazy::new(|| {
-        let a = COMM_RING_ARRAY_EMPTY.get().clone();
-
-        CommRingState::mk(
-            RING_STATE.get().clone(),
-            a.clone(),
-            Nat::small(0),
-            Nat::small(0),
-            TreeSet::<EqCnstr>::empty(),
-            List::nil(),
-            a,
-            false,
-            INV_SET_EMPTY.get().clone(),
-            Nat::small(0),
-            lean_types::Option::none(),
-            false,
-        )
-    });
-    static STATE: LeanLazy<State> = LeanLazy::new(|| {
-        let a = ARRAY_EMPTY.get().clone();
-        let m = RING_MAP_EMPTY.get().clone();
-
-        State::mk(
-            LArray::from_obj(a.clone()),
-            m.clone(),
-            LArray::from_obj(a.clone()),
-            m.clone(),
-            LArray::from_obj(a.clone()),
-            m.clone(),
-            LArray::from_obj(a),
-            m,
-            Nat::small(0),
-            false,
-        )
-    });
-
-    pub fn inst_inhabited_comm_semiring_state_default() -> CommSemiringState {
-        COMM_SEMIRING_STATE.get().clone()
-    }
-
     /// `instInhabitedEqCnstrProof` (an `Inhabited` instance is its `default`).
     #[lean_obj::lean_export(
         "Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstrProof",
@@ -538,37 +227,5 @@ pub mod defaults {
     )]
     pub fn inst_inhabited_eq_cnstr() -> EqCnstr {
         EQ_CNSTR.get().clone()
-    }
-    /// `instInhabitedSemiringState.default` (`deriving Inhabited`: every field `{}`).
-    pub fn inst_inhabited_semiring_state_default() -> SemiringState {
-        SEMIRING_STATE.get().clone()
-    }
-    /// `instInhabitedSemiringState`.
-    pub fn inst_inhabited_semiring_state() -> SemiringState {
-        SEMIRING_STATE.get().clone()
-    }
-    /// `instInhabitedRingState.default`.
-    pub fn inst_inhabited_ring_state_default() -> RingState {
-        RING_STATE.get().clone()
-    }
-    /// `instInhabitedRingState`.
-    pub fn inst_inhabited_ring_state() -> RingState {
-        RING_STATE.get().clone()
-    }
-    /// `instInhabitedCommRingState.default` (its `RingState` part is `RingState`'s default).
-    pub fn inst_inhabited_comm_ring_state_default() -> CommRingState {
-        COMM_RING_STATE.get().clone()
-    }
-    /// `instInhabitedCommRingState`.
-    pub fn inst_inhabited_comm_ring_state() -> CommRingState {
-        COMM_RING_STATE.get().clone()
-    }
-    /// `instInhabitedState.default`.
-    pub fn inst_inhabited_state_default() -> State {
-        STATE.get().clone()
-    }
-    /// `instInhabitedState`.
-    pub fn inst_inhabited_state() -> State {
-        STATE.get().clone()
     }
 }

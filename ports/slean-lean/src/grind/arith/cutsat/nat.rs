@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Nat` terms as `Int` terms (`natToInt`,
 //! with proofs of `↑e = e'`), and the nonnegativity facts of `↑a` and of terms built from
 //! nonnegative parts.
@@ -85,8 +85,7 @@ fn nat_to_int_map(
     NatToIntMap::cast_ref(s.nat_to_int_map())
 }
 
-/// `mkNatVar e`: `(↑e, rfl)`, recorded, with `↑e` internalized before `e` is marked as a solver
-/// term.
+/// `mkNatVar e`: `(↑e, rfl)`, recorded, `e` marked as a solver term.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkNatVar", boxed)]
 pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     let key = ExprPtr::mk(e.clone());
@@ -108,8 +107,6 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
         let m = NatToIntMap::from_obj(s.nat_to_int_map().clone()).insert(key, r2);
         s.with_nat_to_int_map(m.into_obj())
     });
-    let generation = crate::grind::goal_types::get_generation(g, &e)?;
-    crate::grind::internalize::internalize_impl(g, e2, generation, LOption::none())?;
     crate::grind::solver_ext::entry_mark_term(
         g,
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
@@ -118,14 +115,6 @@ pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
         e,
     )?;
     Ok(r)
-}
-
-/// `natImage e e'` (private): `e'` maximally shared and internalized at `e`'s generation.
-fn nat_image(g: &mut GoalM<'_>, e: &Expr, e2: Expr) -> Res<Expr> {
-    let e2 = crate::sym::sym_m::share_common(sym(g), e2)?;
-    let generation = crate::grind::goal_types::get_generation(g, e)?;
-    crate::grind::internalize::internalize_impl(g, e2.clone(), generation, LOption::none())?;
-    Ok(e2)
 }
 
 /// `natToInt' e` (private): `(e', h)` with `h : ↑e = e'`.
@@ -172,8 +161,8 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
             let r = match i {
                 0 => crate::data::vocab::expr3::mk_int_add(a2, b2),
                 1 => crate::data::vocab::expr3::mk_int_mul(a2, b2),
-                2 => nat_image(g, e, crate::data::vocab::expr3::mk_int_div(a2, b2))?,
-                _ => nat_image(g, e, crate::data::vocab::expr3::mk_int_mod(a2, b2))?,
+                2 => crate::data::vocab::expr3::mk_int_div(a2, b2),
+                _ => crate::data::vocab::expr3::mk_int_mod(a2, b2),
             };
             return Ok((r, h));
         }
@@ -196,11 +185,7 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
             konst(POW_CONGR.get()),
             [a.clone(), k.clone(), a2.clone(), h1],
         );
-        let r = nat_image(
-            g,
-            e,
-            crate::data::vocab::expr3::mk_int_pow_nat(a2, k.clone()),
-        )?;
+        let r = crate::data::vocab::expr3::mk_int_pow_nat(a2, k.clone());
         return Ok((r, h));
     }
     if let Some([n, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {

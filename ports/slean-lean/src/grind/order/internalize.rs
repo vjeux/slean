@@ -1,9 +1,9 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Internalize.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Order/Internalize.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the order solver's internalization of
 //! inequalities (as normalized constraints `u ≤ v + k`) and offset terms (`e = a + k`), with
 //! `Nat` terms adapted to `Int`. The ring normalizations (`mkCommRingCnstr?`,
-//! `mkNonCommRingCnstr?`, `toOffsetTermCommRing?`, `toOffsetTermNonCommRing?`) stay Lean's and
-//! are reached through `RingM.run`/`NonCommRingM.run`.
+//! `mkNonCommRingCnstr?`, `toOffsetTermCommRing?`, `toOffsetTermNonCommRing?`) run in
+//! `RingM.run`/`NonCommRingM.run` of the structure's ring.
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
@@ -12,10 +12,9 @@ use super::assert::{
     add_edge, propagate_eq_false, propagate_eq_true, propagate_self_eq_false,
     propagate_self_eq_true,
 };
-use super::order_m::CompatOrder as Order;
 use super::order_m::{
-    cnstr_get_weight, get_dist_q, get_order, get_prime, get_struct, get_struct_id, has_lt,
-    modify_struct_with, modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
+    cnstr_get_weight, get_dist_q, get_prime, get_struct, get_struct_id, has_lt, modify_struct_with,
+    modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
 };
 use crate::grind::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::grind::meta_calls::mk_eq_refl;
@@ -34,7 +33,7 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::Co
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResult;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, CnstrKind, ProofInfo, Struct, TermMapEntry, Weight,
+    Cnstr, CnstrKind, ProofInfo, Struct, StructApi as _, TermMapEntry, Weight,
 };
 use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
 use lean_types::prelude::*;
@@ -47,10 +46,6 @@ name! {
     LT = "LT.lt",
     HADD = "HAdd.hAdd",
     HSUB = "HSub.hSub",
-    HMUL_NT = "HMul.hMul",
-    HDIV_NT = "HDiv.hDiv",
-    HMOD_NT = "HMod.hMod",
-    HPOW_NT = "HPow.hPow",
     OF_NAT = "OfNat.ofNat",
     HSMUL = "HSMul.hSMul",
     NAT_CAST_FN = "Nat.cast",
@@ -180,7 +175,7 @@ fn split_rec(p: &Poly) -> (Poly, Poly, Int) {
 }
 
 /// `mkRel s kind lhs rhs`.
-pub fn mk_rel(s: &Order, kind: CnstrKind, lhs: Expr, rhs: Expr) -> Res<Expr> {
+pub fn mk_rel(s: &Struct, kind: CnstrKind, lhs: Expr, rhs: Expr) -> Res<Expr> {
     let rel = match kind {
         CnstrKind::Le => s.le_fn().clone(),
         CnstrKind::Lt => get_bang(s.lt_fn_q())?,
@@ -189,7 +184,7 @@ pub fn mk_rel(s: &Order, kind: CnstrKind, lhs: Expr, rhs: Expr) -> Res<Expr> {
 }
 
 /// `mkLeNorm0 s ringInst lhs rhs`.
-pub fn mk_le_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
+pub fn mk_le_norm0(s: &Struct, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
     app_n(
         konst(LE_NORM0.get(), vec![s.u().clone()]),
         [s.r#type().clone(), ring_inst, s.le_inst().clone(), lhs, rhs],
@@ -197,7 +192,7 @@ pub fn mk_le_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
 }
 
 /// `mkLtNorm0 s ringInst lhs rhs`.
-pub fn mk_lt_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Res<Expr> {
+pub fn mk_lt_norm0(s: &Struct, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Res<Expr> {
     let lt = get_bang(s.lt_inst_q())?;
     Ok(app_n(
         konst(LT_NORM0.get(), vec![s.u().clone()]),
@@ -206,7 +201,7 @@ pub fn mk_lt_norm0(s: &Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Res<Expr
 }
 
 /// `mkEqNorm0 s ringInst lhs rhs`.
-pub fn mk_eq_norm0(s: Order, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
+pub fn mk_eq_norm0(s: Struct, ring_inst: Expr, lhs: Expr, rhs: Expr) -> Expr {
     app_n(
         konst(EQ_NORM0.get(), vec![s.u().clone()]),
         [s.r#type().clone(), ring_inst, lhs, rhs],
@@ -222,7 +217,7 @@ pub fn mk_cnstr_q(
     lhs: Expr,
     rhs: Expr,
 ) -> Res<LOption<Cnstr<Expr>>> {
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     if let Some(ring_id) = s.ring_id_q().get().cloned() {
         let g = m.inner_mut();
         if s.is_comm_ring() {
@@ -453,7 +448,7 @@ pub fn internalize_cnstr(
     boxed
 )]
 pub fn to_offset_term_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<OffsetTermResult>> {
-    let s = get_order(m)?;
+    let s = get_struct(m)?;
     if s.is_partial_inst_q().get().is_none() {
         return Ok(LOption::none());
     }
@@ -584,7 +579,10 @@ pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
 }
 
 /// `alreadyInternalizedHere e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.alreadyInternalizedHere", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.alreadyInternalizedHere",
+    boxed
+)]
 pub fn already_internalized_here(m: &mut OrderM<'_>, e: &Expr) -> Res<bool> {
     let s = get_struct(m)?;
     let k = ExprPtr::mk(e.clone());
@@ -642,7 +640,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
 /// `<` instance is `Option.get!`'s panic and `default`, as in Lean.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCnstrNorm0", boxed, repr(x2 = u8))]
 pub fn mk_cnstr_norm0(
-    s: Order,
+    s: Struct,
     ring_inst: Expr,
     kind: lean_types::lean::meta::tactic::grind::order::types::CnstrKind,
     lhs: Expr,
@@ -673,15 +671,15 @@ pub fn mk_cnstr_norm0(
 
 /// `mkDenote0 s kind lhs rhs` at a ring monad: `rel lhs (rhs + 0)` (`getAddFn`, then
 /// `getIntCastFn`).
-fn mk_denote0<'a, A: crate::sym::arith::monad::ArithM<'a>>(
+fn mk_denote0<'a, A: crate::grind::arith::comm_ring::arith_insts::RingOps<'a>>(
     d: &mut A,
-    s: &Order,
+    s: &Struct,
     kind: CnstrKind,
     lhs: Expr,
     rhs: Expr,
 ) -> Res<Expr> {
-    let add = crate::sym::arith::functions::get_add_fn(d)?;
-    let int_cast = crate::sym::arith::functions::get_int_cast_fn(d)?;
+    let add = crate::grind::arith::comm_ring::functions::get_add_fn(d)?;
+    let int_cast = crate::grind::arith::comm_ring::functions::get_int_cast_fn(d)?;
     let zero = Expr::app(
         int_cast,
         crate::data::vocab::expr3::mk_int_lit(&Int::from_i64(0)),
@@ -690,16 +688,18 @@ fn mk_denote0<'a, A: crate::sym::arith::monad::ArithM<'a>>(
 }
 
 /// The ring's `ringInst` (`(← getRing).ringInst`).
-fn ring_inst_of<'a, A: crate::sym::arith::monad::ArithM<'a>>(d: &mut A) -> Res<Expr> {
-    use lean_types::lean::meta::sym::arith::types::RingApi as _;
+fn ring_inst_of<'a, A: crate::grind::arith::comm_ring::arith_insts::RingOps<'a>>(
+    d: &mut A,
+) -> Res<Expr> {
+    use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::RingApi as _;
     Ok(d.get_ring()?.ring_inst().clone())
 }
 
 /// The constraint of two terms that are not arithmetic: `lhs ≤ rhs + 0` (or `<`), proved by
 /// `mkCnstrNorm0`.
-fn non_arith_cnstr<'a, A: crate::sym::arith::monad::ArithM<'a>>(
+fn non_arith_cnstr<'a, A: crate::grind::arith::comm_ring::arith_insts::RingOps<'a>>(
     d: &mut A,
-    s: &Order,
+    s: &Struct,
     kind: CnstrKind,
     lhs: Expr,
     rhs: Expr,
@@ -723,7 +723,7 @@ fn non_arith_cnstr<'a, A: crate::sym::arith::monad::ArithM<'a>>(
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkCommRingCnstr?", boxed, repr(x1 = u8))]
 pub fn mk_comm_ring_cnstr_q(
     m: &mut RingM<'_>,
-    s: Order,
+    s: Struct,
     kind: CnstrKind,
     lhs: Expr,
     rhs: Expr,
@@ -735,13 +735,13 @@ pub fn mk_comm_ring_cnstr_q(
     {
         return non_arith_cnstr(&mut RingArith(m), &s, kind, lhs, rhs);
     }
-    let Some(lhs) = crate::grind::arith::comm_ring::reify::reify_q(m, lhs, false)?
+    let Some(lhs) = crate::grind::arith::comm_ring::reify::reify_q(m, lhs, false, Nat::small(0))?
         .get()
         .cloned()
     else {
         return Ok(LOption::none());
     };
-    let Some(rhs) = crate::grind::arith::comm_ring::reify::reify_q(m, rhs, false)?
+    let Some(rhs) = crate::grind::arith::comm_ring::reify::reify_q(m, rhs, false, Nat::small(0))?
         .get()
         .cloned()
     else {
@@ -765,13 +765,13 @@ pub fn mk_comm_ring_cnstr_q(
     };
     let lhs2 = crate::sym::arith::poly::poly_to_expr(&lhs2);
     let rhs2 = crate::sym::arith::poly::poly_to_expr(&rhs2);
-    let u = crate::sym::arith::denote_expr::denote_ring_expr(&mut RingArith(m), &lhs2)?;
+    let u =
+        crate::grind::arith::comm_ring::denote_expr::denote_ring_expr(&mut RingArith(m), &lhs2)?;
     let u = crate::sym::sym_m::share_common(sym(m.inner_mut()), u)?;
-    let v = crate::sym::arith::denote_expr::denote_ring_expr(&mut RingArith(m), &rhs2)?;
+    let v =
+        crate::grind::arith::comm_ring::denote_expr::denote_ring_expr(&mut RingArith(m), &rhs2)?;
     let v = crate::sym::sym_m::share_common(sym(m.inner_mut()), v)?;
     let rhs2 = RingExpr::add(rhs2, RingExpr::int_cast(k.clone()));
-
-    use lean_types::lean::meta::sym::arith::types::OrderApi as _;
 
     let h = match kind {
         CnstrKind::Le => crate::grind::arith::comm_ring::proof::mk_le_iff_proof(
@@ -798,7 +798,8 @@ pub fn mk_comm_ring_cnstr_q(
             rhs2.clone(),
         )?,
     };
-    let rhs_e = crate::sym::arith::denote_expr::denote_ring_expr(&mut RingArith(m), &rhs2)?;
+    let rhs_e =
+        crate::grind::arith::comm_ring::denote_expr::denote_ring_expr(&mut RingArith(m), &rhs2)?;
     let e = mk_rel(&s, kind, u.clone(), rhs_e)?;
     Ok(LOption::some(Cnstr::mk(kind, u, v, k, e, LOption::some(h))))
 }
@@ -808,7 +809,7 @@ pub fn mk_comm_ring_cnstr_q(
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNonCommRingCnstr?", boxed, repr(x1 = u8))]
 pub fn mk_non_comm_ring_cnstr_q(
     m: &mut NonCommRingM<'_>,
-    s: Order,
+    s: Struct,
     kind: CnstrKind,
     lhs: Expr,
     rhs: Expr,
@@ -820,13 +821,13 @@ pub fn mk_non_comm_ring_cnstr_q(
     {
         return non_arith_cnstr(&mut NcRingArith(m), &s, kind, lhs, rhs);
     }
-    let Some(lhs) = crate::grind::arith::comm_ring::reify::ncreify_q(m, lhs, false)?
+    let Some(lhs) = crate::grind::arith::comm_ring::reify::ncreify_q(m, lhs, false, Nat::small(0))?
         .get()
         .cloned()
     else {
         return Ok(LOption::none());
     };
-    let Some(rhs) = crate::grind::arith::comm_ring::reify::ncreify_q(m, rhs, false)?
+    let Some(rhs) = crate::grind::arith::comm_ring::reify::ncreify_q(m, rhs, false, Nat::small(0))?
         .get()
         .cloned()
     else {
@@ -846,13 +847,13 @@ pub fn mk_non_comm_ring_cnstr_q(
     };
     let lhs2 = crate::sym::arith::poly::poly_to_expr(&lhs2);
     let rhs2 = crate::sym::arith::poly::poly_to_expr(&rhs2);
-    let u = crate::sym::arith::denote_expr::denote_ring_expr(&mut NcRingArith(m), &lhs2)?;
+    let u =
+        crate::grind::arith::comm_ring::denote_expr::denote_ring_expr(&mut NcRingArith(m), &lhs2)?;
     let u = crate::sym::sym_m::share_common(sym(m.inner_mut()), u)?;
-    let v = crate::sym::arith::denote_expr::denote_ring_expr(&mut NcRingArith(m), &rhs2)?;
+    let v =
+        crate::grind::arith::comm_ring::denote_expr::denote_ring_expr(&mut NcRingArith(m), &rhs2)?;
     let v = crate::sym::sym_m::share_common(sym(m.inner_mut()), v)?;
     let rhs2 = RingExpr::add(rhs2, RingExpr::int_cast(k.clone()));
-
-    use lean_types::lean::meta::sym::arith::types::OrderApi as _;
 
     let h = match kind {
         CnstrKind::Le => crate::grind::arith::comm_ring::proof::mk_non_comm_le_iff_proof(
@@ -879,7 +880,8 @@ pub fn mk_non_comm_ring_cnstr_q(
             rhs2.clone(),
         )?,
     };
-    let rhs_e = crate::sym::arith::denote_expr::denote_ring_expr(&mut NcRingArith(m), &rhs2)?;
+    let rhs_e =
+        crate::grind::arith::comm_ring::denote_expr::denote_ring_expr(&mut NcRingArith(m), &rhs2)?;
     let e = mk_rel(&s, kind, u.clone(), rhs_e)?;
     Ok(LOption::some(Cnstr::mk(kind, u, v, k, e, LOption::some(h))))
 }
@@ -894,7 +896,7 @@ pub fn to_offset_term_comm_ring_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Off
     use crate::grind::arith::comm_ring::arith_insts::RingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
     use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResultApi as _;
-    let Some(e) = crate::grind::arith::comm_ring::reify::reify_q(m, e, false)?
+    let Some(e) = crate::grind::arith::comm_ring::reify::reify_q(m, e, false, Nat::small(0))?
         .get()
         .cloned()
     else {
@@ -908,7 +910,7 @@ pub fn to_offset_term_comm_ring_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Off
     };
     let k = crate::sym::arith::poly::poly_get_const(&p);
     let p = slean_init::tactics::init::grind::ring::comm_solver::add_const(p, &k.neg());
-    let a = crate::sym::arith::denote_expr::denote_poly(&mut RingArith(m), &p)?;
+    let a = crate::grind::arith::comm_ring::denote_expr::denote_poly(&mut RingArith(m), &p)?;
     let a = crate::sym::sym_m::share_common(sym(m.inner_mut()), a)?;
     let h = crate::grind::arith::comm_ring::proof::mk_term_eq_proof(
         m,
@@ -934,7 +936,7 @@ pub fn to_offset_term_non_comm_ring_q(
     use crate::grind::arith::comm_ring::arith_insts::NcRingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
     use lean_types::lean::meta::tactic::grind::order::internalize::OffsetTermResultApi as _;
-    let Some(e) = crate::grind::arith::comm_ring::reify::ncreify_q(m, e, false)?
+    let Some(e) = crate::grind::arith::comm_ring::reify::ncreify_q(m, e, false, Nat::small(0))?
         .get()
         .cloned()
     else {
@@ -943,7 +945,7 @@ pub fn to_offset_term_non_comm_ring_q(
     let p = slean_init::tactics::init::grind::ring::comm_solver::to_poly_nc(e.clone());
     let k = crate::sym::arith::poly::poly_get_const(&p);
     let p = slean_init::tactics::init::grind::ring::comm_solver::add_const(p, &k.neg());
-    let a = crate::sym::arith::denote_expr::denote_poly(&mut NcRingArith(m), &p)?;
+    let a = crate::grind::arith::comm_ring::denote_expr::denote_poly(&mut NcRingArith(m), &p)?;
     let a = crate::sym::sym_m::share_common(sym(m.inner_mut()), a)?;
     let h = crate::grind::arith::comm_ring::proof::mk_non_comm_term_eq_proof(
         m,
