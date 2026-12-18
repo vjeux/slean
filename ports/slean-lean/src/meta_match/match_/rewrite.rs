@@ -1,13 +1,12 @@
-//! `Lean.Meta.Match.Rewrite` (`Lean/Meta/Match/Rewrite.lean`): rewriting an `ite`, `dite` or
-//! `cond` with a hypothesis, and a matcher application with its congruence equation.
+//! `Lean.Meta.Match.Rewrite` (Lean v4.37.0's `Lean/Meta/Match/Rewrite.lean`): rewriting an
+//! `ite`, `dite` or `cond` with a hypothesis, and a matcher application with its congruence
+//! equation.
 
 use crate::meta::basic::MetaM;
 use crate::meta_match::util::*;
-#[allow(unused_imports)] // MVarId: the v4.36 rwMatcher body
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
 use lean_types::prelude::*;
-// Read by the v4.36 rwMatcher body only (v4.37 forwards it).
 
 use crate::core::rt::message::{indent_d, indent_expr, of_list};
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
@@ -26,8 +25,6 @@ crate::meta_match_name! {
     BOOL_COND_POS = "Bool.cond_pos",
     BOOL_COND_NEG = "Bool.cond_neg",
 }
-
-// Read by rwMatcher's v4.36 body only (v4.37 forwards it).
 
 crate::meta_match_name! {
     PSUM_CASES_ON = "PSum.casesOn",
@@ -239,8 +236,7 @@ fn rw_matcher_core(
                     continue;
                 }
                 let h_type = get_mvar_type(m, h)?;
-                // v4.37's compiled `isEqnThmHypothesis` borrows its argument.
-                if crate::simp::rewrite::exports::is_eqn_thm_hypothesis(h_type.clone()) {
+                if crate::simp::rewrite::is_eqn_thm_hypothesis(&h_type) {
                     or_else(
                         m,
                         |m| {
@@ -272,6 +268,8 @@ fn rw_matcher_core(
                         },
                     )?;
                 } else if crate::data::util::recognizers::is_heq(&h_type) {
+                    // Splitting may provide an `Eq` hypothesis where the matcher equation
+                    // requires `HEq`.
                     or_else(
                         m,
                         |m| {
@@ -285,7 +283,25 @@ fn rw_matcher_core(
                                     crate::meta::meta_tactic::refl::exports::hrefl(m, h.clone())
                                         .map(drop)
                                 },
-                                |m| throw_error(m, m!("Failed to resolve `", of_goal(h), "`")),
+                                |m| {
+                                    or_else(
+                                        m,
+                                        |m| {
+                                            let h2 =
+                                                crate::meta::meta_tactic::refl::heq_of_eq(m, h)?;
+                                            crate::meta::meta_tactic::assumption::exports::assumption(
+                                                m, h2,
+                                            )
+                                            .map(drop)
+                                        },
+                                        |m| {
+                                            throw_error(
+                                                m,
+                                                m!("Failed to resolve `", of_goal(h), "`"),
+                                            )
+                                        },
+                                    )
+                                },
                             )
                         },
                     )?;
@@ -341,8 +357,6 @@ fn rw_matcher_core(
 /// `rwMatcher altIdx e`: the matcher application `e` rewritten with the congruence equation of
 /// its alternative `altIdx`, or `e` unchanged without a proof.
 pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> {
-    // Held on v4.37 (it also resolves an `Eq` hypothesis where the matcher equation needs `HEq`):
-    // Rust callers reach the compiled original.
     {
         if is_app_of(e, PSUM_CASES_ON.get()) || is_app_of(e, PSIGMA_CASES_ON.get()) {
             let mut e = e.clone();

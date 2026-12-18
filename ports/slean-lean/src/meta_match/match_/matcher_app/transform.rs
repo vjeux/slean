@@ -658,9 +658,8 @@ pub fn transform(
                     );
                 }
                 let alt_type = instantiate_forall(m, alt_type, &ys)?;
-                // Past the thunking unit parameter, if present: v4.37 reads the splitter's (which
-                // can have one even if the matcher has none, e.g. when it eliminates `n@5`'s
-                // variables); up to v4.36 the matcher's.
+                // Past the splitter's thunking unit parameter, if present: the splitter can have
+                // one even if the matcher has none, e.g. when it eliminates the variables of `n@5`.
                 let unit_thunk = splitter_alt_info.has_unit_thunk();
                 let alt_type = if unit_thunk {
                     instantiate_forall(m, &alt_type, &[mk_const0(UNIT_UNIT.get())])?
@@ -1662,8 +1661,6 @@ pub mod generic_transform {
     /// arguments), the alternative's index last in `c`.
     fn splitter_alt_body(c: &[Obj], ys: Obj, fargs: Obj, flags: Flags) -> Obj {
         let i = c[c.len() - 1].unbox().expect("index");
-        let mi = ma(c).to_matcher_info();
-        let alt_info = mi.alt_infos().get(i).cloned().expect("altInfo");
         let splitter_info = MatchEqns::cast_ref(&c[MATCH_EQNS])
             .splitter_match_info()
             .alt_infos()
@@ -1681,10 +1678,11 @@ pub mod generic_transform {
             .get(i)
             .cloned()
             .unwrap_or_else(default_expr);
-        let has_unit_thunk = alt_info.has_unit_thunk();
+        // Past the splitter's thunking unit parameter, if present: the splitter can have one even
+        // if the matcher has none, e.g. when it eliminates the variables of `n@5`.
+        let has_unit_thunk = splitter_info.has_unit_thunk();
         let inst = meta(vec![alt_type.into_obj(), ys.clone()], move |m, caps| {
             let alt_type = instantiate_forall(m, Expr::cast_ref(&caps[0]), &exprs(&caps[1]))?;
-            // Past the thunking unit parameter, if present.
             Ok(if has_unit_thunk {
                 instantiate_forall(m, &alt_type, &[mk_const0(UNIT_UNIT.get())])?
             } else {
