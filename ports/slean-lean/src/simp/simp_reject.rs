@@ -78,7 +78,7 @@ pub fn rigid_mismatch(
     }
     let cfg = m.config_ref().clone();
     let hints = if lean_types::lean::meta::basic::ConfigApi::unification_hints(&cfg) {
-        let h = crate::meta::unification_hint::recorded_hints(m.inner_mut())?;
+        let h = crate::meta::unification_hint::unification_hints(m.inner_mut())?;
         use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
         let tree = h.discr_tree().clone();
         // A hint keyed by a star or an `other` applies to any term.

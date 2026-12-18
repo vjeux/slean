@@ -4,21 +4,14 @@
 use super::*;
 use crate::core::rt::message::indent_d;
 use crate::core::rt::options::get_bool;
-use lean_obj::LString;
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::level::Level;
 
 crate::meta_match_name! {
-    GET_OBJ_TAG_NAT = "getObjTagNat",
     NAT = "Nat",
     X = "x",
-}
-
-/// `mkCtorIdxImplName indName`.
-fn mk_ctor_idx_impl_name(ind_name: &Name) -> Name {
-    Name::str(ctor_idx_name(ind_name), LString::new("_impl"))
 }
 
 /// `isCtorIdxCore? env declName`.
@@ -124,58 +117,17 @@ fn mark_meta_like(m: &mut MetaM<'_>, ind_name: &Name, decl_name: &Name) {
     }
 }
 
-/// `mkCtorIdxImpl indName levelParams declType`: the `unsafe` implementation reading the
-/// object's tag.
-fn mk_ctor_idx_impl(
-    m: &mut MetaM<'_>,
-    ind_name: &Name,
-    level_params: &List<Name>,
-    decl_type: &Expr,
-) -> R<Name> {
-    let impl_name = mk_ctor_idx_impl_name(ind_name);
-    let value = m.forall_telescope(decl_type.clone(), false, |m, args, _| {
-        let discr = args.last().cloned().unwrap_or_else(default_expr);
-        let ind_type = infer_type(m, &discr)?;
-        let u = get_level(m, &ind_type)?;
-        let body = mk_app_n(
-            mk_const(GET_OBJ_TAG_NAT.get().clone(), list(vec![u])),
-            &[ind_type, discr],
-        );
-        mk_lambda_fvars(m, args, body)
-    })?;
-    let decl = Declaration::defn_decl(DefinitionVal::mk(
-        ConstantVal::mk(impl_name.clone(), level_params.clone(), decl_type.clone()),
-        value,
-        ReducibilityHints::opaque(),
-        DefinitionSafety::Unsafe,
-        List::cons(impl_name.clone(), List::nil()),
-    ));
-    add_decl(m, decl.clone())?;
-    let n = impl_name.clone();
-    modify_env(m, |env| {
-        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
-    });
-    add_protected(m, &impl_name);
-    mark_meta_like(m, ind_name, &impl_name);
-    set_inline_attribute(m, &impl_name, 4)?;
-    compile_decl(m, decl)?;
-    Ok(impl_name)
-}
-
 /// `mkCtorIdx indName`: declares `indName.ctorIdx`.
 pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    // spec 036 FR5: v4.33 also emits the deprecated `<Ind>.toCtorIdx` alias for enum types.
-    {
-        let exporting = !is_private_name(ind_name);
-        with_exporting(m, exporting, |m| {
-            let msg = m!(
-                "failed to construct `T.ctorIdx` for `",
-                of_const_name(ind_name),
-                "`:"
-            );
-            prepend_error(m, msg, |m| mk_ctor_idx_core(m, ind_name))
-        })
-    }
+    let exporting = !is_private_name(ind_name);
+    with_exporting(m, exporting, |m| {
+        let msg = m!(
+            "failed to construct `T.ctorIdx` for `",
+            of_const_name(ind_name),
+            "`:"
+        );
+        prepend_error(m, msg, |m| mk_ctor_idx_core(m, ind_name))
+    })
 }
 
 fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
@@ -291,42 +243,15 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                     crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
                 });
                 add_protected(m, &decl_name);
-                mark_meta_like(m, ind_name, &decl_name);
                 if num_ctors == 1 {
                     set_inline_attribute(m, &decl_name, 2)?;
-                } else {
-                    if !crate::compiler::lcnf::util::entries::is_runtime_builtin_type(ind_name) {
-                        let impl_name =
-                            mk_ctor_idx_impl(m, ind_name, ind_cval.level_params(), &decl_type)?;
-                        set_implemented_by(m, &decl_name, &impl_name)?;
-                    }
                 }
+                mark_meta_like(m, ind_name, &decl_name);
                 compile_decl(m, decl)?;
                 enable_realizations_for_const(m, &decl_name)
             })
         },
     )
-}
-
-/// `setImplementedBy declName impName` at `MetaM`.
-pub fn set_implemented_by(m: &mut MetaM<'_>, decl_name: &Name, imp_name: &Name) -> R<()> {
-    use lean_types::init::prelude::ExceptView;
-    let r = crate::compiler_ir::compiler::implemented_by_attr::set_implemented_by(
-        m.env().clone(),
-        decl_name.clone(),
-        imp_name.clone(),
-    );
-    match r.view() {
-        ExceptView::Ok { a0: a } => {
-            let env = a.clone();
-            modify_env(m, |_| env);
-            Ok(())
-        }
-        ExceptView::Error { a0: e } => {
-            let msg = crate::core::rt::message::of_str(e.as_str());
-            throw_error(m, msg)
-        }
-    }
 }
 
 /// The compiled entries.
@@ -359,21 +284,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.mkCtorIdx", boxed)]
     pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
         super::mk_ctor_idx(m, &ind_name)
-    }
-
-    /// `mkCtorIdxImplName indName`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImplName")]
-    pub fn mk_ctor_idx_impl_name_e(ind_name: Name) -> Name {
-        super::mk_ctor_idx_impl_name(&ind_name)
-    }
-    /// `mkCtorIdxImpl indName levelParams declType`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImpl", boxed)]
-    pub fn mk_ctor_idx_impl_e(
-        m: &mut MetaM<'_>,
-        ind_name: Name,
-        level_params: List<Name>,
-        decl_type: Expr,
-    ) -> R<Name> {
-        super::mk_ctor_idx_impl(m, &ind_name, &level_params, &decl_type)
     }
 }

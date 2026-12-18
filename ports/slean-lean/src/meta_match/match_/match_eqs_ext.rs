@@ -93,8 +93,6 @@ pub mod exports {
                 f.into_obj(),
                 &mode,
                 crate::meta_match::names::anonymous(),
-                true,
-                lean_types::compat::write_log_unlogged(),
             )
         });
         Ok(())
@@ -118,46 +116,14 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
             ::lean_obj::retype(eqn.clone()),
         ));
     }
-    let map = match crate::data::data::persistent_hash_map::find_q(
-        name_beq(),
-        name_hash(),
-        &map,
-        n.clone(),
-    )
-    .get()
-    {
-        Some(prev) => {
-            let same = prev.eqn_names().len() == me.eqn_names().len()
-                && prev
-                    .eqn_names()
-                    .iter()
-                    .zip(me.eqn_names().iter())
-                    .all(|(a, b)| a == b);
-            if !same {
-                let msg = format!(
-                    "match equations for `{}` are already registered",
-                    name_to_string(n)
-                );
-                lean_panic(
-                    map,
-                    "Lean.Meta.Match.MatchEqsExt",
-                    "Lean.Meta.Match.registerMatchEqns",
-                    49,
-                    10,
-                    &msg,
-                )
-            } else {
-                map
-            }
-        }
-        None => ::lean_obj::retype(crate::data::data::persistent_hash_map::insert(
+    let map: PersistentHashMap<Name, MatchEqns> =
+        ::lean_obj::retype(crate::data::data::persistent_hash_map::insert(
             name_beq(),
             name_hash(),
             map,
             n.clone(),
             me.clone(),
-        )),
-    };
+        ));
     MatchEqnsExtState::mk(map.into_obj(), eqns.into_obj())
 }
 

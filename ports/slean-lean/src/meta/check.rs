@@ -351,13 +351,12 @@ fn has_type_simple_msg(
     compose(msg, trailing)
 }
 
-/// `mkHasTypeButIsExpectedMsg._lam_0 config givenType expectedType trailing?`: the lazy message's
-/// body, at the caller's configuration. When the types' types are defeq (guarded), the exposed
-/// types follow "has type"/"but is expected to have type"; otherwise their sorts follow too. Any
-/// non-runtime exception falls back to the first form. Then the unfolded-axioms note.
+/// `mkHasTypeButIsExpectedMsg._lam_0 givenType expectedType trailing?`: the lazy message's body.
+/// When the types' types are defeq (guarded), the exposed types follow "has type"/"but is expected
+/// to have type"; otherwise their sorts follow too. Any non-runtime exception falls back to the
+/// first form. Then the unfolded-axioms note.
 pub fn mk_has_type_lam_0(
     m: &mut MetaM<'_>,
-    config: lean_obj::Obj,
     given: lean_obj::Obj,
     expected: lean_obj::Obj,
     trailing: &lean_obj::Obj,
@@ -369,8 +368,8 @@ pub fn mk_has_type_lam_0(
         lean_types::Option::<crate::core::rt::message::MessageData>::cast_ref(trailing)
             .get()
             .cloned();
-    let body = |m: &mut MetaM<'_>| -> MetaResult<lean_obj::Obj> {
-        let (g0, e0, tr0) = (given.clone(), expected.clone(), trailing.clone());
+    let (g0, e0, tr0) = (given.clone(), expected.clone(), trailing.clone());
+    {
         let msg = lean_obj::except::try_catch(
             m,
             |m| {
@@ -413,17 +412,12 @@ pub fn mk_has_type_lam_0(
         )?;
         let note = mk_unfold_axioms_note(m, &given, &expected)?;
         Ok(compose(msg, note).into_obj())
-    };
-
-    {
-        let config = lean_types::lean::meta::basic::Config::from_obj(config);
-        crate::meta::imports::with_config(m, config, body)
     }
 }
 
 /// `mkHasTypeButIsExpectedMsg givenType expectedType trailing? trailingExprs`: a
-/// `MessageData.ofLazyM` over the expressions and the body above at the current configuration
-/// (`pap` of its boxed form, as the compiled code builds it).
+/// `MessageData.ofLazyM` over the expressions and the body above (`pap` of its boxed form, as the
+/// compiled code builds it).
 pub fn mk_has_type_but_is_expected_msg(
     m: &mut MetaM<'_>,
     given: Expr,
@@ -434,12 +428,11 @@ pub fn mk_has_type_but_is_expected_msg(
     use lean_obj::Value as _;
     lean_obj::import! {
         pap fn lam_0(
-            config: lean_obj::Obj,
             given: Expr,
             expected: Expr,
             trailing: lean_types::Option<crate::core::rt::message::MessageData>,
         ) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed" / 9;
+            "l_Lean_Meta_mkHasTypeButIsExpectedMsg___redArg___lam__0___boxed" / 8;
     }
     let mut es = lean_obj::LArray::new()
         .push(given.clone())
@@ -447,8 +440,8 @@ pub fn mk_has_type_but_is_expected_msg(
     for x in trailing_exprs.iter() {
         es = es.push(x.clone());
     }
-    let config = m.config_ref().clone().into_obj();
-    let f = lam_0(config, given, expected, trailing).into_obj();
+    let _ = m;
+    let f = lam_0(given, expected, trailing).into_obj();
     Ok(crate::meta::basic_misc::message_data_of_lazy_m(f, es))
 }
 
@@ -579,21 +572,9 @@ pub fn add_pp_explicit_to_expose_diff(
     }
     let saved = crate::meta::basic_state::save_state(m)?;
     let r = (|| {
-        // From v4.36 the traces `visit` adds are dropped (`traceState` saved and set back); v4.35
-        // and earlier keep them (spec 036 FR5).
-        let trace_state = Some(
-            m.inner()
-                .with_state(|s: &lean_types::lean::core_m::State| s.trace_state().clone()),
-        );
         let a = m.instantiate_mvars(a);
         let b = m.instantiate_mvars(b);
-        let r = expose_diff_visit(m, a, b)?;
-        if let Some(trace_state) = trace_state {
-            m.inner_mut()
-                .state()
-                .update(|s| s.with_trace_state(trace_state));
-        }
-        Ok(r)
+        expose_diff_visit(m, a, b)
     })();
     crate::meta::basic_state::saved_state_restore(m, &saved)?;
     r
@@ -979,14 +960,13 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0", via = "Lean.Meta.MetaM", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn mk_has_type_lam_0(
         m: &mut MetaM<'_>,
-        config: lean_obj::Obj,
         given: lean_obj::Obj,
         expected: lean_obj::Obj,
         trailing: &lean_obj::Obj,
     ) -> MetaResult<lean_obj::Obj> {
-        super::mk_has_type_lam_0(m, config, given, expected, trailing)
+        super::mk_has_type_lam_0(m, given, expected, trailing)
     }
-    #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg", boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed)]
     pub fn mk_has_type_but_is_expected_msg(
         m: &mut MetaM<'_>,
         given: Expr,

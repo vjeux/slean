@@ -214,7 +214,7 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     if t.is_mvar() {
         return Ok(false);
     }
-    let hints = get_recorded_hints(m.inner_mut())?;
+    let hints = unification_hints(m.inner_mut())?;
     use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
     let tree = hints.discr_tree().clone();
     let no_match = {
@@ -397,8 +397,8 @@ pub mod exports {
 }
 
 /// `instInhabitedUnificationHints`, built once: compiled code reads it as a closed term, and
-/// building the default (an empty `PersistentHashMap`, 32 entries) on every `getRecordedHints`
-/// was 2% of lean-bench core/simp (`tryUnificationHints` runs on most `isDefEq` failures).
+/// building the default (an empty `PersistentHashMap`, 32 entries) on every lookup was 2% of
+/// lean-bench core/simp (`tryUnificationHints` runs on most `isDefEq` failures).
 static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
     lean_types::init::prelude::Inhabited<
         lean_types::lean::meta::unification_hint::UnificationHints,
@@ -409,18 +409,10 @@ static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
     >,
 );
 
-/// `getRecordedHints` (private, UnificationHint.lean:104): the extension's generation recorded
-/// (`recordExtGenAccess`, inside a recording computation), then its state read with
-/// `genRecorded := true`.
-/// [`get_recorded_hints`] for simp's candidate rejector (spec 023, tactics): a hint keyed by
-/// a head it compares may equate what the heads tell apart.
-pub fn recorded_hints(
-    m: &mut crate::core::rt::core_m::CoreM<'_>,
-) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {
-    get_recorded_hints(m)
-}
-
-fn get_recorded_hints(
+/// `unificationHintExtension.getState (← getEnv)`: the unification hints in effect. Also simp's
+/// candidate rejector's (spec 023, tactics): a hint keyed by a head it compares may equate what
+/// the heads tell apart.
+pub fn unification_hints(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
 ) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {
     use crate::core::rt::core_m::CoreOps as _;
@@ -436,12 +428,6 @@ fn get_recorded_hints(
             .clone(),
     );
     let env_ext = ext.ext().to_env_extension().clone();
-    crate::meta::imports::record_ext_gen_access(
-        m,
-        lean_types::lean::environment::EnvExtension::from_obj(lean_obj::Value::into_obj(
-            env_ext.clone(),
-        )),
-    )?;
     let env = m.env().clone();
     // slean-env's `ScopedEnvExtension.getState` port, called directly (not through the C entry)
     use lean_obj::Value as _;
@@ -452,7 +438,6 @@ fn get_recorded_hints(
         ScopedEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext.as_obj()),
         env,
         env_ext.async_mode(),
-        true,
     );
     Ok(lean_obj::Value::from_obj(s))
 }

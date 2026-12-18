@@ -693,17 +693,7 @@ fn core_state(
         0,
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: lean_obj::Obj = {
-        lean_types::compat::recorded_deps_mk(
-            LArray::new(),
-            opts_api::empty(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        )
-        .into_obj()
-    };
+    let recorded_deps: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let info_state = InfoState::mk(
         true,
         Value::from_obj(
@@ -1219,7 +1209,7 @@ lean_obj::import! {
 /// := Internal.getDefaultMaxMemory ()}`: its `initFn` (`ref := decl_name%`, the private
 /// `maxMemory`, no description).
 #[lean_obj::lean_export(
-    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1059550402._hygCtx._hyg.2",
+    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.3125322801._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -1235,7 +1225,7 @@ pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<
 /// `builtin_initialize timeout : Lean.Option Nat ← Lean.Option.register `timeout {defValue :=
 /// Internal.getDefaultMaxHeartbeat ()}`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.2938679178._hygCtx._hyg.2",
+    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1197438456._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -1251,7 +1241,7 @@ pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj
 /// `builtin_initialize verbose : Lean.Option Bool ← Lean.Option.register `verbose {defValue :=
 /// Internal.getDefaultVerbose ()}`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1321479241._hygCtx._hyg.2",
+    "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1212703299._hygCtx._hyg.2",
     io,
     boxed
 )]

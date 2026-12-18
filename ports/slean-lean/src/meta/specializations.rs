@@ -46,11 +46,6 @@ pub fn add_message_context_full(m: &mut MetaM<'_>, msg: Obj) -> MetaResult<Obj> 
 /// `throwError msg` in `MetaM` (Lean/Exception.lean): the message given its full context, at the
 /// current reference.
 #[lean_obj::lean_export(
-    "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabSimpArg.spec_3.spec_6._redArg",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
-#[lean_obj::lean_export(
     "Lean.throwError._at_.Lean.throwErrorAt._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_0.spec_0._redArg",
     via = "Lean.Meta.MetaM",
     boxed

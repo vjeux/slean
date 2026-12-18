@@ -142,7 +142,7 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
                 [p.clone(), lrest, land, lh],
             );
             let mid = mk_forall_fvars(m, &x, crate::data::vocab::expr3::mk_and(a, b))?;
-            let r = crate::meta::app_builder::exports::mk_eq_trans_core_prop_e(
+            let r = crate::meta::app_builder::mk_eq_trans_core_prop(
                 t.clone(),
                 mid,
                 crate::data::vocab::expr3::mk_and(lhs.clone(), rhs.clone()),
@@ -201,7 +201,7 @@ fn go(m: &mut MetaM<'_>, t: &Expr) -> Res<GoResult> {
             p,
             crate::data::vocab::expr3::mk_and(a, b),
         );
-        let r = crate::meta::app_builder::exports::mk_eq_trans_core_prop_e(
+        let r = crate::meta::app_builder::mk_eq_trans_core_prop(
             t.clone(),
             mid,
             crate::data::vocab::expr3::mk_and(lhs.clone(), rhs.clone()),

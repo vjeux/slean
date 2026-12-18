@@ -61,28 +61,6 @@ fn lambda_bounded_telescope<T>(
     )
 }
 
-/// `withLocalDeclNoLocalInstanceUpdate name bi type x`.
-fn with_local_decl_no_local_instance_update<T>(
-    m: &mut MetaM<'_>,
-    name: &lean_types::init::prelude::Name,
-    bi: BinderInfo,
-    ty: &Expr,
-    x: impl FnOnce(&mut MetaM<'_>, Expr) -> R<T>,
-) -> R<T> {
-    let fvar_id = m.mk_fresh_fvar_id();
-    let ctx = m.context().clone();
-    let lctx = crate::data::vocab::local_context::mk_local_decl(
-        ctx.lctx().clone(),
-        fvar_id.clone(),
-        name.clone(),
-        ty.clone(),
-        lean_types::lean::expr::BinderInfo::from_repr(bi as u8),
-        lean_types::lean::local_context::LocalDeclKind::from_repr(0),
-    );
-    let ctx = ctx.with_lctx(lctx);
-    m.with_meta_ctx(&ctx, |m| x(m, mk_fvar(&fvar_id)))
-}
-
 /// `updateAlts unrefinedArgType typeNew altNumParams alts refined i` (for `addArg`).
 fn update_alts(
     m: &mut MetaM<'_>,
@@ -131,26 +109,29 @@ fn update_alts(
                     )
                 },
             )?;
-            let d = crate::meta::meta_basic::exports::whnf_forall(m, d)?;
-            let ExprView::ForallE {
-                binder_name: n,
-                binder_type: t,
-                binder_info: bi,
-                ..
-            } = d.view()
-            else {
-                return throw_error(m, m!("unexpected type at MatcherApp.addArg"));
-            };
-            let (n, t, bi) = (n.clone(), t.clone(), bi.clone());
-            with_local_decl_no_local_instance_update(m, &n, bi, &t, |m, x| {
+            // `x` is the new argument we are adding to the alternative.
+            forall_bounded_telescope(m, &d, 1, |m, x, _| {
+                let alt = mk_lambda_fvars(m, x, alt)?;
                 let refined = if refined {
                     refined
                 } else {
+                    // `x[0]!`: the default expression after the out-of-bounds panic.
+                    let x0 = match x.first() {
+                        Some(x0) => x0.clone(),
+                        None => {
+                            use lean_types::init::prelude::InhabitedApi as _;
+                            crate::compiler_ir::array_get_bang_out_of_bounds(
+                                crate::lean_globals::lean::expr::INST_INHABITED_EXPR
+                                    .get()
+                                    .default()
+                                    .clone(),
+                            )
+                        }
+                    };
+                    let t = m.infer_type(x0)?;
                     !is_def_eq(m, unrefined_arg_type, &t)?
                 };
-                let mut ys = xs.to_vec();
-                ys.push(x);
-                Ok((mk_lambda_fvars(m, &ys, alt)?, refined))
+                Ok((mk_lambda_fvars(m, xs, alt)?, refined))
             })
         })?;
         type_new = slean_leanobj::instantiate::instantiate1(&b, &alt);

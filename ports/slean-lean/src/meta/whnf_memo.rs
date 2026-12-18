@@ -812,8 +812,8 @@ fn replay_events(m: &mut MetaM<'_>, events: &[Event]) -> bool {
 
 /// What a `whnf` call reads of its contexts, as numbers, with the objects they name. Meta's: the
 /// configuration's key, `zetaDeltaSet`, the local instances and `synthPendingDepth` by object, and its flags (`trackZetaDelta`, `univApprox`, `inTypeClassResolution`,
-/// `cacheInferType`). Core's: its cold part (options, limits, file) by object, its option flags and
-/// the two booleans. Not `ref` (only a normal return is recorded, and it logs nothing). The local
+/// `cacheInferType`). Core's: its cold part (options, limits, file) by object and its two
+/// booleans (`diag`, `suppressElabErrors`). Not `ref` (only a normal return is recorded, and it logs nothing). The local
 /// context and `currRecDepth` are checked apart (`Entry::decls`, `Entry::depth`).
 fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
     use lean_types::lean::core_m::ContextApi as _;
@@ -839,17 +839,13 @@ fn context_parts(m: &MetaM<'_>) -> ([u64; 12], Vec<Obj>) {
         | u64::from(mc.in_type_class_resolution()) << 2
         | u64::from(mc.cache_infer_type()) << 3;
     let cc = m.inner().ctx();
-    // spec 036 FR2: `Core.Context.toCold` appeared in v4.35, and `optionFlags` / `isRecordingDeps`
-    // in v4.36.
-    {
-        parts[7] = cc.to_cold().as_obj().addr() as u64;
-        held.push(cc.to_cold().as_obj().clone());
-    }
-    // Not `currRecDepth`: the entry records it, and a hit needs a depth at most that.
-    {
-        parts[9] = u64::from(cc.option_flags());
-        parts[10] = u64::from(cc.suppress_elab_errors()) | u64::from(cc.is_recording_deps()) << 1;
-    }
+    // The options, which the reductions read, are in `toCold`.
+    parts[7] = cc.to_cold().as_obj().addr() as u64;
+    held.push(cc.to_cold().as_obj().clone());
+    // Not `currRecDepth`: the entry records it, and a hit needs a depth at most that. `diag`
+    // decides whether the reductions count unfoldings.
+    parts[9] = u64::from(cc.diag());
+    parts[10] = u64::from(cc.suppress_elab_errors());
     (parts, held)
 }
 

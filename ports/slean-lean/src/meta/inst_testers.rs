@@ -25,13 +25,11 @@ crate::static_name! {
     N_INT_INSTNATPOW = "Int.instNatPow";
     N_INT_INSTNEGINT = "Int.instNegInt";
     N_INT_INSTSUB = "Int.instSub";
-    N_NAT_INSTANDOP = "Nat.instAndOp";
     N_NAT_INSTDIV = "Nat.instDiv";
     N_NAT_INSTDVD = "Nat.instDvd";
     N_NAT_INSTMOD = "Nat.instMod";
     N_INSTADDNAT = "instAddNat";
     N_INSTHADD = "instHAdd";
-    N_INSTHANDOFANDOP = "instHAndOfAndOp";
     N_INSTHDIV = "instHDiv";
     N_INSTHMOD = "instHMod";
     N_INSTHMUL = "instHMul";
@@ -47,17 +45,12 @@ crate::static_name! {
     N_INSTSUBNAT = "instSubNat";
 }
 
-/// `isDefEqI e inst`: `withImplicit <| isDefEq e inst` (Lean/Meta/Basic.lean), at `implicit`
-/// transparency, which also unfolds `[implicit_reducible]` constants (not `instances`).
+/// `isDefEqI e inst`: `withReducibleAndInstances <| isDefEq e inst` (Lean/Meta/Basic.lean), which
+/// leaves `[implicit_reducible]` constants folded (tests/lean/compat/v4_35/is_def_eq_i_transparency.lean).
 fn is_def_eq_i(m: &mut MetaM<'_>, e: &Expr, inst: Expr) -> R<bool> {
-    m.with_transparency(is_def_eq_i_transparency(), |m| m.is_def_eq(e.clone(), inst))
-}
-
-/// `isDefEqI`'s transparency: `.implicit` from v4.36; v4.35 and earlier check at `.instances`
-/// (`withReducibleAndInstances`), which leaves `[implicit_reducible]` constants folded
-/// (spec 036 FR5: tests/lean/compat/v4_35/is_def_eq_i_transparency.lean).
-pub(crate) fn is_def_eq_i_transparency() -> TransparencyMode {
-    TransparencyMode::Implicit
+    m.with_transparency(TransparencyMode::Instances, |m| {
+        m.is_def_eq(e.clone(), inst)
+    })
 }
 
 /// `Lean.Meta.Structural`'s nat_structural testers.
@@ -151,17 +144,6 @@ pub mod nat_structural {
     /// `Structural.isInstDvdNat e`.
     pub fn is_inst_dvd_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         Ok(app_args_m(m, e, N_NAT_INSTDVD.get(), 0).is_some())
-    }
-    /// `Structural.isInstAndOpNat e`.
-    pub fn is_inst_and_op_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        Ok(app_args_m(m, e, N_NAT_INSTANDOP.get(), 0).is_some())
-    }
-    /// `Structural.isInstHAndNat e`.
-    pub fn is_inst_h_and_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        let Some(a) = app_args_m(m, e, N_INSTHANDOFANDOP.get(), 2) else {
-            return Ok(false);
-        };
-        is_inst_and_op_nat(m, &a[1])
     }
 }
 /// `Lean.Meta.Structural`'s int_structural testers.
@@ -545,14 +527,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.Structural.isInstDvdNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn nat_s_is_inst_dvd_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_dvd_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstAndOpNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_and_op_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_and_op_nat(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Structural.isInstHAndNat", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-    pub fn nat_s_is_inst_h_and_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::nat_structural::is_inst_h_and_nat(m, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.Structural.isInstOfNatInt", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn int_s_is_inst_of_nat_int(m: &mut MetaM<'_>, e: Expr) -> R<bool> {

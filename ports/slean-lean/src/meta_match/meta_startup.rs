@@ -105,10 +105,9 @@ pub fn init_fn_meta_size_of() -> Result<lean_obj::Obj, lean_types::init::system:
 // ---- Extensions (their descriptors and initial states are global, so built `Shared`) ----
 
 /// `builtin_initialize matchEqnsExt : EnvExtension MatchEqnsExtState ← registerEnvExtension
-/// (pure {}) (asyncMode := .local) (logWrites := true)` (Lean.Meta.Match.MatchEqsExt): its
-/// `initFn`.
+/// (pure {}) (asyncMode := .local)` (Lean.Meta.Match.MatchEqsExt): its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchEqsExt.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqsExt.3224184366._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchEqsExt.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqsExt.1276161115._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -119,33 +118,23 @@ pub fn init_fn_match_eqns_ext() -> Result<lean_obj::Obj, lean_types::init::syste
         MatchEqnsExtState, MatchEqnsExtStateApi as _,
     };
     let initial = MatchEqnsExtState::mk(empty_phash_map(), empty_phash_map());
-    register_pure_env_extension(
-        lean_obj::Value::into_obj(initial),
-        crate::core::rt::names::name(&["Lean", "Meta", "Match", "matchEqnsExt"]),
-        AsyncMode::local(),
-        true,
-    )
+    register_pure_env_extension(lean_obj::Value::into_obj(initial), AsyncMode::local())
 }
 
 const SPARSE_CASES_ON: &[&str] = &["Lean", "Meta", "Constructions", "SparseCasesOn"];
 
 /// `builtin_initialize sparseCasesOnCacheExt : EnvExtension (PHashMap SparseCasesOnKey Name) ←
-/// registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)`
-/// (Lean.Meta.Constructions.SparseCasesOn, a private declaration): its `initFn`.
+/// registerEnvExtension (pure {}) (asyncMode := .local)` (Lean.Meta.Constructions.SparseCasesOn, a
+/// private declaration): its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOn.2982463813._hygCtx._hyg.2",
+    "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOn.1993625133._hygCtx._hyg.2",
     io,
     boxed
 )]
 pub fn init_fn_sparse_cases_on_cache_ext()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    register_pure_env_extension(
-        empty_phash_map(),
-        private_name(SPARSE_CASES_ON, &["Lean", "Meta", "sparseCasesOnCacheExt"]),
-        AsyncMode::local(),
-        true,
-    )
+    register_pure_env_extension(empty_phash_map(), AsyncMode::local())
 }
 
 /// `sparseCasesOnInfoExt`'s `exportEntriesFn` (its `_lam_1`): every entry privately, the
@@ -399,7 +388,7 @@ pub fn init_fn_sparse_cases_on_eq_reserved_name_action()
 /// MatchPatternAttr's `match_pattern` tag attribute's `validate` (`_lam_0`): at the export
 /// level a public declaration has, the declaration must be a definition.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._lam_0._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._lam_0._@.Lean.Meta.Match.MatchPatternAttr.2067758803._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -464,11 +453,11 @@ pub fn match_pattern_attr_validate(
     decl = "Lean.matchPatternAttr",
     lean_src = "Lean/Meta/Match/MatchPatternAttr.lean:15",
     doc,
-    range = "15:0-40:116",
+    range = "15:0-39:116",
     selection = "34:19-34:35"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._@.Lean.Meta.Match.MatchPatternAttr.2799799417._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchPatternAttr.0.Lean.initFn._@.Lean.Meta.Match.MatchPatternAttr.2067758803._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -487,13 +476,12 @@ pub fn init_fn_match_pattern_attr()
             .into_inner(),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
-        true,
     )
     .map(lean_obj::Value::into_obj)
 }
 
 lean_obj::import! {
-    pap fn match_pattern_attr_validate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Meta_Match_MatchPatternAttr_2799799417____hygCtx___hyg_2____boxed" / 4;
+    pap fn match_pattern_attr_validate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn___lam__0_00___x40_Lean_Meta_Match_MatchPatternAttr_2067758803____hygCtx___hyg_2____boxed" / 4;
 }
 
 /// `Extension.State.addEntry s e`: `{ map := s.map.insert e.name e.info }` (the state is its
@@ -513,10 +501,10 @@ fn matcher_ext_add_entry(s: lean_obj::Obj, e: &lean_obj::Obj) -> lean_obj::Obj {
 /// MatcherInfo's `builtin_initialize extension : SimplePersistentEnvExtension Entry State ←
 /// registerSimplePersistentEnvExtension { addEntryFn := State.addEntry, addImportedFn := fun es =>
 /// (mkStateFromImportedEntries State.addEntry {} es).switch, asyncMode := .async .mainEnv,
-/// logWrites := true, exportEntriesFnEx? := … }`: its `initFn`. A private matcher's info exports
-/// at the private level only.
+/// exportEntriesFnEx? := … }`: its `initFn`. A private matcher's info exports at the private level
+/// only.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.Meta.Match.MatcherInfo.367541193._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatcherInfo.0.Lean.Meta.Match.Extension.initFn._@.Lean.Meta.Match.MatcherInfo.207521612._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -590,7 +578,6 @@ pub fn init_fn_matcher_extension()
         lean_types::Option::some(export_fn.into_obj()),
         AsyncMode::r#async(AsyncBranch::MainEnv),
         lean_types::Option::none(),
-        true,
     );
     crate::env::env_extension::register_simple_persistent_env_extension(
         &lean_types::init::prelude::Inhabited::mk(S::empty().into_obj()),

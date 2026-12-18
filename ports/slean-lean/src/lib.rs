@@ -892,10 +892,8 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.getUnifyKeyArgs" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.DiscrTree.Main.0.Lean.Meta.DiscrTree.getMatchRoot" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.UnificationHint.0.Lean.Meta.validateHint" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.UnificationHint.0.Lean.Meta.getRecordedHints" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.addPrimeToFVarUserNames" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.setBinderInfosD" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.BinderNameHint.0.Lean.enterScope" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.BinderNameHint.0.Lean.makeFresh" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.withLetFVars" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
@@ -1003,17 +1001,7 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.assignOutParams" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.checkMayHaveSideEffects" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.applyAbstractResult?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.validOptionAccesses" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.validEnvDeps" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.RecordedDeps.mergeInto" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthInstanceCache.insertEntry" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.insertCacheEntry" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.findCachedResult?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.applyCachedAbstractResult?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.addFVars" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.getClosure?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.normalizeContext?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.cacheValue?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.SynthInstance.0.Lean.Meta.cacheResult" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.ProjReductionKind.ctorElim._redArg" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.ProjReductionKind.no.elim._redArg" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
@@ -1042,7 +1030,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Meta.Injective.0.Lean.Meta.failedToGenHInj" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Injective.0.Lean.Meta.mkHInjectiveTheoremValue?" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Injective.0.Lean.Meta.hinjSuffix" = "oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.MonadSimp.Result.ctorIdx._impl" = "oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.traverseChildren" = "oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.traverseChildren._redArg" = "oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.traverseChildrenWithPos" = "oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code";
@@ -2623,7 +2610,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageData", "Lean.MessageLog", "Lean.MessageSeverity", "Lean.SerialMessage", "Lean.TraceResult"} in "Lean.Message";
     derived ::lean_types::lean::meta::ac_lt::{"Lean.Meta.ACLt.ReduceMode"} in "Lean.Meta.ACLt";
     derived ::lean_types::lean::meta::args_packer::basic::{"Lean.Meta.ArgsPacker"} in "Lean.Meta.ArgsPacker.Basic";
-    derived ::lean_types::lean::meta::basic::{"Lean.Meta.AbstractMVarsResult", "Lean.Meta.Cache", "Lean.Meta.Config", "Lean.Meta.Context", "Lean.Meta.DefEqCacheKey", "Lean.Meta.Diagnostics", "Lean.Meta.ExprConfigCacheKey", "Lean.Meta.ExprParamInfo", "Lean.Meta.InfoCacheKey", "Lean.Meta.ParamInfo", "Lean.Meta.PostponedEntry", "Lean.Meta.ProjReductionKind", "Lean.Meta.State", "_private.Lean.Meta.Basic.0.Lean.Meta.PersistentSynthInstanceCache"} in "Lean.Meta.Basic";
+    derived ::lean_types::lean::meta::basic::{"Lean.Meta.AbstractMVarsResult", "Lean.Meta.Cache", "Lean.Meta.Config", "Lean.Meta.Context", "Lean.Meta.DefEqCacheKey", "Lean.Meta.Diagnostics", "Lean.Meta.ExprConfigCacheKey", "Lean.Meta.ExprParamInfo", "Lean.Meta.InfoCacheKey", "Lean.Meta.ParamInfo", "Lean.Meta.PostponedEntry", "Lean.Meta.ProjReductionKind", "Lean.Meta.State"} in "Lean.Meta.Basic";
     derived ::lean_types::lean::meta::canonicalizer::{"Lean.Meta.Canonicalizer.ExprVisited"} in "Lean.Meta.Canonicalizer";
     derived ::lean_types::lean::meta::cases_info::{"Lean.CasesAltInfo"} in "Lean.Meta.CasesInfo";
     derived ::lean_types::lean::meta::closure::{"Lean.Meta.Closure.ToProcessElement"} in "Lean.Meta.Closure";

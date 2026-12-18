@@ -171,7 +171,7 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
 }
 
 /// `Extension.addMatcherInfo env matcherName info`: the entry added for `matcherName` (its async
-/// declaration), logged as a change of `matcherName`.
+/// declaration).
 pub fn extension_add_matcher_info(
     env: Environment,
     matcher_name: &Name,
@@ -186,7 +186,6 @@ pub fn extension_add_matcher_info(
         Entry::mk(matcher_name.clone(), info),
         &async_mode,
         matcher_name.clone(),
-        lean_types::compat::write_log_decl(matcher_name.clone()),
     )
 }
 

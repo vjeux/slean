@@ -780,16 +780,16 @@ lean_obj::import! {
 
 /// UnificationHint's `builtin_initialize unificationHintExtension : SimpleScopedEnvExtension
 /// UnificationHintEntry UnificationHints ← registerSimpleScopedEnvExtension { addEntry :=
-/// UnificationHints.add, initial := {}, trackGen := true }`: its `initFn`.
+/// UnificationHints.add, initial := {} }`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.3890461423._hygCtx._hyg.2",
+    "_private.Lean.Meta.UnificationHint.0.Lean.Meta.initFn._@.Lean.Meta.UnificationHint.1858784148._hygCtx._hyg.2",
     io,
     boxed
 )]
 pub fn init_fn_unification_hint_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::unification_hint::{UnificationHintEntry, UnificationHints};
-    register_simple_scoped_env_extension_ex(
+    register_simple_scoped_env_extension(
         crate::core::rt::names::name(&["Lean", "Meta", "unificationHintExtension"]),
         |s, e| {
             crate::meta::unification_hint::unification_hints_add(
@@ -801,8 +801,6 @@ pub fn init_fn_unification_hint_extension()
         lean_obj::Value::into_obj(crate::meta::discr_tree::basic::empty()),
         |s| s,
         export_uniform,
-        true,
-        false,
     )
 }
 
@@ -1007,10 +1005,10 @@ fn empty_instances() -> lean_types::lean::meta::instances::Instances {
 
 /// Instances' `builtin_initialize instanceExtension : SimpleScopedEnvExtension InstanceEntry
 /// Instances ← registerSimpleScopedEnvExtension { initial := {}, addEntry := addInstanceEntry,
-/// exportEntry? := …, trackGen := true }`: its `initFn`. An instance exports at every level
-/// unless it has no global name or a private one (then at the private level only).
+/// exportEntry? := … }`: its `initFn`. An instance exports at every level unless it has no global
+/// name or a private one (then at the private level only).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.2240659058._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -1018,7 +1016,7 @@ pub fn init_fn_instance_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _, Instances};
-    register_simple_scoped_env_extension_ex(
+    register_simple_scoped_env_extension(
         crate::core::rt::names::name(&["Lean", "Meta", "instanceExtension"]),
         |s, e| {
             crate::meta::instances::add_instance_entry(
@@ -1045,8 +1043,6 @@ pub fn init_fn_instance_extension()
             }
             .into_obj()
         },
-        true,
-        false,
     )
 }
 
@@ -1458,7 +1454,7 @@ lean_obj::import! {
 /// MethodSpecs' `method_specs` attribute's `afterSet` (`_lam_0`, the default `fun _ _ => pure
 /// ()`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.2332742545._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1473,7 +1469,7 @@ pub fn method_specs_attr_after_set(
 /// MethodSpecs' `method_specs` attribute's `filterExport` (`_lam_1`, the default; `skipRealize`
 /// captured): the declarations the environment has.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_1._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_1._@.Lean.Meta.MethodSpecs.2332742545._hygCtx._hyg.2",
     boxed
 )]
 pub fn method_specs_attr_filter_export(
@@ -1505,11 +1501,11 @@ pub fn method_specs_attr_filter_export(
     decl = "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr",
     lean_src = "Lean/Meta/MethodSpecs.lean:100",
     doc,
-    range = "100:0-124:44",
+    range = "100:0-120:3",
     selection = "115:19-115:34"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2656789414._hygCtx._hyg.2",
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.2332742545._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -1536,28 +1532,16 @@ pub fn init_fn_method_specs_attr()
         method_specs_get_param_pap().into_obj(),
         method_specs_attr_after_set_pap().into_obj(),
         false,
-        filter.clone(),
+        filter,
     );
-    // spec 036 FR4: v4.33 registers it with its own `registerParametricAttribute` (no `...Ext`).
-
-    #[allow(unreachable_code)]
-    let ext = crate::env::attributes::register_parametric_attribute_ext(
-        lean_obj::Shared::new(r).into_inner(),
-        false,
-        lean_obj::Shared::new(filter).into_inner(),
-        true,
-    )?;
-    crate::env::attributes::register_parametric_attribute_for_ext(
-        lean_obj::Shared::new(imp).into_inner(),
-        ext,
-    )
-    .map(lean_obj::Value::into_obj)
+    crate::env::attributes::register_parametric_attribute(lean_obj::Shared::new(imp).into_inner())
+        .map(lean_obj::Value::into_obj)
 }
 
 lean_obj::import! {
     pap fn method_specs_get_param_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_getParam___boxed" / 5;
-    pap fn method_specs_attr_after_set_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 5;
-    pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 4;
+    pap fn method_specs_attr_after_set_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_2332742545____hygCtx___hyg_2____boxed" / 5;
+    pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2332742545____hygCtx___hyg_2____boxed" / 4;
 }
 
 crate::static_name! {

@@ -29,20 +29,12 @@ crate::static_name! {
     EQ_SYMM = "Eq.symm";
 }
 
-/// `withOptions f x` in `MetaM`: `f` replaced by the violation report inside a computation that
-/// records its dependencies, as `MonadWithOptions CoreM` does.
+/// `withOptions f x` in `MetaM` (`MonadWithOptions CoreM`).
 fn with_options<T>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> MetaResult<T>,
 ) -> MetaResult<T> {
-    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
-        return crate::meta::synth_instance::with_options_unrestricted_meta(
-            m,
-            crate::core::rt::compat::report_violation,
-            k,
-        );
-    }
     crate::meta::synth_instance::with_options_unrestricted_meta(m, f, k)
 }
 
@@ -119,35 +111,20 @@ fn run_meta<T>(
     r
 }
 
-const V436: bool = true;
-
 /// The explanation `validateDefEqAttr` throws, computed when the message is printed
 /// (`MessageData.ofLazyM`): the two sides with the implicit arguments that differ made explicit,
 /// and, for an exported theorem that holds privately, a note that the definitions must be exposed.
-fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
+fn explanation(lhs: Expr, rhs: Expr) -> MessageData {
     let es = LArray::from_vec(vec![lhs.clone(), rhs.clone()]);
     let f = Closure::from_monadic_fn_with::<MetaFamily>(
-        vec![lhs.into_obj(), rhs.into_obj(), config],
+        vec![lhs.into_obj(), rhs.into_obj()],
         0,
         |m, c, _| {
             let lhs = Expr::cast_ref(&c[0]).clone();
             let rhs = Expr::cast_ref(&c[1]).clone();
-            let config = crate::meta::imports::MetaConfig::cast_ref(&c[2]).clone();
-            // From v4.36 the explanation runs under the check's config and without smart
-            // unfolding (`withConfig`, `withOptions (smartUnfolding.set · false)`); v4.35 and
-            // earlier run it as the message is printed (spec 036 FR5).
-            let body = |m: &mut MetaM<'_>| {
-                let (lhs, rhs) = if V436 {
-                    with_options(m, no_smart_unfolding, &|m| {
-                        crate::meta::check::add_pp_explicit_to_expose_diff(
-                            m,
-                            lhs.clone(),
-                            rhs.clone(),
-                        )
-                    })?
-                } else {
-                    crate::meta::check::add_pp_explicit_to_expose_diff(m, lhs.clone(), rhs.clone())?
-                };
+            (|| -> MetaResult<Obj> {
+                let (lhs, rhs) =
+                    crate::meta::check::add_pp_explicit_to_expose_diff(m, lhs.clone(), rhs.clone())?;
                 let mut msg = crate::m!(
                     of_str("Not a definitional equality: the left-hand side"),
                     indent_expr(&lhs),
@@ -168,12 +145,7 @@ fn explanation(lhs: Expr, rhs: Expr, config: Obj) -> MessageData {
                     }
                 }
                 Ok(msg.into_obj())
-            };
-            if V436 {
-                crate::meta::imports::with_config(m, config, body)
-            } else {
-                body(m)
-            }
+            })()
             .map_err(|e| e.into_obj())
         },
     );
@@ -205,8 +177,7 @@ pub fn validate_def_eq_attr(core: &mut CoreM<'_>, decl_name: Name) -> CoreResult
             if is_def_eq_careful(m, lhs.clone(), rhs.clone())? {
                 return Ok(());
             }
-            let config = m.config().into_obj();
-            crate::meta::synth_instance::throw_error(m, explanation(lhs, rhs, config))
+            crate::meta::synth_instance::throw_error(m, explanation(lhs, rhs))
         })
     })
 }

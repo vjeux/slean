@@ -126,14 +126,7 @@ pub fn set_tag(
     }
     let d = decl.clone();
     modify_env(m, |env| {
-        crate::core::rt::compat::persistent_ext_add_entry(
-            ext,
-            env,
-            d.clone(),
-            &mode,
-            d,
-            lean_types::compat::write_log_missing(),
-        )
+        crate::core::rt::compat::persistent_ext_add_entry(ext, env, d.clone(), &mode, d)
     });
     Ok(())
 }

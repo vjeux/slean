@@ -19,5 +19,3 @@ pub mod options_startup;
 pub mod shell;
 pub mod size_of;
 pub mod util;
-
-pub mod with_ptr_eq;

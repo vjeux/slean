@@ -509,8 +509,7 @@ fn erased_set(d: &Instances) -> PersistentHashSet<Name> {
     lean_obj::Value::from_obj(d.erased().clone())
 }
 
-/// `instanceExtension.getState (genRecorded := true) env`: the read is recorded by the caller's
-/// own `recordExtGenAccess`, as Lean's accessors assume.
+/// `instanceExtension.getState env`.
 pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> Instances {
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
     let ext = ScopedEnvExtension::<lean_obj::Obj, Entry, Instances>::cast_ref(
@@ -525,7 +524,6 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
         ext,
         env.clone(),
         &async_mode,
-        true,
     )
 }
 
@@ -698,7 +696,6 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             lean_obj::Value::into_obj(entry),
             &am,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         );
         crate::meta::imports::meta_modify_env(m, |_| env);
         Ok(())

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/DiscrTree/Basic.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/DiscrTree/Basic.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0) on SAFETY.md's safe API: the order of keys (`Key.lt`), the `noindex`
 //! annotation, and insertion (`empty`, `insertKeyValue` and its `createNodes`/`insertAux`/
 //! `insertVal`), which the unspecialized callers (every start-up registration) reach. Insertion
@@ -75,7 +75,7 @@ fn lit_lt(a: &Literal, b: &Literal) -> bool {
 // Insertion
 
 use lean_obj::{LArray, Obj, Value};
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie, TrieApi as _};
 
 type Child = lean_types::Prod<Key, Trie<Obj>>;
 
@@ -85,22 +85,15 @@ fn key_beq(a: &Key, b: &Key) -> bool {
     a.key_eq(b)
 }
 
-/// `createNodes keys v i`: the chain of `keys[i:]` ending in the node holding `v`.
+/// `createNodes keys v i`: the nodes of `keys[i:]`, each with one child, ending in the node
+/// holding `v`.
 fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
-    // v4.37: `.suffix keys i v`, one node for the whole tail. `getMatch` takes the subterm at a
-    // star key of a suffix without computing the subterm's key (`matchesSuffix`), so the trie's
-    // shape decides which keys a lookup computes, as well as what it finds.
-    {
-        let mut t =
-            lean_types::compat::discr_trie_node(LArray::from_vec(vec![v.clone()]), LArray::new());
-        for j in (i..keys.len()).rev() {
-            t = lean_types::compat::discr_trie_chain(
-                keys.get(j).cloned().unwrap_or_else(|| unreachable!()),
-                t,
-            );
-        }
-        t
+    let mut t = Trie::mk(LArray::from_vec(vec![v.clone()]), LArray::new());
+    for j in (i..keys.len()).rev() {
+        let k = keys.get(j).cloned().unwrap_or_else(|| unreachable!());
+        t = Trie::mk(LArray::new(), LArray::from_vec(vec![Child::new(k, t)]));
     }
+    t
 }
 
 /// `Name.quickLt a b`: lean-containers' `quickCmp` directly (the same function slean-data's
@@ -199,98 +192,42 @@ fn bin_insert_m(
     }
 }
 
-/// The two object fields of an exclusive (or freshly copied) constructor, moved out.
-fn take2(o: Obj) -> (Obj, Obj) {
-    let mut o = o;
-    let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
-    (c.take(0), c.take(1))
-}
-
-/// `insertAux keys v i t`. An exclusive node is updated in place (its fields moved out and
-/// back), as compiled code reuses the matched constructor's memory (`reset`/`reuse`); a shared one
-/// is copied first (`make_mut`).
+/// `insertAux keys v i t`: the child for `keys[i]` merged or added, or `v` inserted at the end.
+/// An exclusive node is updated in place (its fields moved out and back), as compiled code reuses
+/// the matched constructor's memory (`reset`/`reuse`); a shared one is copied first (`make_mut`).
 fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
-    use lean_types::compat::{
-        CompatTrieView as TrieView, discr_trie_force, discr_trie_node, discr_trie_view,
-    };
-    // v4.37's lazily merged module roots (`Trie.lazy`) are forced first; an expanded trie is
-    // already a chain or a node and stays as it is.
-    let forced = match discr_trie_force(&t) {
-        std::borrow::Cow::Borrowed(_) => None,
-        std::borrow::Cow::Owned(forced) => Some(forced),
-    };
-    let t = forced.unwrap_or(t);
-    let chain_key_matches = match discr_trie_view(&t) {
-        TrieView::Chain { key: k, .. } => Some(
-            i < keys.len() && {
-                let ki = keys.get(i).unwrap_or_else(|| unreachable!());
-                key_beq(ki, k)
-            },
-        ),
-        _ => None,
-    };
-    match chain_key_matches {
-        Some(true) => {
-            // `.chain k c` with `keys[i] == k`: `.chain k (insertAux keys v (i+1) c)`.
-            let mut o = t.into_obj();
-            {
-                let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
-                let child = Trie::<Obj>::from_obj(c.take(1));
-                c.set(1, insert_aux(beq, keys, v, i + 1, child).into_obj());
-            }
-            Trie::from_obj(o)
-        }
-        Some(false) => {
-            let (k, c) = take2(t.into_obj());
-            let (k, c) = (Key::from_obj(k), Trie::<Obj>::from_obj(c));
-            if i < keys.len() {
-                let ki = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
-                let x = || Child::new(ki.clone(), create_nodes(keys, v, i + 1));
-                let arr = bin_insert_m(LArray::from_vec(vec![Child::new(k, c)]), &ki, |_| x(), x);
-                discr_trie_node(LArray::new(), arr)
-            } else {
-                discr_trie_node(
-                    LArray::from_vec(vec![v.clone()]),
-                    LArray::from_vec(vec![Child::new(k, c)]),
-                )
-            }
-        }
-        None => {
-            // `.node vs cs`: the child for `keys[i]` merged or added, or `v` inserted at the end.
-            let mut o = t.into_obj();
-            {
-                let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
-                if i < keys.len() {
-                    let k = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
-                    let k2 = k.clone();
-                    let cs = LArray::<Child>::from_obj(c.take(1));
-                    let cs = bin_insert_m(
-                        cs,
-                        &k,
-                        |p| {
-                            // `(k, insertAux keys v (i+1) s)`, the pair updated in place. It gets
-                            // `k`, the inserted path's own key object, as in Lean (equal to the
-                            // old key, but another object).
-                            let mut p = p.into_obj();
-                            {
-                                let mut pc = p.make_mut().unwrap_or_else(|| unreachable!());
-                                let s = Trie::<Obj>::from_obj(pc.take(1));
-                                pc.set(0, k2.into_obj());
-                                pc.set(1, insert_aux(beq, keys, v, i + 1, s).into_obj());
-                            }
-                            Child::from_obj(p)
-                        },
-                        || Child::new(k.clone(), create_nodes(keys, v, i + 1)),
-                    );
-                    c.set(1, cs.into_obj());
-                } else {
-                    let vs = LArray::<Obj>::from_obj(c.take(0));
-                    c.set(0, insert_val(beq, vs, v.clone()).into_obj());
-                }
-            }
-            Trie::from_obj(o)
+    let mut o = t.into_obj();
+    {
+        let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
+        if i < keys.len() {
+            let k = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
+            let k2 = k.clone();
+            let cs = LArray::<Child>::from_obj(c.take(1));
+            let cs = bin_insert_m(
+                cs,
+                &k,
+                |p| {
+                    // `(k, insertAux keys v (i+1) s)`, the pair updated in place. It gets `k`, the
+                    // inserted path's own key object, as in Lean (equal to the old key, but
+                    // another object).
+                    let mut p = p.into_obj();
+                    {
+                        let mut pc = p.make_mut().unwrap_or_else(|| unreachable!());
+                        let s = Trie::<Obj>::from_obj(pc.take(1));
+                        pc.set(0, k2.into_obj());
+                        pc.set(1, insert_aux(beq, keys, v, i + 1, s).into_obj());
+                    }
+                    Child::from_obj(p)
+                },
+                || Child::new(k.clone(), create_nodes(keys, v, i + 1)),
+            );
+            c.set(1, cs.into_obj());
+        } else {
+            let vs = LArray::<Obj>::from_obj(c.take(0));
+            c.set(0, insert_val(beq, vs, v.clone()).into_obj());
         }
     }
+    Trie::from_obj(o)
 }
 
 /// `DiscrTree.empty`: `{ root := {} }`.
@@ -482,59 +419,44 @@ pub mod exports {
     /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
-        Value::from_obj(
-            lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new()).into_obj(),
-        )
+        Value::from_obj(Trie::<Obj>::mk(LArray::new(), LArray::new()).into_obj())
     }
     /// `Trie.format t` with the values' `ToFormat` dictionary (a one-field class: the
     /// function itself).
     fn trie_format(tofmt: &Obj, t: &Trie<Obj>) -> lean_types::init::data::format::basic::Format {
-        use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
         use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
         let text = |s: &str| Format::text(lean_obj::LString::new(s));
         let group = |f: Format| Format::group(f, FlattenBehavior::AllOrNone);
         let paren = slean_init::core_data::init::data::format::basic::paren;
-        match discr_trie_view(&discr_trie_force(t)) {
-            TrieView::Chain { key, child } => group(paren(Format::append(
+        let (vs, children) = (t.vs(), t.children());
+        let vs_fmt = if vs.is_empty() {
+            Format::nil()
+        } else {
+            let arr = slean_init::core_data::init::data::format::instances::inst_to_format_array(
+                Value::from_obj(tofmt.clone()),
+            );
+            let f =
+                lean_obj::closure::Closure::from_obj(arr.into_obj()).apply1(vs.clone().into_obj());
+            Format::append(text(" "), Format::from_obj(f))
+        };
+        let parts: Vec<Format> = children
+            .iter()
+            .map(|p| {
                 Format::append(
-                    Format::append(text("chain "), super::key_format(key)),
-                    text(" => "),
-                ),
-                trie_format(tofmt, child),
-            ))),
-            TrieView::Node { vs, children } => {
-                let vs_fmt = if vs.is_empty() {
-                    Format::nil()
-                } else {
-                    let arr =
-                        slean_init::core_data::init::data::format::instances::inst_to_format_array(
-                            Value::from_obj(tofmt.clone()),
-                        );
-                    let f = lean_obj::closure::Closure::from_obj(arr.into_obj())
-                        .apply1(vs.clone().into_obj());
-                    Format::append(text(" "), Format::from_obj(f))
-                };
-                let parts: Vec<Format> = children
-                    .iter()
-                    .map(|p| {
-                        Format::append(
-                            Format::line(),
-                            paren(Format::append(
-                                Format::append(super::key_format(p.fst()), text(" => ")),
-                                trie_format(tofmt, p.snd()),
-                            )),
-                        )
-                    })
-                    .collect();
-                group(paren(Format::append(
-                    Format::append(text("node"), vs_fmt),
-                    slean_init::core_data::init::data::format::basic::join(
-                        lean_types::List::from_vec(parts),
-                    ),
-                )))
-            }
-            _ => unreachable!("Trie: a constructor"),
-        }
+                    Format::line(),
+                    paren(Format::append(
+                        Format::append(super::key_format(p.fst()), text(" => ")),
+                        trie_format(tofmt, p.snd()),
+                    )),
+                )
+            })
+            .collect();
+        group(paren(Format::append(
+            Format::append(text("node"), vs_fmt),
+            slean_init::core_data::init::data::format::basic::join(lean_types::List::from_vec(
+                parts,
+            )),
+        )))
     }
     /// `DiscrTree.format d`: each root entry `(k => t)`, in the root map's order, on its own
     /// line, the whole grouped.

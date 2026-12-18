@@ -2158,8 +2158,6 @@ pub fn mk_matcher_aux_definition(
                             f.into_obj(),
                             &mode,
                             crate::meta_match::names::anonymous(),
-                            true,
-                            lean_types::compat::write_log_missing(),
                         )
                     });
                     let (n, mi) = (name.clone(), mi.clone());

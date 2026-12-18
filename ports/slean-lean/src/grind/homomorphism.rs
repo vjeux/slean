@@ -541,7 +541,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         return Ok(());
     };
     let pf = crate::grind::proof::mk_eq_proof(g, a.clone(), b.clone())?;
-    let fact = crate::meta::app_builder::exports::mk_eq_mp_core(
+    let fact = crate::meta::app_builder::mk_eq_mp_core(
         crate::grind::handles::meta(g),
         eq.clone(),
         t.clone(),
@@ -577,7 +577,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         not_c,
         h_eq_prop,
     )?;
-    let fact = crate::meta::app_builder::exports::mk_eq_mp_core(
+    let fact = crate::meta::app_builder::mk_eq_mp_core(
         crate::grind::handles::meta(g),
         not_eq.clone(),
         not_t.clone(),

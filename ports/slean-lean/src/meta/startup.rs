@@ -8,15 +8,11 @@
 /// A `CoreM`/`MetaM` result.
 pub type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
 
-/// `registerEnvExtension (pure initial) (asyncMode := mode) (logWrites := log_writes)` with
-/// `name := decl_name%` and no replay: the `IO` action returning `initial`, as the `initFn`'s
-/// `_lam_0` pap is.
-
+/// `registerEnvExtension (pure initial) (asyncMode := mode)` with no replay: the `IO` action
+/// returning `initial`, as the `initFn`'s `_lam_0` pap is.
 pub fn register_pure_env_extension(
     initial: lean_obj::Obj,
-    name: lean_types::init::prelude::Name,
     mode: lean_types::lean::environment::AsyncMode,
-    log_writes: bool,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let initial = lean_obj::Shared::new(initial).into_inner();
     let mk_initial = lean_obj::closure::Closure::from_fn_with(vec![initial], 1, |caps, _world| {
@@ -26,15 +22,11 @@ pub fn register_pure_env_extension(
         lean_obj::Shared::new(lean_obj::Value::into_obj(mk_initial)).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         mode,
-        lean_obj::Shared::new(name).into_inner(),
-        false,
-        log_writes,
     )
     .map(lean_obj::Value::into_obj)
 }
 
-/// `mkTagDeclarationExtension name (asyncMode := mode)` (no `logWrites`).
-
+/// `mkTagDeclarationExtension name (asyncMode := mode)`.
 pub fn mk_tag_declaration_extension(
     name: lean_types::init::prelude::Name,
     mode: lean_types::lean::environment::AsyncMode,
@@ -42,13 +34,11 @@ pub fn mk_tag_declaration_extension(
     crate::core::rt::compat::mk_tag_declaration_extension(
         lean_obj::Shared::new(name).into_inner(),
         mode,
-        false,
     )
 }
 
-/// `mkMapDeclarationExtension name` (`asyncMode := .async .mainEnv`, no `logWrites`) with this
-/// `exportEntriesFn : Environment → NameMap α → OLeanEntries (Array (Name × α))`.
-
+/// `mkMapDeclarationExtension name` (`asyncMode := .async .mainEnv`) with this `exportEntriesFn :
+/// Environment → NameMap α → OLeanEntries (Array (Name × α))`.
 pub fn mk_map_declaration_extension(
     name: lean_types::init::prelude::Name,
     export_entries: impl Fn(lean_obj::Obj, &lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
@@ -63,7 +53,6 @@ pub fn mk_map_declaration_extension(
     crate::core::rt::compat::mk_map_declaration_extension::<lean_obj::Obj>(
         lean_obj::Shared::new(name).into_inner(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        false,
         lean_obj::Shared::new(lean_obj::Value::into_obj(f)).into_inner(),
     )
     .map(lean_obj::Value::into_obj)
@@ -97,36 +86,14 @@ pub fn empty_phash_map() -> lean_obj::Obj {
 }
 
 /// `registerSimpleScopedEnvExtension { name, addEntry, initial, finalizeImport, exportEntry? }`
-/// (`trackGen`/`logWrites` false, no `entryDecl?`). The closures are Rust: the extension object
-/// holds them (global, so the descriptor is `Shared`); the environment holds only states.
-
+/// (no `entryDecl?`). The closures are Rust: the extension object holds them (global, so the
+/// descriptor is `Shared`); the environment holds only states.
 pub fn register_simple_scoped_env_extension(
     name: lean_types::init::prelude::Name,
     add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
     initial: lean_obj::Obj,
     finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
     export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_simple_scoped_env_extension_ex(
-        name,
-        add_entry,
-        initial,
-        finalize_import,
-        export_entry,
-        false,
-        false,
-    )
-}
-
-/// [`register_simple_scoped_env_extension`] with its `trackGen` and `logWrites`.
-pub fn register_simple_scoped_env_extension_ex(
-    name: lean_types::init::prelude::Name,
-    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-    initial: lean_obj::Obj,
-    finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-    track_gen: bool,
-    log_writes: bool,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
@@ -152,8 +119,6 @@ pub fn register_simple_scoped_env_extension_ex(
         initial,
         fin.into_obj(),
         export.into_obj(),
-        track_gen,
-        log_writes,
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
     );
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(lean_obj::retype(

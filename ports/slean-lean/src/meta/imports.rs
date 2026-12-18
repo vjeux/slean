@@ -14,9 +14,6 @@ pub use lean_types::lean::meta::basic::{
     SavedState as MetaSavedState, SynthInstanceCacheKey,
 };
 
-pub use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
-pub use lean_types::lean::meta::synth_instance::SynthNormContext;
-
 pub use lean_types::lean::meta::instances::InstanceEntry;
 pub use lean_types::lean::meta::synth_instance::{PreprocessKind, PreprocessResult};
 
@@ -418,35 +415,6 @@ pub fn term_saved_state_restore(
 // ---------------------------------------------------------------------------------------------
 // Lean.Meta.SynthInstance's callees.
 
-/// `recordOptionAccess name value` (private in Lean/CoreM.lean).
-pub fn record_option_access(
-    c: &mut CoreM<'_>,
-    name: Name,
-    value: &lean_types::Option<DataValue>,
-) -> MetaResult<()> {
-    crate::env::core_m_ops::record_option_access(c, name, value).map(drop)
-}
-
-/// `recordExtGenAccess ext`.
-pub fn record_ext_gen_access(
-    c: &mut CoreM<'_>,
-    ext: lean_types::lean::environment::EnvExtension<Obj>,
-) -> MetaResult<()> {
-    crate::env::core_m_ops::record_ext_gen_access(c, ext).map(drop)
-}
-
-/// `Lean.Environment.trackedGen env`.
-pub fn environment_tracked_gen(env: &Environment) -> Nat {
-    crate::env::environment::tracked_gen(env)
-}
-
-/// `Lean.Environment.markRecordingStart env`.
-pub fn environment_mark_recording_start(env: Environment) -> Environment {
-    crate::env::environment::mark_recording_start(env)
-}
-
-pub use crate::core::rt::imports::environment_set_recording_deps;
-
 /// `Lean.MetavarContext`'s `assign`: `mctx` with `id := val` (`lean_assign_mvar`).
 pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> MetavarContext {
     crate::data::vocab::metavar_context::assign_exp(mctx, id, val)
@@ -549,11 +517,6 @@ pub fn canon_instances_option() -> (Name, bool) {
     core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get())
 }
 
-/// `debug.synthInstance.checkCacheHits`'s name and default.
-pub fn check_cache_hits_option() -> (Name, bool) {
-    core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CHECK_CACHE_HITS.get())
-}
-
 /// `Lean.useDiagnosticMsg`.
 pub fn use_diagnostic_msg() -> MessageData {
     crate::lean_globals::lean::core_m::USE_DIAGNOSTIC_MSG
@@ -566,21 +529,6 @@ pub fn cross_emoji() -> LString {
     crate::lean_globals::lean::util::trace::CROSS_EMOJI
         .get()
         .clone()
-}
-
-/// `instanceExtension.ext.toEnvExtension`.
-pub fn instance_extension_env_extension() -> lean_types::lean::environment::EnvExtension<Obj> {
-    use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
-    let se = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
-        crate::lean_globals::lean::meta::instances::INSTANCE_EXTENSION.get(),
-    );
-    let ext = se.ext().to_env_extension();
-    lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext.as_obj()).clone()
-}
-
-/// `synthInstanceConfig` (private in Lean/Meta/SynthInstance.lean): the own constant.
-pub fn synth_instance_config() -> MetaConfig {
-    crate::meta::synth_instance_startup::synth_instance_config()
 }
 
 /// `isDefEqStuckExceptionId`'s index.

@@ -335,10 +335,7 @@ pub fn apply(
             } else {
                 Some(calls::forall_meta_telescope_reducing(m, e_type.clone(), Some(lower))?.2)
             };
-            // `throw_apply_error` renders under `approx`'s configuration from v4.36 only
-            // (`if_else_ge_4_36!` there); v4.35's parenthesized ranges above change nothing (no
-            // `if_else_ge_4_35!`).
-            return throw_apply_error(m, mvar_id, e_type, conclusion, target, term, cfg.approx());
+            return throw_apply_error(m, mvar_id, e_type, conclusion, target, term);
         };
         postprocess_app_mvars(
             m,
@@ -650,9 +647,8 @@ pub fn is_def_eq_apply(m: &mut MetaM<'_>, approx: bool, a: Expr, b: Expr) -> Met
     }
 }
 
-/// `throwApplyError mvarId eType conclusionType? targetType term? approx` (private): `apply`'s
-/// failure, its message built lazily (`MessageData.ofLazyM`) under the configuration of the
-/// failed unification.
+/// `throwApplyError mvarId eType conclusionType? targetType term?` (private): `apply`'s failure,
+/// its message built lazily (`MessageData.ofLazyM`).
 pub fn throw_apply_error<T>(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -660,15 +656,8 @@ pub fn throw_apply_error<T>(
     conclusion: Option<Expr>,
     target: Expr,
     term: Option<MessageData>,
-    approx: bool,
 ) -> MetaResult<T> {
     use lean_obj::Value as _;
-    use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _};
-    let config = if approx {
-        approx_config(m)
-    } else {
-        m.context().keyed_config().config().clone()
-    };
     let es = lean_obj::LArray::from_vec(vec![e_type.clone(), target.clone()]);
     // The message is reported later, possibly on another thread: its captures are Lean values.
     let caps = vec![
@@ -676,7 +665,6 @@ pub fn throw_apply_error<T>(
         lean_types::Option::from_option(conclusion).into_obj(),
         target.into_obj(),
         lean_types::Option::from_option(term).into_obj(),
-        config.into_obj(),
     ];
     let lazy = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         caps,
@@ -690,7 +678,6 @@ pub fn throw_apply_error<T>(
             let term = lean_types::Option::<MessageData>::cast_ref(&caps[3])
                 .get()
                 .cloned();
-            let config = lean_types::lean::meta::basic::Config::cast_ref(&caps[4]).clone();
             let body = move |m: &mut MetaM<'_>| -> MetaResult<MessageData> {
                 let term_msg = || {
                     term.clone()
@@ -728,10 +715,7 @@ pub fn throw_apply_error<T>(
                     unfold
                 ))
             };
-            // v4.33-v4.35's `throwApplyError` has no `withConfig` around the message (and no
-            // `approx`): it renders under the configuration it is reported with (spec 036).
-
-            crate::meta::imports::with_config(m, config, body)
+            body(m)
                 .map(|msg: MessageData| msg.into_obj())
                 .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
         },
@@ -766,9 +750,8 @@ pub mod exports {
         super::is_def_eq_apply(m, approx, a, b)
     }
 
-    /// `throwApplyError mvarId eType conclusionType? targetType term? approx` (private; `α` erased).
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    /// `throwApplyError mvarId eType conclusionType? targetType term?` (private; `α` erased).
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Apply.0.Lean.Meta.throwApplyError", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn throw_apply_error(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -776,7 +759,6 @@ pub mod exports {
         conclusion: LOption<Expr>,
         target: Expr,
         term: LOption<MessageData>,
-        approx: bool,
     ) -> MetaResult<lean_obj::Obj> {
         super::throw_apply_error(
             m,
@@ -785,7 +767,6 @@ pub mod exports {
             conclusion.view().cloned(),
             target,
             term.view().cloned(),
-            approx,
         )
     }
 

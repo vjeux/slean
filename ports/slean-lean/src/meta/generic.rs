@@ -2716,9 +2716,9 @@ type DTrie = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
 type DKey = lean_types::lean::meta::discr_tree::types::Key;
 type DChild = lean_types::Prod<DKey, DTrie>;
 
-/// `Trie.foldM initialKeys f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
-/// chain's child under its key, or a node's values in order (`Array.foldlM`, `f s keys v`) and
-/// then its children's, each under its key.
+/// `Trie.foldM initialKeys f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: the
+/// node's values in order (`Array.foldlM`, `f s keys v`) and then its children's, each under its
+/// key.
 #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.foldM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6, x7))]
 pub fn trie_fold_m(
     monad: Monad<Obj>,
@@ -2737,33 +2737,24 @@ fn fold_m_trie(
     init: Obj,
     t: DTrie,
 ) -> Obj {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
-    match discr_trie_view(&discr_trie_force(&t)) {
-        TrieView::Chain { key, child } => {
-            fold_m_trie(monad, f, keys.push(key.clone()), init, child.clone())
-        }
-        TrieView::Node { vs, children } => {
-            let after = Closure::from_fn_with(
-                vec![
-                    monad.clone().into_obj(),
-                    f.clone(),
-                    keys.clone().into_obj(),
-                    children.clone().into_obj(),
-                ],
-                1,
-                |caps, args| {
-                    let s = args.into_iter().next().expect("the accumulator");
-                    let keys = lean_obj::LArray::<DKey>::cast_ref(&caps[2]).clone();
-                    let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[3]).clone();
-                    fold_m_children(Monad::cast_ref(&caps[0]), &caps[1], keys, cs, 0, s)
-                },
-            );
-            let vals = fold_m_vals(monad, f, keys, vs.clone(), 0, init);
-            monad_bind(monad, vals, after)
-        }
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("a forced trie is a chain or a node"),
-    }
+    use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+    let after = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            keys.clone().into_obj(),
+            t.children().clone().into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let s = args.into_iter().next().expect("the accumulator");
+            let keys = lean_obj::LArray::<DKey>::cast_ref(&caps[2]).clone();
+            let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[3]).clone();
+            fold_m_children(Monad::cast_ref(&caps[0]), &caps[1], keys, cs, 0, s)
+        },
+    );
+    let vals = fold_m_vals(monad, f, keys, t.vs().clone(), 0, init);
+    monad_bind(monad, vals, after)
 }
 
 /// `vs.foldlM (init := s) fun s v => f s keys v` from index `i`.
@@ -2833,37 +2824,30 @@ fn fold_m_children(
     monad_bind(monad, step, next)
 }
 
-/// `Trie.foldValuesM f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
-/// chain's child, or a node's values in order (`Array.foldlM`) and then its children's.
+/// `Trie.foldValuesM f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: the
+/// node's values in order (`Array.foldlM`) and then its children's.
 #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.foldValuesM", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn trie_fold_values_m(monad: Monad<Obj>, f: Obj, init: Obj, t: DTrie) -> Obj {
     fold_values_trie(&monad, &f, init, t)
 }
 
 fn fold_values_trie(monad: &Monad<Obj>, f: &Obj, init: Obj, t: DTrie) -> Obj {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
-    match discr_trie_view(&discr_trie_force(&t)) {
-        TrieView::Chain { child, .. } => fold_values_trie(monad, f, init, child.clone()),
-        TrieView::Node { vs, children } => {
-            let after = Closure::from_fn_with(
-                vec![
-                    monad.clone().into_obj(),
-                    f.clone(),
-                    children.clone().into_obj(),
-                ],
-                1,
-                |caps, args| {
-                    let s = args.into_iter().next().expect("the accumulator");
-                    let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
-                    fold_values_children(Monad::cast_ref(&caps[0]), &caps[1], cs, 0, s)
-                },
-            );
-            let vals = fold_values_vals(monad, f, vs.clone(), 0, init);
-            monad_bind(monad, vals, after)
-        }
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("a forced trie is a chain or a node"),
-    }
+    use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+    let after = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            t.children().clone().into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let s = args.into_iter().next().expect("the accumulator");
+            let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
+            fold_values_children(Monad::cast_ref(&caps[0]), &caps[1], cs, 0, s)
+        },
+    );
+    let vals = fold_values_vals(monad, f, t.vs().clone(), 0, init);
+    monad_bind(monad, vals, after)
 }
 
 /// `vs.foldlM (init := s) f` from index `i` (`Array.foldlM`'s loop: bind each step, `pure` at
@@ -2928,30 +2912,13 @@ fn fold_values_children(
     monad_bind(monad, step, k)
 }
 
-/// `Trie.mkNode vs cs`: a chain when there are no values and one child.
-fn trie_mk_node(vs: lean_obj::LArray<Obj>, cs: lean_obj::LArray<DChild>) -> DTrie {
-    use lean_types::ProdApi as _;
-    if vs.is_empty() && cs.len() == 1 {
-        let c = cs.get(0).cloned().unwrap_or_else(|| unreachable!());
-        lean_types::compat::discr_trie_chain(c.fst().clone(), c.snd().clone())
-    } else {
-        lean_types::compat::discr_trie_node(vs, cs)
-    }
-}
-
 /// `Trie.isEmptyNode`.
 fn trie_is_empty_node(t: &DTrie) -> bool {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
-    match discr_trie_view(&discr_trie_force(t)) {
-        TrieView::Chain { .. } => false,
-        TrieView::Node { vs, children } => vs.is_empty() && children.is_empty(),
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("a forced trie is a chain or a node"),
-    }
+    use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+    t.vs().is_empty() && t.children().is_empty()
 }
 
-/// `Trie.mapArraysM t f` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a chain's
-/// values are `f #[]` and its child is mapped (dropped when it becomes an empty node); a node's
+/// `Trie.mapArraysM t f` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: the node's
 /// values are `f vs` and its children are mapped in order (`filterMapM`), empty ones dropped.
 #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.mapArraysM", erased = [0, 2, 3], red_arg(x1, x4, x5))]
 pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
@@ -2959,74 +2926,31 @@ pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
 }
 
 fn map_arrays_trie(monad: &Monad<Obj>, f: &Obj, t: DTrie) -> Obj {
-    use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
-    match discr_trie_view(&discr_trie_force(&t)) {
-        TrieView::Chain { key, child } => {
-            let vs = Closure::cast_ref(f).apply1(lean_obj::LArray::<Obj>::new().into_obj());
-            let k = Closure::from_fn_with(
-                vec![
-                    monad.clone().into_obj(),
-                    f.clone(),
-                    key.clone().into_obj(),
-                    child.clone().into_obj(),
-                ],
-                1,
-                |caps, args| {
-                    let vs = args.into_iter().next().expect("the values");
-                    let monad = Monad::cast_ref(&caps[0]);
-                    let c = map_arrays_trie(monad, &caps[1], DTrie::cast_ref(&caps[3]).clone());
-                    let k2 = Closure::from_fn_with(
-                        vec![caps[0].clone(), caps[2].clone(), vs],
-                        1,
-                        |caps, args| {
-                            let c = DTrie::from_obj(args.into_iter().next().expect("the child"));
-                            let cs = if trie_is_empty_node(&c) {
-                                lean_obj::LArray::new()
-                            } else {
-                                lean_obj::LArray::from_vec(vec![DChild::new(
-                                    DKey::cast_ref(&caps[1]).clone(),
-                                    c,
-                                )])
-                            };
-                            let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[2]).clone();
-                            monad_pure(Monad::cast_ref(&caps[0]), trie_mk_node(vs, cs).into_obj())
-                        },
-                    );
-                    monad_bind(monad, c, k2)
-                },
-            );
-            monad_bind(monad, vs, k)
-        }
-        TrieView::Node { vs, children } => {
-            let vs = Closure::cast_ref(f).apply1(vs.clone().into_obj());
-            let k = Closure::from_fn_with(
-                vec![
-                    monad.clone().into_obj(),
-                    f.clone(),
-                    children.clone().into_obj(),
-                ],
-                1,
-                |caps, args| {
-                    let vs = args.into_iter().next().expect("the values");
-                    let monad = Monad::cast_ref(&caps[0]);
-                    let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
-                    let mapped =
-                        map_arrays_children(monad, &caps[1], cs, 0, lean_obj::LArray::new());
-                    let k2 = Closure::from_fn_with(vec![caps[0].clone(), vs], 1, |caps, args| {
-                        let cs = lean_obj::LArray::<DChild>::from_obj(
-                            args.into_iter().next().expect("the children"),
-                        );
-                        let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[1]).clone();
-                        monad_pure(Monad::cast_ref(&caps[0]), trie_mk_node(vs, cs).into_obj())
-                    });
-                    monad_bind(monad, mapped, k2)
-                },
-            );
-            monad_bind(monad, vs, k)
-        }
-        #[allow(unreachable_patterns)]
-        _ => unreachable!("a forced trie is a chain or a node"),
-    }
+    use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+    let vs = Closure::cast_ref(f).apply1(t.vs().clone().into_obj());
+    let k = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            t.children().clone().into_obj(),
+        ],
+        1,
+        |caps, args| {
+            let vs = args.into_iter().next().expect("the values");
+            let monad = Monad::cast_ref(&caps[0]);
+            let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
+            let mapped = map_arrays_children(monad, &caps[1], cs, 0, lean_obj::LArray::new());
+            let k2 = Closure::from_fn_with(vec![caps[0].clone(), vs], 1, |caps, args| {
+                let cs = lean_obj::LArray::<DChild>::from_obj(
+                    args.into_iter().next().expect("the children"),
+                );
+                let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[1]).clone();
+                monad_pure(Monad::cast_ref(&caps[0]), DTrie::mk(vs, cs).into_obj())
+            });
+            monad_bind(monad, mapped, k2)
+        },
+    );
+    monad_bind(monad, vs, k)
 }
 
 /// `children.filterMapM fun (k, child) => …` from index `j`, the kept children in `acc`.

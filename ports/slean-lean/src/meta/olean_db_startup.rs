@@ -62,10 +62,10 @@ fn register(name: Obj, descr: &str, validate: Closure, r: Obj) -> Result<TagAttr
 /// inference.
 #[lean_obj::builtin_doc(
     decl = "Lean.backwardDefeqAttr",
-    lean_src = "Lean/DefEqAttrib.lean:89",
+    lean_src = "Lean/DefEqAttrib.lean:86",
     doc,
-    range = "73:0-94:34",
-    selection = "89:19-89:36"
+    range = "70:0-91:34",
+    selection = "86:19-86:36"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.1921203779._hygCtx._hyg.2",
@@ -98,10 +98,10 @@ pub fn init_fn_backward_defeq_attr() -> Result<TagAttribute, IoError> {
 /// theorems.
 #[lean_obj::builtin_doc(
     decl = "Lean.defeqAttr",
-    lean_src = "Lean/DefEqAttrib.lean:114",
+    lean_src = "Lean/DefEqAttrib.lean:111",
     doc,
-    range = "96:0-122:34",
-    selection = "114:19-114:28"
+    range = "93:0-119:34",
+    selection = "111:19-111:28"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2",

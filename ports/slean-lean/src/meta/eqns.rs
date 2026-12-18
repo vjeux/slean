@@ -471,31 +471,7 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
         let st = EqnsExtState::from_obj(args.remove(0));
         let mut m = map_inv(&st);
         for eq_thm in thms.iter() {
-            let prev = m.find(eq_thm).cloned();
-            match prev {
-                Some(prev) => {
-                    if prev != *d {
-                        let msg = format!(
-                            "PANIC at _private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms Lean.Meta.Eqns:227:10: equation theorem `{}` is already registered for `{}`",
-                            slean_init::core_data::init::data::to_string::name::name_to_string(
-                                eq_thm.clone(),
-                                true
-                            )
-                            .as_str(),
-                            slean_init::core_data::init::data::to_string::name::name_to_string(
-                                prev.clone(),
-                                true
-                            )
-                            .as_str()
-                        );
-                        m = lean_types::externs::init::prelude::panic_core(
-                            &lean_types::init::prelude::Inhabited::mk(m.clone()),
-                            lean_obj::LString::new(&msg),
-                        );
-                    }
-                }
-                None => m = m.insert(eq_thm.clone(), d.clone()),
-            }
+            m = m.insert(eq_thm.clone(), d.clone());
         }
         EqnsExtState::mk(m.into_obj()).into_obj()
     });
@@ -509,8 +485,6 @@ pub fn register_eqn_thms(core: &mut CoreM<'_>, decl_name: &Name, eq_thms: &[Name
             f.clone().into_obj(),
             ext.async_mode(),
             Name::anonymous(),
-            true,
-            lean_types::compat::write_log_unlogged(),
         )
     });
 }
@@ -551,20 +525,12 @@ crate::static_name! {
     C_ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
 }
 
-/// `withOptions f x` in `MetaM` (the `CoreM` instance lifted): inside a computation recording
-/// its dependencies `f` is the instance's `reportViolation` (a panic, the options unchanged).
+/// `withOptions f x` in `MetaM` (the `CoreM` instance lifted).
 fn with_options_meta<T>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
-        return crate::meta::synth_instance::with_options_unrestricted_meta(
-            m,
-            crate::core::rt::compat::report_violation,
-            k,
-        );
-    }
     crate::meta::synth_instance::with_options_unrestricted_meta(m, f, k)
 }
 

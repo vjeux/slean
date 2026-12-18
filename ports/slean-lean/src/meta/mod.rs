@@ -28,8 +28,6 @@ pub mod binder_name_hint;
 pub mod binding;
 // v4.36's synthNorm memo and synth cache slots, which v4.37 removed (spec 036 FR4).
 
-pub mod cache_keys;
-
 pub mod canonicalizer;
 pub mod cases_info;
 pub mod check;

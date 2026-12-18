@@ -197,8 +197,6 @@ StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
 # `StateRefT (Array NewDecl) MetaM` (mkBelowMatcher.convertToBelow).
 StateRefT Lean.Meta.Match.State Lean.Meta.MetaM	MatchM	5	c-c-c
 StateRefT (Array _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl) Lean.Meta.MetaM	BelowDeclsM	5	c-c-c
-# `ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)` (meta-match: Lean/Compiler/LCNF/WithPtrEq.lean).
-_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.M	WithPtrEqM	6	-c-c-c
 # `SimpH.M := StateRefT State MetaM` (meta-match: Lean/Meta/Match/SimpH.lean).
 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.M	SimpHM	5	c-c-c
 # `StateRefT CollectUsedDeclsState CoreM` (LCNF.EmitUtil's collectUsedDecls.go/visitCode; the

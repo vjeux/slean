@@ -332,7 +332,6 @@ const OWNERS: &[(&str, &str)] = &[
     ("Lean.DocString!", "runtime"),
     // 22:21 (build, the coordinator's rebalance): the DocString modules above and these to server.
     // 22:33 (IR, the coordinator's load balance): six LCNF modules to meta-match.
-    ("Lean.Compiler.LCNF.WithPtrEq", "elaborator core"),
     ("Lean.Compiler.LCNF.LambdaLifting", "elaborator core"),
     ("Lean.Compiler.LCNF.LCtx", "elaborator core"),
     ("Lean.Compiler.LCNF.ConfigOptions", "elaborator core"),

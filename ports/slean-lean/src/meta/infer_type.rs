@@ -686,7 +686,7 @@ enum ArrowProp {
     False,
     True,
     Undef,
-    Bvar(usize, usize),
+    Bvar(usize),
 }
 
 impl ArrowProp {
@@ -706,10 +706,10 @@ impl ArrowProp {
     }
 }
 
-/// `isArrowProposition'.checkProp e numArgs`.
-fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
+/// `isArrowProposition'.checkProp e`: `.true` for `Prop`, `.false` for `Type _`.
+fn check_prop(e: &Expr) -> ArrowProp {
     match e.view() {
-        ExprView::Sort { u } if num_args == 0 => {
+        ExprView::Sort { u } => {
             if crate::data::vocab::level::is_never_zero(u) {
                 ArrowProp::False
             } else if matches!(u.view(), LevelView::Zero) {
@@ -718,10 +718,8 @@ fn check_prop(e: &Expr, num_args: usize) -> ArrowProp {
                 ArrowProp::Undef
             }
         }
-        ExprView::ForallE { body, .. } if num_args > 0 => check_prop(body, num_args - 1),
-        ExprView::Mdata { expr, .. } => check_prop(expr, num_args),
         ExprView::App { r#fn, arg } if r#fn.const_name() == Some(N_OUT_PARAM.get()) => {
-            check_prop(arg, num_args)
+            check_prop(arg)
         }
         _ => ArrowProp::Undef,
     }
@@ -734,8 +732,8 @@ crate::static_name! {
 /// `isArrowProposition'.processResult r binderType`.
 fn process_result(r: ArrowProp, binder_type: &Expr) -> ArrowProp {
     match r {
-        ArrowProp::Bvar(0, num_args) => check_prop(binder_type, num_args),
-        ArrowProp::Bvar(idx, num_args) => ArrowProp::Bvar(idx - 1, num_args),
+        ArrowProp::Bvar(0) => check_prop(binder_type),
+        ArrowProp::Bvar(idx) => ArrowProp::Bvar(idx - 1),
         r => r,
     }
 }
@@ -756,21 +754,10 @@ fn is_arrow_proposition_prime(m: &mut MetaM<'_>, e: &Expr, n: usize) -> MetaResu
         ExprView::Mdata { expr, .. } => is_arrow_proposition_prime(m, expr, n),
         ExprView::Bvar { de_bruijn_index } if n == 0 => Ok(ArrowProp::Bvar(
             de_bruijn_index.to_small().unwrap_or(usize::MAX),
-            0,
         )),
-        _ if n == 0 => {
-            // spec 036 FR4: v4.36 added applied `.bvar idx numArgs` (`f α` / `motive t`) to
-            // `isArrowProposition'`. On <= v4.35 stock falls through to `isPropQuick` (and then
-            // `inferType`), consuming +1 `ngen.idx` per monadic bind / polymorphic return type.
-
-            match e.get_app_fn().view() {
-                ExprView::Bvar { de_bruijn_index } => Ok(ArrowProp::Bvar(
-                    de_bruijn_index.to_small().unwrap_or(usize::MAX),
-                    e.get_app_num_args(),
-                )),
-                _ => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
-            }
-        }
+        // An applied bound variable (`f α`, `motive t`) falls through to `isPropQuick` (and then
+        // `inferType`), which takes a fresh name per monadic bind or polymorphic return type.
+        _ if n == 0 => Ok(ArrowProp::of_lbool(is_prop_quick(m, e)?)),
         _ => Ok(ArrowProp::Undef),
     }
 }
@@ -1117,11 +1104,7 @@ pub mod exports {
             ArrowProp::False => ArrowPropResult::r#false(),
             ArrowProp::True => ArrowPropResult::r#true(),
             ArrowProp::Undef => ArrowPropResult::undef(),
-            ArrowProp::Bvar(i, n) => {
-                let _ = n;
-
-                ArrowPropResult::bvar(Nat::from_u64(i as u64), Nat::from_u64(n as u64))
-            }
+            ArrowProp::Bvar(i) => ArrowPropResult::bvar(Nat::from_u64(i as u64)),
         }
     }
     fn of_lean_arrow(r: &ArrowPropResult) -> ArrowProp {
@@ -1129,9 +1112,7 @@ pub mod exports {
             ArrowPropResultView::False => ArrowProp::False,
             ArrowPropResultView::True => ArrowProp::True,
             ArrowPropResultView::Undef => ArrowProp::Undef,
-            ArrowPropResultView::Bvar { idx, num_args } => {
-                ArrowProp::Bvar(usize_of(idx), usize_of(num_args))
-            }
+            ArrowPropResultView::Bvar { idx } => ArrowProp::Bvar(usize_of(idx)),
             _ => unreachable!(),
         }
     }
@@ -1255,8 +1236,8 @@ pub mod exports {
         "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.checkProp",
         boxed
     )]
-    pub fn check_prop(e: &Expr, num_args: Nat) -> ArrowPropResult {
-        to_lean_arrow(super::check_prop(e, usize_of(&num_args)))
+    pub fn check_prop(e: &Expr) -> ArrowPropResult {
+        to_lean_arrow(super::check_prop(e))
     }
     #[lean_obj::lean_export(
         "_private.Lean.Meta.InferType.0.Lean.Meta.isArrowProposition'.processResult",

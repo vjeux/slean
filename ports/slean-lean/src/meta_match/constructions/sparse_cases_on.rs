@@ -225,8 +225,6 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
                 f.into_obj(),
                 &mode,
                 crate::meta_match::names::anonymous(),
-                true,
-                lean_types::compat::write_log_unlogged(),
             )
         });
     }
@@ -336,41 +334,18 @@ lean_obj::import! {
     pap fn cache_lam_0_pap(key: Obj, decl_name: Obj) -> Closure = "l_Lean_Meta_mkSparseCasesOn___lam__0" / 3;
 }
 
-/// `mkSparseCasesOn`'s `_lam_0`: the cache with `key ↦ declName`; a different name already there
-/// panics.
+/// `mkSparseCasesOn`'s `_lam_0`: the cache with `key ↦ declName`.
 #[lean_obj::lean_export("Lean.Meta.mkSparseCasesOn._lam_0")]
 pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
-    let (k, dn) = (Value::from_obj(key), Name::from_obj(decl_name));
-    let s = Cache::from_obj(s);
-    match cache_find(&s, &k) {
-        Some(prev) => {
-            if prev != dn {
-                let msg = format!(
-                    "sparse `casesOn` for `{}` is already registered as `{}`",
-                    name_to_string(&dn),
-                    name_to_string(&prev)
-                );
-                return lean_panic(
-                    s,
-                    "Lean.Meta.Constructions.SparseCasesOn",
-                    "Lean.Meta.mkSparseCasesOn",
-                    144,
-                    8,
-                    &msg,
-                )
-                .into_obj();
-            }
-            s.into_obj()
-        }
-        None => crate::data::data::persistent_hash_map::insert(
-            crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
-            crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
-            s,
-            k,
-            dn,
-        )
-        .into_obj(),
-    }
+    let (k, dn): (Obj, Name) = (key, Name::from_obj(decl_name));
+    crate::data::data::persistent_hash_map::insert(
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_B_EQ_SPARSE_CASES_ON_KEY.get().clone(),
+        crate::lean_globals::lean::meta::constructions::sparse_cases_on::INST_HASHABLE_SPARSE_CASES_ON_KEY.get().clone(),
+        Cache::from_obj(s),
+        Value::from_obj(k),
+        dn,
+    )
+    .into_obj()
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

@@ -1171,7 +1171,6 @@ lean_obj::lean_module_init! {
             "Lean.Compiler.LCNF.Bind",
             "Lean.Compiler.NeverExtractAttr",
             "Lean.Meta.CasesInfo",
-            "Lean.Compiler.LCNF.WithPtrEq",
         ];
         steps [
             exported l_Lean_Compiler_LCNF_ToLCNF_instInhabitedElement_default,
@@ -1228,9 +1227,6 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Visibility_3356661454____hygCtx___hyg_2_,
         ];
-    }
-    "Lean.Compiler.LCNF.WithPtrEq" {
-        imports ["Lean.Meta.Basic", "Lean.Meta.InferType", "Lean.Meta.WHNF"];
     }
     "Lean.Compiler.Main" {
         imports ["Lean.Compiler.LCNF"];
@@ -7051,8 +7047,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_instInhabitedInfoCacheKey,
             exported l_Lean_Meta_instInhabitedAbstractMVarsResult_default,
             exported l_Lean_Meta_instInhabitedAbstractMVarsResult,
-            exported l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default,
-            exported l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache,
             exported l_Lean_Meta_instInhabitedExprConfigCacheKey_default,
             exported l_Lean_Meta_instInhabitedExprConfigCacheKey,
             exported l_Lean_Meta_instInhabitedDefEqCacheKey_default,
@@ -7255,7 +7249,7 @@ lean_obj::lean_module_init! {
             l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnInfoExt,
         ];
         steps [
-            init l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_initFn_00___x40_Lean_Meta_Constructions_SparseCasesOn_2982463813____hygCtx___hyg_2_ -> l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnCacheExt,
+            init l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_initFn_00___x40_Lean_Meta_Constructions_SparseCasesOn_1993625133____hygCtx___hyg_2_ -> l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnCacheExt,
             init l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_initFn_00___x40_Lean_Meta_Constructions_SparseCasesOn_1625393638____hygCtx___hyg_2_ -> l___private_Lean_Meta_Constructions_SparseCasesOn_0__Lean_Meta_sparseCasesOnInfoExt,
         ];
     }
@@ -7351,7 +7345,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3508565914____hygCtx___hyg_2_ -> l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef,
             exported l_Lean_Meta_instInhabitedEqnsExtState_default,
             exported l_Lean_Meta_instInhabitedEqnsExtState,
-            init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_222358314____hygCtx___hyg_2_ -> l_Lean_Meta_eqnsExt,
+            init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3570318411____hygCtx___hyg_2_ -> l_Lean_Meta_eqnsExt,
             init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_408789758____hygCtx___hyg_2_ -> l___private_Lean_Meta_Eqns_0__Lean_Meta_getUnfoldEqnFnsRef,
             init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3137104340____hygCtx___hyg_2_,
         ];
@@ -7502,7 +7496,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_instInhabitedInstanceEntry,
             exported l_Lean_Meta_instInhabitedInstances_default,
             exported l_Lean_Meta_instInhabitedInstances,
-            init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_ -> l_Lean_Meta_instanceExtension,
+            init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_2240659058____hygCtx___hyg_2_ -> l_Lean_Meta_instanceExtension,
             init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1412103510____hygCtx___hyg_2_ -> l_Lean_Meta_defaultInstanceExtension,
@@ -7646,7 +7640,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Match_instInhabitedMatchEqns,
             exported l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default,
             exported l_Lean_Meta_Match_instInhabitedMatchEqnsExtState,
-            init l___private_Lean_Meta_Match_MatchEqsExt_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqsExt_3224184366____hygCtx___hyg_2_ -> l_Lean_Meta_Match_matchEqnsExt,
+            init l___private_Lean_Meta_Match_MatchEqsExt_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqsExt_1276161115____hygCtx___hyg_2_ -> l_Lean_Meta_Match_matchEqnsExt,
         ];
         extern_boxed [
             l_Lean_Meta_Match_genMatchCongrEqns___boxed = lean_get_congr_match_equations_for(O, O, O, O, O, void) -> O;
@@ -7657,7 +7651,7 @@ lean_obj::lean_module_init! {
         imports ["Lean.Attributes"];
         globals [l_Lean_matchPatternAttr];
         steps [
-            init l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn_00___x40_Lean_Meta_Match_MatchPatternAttr_2799799417____hygCtx___hyg_2_ -> l_Lean_matchPatternAttr,
+            init l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_initFn_00___x40_Lean_Meta_Match_MatchPatternAttr_2067758803____hygCtx___hyg_2_ -> l_Lean_matchPatternAttr,
             builtin l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_docString__1 "Lean.matchPatternAttr" DocString,
             builtin l___private_Lean_Meta_Match_MatchPatternAttr_0__Lean_matchPatternAttr___regBuiltin_Lean_matchPatternAttr_declRange__3 "Lean.matchPatternAttr" DeclRange,
         ];
@@ -7688,7 +7682,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Match_instInhabitedMatcherInfo_default,
             exported l_Lean_Meta_Match_instInhabitedMatcherInfo,
             exported l_Lean_Meta_Match_Extension_instInhabitedState,
-            init l___private_Lean_Meta_Match_MatcherInfo_0__Lean_Meta_Match_Extension_initFn_00___x40_Lean_Meta_Match_MatcherInfo_367541193____hygCtx___hyg_2_ -> l_Lean_Meta_Match_Extension_extension,
+            init l___private_Lean_Meta_Match_MatcherInfo_0__Lean_Meta_Match_Extension_initFn_00___x40_Lean_Meta_Match_MatcherInfo_207521612____hygCtx___hyg_2_ -> l_Lean_Meta_Match_Extension_extension,
             init l___private_Lean_Meta_Match_MatcherInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Match_MatcherInfo_3189009982____hygCtx___hyg_2_ -> l_Lean_Meta_matcherLikeExt,
         ];
     }
@@ -7722,7 +7716,7 @@ lean_obj::lean_module_init! {
             l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsSimpExtension,
         ];
         steps [
-            init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2_ -> l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr,
+            init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2332742545____hygCtx___hyg_2_ -> l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr,
             builtin l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr___regBuiltin___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr_docString__1 "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr" DocString,
             builtin l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr___regBuiltin___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr_declRange__3 "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr" DeclRange,
             init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2970555752____hygCtx___hyg_2_ -> l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsSimpExtension,
@@ -8430,14 +8424,12 @@ lean_obj::lean_module_init! {
         ];
         globals [
             l_Lean_Meta_synthInstance_maxHeartbeats,
-            l_Lean_Meta_debug_synthInstance_checkCacheHits,
             l_Lean_Meta_synthInstance_maxSize,
             l_Lean_Meta_backward_synthInstance_canonInstances,
             l_Lean_Meta_trace_Meta_synthInstance,
         ];
         steps [
             init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxHeartbeats,
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3057115917____hygCtx___hyg_4_ -> l_Lean_Meta_debug_synthInstance_checkCacheHits,
             init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3124109062____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxSize,
             init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2310057804____hygCtx___hyg_4_ -> l_Lean_Meta_backward_synthInstance_canonInstances,
             exported l_Lean_Meta_SynthInstance_instInhabitedInstance_default,
@@ -12736,7 +12728,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_instInhabitedUnificationHints_default,
             exported l_Lean_Meta_instInhabitedUnificationHints,
             exported l___private_Lean_Meta_UnificationHint_0__Lean_Meta_config,
-            init l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_3890461423____hygCtx___hyg_2_ -> l_Lean_Meta_unificationHintExtension,
+            init l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_1858784148____hygCtx___hyg_2_ -> l_Lean_Meta_unificationHintExtension,
             init l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_3033092106____hygCtx___hyg_2_,
             init l___private_Lean_Meta_UnificationHint_0__Lean_Meta_initFn_00___x40_Lean_Meta_UnificationHint_2674080740____hygCtx___hyg_2_,
         ];
@@ -15897,9 +15889,9 @@ lean_obj::lean_module_init! {
             exported l___private_Lean_Shell_0__Lean_shortVersionString,
             exported l___private_Lean_Shell_0__Lean_versionHeader,
             exported l___private_Lean_Shell_0__Lean_featuresString,
-            init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_maxMemory,
-            init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_2938679178____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_timeout,
-            init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1321479241____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_verbose,
+            init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_3125322801____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_maxMemory,
+            init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1197438456____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_timeout,
+            init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1212703299____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_verbose,
             exported l___private_Lean_Shell_0__Lean_defaultTrustLevel,
             exported l___private_Lean_Shell_0__Lean_defaultNumThreads,
             exported l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1,

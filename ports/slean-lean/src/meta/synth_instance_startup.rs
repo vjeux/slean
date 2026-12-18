@@ -39,22 +39,6 @@ pub fn init_fn_synth_instance_max_heartbeats() -> Result<LeanOption<Obj>, IoErro
     )
 }
 
-/// `register_builtin_option debug.synthInstance.checkCacheHits : Bool`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3057115917._hygCtx._hyg.4",
-    io,
-    boxed
-)]
-pub fn init_fn_debug_synth_instance_check_cache_hits() -> Result<LeanOption<Obj>, IoError> {
-    let (n, r) = option("debug.synthInstance.checkCacheHits");
-    crate::data::data::options::register_builtin_bool_option(
-        n,
-        false,
-        "differentially validate type class resolution cache hits: rerun every served query and panic if the result differs from the cached one, which means a dependency of the entry was not recorded (roughly doubles resolution cost)",
-        r,
-    )
-}
-
 /// `register_builtin_option synthInstance.maxSize : Nat`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.SynthInstance.0.Lean.Meta.initFn._@.Lean.Meta.SynthInstance.3124109062._hygCtx._hyg.4",
@@ -136,43 +120,6 @@ pub fn init_fn_trace_classes() -> Result<Obj, IoError> {
         )?;
     }
     Ok(Obj::boxed(0))
-}
-
-/// `private def synthInstanceConfig : Config := { isDefEqStuckEx := true, transparency :=
-/// .instances, foApprox := true, ctxApprox := true, constApprox := false, univApprox := false }`
-/// (own constant, spec 002 FR16): the other fields at `Meta.Config`'s defaults.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthInstanceConfig",
-    module = "Lean.Meta.SynthInstance"
-)]
-pub fn synth_instance_config() -> lean_types::lean::meta::basic::Config {
-    use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-    use lean_types::lean::meta::basic::{Config, ProjReductionKind};
-    static C: lean_obj::LeanLazy<Config> = lean_obj::LeanLazy::new(|| {
-        lean_types::compat::meta_config_mk(
-            true,  // foApprox
-            true,  // ctxApprox
-            false, // quasiPatternApprox
-            false, // constApprox
-            true,  // isDefEqStuckEx
-            true,  // unificationHints
-            true,  // proofIrrelevance
-            false, // assignSyntheticOpaque
-            true,  // offsetCnstrs
-            TransparencyMode::Instances,
-            EtaStructMode::All,
-            false, // univApprox
-            true,  // iota
-            true,  // beta
-            ProjReductionKind::YesWithDelta,
-            true,  // zeta
-            true,  // zetaDelta
-            true,  // zetaUnused
-            true,  // zetaHave
-            false, // canUnfoldPredicateConfig := .default
-        )
-    });
-    C.get().clone()
 }
 
 /// `Lean.Meta.Instances`' `private def warnClassDefReducibility : Lean.Option Bool := { defValue :=

@@ -34,17 +34,10 @@ fn with_bool_option<T>(
     v: bool,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
 ) -> R<T> {
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
     let name = name.clone();
     crate::meta::synth_instance::with_options_unrestricted_meta(
         m,
-        move |o| {
-            if recording {
-                crate::env::globals::core_report_violation(o)
-            } else {
-                crate::data::data::options::set_bool(o, name, v)
-            }
-        },
+        move |o| crate::data::data::options::set_bool(o, name, v),
         k,
     )
 }

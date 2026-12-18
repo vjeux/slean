@@ -2255,8 +2255,6 @@ pub mod lean {
             lean_obj::global! {
                 /// `Lean.Meta.synthInstance.maxSize`
                 pub static MAX_SIZE: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxSize";
-                /// `Lean.Meta.debug.synthInstance.checkCacheHits`
-                pub static CHECK_CACHE_HITS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_debug_synthInstance_checkCacheHits";
                 /// `Lean.Meta.synthInstance.maxHeartbeats`
                 pub static MAX_HEARTBEATS: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_synthInstance_maxHeartbeats";
                 /// `Lean.Meta.backward.synthInstance.canonInstances`

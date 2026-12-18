@@ -25,7 +25,6 @@ crate::static_name! {
 
 struct Ctx {
     zeta_delta: bool,
-    has_let_decls: bool,
 }
 
 #[derive(Default)]
@@ -111,11 +110,10 @@ impl Cl {
 
     fn preprocess(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         let e = m.instantiate_mvars(e.clone());
-        // v4.36 skips the `check` when the local context has no let-declarations (`hasLetDecls`);
-        // v4.35 (Meta/Closure.lean:173) checks whenever it does not zeta-delta expand, and that
-        // check's `f a =?= f b` heuristics show in `diagnostics` (tests/elab/ack.lean; spec 036 FR4).
-        let has_let_decls = self.ctx.has_let_decls;
-        if !self.ctx.zeta_delta && has_let_decls {
+        // Not zeta-delta expanding, `check` finds the dependent let-declarations (those whose
+        // lambda abstraction is type incorrect); its `f a =?= f b` heuristics show in
+        // `diagnostics` (tests/elab/ack.lean).
+        if !self.ctx.zeta_delta {
             crate::meta::check::check(m, &e, lean_types::init::meta_types::TransparencyMode::All)?;
         }
         Ok(e)
@@ -630,14 +628,8 @@ pub fn mk_value_type_closure(
     value: &Expr,
     zeta_delta: bool,
 ) -> MetaResult<ValueTypeClosure> {
-    let has_let_decls = crate::meta::expr_def_eq::local_decls(m.lctx())
-        .iter()
-        .any(|d| crate::data::vocab::local_context::is_let(d, false));
     let mut cl = Cl {
-        ctx: Ctx {
-            zeta_delta,
-            has_let_decls,
-        },
+        ctx: Ctx { zeta_delta },
         s: St {
             next_level_idx: 1,
             next_expr_idx: 1,

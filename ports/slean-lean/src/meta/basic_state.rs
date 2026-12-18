@@ -59,21 +59,9 @@ pub fn reset_def_eq_perm_caches(m: &mut MetaM<'_>) {
     });
 }
 
-/// `resetSynthInstanceCache`: the environment's cached synthesis results go, then the cache's.
+/// `resetSynthInstanceCache`: `modifyCache fun c => {c with synthInstance := {}}`.
 pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
-    m.inner_mut().state().update(|s| {
-        let env = lean_types::lean::core_m::StateApi::env(&s)
-            .clone()
-            .with_synth_cache_raw_q(lean_types::Option::none());
-        s.with_env(env)
-    });
-
-    // `{}` of the cache's `synthInstance` field: an empty map up to v4.36, a `SynthInstanceCache`
-    // structure (`raw`, `shared`) in v4.37, so it is read off the compiled `default : Cache`. An empty
-    // map there crashed compiled `findCachedResult?` after `#eval`'s Repr-deriving retry.
-    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT // spec 036 FR4 (v4.37 empty cache)
+    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .synth_instance()
         .clone();
@@ -213,90 +201,17 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
     Ok(SavedState::mk(core, meta))
 }
 
-/// `SynthInstanceCache.rollBack c env`: entries whose recorded stamps are past `env`'s
-/// (`baseTrackedGen > env.trackedGen`, `baseChangeLogPos > env.declChangeLog.size`, or
-/// `baseConstGen > env.constGen`) dropped from `c`. The buckets are filtered in place: a key
-/// left with none is erased, and an unchanged key is not rewritten.
-pub fn synth_instance_cache_roll_back(
-    c: PersistentHashMap<
-        lean_types::lean::meta::basic::SynthInstanceCacheKey,
-        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-    >,
-    env: &lean_types::lean::environment::LeanEnvironment,
-) -> PersistentHashMap<
-    lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-> {
-    use lean_types::lean::core_m::RecordedDepsApi as _;
-    use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
-    use lean_types::lean::meta::basic::SynthInstanceCacheEntryApi as _;
-    let tracked_gen = crate::env::environment::tracked_gen(env);
-    let change_log_size = env.decl_change_log().size().clone();
-    let const_gen = env.const_gen().clone();
-    let valid = |e: &lean_types::lean::meta::basic::SynthInstanceCacheEntry| {
-        let d = e.deps();
-        *d.base_tracked_gen() <= tracked_gen
-            && *d.base_change_log_pos() <= change_log_size
-            && *d.base_const_gen() <= const_gen
-    };
-    c.foldl(c.clone(), |acc, key, entries| {
-        let kept: Vec<_> = entries.iter().filter(|e| valid(e)).cloned().collect();
-        if kept.is_empty() {
-            acc.erase(key)
-        } else if kept.len() == entries.len() {
-            acc
-        } else {
-            acc.insert(key.clone(), lean_types::List::from_vec(kept))
-        }
-    })
-}
-
 /// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
-/// postponed constraints. The cache stays, except type class resolution's: taken back from `b`
-/// when the restored environment is newer, rolled back when the environment's stamps went back.
+/// postponed constraints. The cache stays.
 pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
-    {
-        use lean_types::lean::core_m::SavedStateApi as CoreSavedStateApi;
-        use lean_types::lean::core_m::StateApi as _;
-        use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
-        let env = m.env();
-        let restored =
-            lean_types::lean::core_m::StateApi::env(CoreSavedStateApi::to_state(b.core())).clone();
-        let stamps_rolled_back = crate::env::environment::tracked_gen(&env)
-            != crate::env::environment::tracked_gen(&restored)
-            || env.decl_change_log().size() != restored.decl_change_log().size()
-            || env.const_gen() != restored.const_gen();
-        crate::env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
-        let recording = env.recording_const_gen().clone();
-        m.core_mut().state().update(|s| {
-            let e = crate::env::environment::raise_recording_const_gen(
-                lean_types::lean::core_m::StateApi::env(&s).clone(),
-                recording,
-            );
-            s.with_env(e)
-        });
-        let bm = b.meta().clone();
-        let newer = restored.const_gen() > env.const_gen();
-        m.state().update(|s: State| {
-            let cache = if newer {
-                s.cache()
-                    .clone()
-                    .with_synth_instance(bm.cache().synth_instance().clone())
-            } else if stamps_rolled_back {
-                // v4.37 rewrote the cache (`SynthInstanceCache`): its `rollBack` is held there.
-                let rolled =
-                    synth_instance_cache_roll_back(s.cache().synth_instance().clone(), &restored);
-                s.cache().clone().with_synth_instance(rolled)
-            } else {
-                s.cache().clone()
-            };
-            s.with_mctx(bm.mctx().clone())
-                .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
-                .with_postponed(bm.postponed().clone())
-                .with_cache(cache)
-        });
-        Ok(())
-    }
+    crate::env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
+    let bm = b.meta().clone();
+    m.state().update(|s: State| {
+        s.with_mctx(bm.mctx().clone())
+            .with_zeta_delta_f_var_ids(bm.zeta_delta_f_var_ids().clone())
+            .with_postponed(bm.postponed().clone())
+    });
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -344,9 +259,9 @@ pub fn config_with_key_set_transparency(
 }
 
 /// `Meta.withRestoreOrSaveFull reusableResult? act`: a reusable result restores its Meta state,
-/// then (`Core.withRestoreOrSaveFull`) its Core state and heartbeats (asserting the context is
-/// not recording dependencies) and returns its value; otherwise `act` runs and its value comes
-/// back with the Core state, the heartbeats it took and the Meta state.
+/// then (`Core.withRestoreOrSaveFull`) its Core state and heartbeats and returns its value;
+/// otherwise `act` runs and its value comes back with the Core state, the heartbeats it took and
+/// the Meta state.
 pub fn with_restore_or_save_full(
     m: &mut MetaM<'_>,
     reusable: Option<(Obj, lean_types::lean::meta::basic::SavedState)>,
@@ -360,21 +275,6 @@ pub fn with_restore_or_save_full(
     }
     let (a, core) = match reusable {
         Some((val, state)) => {
-            use lean_types::init::prelude::InhabitedApi as _;
-            if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
-                let _: Nat = lean_types::externs::init::prelude::panic_core(
-                    &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-                    lean_obj::LString::new(
-                        "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
-                    ),
-                );
-                return Err(
-                    crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                        .get()
-                        .default()
-                        .clone(),
-                );
-            }
             let core = state.core().clone();
             let to_state = core.to_state().clone();
             m.inner_mut().state().update(|_| to_state);
@@ -416,20 +316,6 @@ pub mod exports {
         let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
         let (a, s) = super::with_restore_or_save_full(m, reusable, act)?;
         Ok(lean_types::Prod::new(a, s))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.SynthInstanceCache.rollBack")]
-    pub fn synth_instance_cache_roll_back(
-        c: PersistentHashMap<
-            lean_types::lean::meta::basic::SynthInstanceCacheKey,
-            lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-        >,
-        env: lean_types::lean::environment::LeanEnvironment,
-    ) -> PersistentHashMap<
-        lean_types::lean::meta::basic::SynthInstanceCacheKey,
-        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-    > {
-        super::synth_instance_cache_roll_back(c, &env)
     }
 
     #[lean_obj::lean_export("Lean.Meta.recordSynthPendingFailure", boxed)]

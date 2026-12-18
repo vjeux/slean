@@ -34,12 +34,7 @@ crate::builtin_trace_classes! {
 pub fn init_fn_aux_lemmas_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    register_pure_env_extension(
-        empty_phash_map(),
-        crate::core::rt::names::name(&["Lean", "Meta", "auxLemmasExt"]),
-        AsyncMode::local(),
-        false,
-    )
+    register_pure_env_extension(empty_phash_map(), AsyncMode::local())
 }
 
 // spec 036 FR4: Cbv is held on <= v4.34 and >= v4.37 (ports-compat.txt).
@@ -60,15 +55,7 @@ pub fn init_fn_cbv_theorems_lookup()
     };
     let initial =
         CbvTheoremsLookupState::mk(empty_phash_map(), empty_phash_map(), empty_phash_map());
-    register_pure_env_extension(
-        lean_obj::Value::into_obj(initial),
-        private_name(
-            &["Lean", "Meta", "Tactic", "Cbv", "TheoremsLookup"],
-            &["Lean", "Meta", "Tactic", "Cbv", "cbvTheoremsLookup"],
-        ),
-        AsyncMode::local(),
-        false,
-    )
+    register_pure_env_extension(lean_obj::Value::into_obj(initial), AsyncMode::local())
 }
 }
 

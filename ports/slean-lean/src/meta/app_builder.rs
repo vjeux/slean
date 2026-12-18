@@ -318,7 +318,7 @@ pub fn mk_eq_symm(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
     }
 }
 
-/// `mkEqTransCore u α a b c h₁ h₂`.
+/// `@Eq.trans α a b c h₁ h₂` at level `u` (`mkEqTrans`'s application).
 pub fn mk_eq_trans_core(
     u: Level,
     alpha: Expr,
@@ -334,7 +334,7 @@ pub fn mk_eq_trans_core(
     )
 }
 
-/// `mkEqTransCoreProp a b c h₁ h₂`.
+/// `@Eq.trans Prop a b c h₁ h₂`.
 pub fn mk_eq_trans_core_prop(a: Expr, b: Expr, c: Expr, h1: Expr, h2: Expr) -> Expr {
     mk_eq_trans_core(level_one(), Expr::sort(Level::zero()), a, b, c, h1, h2)
 }
@@ -1004,7 +1004,7 @@ pub fn mk_eq_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> MetaRes
     throw_app_builder_exception(m, N_EQ_REC.get(), msg)
 }
 
-/// `mkEqMPCore α β h a`.
+/// `@Eq.mp α β h a` at `α`'s level, the types unchecked.
 pub fn mk_eq_mp_core(
     m: &mut MetaM<'_>,
     alpha: Expr,
@@ -1019,22 +1019,10 @@ pub fn mk_eq_mp_core(
     ))
 }
 
-/// `mkEqMP eqProof pr`.
-///
-/// From v4.36; v4.35 and earlier build it with `mkAppM ``Eq.mp #[eqProof, pr]`, which unifies
-/// through definitions and reports its own error (spec 036 FR5).
+/// `mkEqMP eqProof pr`: `mkAppM ``Eq.mp #[eqProof, pr]`, which unifies through definitions and
+/// reports its own error.
 pub fn mk_eq_mp(m: &mut MetaM<'_>, eq_proof: Expr, pr: Expr) -> MetaResult<Expr> {
-    if false {
-        return mk_app_m(m, N_EQ_MP.get(), &[eq_proof, pr]);
-    }
-    let eq_ty = infer(m, &eq_proof)?;
-    match eq_q(&eq_ty) {
-        Some((_, alpha, beta_)) => mk_eq_mp_core(m, alpha, beta_, eq_proof, pr),
-        None => {
-            let msg = m!("equality proof expected", has_type_msg(&eq_proof, &eq_ty));
-            throw_app_builder_exception(m, N_EQ_MP.get(), msg)
-        }
-    }
+    mk_app_m(m, N_EQ_MP.get(), &[eq_proof, pr])
 }
 
 /// `mkEqMPR eqProof pr`.
@@ -1683,22 +1671,6 @@ pub mod exports {
     ) -> MetaResult<lean_obj::Obj> {
         super::throw_app_builder_exception(m, &op, msg)
     }
-    #[lean_obj::lean_export("Lean.Meta.mkEqTransCore")]
-    pub fn mk_eq_trans_core_e(
-        u: Level,
-        alpha: Expr,
-        a: Expr,
-        b: Expr,
-        c: Expr,
-        h1: Expr,
-        h2: Expr,
-    ) -> Expr {
-        super::mk_eq_trans_core(u, alpha, a, b, c, h1, h2)
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkEqTransCoreProp")]
-    pub fn mk_eq_trans_core_prop_e(a: Expr, b: Expr, c: Expr, h1: Expr, h2: Expr) -> Expr {
-        super::mk_eq_trans_core_prop(a, b, c, h1, h2)
-    }
     #[lean_obj::lean_export("Lean.Meta.isRefl?", boxed)]
     pub fn is_refl_q_e(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_refl_q(e))
@@ -1875,10 +1847,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.mkEqRec", boxed)]
     pub fn mk_eq_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> R {
         super::mk_eq_rec(m, motive, h1, h2)
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkEqMPCore", boxed)]
-    pub fn mk_eq_mp_core(m: &mut MetaM<'_>, a: Expr, b: Expr, h: Expr, x: Expr) -> R {
-        super::mk_eq_mp_core(m, a, b, h, x)
     }
     #[lean_obj::lean_export("Lean.Meta.mkEqMP", boxed)]
     pub fn mk_eq_mp(m: &mut MetaM<'_>, p: Expr, pr: Expr) -> R {

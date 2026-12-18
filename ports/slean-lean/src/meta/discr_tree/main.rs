@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/DiscrTree/Main.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.35.0's `src/Lean/Meta/DiscrTree/Main.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the keys of expressions (`mkPath`) and the queries of
 //! discrimination trees (`getMatch`, `getMatchWithExtra`, `getMatchLiberal`, `getUnify`), on
 //! lean-types' `&mut MetaM` handles. The work lists of the traversals are plain Rust vectors; the
@@ -6,15 +6,13 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use slean_rt::containers::PersistentHashMapExt;
-// `discr_trie_force`: v4.37's lazily merged module roots (`Trie.lazy`) are forced before a view.
-use crate::core::rt::views::*;
-use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie, TrieApi as _};
+use slean_rt::containers::PersistentHashMapExt;
 
 crate::static_name! {
     N_DISCR_TREE_TMP = "_discr_tree_tmp";
@@ -504,10 +502,7 @@ pub(crate) fn app_rev_args(e: &Expr) -> Vec<Expr> {
 }
 
 fn node_values<V: Value>(c: &Trie<V>) -> Vec<V> {
-    match discr_trie_view(&discr_trie_force(c)) {
-        TrieView::Node { vs, .. } => vs.iter().cloned().collect(),
-        _ => Vec::new(),
-    }
+    c.vs().iter().cloned().collect()
 }
 
 /// `getStarResult d`.
@@ -571,79 +566,27 @@ fn get_match_loop<V: Value>(
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
-    // v4.37: a `suffix ks i v` node (one pattern's remaining keys) is matched by `matchesSuffix`
-    // (Lean/Meta/DiscrTree/Util.lean), which takes the subterm at a `Key.star` key without computing
-    // its key: no `reduceDT` there, nor its side effects. Unfolding the suffix to `chain`s would
-    // compute it, as v4.36's `.chain` case does (tests/elab/grind_bitvec_huge_width: a `reduceDT`
-    // stock skips reached `toCtorWhenK`'s unification and the maximum recursion depth).
-
-    match discr_trie_view(&discr_trie_force(c)) {
-        TrieView::Chain { key, child } => {
-            let Some((e, todo)) = todo.pop() else {
-                return Ok(());
-            };
-            let (k, e) = get_key(m, e, true, false)?;
-            if is_star(key) {
-                get_match_loop(m, todo, child, result)
-            } else if *key == k {
-                get_match_loop(m, todo.with_key_args(&k, &e), child, result)
-            } else {
-                Ok(())
-            }
-        }
-        TrieView::Node { vs, children } => {
-            let Some((e, todo)) = todo.pop() else {
-                result.extend(vs.iter().cloned());
-                return Ok(());
-            };
-            if children.len() == 0 {
-                return Ok(());
-            }
-            let first = children.get(0).expect("non-empty");
-            let (k, e) = get_key(m, e, true, false)?;
-            // `Key.star` is the least key, so a star edge comes first.
-            if is_star(first.fst()) {
-                get_match_loop(m, todo.clone(), first.snd(), result)?;
-            }
-            if is_star(&k) {
-                return Ok(());
-            }
-            if let Some(c) = find_key(children, &k) {
-                get_match_loop(m, todo.with_key_args(&k, &e), c.snd(), result)?;
-            }
-            Ok(())
-        }
-        _ => unreachable!("Trie: a constructor"),
+    let (vs, children) = (c.vs(), c.children());
+    let Some((e, todo)) = todo.pop() else {
+        result.extend(vs.iter().cloned());
+        return Ok(());
+    };
+    if children.len() == 0 {
+        return Ok(());
     }
-}
-
-/// v4.37's `matchesSuffix key push todo ks i` (Lean/Meta/DiscrTree/Util.lean) as `getMatchLoop`
-/// uses it: whether the subterms `todo` match the remaining keys `ks[i:]` of a suffix. A `Key.star`
-/// key takes its subterm without computing the subterm's key.
-#[allow(dead_code)] // v4.37 only
-fn matches_suffix(
-    m: &mut MetaM<'_>,
-    mut todo: Todo,
-    ks: &LArray<Key>,
-    i: &lean_obj::Nat,
-) -> MetaResult<bool> {
-    let mut i = i.to_small().unwrap_or(usize::MAX);
-    while let Some(key) = ks.get(i) {
-        let Some((e, rest)) = todo.pop() else {
-            return Ok(false);
-        };
-        if is_star(key) {
-            todo = rest;
-        } else {
-            let (k, e) = get_key(m, e, true, false)?;
-            if *key != k {
-                return Ok(false);
-            }
-            todo = rest.with_key_args(&k, &e);
-        }
-        i += 1;
+    let first = children.get(0).expect("non-empty");
+    let (k, e) = get_key(m, e, true, false)?;
+    // `Key.star` is the least key, so a star edge comes first.
+    if is_star(first.fst()) {
+        get_match_loop(m, todo.clone(), first.snd(), result)?;
     }
-    Ok(todo.pop().is_none())
+    if is_star(&k) {
+        return Ok(());
+    }
+    if let Some(c) = find_key(children, &k) {
+        get_match_loop(m, todo.with_key_args(&k, &e), c.snd(), result)?;
+    }
+    Ok(())
 }
 
 /// `getMatchCore d e`.
@@ -749,15 +692,9 @@ pub fn get_match_key_root_for(m: &mut MetaM<'_>, e: Expr) -> MetaResult<(Key, us
 /// `getAllValuesForKey d k result`.
 fn get_all_values_for_key<V: Value>(d: &DiscrTree<V>, k: &Key, result: &mut Vec<V>) {
     fn go<V: Value>(trie: &Trie<V>, result: &mut Vec<V>) {
-        match discr_trie_view(&discr_trie_force(trie)) {
-            TrieView::Chain { child, .. } => go(child, result),
-            TrieView::Node { vs, children } => {
-                result.extend(vs.iter().cloned());
-                for c in children.iter() {
-                    go(c.snd(), result);
-                }
-            }
-            _ => unreachable!("Trie: a constructor"),
+        result.extend(trie.vs().iter().cloned());
+        for c in trie.children().iter() {
+            go(c.snd(), result);
         }
     }
     if let Some(trie) = d.root().find(k) {
@@ -828,71 +765,42 @@ fn process<V: Value>(
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> MetaResult<()> {
+    let cs = c.children();
     if skip > 0 {
-        return match discr_trie_view(&discr_trie_force(c)) {
-            TrieView::Chain { key, child } => {
-                process(m, skip - 1 + key_arity(key), todo, child, result)
-            }
-            TrieView::Node { children, .. } => {
-                for kc in children.iter() {
-                    process(
-                        m,
-                        skip - 1 + key_arity(kc.fst()),
-                        todo.clone(),
-                        kc.snd(),
-                        result,
-                    )?;
-                }
-                Ok(())
-            }
-            _ => unreachable!("Trie: a constructor"),
-        };
-    }
-    let Some((e, todo)) = todo.pop() else {
-        if let TrieView::Node { vs, .. } = discr_trie_view(&discr_trie_force(c)) {
-            result.extend(vs.iter().cloned());
+        for kc in cs.iter() {
+            process(
+                m,
+                skip - 1 + key_arity(kc.fst()),
+                todo.clone(),
+                kc.snd(),
+                result,
+            )?;
         }
         return Ok(());
-    };
-    // `c.nodeChildren`: a chain's one child, or a node's children.
-    match discr_trie_view(&discr_trie_force(c)) {
-        TrieView::Chain { key, child } => {
-            let (k, e) = get_key(m, e, false, false)?;
-            if is_star(&k) {
-                process(m, key_arity(key), todo, child, result)
-            } else if is_star(key) {
-                // `visitStar`; `findKey` then finds `k` only if it is the chain's key, which it
-                // is not (`k` is not a star).
-                process(m, 0, todo, child, result)
-            } else if *key == k {
-                process(m, 0, todo.with_key_args(&k, &e), child, result)
-            } else {
-                Ok(())
-            }
-        }
-        TrieView::Node { children: cs, .. } => {
-            if cs.len() == 0 {
-                return Ok(());
-            }
-            let (k, e) = get_key(m, e, false, false)?;
-            if is_star(&k) {
-                for kc in cs.iter() {
-                    process(m, key_arity(kc.fst()), todo.clone(), kc.snd(), result)?;
-                }
-                return Ok(());
-            }
-            // `visitStar`, then `visitNonStar`.
-            let first = cs.get(0).expect("non-empty");
-            if is_star(first.fst()) {
-                process(m, 0, todo.clone(), first.snd(), result)?;
-            }
-            if let Some(c) = find_key(cs, &k) {
-                process(m, 0, todo.with_key_args(&k, &e), c.snd(), result)?;
-            }
-            Ok(())
-        }
-        _ => unreachable!("Trie: a constructor"),
     }
+    let Some((e, todo)) = todo.pop() else {
+        result.extend(c.vs().iter().cloned());
+        return Ok(());
+    };
+    if cs.len() == 0 {
+        return Ok(());
+    }
+    let (k, e) = get_key(m, e, false, false)?;
+    if is_star(&k) {
+        for kc in cs.iter() {
+            process(m, key_arity(kc.fst()), todo.clone(), kc.snd(), result)?;
+        }
+        return Ok(());
+    }
+    // `visitStar`, then `visitNonStar`.
+    let first = cs.get(0).expect("non-empty");
+    if is_star(first.fst()) {
+        process(m, 0, todo.clone(), first.snd(), result)?;
+    }
+    if let Some(c) = find_key(cs, &k) {
+        process(m, 0, todo.with_key_args(&k, &e), c.snd(), result)?;
+    }
+    Ok(())
 }
 
 /// The ported declarations with the signatures of their compiled code (type parameters erased

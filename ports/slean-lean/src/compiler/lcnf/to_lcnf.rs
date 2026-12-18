@@ -885,7 +885,7 @@ pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) 
 }
 
 /// `checkComputable ref` (ToLCNF.lean): nothing to report when noncomputable code is ignored, for
-/// `Quot.mk`, `Quot.lift` and `withPtrEq` (compiled specially), an extern or implemented_by
+/// `Quot.mk` and `Quot.lift` (compiled specially), an extern or implemented_by
 /// declaration, or a computable one. The two errors (a noncomputable declaration or its
 /// `_unsafe_rec` implementation; an axiom, quotient, inductive or theorem) come from the original,
 /// whose messages are Lean's `m!`/`f!` interpolations.
@@ -907,7 +907,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
             .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
         r.key_eq(&target)
     };
-    if name_is(&["Quot", "mk"]) || name_is(&["Quot", "lift"]) || name_is(&["withPtrEq"]) {
+    if name_is(&["Quot", "mk"]) || name_is(&["Quot", "lift"]) {
         return Ok(());
     }
     let env = m.inner().inner().env().clone();
@@ -1145,12 +1145,6 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             Name::str(Name::anonymous(), LString::new("lcUnreachable"))
         )) {
             return crate::compiler::lcnf::to_lcnf::visit_lc_unreachable(m, e);
-        }
-        if is(&crate::compiler::closed!(
-            Name,
-            Name::str(Name::anonymous(), LString::new("withPtrEq"))
-        )) {
-            return crate::compiler::lcnf::to_lcnf::visit_with_ptr_eq(m, e);
         }
         let ci = crate::meta::cases_info::exports::get_cases_info_q(
             m.inner_mut().inner_mut(),
@@ -2809,40 +2803,6 @@ pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::Li
         LiteralView::StrVal { val } => LitValue::str(val.clone()),
         _ => unreachable!("litToValue: a literal"),
     }
-}
-
-/// `withPtrEqUnsafe`
-fn with_ptr_eq_unsafe() -> Name {
-    crate::compiler::closed!(
-        Name,
-        Name::str(Name::anonymous(), LString::new("withPtrEqUnsafe"))
-    )
-}
-
-/// `toLCNF.visitWithPtrEq`: the type at which `withPtrEq` is used checked, then `withPtrEqUnsafe`
-/// at the same universes over the same arguments visited. Expanding only the implicit type
-/// argument would be undone by `etaReduceImplicit`, hence the full arity 5.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitWithPtrEq",
-    boxed
-)]
-pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    eta_or(m, &e, 5, |m| {
-        let ExprView::Const { us, .. } = e.get_app_fn().view() else {
-            unreachable!("visitWithPtrEq: not a constant");
-        };
-        let us = us.clone();
-        let args = LArray::from_vec(e.get_app_args());
-        let ty = at(&args, 0);
-        lift_meta(m, move |meta| {
-            let _ = (&meta, &ty);
-
-            crate::meta_match::with_ptr_eq::exports::check_with_ptr_eq_type(meta, ty.clone())
-                .map(|()| lean_obj::Obj::boxed(0))
-        })?;
-        let f = Expr::r#const(with_ptr_eq_unsafe(), us);
-        crate::compiler::lcnf::to_lcnf::visit_core(m, crate::data::vocab::expr::mk_app_n(f, &args))
-    })
 }
 
 /// `toLCNF.expandNoConfusionMajor`: `major`'s first `numFields` binders instantiated with

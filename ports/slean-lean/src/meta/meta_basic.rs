@@ -1247,11 +1247,10 @@ pub mod exports {
         })
     }
 
-    /// `isDefEqI t s`: `withImplicit <| isDefEq t s` from v4.36, `withReducibleAndInstances` on
-    /// <= v4.35 (spec 036 FR5).
+    /// `isDefEqI t s`: `withReducibleAndInstances <| isDefEq t s`.
     #[lean_obj::lean_export("Lean.Meta.isDefEqI", boxed)]
     pub fn is_def_eq_i(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-        m.with_transparency(crate::meta::inst_testers::is_def_eq_i_transparency(), |m| {
+        m.with_transparency(TransparencyMode::Instances, |m| {
             super::is_expr_def_eq(m, t, s)
         })
     }
