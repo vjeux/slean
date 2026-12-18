@@ -1368,33 +1368,46 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMem
             if l2 == l { e } else { chk.st.mk_sort(l2) }
         }
         ExprView::Const(c, ls) => {
-            let v: Vec<LevelId> = chk.st.levels(ls).to_vec();
-            let w: Vec<LevelId> = v.iter().map(|&l| inst_level(chk, l)).collect();
-            if v == w {
-                e
-            } else {
-                let ls = chk.st.intern_levels(&w);
-                chk.st.mk_const(c, ls)
+            // The universes are copied only once one of them changes.
+            let n = chk.st.levels(ls).len();
+            let mut w: Option<Vec<LevelId>> = None;
+            for i in 0..n {
+                let l = chk.st.levels(ls)[i];
+                let l2 = inst_level(chk, l);
+                if l2 != l && w.is_none() {
+                    w = Some(chk.st.levels(ls)[..i].to_vec());
+                }
+                if let Some(w) = &mut w {
+                    w.push(l2);
+                }
+            }
+            match w {
+                None => e,
+                Some(w) => {
+                    let ls = chk.st.intern_levels(&w);
+                    chk.st.mk_const(c, ls)
+                }
             }
         }
         ExprView::App(..) => {
             let mut args = Vec::new();
             let f = chk.st.app_spine(e, &mut args);
-            let new_args: Vec<ExprId> = args.iter().map(|&a| inst_rec(chk, a, memo)).collect();
+            // The arguments instantiated in place; the first one that changed.
+            let mut first_changed = args.len();
+            for (i, a) in args.iter_mut().enumerate() {
+                let a2 = inst_rec(chk, *a, memo);
+                if a2 != *a {
+                    first_changed = first_changed.min(i);
+                    *a = a2;
+                }
+            }
             if let Some(v) = chk.ctx.mctx().value(f) {
                 let v = inst_rec(chk, v, memo);
-                beta_rev(chk, v, &new_args, true)
+                beta_rev(chk, v, &args, true)
             } else {
                 let f2 = inst_rec(chk, f, memo);
                 // The spine's applications before the first argument that changed are kept.
-                let kept = if f2 == f {
-                    args.iter()
-                        .zip(&new_args)
-                        .take_while(|(a, b)| a == b)
-                        .count()
-                } else {
-                    0
-                };
+                let kept = if f2 == f { first_changed } else { 0 };
                 if kept == args.len() {
                     e
                 } else {
@@ -1407,7 +1420,7 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMem
                         }
                         h
                     };
-                    chk.st.mk_apps(head, &new_args[kept..])
+                    chk.st.mk_apps(head, &args[kept..])
                 }
             }
         }
