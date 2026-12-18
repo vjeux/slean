@@ -509,10 +509,64 @@ pub mod app_spine_entries {
             _ => lean_types::externs::init::prelude::panic_core(
                 crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 lean_obj::LString::new(
-                    "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1864:18: application expected",
+                    "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1913:18: application expected",
                 ),
             ),
         }
+    }
+
+    /// `Expr.updateAppN e newFn newArgs` (v4.37): `mkAppN newFn newArgs`, with each application
+    /// node of `e`'s spine reused where its function and argument are pointer-equal to the new
+    /// ones (`updateApp!`).
+    #[lean_obj::lean_export("Lean.Expr.updateAppN", boxed)]
+    pub fn update_app_n(e: &Expr, new_fn: Expr, new_args: &lean_obj::LArray<Expr>) -> Expr {
+        update_app_n_go(
+            new_fn,
+            new_args,
+            e,
+            &lean_obj::Nat::from_u64(new_args.len() as u64),
+        )
+    }
+
+    /// `updateAppN.go e i` (private): `e@(app f _), i + 1 ↦ e.updateApp! (go f i) newArgs[i]!`,
+    /// else `mkAppRange newFn 0 i newArgs`. The spine is walked in a loop, then rebuilt from its
+    /// innermost node out, so a long application doesn't recurse.
+    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateAppN.go", boxed)]
+    pub fn update_app_n_go(
+        new_fn: Expr,
+        new_args: &lean_obj::LArray<Expr>,
+        e: &Expr,
+        i: &lean_obj::Nat,
+    ) -> Expr {
+        // `i` is at most the spine's length in every use that terminates; a bigger one only
+        // reaches `mkAppRange`'s own out-of-bounds panics.
+        let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
+        let mut spine = Vec::new();
+        let mut cur = e;
+        while spine.len() < i {
+            match cur.view() {
+                ExprView::App { r#fn, .. } => {
+                    spine.push(cur);
+                    cur = r#fn;
+                }
+                _ => break,
+            }
+        }
+        let rest = i - spine.len();
+        let mut r = crate::data::vocab::expr::mk_app_range(
+            new_fn,
+            lean_obj::Nat::from_u64(0),
+            &lean_obj::Nat::from_u64(rest as u64),
+            new_args,
+        );
+        for (k, node) in spine.iter().rev().enumerate() {
+            let arg = match new_args.get(rest + k) {
+                Some(a) => a.clone(),
+                None => crate::data::vocab::expr::expr_out_of_bounds(),
+            };
+            r = update_app_bang_impl(node, r, arg);
+        }
+        r
     }
 }
 

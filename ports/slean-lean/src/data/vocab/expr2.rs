@@ -475,41 +475,41 @@ fn name_is(n: &Obj, c: &'static Lazy) -> bool {
         _ => Name::cast_ref(n) == c,
     }
 }
-/// `consumeTypeAnnotations` on a borrowed term: the annotated term it reaches, borrowed from `e`,
-/// so the path every non-annotation takes touches no reference count. `optParam α d` and
-/// `autoParam α t` (two arguments: `e.appFn!.appArg!`), `outParam α` and `semiOutParam α` (one:
-/// `e.appArg!`), read by tag.
-fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
-    loop {
-        let o = e.as_obj();
-        if o.tag() != Some(EXPR_APP) {
-            return e;
-        }
-        let f = expr_field(o, 0);
-        e = match f.tag() {
-            Some(EXPR_CONST) => {
-                let n = expr_field(f, 0);
-                if name_is(n, &closed::OUT_PARAM) || name_is(n, &closed::SEMI_OUT_PARAM) {
-                    Expr::cast_ref(expr_field(o, 1))
-                } else {
-                    return e;
-                }
-            }
-            Some(EXPR_APP) => {
-                let g = expr_field(f, 0);
-                if g.tag() != Some(EXPR_CONST) {
-                    return e;
-                }
-                let n = expr_field(g, 0);
-                if name_is(n, &closed::OPT_PARAM) || name_is(n, &closed::AUTO_PARAM) {
-                    Expr::cast_ref(expr_field(f, 1))
-                } else {
-                    return e;
-                }
-            }
-            _ => return e,
-        };
+/// The term a type annotation at the head of `e` wraps (v4.37's `consumeTypeAnnotations` and
+/// `cleanupAnnotations` patterns): `a` of `.app (.const c _) a` with `c` `outParam` or
+/// `semiOutParam`, and of `.app (.app (.const c _) a) _` with `c` `optParam` or `autoParam`. Read
+/// by tag, so the path every non-annotation takes touches no reference count.
+fn annotation_arg(e: &Expr) -> Option<&Expr> {
+    let o = e.as_obj();
+    if o.tag() != Some(EXPR_APP) {
+        return None;
     }
+    let f = expr_field(o, 0);
+    match f.tag() {
+        Some(EXPR_CONST) => {
+            let n = expr_field(f, 0);
+            (name_is(n, &closed::OUT_PARAM) || name_is(n, &closed::SEMI_OUT_PARAM))
+                .then(|| Expr::cast_ref(expr_field(o, 1)))
+        }
+        Some(EXPR_APP) => {
+            let g = expr_field(f, 0);
+            if g.tag() != Some(EXPR_CONST) {
+                return None;
+            }
+            let n = expr_field(g, 0);
+            (name_is(n, &closed::OPT_PARAM) || name_is(n, &closed::AUTO_PARAM))
+                .then(|| Expr::cast_ref(expr_field(f, 1)))
+        }
+        _ => None,
+    }
+}
+/// `consumeTypeAnnotations` on a borrowed term: the term it reaches through the annotations at
+/// the head, borrowed from `e`.
+fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
+    while let Some(a) = annotation_arg(e) {
+        e = a;
+    }
+    e
 }
 /// `f e` owned: `e` itself when `f` returns it (no reference count touched), else a new
 /// reference to what it returns.
@@ -528,21 +528,17 @@ fn owned_via(e: Expr, f: impl for<'a> Fn(&'a Expr) -> &'a Expr) -> Expr {
 pub fn consume_type_annotations(e: Expr) -> Expr {
     owned_via(e, consume_type_annotations_ref)
 }
-fn skip_mdata(mut e: &Expr) -> &Expr {
-    while e.as_obj().tag() == Some(EXPR_MDATA) {
-        e = Expr::cast_ref(expr_field(e.as_obj(), 1));
-    }
-    e
-}
-/// `cleanupAnnotations` on a borrowed term: the term it reaches, borrowed from `e`.
+/// `cleanupAnnotations` on a borrowed term (v4.37: `.mdata _ b`, and the type annotations of
+/// [`annotation_arg`], stripped one at a time): the term it reaches, borrowed from `e`.
 pub fn cleanup_annotations_ref(mut e: &Expr) -> &Expr {
     loop {
-        let e2 = consume_type_annotations_ref(skip_mdata(e));
-        // `e' == e`: the same object first (no annotation at the head), then `Expr.eqv`
-        if e2.as_obj().ptr_eq(e.as_obj()) || slean_leanobj::expr_eq::expr_eqv(e2, e) {
+        e = if e.as_obj().tag() == Some(EXPR_MDATA) {
+            Expr::cast_ref(expr_field(e.as_obj(), 1))
+        } else if let Some(a) = annotation_arg(e) {
+            a
+        } else {
             return e;
-        }
-        e = e2;
+        };
     }
 }
 fn cleanup_annotations_u(e: &Expr) -> Expr {
