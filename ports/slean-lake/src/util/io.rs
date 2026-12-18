@@ -148,25 +148,3 @@ pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
     let contents = slean_init::system::init::system::io::read_bin_file(src)?;
     slean_init::system::init::system::io::write_bin_file(dst, &contents).map(|_| ())
 }
-
-/// `Lake.copyDirAll src dst`: copy the directory tree.
-#[lean_obj::lean_export("Lake.copyDirAll", io, boxed)]
-pub fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<(), IoError> {
-    use lean_types::init::system::io::DirEntryApi;
-    slean_init::system::init::system::io::create_dir_all(dst.clone())?;
-    let (s, d) = (
-        src.to_string().as_str().to_string(),
-        dst.to_string().as_str().to_string(),
-    );
-    for ent in lean_types::externs::init::system::io::read_dir(&src)?.iter() {
-        let name = ent.file_name().as_str();
-        let sp = FilePath::mk(LString::new(&crate::util::path_ops::join(&s, name)));
-        let dp = FilePath::mk(LString::new(&crate::util::path_ops::join(&d, name)));
-        if slean_init::system::init::system::io::is_dir(&sp) {
-            copy_dir_all(sp, dp)?;
-        } else {
-            copy_file(&sp, &dp)?;
-        }
-    }
-    Ok(())
-}
