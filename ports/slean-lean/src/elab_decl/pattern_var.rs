@@ -273,7 +273,7 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
             let msg = unreachable_msg(
                 "Lean.Elab.PatternVar",
                 "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.pushNewArg",
-                364,
+                358,
                 11,
             );
             let _ = ctx;
@@ -971,7 +971,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
                 named_new.push(s);
             }
             _ => {
-                let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 332, 15);
+                let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 326, 15);
                 named_new.push(panic_meta_msg(msg)?);
             }
         }
@@ -981,7 +981,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
         match a.view() {
             ArgView::Stx { val } => args_new.push(collect(m, val.clone())?),
             _ => {
-                let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 333, 74);
+                let msg = unreachable_msg("Lean.Elab.PatternVar", decl, 327, 74);
                 args_new.push(panic_meta_msg(msg)?);
             }
         }

@@ -3411,7 +3411,7 @@ static ASSIGN_INFO_HOLE_ID_PANIC: lean_obj::LeanLazy<lean_obj::LString> = lean_o
         slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.InfoTree.Main"),
             &lean_obj::LString::new("Lean.Elab.assignInfoHoleId"),
-            Nat::from_u64(384),
+            Nat::from_u64(380),
             Nat::from_u64(2),
             &lean_obj::LString::new(
                 "assertion violation: ( __do_lift._@.Lean.Elab.InfoTree.Main.2379084842._hygCtx._hyg.19.0 ).isNone\n  ",
