@@ -2104,7 +2104,6 @@ pub fn elab_do_elem(
     cont: DoElemCont,
     catch_ex_postpone: bool,
 ) -> R<Expr> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let raw = Syntax::from_obj(stx.clone().into_obj());
         let k = kind(&raw);
@@ -2181,59 +2180,35 @@ fn elab_do_elem_core(
                     m,
                     |ctx| ctx.with_dead_code(CodeLiveness::Alive),
                     |m| {
-                        let env = dm::env(m);
-                        let s2 = raw.clone();
-                        let expand = Closure::from_fn_local(2, move |args| {
-                            let ctx = lean_types::init::prelude::Context::cast_ref(&args[0]);
-                            let st = lean_types::init::prelude::State::from_obj(args[1].clone());
-                            crate::elab::util::expand_macro_impl_q(env.clone(), s2.clone(), ctx, st)
-                                .into_obj()
-                        });
-                        let r = LOption::<Prod<Name, lean_types::init::prelude::Except<Obj, Syntax>>>::from_obj(
-                        crate::elab::util::lift_macro_m(m, &expand.into_obj())?,
-                    );
-                        if let Some(p) = r.get() {
-                            let (decl, stx_new_q) = p.view();
-                            let stx_new_q = stx_new_q.clone();
-                            let lift = Closure::from_fn_local(2, move |args| {
-                                use lean_types::init::prelude::{ExceptView, ResultApi};
-                                let st =
-                                    lean_types::init::prelude::State::from_obj(args[1].clone());
-                                type Res = lean_types::init::prelude::Result<
-                                    Obj,
-                                    lean_types::init::prelude::State,
-                                    Obj,
-                                >;
-                                match stx_new_q.view() {
-                                    ExceptView::Ok { a0 } => {
-                                        Res::ok(a0.clone().into_obj(), st).into_obj()
-                                    }
-                                    ExceptView::Error { a0 } => {
-                                        Res::error(a0.clone(), st).into_obj()
-                                    }
-                                    _ => unreachable!("Except: ok or error"),
-                                }
-                            });
-                            let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(
-                                m,
-                                &lift.into_obj(),
-                            )?);
+                        let expanded =
+                            crate::elab::term::term_elab_m::expand_macro_reporting_deprecated_q(
+                                dm::term(m),
+                                &raw,
+                            )?;
+                        if let Some((decl, stx_new)) = expanded {
                             let (s4, sn4, c4) = (raw.clone(), stx_new.clone(), cont.clone());
                             return with_term_info_context_prime_r(
                                 m,
-                                decl.clone(),
+                                decl,
                                 raw.clone(),
                                 m_gamma.clone(),
                                 move |m| {
-                                    let (sn5, c5) = (sn4.clone(), c4.clone());
+                                    let (s5, sn5, c5) = (s4.clone(), sn4.clone(), c4.clone());
                                     let inner = do_fn(0, move |m, _| {
-                                        let (sn6, c6) = (sn5.clone(), c5.clone());
+                                        let (s6, sn6, c6) = (s5.clone(), sn5.clone(), c5.clone());
                                         dm::with_ref(m, &sn6.clone(), |m| {
-                                            Ok(elab_do_elem(
+                                            Ok(with_deprecation_context_for_do_elem(
                                                 m,
-                                                TSyntax::from_obj(sn6.into_obj()),
+                                                &s6,
                                                 c6,
-                                                true,
+                                                |m, c| {
+                                                    elab_do_elem(
+                                                        m,
+                                                        TSyntax::from_obj(sn6.into_obj()),
+                                                        c,
+                                                        true,
+                                                    )
+                                                },
                                             )?
                                             .into_obj())
                                         })
@@ -2261,6 +2236,13 @@ fn elab_do_elem_core(
                                 true,
                             );
                         }
+                        // After `expandNestedActions`, as syntax with nested actions is elaborated
+                        // again without them
+                        let stx_raw = Syntax::from_obj(stx.clone().into_obj());
+                        crate::elab::term::term_elab_m::report_deprecated_syntax(
+                            dm::term(m),
+                            &stx_raw,
+                        )?;
                         let entries = crate::env::keyed_decls_attribute::get_entries(
                             crate::lean_globals::lean::elab::r#do::basic::DO_ELEM_ELAB_ATTRIBUTE
                                 .get(),
@@ -2274,17 +2256,66 @@ fn elab_do_elem_core(
                                     text("elaboration function for `"),
                                     crate::data::vocab::message::message_of_name(k.clone()),
                                     text("` has not been implemented"),
-                                    crate::data::vocab::message::indent_d(dm::of_syntax(
-                                        &Syntax::from_obj(stx.clone().into_obj()),
-                                    )),
+                                    crate::data::vocab::message::indent_d(dm::of_syntax(&stx_raw)),
                                 ]),
                             );
                         }
-                        elab_do_elem_fns(m, stx.clone(), cont.clone(), entries, catch_ex_postpone)
+                        with_deprecation_context_for_do_elem(m, &stx_raw, cont.clone(), |m, c| {
+                            elab_do_elem_fns(m, stx.clone(), c, entries, catch_ex_postpone)
+                        })
                     },
                 )
             })
         })
+    })
+}
+
+/// `withDeprecationContextForDoElem stx cont x` (private): `x cont`, which elaborates the `do`
+/// element `stx` or its macro expansion and then `cont`, like
+/// `Term.withDeprecationContextForSyntax stx`; the rest of the block `cont` is not part of `stx`,
+/// so it keeps the current deprecation checks.
+fn with_deprecation_context_for_do_elem(
+    m: &mut DoElabM<'_>,
+    stx: &Syntax,
+    cont: DoElemCont,
+    x: impl FnOnce(&mut DoElabM<'_>, DoElemCont) -> R<Expr>,
+) -> R<Expr> {
+    use lean_types::lean::core_m::{ContextApi as _, DeprecationCheck};
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    if !crate::elab::deprecated_syntax::is_deprecated_syntax(dm::env(m), &kind) {
+        return x(m, cont);
+    }
+    let check_deprecated = dm::core_ctx(m).check_deprecated();
+    let k = cont.k().clone();
+    let k2 = do_fn(0, move |m, _| {
+        let ctx = crate::core::rt::core_m::copy_of(dm::core_ctx(m))
+            .with_check_deprecated(check_deprecated);
+        dm::with_core_ctx(m, &ctx, |m| crate::elab_decl::dm::run(m, &k, vec![]))
+    });
+    let cont = cont.with_k(k2.into_obj());
+    // `Term.withoutCheckDeprecatedSynthetic`
+    let ctx = crate::core::rt::core_m::copy_of(dm::core_ctx(m));
+    let ctx = if matches!(ctx.check_deprecated(), DeprecationCheck::All) {
+        ctx.with_check_deprecated(DeprecationCheck::UserWritten)
+    } else {
+        ctx
+    };
+    dm::with_core_ctx(m, &ctx, |m| x(m, cont))
+}
+
+/// The export of `withDeprecationContextForDoElem`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.withDeprecationContextForDoElem",
+    boxed
+)]
+pub fn entry_with_deprecation_context_for_do_elem(
+    m: &mut DoElabM<'_>,
+    stx: Syntax,
+    cont: DoElemCont,
+    x: Obj,
+) -> R<Expr> {
+    with_deprecation_context_for_do_elem(m, &stx, cont, |m, c| {
+        crate::elab_decl::dm::run(m, &x, vec![c.into_obj()]).map(Expr::from_obj)
     })
 }
 
