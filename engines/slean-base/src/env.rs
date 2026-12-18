@@ -82,6 +82,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
     ),
     e(
+        "SLEAN_INTERNAL_NO_FORK_SERVER",
+        "Set for a `lean` that runs by itself what the fork server (spec 042 FR4) could not take (a run its import parent sent back fresh), and by `xtask pack-bench` for the path of a platform without `fork`.",
+    ),
+    e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
         "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
     ),
@@ -427,10 +431,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "region-cache-max-gb",
         "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 017 FR49).",
-    ),
-    e(
-        "fork-server",
-        "`on`: a `lean FILE.lean` run is forked from the per-user fork server of its environment (spec 042 FR4), until the benchmark of every use case (vjeux, Dec 17) picks; then this key goes (spec 006 FR11).",
     ),
     e(
         "slean-writer",

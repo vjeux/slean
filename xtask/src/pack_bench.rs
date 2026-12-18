@@ -6,10 +6,13 @@
 //! - `pack`: the same slean binary on package packs (`cargo xtask pack-convert` of the core and of
 //!   every package, merged by `pack-package`: the core's `lib/lean/core.slean`, each package's
 //!   `<pkg>.package.slean`; spec 017 FR53, FR54), each module built from the pack's rows;
-//! - `slean + server`, `pack + server`: the same, each `lean FILE.lean` forked from the fork
-//!   server of the configuration's environment (spec 042 FR4); its cells add the CPU time and
-//!   peak memory of the forked process, which `perf stat` of the `lean` that asked for it does
-//!   not count. Scenarios that run no `lean FILE.lean` (1, 6, 7, 10) are as without the server.
+//!   Both run every `lean` by itself (`SLEAN_INTERNAL_NO_FORK_SERVER`: a platform without
+//!   `fork`'s path);
+//! - `slean + server`, `pack + server`: the same on Linux's own path, each `lean FILE.lean` forked
+//!   from the fork server of the configuration's environment (spec 042 FR4); its cells add the
+//!   CPU time and peak memory of the forked process, which `perf stat` of the `lean` that asked
+//!   for it does not count. Scenarios that run no `lean FILE.lean` (1, 6, 7, 10) are as without
+//!   the server.
 //!
 //! Every row reports wall time, `instructions:u`, `instructions:k` and peak RSS (`perf stat` of
 //! the command, its children included; RSS from `wait4`), and the disk each configuration holds.
@@ -48,11 +51,10 @@ pub const USAGE: &str =
       closure, its expression rows read in place), on RAYON_NUM_THREADS threads (default 24).
 ";
 
-/// spec 042 FR4: the environment of a fork server configuration: the fork server on, a runtime
-/// directory of its own under `work` (its server's socket), and the log its runs' usage goes to.
+/// spec 042 FR4: the environment of a fork server configuration: a runtime directory of its own
+/// under `work` (its server's socket), and the log its runs' usage goes to.
 fn server_env(work: &Path, n: &str) -> Vec<(String, String)> {
     vec![
-        ("SLEAN_TUNE".into(), "fork-server=on".into()),
         (
             "XDG_RUNTIME_DIR".into(),
             work.join(format!("run-{n}")).to_string_lossy().into_owned(),
@@ -62,6 +64,11 @@ fn server_env(work: &Path, n: &str) -> Vec<(String, String)> {
             format!("zygote={}", work.join(format!("zygote-{n}.log")).display()),
         ),
     ]
+}
+
+/// The path of a platform without `fork` (spec 042 FR4): every `lean` runs by itself.
+fn no_server() -> Vec<(String, String)> {
+    vec![("SLEAN_INTERNAL_NO_FORK_SERVER".into(), "1".into())]
 }
 
 /// Whether a configuration runs its files forked from a fork server.
@@ -504,14 +511,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             name: "slean",
             lean: slean_tc.join("bin/lean"),
             lean_path: olean_path.clone(),
-            env: cache("slean"),
+            env: [cache("slean"), no_server()].concat(),
             missing: (!slean_tc.join("bin/lean").exists()).then(|| "run cargo xtask slean".into()),
         },
         Config {
             name: "pack (package packs)",
             lean: pack_tc.join("bin/lean"),
             lean_path: pack_path.clone(),
-            env: cache("pack"),
+            env: [cache("pack"), no_server()].concat(),
             missing: None,
         },
         // spec 042 FR4: each `lean FILE.lean` forked from the fork server of the configuration's
@@ -613,11 +620,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                 "BenchMod.slean"
             }
         };
-        let tune = |c: &Config| match (c.name.starts_with("pack"), served(c)) {
-            (true, true) => "fork-server=on,slean-writer=pack",
-            (true, false) => "slean-writer=pack",
-            (false, true) => "fork-server=on",
-            (false, false) => "",
+        let tune = |c: &Config| {
+            if c.name.starts_with("pack") {
+                "slean-writer=pack"
+            } else {
+                ""
+            }
         };
         table.push_str(&row("3. `lean -o` Mathlib.Order.Basic", &|c| {
             let env: Vec<(&str, &str)> = if tune(c).is_empty() {

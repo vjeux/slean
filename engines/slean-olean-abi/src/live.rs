@@ -28,19 +28,50 @@ pub struct LiveGraph<'a> {
 pub type Replacements =
     std::cell::RefCell<rustc_hash::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
 
+/// spec 017 FR59: what an empty array stands for when it is written, if anything: the entries a
+/// pack-held module's import deferred (slean-lean's `pack_read`), by the array's address.
+static EMPTY_ARRAY_HOOK: std::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
+    std::sync::OnceLock::new();
+
+/// Sets the hook a compactor asks what an empty array it writes stands for ([`EMPTY_ARRAY_HOOK`]).
+pub fn set_empty_array_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
+    let _ = EMPTY_ARRAY_HOOK.set(hook);
+}
+
 impl LiveGraph<'_> {
     /// The child at `o`, an external object with a replacement (`lean_obj::external`) being
-    /// that replacement, written in the external's place.
+    /// that replacement, written in the external's place; an empty array that stands for
+    /// deferred entries ([`EMPTY_ARRAY_HOOK`]), those entries.
     fn child(&self, o: *mut lean_object) -> Child<usize> {
         if lean_is_scalar(o) {
             return Child::Scalar(o as usize as u64);
         }
         // SAFETY: `o` is a live object reachable from the root being compacted (its header is
-        // readable).
-        if unsafe { lean_ptr_tag(o) } != LeanExternal {
+        // readable, and an array's size).
+        let (tag, empty_array) = unsafe {
+            let tag = lean_ptr_tag(o);
+            (tag, tag == LeanArray && lean_array_size(o) == 0)
+        };
+        if empty_array && let Some(r) = self.array_replacement(o as usize) {
+            return r;
+        }
+        if tag != LeanExternal {
             return Child::Obj(o as usize);
         }
         self.replacement(o).unwrap_or(Child::Obj(o as usize))
+    }
+
+    /// The entries the empty array at `addr` stands for, if it stands for any.
+    fn array_replacement(&self, addr: usize) -> Option<Child<usize>> {
+        let hook = EMPTY_ARRAY_HOOK.get()?;
+        let mut reps = self.replacements.borrow_mut();
+        let r = match reps.entry(addr) {
+            std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(lean_obj::Shared::new(hook(addr)?))
+            }
+        };
+        Some(Child::Obj(r.get().addr()))
     }
 
     /// The replacement of the external object `o`, if its value gives one.
