@@ -462,7 +462,7 @@ fn add_eq_go(
     propagate_beta(g, &lams1, &fns1)?;
     propagate_beta(g, &lams2, &fns2)?;
     let to_propagate_solvers =
-        crate::grind::solvers_v437::merge_terms(g, rhs_root, lhs_root, heq_proofs)?;
+        crate::grind::types_solvers::solvers_merge_terms(g, rhs_root, lhs_root, heq_proofs)?;
     reset_parents_of(g, lhs_root.self_())?;
     copy_parents_to(g, &parents, rhs_node.root())?;
     if !is_inconsistent(g)? {
@@ -887,7 +887,7 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
 /// `hasSameTypeI` from v4.37 (the congruence is missed when the types are definitionally equal only
 /// with `default` transparency).
 fn same_type_for_congr(g: &mut GoalM<'_>, f: &Expr, h: &Expr) -> Res<bool> {
-    crate::grind::solvers_v437::has_same_type_i(g, f, h)
+    crate::grind::goal_types::has_same_type_i(g, f, h)
 }
 
 fn eq_args(e: &Expr) -> Option<(Expr, Expr)> {

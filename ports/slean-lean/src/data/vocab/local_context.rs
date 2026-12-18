@@ -530,7 +530,8 @@ pub fn contains(l: &LocalContext, fvar_id: &FVarId) -> bool {
 pub fn contains_fvar(l: &LocalContext, e: &Expr) -> bool {
     contains(l, &crate::data::vocab::expr::fvar_id_bang(e))
 }
-fn decl_list(l: &LocalContext) -> Vec<LocalDecl> {
+/// The declarations of `l` in order (`for decl in lctx`).
+pub fn decl_list(l: &LocalContext) -> Vec<LocalDecl> {
     parr::elems(as_parr(decls(l)))
         .into_iter()
         .filter_map(|o| LOption::<LocalDecl>::from_obj(o).get().cloned())

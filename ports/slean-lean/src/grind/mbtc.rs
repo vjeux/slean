@@ -231,7 +231,7 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
             continue;
         }
         let (f, args) = spine(&e);
-        if is_fn_instance(g, &f) || crate::grind::cast_like::is_cast_like_fn(&f) {
+        if is_fn_instance(g, &f) || crate::grind::cast_like::is_envelope_embedding_fn(&f) {
             continue;
         }
         // `let some arg ← getRoot? arg | pure ()` ends the iteration before `i := i + 1`: `i` counts
@@ -303,19 +303,6 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
             acc
         });
     if result.is_empty() {
-        return Ok(false);
-    }
-    let num = g.with_state(|s| s.to_goal_state().split().num().clone());
-    if &num > config(g).splits() {
-        let splits = config(g).splits().clone();
-        crate::grind::handles::report_issue(
-            g,
-            m!(
-                "skipping `mbtc`, maximum number of splits has been reached `(splits := ",
-                crate::core::rt::message::of_text(&splits.to_string()),
-                ")`"
-            ),
-        )?;
         return Ok(false);
     }
     lean_qsort(&mut result, &|a: &SplitInfo, b: &SplitInfo| {

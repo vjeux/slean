@@ -972,8 +972,8 @@ fn internalize_go(
         }
         ExprView::App { .. } => {
             {
-                use crate::grind::lit_kind_v437::LitKind;
-                match crate::grind::lit_kind_v437::get_lit_kind(meta(g), e)? {
+                use crate::grind::types_misc::LitKind;
+                match crate::grind::types_misc::get_lit_kind(meta(g), e)? {
                     LitKind::NonParametric => {
                         return internalize_non_parametric_literal(g, e.clone(), generation, p());
                     }

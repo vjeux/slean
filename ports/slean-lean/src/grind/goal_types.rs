@@ -519,6 +519,20 @@ pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     is_def_eq_d(m, ta, tb)
 }
 
+/// `hasSameTypeI a b`: `isDefEqI (← inferType a) (← inferType b)`, the types compared with
+/// `instances` transparency.
+pub fn has_same_type_i(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
+    entry_has_same_type_i(meta(g), a, b)
+}
+
+/// `hasSameTypeI`'s C entry signature (`MetaM`).
+#[lean_obj::lean_export("Lean.Meta.Grind.hasSameTypeI", boxed)]
+pub fn entry_has_same_type_i(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
+    let ta = infer_type(m, a.clone())?;
+    let tb = infer_type(m, b.clone())?;
+    crate::meta::meta_basic::exports::is_def_eq_i(m, ta, tb)
+}
+
 /// `pushPropagateUp e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.pushPropagateUp", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn push_propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
@@ -702,7 +716,7 @@ pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Re
     let ctor = crate::meta::dec_level::exports::is_constructor_app_core_q(meta(g), &e)?
         .get()
         .is_some();
-    let interpreted = crate::grind::types_misc::is_interpreted(meta(g), e.clone())?;
+    let interpreted = crate::grind::types_misc::is_interpreted(meta(g), &e)?;
     mk_enode_core(g, e, interpreted, ctor, generation, fun_cc)
 }
 
@@ -827,7 +841,7 @@ fn _c(g: &mut GoalM<'_>) {
 #[lean_obj::lean_export("Lean.Meta.Grind.pushEqHEq", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_eq_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {
     // v4.37: `hasSameTypeI` (solvers only receive equalities whose types pass it).
-    let heq = !crate::grind::solvers_v437::has_same_type_i(g, &lhs, &rhs)?;
+    let heq = !crate::grind::goal_types::has_same_type_i(g, &lhs, &rhs)?;
     push_eq_core(g, lhs, rhs, proof, heq)
 }
 

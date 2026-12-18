@@ -496,7 +496,7 @@ fn mk_congr_proof_fun_cc(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -
         num_args += 1;
         // From v4.37 `hasSameTypeI`: the same choices as `isCongruentCheck.go`, which accepted this
         // congruence.
-        if f.ptr_eq(&gf) || crate::grind::solvers_v437::has_same_type_i(g, &f, &gf)? {
+        if f.ptr_eq(&gf) || crate::grind::goal_types::has_same_type_i(g, &f, &gf)? {
             return mk_hcongr_proof_prime(g, &f, &gf, num_args, lhs, rhs, heq);
         }
         e1 = f;

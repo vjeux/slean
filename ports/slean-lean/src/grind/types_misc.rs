@@ -1,20 +1,22 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, small helpers of the goal
-//! and its E-graph: `isInterpreted`, `ENode.isRoot`, `ENode.isCongrRoot`, `ParentSet`'s
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, small helpers of the goal
+//! and its E-graph: `isInterpreted` (with `LitKind`/`getLitKind`), `ENode.isRoot`, `ENode.isCongrRoot`, `ParentSet`'s
 //! operations, the context flags (`isDebugEnabled`, `isEmatchDiagEnabled`), `getTarget?`, `throwNonInternalizedExpr`,
 //! `MVarId.assignFalseProof`, `closeGoal`, `internalizeLocalDecl` and `getExtTheorems`.
 //!
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::{consume_mdata, get_app_fn, is_raw_nat_lit};
 use crate::grind::goal_types::{goal_get_target_q, mark_as_inconsistent};
 use crate::grind::handles::{Res, config, get_goal, meta, sym};
 use crate::m;
 use crate::meta::basic::MetaOps;
+use crate::meta::expr_match::safe::{app_of, spine};
 use crate::name;
 use lean_obj::Value;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, LiteralView, MVarId};
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::ext::ExtTheorem;
@@ -31,18 +33,11 @@ name! {
     FALSE = "False",
 }
 
-/// `isInterpreted e`: `True`, `False` or a literal value.
-#[allow(unreachable_code)]
+/// `isInterpreted e`: `True`, `False`, a string or raw natural literal, or a literal in the normal
+/// form `grind` treats as a value.
 #[lean_obj::lean_export("Lean.Meta.Grind.isInterpreted", boxed)]
-pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
-
-    return crate::grind::lit_kind_v437::is_interpreted(m, &e);
-
-    if expr_is_true(&e) || expr_is_false(&e) {
-        return Ok(true);
-    }
-    crate::meta::lit_values::exports::is_lit_value(m, e)
+pub fn entry_is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    is_interpreted(m, &e)
 }
 
 /// `ENode.isRoot n`.
@@ -599,4 +594,282 @@ pub fn inst_hashable_split_info() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_hash_closure()));
     V.get().clone()
+}
+
+// `isSIntValueInRange`, `LitKind`, `getLitKind` and `isInterpreted` (Types.lean).
+
+name! {
+    LK_NAT = "Nat",
+    LK_INT = "Int",
+    LK_UINT8 = "UInt8",
+    LK_UINT16 = "UInt16",
+    LK_UINT32 = "UInt32",
+    LK_UINT64 = "UInt64",
+    LK_INT8 = "Int8",
+    LK_INT16 = "Int16",
+    LK_INT32 = "Int32",
+    LK_INT64 = "Int64",
+    LK_FIN = "Fin",
+    LK_BITVEC = "BitVec",
+    LK_OF_NAT_OF_NAT = "OfNat.ofNat",
+    LK_NEG_NEG = "Neg.neg",
+    LK_CHAR_OF_NAT = "Char.ofNat",
+    LK_BITVEC_OF_NAT = "BitVec.ofNat",
+    LK_BITVEC_OF_NAT_LT = "BitVec.ofNatLT",
+}
+
+/// `instantiateMVarsIfMVarApp e`: what `match_expr e`/`let_expr … ← e` do first.
+fn inst_if_mvar_app(m: &mut MetaM<'_>, e: &Expr) -> Expr {
+    crate::meta::offset::instantiate_mvars_if_mvar_app(m, e)
+}
+
+fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    crate::meta::imports::whnf_d(m, e)
+}
+
+fn is_const_of(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
+}
+
+/// `(← whnfD type).getAppFn.isConstOf ``Nat`.
+fn whnf_d_is_nat(m: &mut MetaM<'_>, ty: &Expr) -> Res<bool> {
+    let t = whnf_d(m, ty.clone())?;
+    Ok(is_const_of(&get_app_fn(&t), LK_NAT.get()))
+}
+
+/// The natural number of a raw `.lit (.natVal n)`.
+fn nat_lit(e: &Expr) -> Option<Nat> {
+    match e.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => Some(val.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `LitKind` (v4.37): the literal applications `internalize` handles specially.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LitKind {
+    NotLit,
+    /// A `Nat`, `Int`, `Char`, `UInt8`–`UInt64` or `Int8`–`Int64` literal.
+    NonParametric,
+    /// An `OfNat.ofNat` literal of type `BitVec _` or `Fin _`.
+    OfNatFinBitVec,
+}
+
+fn is_nonparametric_type(n: &lean_types::init::prelude::Name) -> bool {
+    [
+        LK_NAT.get(),
+        LK_INT.get(),
+        LK_UINT8.get(),
+        LK_UINT16.get(),
+        LK_UINT32.get(),
+        LK_UINT64.get(),
+        LK_INT8.get(),
+        LK_INT16.get(),
+        LK_INT32.get(),
+        LK_INT64.get(),
+    ]
+    .iter()
+    .any(|t| *t == n)
+}
+
+fn is_signed_int_type(n: &lean_types::init::prelude::Name) -> bool {
+    [
+        LK_INT.get(),
+        LK_INT8.get(),
+        LK_INT16.get(),
+        LK_INT32.get(),
+        LK_INT64.get(),
+    ]
+    .iter()
+    .any(|t| *t == n)
+}
+
+/// `getLitKind e` (Types.lean, v4.37).
+pub fn get_lit_kind(m: &mut MetaM<'_>, e: &Expr) -> Res<LitKind> {
+    let e = inst_if_mvar_app(m, e);
+    let (h, args) = spine(&e);
+    if let Some([ty, n, _]) = app_of(&h, &args, LK_OF_NAT_OF_NAT.get(), 3) {
+        if !is_raw_nat_lit(&consume_mdata(n)) {
+            return Ok(LitKind::NotLit);
+        }
+        let ty_i = inst_if_mvar_app(m, ty);
+        let (th, targs) = spine(&ty_i);
+        if let Some([w]) = app_of(&th, &targs, LK_BITVEC.get(), 1) {
+            let w = whnf_d(m, w.clone())?;
+            return Ok(if crate::meta::lit_values::is_nat_value(m, &w)? {
+                LitKind::OfNatFinBitVec
+            } else {
+                LitKind::NotLit
+            });
+        }
+        if let Some([k]) = app_of(&th, &targs, LK_FIN.get(), 1) {
+            let k = whnf_d(m, k.clone())?;
+            return Ok(if crate::meta::lit_values::is_non_zero_nat_value(m, &k)? {
+                LitKind::OfNatFinBitVec
+            } else {
+                LitKind::NotLit
+            });
+        }
+        let t = whnf_d(m, ty.clone())?;
+        let head = get_app_fn(&t);
+        let ExprView::Const { decl_name, .. } = head.view() else {
+            return Ok(LitKind::NotLit);
+        };
+        return Ok(if is_nonparametric_type(decl_name) {
+            LitKind::NonParametric
+        } else {
+            LitKind::NotLit
+        });
+    }
+    if let Some([_, _, a]) = app_of(&h, &args, LK_NEG_NEG.get(), 3) {
+        let a = inst_if_mvar_app(m, a);
+        let (ah, aargs) = spine(&a);
+        let Some([ty, n, _]) = app_of(&ah, &aargs, LK_OF_NAT_OF_NAT.get(), 3) else {
+            return Ok(LitKind::NotLit);
+        };
+        if !is_raw_nat_lit(&consume_mdata(n)) {
+            return Ok(LitKind::NotLit);
+        }
+        let ty = consume_mdata(ty);
+        let ExprView::Const { decl_name, .. } = ty.view() else {
+            return Ok(LitKind::NotLit);
+        };
+        return Ok(if is_signed_int_type(decl_name) {
+            LitKind::NonParametric
+        } else {
+            LitKind::NotLit
+        });
+    }
+    if let Some([n]) = app_of(&h, &args, LK_CHAR_OF_NAT.get(), 1) {
+        return Ok(if crate::meta::lit_values::is_nat_value(m, n)? {
+            LitKind::NonParametric
+        } else {
+            LitKind::NotLit
+        });
+    }
+    Ok(LitKind::NotLit)
+}
+
+/// `isSIntValueInRange declName v negative` (private): `v` (or `-v`) in range of the signed
+/// fixed-width type `declName` (no other type is in range).
+fn is_sint_value_in_range(
+    decl_name: &lean_types::init::prelude::Name,
+    v: &Nat,
+    negative: bool,
+) -> bool {
+    let bits = if decl_name == LK_INT8.get() {
+        7
+    } else if decl_name == LK_INT16.get() {
+        15
+    } else if decl_name == LK_INT32.get() {
+        31
+    } else if decl_name == LK_INT64.get() {
+        63
+    } else {
+        // `limit := 0`
+        return if negative { false } else { false };
+    };
+    // `limit = 2 ^ bits` with `bits ≤ 63`: `v` is compared as a `u128` (larger values are out of range).
+    let limit: u128 = 1u128 << bits;
+    let Some(v) = v.to_u64().map(|x| x as u128) else {
+        return false;
+    };
+    if negative {
+        0 < v && v <= limit
+    } else {
+        v < limit
+    }
+}
+
+/// `isInterpreted e` (Types.lean, v4.37): `True`, `False`, a string or raw natural literal, or a
+/// literal in the normal form `grind` treats as a value.
+pub fn is_interpreted(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    if crate::data::vocab::expr2::is_true(e) || crate::data::vocab::expr2::is_false(e) {
+        return Ok(true);
+    }
+    if let ExprView::Lit { a0 } = e.view()
+        && matches!(a0.view(), LiteralView::StrVal { .. })
+    {
+        return Ok(true);
+    }
+    if is_raw_nat_lit(&consume_mdata(e)) {
+        return Ok(true);
+    }
+    let e = inst_if_mvar_app(m, e);
+    let (h, args) = spine(&e);
+    if let Some([ty, n, _]) = app_of(&h, &args, LK_OF_NAT_OF_NAT.get(), 3) {
+        let Some(v) = nat_lit(&consume_mdata(n)) else {
+            return Ok(false);
+        };
+        let ty = consume_mdata(ty);
+        return match ty.view() {
+            ExprView::Const { decl_name, us } if us.iter().next().is_none() => Ok(decl_name
+                == LK_NAT.get()
+                || decl_name == LK_INT.get()
+                || decl_name == LK_UINT8.get()
+                || decl_name == LK_UINT16.get()
+                || decl_name == LK_UINT32.get()
+                || decl_name == LK_UINT64.get()
+                || is_sint_value_in_range(decl_name, &v, false)),
+            ExprView::App { r#fn, arg: k } => {
+                let ExprView::Const { decl_name, us } = r#fn.view() else {
+                    return Ok(false);
+                };
+                if us.iter().next().is_some() {
+                    return Ok(false);
+                }
+                let is_fin = decl_name == LK_FIN.get();
+                if !(is_fin || decl_name == LK_BITVEC.get()) {
+                    return Ok(false);
+                }
+                let k = k.clone();
+                if !crate::meta::lit_values::is_nat_value(m, &k)? {
+                    return Ok(false);
+                }
+                let k = whnf_d(m, k)?;
+                if is_fin {
+                    crate::meta::lit_values::is_non_zero_nat_value(m, &k)
+                } else {
+                    crate::meta::lit_values::is_nat_value(m, &k)
+                }
+            }
+            _ => Ok(false),
+        };
+    }
+    if let Some([ty, _, a]) = app_of(&h, &args, LK_NEG_NEG.get(), 3) {
+        // `let_expr … := a`: no instantiation (`meta := false`).
+        let (ah, aargs) = spine(a);
+        let Some([inner_type, n, _]) = app_of(&ah, &aargs, LK_OF_NAT_OF_NAT.get(), 3) else {
+            return Ok(false);
+        };
+        let ty = consume_mdata(ty);
+        if consume_mdata(inner_type) != ty {
+            return Ok(false);
+        }
+        let ExprView::Const { decl_name, us } = ty.view() else {
+            return Ok(false);
+        };
+        if us.iter().next().is_some() {
+            return Ok(false);
+        }
+        let Some(v) = nat_lit(&consume_mdata(n)) else {
+            return Ok(false);
+        };
+        return Ok(decl_name == LK_INT.get() || is_sint_value_in_range(decl_name, &v, true));
+    }
+    if let Some([n]) = app_of(&h, &args, LK_CHAR_OF_NAT.get(), 1) {
+        return crate::meta::lit_values::is_nat_value(m, n);
+    }
+    if let Some([w, v]) = app_of(&h, &args, LK_BITVEC_OF_NAT.get(), 2) {
+        return Ok(crate::meta::lit_values::is_nat_value(m, w)?
+            && crate::meta::lit_values::is_nat_value(m, v)?);
+    }
+    if let Some([w, v, _]) = app_of(&h, &args, LK_BITVEC_OF_NAT_LT.get(), 3) {
+        return Ok(crate::meta::lit_values::is_nat_value(m, w)?
+            && crate::meta::lit_values::is_nat_value(m, v)?);
+    }
+    Ok(false)
 }

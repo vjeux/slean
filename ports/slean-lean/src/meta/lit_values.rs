@@ -107,6 +107,80 @@ pub fn get_nat_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
     Ok(get_of_nat_value_q(m, e, N_NAT.get())?.map(|(n, _)| n))
 }
 
+/// `isNatValue e`: `true` if `getNatValue? e` is `some _`.
+pub fn is_nat_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    let e = consume_mdata(e);
+    if crate::data::vocab::expr::is_raw_nat_lit(e) {
+        return Ok(true);
+    }
+    let Some(args) = let_expr_m(m, e, N_OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(false);
+    };
+    if !crate::data::vocab::expr::is_raw_nat_lit(consume_mdata(&args[1])) {
+        return Ok(false);
+    }
+    let ty = m.whnf_d(args[0].clone())?;
+    Ok(crate::data::vocab::expr::is_const_of(
+        &ty.get_app_fn(),
+        N_NAT.get(),
+    ))
+}
+
+/// `isNonZeroNatValue e`: `true` if `getNatValue? e` is `some n` with `n ≠ 0`.
+pub fn is_non_zero_nat_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    let e = consume_mdata(e);
+    if let ExprView::Lit { a0 } = e.view() {
+        if let LiteralView::NatVal { val } = a0.view() {
+            return Ok(*val != Nat::small(0));
+        }
+    }
+    let Some(args) = let_expr_m(m, e, N_OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(false);
+    };
+    let n = match consume_mdata(&args[1]).view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => val.clone(),
+            _ => return Ok(false),
+        },
+        _ => return Ok(false),
+    };
+    if n == Nat::small(0) {
+        return Ok(false);
+    }
+    let ty = m.whnf_d(args[0].clone())?;
+    Ok(crate::data::vocab::expr::is_const_of(
+        &ty.get_app_fn(),
+        N_NAT.get(),
+    ))
+}
+
+/// `isOfNatValue e typeDeclName` (private): `true` if `e` is an `OfNat.ofNat`-application encoding
+/// a numeral of the type `typeDeclName`.
+fn is_of_nat_value(m: &mut MetaM<'_>, e: &Expr, type_decl_name: &Name) -> MetaResult<bool> {
+    let Some(args) = let_expr_m(m, e, N_OF_NAT_OF_NAT.get(), 3) else {
+        return Ok(false);
+    };
+    if !crate::data::vocab::expr::is_raw_nat_lit(consume_mdata(&args[1])) {
+        return Ok(false);
+    }
+    let ty = m.whnf_d(args[0].clone())?;
+    Ok(crate::data::vocab::expr::is_const_of(
+        &ty.get_app_fn(),
+        type_decl_name,
+    ))
+}
+
+/// `isIntValue e`: `true` if `getIntValue? e` is `some _`.
+pub fn is_int_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
+    if is_of_nat_value(m, e, N_INT.get())? {
+        return Ok(true);
+    }
+    let Some(args) = let_expr_m(m, e, N_NEG_NEG.get(), 3) else {
+        return Ok(false);
+    };
+    is_of_nat_value(m, &args[2], N_INT.get())
+}
+
 /// `getIntValue? e`.
 pub fn get_int_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Int>> {
     if let Some((n, _)) = get_of_nat_value_q(m, e, N_INT.get())? {
@@ -824,6 +898,18 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.getIntValue?", boxed)]
     pub fn get_int_value_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
         Ok(opt(super::get_int_value_q(m, &e)?))
+    }
+    #[lean_obj::lean_export("Lean.Meta.isNatValue", boxed)]
+    pub fn is_nat_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
+        super::is_nat_value(m, e)
+    }
+    #[lean_obj::lean_export("Lean.Meta.isNonZeroNatValue", boxed)]
+    pub fn is_non_zero_nat_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
+        super::is_non_zero_nat_value(m, e)
+    }
+    #[lean_obj::lean_export("Lean.Meta.isIntValue", boxed)]
+    pub fn is_int_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
+        super::is_int_value(m, e)
     }
     #[lean_obj::lean_export("Lean.Meta.getCharValue?", boxed)]
     pub fn get_char_value_q(

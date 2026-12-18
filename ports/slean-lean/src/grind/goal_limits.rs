@@ -39,17 +39,15 @@ pub fn check_max_instances_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
     Ok(n >= *config(g).instances())
 }
 
-/// `checkMaxCaseSplit`.
+/// `checkMaxCaseSplit`: `true` if the maximum number of branches has been reached.
 #[lean_obj::lean_export("Lean.Meta.Grind.checkMaxCaseSplit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn check_max_case_split(g: &mut GoalM<'_>) -> Res<bool> {
-    // spec 036 FR4: v4.37 counts case splits differently (its Split.State has no `num`): its compiled original.
-
-    check_max_case_split_c(g)
-}
-
-fn check_max_case_split_v436(g: &mut GoalM<'_>) -> Res<bool> {
-    let n = g.with_state(|goal| goal.to_goal_state().split().num().clone());
-    Ok(n >= *config(g).splits())
+    use lean_types::lean::meta::tactic::grind::types::GrindStateApi as _;
+    let n = g
+        .inner_mut()
+        .inner_mut()
+        .with_state(|s| s.num_branches().clone());
+    Ok(n >= *config(g).branches())
 }
 
 /// `checkMaxEmatchExceeded`.

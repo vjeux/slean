@@ -1,11 +1,11 @@
 //! Startup code of grind's arithmetic solvers' umbrella modules
 //! (`src/Lean/Meta/Tactic/Grind/Arith/{CommRing,Cutsat,Linear}.lean`): their `builtin_initialize
-//! registerTraceClass` blocks and their `…Ext.setMethods` blocks, as `initFn`s (spec 002 FR24;
-//! the default `mbtc` lambda an exported entry, FR26). Ported by kernel perf (the all-Rust finish
+//! registerTraceClass` blocks and their `…Ext.setMethods` blocks, as `initFn`s (spec 002 FR24). Ported by kernel perf (the all-Rust finish
 //! line's unported modules). The trace classes' `inherited` flags as Lean registers them.
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
+use lean_types::init::grind::config::ConfigApi as _;
 
 crate::builtin_trace_classes! {
     module ["Lean", "Meta", "Tactic", "Grind", "Arith", "CommRing"];
@@ -78,8 +78,6 @@ lean_obj::import! {
     pap fn ring_internalize() -> Closure = "l_Lean_Meta_Grind_Arith_CommRing_internalize___boxed" / 13;
     pap fn ring_new_eq() -> Closure = "l_Lean_Meta_Grind_Arith_CommRing_processNewEq___boxed" / 13;
     pap fn ring_new_diseq() -> Closure = "l_Lean_Meta_Grind_Arith_CommRing_processNewDiseq___boxed" / 13;
-    /// `CommRing`'s default `mbtc`, `fun _ => return b` (`initFn._lam_0`, over `false`).
-    pap fn ring_mbtc_default(b: Obj) -> Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2____boxed" / 12;
     pap fn ring_action() -> Closure = "l_Lean_Meta_Grind_Action_ring___boxed" / 13;
     pap fn ring_check() -> Closure = "l_Lean_Meta_Grind_Arith_CommRing_check_x27___boxed" / 11;
     pap fn ring_check_inv() -> Closure = "l_Lean_Meta_Grind_Arith_CommRing_checkInvariants___boxed" / 11;
@@ -106,10 +104,11 @@ type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;
 #[allow(clippy::too_many_arguments)]
 fn set_methods(
     ext: &Obj,
+    enabled: Obj,
     internalize: Closure,
     new_eq: Closure,
     new_diseq: Closure,
-    mbtc: Closure,
+    mbtc: Obj,
     action: Closure,
     check: Closure,
     check_inv: Closure,
@@ -117,10 +116,11 @@ fn set_methods(
     use lean_types::lean::meta::tactic::grind::types::SolverExtension;
     crate::grind::types_solvers::solver_extension_set_methods(
         SolverExtension::<Obj>::cast_ref(ext),
+        enabled,
         internalize.into_obj(),
         new_eq.into_obj(),
         new_diseq.into_obj(),
-        mbtc.into_obj(),
+        mbtc,
         action.into_obj(),
         check.into_obj(),
         check_inv.into_obj(),
@@ -132,7 +132,7 @@ fn set_methods(
 /// CommRing.processNewEq) (newDiseq := CommRing.processNewDiseq) (action := Action.ring) (check :=
 /// CommRing.check') (checkInv := CommRing.checkInvariants)`: its `initFn` (`mbtc` the default).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2586229517._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.1606729490._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -142,43 +142,21 @@ pub fn init_fn_ring_set_methods() -> IoResult {
         crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
             .get()
             .as_obj(),
+        crate::grind::types_solvers::enabled_by(|c| c.ring()),
         ring_internalize(),
         ring_new_eq(),
         ring_new_diseq(),
-        ring_mbtc_default(Obj::boxed(0)),
+        crate::grind::types_solvers::default_return_false(),
         ring_action(),
         ring_check(),
         ring_check_inv(),
     )
 }
 
-/// `CommRing`'s default `mbtc`, `fun _ => return b` (`initFn._lam_0`, over `b`): `EST.Out.ok b`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2586229517._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn ring_set_methods_lam_0(
-    b: u8,
-    _x_2: &Obj,
-    _x_3: &Obj,
-    _x_4: &Obj,
-    _x_5: &Obj,
-    _x_6: &Obj,
-    _x_7: &Obj,
-    _x_8: &Obj,
-    _x_9: &Obj,
-    _x_10: &Obj,
-    _x_11: &Obj,
-) -> Obj {
-    lean_obj::closure::est_out(Ok(Obj::boxed(usize::from(b))))
-}
-
 /// `builtin_initialize cutsatExt.setMethods (internalize := Cutsat.internalize) … (mbtc :=
 /// Cutsat.mbtc)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.340198817._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2146512586._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -188,10 +166,11 @@ pub fn init_fn_cutsat_set_methods() -> IoResult {
         crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::CUTSAT_EXT
             .get()
             .as_obj(),
+        crate::grind::types_solvers::enabled_by(|c| c.lia()),
         lia_internalize(),
         lia_new_eq(),
         lia_new_diseq(),
-        lia_mbtc(),
+        lia_mbtc().into_obj(),
         lia_action(),
         lia_check(),
         lia_check_inv(),
@@ -201,7 +180,7 @@ pub fn init_fn_cutsat_set_methods() -> IoResult {
 /// `builtin_initialize linearExt.setMethods (internalize := Linear.internalize) … (mbtc :=
 /// Linear.mbtc)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1206742861._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.3233994370._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -211,10 +190,11 @@ pub fn init_fn_linear_set_methods() -> IoResult {
         crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
             .get()
             .as_obj(),
+        crate::grind::types_solvers::enabled_by(|c| c.linarith()),
         linarith_internalize(),
         linarith_new_eq(),
         linarith_new_diseq(),
-        linarith_mbtc(),
+        linarith_mbtc().into_obj(),
         linarith_action(),
         linarith_check(),
         linarith_check_inv(),

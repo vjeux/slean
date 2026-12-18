@@ -282,11 +282,12 @@ pub fn entry_init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVar
 }
 
 /// `(e.collectMVars {}).result`: the metavariables of `e` in first-occurrence order.
-fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> {
+pub(crate) fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> {
     use lean_types::lean::util::collect_m_vars::{State, StateApi};
-    use slean_rt::containers::HashSetExt;
+    use slean_rt::containers::{HashSetExt, TreeSetExt};
     let s0 = State::mk(
         lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         lean_obj::LArray::from_vec(Vec::new()),
     );
     crate::data::util::collect_mvars::collect_mvars(s0, e.clone())
@@ -296,50 +297,9 @@ fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> {
         .collect()
 }
 
-/// `resolveDelayedMVarAssignments.go e` (private): every delayed assignment at the current depth
-/// whose pending metavariable is assigned turned into an assignment (its value resolved first),
-/// then `e` instantiated.
-fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::metavar_context::{
-        DelayedMetavarAssignmentApi, MetavarContextApi, MetavarDeclApi,
-    };
-    use slean_rt::containers::PersistentHashMapExt;
-    let mctx = m.mctx();
-    for mvar_id in collect_mvars_of(&e) {
-        let Some(decl) = crate::data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id)
-            .get()
-            .cloned()
-        else {
-            continue;
-        };
-        if decl.depth() != mctx.depth() {
-            continue;
-        }
-        let Some(d) = m.mctx().d_assignment().find(&mvar_id).cloned() else {
-            continue;
-        };
-        let pending = d.mvar_id_pending().clone();
-        let Some(val) = m.get_expr_mvar_assignment(&pending) else {
-            continue;
-        };
-        let pending_decl = m.get_mvar_decl(&pending)?;
-        let val = crate::grind::handles::instantiate_mvars(m, val);
-        let val = resolve_delayed_go(m, val)?;
-        let lam = crate::data::vocab::local_context::binding_entries::mk_lambda(
-            pending_decl.lctx().clone(),
-            d.fvars(),
-            &val,
-            true,
-            false,
-        );
-        crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), lam)?;
-    }
-    Ok(crate::grind::handles::instantiate_mvars(m, e))
-}
-
-/// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments at the current
-/// depth resolved (`withProtectedMCtx`'s proof), an unresolved one at that depth an error.
+/// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments created inside
+/// the current `withNewMCtxDepth` block resolved (`instantiateMVarsResolvingDelayed`), an
+/// unresolved metavariable at the current depth an error.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments",
     boxed
@@ -350,7 +310,7 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
     if !(e.has_expr_mvar() || e.has_level_mvar()) {
         return Ok(e);
     }
-    let e = resolve_delayed_go(m, e)?;
+    let e = crate::grind::hoist::instantiate_mvars_resolving_delayed(m, e)?;
     let mctx = m.mctx();
     for mvar_id in collect_mvars_of(&e) {
         if let Some(decl) = crate::data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id).get()
@@ -365,15 +325,6 @@ pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr>
         }
     }
     Ok(e)
-}
-
-/// `resolveDelayedMVarAssignments.go`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments.go",
-    boxed
-)]
-pub fn entry_resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    resolve_delayed_go(m, e)
 }
 
 crate::name! {

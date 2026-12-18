@@ -87,8 +87,8 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         // `-x`, but the satellite solvers are responsible for `-x = -1`.
         let congr_checked = is_app(&curr)
             && matches!(
-                crate::grind::lit_kind_v437::get_lit_kind(meta(g), &curr)?,
-                crate::grind::lit_kind_v437::LitKind::NotLit
+                crate::grind::types_misc::get_lit_kind(meta(g), &curr)?,
+                crate::grind::types_misc::LitKind::NotLit
             );
         // The assertions' positions in v4.37's Inv.lean, one line further down from here.
         let dl = 1;
@@ -149,6 +149,57 @@ pub fn check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool> {
         Some(r) => Ok(r.ptr_eq(e)),
         None => Ok(false),
     }
+}
+
+/// `checkMatchCondNestedChild e lhs pat`: `e` is the root of a field of a constructor application
+/// in `lhs`'s class that the pattern `pat` constrains, or recursively of such a field (the parents
+/// `isMatchCondFalseHyp` registers). Every constructor application of the class is considered.
+pub fn check_match_cond_nested_child(
+    g: &mut GoalM<'_>,
+    e: &Expr,
+    lhs: &Expr,
+    pat: &Expr,
+) -> Res<bool> {
+    let Some((pat_name, _, _)) = crate::grind::match_cond::ctor_info(g, pat)? else {
+        return Ok(false);
+    };
+    let pat_args: Vec<Expr> = crate::data::vocab::expr::get_app_args(pat.clone())
+        .iter()
+        .cloned()
+        .collect();
+    let eqc: Vec<Expr> = crate::grind::split_info::get_eqc(g, lhs, false)?
+        .iter()
+        .cloned()
+        .collect();
+    for c in eqc {
+        let Some((name, num_params, num_fields)) = crate::grind::match_cond::ctor_info(g, &c)?
+        else {
+            continue;
+        };
+        let num_args = num_params + num_fields;
+        if name != pat_name || pat_args.len() != num_args {
+            continue;
+        }
+        let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(c.clone())
+            .iter()
+            .cloned()
+            .collect();
+        for i in num_params..num_args {
+            let pat_arg = &pat_args[i];
+            if matches!(
+                crate::data::vocab::expr::get_app_fn(pat_arg).view(),
+                ExprView::Bvar { .. }
+            ) {
+                continue;
+            }
+            // `isConstructorApp?` only matches full applications: `args` has `numArgs` elements.
+            let arg = args[i].clone();
+            if check_child(g, e, &arg)? || check_match_cond_nested_child(g, e, &arg, pat_arg)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// `checkMatchCondParent e parent`: `e` is the root of a left-hand side (or, for `HEq`, of its

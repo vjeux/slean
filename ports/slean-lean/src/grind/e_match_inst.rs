@@ -519,7 +519,7 @@ pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
     if let Some([_, n, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) {
         let n = n.clone();
         // v4.37: `isNatValue n`.
-        return crate::grind::lit_kind_v437::is_nat_value(m, &n);
+        return crate::meta::lit_values::is_nat_value(m, &n);
     }
     if let Some([_, _, _, _, x, y]) = app_of(&h, &a, HDIV_HDIV.get(), 6) {
         let (x, y) = (x.clone(), y.clone());

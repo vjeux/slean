@@ -8,8 +8,7 @@
 #![allow(non_upper_case_globals)]
 
 /// Lean v4.37's `Solvers` and literal kinds (their changed declarations, ported).
-pub mod lit_kind_v437;
-pub mod solvers_v437;
+pub mod hoist;
 
 // spec 036: every port is held on <= v4.35 (ports-compat.txt), the compiled originals run there, and
 // the modules below are built from v4.36. On v4.37 only cutsat and the drifted ports are held.

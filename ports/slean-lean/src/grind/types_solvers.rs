@@ -1,36 +1,37 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver framework's
-//! dispatch: the registered solver extensions (`solverExtensionsRef`) called on internalization
-//! (`Solvers.internalize`), on equalities and disequalities (`Solvers.newEq`,
-//! `Solvers.newDiseq`, `Solvers.propagateDiseqs`, `propagateDiseqOf`) and for checks
-//! (`Solvers.check?`, `Solvers.check`, `Solvers.mbtc`, `Solvers.checkInvariants`); the merge of two
-//! classes' solver terms (`Solvers.mergeTerms`, `PendingSolverPropagations.propagate`); and
-//! `forEachDiseq`. The solver terms themselves (`markTerm`, `getTerm`, `hasTermAtRoot`) are in
-//! `solver_ext`.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the solver framework's
+//! dispatch: the registered solver extensions (`solverExtensionsRef`), the ones the configuration
+//! enables (`Solvers.activeIds`, `Context.activeSolvers`), called on internalization
+//! (`Solvers.internalize`), on equalities and disequalities (`Solvers.newEq`, `Solvers.newDiseq`,
+//! `Solvers.propagateDiseqs`, `propagateDiseqOf`) and for checks (`Solvers.check?`,
+//! `Solvers.check`, `Solvers.mbtc`, `Solvers.checkInvariants`); their actions combined
+//! (`Solvers.mkActionCore`); the merge of two classes' solver terms, per type when the merged class
+//! has heterogeneous equalities (`findSolverTerm?`, `SolverTerms.insert`, `Solvers.mergeTerms`,
+//! `PendingSolverPropagations.propagate`); and `forEachDiseq`/`forEachDiseqOfType`. The solver
+//! terms themselves (`markTerm`, `getTerm`, `hasTermAtRoot`) are in `solver_ext`.
 //!
 //! Safe code over lean-types handles; the extensions' methods are Lean closures, called in
 //! `GoalM`. Entries from export!.
 
-// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::grind::goal_types::{
-    get_parents, get_root_enode, has_same_type, is_eq_false, is_eqv, is_inconsistent, set_enode,
+    get_parents, get_root_enode, has_same_type_i, is_eq_false, is_eqv, is_inconsistent, set_enode,
 };
-use crate::grind::handles::{Res, meta};
+use crate::grind::handles::Res;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, ENodeApi, ParentSet, ParentSetApi, PendingSolverPropagations,
+    ContextApi as _, ENode, ENodeApi, ParentSet, ParentSetApi, PendingSolverPropagations,
     PendingSolverPropagationsApi, PendingSolverPropagationsData, PendingSolverPropagationsDataApi,
     PendingSolverPropagationsDataView, SolverExtension, SolverExtensionApi, SolverTerms,
     SolverTermsApi, SolverTermsView,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
 
 name! {
     EQ = "Eq",
@@ -48,9 +49,8 @@ fn extensions() -> LArray<SolverExtension<Obj>> {
     }
 }
 
-/// `(← solverExtensionsRef.get)[id]!`.
-fn extension(id: &Nat) -> SolverExtension<Obj> {
-    let exts = extensions();
+/// `exts[id]!`: out of range, Lean's panic and the default extension.
+fn extension_of(exts: &LArray<SolverExtension<Obj>>, id: &Nat) -> SolverExtension<Obj> {
     let i = id.to_u64().map_or(usize::MAX, |v| v as usize);
     match exts.get(i) {
         Some(e) => e.clone(),
@@ -69,6 +69,11 @@ fn extension(id: &Nat) -> SolverExtension<Obj> {
     }
 }
 
+/// `(← solverExtensionsRef.get)[id]!`.
+fn extension(id: &Nat) -> SolverExtension<Obj> {
+    extension_of(&extensions(), id)
+}
+
 fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
     Closure::cast_ref(f)
         .call(g, args)
@@ -79,15 +84,21 @@ fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
     Ok(call(g, f, Vec::new())?.unbox() == Some(1))
 }
 
-/// `Solvers.internalize e parent?`: every solver's `internalize`.
-#[allow(unreachable_code)]
+/// `(← readThe Context).activeSolvers`.
+fn active_solvers(g: &GoalM<'_>) -> Vec<Nat> {
+    crate::grind::handles::grind_ctx(g)
+        .active_solvers()
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `Solvers.internalize e parent?`: the active solvers' `internalize`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.internalize", boxed)]
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::solvers_internalize(g, e, parent);
-
-    for ext in extensions().iter() {
+    let exts = extensions();
+    for id in active_solvers(g) {
+        let ext = extension_of(&exts, &id);
         call(
             g,
             ext.internalize(),
@@ -97,35 +108,29 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
     Ok(())
 }
 
-/// `Solvers.checkInvariants`.
-#[allow(unreachable_code)]
+/// `Solvers.checkInvariants`: the active solvers' `checkInv`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.checkInvariants", boxed)]
 pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::solvers_check_invariants(g);
-
-    for ext in extensions().iter() {
+    let exts = extensions();
+    for id in active_solvers(g) {
+        let ext = extension_of(&exts, &id);
         call(g, ext.check_inv(), Vec::new())?;
     }
     Ok(())
 }
 
-/// `Solvers.check?`: the solvers that made progress (the to-do queue processed after them).
-#[allow(unreachable_code)]
+/// `Solvers.check?`: the active solvers that made progress (the to-do queue processed after them).
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check?", boxed)]
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::solvers_check_q(g);
-
+    let exts = extensions();
     let mut result: Vec<Nat> = Vec::new();
-    for ext in extensions().iter() {
+    for id in active_solvers(g) {
         if is_inconsistent(g)? {
             return Ok(LOption::some(LArray::from_vec(result)));
         }
+        let ext = extension_of(&exts, &id);
         if call_bool(g, ext.check())? {
-            result.push(ext.id().clone());
+            result.push(id);
         }
     }
     if !result.is_empty() {
@@ -136,22 +141,13 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
     }
 }
 
-/// `Solvers.check`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check", boxed)]
-pub fn solvers_check(g: &mut GoalM<'_>) -> Res<bool> {
-    Ok(solvers_check_q(g)?.get().is_some())
-}
-
-/// `Solvers.mbtc`: every solver's model-based theory combination.
-#[allow(unreachable_code)]
+/// `Solvers.mbtc`: the active solvers' model-based theory combination.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mbtc", boxed)]
 pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::solvers_mbtc(g);
-
+    let exts = extensions();
     let mut result = false;
-    for ext in extensions().iter() {
+    for id in active_solvers(g) {
+        let ext = extension_of(&exts, &id);
         if call_bool(g, ext.mbtc())? {
             result = true;
         }
@@ -159,45 +155,105 @@ pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     Ok(result)
 }
 
-fn solver_terms(n: &ENode) -> SolverTerms {
-    n.s_terms().clone()
+/// `Solvers.check`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check", boxed)]
+pub fn solvers_check(g: &mut GoalM<'_>) -> Res<bool> {
+    Ok(solvers_check_q(g)?.get().is_some())
 }
 
-/// `Solvers.propagateDiseqs lhs rhs`: the disequality sent to the solvers of both classes.
-#[allow(unreachable_code)]
-pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::solvers_propagate_diseqs(g, lhs, rhs);
-
-    let mut l = solver_terms(&get_root_enode(g, &lhs)?);
-    let mut r = solver_terms(&get_root_enode(g, &rhs)?);
+/// `findSolverTerm? id e checkType sTerms` (private): the representative of the solver `id` whose
+/// type is `e`'s (the first one when `checkType` is false).
+pub(crate) fn find_solver_term_q(
+    g: &mut GoalM<'_>,
+    id: &Nat,
+    e: &Expr,
+    check_type: bool,
+    s_terms: &SolverTerms,
+) -> Res<Option<Expr>> {
+    let mut t = s_terms.clone();
     loop {
-        let (
+        let (sid, e2, rest) = match t.view() {
             SolverTermsView::Next {
-                solver_id: id1,
-                e: lt,
-                rest: lrest,
-            },
-            SolverTermsView::Next {
-                solver_id: id2,
-                e: rt,
-                rest: rrest,
-            },
-        ) = (l.view(), r.view())
-        else {
-            return Ok(());
+                solver_id,
+                e: e2,
+                rest,
+            } => (solver_id.clone(), e2.clone(), rest.clone()),
+            _ => return Ok(None),
         };
-        let (id1, lt, lrest, id2, rt, rrest) = (
-            id1.clone(),
-            lt.clone(),
-            lrest.clone(),
-            id2.clone(),
-            rt.clone(),
-            rrest.clone(),
-        );
+        if *id == sid {
+            if !check_type || has_same_type_i(g, e, &e2)? {
+                return Ok(Some(e2));
+            }
+        } else if *id < sid {
+            return Ok(None);
+        }
+        t = rest;
+    }
+}
+
+/// `Solvers.propagateDiseqs lhs rhs`: the disequality sent to the solvers both classes have a
+/// representative of (of the sides' types when a class has heterogeneous equalities).
+pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
+    let lhs_root = get_root_enode(g, &lhs)?;
+    let rhs_root = get_root_enode(g, &rhs)?;
+    let exts = extensions();
+    if lhs_root.heq_proofs() || rhs_root.heq_proofs() {
+        // `goHEq lhsRoot rhsRoot none lhsRoot.sTerms`
+        let mut prev: Option<Nat> = None;
+        let mut lhs_terms = lhs_root.s_terms().clone();
+        loop {
+            let (id, rest) = match lhs_terms.view() {
+                SolverTermsView::Next {
+                    solver_id, rest, ..
+                } => (solver_id.clone(), rest.clone()),
+                _ => return Ok(()),
+            };
+            if prev.as_ref() != Some(&id) {
+                if let Some(lhs_term) =
+                    find_solver_term_q(g, &id, &lhs, lhs_root.heq_proofs(), &lhs_terms)?
+                    && let Some(rhs_term) =
+                        find_solver_term_q(g, &id, &rhs, rhs_root.heq_proofs(), rhs_root.s_terms())?
+                {
+                    let ext = extension_of(&exts, &id);
+                    call(
+                        g,
+                        ext.new_diseq(),
+                        vec![lhs_term.into_obj(), rhs_term.into_obj()],
+                    )?;
+                }
+            }
+            prev = Some(id);
+            lhs_terms = rest;
+        }
+    }
+    // `go lhsRoot.sTerms rhsRoot.sTerms`
+    let mut l = lhs_root.s_terms().clone();
+    let mut r = rhs_root.s_terms().clone();
+    loop {
+        let (id1, lt, lrest, id2, rt, rrest) = match (l.view(), r.view()) {
+            (
+                SolverTermsView::Next {
+                    solver_id: id1,
+                    e: lt,
+                    rest: lrest,
+                },
+                SolverTermsView::Next {
+                    solver_id: id2,
+                    e: rt,
+                    rest: rrest,
+                },
+            ) => (
+                id1.clone(),
+                lt.clone(),
+                lrest.clone(),
+                id2.clone(),
+                rt.clone(),
+                rrest.clone(),
+            ),
+            _ => return Ok(()),
+        };
         if id1 == id2 {
-            let ext = extension(&id1);
+            let ext = extension_of(&exts, &id1);
             call(g, ext.new_diseq(), vec![lt.into_obj(), rt.into_obj()])?;
             l = lrest;
             r = rrest;
@@ -209,16 +265,11 @@ pub fn solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<
     }
 }
 
-/// `propagateDiseqOf id lhs rhs` (private).
-#[allow(unreachable_code)]
+/// `propagateDiseqOf id lhs rhs` (private): the solver's `newDiseq` on its terms of both classes.
 pub fn propagate_diseq_of(g: &mut GoalM<'_>, id: &Nat, lhs: &Expr, rhs: &Expr) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::propagate_diseq_of(g, id, lhs, rhs);
-
     crate::grind::solver_ext::with_solver_terms_of(g, id, lhs, rhs, |g, a, b| {
-        let ext = extension(id);
-        call(g, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(|_| ())
+        let ext = extension_of(&extensions(), id);
+        call(g, ext.new_diseq(), vec![a.into_obj(), b.into_obj()]).map(drop)
     })
 }
 
@@ -236,8 +287,8 @@ pub fn solvers_new_diseq(g: &mut GoalM<'_>, solver_id: &Nat, lhs: Expr, rhs: Exp
     call(g, ext.new_diseq(), vec![lhs.into_obj(), rhs.into_obj()]).map(|_| ())
 }
 
-/// `forEachDiseq parents k`: `k b c` for each parent `b = c` known false (stopping at a
-/// contradiction: `b` and `c` in one class).
+/// `forEachDiseq parents k`: `k b c` for each parent `b = c` known false (stopping when `b` and `c`
+/// are already in one class).
 pub fn for_each_diseq(
     g: &mut GoalM<'_>,
     parents: &ParentSet,
@@ -260,21 +311,56 @@ pub fn for_each_diseq(
     Ok(())
 }
 
+/// `forEachDiseqOfType parents e k` (private): `forEachDiseq` restricted to the disequalities
+/// between terms of `e`'s type (`hasSameTypeI e lhs`).
+pub(crate) fn for_each_diseq_of_type(
+    g: &mut GoalM<'_>,
+    parents: &ParentSet,
+    e: &Expr,
+    mut k: impl FnMut(&mut GoalM<'_>, &Expr, &Expr) -> Res<()>,
+) -> Res<()> {
+    for_each_diseq(g, parents, |g, lhs, rhs| {
+        if has_same_type_i(g, e, lhs)? {
+            k(g, lhs, rhs)?;
+        }
+        Ok(())
+    })
+}
+
+/// `SolverTerms.insert sTerms id e` (private): `e` after the solver's existing representatives.
+fn solver_terms_insert(s_terms: &SolverTerms, id: &Nat, e: &Expr) -> SolverTerms {
+    match s_terms.view() {
+        SolverTermsView::Next {
+            solver_id,
+            e: e2,
+            rest,
+        } => {
+            if id < solver_id {
+                SolverTerms::next(id.clone(), e.clone(), s_terms.clone())
+            } else {
+                SolverTerms::next(
+                    solver_id.clone(),
+                    e2.clone(),
+                    solver_terms_insert(rest, id, e),
+                )
+            }
+        }
+        _ => SolverTerms::next(id.clone(), e.clone(), SolverTerms::nil()),
+    }
+}
+
 /// `Solvers.mergeTerms.toPendingDiseqs sTerms ps`.
 fn to_pending_diseqs(s_terms: &SolverTerms, ps: &ParentSet) -> PendingSolverPropagationsData {
-    let ids: Vec<Nat> = {
-        let mut v = Vec::new();
-        let mut s = s_terms.clone();
-        while let SolverTermsView::Next {
-            solver_id, rest, ..
-        } = s.view()
-        {
-            v.push(solver_id.clone());
-            let rest = rest.clone();
-            s = rest;
-        }
-        v
-    };
+    let mut ids = Vec::new();
+    let mut s = s_terms.clone();
+    while let SolverTermsView::Next {
+        solver_id, rest, ..
+    } = s.view()
+    {
+        ids.push(solver_id.clone());
+        let rest = rest.clone();
+        s = rest;
+    }
     ids.into_iter()
         .rev()
         .fold(PendingSolverPropagationsData::nil(), |acc, id| {
@@ -282,84 +368,152 @@ fn to_pending_diseqs(s_terms: &SolverTerms, ps: &ParentSet) -> PendingSolverProp
         })
 }
 
-/// `Solvers.mergeTerms rhsRoot lhsRoot`: the solver terms of the merged class (stored on
+/// `Solvers.mergeTerms.go rhsTerms lhsTerms`.
+fn merge_go(
+    g: &mut GoalM<'_>,
+    rhs_root: &ENode,
+    lhs_root: &ENode,
+    rhs_terms: &SolverTerms,
+    lhs_terms: &SolverTerms,
+) -> Res<(SolverTerms, PendingSolverPropagationsData)> {
+    match (rhs_terms.view(), lhs_terms.view()) {
+        (SolverTermsView::Nil, SolverTermsView::Nil) => {
+            Ok((SolverTerms::nil(), PendingSolverPropagationsData::nil()))
+        }
+        (SolverTermsView::Nil, SolverTermsView::Next { .. }) => {
+            let ps = get_parents(g, rhs_root.self_())?;
+            Ok((lhs_terms.clone(), to_pending_diseqs(lhs_terms, &ps)))
+        }
+        (SolverTermsView::Next { .. }, SolverTermsView::Nil) => {
+            let ps = get_parents(g, lhs_root.self_())?;
+            Ok((rhs_terms.clone(), to_pending_diseqs(rhs_terms, &ps)))
+        }
+        (
+            SolverTermsView::Next {
+                solver_id: id1,
+                e: rhs,
+                rest: rrest,
+            },
+            SolverTermsView::Next {
+                solver_id: id2,
+                e: lhs,
+                rest: lrest,
+            },
+        ) => {
+            let (id1, rhs, rrest, id2, lhs, lrest) = (
+                id1.clone(),
+                rhs.clone(),
+                rrest.clone(),
+                id2.clone(),
+                lhs.clone(),
+                lrest.clone(),
+            );
+            if id1 == id2 {
+                let (s, p) = merge_go(g, rhs_root, lhs_root, &rrest, &lrest)?;
+                Ok((
+                    SolverTerms::next(id1.clone(), rhs.clone(), s),
+                    PendingSolverPropagationsData::eq(id1, lhs, rhs, p),
+                ))
+            } else if id1 < id2 {
+                let (s, p) = merge_go(g, rhs_root, lhs_root, &rrest, lhs_terms)?;
+                let ps = get_parents(g, lhs_root.self_())?;
+                Ok((
+                    SolverTerms::next(id1.clone(), rhs, s),
+                    PendingSolverPropagationsData::diseqs(id1, ps, p),
+                ))
+            } else {
+                let (s, p) = merge_go(g, rhs_root, lhs_root, rhs_terms, &lrest)?;
+                let ps = get_parents(g, rhs_root.self_())?;
+                Ok((
+                    SolverTerms::next(id2.clone(), lhs, s),
+                    PendingSolverPropagationsData::diseqs(id2, ps, p),
+                ))
+            }
+        }
+        _ => Ok((SolverTerms::nil(), PendingSolverPropagationsData::nil())),
+    }
+}
+
+/// `Solvers.mergeTerms.goHEqLhs lhsTerms sTerms p`: each representative of `lhsRoot` added to
+/// `sTerms` unless `rhsRoot` has one of the same solver and type, which the solver learns equal.
+fn merge_heq_lhs(
+    g: &mut GoalM<'_>,
+    rhs_root: &ENode,
+    lhs_terms: &SolverTerms,
+    mut s_terms: SolverTerms,
+    mut p: PendingSolverPropagationsData,
+) -> Res<(SolverTerms, PendingSolverPropagationsData)> {
+    let mut t = lhs_terms.clone();
+    loop {
+        let (id, lhs, rest) = match t.view() {
+            SolverTermsView::Next { solver_id, e, rest } => {
+                (solver_id.clone(), e.clone(), rest.clone())
+            }
+            _ => return Ok((s_terms, p)),
+        };
+        if let Some(rhs) = find_solver_term_q(g, &id, &lhs, true, rhs_root.s_terms())? {
+            p = PendingSolverPropagationsData::eq(id, lhs, rhs, p);
+        } else {
+            s_terms = solver_terms_insert(&s_terms, &id, &lhs);
+            let ps = get_parents(g, rhs_root.self_())?;
+            p = PendingSolverPropagationsData::diseqs_of_type(id, lhs, ps, p);
+        }
+        t = rest;
+    }
+}
+
+/// `Solvers.mergeTerms.goHEqRhs rhsTerms p`: the representatives of `rhsRoot` without one of the
+/// same solver and type in `lhsRoot`.
+fn merge_heq_rhs(
+    g: &mut GoalM<'_>,
+    lhs_root: &ENode,
+    rhs_terms: &SolverTerms,
+    mut p: PendingSolverPropagationsData,
+) -> Res<PendingSolverPropagationsData> {
+    let mut t = rhs_terms.clone();
+    loop {
+        let (id, rhs, rest) = match t.view() {
+            SolverTermsView::Next { solver_id, e, rest } => {
+                (solver_id.clone(), e.clone(), rest.clone())
+            }
+            _ => return Ok(p),
+        };
+        if find_solver_term_q(g, &id, &rhs, true, lhs_root.s_terms())?.is_none() {
+            let ps = get_parents(g, lhs_root.self_())?;
+            p = PendingSolverPropagationsData::diseqs_of_type(id, rhs, ps, p);
+        }
+        t = rest;
+    }
+}
+
+/// `Solvers.mergeTerms rhsRoot lhsRoot heqProofs`: the solver terms of the merged class (stored on
 /// `rhsRoot`), and the propagations the merge owes the solvers.
 pub fn solvers_merge_terms(
     g: &mut GoalM<'_>,
     rhs_root: &ENode,
     lhs_root: &ENode,
+    heq_proofs: bool,
 ) -> Res<PendingSolverPropagations> {
-    fn go(
-        g: &mut GoalM<'_>,
-        rhs_root: &ENode,
-        lhs_root: &ENode,
-        rhs_terms: &SolverTerms,
-        lhs_terms: &SolverTerms,
-    ) -> Res<(SolverTerms, PendingSolverPropagationsData)> {
-        match (rhs_terms.view(), lhs_terms.view()) {
-            (SolverTermsView::Nil, SolverTermsView::Nil) => {
-                Ok((SolverTerms::nil(), PendingSolverPropagationsData::nil()))
-            }
-            (SolverTermsView::Nil, SolverTermsView::Next { .. }) => {
-                let ps = get_parents(g, rhs_root.self_())?;
-                Ok((lhs_terms.clone(), to_pending_diseqs(lhs_terms, &ps)))
-            }
-            (SolverTermsView::Next { .. }, SolverTermsView::Nil) => {
-                let ps = get_parents(g, lhs_root.self_())?;
-                Ok((rhs_terms.clone(), to_pending_diseqs(rhs_terms, &ps)))
-            }
-            (
-                SolverTermsView::Next {
-                    solver_id: id1,
-                    e: rhs,
-                    rest: rrest,
-                },
-                SolverTermsView::Next {
-                    solver_id: id2,
-                    e: lhs,
-                    rest: lrest,
-                },
-            ) => {
-                let (id1, rhs, rrest, id2, lhs, lrest) = (
-                    id1.clone(),
-                    rhs.clone(),
-                    rrest.clone(),
-                    id2.clone(),
-                    lhs.clone(),
-                    lrest.clone(),
-                );
-                if id1 == id2 {
-                    let (s, p) = go(g, rhs_root, lhs_root, &rrest, &lrest)?;
-                    Ok((
-                        SolverTerms::next(id1.clone(), rhs.clone(), s),
-                        PendingSolverPropagationsData::eq(id1, lhs, rhs, p),
-                    ))
-                } else if id1 < id2 {
-                    let (s, p) = go(g, rhs_root, lhs_root, &rrest, lhs_terms)?;
-                    let ps = get_parents(g, lhs_root.self_())?;
-                    Ok((
-                        SolverTerms::next(id1.clone(), rhs, s),
-                        PendingSolverPropagationsData::diseqs(id1, ps, p),
-                    ))
-                } else {
-                    let (s, p) = go(g, rhs_root, lhs_root, rhs_terms, &lrest)?;
-                    let ps = get_parents(g, rhs_root.self_())?;
-                    Ok((
-                        SolverTerms::next(id2.clone(), lhs, s),
-                        PendingSolverPropagationsData::diseqs(id2, ps, p),
-                    ))
-                }
-            }
-            _ => Ok((SolverTerms::nil(), PendingSolverPropagationsData::nil())),
-        }
-    }
-    let (s_terms, data) = go(
-        g,
-        rhs_root,
-        lhs_root,
-        rhs_root.s_terms(),
-        lhs_root.s_terms(),
-    )?;
+    let (s_terms, data) = if heq_proofs {
+        // `goHEq`
+        let (s, p) = merge_heq_lhs(
+            g,
+            rhs_root,
+            lhs_root.s_terms(),
+            rhs_root.s_terms().clone(),
+            PendingSolverPropagationsData::nil(),
+        )?;
+        let p = merge_heq_rhs(g, lhs_root, rhs_root.s_terms(), p)?;
+        (s, p)
+    } else {
+        merge_go(
+            g,
+            rhs_root,
+            lhs_root,
+            rhs_root.s_terms(),
+            lhs_root.s_terms(),
+        )?
+    };
     if !matches!(s_terms.view(), SolverTermsView::Nil) {
         let self_e = rhs_root.self_().clone();
         let n = crate::grind::goal_types::get_enode(g, &self_e)?;
@@ -369,16 +523,12 @@ pub fn solvers_merge_terms(
 }
 
 /// `PendingSolverPropagations.propagate p`.
-#[allow(unreachable_code)]
 #[lean_obj::lean_export("Lean.Meta.Grind.PendingSolverPropagations.propagate", boxed)]
 pub fn pending_solver_propagations_propagate(
     g: &mut GoalM<'_>,
     p: PendingSolverPropagations,
 ) -> Res<()> {
-    // spec 036 FR4: v4.37 reworked this function (solvers_v437).
-
-    return crate::grind::solvers_v437::pending_propagate(g, p);
-
+    let exts = extensions();
     let mut d = p.data().clone();
     loop {
         match d.view() {
@@ -390,12 +540,8 @@ pub fn pending_solver_propagations_propagate(
             } => {
                 let (solver_id, lhs, rhs, rest) =
                     (solver_id.clone(), lhs.clone(), rhs.clone(), rest.clone());
-                let root = get_root_enode(g, &lhs)?;
-                let ok = !root.heq_proofs() || has_same_type(meta(g), lhs.clone(), rhs.clone())?;
-                if ok {
-                    let ext = extension(&solver_id);
-                    call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()])?;
-                }
+                let ext = extension_of(&exts, &solver_id);
+                call(g, ext.new_eq(), vec![lhs.into_obj(), rhs.into_obj()])?;
                 d = rest;
             }
             PendingSolverPropagationsDataView::Diseqs {
@@ -405,6 +551,19 @@ pub fn pending_solver_propagations_propagate(
             } => {
                 let (solver_id, ps, rest) = (solver_id.clone(), ps.clone(), rest.clone());
                 for_each_diseq(g, &ps, |g, b, c| propagate_diseq_of(g, &solver_id, b, c))?;
+                d = rest;
+            }
+            PendingSolverPropagationsDataView::DiseqsOfType {
+                solver_id,
+                e,
+                ps,
+                rest,
+            } => {
+                let (solver_id, e, ps, rest) =
+                    (solver_id.clone(), e.clone(), ps.clone(), rest.clone());
+                for_each_diseq_of_type(g, &ps, &e, |g, b, c| {
+                    propagate_diseq_of(g, &solver_id, b, c)
+                })?;
                 d = rest;
             }
             _ => return Ok(()),
@@ -417,14 +576,10 @@ pub fn pending_solver_propagations_propagate(
 /// `Solvers.propagateDiseqs`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.propagateDiseqs", boxed)]
 pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<()> {
-    // `solvers_propagate_diseqs` dispatches to v4.37's port (`if_ge_4_37!`).
     solvers_propagate_diseqs(g, lhs, rhs)
 }
 
-#[allow(dead_code)]
-fn _unused(_: List<Expr>, _: ENode) {}
-
-/// `Solvers.mergeTerms rhsRoot lhsRoot heqProofs`'s C entry signature (v4.37 added `heqProofs`).
+/// `Solvers.mergeTerms rhsRoot lhsRoot heqProofs`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mergeTerms", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_solvers_merge_terms(
     g: &mut GoalM<'_>,
@@ -432,7 +587,7 @@ pub fn entry_solvers_merge_terms(
     lhs_root: ENode,
     heq_proofs: bool,
 ) -> Res<PendingSolverPropagations> {
-    crate::grind::solvers_v437::merge_terms(g, &rhs_root, &lhs_root, heq_proofs)
+    solvers_merge_terms(g, &rhs_root, &lhs_root, heq_proofs)
 }
 
 /// `propagateDiseqOf`'s C entry signature.
@@ -461,55 +616,47 @@ lean_obj::import! {
     pap fn and_also(x: Obj, y: Obj) -> Closure = "l_Lean_Meta_Grind_Action_andAlso___boxed" / 15;
     /// `Action.notApplicable`.
     pap fn not_applicable() -> Closure = "l_Lean_Meta_Grind_Action_notApplicable___boxed" / 13;
-    /// `Solvers.mkActionCore.go exts i acc`.
-    pap fn mk_action_core_go(exts: Obj, i: Obj, acc: Obj) -> Closure = "l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_Solvers_mkActionCore_go___boxed" / 16;
 }
 
-/// `Solvers.mkActionCore.go exts i acc` (an action): `acc.andAlso exts[i].action`, then the next
-/// extension's, up to the last; the combined action runs on the goal.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.Solvers.mkActionCore.go",
-    boxed
-)]
-pub fn entry_mk_action_core_go(
-    m: &mut lean_types::monad::GrindM<'_>,
-    exts: &LArray<SolverExtension<Obj>>,
-    i: Nat,
-    acc: Obj,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    kna: Obj,
-    kp: Obj,
-) -> Res<lean_types::lean::meta::tactic::grind::types::ActionResult> {
-    let mut acc = acc;
-    let mut i = i.to_u64().map_or(usize::MAX, |v| v as usize);
-    while let Some(ext) = exts.get(i) {
-        acc = and_also(acc, ext.action().clone()).into_obj();
-        i += 1;
-    }
-    let r = Closure::cast_ref(&acc)
-        .call(m, vec![goal.into_obj(), kna, kp])
-        .map_err(Exception::from_obj)?;
-    Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
-}
-
-/// `Solvers.mkActionCore`: the registered solvers' actions combined by `Action.andAlso`
-/// (`Action.notApplicable` without solvers).
-#[allow(unreachable_code)]
+/// `Solvers.mkActionCore`: the action combining the active solvers' actions with
+/// `Action.andAlso` (`Action.notApplicable` when no solver is active). The extensions are read
+/// once; the active solvers are read from the context each time the action runs.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkActionCore", io, boxed)]
 pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-
     let exts = extensions();
-    match exts.get(0) {
-        None => Ok(not_applicable().into_obj()),
-        Some(e) => {
-            let action = e.action().clone();
-            Ok(
-                mk_action_core_go(exts.clone().into_obj(), Nat::small(1).into_obj(), action)
-                    .into_obj(),
-            )
+    let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindFamily>(
+        [exts.into_obj()],
+        3,
+        |m, caps, mut args| {
+            let exts = LArray::<SolverExtension<Obj>>::cast_ref(&caps[0]);
+            let kp = args.pop().expect("kp");
+            let kna = args.pop().expect("kna");
+            let goal = args.pop().expect("goal");
+            let active: Vec<Nat> = m.inner().ctx().active_solvers().iter().cloned().collect();
+            let mut action = not_applicable().into_obj();
+            for id in &active {
+                let ext = extension_of(exts, id);
+                action = and_also(action, ext.action().clone()).into_obj();
+            }
+            Closure::cast_ref(&action).call(m, vec![goal, kna, kp])
+        },
+    );
+    Ok(action.into_obj())
+}
+
+/// `Solvers.activeIds config`: the ids of the solver extensions that `config` enables.
+#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.activeIds", io, boxed)]
+pub fn solvers_active_ids(
+    config: &lean_types::init::grind::config::Config,
+) -> Result<LArray<Nat>, lean_types::init::system::io_error::Error> {
+    let mut ids = Vec::new();
+    for ext in extensions().iter() {
+        let enabled = Closure::cast_ref(ext.enabled()).apply1(config.clone().into_obj());
+        if enabled.unbox() == Some(1) {
+            ids.push(ext.id().clone());
         }
     }
+    Ok(LArray::from_vec(ids))
 }
 
 /// `Solvers.mkInitialStates` (tactic-meta track): each registered solver's initial state, its
@@ -532,34 +679,60 @@ pub fn solvers_mk_initial_states() -> Result<LArray<Obj>, lean_types::init::syst
 }
 
 // `registerSolverExtension` and `SolverExtension.setMethods` (`Types.lean`): the solver table is
-// written during initialization only. The default handlers are Lean's own closures (paps over
-// the compiled lambdas; `newEq`/`newDiseq` and `mbtc`/`check` share one closure each, as the
-// compiled code does).
+// written during initialization only.
 
-lean_obj::import! {
-    pap fn default_internalize() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__0___boxed" / 13;
-    pap fn default_new_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__1___boxed" / 13;
-    pap fn default_mbtc() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__2___boxed" / 11;
-    pap fn default_check_inv() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__3___boxed" / 11;
-    pap fn default_action() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__3___boxed" / 13;
+/// `fun c => f c` as a `SolverExtension.enabled` closure (`Grind.Config → Bool`), e.g.
+/// `(·.ring)`.
+pub fn enabled_by(f: fn(&lean_types::init::grind::config::Config) -> bool) -> Obj {
+    Closure::from_fn(1, move |args| {
+        Obj::boxed(usize::from(f(
+            lean_types::init::grind::config::Config::cast_ref(&args[0]),
+        )))
+    })
+    .into_obj()
 }
 
-/// The default handlers (internalize, newEq, mbtc, checkInv, action), built once (Lean's are
-/// closed terms).
-fn default_handlers() -> (Obj, Obj, Obj, Obj, Obj) {
-    static I: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| default_internalize().into_obj());
-    static E: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_new_eq().into_obj());
-    static M: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_mbtc().into_obj());
-    static C: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_check_inv().into_obj());
-    static A: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| default_action().into_obj());
-    (
-        I.get().clone(),
-        E.get().clone(),
-        M.get().clone(),
-        C.get().clone(),
-        A.get().clone(),
-    )
+static ENABLED_ALWAYS: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| Closure::from_fn(1, |_| Obj::boxed(1)).into_obj());
+static RETURN_UNIT2: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(2, |_, _| Ok(Obj::boxed(0)))
+        .into_obj()
+});
+static RETURN_FALSE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |_, _| Ok(Obj::boxed(0)))
+        .into_obj()
+});
+static RETURN_UNIT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |_, _| Ok(Obj::boxed(0)))
+        .into_obj()
+});
+static NOT_APPLICABLE: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| not_applicable().into_obj());
+
+/// The default `internalize`, `newEq` and `newDiseq` of `registerSolverExtension` and
+/// `SolverExtension.setMethods`: `fun _ _ => return ()`.
+pub fn default_return_unit2() -> Obj {
+    RETURN_UNIT2.get().clone()
+}
+
+/// The default `mbtc` and `check`: `return false`.
+pub fn default_return_false() -> Obj {
+    RETURN_FALSE.get().clone()
+}
+
+/// The default `checkInv`: `return ()`.
+pub fn default_return_unit() -> Obj {
+    RETURN_UNIT.get().clone()
+}
+
+/// The default `action`: `Action.notApplicable`.
+pub fn default_action() -> Obj {
+    NOT_APPLICABLE.get().clone()
+}
+
+/// The default `enabled`: `fun _ => true`.
+pub fn default_enabled() -> Obj {
+    ENABLED_ALWAYS.get().clone()
 }
 
 fn solver_user_error(msg: &str) -> lean_types::init::system::io_error::Error {
@@ -590,27 +763,28 @@ pub fn register_solver_extension(
     }
     let r = solver_extensions_ref();
     let id = Nat::from_u64(r.get().len() as u64);
-    let (internalize, new_eq, mbtc, check_inv, action) = default_handlers();
     let ext = SolverExtension::<Obj>::mk(
         id,
         mk_initial,
-        internalize,
-        new_eq.clone(),
-        new_eq,
-        mbtc.clone(),
-        action,
-        mbtc,
-        check_inv,
+        default_enabled(),
+        default_return_unit2(),
+        default_return_unit2(),
+        default_return_unit2(),
+        default_return_false(),
+        default_action(),
+        default_return_false(),
+        default_return_unit(),
     );
     r.modify(|exts| exts.push(ext.clone()));
     Ok(ext)
 }
 
-/// `SolverExtension.setMethods ext internalize newEq newDiseq mbtc action check checkInv`.
+/// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, x9, void), red_arg_boxed)]
 pub fn solver_extension_set_methods(
     ext: &SolverExtension<Obj>,
+    enabled: Obj,
     internalize: Obj,
     new_eq: Obj,
     new_diseq: Obj,
@@ -638,7 +812,8 @@ pub fn solver_extension_set_methods(
         let s = m.take(id);
         m.set(
             id,
-            s.with_internalize(internalize)
+            s.with_enabled(enabled)
+                .with_internalize(internalize)
                 .with_new_eq(new_eq)
                 .with_new_diseq(new_diseq)
                 .with_mbtc(mbtc)
@@ -650,57 +825,4 @@ pub fn solver_extension_set_methods(
         exts
     });
     Ok(())
-}
-
-/// `registerSolverExtension`'s default `internalize` (`fun _ _ => return ()`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.registerSolverExtension._redArg._lam_0",
-    via = "Lean.Meta.Grind.GoalM",
-    boxed
-)]
-pub fn default_internalize_lam(_g: &mut GoalM<'_>, _e: &Obj, _parent: &Obj) -> Res<Obj> {
-    Ok(Obj::boxed(0))
-}
-
-/// `registerSolverExtension`'s default `newEq`/`newDiseq` (`fun _ _ => return ()`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.registerSolverExtension._redArg._lam_1",
-    via = "Lean.Meta.Grind.GoalM",
-    boxed
-)]
-pub fn default_new_eq_lam(_g: &mut GoalM<'_>, _a: &Obj, _b: &Obj) -> Res<Obj> {
-    Ok(Obj::boxed(0))
-}
-
-/// `registerSolverExtension`'s default `mbtc`/`check` (`return false`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.registerSolverExtension._redArg._lam_2",
-    via = "Lean.Meta.Grind.GoalM",
-    boxed
-)]
-pub fn default_mbtc_lam(_g: &mut GoalM<'_>) -> Res<Obj> {
-    Ok(Obj::boxed(0))
-}
-
-/// `registerSolverExtension`'s default `checkInv` (`return ()`).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.registerSolverExtension._redArg._lam_3",
-    via = "Lean.Meta.Grind.GoalM",
-    boxed
-)]
-pub fn default_check_inv_lam(_g: &mut GoalM<'_>) -> Res<Obj> {
-    Ok(Obj::boxed(0))
-}
-
-/// The default solver extension's `action` (`Action.notApplicable`: `kna goal`).
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_3", via = "Lean.Meta.Grind.GrindM", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
-pub fn default_action_lam(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: Obj,
-    kna: Obj,
-    _kp: &Obj,
-) -> Res<Obj> {
-    lean_obj::closure::Closure::cast_ref(&kna)
-        .call(m, vec![goal])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
 }

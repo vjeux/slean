@@ -102,7 +102,7 @@ fn is_pattern_lit_value(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<b
     {
         return Ok(false);
     }
-    Ok(crate::grind::lit_kind_v437::is_interpreted(m, e)? || is_sint_pattern_lit_value(e))
+    Ok(crate::grind::types_misc::is_interpreted(m, e)? || is_sint_pattern_lit_value(e))
 }
 
 /// `isPattern e` (private, v4.37): a pattern variable (loose bound variable), a literal, an
