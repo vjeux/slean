@@ -153,10 +153,8 @@ pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, E
     })
 }
 
-/// `Lean.Parser.Command.versoCommentBody.formatter` (src/Lean/Parser/Term.lean, wired from
-/// slean-grammar): the markup printed as Verso text (a parse failure as the text that was
-/// written), without trailing ASCII whitespace; text spanning lines puts each delimiter on a line
-/// of its own, text on one line keeps them on its line unless the group does not fit.
+/// `Lean.Parser.Command.versoCommentBody.formatter` (src/Lean/Parser/Term.lean): the closer, then
+/// `Lean.Doc.Parser.document.formatter` one position further left.
 #[lean_obj::lean_export(
     "Lean.Parser.Command.versoCommentBody.formatter",
     boxed,
@@ -164,56 +162,10 @@ pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, E
 )]
 pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> {
     use crate::pp::formatter::*;
-    use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    use lean_types::init::prelude::SyntaxView;
-    let nm = |parts: &[&str]| {
-        parts
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-    };
-    check_kind(m, &nm(&["Lean", "Parser", "Command", "versoCommentBody"]))?;
     visit_args_with(m, |m| {
-        visit_atom(m, nm(&["-/"]))?;
-        let markup = get_cur(m);
-        let text = if crate::parser::safe::basic::is_of_kind(
-            &markup,
-            &nm(&["Lean", "Doc", "Parser", "parseFailure"]),
-        ) {
-            match crate::parser::safe::basic::node_args(&markup)
-                .get(0)
-                .map(|a| a.view())
-            {
-                Some(SyntaxView::Atom { val, .. }) => val.as_str().to_string(),
-                _ => String::new(),
-            }
-        } else {
-            {
-                lean_obj::import! {
-                    fn reprint(
-                        stx: lean_types::init::prelude::Syntax,
-                    ) -> lean_types::Option<LString> = "l_Lean_Syntax_reprint";
-                }
-                reprint(markup.clone())
-                    .get()
-                    .map(|s| s.as_str().to_string())
-                    .unwrap_or_default()
-            }
-        };
-        // `trimAsciiEnd`: `Char.isWhitespace` (space, tab, CR, LF)
-        let text = text.trim_end_matches([' ', '\t', '\r', '\n']).to_string();
-        if text.contains('\n') {
-            push_whitespace(m, Format::text(LString::new("\n")))?;
-            push(m, Format::text(LString::new(&text)))?;
-            push_whitespace(m, Format::text(LString::new("\n")))?;
-        } else {
-            group_with(m, |m| {
-                push_line(m)?;
-                push(m, Format::text(LString::new(&text)))?;
-                push_line(m)
-            })?;
-        }
+        visit_atom(m, Name::str(Name::anonymous(), LString::new("-/")))?;
         go_left(m);
-        Ok(Obj::boxed(0))
+        crate::parser::safe::doc_formatter::document_formatter(m)
     })
 }
 

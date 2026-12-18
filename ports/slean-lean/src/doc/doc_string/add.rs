@@ -432,7 +432,7 @@ pub fn verso_doc_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
     binders: Syntax,
-    doc_comment: &TSyntax,
+    doc_comment: TSyntax,
 ) -> R<VersoDocResult> {
     use lean_types::lean::elab::doc_string::SuggestionMode;
     names! {
@@ -442,7 +442,7 @@ pub fn verso_doc_string(
     let body = ds::arg(doc_comment.raw(), 1);
     if canonical_pos(&body).is_some() {
         // Source positions are available, so re-parse from source for interactive features.
-        let Some(stx) = parse_verso_doc_string(t.inner_mut().inner_mut(), doc_comment)?
+        let Some(stx) = parse_verso_doc_string(t.inner_mut().inner_mut(), &doc_comment)?
             .get()
             .cloned()
         else {
@@ -476,7 +476,7 @@ pub fn verso_doc_string(
         return exec_verso_blocks(t, decl_name, &binders, blocks, LOption::none());
     }
     // A plain-text doc comment without source positions; parse and elaborate from its text.
-    let text = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(doc_comment);
+    let text = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(&doc_comment);
     verso_doc_string_of_text(t, decl_name, binders, text)
 }
 
@@ -538,7 +538,7 @@ pub fn add_verso_doc_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
     binders: Syntax,
-    doc_comment: &TSyntax,
+    doc_comment: TSyntax,
 ) -> R<()> {
     {
         check_not_imported(t, &decl_name)?;
@@ -581,7 +581,7 @@ pub fn add_doc_string_of(
     doc_comment: TSyntax,
 ) -> R<()> {
     if is_verso {
-        add_verso_doc_string(t, decl_name, binders, &doc_comment)
+        add_verso_doc_string(t, decl_name, binders, doc_comment)
     } else {
         add_markdown_doc_string_term(t, decl_name, &doc_comment)
     }
@@ -716,14 +716,6 @@ fn term_modify_env(
 ) {
     crate::meta::imports::meta_modify_env(t.inner_mut(), f);
 }
-
-static COMMENT_BODY: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-    lean_obj::LeanLazy::new(|| {
-        use lean_types::init::prelude::{Name, NameApi as _};
-        ["Lean", "Parser", "Command", "commentBody"]
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)))
-    });
 
 /// `getDocStringText stx` in `TermElabM` (Lean.DocString.Extension): the comment body's text.
 pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> {
@@ -998,15 +990,13 @@ pub fn remove_doc_string_core_term(
 }
 
 /// `addInheritedDocString declName target` (Lean.DocString.Extension) in `TermElabM`: the
-/// declaration's docstring taken from `target` (copied when a public declaration inherits a
-/// private one's).
+/// declaration's docstring taken from `target`, an alias in `inheritDocStringExt`.
 pub fn add_inherited_doc_string_term(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
     target: lean_types::init::prelude::Name,
 ) -> R<()> {
     use crate::core::rt::CoreOps;
-    use lean_types::init::core::SumView;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _, Name, NameApi as _};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let inherit_ext = || {
@@ -1060,57 +1050,13 @@ pub fn add_inherited_doc_string_term(
         ));
         return term_throw_error(t, msg);
     }
-    let is_private = |n: &Name| crate::core::private_name::is_private_name(n);
-    let insert_inherit = |t: &mut TermM<'_>| {
-        term_modify_env(t, |env| {
-            crate::core::rt::compat::map_ext_insert(
-                inherit_ext(),
-                env,
-                decl_name.clone(),
-                target.clone(),
-            )
-        })
-    };
-    if !is_private(&decl_name) && is_private(&target) {
-        let env = t.inner().inner().env();
-        let doc = crate::parser::safe::doc_extension::rest::find_internal_doc_string_q(
+    term_modify_env(t, |env| {
+        crate::core::rt::compat::map_ext_insert(
+            inherit_ext(),
             env,
+            decl_name.clone(),
             target.clone(),
-            true,
-        );
-        let doc = lift_io(t, doc)?;
-        match doc.get().map(|d| d.view()) {
-            Some(SumView::Inl { val: md }) => {
-                let md = md.clone();
-                term_modify_env(t, |env| {
-                    crate::core::rt::compat::map_ext_insert(
-                        crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
-                            .get()
-                            .clone(),
-                        env,
-                        decl_name.clone(),
-                        md,
-                    )
-                });
-            }
-            Some(SumView::Inr { val: verso }) => {
-                let verso = verso.clone();
-                term_modify_env(t, |env| {
-                    crate::core::rt::compat::map_ext_insert(
-                        crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
-                            .get()
-                            .clone(),
-                        env,
-                        decl_name.clone(),
-                        verso,
-                    )
-                });
-            }
-            None => insert_inherit(t),
-            _ => unreachable!("a Sum is inl or inr"),
-        }
-    } else {
-        insert_inherit(t);
-    }
+        )
+    });
     Ok(())
 }

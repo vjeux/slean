@@ -512,29 +512,8 @@ pub fn collect_syntax_based_semantic_tokens(
         // Docs are only highlighted in Verso format, in which case `stx[1]` is a node.
         let body = arg(&stx, 1);
         if !matches!(body.view(), SyntaxView::Atom { .. }) {
-            let text_for_verso = text.clone();
-            let text = Shared::new(text);
-            let get_tokens = crate::server::support::closure_fn(1, move |a| {
-                collect_syntax_based_semantic_tokens(
-                    text.get().clone(),
-                    Syntax::from_obj(support::arg1(a)),
-                )
-                .into_obj()
-            });
-            return {
-                // TODO(lean-4.35.0 port): v4.35.0's `collectVersoTokens text stx getTokens` (over
-                // its Verso syntax, which v4.36.0 rewrote) is not ported yet; the call is its
-                // compiled code's.
-                lean_obj::import! {
-                    fn collect_verso_tokens(
-                        text: FileMap,
-                        stx: Syntax,
-                        get_tokens: Obj,
-                    ) -> LArray<LeanSemanticToken> =
-                        "l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens";
-                }
-                collect_verso_tokens(text_for_verso, body, get_tokens.into_obj())
-            };
+            let gt = |s: &Syntax| collect_syntax_based_semantic_tokens(text.clone(), s.clone());
+            return verso::collect_verso_tokens(&text, &body, &gt);
         }
         return LArray::new();
     }
@@ -697,11 +676,13 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
 // `collectVersoTokens` (meta-match's share of SemanticHighlighting.lean).
 
 pub mod verso {
-    //! The semantic tokens of Verso docstrings.
+    //! The semantic tokens of Verso docstrings: v4.35.0's `collectVersoTokens` and `splitStr`
+    //! (src/Lean/Server/FileWorker/SemanticHighlighting.lean), over the `Lean.Doc.Syntax` trees of
+    //! Lean.DocString.Parser.
     use crate::server::server::file_worker::request_handling::handlers::*;
-
-    // ---------------------------------------------------------------------------------------------
-    // `collectVersoTokens` (meta-match's share of SemanticHighlighting.lean).
+    use lean_types::init::prelude::SyntaxView;
+    use lean_types::lean::data::position::FileMap;
+    use lean_types::lean::syntax::Range;
 
     pub(crate) use lean_types::lean::data::lsp::language_features::SemanticTokenType as Stt;
 
@@ -709,58 +690,237 @@ pub mod verso {
         LeanSemanticToken, LeanSemanticTokenApi,
     };
 
+    /// `splitStr text stx`: the syntax's range split into one range per line, each line's without
+    /// its newline (editors ignore tokens spanning lines).
+    pub fn split_str(text: &FileMap, stx: &Syntax) -> Vec<Syntax> {
+        let Some(r) = crate::data::vocab::syntax::get_range_q(stx, false)
+            .get()
+            .cloned()
+        else {
+            return Vec::new();
+        };
+        let byte = |p: &PosRaw| p.byte_idx().to_small().unwrap_or(usize::MAX);
+        let mut p = r.start().clone();
+        let tail = r.stop().clone();
+        let source = text.source().clone();
+        let src = source.as_str();
+        let start_line = crate::data::data::position::to_position(text.clone(), &p)
+            .line()
+            .to_small()
+            .unwrap_or(usize::MAX);
+        let positions = text.positions();
+        let mut stxs = Vec::new();
+        for l in positions.iter().skip(start_line) {
+            if byte(l) > byte(&tail) {
+                stxs.push(crate::data::vocab::syntax::of_range(
+                    Range::mk(p.clone(), tail.clone()),
+                    true,
+                ));
+                break;
+            }
+            // `l.prev text.source`: the character before the next line's start, its newline.
+            let mut q = byte(l).min(src.len());
+            if q > 0 {
+                q -= 1;
+                while !src.is_char_boundary(q) {
+                    q -= 1;
+                }
+            }
+            stxs.push(crate::data::vocab::syntax::of_range(
+                Range::mk(p.clone(), PosRaw::mk(Nat::small(q))),
+                true,
+            ));
+            p = l.clone();
+        }
+        stxs
+    }
+
     /// The state of `collectVersoTokens.go`: the tokens collected so far.
-    pub(crate) struct VersoTokens<'a> {
+    struct VersoTokens<'a> {
         toks: Vec<LeanSemanticToken>,
+        text: &'a FileMap,
         get_tokens: &'a dyn Fn(&Syntax) -> LArray<LeanSemanticToken>,
     }
 
-    /// `collectVersoTokens stx getTokens`: the semantic tokens of a Verso docstring's syntax.
+    /// `collectVersoTokens text stx getTokens`: the semantic tokens of a Verso docstring's syntax.
     pub fn collect_verso_tokens(
+        text: &FileMap,
         stx: &Syntax,
         get_tokens: &dyn Fn(&Syntax) -> LArray<LeanSemanticToken>,
     ) -> LArray<LeanSemanticToken> {
         let mut st = VersoTokens {
             toks: Vec::new(),
+            text,
             get_tokens,
         };
-        verso_go(&mut st, stx);
+        go(&mut st, stx);
         LArray::from_vec(st.toks)
     }
 
     /// `collectVersoTokens.tok tk k`: strings get priority 3, so that anything more specific in a
     /// code element overrides them; everything else 5.
-    pub(crate) fn verso_tok(st: &mut VersoTokens, tk: &Syntax, k: Stt) {
+    fn verso_tok(toks: &mut Vec<LeanSemanticToken>, tk: &Syntax, k: Stt) {
         let priority = if matches!(k, Stt::String) { 3 } else { 5 };
-        st.toks
-            .push(LeanSemanticToken::mk(tk.clone(), k, Nat::small(priority)));
+        toks.push(LeanSemanticToken::mk(tk.clone(), k, Nat::small(priority)));
     }
 
-    /// `collectVersoTokens.codeLine line value`: the line's range, without its final newline.
-    pub(crate) fn verso_code_line(line: &Syntax, value: &LString) -> Option<Syntax> {
-        use lean_types::lean::syntax::{Range, RangeApi};
-        let r = crate::data::vocab::syntax::get_range_q(line, false)
-            .get()
-            .cloned()?;
-        let pos = r.start().clone();
-        let tail = r.stop().clone();
-        let tail = if value.as_str().ends_with('\n') {
-            lean_types::init::prelude::PosRaw::mk(tail.byte_idx().sub(&Nat::small(1)))
-        } else {
-            tail
+    /// The arguments of the node `stx` of kind `Lean.Doc.Syntax.k` with `n` arguments, as a
+    /// quotation pattern matches it.
+    fn node_of(stx: &Syntax, k: &str, n: usize) -> Option<Vec<Syntax>> {
+        match stx.view() {
+            SyntaxView::Node { kind, args, .. }
+                if args.len() == n && *kind == support::name(&["Lean", "Doc", "Syntax", k]) =>
+            {
+                Some(args.iter().cloned().collect())
+            }
+            _ => None,
+        }
+    }
+
+    /// The arguments of a null node (a `$xs*` splice).
+    fn splice(stx: &Syntax) -> Vec<Syntax> {
+        match stx.view() {
+            SyntaxView::Node { args, .. } => args.iter().cloned().collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// `collectVersoTokens.go stx`.
+    fn go(st: &mut VersoTokens, stx: &Syntax) {
+        let tok = |st: &mut VersoTokens, tk: &Syntax, k: Stt| verso_tok(&mut st.toks, tk, k);
+        let go_all = |st: &mut VersoTokens, xs: &Syntax| {
+            for x in splice(xs) {
+                go(st, &x);
+            }
         };
-        Some(crate::data::vocab::syntax::of_range(
-            Range::mk(pos, tail),
-            true,
-        ))
+        let one_of = |ks: &[&str], n: usize| ks.iter().find_map(|k| node_of(stx, k, n));
+        if let Some(a) = one_of(&["arg_ident", "arg_str", "arg_num"], 1) {
+            tok(st, &a[0], Stt::Parameter);
+        } else if let Some(a) = node_of(stx, "named", 5) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Property);
+            tok(st, &a[2], Stt::Keyword);
+            go(st, &a[3]);
+            tok(st, &a[4], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "named_no_paren", 3) {
+            tok(st, &a[0], Stt::Property);
+            tok(st, &a[1], Stt::Keyword);
+            go(st, &a[2]);
+        } else if let Some(a) = one_of(&["flag_on", "flag_off"], 2) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Property);
+        } else if let Some(a) = node_of(stx, "ref", 3) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Property);
+            tok(st, &a[2], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "url", 3) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::String);
+            tok(st, &a[2], Stt::Keyword);
+        } else if node_of(stx, "text", 1).is_some() || node_of(stx, "linebreak", 2).is_some() {
+            // no tokens for plain text or line breaks
+        } else if let Some(a) = one_of(&["bold", "emph"], 3) {
+            tok(st, &a[0], Stt::Keyword);
+            go_all(st, &a[1]);
+            tok(st, &a[2], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "link", 4) {
+            tok(st, &a[0], Stt::Keyword);
+            go_all(st, &a[1]);
+            tok(st, &a[2], Stt::Keyword);
+            go(st, &a[3]);
+        } else if let Some(a) = node_of(stx, "image", 4) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::String);
+            tok(st, &a[2], Stt::Keyword);
+            go(st, &a[3]);
+        } else if let Some(a) = node_of(stx, "footnote", 3) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Property);
+            tok(st, &a[2], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "code", 3) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::String);
+            tok(st, &a[2], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "role", 7) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Function);
+            go_all(st, &a[2]);
+            tok(st, &a[3], Stt::Keyword);
+            tok(st, &a[4], Stt::Keyword);
+            go_all(st, &a[5]);
+            tok(st, &a[6], Stt::Keyword);
+        } else if let Some((tk1, c)) = one_of(&["inline_math", "display_math"], 2)
+            .and_then(|a| node_of(&a[1], "code", 3).map(|c| (a[0].clone(), c)))
+        {
+            tok(st, &tk1, Stt::Keyword);
+            tok(st, &c[1], Stt::String);
+            tok(st, &c[0], Stt::Keyword);
+            tok(st, &c[2], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "li", 2) {
+            tok(st, &a[0], Stt::Keyword);
+            go_all(st, &a[1]);
+        } else if let Some(a) = node_of(stx, "desc", 4) {
+            tok(st, &a[0], Stt::Keyword);
+            go_all(st, &a[1]);
+            go_all(st, &a[3]);
+        } else if let Some(a) = node_of(stx, "para", 3) {
+            go_all(st, &a[1]);
+        } else if let Some((a, name)) = node_of(stx, "codeblock", 5).and_then(|a| {
+            let opt = splice(&a[1]);
+            (opt.len() == 2).then_some((a, opt))
+        }) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &name[0], Stt::Function);
+            go_all(st, &name[1]);
+            for line in split_str(st.text, &a[3]) {
+                tok(st, &line, Stt::String);
+            }
+            tok(st, &a[4], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "directive", 6) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Function);
+            go_all(st, &a[2]);
+            go_all(st, &a[4]);
+            tok(st, &a[5], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "command", 4) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Function);
+            go_all(st, &a[2]);
+            tok(st, &a[3], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "metadata_block", 3) {
+            tok(st, &a[0], Stt::Keyword);
+            let vals = (st.get_tokens)(&a[1]);
+            st.toks.extend(vals.iter().cloned());
+            tok(st, &a[2], Stt::Keyword);
+        } else if let Some(a) = node_of(stx, "link_ref", 4) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Property);
+            tok(st, &a[2], Stt::Keyword);
+            tok(st, &a[3], Stt::String);
+        } else if let Some(a) = node_of(stx, "footnote_ref", 4) {
+            tok(st, &a[0], Stt::Keyword);
+            tok(st, &a[1], Stt::Property);
+            tok(st, &a[2], Stt::Keyword);
+            go_all(st, &a[3]);
+        } else if let Some(a) = node_of(stx, "header", 6) {
+            tok(st, &a[0], Stt::Keyword);
+            go_all(st, &a[4]);
+        } else if let Some(a) = one_of(&["ul", "dl"], 3) {
+            go_all(st, &a[1]);
+        } else if let Some(a) = node_of(stx, "ol", 6) {
+            go_all(st, &a[4]);
+        } else if let SyntaxView::Node { kind, .. } = stx.view() {
+            if *kind == support::name(&["null"])
+                || *kind == support::name(&["Lean", "Parser", "Command", "versoCommentBody"])
+            {
+                go_all(st, stx);
+            }
+        }
     }
 
-    pub(crate) fn verso_go(_st: &mut VersoTokens, _stx: &Syntax) {}
-
-    // The compiled entries of `collectVersoTokens` and its helpers (`StateM (Array LeanSemanticToken)`).
-
-    /// Runs a helper from the state `s` and returns `((), s')`.
-    pub(crate) fn verso_entry(
+    /// Runs `f` on the state `s` and returns `((), s')` (`StateM (Array LeanSemanticToken)`).
+    fn verso_entry(
+        text: &FileMap,
         get_tokens: Option<&Closure>,
         s: LArray<LeanSemanticToken>,
         f: impl FnOnce(&mut VersoTokens),
@@ -773,6 +933,7 @@ pub mod verso {
         };
         let mut st = VersoTokens {
             toks: s.iter().cloned().collect(),
+            text,
             get_tokens: &gt,
         };
         f(&mut st);
@@ -780,16 +941,20 @@ pub mod verso {
             .into_obj()
     }
 
-    /// The compiled entry of `collectVersoTokens stx getTokens`.
+    /// The compiled entry of `collectVersoTokens text stx getTokens`.
     #[lean_obj::lean_export(
         "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens"
     )]
-    pub fn collect_verso_tokens_entry(stx: Syntax, get_tokens: Obj) -> LArray<LeanSemanticToken> {
+    pub fn collect_verso_tokens_entry(
+        text: FileMap,
+        stx: Syntax,
+        get_tokens: Obj,
+    ) -> LArray<LeanSemanticToken> {
         let get_tokens = Closure::from_obj(get_tokens);
         let gt = |s: &Syntax| -> LArray<LeanSemanticToken> {
             Value::from_obj(get_tokens.apply1(s.clone().into_obj()))
         };
-        collect_verso_tokens(&stx, &gt)
+        collect_verso_tokens(&text, &stx, &gt)
     }
 
     /// `collectVersoTokens.go stx`.
@@ -797,30 +962,31 @@ pub mod verso {
         "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.go"
     )]
     pub fn collect_verso_tokens_go(
+        text: FileMap,
         get_tokens: Obj,
         stx: Syntax,
         s: LArray<LeanSemanticToken>,
     ) -> Obj {
         let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| verso_go(st, &stx))
+        verso_entry(&text, Some(&get_tokens), s, |st| go(st, &stx))
     }
 
     /// `collectVersoTokens.tok tk k`.
     #[lean_obj::lean_export("_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.tok", boxed, repr(x1 = u8))]
     pub fn tok(tk: Syntax, k: Stt, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_tok(st, &tk, k))
+        let mut toks: Vec<LeanSemanticToken> = s.iter().cloned().collect();
+        verso_tok(&mut toks, &tk, k);
+        Prod::<Obj, LArray<LeanSemanticToken>>::new(Obj::boxed(0), LArray::from_vec(toks))
+            .into_obj()
     }
 
-    /// `collectVersoTokens.codeLine line value`.
+    /// `splitStr text stx`.
     #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.codeLine",
+        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.splitStr",
         boxed
     )]
-    pub fn code_line(line: &Syntax, value: &LString) -> LOption<Syntax> {
-        match verso_code_line(line, value) {
-            Some(s) => LOption::some(s),
-            None => LOption::none(),
-        }
+    pub fn split_str_entry(text: FileMap, stx: &Syntax) -> LArray<Syntax> {
+        LArray::from_vec(split_str(&text, stx))
     }
 }
 

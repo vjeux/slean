@@ -779,8 +779,7 @@ pub mod writers {
     use crate::data::monad::Dict;
     use lean_obj::closure::Closure;
     use lean_obj::{LString, Obj, Value};
-    use lean_types::init::core::{Sum, SumView};
-    use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Name, NameApi};
+    use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, Name, NameApi};
     use lean_types::lean::doc_string::extension::VersoDocString;
     use lean_types::lean::env_extension::{MapDeclarationExtension, MapDeclarationExtensionApi};
     use lean_types::lean::environment::{
@@ -803,11 +802,6 @@ pub mod writers {
 
     fn inherit_doc_string_ext() -> &'static MapDeclarationExtension<Name> {
         crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT.get()
-    }
-
-    /// `isPrivateName n`.
-    fn is_private(n: &Name) -> bool {
-        crate::core::private_name::is_private_name(n)
     }
 
     /// `(env.getModuleIdxFor? declName).isSome`.
@@ -1041,21 +1035,18 @@ pub mod writers {
 
     /// `addInheritedDocString declName target`: the `[inherit_doc]` errors (an imported
     /// declaration, one with an `[inherit_doc]` already, a cycle), then the alias recorded in
-    /// `inheritDocStringExt`, or, for a public declaration inheriting from a private one, the
-    /// target's docstring copied (its own alias when it has none).
-    #[lean_obj::lean_export("Lean.addInheritedDocString", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
+    /// `inheritDocStringExt`.
+    #[lean_obj::lean_export("Lean.addInheritedDocString", erased = [0], red_arg(x1, x2, x3, x4, x5))]
     pub fn add_inherited_doc_string(
         monad: Monad<Obj>,
         err: MonadError<Obj>,
         menv: MonadEnv<Obj>,
-        lift: MonadLiftT<Obj, Obj>,
         decl_name: Name,
         target: Name,
     ) -> Obj {
-        // captures: monad, err, env, declName, target, lift
+        // captures: monad, err, env, declName, target
         let mut c = caps(monad, err, menv, decl_name);
         c.push(target.into_obj());
-        c.push(lift.into_obj());
         let get = get_env(&c);
         Dict::of(&c[MONAD]).bind_with(get, c, |c, env| {
             if imported(LeanEnvironment::cast_ref(&env), decl(c)) {
@@ -1089,9 +1080,6 @@ pub mod writers {
                     {
                         return throw(c, text("invalid `[inherit_doc]` attribute, cycle detected"));
                     }
-                    if !is_private(decl(c)) && is_private(target) {
-                        return copy_private_doc(c);
-                    }
                     modify_env(c, insert_alias(c))
                 })
             })
@@ -1107,57 +1095,6 @@ pub mod writers {
                 Name::cast_ref(&k[0]),
                 Name::cast_ref(&k[1]).clone(),
             )
-        })
-    }
-
-    /// `match ← findInternalDocString? (← getEnv) target with …`: the target's resolved Markdown
-    /// or Verso docstring copied to `declName`, or the alias when it has none.
-    fn copy_private_doc(c: &[Obj]) -> Obj {
-        let get = get_env(c);
-        Dict::of(&c[MONAD]).bind_with(get, c.to_vec(), |c, env| {
-            // the `IO` lookup, lifted into `m` (`MonadLiftT IO m`, its type argument erased)
-            let find = Closure::from_fn_with(vec![env, c[4].clone()], 1, |k, _world| {
-                lean_obj::closure::est_out(
-                    super::rest::find_internal_doc_string_q(
-                        LeanEnvironment::cast_ref(&k[0]).clone(),
-                        Name::cast_ref(&k[1]).clone(),
-                        true,
-                    )
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj),
-                )
-            });
-            let lifted = Closure::cast_ref(MonadLiftT::<Obj, Obj>::cast_ref(&c[5]).monad_lift())
-                .apply2(Obj::boxed(0), find.into_obj());
-            Dict::of(&c[MONAD]).bind_with(lifted, c.to_vec(), |c, found| {
-                let found = LOption::<Sum<LString, VersoDocString>>::from_obj(found);
-                let f = match found.get().map(|s| s.view()) {
-                    Some(SumView::Inl { val }) => {
-                        let md = val.clone().into_obj();
-                        Closure::from_fn_with(vec![c[DECL].clone(), md], 1, |k, mut a| {
-                            insert(
-                                doc_string_ext(),
-                                a.remove(0),
-                                Name::cast_ref(&k[0]),
-                                LString::cast_ref(&k[1]).clone(),
-                            )
-                        })
-                    }
-                    Some(SumView::Inr { val }) => {
-                        let v = val.clone().into_obj();
-                        Closure::from_fn_with(vec![c[DECL].clone(), v], 1, |k, mut a| {
-                            insert(
-                                verso_doc_string_ext(),
-                                a.remove(0),
-                                Name::cast_ref(&k[0]),
-                                VersoDocString::cast_ref(&k[1]).clone(),
-                            )
-                        })
-                    }
-                    _ => insert_alias(c),
-                };
-                modify_env(c, f)
-            })
         })
     }
 }

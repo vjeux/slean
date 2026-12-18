@@ -1,6 +1,6 @@
-//! Port of the rest of Lean v4.36.0's `src/Lean/DocString/Parser.lean` (Copyright Lean FRO, LLC,
-//! Apache 2.0): the list types' `all` and `Ord` instances, `metadataContents`, `withPercents`,
-//! `documentKinds` and `documentInfo` (spec 002 FR16). The Verso parser itself is `doc.rs`.
+//! Port of the rest of Lean v4.35.0's `src/Lean/DocString/Parser.lean` (Copyright Lean FRO, LLC,
+//! Apache 2.0): the list types' `all` and `Ord` instances, `metadataContents` and `withPercents`
+//! (spec 002 FR16). The Verso parser itself is `doc.rs`.
 
 #![forbid(unsafe_code)]
 
@@ -8,17 +8,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
-
-/// A dotted name.
-fn qn(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
-}
 
 /// `OrderedListType.all`.
 #[lean_obj::lean_export(
@@ -55,14 +47,6 @@ lean_obj::import! {
     pap fn ord_ordered_pap() -> Closure = "l_Lean_Doc_Parser_instOrdOrderedListType___lam__0___boxed" / 2;
     /// `instOrdUnorderedListType._lam_0` (`compare`), as the instance holds it.
     pap fn ord_unordered_pap() -> Closure = "l_Lean_Doc_Parser_instOrdUnorderedListType___lam__0___boxed" / 2;
-}
-
-fn document_info_kinds_pap() -> Closure {
-    Closure::from_fn(1, |args| document_info_lam_0(args[0].clone()))
-}
-
-fn document_info_tokens_pap() -> Closure {
-    Closure::from_fn(1, |args| document_info_lam_1(&args[0]))
 }
 
 /// `instance : Ord OrderedListType`: the exported `compare` (a closure over native code, so the
@@ -140,99 +124,4 @@ static ADD_PERCENTS: LeanLazy<Obj> = LeanLazy::new(|| {
 #[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.withPercents")]
 pub fn with_percents(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
     crate::parser::safe::entries::adapt_uncacheable_context_fn(ADD_PERCENTS.get().clone(), p, c, s)
-}
-
-/// `documentKinds`: the syntax kinds that the Verso parser produces.
-#[lean_obj::lean_export("Lean.Doc.Parser.documentKinds", module = "Lean.DocString.Parser")]
-pub fn document_kinds() -> List<Name> {
-    let p = |x: &str| qn(&format!("Lean.Doc.Parser.{x}"));
-    let mut v = vec![
-        p("document"),
-        p("versoText"),
-        p("versoRef"),
-        p("versoLinkUrl"),
-        p("versoLinkRefUrl"),
-        p("versoImageAlt"),
-        p("versoCode"),
-        p("versoCodeLine"),
-        p("versoCodeBlock"),
-    ];
-    for x in [
-        "headerMarker",
-        "listMarker",
-        "emphDelimiter",
-        "boldDelimiter",
-        "codeDelimiter",
-        "codeBlockFence",
-        "directiveDelimiter",
-        "inlineMathMarker",
-        "displayMathMarker",
-        "ArgVal.str",
-        "ArgVal.ident",
-        "ArgVal.num",
-        "Arg.anon",
-        "Arg.named",
-        "Arg.named_no_paren",
-        "Arg.flag_on",
-        "Arg.flag_off",
-        "LinkTarget.url",
-        "LinkTarget.ref",
-        "Inline.text",
-        "Inline.emph",
-        "Inline.bold",
-        "Inline.code",
-        "Inline.inline_math",
-        "Inline.display_math",
-        "Inline.link",
-        "Inline.image",
-        "Inline.footnote",
-        "Inline.linebreak",
-        "Inline.role",
-        "ListItem.item",
-        "DescItem.item",
-        "Block.para",
-        "Block.ul",
-        "Block.ol",
-        "Block.dl",
-        "Block.blockquote",
-        "Block.codeblock",
-        "Block.directive",
-        "Block.header",
-        "Block.link_ref",
-        "Block.footnote_ref",
-        "Block.metadata_block",
-        "Block.command",
-    ] {
-        v.push(p(x));
-    }
-    List::from_vec(v)
-}
-
-/// `documentInfo`'s `collectKinds`: the document kinds added to `s`, each only when absent.
-fn collect_document_kinds(s: PersistentHashMap<Name, Obj>) -> PersistentHashMap<Name, Obj> {
-    s
-}
-
-/// `documentInfo`: parser information for Verso markup, listing the kinds that `documentFn`
-/// produces. Its functions are the exported lambdas (closures over native code, so the parsers
-/// that embed it can be persisted).
-#[lean_obj::lean_export("Lean.Doc.Parser.documentInfo", module = "Lean.DocString.Parser")]
-pub fn document_info() -> ParserInfo {
-    ParserInfo::mk(
-        document_info_tokens_pap().into_obj(),
-        document_info_kinds_pap().into_obj(),
-        FirstTokens::unknown(),
-    )
-}
-
-/// `documentInfo._lam_0`: `collectKinds`.
-#[lean_obj::lean_export("Lean.Doc.Parser.documentInfo._lam_0")]
-pub fn document_info_lam_0(s: Obj) -> Obj {
-    collect_document_kinds(PersistentHashMap::<Name, Obj>::from_obj(s)).into_obj()
-}
-
-/// `documentInfo._lam_1`: `collectTokens` (`id`).
-#[lean_obj::lean_export("Lean.Doc.Parser.documentInfo._lam_1", boxed)]
-pub fn document_info_lam_1(s: &Obj) -> Obj {
-    s.clone()
 }

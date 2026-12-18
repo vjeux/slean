@@ -1649,7 +1649,7 @@ pub fn ref_name(m: &mut DocM<'_>, name: &TSyntax) -> R<LString> {
     if let Some(ch) = s
         .as_str()
         .chars()
-        .find(|ch| !crate::parser::safe::doc::is_ref_name_char(*ch as u32))
+        .find(|ch| matches!(ch, '[' | ']' | '^' | '\\' | '\n' | '\t'))
     {
         let quoted = slean_init::core_data::init::data::repr::char_quote(ch);
         let msg = m!(

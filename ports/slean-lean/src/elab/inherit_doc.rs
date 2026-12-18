@@ -171,10 +171,8 @@ fn find_inherited(env: LeanEnvironment, n: &Name) -> Option<Name> {
 }
 
 /// `addInheritedDocString declName target` (src/Lean/DocString/Extension.lean) in `CoreM`:
-/// `declName`'s docstring is `target`'s (copied when a public declaration inherits a private
-/// one's, whose importers could not resolve the alias).
+/// `declName`'s docstring is `target`'s, an alias in `inheritDocStringExt`.
 fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) -> CoreResult<()> {
-    use lean_types::init::core::SumView;
     let attr_msg = |suffix: &str| {
         MessageData::compose(
             MessageData::compose(
@@ -202,59 +200,16 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
             text("invalid `[inherit_doc]` attribute, cycle detected"),
         );
     }
-    let is_private = |n: &Name| crate::core::private_name::is_private_name(n);
-    let inherit = |m: &mut CoreM<'_>| {
-        modify_env(m, |e| {
-            crate::core::rt::compat::map_ext_insert(
-                crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
-                    .get()
-                    .clone(),
-                e,
-                decl_name.clone(),
-                target.clone(),
-            )
-        })
-    };
-    if !is_private(&decl_name) && is_private(&target) {
-        let doc = crate::parser::safe::doc_extension::rest::find_internal_doc_string_q(
-            env(m),
+    modify_env(m, |e| {
+        crate::core::rt::compat::map_ext_insert(
+            crate::lean_globals::lean::doc_string::extension::INHERIT_DOC_STRING_EXT
+                .get()
+                .clone(),
+            e,
+            decl_name.clone(),
             target.clone(),
-            true,
-        );
-        let doc = lift_io(m, doc)?;
-        match doc.get().map(|d| d.view()) {
-            Some(SumView::Inl { val: md }) => {
-                let md = md.clone();
-                modify_env(m, |e| {
-                    crate::core::rt::compat::map_ext_insert(
-                        crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT
-                            .get()
-                            .clone(),
-                        e,
-                        decl_name.clone(),
-                        md,
-                    )
-                });
-            }
-            Some(SumView::Inr { val: verso }) => {
-                let verso = verso.clone();
-                modify_env(m, |e| {
-                    crate::core::rt::compat::map_ext_insert(
-                        crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT
-                            .get()
-                            .clone(),
-                        e,
-                        decl_name.clone(),
-                        verso,
-                    )
-                });
-            }
-            None => inherit(m),
-            _ => unreachable!("a Sum is inl or inr"),
-        }
-    } else {
-        inherit(m);
-    }
+        )
+    });
     Ok(())
 }
 

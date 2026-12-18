@@ -1900,6 +1900,7 @@ lean_obj::lean_module_init! {
             l_Lean_Doc_Parser_blockOpener___lam__1___boxed__const__1,
             l_Lean_Doc_Parser_blockOpener___lam__3___boxed__const__1,
             l_Lean_Doc_Parser_blockOpener___lam__4___closed__3___boxed__const__1,
+            l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipBlock_nonEmptyLine___closed__2___boxed__const__1,
             l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linebreak___lam__3___boxed__const__1,
             l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_code_takeContentsFn___closed__0___boxed__const__1,
             l_Lean_Doc_Parser_link___lam__0___closed__0___boxed__const__1,
@@ -1911,7 +1912,7 @@ lean_obj::lean_module_init! {
             constant l_Lean_Doc_Parser_blockOpener___lam__1___boxed__const__1 "Lean.Doc.Parser.blockOpener._lam_1._boxed_const_1" box u32 62,
             constant l_Lean_Doc_Parser_blockOpener___lam__3___boxed__const__1 "Lean.Doc.Parser.blockOpener._lam_3._boxed_const_1" box u32 96,
             constant l_Lean_Doc_Parser_blockOpener___lam__4___closed__3___boxed__const__1 "Lean.Doc.Parser.blockOpener._lam_4._closed_3._boxed_const_1" box u32 58,
-            exported l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipBlock_nonEmptyLine___closed__2___boxed__const__1,
+            constant l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_skipBlock_nonEmptyLine___closed__2___boxed__const__1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine._closed_2._boxed_const_1" box u32 10,
             constant l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_linebreak___lam__3___boxed__const__1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.linebreak._lam_3._boxed_const_1" box u32 32,
             constant l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_code_takeContentsFn___closed__0___boxed__const__1 "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.code.takeContentsFn._closed_0._boxed_const_1" box u32 92,
             constant l_Lean_Doc_Parser_link___lam__0___closed__0___boxed__const__1 "Lean.Doc.Parser.link._lam_0._closed_0._boxed_const_1" box u32 94,
@@ -1920,6 +1921,52 @@ lean_obj::lean_module_init! {
             exported l_Lean_Doc_Parser_metadataContents,
             constant l_Lean_Doc_Parser_header___lam__8___closed__0___boxed__const__1 "Lean.Doc.Parser.header._lam_8._closed_0._boxed_const_1" box u32 35,
             init l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_initFn_00___x40_Lean_DocString_Parser_1665750511____hygCtx___hyg_2_,
+        ];
+    }
+    "Lean.DocString.Syntax" {
+        imports ["Lean.Parser.Term.Basic"];
+        meta ["Lean.Parser.Term.Basic"];
+        steps [
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_anon___regBuiltin_Lean_Doc_Syntax_anon_docString__1 "Lean.Doc.Syntax.anon" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_named___regBuiltin_Lean_Doc_Syntax_named_docString__1 "Lean.Doc.Syntax.named" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_named__no__paren___regBuiltin_Lean_Doc_Syntax_named__no__paren_docString__1 "Lean.Doc.Syntax.named_no_paren" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_flag__on___regBuiltin_Lean_Doc_Syntax_flag__on_docString__1 "Lean.Doc.Syntax.flag_on" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_flag__off___regBuiltin_Lean_Doc_Syntax_flag__off_docString__1 "Lean.Doc.Syntax.flag_off" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_url___regBuiltin_Lean_Doc_Syntax_url_docString__1 "Lean.Doc.Syntax.url" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_ref___regBuiltin_Lean_Doc_Syntax_ref_docString__1 "Lean.Doc.Syntax.ref" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_emph___regBuiltin_Lean_Doc_Syntax_emph_docString__1 "Lean.Doc.Syntax.emph" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_bold___regBuiltin_Lean_Doc_Syntax_bold_docString__1 "Lean.Doc.Syntax.bold" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_link___regBuiltin_Lean_Doc_Syntax_link_docString__1 "Lean.Doc.Syntax.link" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_image___regBuiltin_Lean_Doc_Syntax_image_docString__1 "Lean.Doc.Syntax.image" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_footnote___regBuiltin_Lean_Doc_Syntax_footnote_docString__1 "Lean.Doc.Syntax.footnote" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_code___regBuiltin_Lean_Doc_Syntax_code_docString__1 "Lean.Doc.Syntax.code" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_role___regBuiltin_Lean_Doc_Syntax_role_docString__1 "Lean.Doc.Syntax.role" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_inline__math___regBuiltin_Lean_Doc_Syntax_inline__math_docString__1 "Lean.Doc.Syntax.inline_math" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_display__math___regBuiltin_Lean_Doc_Syntax_display__math_docString__1 "Lean.Doc.Syntax.display_math" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_li___regBuiltin_Lean_Doc_Syntax_li_docString__1 "Lean.Doc.Syntax.li" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_desc___regBuiltin_Lean_Doc_Syntax_desc_docString__1 "Lean.Doc.Syntax.desc" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_para___regBuiltin_Lean_Doc_Syntax_para_docString__1 "Lean.Doc.Syntax.para" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_ul___regBuiltin_Lean_Doc_Syntax_ul_docString__1 "Lean.Doc.Syntax.ul" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_dl___regBuiltin_Lean_Doc_Syntax_dl_docString__1 "Lean.Doc.Syntax.dl" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_ol___regBuiltin_Lean_Doc_Syntax_ol_docString__1 "Lean.Doc.Syntax.ol" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_codeblock___regBuiltin_Lean_Doc_Syntax_codeblock_docString__1 "Lean.Doc.Syntax.codeblock" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_blockquote___regBuiltin_Lean_Doc_Syntax_blockquote_docString__1 "Lean.Doc.Syntax.blockquote" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_link__ref___regBuiltin_Lean_Doc_Syntax_link__ref_docString__1 "Lean.Doc.Syntax.link_ref" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_footnote__ref___regBuiltin_Lean_Doc_Syntax_footnote__ref_docString__1 "Lean.Doc.Syntax.footnote_ref" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_directive___regBuiltin_Lean_Doc_Syntax_directive_docString__1 "Lean.Doc.Syntax.directive" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_header___regBuiltin_Lean_Doc_Syntax_header_docString__1 "Lean.Doc.Syntax.header" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_metadata__block___regBuiltin_Lean_Doc_Syntax_metadata__block_docString__1 "Lean.Doc.Syntax.metadata_block" DocString,
+            builtin l___private_Lean_DocString_Syntax_0__Lean_Doc_Syntax_command___regBuiltin_Lean_Doc_Syntax_command_docString__1 "Lean.Doc.Syntax.command" DocString,
+        ];
+        meta_steps [
+            exported l_Lean_Parser_Category_arg__val,
+            exported l_Lean_Parser_Category_doc__arg,
+            exported l_Lean_Parser_Category_link__target,
+            exported l_Lean_Parser_Category_inline,
+            exported l_Lean_Parser_Category_block,
+            exported l_Lean_Parser_Category_list__item,
+            exported l_Lean_Parser_Category_desc__item,
+            exported l_Lean_Doc_Syntax_metadataContents,
         ];
     }
     "Lean.DocString.Types" {
