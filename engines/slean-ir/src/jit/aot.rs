@@ -1828,14 +1828,24 @@ pub fn compiler_key() -> String {
 }
 
 /// The current IR hash of the module file `ir`: Lake's `<ir>.hash` (16 hex digits), else a hash
-/// of the file's contents (the toolchain's own modules have no `.hash` files).
+/// of the file's contents (the toolchain's own modules have no `.hash` files), else, for a module
+/// a pack holds and no file on disk (spec 015 FR4, spec 017 FR54: the Lean core's `core.slean`, a
+/// CDN package's `cdn.package.slean`, a module's own `.slean`), the holding pack's identity
+/// (slean-pack's `held_part_identity`), which changes with the module.
 pub fn ir_hash(ir: &Path) -> Result<String, String> {
     let mut h = ir.as_os_str().to_owned();
     h.push(".hash");
     if let Ok(s) = std::fs::read_to_string(&h) {
         return Ok(s.trim().to_string());
     }
-    let bytes = std::fs::read(ir).map_err(|e| format!("{}: {e}", ir.display()))?;
+    let bytes = match std::fs::read(ir) {
+        Ok(b) => b,
+        Err(e) => {
+            return slean_pack::adapter::held_part_identity(ir)
+                .map(|id| format!("pk{id}"))
+                .ok_or_else(|| format!("{}: {e}", ir.display()));
+        }
+    };
     use std::hash::Hasher;
     let mut f = crate::code::FxHasher::default();
     f.write(&bytes);

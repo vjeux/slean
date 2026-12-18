@@ -1283,6 +1283,37 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
+    let (pack, row, level) = part_holder(path)?;
+    module_files_of(&pack, row)
+        .ok()?
+        .into_iter()
+        .find(|(p, _)| p.level == level)
+        .map(|(_, bytes)| bytes)
+}
+
+/// spec 015 FR4, spec 017 FR54: what identifies the module part file at `path` when a pack holds
+/// it and the file system does not (found as [`held_part_file`] finds it, nothing decoded): the
+/// holding pack's content id (its first 16 bytes, in hex), and in a package pack the module's row
+/// after a colon. A pack's modules change only with its content id: slean's ahead-of-time
+/// libraries key the IR of a module a pack holds on it (the Lean core's `core.slean` has no Lake
+/// `.hash` file beside it).
+pub fn held_part_identity(path: &std::path::Path) -> Option<String> {
+    let (pack, row, _) = part_holder(path)?;
+    let id: String = pack.content_id[..16]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    Some(if pack.profile == Profile::Module as u8 {
+        id
+    } else {
+        format!("{id}:{row}")
+    })
+}
+
+/// The pack holding the module part file at `path`, the module's row there and the part's level
+/// ([`held_part_file`]'s lookup, nothing decoded): the module's own module pack `X.slean`, else a
+/// package pack of a directory above it holding the module by its name there.
+fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)> {
     let s = path.to_str()?;
     let (stem, level) = if let Some(stem) = s.strip_suffix(".slean") {
         (stem, 0u8)
@@ -1298,18 +1329,11 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
         .zip(0u8..)
         .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
     };
-    let part_of = |pack: &Pack, row: u32| -> Option<Vec<u8>> {
-        module_files_of(pack, row)
-            .ok()?
-            .into_iter()
-            .find(|(p, _)| p.level == level)
-            .map(|(_, bytes)| bytes)
-    };
     let own = std::path::PathBuf::from(format!("{stem}.slean"));
     if let Some(pack) = open_mapped(&own)
         && pack.profile == Profile::Module as u8
     {
-        return part_of(&pack, 0);
+        return Some((std::sync::Arc::new(pack), 0, level));
     }
     let stem = std::path::Path::new(stem);
     for dir in stem.ancestors().skip(1) {
@@ -1323,7 +1347,7 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
         let dotted = dotted.join(".");
         for (_, pack) in dir_packs(dir) {
             if let Some(row) = module_row_in(&pack, &dotted) {
-                return part_of(&pack, row);
+                return Some((pack, row, level));
             }
         }
     }
