@@ -732,6 +732,7 @@ pub(crate) fn native_main(
     pre: Option<(
         crate::meta::synth_instance::cache::Cache,
         lean_types::lean::environment::LeanEnvironment,
+        Box<meta_tiers::MetaTiers>,
     )>,
     key_ty: &Expr,
     ty: &Expr,
@@ -809,10 +810,16 @@ pub(crate) fn native_main(
     // Meta's resolution cache as the question finds it, for its nested queries.
     // The shadow's native search sees Meta's cache as Lean's search found it (`pre`).
     let mut lean_tiers = LeanTiers::of(m, lean_key.clone());
-    if let Some((transient, env)) = pre {
-        lean_tiers.transient = transient;
-        lean_tiers.env = env;
-    }
+    // Meta's inference caches likewise ([`meta_tiers::MetaTiers`]): the search's telescopes take
+    // names where they miss, and what they file goes there with the answer.
+    ctx.meta_tiers = Some(match pre {
+        Some((transient, env, meta)) => {
+            lean_tiers.transient = transient;
+            lean_tiers.env = env;
+            meta
+        }
+        None => meta_tiers::MetaTiers::of(m),
+    });
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
         .iter()
@@ -867,16 +874,16 @@ pub(crate) fn native_main(
         kept: kept_caches,
         ..
     } = &mut persist;
-    // The native answer, encoded, and the generator's index after it (when promoted).
-    let mut promoted: Option<(
-        Option<lean_types::lean::meta::basic::AbstractMVarsResult>,
-        u64,
-    )> = None;
+    // The native answer, encoded (when promoted).
+    let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
     let mut promoted_stuck = false;
+    // The generator's index after the native search, where its answer stands (or it ended stuck).
+    let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
     let mut reads = 0u8;
     // What the native answer leaves in Meta's resolution cache, and the options its entries read.
     let mut lean_out: Option<Box<LeanTiers>> = None;
+    let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
         &kenv,
         &fallback,
@@ -1037,6 +1044,7 @@ pub(crate) fn native_main(
                             match want {
                                 Want::Promote => {
                                     promoted_stuck = true;
+                                    native_ngen = Some(chk.ctx.arena.ngen.idx);
                                     return Out::Agree(true, native_ns);
                                 }
                                 Want::Stuck => return Out::Agree(true, native_ns),
@@ -1067,7 +1075,8 @@ pub(crate) fn native_main(
                         let Some(enc) = encode_result(chk, &r) else {
                             return Out::Declined("encode: the answer".to_string());
                         };
-                        promoted = Some((enc, chk.ctx.arena.ngen.idx));
+                        promoted = Some(enc);
+                        native_ngen = Some(chk.ctx.arena.ngen.idx);
                         return Out::Agree(true, native_ns);
                     }
                 };
@@ -1154,6 +1163,7 @@ pub(crate) fn native_main(
             // its cache. Only a question the engine answered leaves its answers to later ones.
             let answered = matches!(out, Out::Agree(..) | Out::Differ(..));
             lean_out = chk.ctx.synth.as_mut().and_then(|s| s.lean.take());
+            meta_out = chk.ctx.meta_tiers.take();
             if let Some(s) = chk.ctx.synth.as_mut() {
                 let new = std::mem::take(&mut s.nested_new);
                 if !answered && let Some(t) = s.tree.as_mut() {
@@ -1206,16 +1216,20 @@ pub(crate) fn native_main(
     // The entries the native search's nested queries leave in Meta's resolution cache, as Lean's
     // search leaves them (also when it ends stuck: the entries stay), and the options the entries it
     // used read.
-    if (promoted.is_some() || promoted_stuck)
-        && let Some(l) = lean_out
-    {
-        l.flush(m)?;
+    if promoted.is_some() || promoted_stuck {
+        if let Some(l) = lean_out {
+            l.flush(m)?;
+        }
+        if let Some(t) = meta_out {
+            t.flush(m);
+        }
     }
     // The native answer stands for Lean's: its generator continues past the names the engine took.
-    if let Some((_, idx)) = &promoted
-        && *idx > ngen_after.to_u64().unwrap_or(0)
+    // A search that ends stuck too: Lean's took its names before it threw, and `synthPendingImp`
+    // catches the exception without restoring the generator.
+    if let Some(idx) = native_ngen
+        && idx > ngen_after.to_u64().unwrap_or(0)
     {
-        let idx = *idx;
         m.inner_mut().state().update(|s| {
             let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
             s.with_ngen(g)
@@ -1224,7 +1238,7 @@ pub(crate) fn native_main(
     if promoted_stuck {
         return Ok(Some(Native::Stuck));
     }
-    Ok(promoted.map(|(r, _)| Native::Answer(r)))
+    Ok(promoted.map(Native::Answer))
 }
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).

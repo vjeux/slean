@@ -1298,6 +1298,7 @@ fn synth_instance_search(
                 let pre = (
                     m.with_state(|s| s.cache().synth_instance().clone()),
                     m.env(),
+                    crate::meta::whnf_shadow::meta_tiers::MetaTiers::of(m),
                 );
                 let t0 = std::time::Instant::now();
                 let r = main(m, t.clone(), max_result_size);
