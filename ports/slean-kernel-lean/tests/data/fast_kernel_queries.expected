@@ -9,7 +9,7 @@ Nat
 {α : Type} → {β : Type 1} → (α → β) → List α → List β
 6
 (Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
-{ data := (#[].push (UInt8.ofNat 'a'.val.toNat)).push (UInt8.ofNat 'b'.val.toNat) }
+{ data := { toList := List.flatMap String.utf8EncodeChar ['a', 'b'] } }
 error: (kernel) function expected
   @x x
 error: (kernel) application type mismatch
@@ -25,5 +25,5 @@ argument has type
   Bool
 but function has type
   Nat → Nat
-(Nat.brecOn.go (motive := fun x => Nat → Nat) x Nat.add._f).1 x
+error: (kernel) unknown free variable
 error: (kernel) unknown free variable

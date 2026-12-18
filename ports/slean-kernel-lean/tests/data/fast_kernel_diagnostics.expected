@@ -5,8 +5,8 @@
     [simp] ack.eq_3 ↦ 57, succeeded: 57
   use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
 [diag] Diagnostics
-  [kernel] unfolded declarations (max: 86, num: 1):
-    [kernel] OfNat.ofNat ↦ 86
+  [kernel] unfolded declarations (max: 88, num: 1):
+    [kernel] OfNat.ofNat ↦ 88
   use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
 [diag] Diagnostics
   [reduction] unfolded declarations (max: 79, num: 4):
