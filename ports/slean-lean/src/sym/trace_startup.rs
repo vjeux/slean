@@ -270,9 +270,6 @@ lean_obj::import! {
     pap fn partial_fixpoint_eqn_info_export() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_" / 2;
 }
 
-// spec 036 FR4: held on v4.37, whose registerReservedNamePredicate takes a filter first: the compiled
-// initFns of PartialFixpoint.Induction register Lean's own predicates there.
-
 /// `registerReservedNamePredicate p; registerReservedNameAction act` with both closures over
 /// exported entries (spec 002 FR26), every value multi-threaded (FR25); `p` is one of Lean's own
 /// predicates, marked builtin (so that name resolution's memo stays on).

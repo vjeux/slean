@@ -660,24 +660,20 @@ pub fn entry_get_sym_simp_extension_q(
 // ----- `mkSymSimpExt`: a scoped extension of `Sym.simp` theorems (its descriptor built from
 // closures of exported functions).
 
-// spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
-
 lean_obj::import! {
     /// `Theorems.insert` as the extension's `addEntry`.
     pap fn insert_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_Theorems_insert" / 2;
-    /// `mkSymSimpExt._lam_0`, the extension's `exportEntry?`.
-    pap fn export_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__0___boxed" / 2;
-    /// `mkSymSimpExt._lam_1`, the extension's `finalizeImport` (`id`).
-    pap fn finalize_import_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1___boxed" / 1;
+    /// `mkSymSimpExt._lam_2`, the extension's `exportEntry?`.
+    pap fn export_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__2___boxed" / 2;
+    /// `mkSymSimpExt._lam_0`, the extension's `finalizeImport` (`id`).
+    pap fn finalize_import_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__0___boxed" / 1;
 }
 
-// spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
-
-/// `mkSymSimpExt._lam_0 env thm`: a theorem about a private constant is exported only to the
+/// `mkSymSimpExt._lam_2 env thm`: a theorem about a private constant is exported only to the
 /// private part of the environment (`⟨none, none, some thm⟩`), any other one everywhere
 /// (`.uniform (some thm)`).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0", boxed)]
-pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt._lam_2", boxed)]
+pub fn entry_mk_sym_simp_ext_export_entry(_env: &Obj, thm: Obj) -> Obj {
     use lean_obj::Value;
     let e = Theorem::cast_ref(&thm).expr();
     let private = matches!(e.view(), ExprView::Const { decl_name, .. } if crate::core::private_name::is_private_name(decl_name));
@@ -690,19 +686,15 @@ pub fn entry_mk_sym_simp_ext_lam_0(_env: &Obj, thm: Obj) -> Obj {
     }
 }
 
-// spec 036 FR4: held on v4.37 with `mkSymSimpExt` (ports-compat.txt); v4.37 changed these lambdas' C signatures, so the paps are left out there.
-
-/// `mkSymSimpExt._lam_1 s`: `s` (`finalizeImport`'s `id`).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt._lam_1", boxed)]
-pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
+/// `mkSymSimpExt._lam_0 s`: `s` (`finalizeImport`'s `id`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt._lam_0", boxed)]
+pub fn entry_mk_sym_simp_ext_finalize_import(s: &Obj) -> Obj {
     s.clone()
 }
 
 /// `mkSymSimpExt name`: the simple scoped extension of `Sym.simp` theorems named `name`
 /// (`Theorems.insert` adding, `{}` initially, private theorems exported privately).
 pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    // spec 036 FR4: `mkSymSimpExt` and its lambdas are held on v4.37, whose lambdas changed their C
-    // signatures: Rust callers reach v4.37's compiled original.
     {
         use lean_obj::Value;
         let initial =
