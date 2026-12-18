@@ -894,12 +894,7 @@ pub mod lean {
             }
         }
         pub mod view {
-            lean_obj::global! {
-                /// `Lean.Doc.instInhabitedInlineView.default`
-                pub static INST_INHABITED_INLINE_VIEW_DEFAULT: lean_types::lean::doc_string::view::InlineView = "l_Lean_Doc_instInhabitedInlineView_default";
-                /// `Lean.Doc.instInhabitedBlockView.default`
-                pub static INST_INHABITED_BLOCK_VIEW_DEFAULT: lean_types::lean::doc_string::view::BlockView = "l_Lean_Doc_instInhabitedBlockView_default";
-            }
+            lean_obj::global! {}
         }
     }
     pub mod elab {

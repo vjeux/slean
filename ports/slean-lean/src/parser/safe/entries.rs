@@ -213,8 +213,7 @@ pub fn input_context_substring(x0: &InputContext, x1: PosRaw, x2: PosRaw) -> Sub
 }
 
 /// `instBEqCacheableParserContext`'s comparison: `forbiddenTks` by pointer first.
-#[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext.unsafe_2", boxed)]
-pub fn inst_b_eq_cacheable_parser_context_unsafe_2(
+pub fn cacheable_parser_context_beq(
     x0: &CacheableParserContext,
     x1: &CacheableParserContext,
 ) -> bool {
@@ -251,7 +250,7 @@ pub fn inst_b_eq_error_beq(x0: &Error, x1: &Error) -> bool {
 
 /// `instBEqParserCacheKey.beq` (derived).
 pub fn inst_b_eq_parser_cache_key_beq(x0: &ParserCacheKey, x1: &ParserCacheKey) -> bool {
-    inst_b_eq_cacheable_parser_context_unsafe_2(
+    cacheable_parser_context_beq(
         x0.to_cacheable_parser_context(),
         x1.to_cacheable_parser_context(),
     ) && x0.parser_name() == x1.parser_name()
@@ -2187,10 +2186,10 @@ pub fn error_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserStat
 
 /// `instBEqCacheableParserContext._lam_0 tokBEq a b` (Parser/Types.lean:191): the instance's
 /// closure, which FR46's generated constant applies to `BEq Token`, comparing as
-/// [`inst_b_eq_cacheable_parser_context_unsafe_2`] does (tokens compared as strings).
+/// [`cacheable_parser_context_beq`] does (tokens compared as strings).
 #[lean_obj::lean_export("Lean.Parser.instBEqCacheableParserContext._lam_0", boxed)]
 pub fn inst_b_eq_cacheable_parser_context_lam_0(_tok_beq: Obj, a: Obj, b: Obj) -> u8 {
-    inst_b_eq_cacheable_parser_context_unsafe_2(
+    cacheable_parser_context_beq(
         CacheableParserContext::cast_ref(&a),
         CacheableParserContext::cast_ref(&b),
     ) as u8

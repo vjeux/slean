@@ -14,7 +14,6 @@ pub mod doc_formatter;
 pub mod doc_grammar;
 pub mod doc_parser_rest;
 
-pub mod doc_syntax;
 pub mod entries;
 pub mod entries2;
 pub mod extension;
@@ -29,4 +28,3 @@ pub mod term_comments;
 pub mod term_doc;
 pub mod term_preds;
 pub mod types;
-pub mod view;

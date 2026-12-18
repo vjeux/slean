@@ -779,8 +779,7 @@ pub mod writers {
     use crate::data::monad::Dict;
     use lean_obj::closure::Closure;
     use lean_obj::{LString, Obj, Value};
-    use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, Name, NameApi};
-    use lean_types::lean::doc_string::extension::VersoDocString;
+    use lean_types::init::prelude::{Monad, MonadLiftT, Name, NameApi};
     use lean_types::lean::env_extension::{MapDeclarationExtension, MapDeclarationExtensionApi};
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi, LeanEnvironment, MonadEnv, MonadEnvApi,
@@ -794,10 +793,6 @@ pub mod writers {
 
     fn doc_string_ext() -> &'static MapDeclarationExtension<LString> {
         crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get()
-    }
-
-    fn verso_doc_string_ext() -> &'static MapDeclarationExtension<VersoDocString> {
-        crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get()
     }
 
     fn inherit_doc_string_ext() -> &'static MapDeclarationExtension<Name> {
@@ -829,21 +824,6 @@ pub mod writers {
             val,
         )
         .into_obj()
-    }
-
-    /// `ext.contains (asyncMode := .local) env declName` (the `Inhabited` default is only the
-    /// unread value of the search key's pair).
-    fn contains_local<T: Value>(
-        ext: &MapDeclarationExtension<T>,
-        env: &LeanEnvironment,
-        decl: &Name,
-    ) -> bool {
-        crate::env::env_extension::map_contains(
-            Inhabited::from_obj(LString::new("").into_obj()),
-            MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj()),
-            env.clone(),
-            decl.clone(),
-        )
     }
 
     /// `docStringExt.modifyState env (·.erase declName) (asyncMode := .mainOnly)`.
@@ -898,10 +878,6 @@ pub mod writers {
         Closure::cast_ref(MonadEnv::<Obj>::cast_ref(&c[ENV]).modify_env()).apply1(f.into_obj())
     }
 
-    fn pure_unit(c: &[Obj]) -> Obj {
-        Dict::of(&c[MONAD]).pure(Obj::boxed(0))
-    }
-
     fn text(s: &str) -> MessageData {
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
     }
@@ -910,35 +886,6 @@ pub mod writers {
     fn msg_const(before: &str, decl: &Name, after: &str) -> MessageData {
         let name = crate::data::vocab::message_format::of_const_name_port(decl.clone(), false);
         MessageData::compose(MessageData::compose(text(before), name), text(after))
-    }
-
-    /// `throwIfHasDocString declName`: the error when the declaration has a Markdown or a Verso
-    /// docstring on this branch (`asyncMode := .local`).
-    #[lean_obj::lean_export("Lean.throwIfHasDocString", erased = [0], red_arg(x1, x2, x3, x4))]
-    pub fn throw_if_has_doc_string(
-        monad: Monad<Obj>,
-        err: MonadError<Obj>,
-        menv: MonadEnv<Obj>,
-        decl_name: Name,
-    ) -> Obj {
-        let c = caps(monad, err, menv, decl_name);
-        let get = get_env(&c);
-        Dict::of(&c[MONAD]).bind_with(get, c, |c, env| {
-            let env = LeanEnvironment::from_obj(env);
-            if contains_local(doc_string_ext(), &env, decl(c))
-                || contains_local(verso_doc_string_ext(), &env, decl(c))
-            {
-                return throw(
-                    c,
-                    msg_const(
-                        "invalid doc string, declaration `",
-                        decl(c),
-                        "` already has one",
-                    ),
-                );
-            }
-            pure_unit(c)
-        })
     }
 
     /// `addDocStringCore declName docString`: the error for an imported declaration, else the

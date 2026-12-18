@@ -1,7 +1,8 @@
 //! Port of Lean v4.35.0's `src/Lean/DocString/Syntax.lean` (Copyright Lean FRO, LLC, Apache 2.0):
 //! the Verso document grammar as syntax categories and `syntax` declarations, a specification of
 //! the trees `Lean.Doc.Parser` builds and the quotation patterns that match them. Each
-//! declaration's parser descriptor, as its `syntax` command elaborates it.
+//! declaration's parser descriptor, as its `syntax` command elaborates it, with the doc string
+//! `@[builtin_doc]` registers for it.
 
 #![forbid(unsafe_code)]
 
@@ -62,7 +63,13 @@ pub fn category_list_item() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
-/// `Lean.Doc.Syntax.anon`.
+/// Anonymous positional argument
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.anon",
+    lean_src = "Lean/DocString/Syntax.lean:60",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.anon", module = "Lean.DocString.Syntax")]
 pub fn anon() -> ParserDescr {
     ParserDescr::node(
@@ -146,7 +153,13 @@ pub fn block_quot() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.blockquote`.
+/// A quotation, which contains a sequence of blocks that are at least as indented as the `>`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.blockquote",
+    lean_src = "Lean/DocString/Syntax.lean:247",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.blockquote", module = "Lean.DocString.Syntax")]
 pub fn blockquote() -> ParserDescr {
     ParserDescr::node(
@@ -160,7 +173,17 @@ pub fn blockquote() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.bold`.
+/// Bold emphasis.
+///
+/// A single `*` suffices to make text bold. Using `_` for emphasis.
+///
+/// Bold text may be nested by using longer sequences of `*` for the outer delimiters.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.bold",
+    lean_src = "Lean/DocString/Syntax.lean:106",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.bold", module = "Lean.DocString.Syntax")]
 pub fn bold() -> ParserDescr {
     ParserDescr::node(
@@ -178,7 +201,21 @@ pub fn bold() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.code`.
+/// Literal code.
+///
+/// Code may begin with any non-zero number of backticks. It must be terminated with the same number,
+/// and it may not contain a sequence of backticks that is at least as long as its starting or ending
+/// delimiters.
+///
+/// If the first and last characters are space, and it contains at least one non-space character, then
+/// the resulting string has a single space stripped from each end. Thus, ``` `` `x `` ``` represents
+/// ``"`x"``, not ``" `x "``.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.code",
+    lean_src = "Lean/DocString/Syntax.lean:140",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.code", module = "Lean.DocString.Syntax")]
 pub fn code() -> ParserDescr {
     ParserDescr::node(
@@ -196,7 +233,37 @@ pub fn code() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.codeblock`.
+/// A code block that contains literal code.
+///
+/// Code blocks have the following syntax:
+/// ````
+/// ```(NAME ARGS*)?
+/// CONTENT
+/// ```
+/// ````
+///
+/// `CONTENT` is a literal string. If the `CONTENT` contains a sequence of three or more backticks, then
+/// the opening and closing ` ``` ` (called _fences_) should have more backticks than the longest
+/// sequence in `CONTENT`. Additionally, the opening and closing fences should have the same number of
+/// backticks.
+///
+/// If `NAME` and `ARGS` are not provided, then the code block represents literal text. If provided, the
+/// `NAME` is an identifier that selects an interpretation of the block. Unlike Markdown, this name is
+/// not necessarily the language in which the code is written, though many custom code blocks are, in
+/// practice, named after the language that they contain. `NAME` is more akin to a function name. Each
+/// of the `ARGS` may have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+///
+/// The `CONTENT` is interpreted according to the indentation of the fences. If the fences are indented
+/// `n` spaces, then `n` spaces are removed from the start of each line of `CONTENT`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.codeblock",
+    lean_src = "Lean/DocString/Syntax.lean:218",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.codeblock", module = "Lean.DocString.Syntax")]
 pub fn codeblock() -> ParserDescr {
     ParserDescr::node(
@@ -232,7 +299,19 @@ pub fn codeblock() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.command`.
+/// A block-level command, which invokes an extension during documentation processing.
+///
+/// The `NAME` is an identifier that determines which command is being used, akin to a function name.
+/// Each of the `ARGS` may have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.command",
+    lean_src = "Lean/DocString/Syntax.lean:312",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.command", module = "Lean.DocString.Syntax")]
 pub fn command() -> ParserDescr {
     ParserDescr::node(
@@ -254,7 +333,13 @@ pub fn command() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.desc`.
+/// A description of an item
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.desc",
+    lean_src = "Lean/DocString/Syntax.lean:202",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.desc", module = "Lean.DocString.Syntax")]
 pub fn desc() -> ParserDescr {
     ParserDescr::node(
@@ -298,7 +383,39 @@ pub fn desc_item_quot() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.directive`.
+/// A _directive_, which is an extension to the Verso language in block position.
+///
+/// Directives have the following syntax:
+/// ```
+/// :::NAME ARGS*
+/// CONTENT*
+/// :::
+/// ```
+///
+/// The `NAME` is an identifier that determines which directive is being used, akin to a function name.
+/// Each of the `ARGS` may have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+///
+/// The `CONTENT` is a sequence of block content. Directives may be nested by using more colons in
+/// the outer directive. For example:
+/// ```
+/// ::::outer +flag (arg := 5)
+/// A paragraph.
+/// :::inner "label"
+/// * 1
+/// * 2
+/// :::
+/// ::::
+/// ```
+///
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.directive",
+    lean_src = "Lean/DocString/Syntax.lean:262",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.directive", module = "Lean.DocString.Syntax")]
 pub fn directive() -> ParserDescr {
     ParserDescr::node(
@@ -331,7 +448,13 @@ pub fn directive() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.display_math`.
+/// Display-mode mathematical notation
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.display_math",
+    lean_src = "Lean/DocString/Syntax.lean:173",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.display_math", module = "Lean.DocString.Syntax")]
 pub fn display_math() -> ParserDescr {
     ParserDescr::node(
@@ -357,7 +480,13 @@ pub fn display_math() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.dl`.
+/// Description list
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.dl",
+    lean_src = "Lean/DocString/Syntax.lean:212",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.dl", module = "Lean.DocString.Syntax")]
 pub fn dl() -> ParserDescr {
     ParserDescr::node(
@@ -397,7 +526,20 @@ pub fn doc_arg_quot() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.emph`.
+/// Emphasis, often rendered as italics.
+///
+/// Emphasis may be nested by using longer sequences of `_` for the outer delimiters. For example:
+/// ```
+/// Remember: __always butter the _rugbrød_ before adding toppings!__
+/// ```
+/// Here, the outer `__` is used to emphasize the instructions, while the inner `_` indicates the use of
+/// a non-English word.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.emph",
+    lean_src = "Lean/DocString/Syntax.lean:94",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.emph", module = "Lean.DocString.Syntax")]
 pub fn emph() -> ParserDescr {
     ParserDescr::node(
@@ -415,7 +557,13 @@ pub fn emph() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.flag_off`.
+/// Boolean flag, turned off
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.flag_off",
+    lean_src = "Lean/DocString/Syntax.lean:71",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.flag_off", module = "Lean.DocString.Syntax")]
 pub fn flag_off() -> ParserDescr {
     ParserDescr::node(
@@ -429,7 +577,13 @@ pub fn flag_off() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.flag_on`.
+/// Boolean flag, turned on
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.flag_on",
+    lean_src = "Lean/DocString/Syntax.lean:68",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.flag_on", module = "Lean.DocString.Syntax")]
 pub fn flag_on() -> ParserDescr {
     ParserDescr::node(
@@ -443,7 +597,15 @@ pub fn flag_on() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.footnote`.
+/// A footnote use site.
+///
+/// Footnotes must be defined elsewhere using the `[^NAME]: TEXT` syntax.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.footnote",
+    lean_src = "Lean/DocString/Syntax.lean:132",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.footnote", module = "Lean.DocString.Syntax")]
 pub fn footnote() -> ParserDescr {
     ParserDescr::node(
@@ -461,7 +623,13 @@ pub fn footnote() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.footnote_ref`.
+/// A footnote definition.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.footnote_ref",
+    lean_src = "Lean/DocString/Syntax.lean:257",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.footnote_ref", module = "Lean.DocString.Syntax")]
 pub fn footnote_ref() -> ParserDescr {
     ParserDescr::node(
@@ -483,7 +651,16 @@ pub fn footnote_ref() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.header`.
+/// A header
+///
+/// Headers must be correctly nested to form a tree structure. The first header in a document must
+/// start with `#`, and subsequent headers must have at most one more `#` than the preceding header.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.header",
+    lean_src = "Lean/DocString/Syntax.lean:293",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.header", module = "Lean.DocString.Syntax")]
 pub fn header() -> ParserDescr {
     ParserDescr::node(
@@ -513,7 +690,18 @@ pub fn header() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.image`.
+/// An image, with alternate text and a URL.
+///
+/// The alternate text is a plain string, rather than Verso markup.
+///
+/// The image URL may either be a concrete URL (written in parentheses) or a named URL (written in
+/// square brackets).
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.image",
+    lean_src = "Lean/DocString/Syntax.lean:130",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.image", module = "Lean.DocString.Syntax")]
 pub fn image() -> ParserDescr {
     ParserDescr::node(
@@ -557,7 +745,13 @@ pub fn inline_quot() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.inline_math`.
+/// Inline mathematical notation (equivalent to LaTeX's `$` notation)
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.inline_math",
+    lean_src = "Lean/DocString/Syntax.lean:170",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.inline_math", module = "Lean.DocString.Syntax")]
 pub fn inline_math() -> ParserDescr {
     ParserDescr::node(
@@ -583,7 +777,13 @@ pub fn inline_math() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.li`.
+/// A list item
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.li",
+    lean_src = "Lean/DocString/Syntax.lean:196",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.li", module = "Lean.DocString.Syntax")]
 pub fn li() -> ParserDescr {
     ParserDescr::node(
@@ -611,7 +811,14 @@ pub fn linebreak() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.link`.
+/// A link. The link's target may either be a concrete URL (written in parentheses) or a named URL
+/// (written in square brackets).
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.link",
+    lean_src = "Lean/DocString/Syntax.lean:115",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.link", module = "Lean.DocString.Syntax")]
 pub fn link() -> ParserDescr {
     ParserDescr::node(
@@ -633,7 +840,13 @@ pub fn link() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.link_ref`.
+/// A named URL that can be used in links and images.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.link_ref",
+    lean_src = "Lean/DocString/Syntax.lean:252",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.link_ref", module = "Lean.DocString.Syntax")]
 pub fn link_ref() -> ParserDescr {
     ParserDescr::node(
@@ -699,7 +912,13 @@ pub fn list_item_quot() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.metadata_block`.
+/// Metadata for the preceding header.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.metadata_block",
+    lean_src = "Lean/DocString/Syntax.lean:306",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.metadata_block", module = "Lean.DocString.Syntax")]
 pub fn metadata_block() -> ParserDescr {
     ParserDescr::node(
@@ -717,7 +936,13 @@ pub fn metadata_block() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.named`.
+/// Named argument
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.named",
+    lean_src = "Lean/DocString/Syntax.lean:63",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.named", module = "Lean.DocString.Syntax")]
 pub fn named() -> ParserDescr {
     ParserDescr::node(
@@ -743,7 +968,13 @@ pub fn named() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.named_no_paren`.
+/// Named argument
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.named_no_paren",
+    lean_src = "Lean/DocString/Syntax.lean:66",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.named_no_paren", module = "Lean.DocString.Syntax")]
 pub fn named_no_paren() -> ParserDescr {
     ParserDescr::node(
@@ -761,7 +992,13 @@ pub fn named_no_paren() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.ol`.
+/// Ordered list
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.ol",
+    lean_src = "Lean/DocString/Syntax.lean:215",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.ol", module = "Lean.DocString.Syntax")]
 pub fn ol() -> ParserDescr {
     ParserDescr::node(
@@ -791,7 +1028,13 @@ pub fn ol() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.para`.
+/// Paragraph
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.para",
+    lean_src = "Lean/DocString/Syntax.lean:206",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.para", module = "Lean.DocString.Syntax")]
 pub fn para() -> ParserDescr {
     ParserDescr::node(
@@ -809,9 +1052,15 @@ pub fn para() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.ref`.
+/// A named reference to a URL defined elsewhere. Use parentheses to write the URL here.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.ref",
+    lean_src = "Lean/DocString/Syntax.lean:80",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.ref", module = "Lean.DocString.Syntax")]
-pub fn r#ref() -> ParserDescr {
+pub fn link_target_ref() -> ParserDescr {
     ParserDescr::node(
         qn("Lean.Doc.Syntax.ref"),
         Nat::small(1024),
@@ -827,7 +1076,25 @@ pub fn r#ref() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.role`.
+/// A _role_: an extension to the Verso document language in an inline position.
+///
+/// Text is given a role using the following syntax: `{NAME ARGS*}[CONTENT]`. The `NAME` is an
+/// identifier that determines which role is being used, akin to a function name. Each of the `ARGS` may
+/// have the following forms:
+/// * A value, which is a string literal, natural number, or identifier
+/// * A named argument, of the form `(NAME := VALUE)`
+/// * A flag, of the form `+NAME` or `-NAME`
+///
+/// The `CONTENT` is a sequence of inline content. If there is only one piece of content and it has
+/// beginning and ending delimiters (e.g. code literals, links, or images, but not ordinary text), then
+/// the `[` and `]` may be omitted. In particular, `` {NAME ARGS*}`x` `` is equivalent to
+/// ``{NAME ARGS*}[`x`]``.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.role",
+    lean_src = "Lean/DocString/Syntax.lean:153",
+    doc,
+    doc_end = "\n"
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.role", module = "Lean.DocString.Syntax")]
 pub fn role() -> ParserDescr {
     ParserDescr::node(
@@ -874,7 +1141,13 @@ pub fn text() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.ul`.
+/// Unordered List
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.ul",
+    lean_src = "Lean/DocString/Syntax.lean:209",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.ul", module = "Lean.DocString.Syntax")]
 pub fn ul() -> ParserDescr {
     ParserDescr::node(
@@ -892,7 +1165,13 @@ pub fn ul() -> ParserDescr {
     )
 }
 
-/// `Lean.Doc.Syntax.url`.
+/// A URL target, written explicitly. Use square brackets for a named target.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Doc.Syntax.url",
+    lean_src = "Lean/DocString/Syntax.lean:77",
+    doc,
+    doc_end = " "
+)]
 #[lean_obj::lean_export("Lean.Doc.Syntax.url", module = "Lean.DocString.Syntax")]
 pub fn url() -> ParserDescr {
     ParserDescr::node(
