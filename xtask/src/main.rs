@@ -118,7 +118,7 @@ fn usage() -> String {
         slean_format::USAGE,
         slean_native::USAGE,
         slean_native_corpus::USAGE,
-        slean_native_corpus::STORE_TOOLCHAIN_USAGE,
+        slean_native_corpus::PACK_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
         startup::USAGE,
         byname::USAGE,
@@ -254,7 +254,7 @@ fn main() {
         Some("slean-format-check") => slean_format::run(args),
         Some("slean-native-check") => slean_native::run(args),
         Some("slean-native-corpus") => slean_native_corpus::run(args),
-        Some("slean-store-toolchain") => slean_native_corpus::store_toolchain(args),
+        Some("slean-pack-toolchain") => slean_native_corpus::pack_toolchain(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {
