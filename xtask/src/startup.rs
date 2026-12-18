@@ -19,7 +19,14 @@ pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
 /// its own process (`SLEAN_DEBUG=image-sync`), so the image is there when the measured runs start;
 /// a background save (spec 011 FR15) could still be writing it on a loaded box, and the measured
 /// run would import without one (olean/db, Dec 13: a false +43%, `miss, marker, miss, busy`).
-pub const STARTUP_ENV: &[(&str, &str)] = &[("SLEAN_DEBUG", "image-sync")];
+/// Both checks also measure a `lean` that runs by itself (spec 004 FR48): since 45fd0fb9
+/// (Dec 18) a `lean` asks the fork server by default, and the asking process retires 8 M
+/// instructions however much work it asks for (post-merge cycle 317: 0.008 G for both).
+pub const STARTUP_ENV: &[(&str, &str)] =
+    &[("SLEAN_DEBUG", "image-sync"), crate::perf::NO_FORK_SERVER];
+
+/// spec 004 FR2: the environment of the image-less `import Lean` runs.
+pub const IMPORT_ENV: &[(&str, &str)] = &[("SLEAN_IMAGES", "0"), crate::perf::NO_FORK_SERVER];
 
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
@@ -194,7 +201,7 @@ pub fn measure_import(slean: &Path) -> Result<u64, String> {
             .arg(&out)
             .arg(slean)
             .arg(&file)
-            .env("SLEAN_IMAGES", "0")
+            .envs(IMPORT_ENV.iter().copied())
             .current_dir(&dir)
             .output()
             .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
@@ -358,6 +365,16 @@ mod tests {
     #[test]
     fn startup_runs_save_images_in_process() {
         assert!(STARTUP_ENV.contains(&("SLEAN_DEBUG", "image-sync")));
+    }
+
+    /// spec 004 FR2: both checks measure a `lean` that runs by itself, never the client of the
+    /// fork server (which retires 8 M instructions whatever it asks for); the import check keeps
+    /// import images off.
+    #[test]
+    fn startup_checks_measure_lean_by_itself() {
+        assert!(STARTUP_ENV.contains(&("SLEAN_INTERNAL_NO_FORK_SERVER", "1")));
+        assert!(IMPORT_ENV.contains(&("SLEAN_INTERNAL_NO_FORK_SERVER", "1")));
+        assert!(IMPORT_ENV.contains(&("SLEAN_IMAGES", "0")));
     }
 
     /// spec 004 FR2: the landing gate fails when `lean` on an empty file retires more than 5%

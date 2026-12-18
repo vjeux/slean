@@ -59,6 +59,7 @@ totals computed from committed raw data.
 - **FR45 — Experimental modes labelled.** *(review)* A configuration whose fast modes haven't passed spec 001 FR8 MUST be labelled experimental.
 - **FR46 — Alternating order.** A comparison of cycles or wall time between configurations MUST alternate their order from one round to the next (A, B, then B, A), and report the pairs of both orders: on a busy machine the later of two back-to-back runs tends to be the faster (an A/A comparison of one binary under two names, Dec 12, gave the second of each pair 1.3% fewer cycles in 4 of 5 pairs). Instruction counts are not affected.
 - **FR47 — Module A/B.** `cargo xtask module-ab` MUST compare configurations (a compiler, its extra flags and environment variables) on a project's modules, each compiled on its own as Lake compiles it (`-R ./.`, the project's options, `-o`/`-i`, its built imports on `LEAN_PATH`): every configuration compiles every module; each compared pair MUST agree on every module's exit code, messages and output files byte for byte (exit codes and messages only for another toolchain, whose files may differ in form), the first difference named; the timed rounds follow FR38, FR39 and FR46 (best of N without major page faults, the order reversed every other round). Import images are off unless a configuration turns them on: the oracle's process runner kills each job's process group once it exits, the background image saver included, so a new toolchain never got images while an older one used images saved outside it (Trigonometric.Basic read +6.8% instructions, +24% wall, for that alone). A flag or setting that changes outputs is reported as such, whatever its speed: `SLEAN_TUNE=whnf-memo-limited=1` (a switch since deleted) changed `.olean.private` in 4 of 143 Mathlib modules (Dec 15), and an A/A control (one configuration under two names) bounds the noise of its timings.
+- **FR48 — Measured `lean` runs by itself.** Every instruction or memory measurement of `lean` (the startup and import checks of FR2, `xtask perf` and the post-merge perf check of FR6) MUST measure a `lean` that runs by itself (`SLEAN_INTERNAL_NO_FORK_SERVER=1`, unless the caller sets it), never the client of spec 042 FR4's fork server, whose own process retires about 8 M instructions however much work it asks the server for (Dec 18, post-merge cycle 317 after 45fd0fb9 made the fork server the default: the empty-file and image-less `import Lean` checks read 0.008 G for both, and lean-bench's core/simp 8 M instructions instead of 47 G).
 
 ## Verification plan
 
@@ -100,6 +101,7 @@ totals computed from committed raw data.
 | FR45 | `review: published results label experimental configurations` | review |
 | FR46 | `rounds_interleave_the_sides_and_keep_the_best`; `kbench_alternates_the_order_of_the_checkers` | unit |
 | FR47 | `module_ab_parses_configurations`; `module_ab_rounds_alternate_the_order`; `module_ab_shows_the_first_difference` (xtask's module_ab.rs) | unit |
+| FR48 | `measured_runs_run_lean_by_itself`; `startup_checks_measure_lean_by_itself`; `xtask startup`; `xtask post-merge` (perf check) | unit, corpus |
 
 ## Decision log
 
