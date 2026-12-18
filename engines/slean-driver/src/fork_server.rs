@@ -1,5 +1,5 @@
-//! spec 042 FR4: the per-user fork server of `lean FILE.lean` runs (on Linux with slean's
-//! runtime; a platform without `fork` runs every `lean` by itself).
+//! spec 042 FR4: the per-user fork server of `lean FILE.lean` runs (on Unix with slean's runtime:
+//! Linux and macOS; a platform without `fork` runs every `lean` by itself).
 //!
 //! A `lean` whose command line runs a file (one of its arguments a `.lean` file, no option that
 //! changes the process: `worker_decline`'s) asks the fork server of its environment for a process
@@ -116,8 +116,8 @@ fn socket_path() -> Option<PathBuf> {
     let dir = match std::env::var_os("XDG_RUNTIME_DIR") {
         Some(d) => PathBuf::from(d).join("slean"),
         None => {
-            // This process's user: the owner of its `/proc` directory.
-            let uid = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").ok()?);
+            // This process's user.
+            let uid = nix::unistd::getuid().as_raw();
             PathBuf::from(format!("/tmp/slean-{uid}"))
         }
     };
@@ -142,7 +142,7 @@ fn socket_path() -> Option<PathBuf> {
     // A socket's path holds at most 107 bytes, and an import parent's and a run's sockets are
     // named longer beside it: a runtime directory too deep for them falls back to `/tmp`'s.
     if dir.join(&name).as_os_str().len() > 90 {
-        let uid = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").ok()?);
+        let uid = nix::unistd::getuid().as_raw();
         let tmp = PathBuf::from(format!("/tmp/slean-{uid}"));
         std::fs::DirBuilder::new()
             .recursive(true)
