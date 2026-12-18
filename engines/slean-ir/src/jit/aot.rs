@@ -2096,6 +2096,31 @@ pub fn register(search_path: &[PathBuf]) {
     REGISTERED.store(true, std::sync::atomic::Ordering::Release);
 }
 
+/// spec 015 FR37: the index files of the libraries [`register`] noted (each directory's
+/// [`LIBRARY_FILE`] and [`OVERLAY_FILE`]), each as its path, length and modification time. Which
+/// libraries load is decided only as modules are read, so a key computed before any is (an import
+/// image's pre-key, spec 011 FR26) names these: a library that appeared or was relinked since then
+/// changes it, and an image saved without that library is not taken.
+pub fn registered_library_files() -> Vec<String> {
+    let g = LAZY.lock().unwrap();
+    let Some(lazy) = g.as_ref() else {
+        return Vec::new();
+    };
+    lazy.dirs
+        .iter()
+        .flat_map(|d| [LIBRARY_FILE, OVERLAY_FILE].map(|f| d.slean_dir.join(f)))
+        .filter_map(|p| {
+            let m = std::fs::metadata(&p).ok()?;
+            let t = m
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?;
+            Some(format!("{}\t{}\t{}", p.display(), m.len(), t.as_nanos()))
+        })
+        .collect()
+}
+
 /// Whether the bytes of a path spell it as its components do: no empty and no `.` components,
 /// which the comparison of components skips (`..` components it keeps, as bytes do), and no
 /// trailing separator. One pass over the bytes.
@@ -2777,10 +2802,16 @@ mod tests {
         let r = decide(&olean);
         assert_eq!(r.len(), 1);
         assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
+        // spec 015 FR37: the registered library's index file is named, as it is now.
+        let before = registered_library_files();
+        assert_eq!(before.len(), 1, "{before:?}");
+        assert!(before[0].starts_with(&slean_dir.join(LIBRARY_FILE).display().to_string()));
         // A member that changed since: not loaded.
-        library(&compiler_key(), "fedcba9876543210");
+        library(&compiler_key(), "fedcba9876543210a");
         let r = decide(&olean);
         assert!(r[0].as_ref().unwrap_err().contains("A.B changed"), "{r:?}");
+        // spec 015 FR37: the relinked library's index reads differently.
+        assert_ne!(registered_library_files(), before);
         // Another compiler built it: not loaded.
         library("another slean", "0123456789abcdef");
         let r = decide(&olean);

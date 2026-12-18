@@ -3548,13 +3548,21 @@ mod save_follows_tests {
 static PREKEY: std::sync::Mutex<Option<(String, Vec<String>)>> = std::sync::Mutex::new(None);
 
 /// spec 011 FR26: the rest of an import's pre-key, after its imports, options, trust level, flags
-/// and Lake's artifacts: the search path, and the binary and its libraries (each by identity).
+/// and Lake's artifacts: the search path, and the binary and its libraries (each by identity),
+/// and the ahead-of-time libraries the search path has (spec 015 FR37: decided only as modules are
+/// read, which a hit before the walk skips, so a library that appeared or was relinked since an
+/// image was saved must miss it).
 fn prekey_tail(d: &mut Digest, search: &[String]) -> String {
     d.u64(search.len() as u64);
     for s in search {
         d.bytes(s.as_bytes());
     }
     d.binary(&sorted_lib_ids(loaded_libs().into_iter().map(|l| l.id)));
+    let aot = slean_ir::jit::aot::registered_library_files();
+    d.u64(aot.len() as u64);
+    for f in &aot {
+        d.bytes(f.as_bytes());
+    }
     d.finish()
 }
 
