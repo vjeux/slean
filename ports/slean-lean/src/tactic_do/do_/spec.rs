@@ -43,22 +43,13 @@ pub fn mk_proj_prime(m: &mut MetaM<'_>, n: &Name, i: &Nat, q: &Expr) -> MetaResu
         .unwrap_or_else(|| Expr::proj(n.clone(), i.clone(), q.clone())))
 }
 
-/// `withOptions f k` at `MetaM` (`Core`'s instance: `f` replaced by `reportViolation` in a
-/// computation recording its dependencies).
+/// `withOptions f k` at `MetaM`.
 fn with_options_meta<R>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(Options) -> Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R,
 ) -> R {
-    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
-        crate::meta::synth_instance::with_options_unrestricted_meta(
-            m,
-            crate::core::rt::compat::report_violation,
-            k,
-        )
-    } else {
-        crate::meta::synth_instance::with_options_unrestricted_meta(m, f, k)
-    }
+    crate::meta::synth_instance::with_options_unrestricted_meta(m, f, k)
 }
 
 /// `{spec.proof}`: `SpecProof`'s `ToMessageData`.
