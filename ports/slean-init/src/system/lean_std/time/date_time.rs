@@ -86,7 +86,7 @@ pub(crate) fn month_days(leap: bool, month: i128) -> i128 {
     }
 }
 
-fn is_leap(year: i128) -> bool {
+pub(crate) fn is_leap(year: i128) -> bool {
     year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0)
 }
 

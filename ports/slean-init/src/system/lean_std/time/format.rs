@@ -477,7 +477,7 @@ fn day_of_year(y: i64, m: i64, d: i64) -> i64 {
 }
 
 /// `startOfWeekBasedYear year firstDay minimalDays`, as an epoch day.
-fn start_of_week_based_year(y: i64, first: i64, min_days: i64) -> i64 {
+pub(crate) fn start_of_week_based_year(y: i64, first: i64, min_days: i64) -> i64 {
     let jan1 = to_epoch_day(y, 1, 1);
     // `localizedDayOfWeek`: `(weekday - firstDay) emod 7`
     let local = (weekday(y, 1, 1) - first).rem_euclid(7);
@@ -505,7 +505,7 @@ fn week_of_year(y: i64, m: i64, d: i64, first: i64, min_days: i64) -> i64 {
 }
 
 /// `PlainDate.weekYear`.
-fn week_year(y: i64, m: i64, d: i64, first: i64, min_days: i64) -> i64 {
+pub(crate) fn week_year(y: i64, m: i64, d: i64, first: i64, min_days: i64) -> i64 {
     let day = to_epoch_day(y, m, d);
     if day < start_of_week_based_year(y, first, min_days) {
         y - 1
@@ -523,7 +523,7 @@ fn week_of_month(y: i64, m: i64, d: i64, first: i64) -> i64 {
     (d - 1 + offset).div_euclid(7) + 1
 }
 
-// ----- Basic.lean's pretty printer
+// ----- Basic.lean's pretty printer (Lean v4.37.0)
 
 /// `leftPadAscii n '0' s`.
 fn left_pad(n: usize, s: &str) -> String {
@@ -531,36 +531,51 @@ fn left_pad(n: usize, s: &str) -> String {
     format!("{}{s}", "0".repeat(n.saturating_sub(len)))
 }
 
-/// `pad size n` (`cut` false: a longer number is kept whole).
+/// `pad size n`: `n` with at least `size` digits, zero-padded on the left, after its sign.
 fn pad(size: usize, n: i128) -> String {
-    let (sign, n) = if n < 0 { ("-", -n) } else { ("", n) };
-    let num = n.to_string();
-    if num.len() > size {
-        format!("{sign}{num}")
-    } else {
-        format!("{sign}{}", left_pad(size, &num))
+    let digits = left_pad(size, &n.unsigned_abs().to_string());
+    if n < 0 { format!("-{digits}") } else { digits }
+}
+
+/// `padFourDigitYear n`: a four-letter year field, with an explicit `+` before a year of more than
+/// four digits (which tells the parser to read past four digits).
+fn pad_four_digit_year(n: i128) -> String {
+    if n > 9999 { format!("+{n}") } else { pad(4, n) }
+}
+
+/// `Offset.toIsoString offset colon`.
+fn iso(offset: i64, colon: bool) -> String {
+    super::zoned::iso_offset(offset.into(), colon)
+}
+
+/// `formatOffsetX offset format`: the `x` forms (`X` the same, except `Z` for UTC), the seconds
+/// only in the two longest (`dropSeconds`: `tdiv 60 * 60`, the sign kept), and the hour alone in the
+/// shortest when the minutes are zero.
+fn format_offset_x(offset: i64, x: OffsetX) -> String {
+    let minutes_only = offset / 60 * 60;
+    match x {
+        OffsetX::Hour => {
+            let hour_minute = iso(minutes_only, false);
+            if offset.unsigned_abs() / 60 % 60 == 0 {
+                hour_minute[..hour_minute.len() - 2].to_string()
+            } else {
+                hour_minute
+            }
+        }
+        OffsetX::HourMinute => iso(minutes_only, false),
+        OffsetX::HourMinuteColon => iso(minutes_only, true),
+        OffsetX::HourMinuteSecond => iso(offset, false),
+        OffsetX::HourMinuteSecondColon => iso(offset, true),
     }
 }
 
-/// `toIsoString offset withMinutes withSeconds colon` (`Reason`: 0 yes, 1 no, 2 optional).
-fn to_iso_string(offset: i64, with_minutes: u8, with_seconds: u8, colon: bool) -> String {
-    let (sign, t) = if offset >= 0 {
-        ("+", offset)
+/// `formatGmtOffset offset`: `GMT` and the offset, or a bare `GMT` for UTC.
+fn format_gmt_offset(offset: i64) -> String {
+    if offset == 0 {
+        "GMT".to_string()
     } else {
-        ("-", -offset)
-    };
-    // `PlainTime.ofSeconds`
-    let (h, m, s) = (t / 3600 % 24, t / 60 % 60, t % 60);
-    let p2 = |v: i64| left_pad(2, &v.to_string());
-    let mut out = format!("{sign}{}", p2(h));
-    let sep = if colon { ":" } else { "" };
-    if with_minutes == 0 || (with_minutes == 2 && m != 0) {
-        out.push_str(&format!("{sep}{}", p2(m)));
+        format!("GMT{}", iso(offset, true))
     }
-    if with_seconds == 0 || (with_seconds == 2 && s != 0) {
-        out.push_str(&format!("{sep}{}", p2(s)));
-    }
-    out
 }
 
 /// The fields of a `DateTime` the formatter reads (its local date and time, its zone).
@@ -601,38 +616,51 @@ impl Fields {
         }
     }
 
-    /// The zone's name or abbreviation, or `GMT±hh:mm` when it is an offset (`dateFromModifier`'s
-    /// zone cases).
+    /// `zoneLabel label offset`: the zone's name or abbreviation, or `GMT` and the offset when it is
+    /// an offset-only zone's.
     fn zone_text(&self, s: &str) -> String {
         if s.starts_with('+') || s.starts_with('-') {
-            format!("GMT{}", to_iso_string(self.offset, 0, 1, true))
+            format!("GMT{}", iso(self.offset, true))
         } else {
             s.to_string()
         }
     }
 }
 
-/// `formatWith dateformat modifier (dateFromModifier dateformat date)`, for `DateFormat.enUS`.
+/// `AM`, then `PM` (`markerNames`: short and two letters, full, narrow).
+const MARKER_SHORT: [&str; 2] = ["AM", "PM"];
+const MARKER_LONG: [&str; 2] = ["ante meridiem", "post meridiem"];
+const MARKER_NARROW: [&str; 2] = ["a", "p"];
+
+/// `formatWith dateformat modifier (fieldValue? dateformat date time zone modifier)`, for
+/// `DateFormat.enUS` and a `DateTime`'s every part.
 fn format_modifier(m: Modifier, f: &Fields) -> String {
     let (y, mo, d) = (f.y, f.m, f.d);
     let year_of_era = |v: i64| if v <= 0 { -v + 1 } else { v };
     let fmt_year = |fmt: YearFmt, v: i64| match fmt {
         YearFmt::Any => pad(0, v.into()),
         YearFmt::TwoDigit => pad(2, v.rem_euclid(100).into()),
-        YearFmt::FourDigit => pad(4, v.into()),
+        YearFmt::FourDigit => pad_four_digit_year(v.into()),
         YearFmt::Extended(n) => pad(n, v.into()),
     };
     let era = usize::from(y >= 1);
     let quarter = (mo - 1).div_euclid(3) + 1;
     let wd = weekday(y, mo, d);
     let wdi = (wd - 1) as usize;
-    let num_text = |nt: NumText, v: i64, names: [&[&str]; 3], two: &dyn Fn() -> String| match nt {
+    // `monthNames`, `quarterNames` (short, full, narrow, two letters)
+    let num_text = |nt: NumText, v: i64, names: [&[&str]; 4]| match nt {
         NumText::Num(p) => pad(p, v.into()),
-        NumText::Text(Text::Short) => names[0][(v - 1) as usize].to_string(),
-        NumText::Text(Text::Full) => names[1][(v - 1) as usize].to_string(),
-        NumText::Text(Text::Narrow) => names[2][(v - 1) as usize].to_string(),
-        NumText::Text(Text::TwoLetterShort) => two(),
+        NumText::Text(t) => {
+            let names = match t {
+                Text::Short => names[0],
+                Text::Full => names[1],
+                Text::Narrow => names[2],
+                Text::TwoLetterShort => names[3],
+            };
+            names[(v - 1) as usize].to_string()
+        }
     };
+    // `weekdayNames`
     let weekday_text = |t: Text| match t {
         Text::Short => WEEKDAY_SHORT[wdi],
         Text::Full => WEEKDAY_LONG[wdi],
@@ -650,22 +678,23 @@ fn format_modifier(m: Modifier, f: &Fields) -> String {
         .to_string(),
         Modifier::LowerY(fmt) => fmt_year(fmt, year_of_era(y)),
         Modifier::U(fmt) => fmt_year(fmt, y),
-        Modifier::UpperY(fmt) => {
-            fmt_year(fmt, year_of_era(week_year(y, mo, d, FIRST_DAY, MIN_DAYS)))
-        }
+        Modifier::UpperY(fmt) => fmt_year(fmt, week_year(y, mo, d, FIRST_DAY, MIN_DAYS)),
         Modifier::UpperD(p) => pad(p, day_of_year(y, mo, d).into()),
-        Modifier::UpperM(nt) | Modifier::UpperL(nt) => {
-            num_text(nt, mo, [&MONTH_SHORT, &MONTH_LONG, &MONTH_NARROW], &|| {
-                MONTH_SHORT[(mo - 1) as usize].to_string()
-            })
-        }
+        Modifier::UpperM(nt) | Modifier::UpperL(nt) => num_text(
+            nt,
+            mo,
+            [&MONTH_SHORT, &MONTH_LONG, &MONTH_NARROW, &MONTH_SHORT],
+        ),
         Modifier::LowerD(p) => pad(p, d.into()),
         Modifier::UpperQ(nt) | Modifier::LowerQ(nt) => num_text(
             nt,
             quarter,
-            [&QUARTER_SHORT, &QUARTER_LONG, &QUARTER_NARROW],
-            // `formatQuarterNumber`
-            &|| quarter.to_string(),
+            [
+                &QUARTER_SHORT,
+                &QUARTER_LONG,
+                &QUARTER_NARROW,
+                &QUARTER_NARROW,
+            ],
         ),
         Modifier::LowerW(p) => pad(p, week_of_year(y, mo, d, FIRST_DAY, MIN_DAYS).into()),
         Modifier::UpperW(p) => pad(p, week_of_month(y, mo, d, FIRST_DAY).into()),
@@ -676,24 +705,12 @@ fn format_modifier(m: Modifier, f: &Fields) -> String {
         },
         Modifier::UpperF(p) => pad(p, ((d - 1).div_euclid(7) + 1).into()),
         Modifier::LowerA(t) => {
-            let pm = f.hour >= 12;
-            match t {
-                Text::Narrow => {
-                    if pm {
-                        "p"
-                    } else {
-                        "a"
-                    }
-                }
-                _ => {
-                    if pm {
-                        "PM"
-                    } else {
-                        "AM"
-                    }
-                }
-            }
-            .to_string()
+            let names = match t {
+                Text::Full => MARKER_LONG,
+                Text::Narrow => MARKER_NARROW,
+                Text::Short | Text::TwoLetterShort => MARKER_SHORT,
+            };
+            names[usize::from(f.hour >= 12)].to_string()
         }
         Modifier::LowerB(t) => {
             // `classifyDayPeriod`: am, pm, noon, midnight
@@ -730,13 +747,14 @@ fn format_modifier(m: Modifier, f: &Fields) -> String {
             } else {
                 1
             };
+            // enUS's long names are its short ones
             match t {
                 Text::Narrow => EXT_PERIOD_NARROW[i],
                 _ => EXT_PERIOD_SHORT[i],
             }
             .to_string()
         }
-        // `HourMarker.toRelative`: 12 for 0 and 12
+        // `Hour.Ordinal.toRelative`: 12 for 0 and 12
         Modifier::LowerH(p) => {
             let h = f.hour % 12;
             pad(p, (if h == 0 { 12 } else { h }).into())
@@ -760,9 +778,10 @@ fn format_modifier(m: Modifier, f: &Fields) -> String {
             pad(p, ns)
         }
         Modifier::UpperV(0) => "unk".to_string(),
-        Modifier::UpperV(_) => f.zone_text(&f.name),
+        Modifier::UpperV(_) | Modifier::LowerZ(true) | Modifier::LowerV(true) => {
+            f.zone_text(&f.name)
+        }
         Modifier::LowerZ(false) | Modifier::LowerV(false) => f.zone_text(&f.abbreviation),
-        Modifier::LowerZ(true) | Modifier::LowerV(true) => f.zone_text(&f.name),
         Modifier::UpperO(false) => {
             if f.offset == 0 {
                 "GMT".to_string()
@@ -772,46 +791,27 @@ fn format_modifier(m: Modifier, f: &Fields) -> String {
                 } else {
                     ("-", -f.offset)
                 };
-                let (h, m) = (t / 3600 % 24, t / 60 % 60);
-                if m == 0 {
+                // `PlainTime.ofSeconds`
+                let (h, m, s) = (t / 3600 % 24, t / 60 % 60, t % 60);
+                let p2 = |v: i64| left_pad(2, &v.to_string());
+                if s != 0 {
+                    format!("GMT{sign}{h}:{}:{}", p2(m), p2(s))
+                } else if m == 0 {
                     format!("GMT{sign}{h}")
                 } else {
-                    format!("GMT{sign}{h}:{}", left_pad(2, &m.to_string()))
+                    format!("GMT{sign}{h}:{}", p2(m))
                 }
             }
         }
-        Modifier::UpperO(true) => {
-            if f.offset == 0 {
-                "GMT".to_string()
-            } else {
-                format!("GMT{}", to_iso_string(f.offset, 0, 1, true))
-            }
-        }
-        Modifier::UpperX(x) | Modifier::LowerX(x) => {
-            if matches!(m, Modifier::UpperX(_)) && f.offset == 0 {
-                return "Z".to_string();
-            }
-            match x {
-                OffsetX::Hour => to_iso_string(f.offset, 2, 1, false),
-                OffsetX::HourMinute => to_iso_string(f.offset, 0, 1, false),
-                OffsetX::HourMinuteColon => to_iso_string(f.offset, 0, 1, true),
-                OffsetX::HourMinuteSecond => to_iso_string(f.offset, 0, 2, false),
-                OffsetX::HourMinuteSecondColon => to_iso_string(f.offset, 0, 2, true),
-            }
-        }
-        Modifier::UpperZ(OffsetZ::HourMinute) => to_iso_string(f.offset, 0, 2, false),
-        Modifier::UpperZ(OffsetZ::Full) => {
-            if f.offset == 0 {
-                "GMT".to_string()
-            } else {
-                format!("GMT{}", to_iso_string(f.offset, 0, 1, true))
-            }
-        }
+        Modifier::UpperO(true) | Modifier::UpperZ(OffsetZ::Full) => format_gmt_offset(f.offset),
+        Modifier::UpperX(_) if f.offset == 0 => "Z".to_string(),
+        Modifier::UpperX(x) | Modifier::LowerX(x) => format_offset_x(f.offset, x),
+        Modifier::UpperZ(OffsetZ::HourMinute) => iso(f.offset, false),
         Modifier::UpperZ(OffsetZ::HourMinuteSecondColon) => {
             if f.offset == 0 {
                 "Z".to_string()
             } else {
-                to_iso_string(f.offset, 0, 2, true)
+                iso(f.offset, true)
             }
         }
     }
@@ -838,14 +838,15 @@ pub fn date_time_format(data: DateTime, format: LString) -> LString {
     }
 }
 
-/// `Std.Time.PlainDate.toLeanDateString input`: `uuuu-MM-dd`.
+/// `Std.Time.PlainDate.toLeanDateString input`: `uuuu-MM-dd` (`padFourDigitYear`: a `+` before a
+/// year of more than four digits).
 #[lean_obj::lean_export("Std.Time.PlainDate.toLeanDateString")]
 pub fn to_lean_date_string(input: PlainDate) -> LString {
     let y = input.year().to_i64().unwrap_or(0);
     let (m, d) = (int(input.month()), int(input.day()));
     LString::new(&format!(
         "{}-{}-{}",
-        pad(4, y.into()),
+        pad_four_digit_year(y.into()),
         pad(2, m.into()),
         pad(2, d.into())
     ))
@@ -885,15 +886,24 @@ fn parse_bounded(s: &str, at: usize, lo: u64, hi: u64) -> Result<(i64, usize), P
     }
 }
 
-/// `parseSigned (parseNum 4)`: the year of `uuuu`.
+/// `parseFourDigitYear true (some 0)`: the year of `uuuu` where no numeric field follows it: four
+/// digits, or after a sign (`+` or `-`) the whole run of digits, at least four.
 fn parse_year(s: &str, at: usize) -> Result<(i64, usize), ParseError> {
-    let (neg, at) = if s[at..].starts_with('-') {
-        (true, at + 1)
-    } else {
-        (false, at)
+    let (sign, at) = match s[at..].chars().next() {
+        Some('+') => (Some(1), at + 1),
+        Some('-') => (Some(-1), at + 1),
+        _ => (None, at),
     };
-    let (v, pos) = parse_num(s, at, 4)?;
-    Ok((if neg { -(v as i64) } else { v as i64 }, pos))
+    let width = match sign {
+        Some(_) => s[at..]
+            .bytes()
+            .take_while(u8::is_ascii_digit)
+            .count()
+            .max(4),
+        None => 4,
+    };
+    let (v, pos) = parse_num(s, at, width)?;
+    Ok((sign.unwrap_or(1) * v as i64, pos))
 }
 
 /// `skipString "-"` (`pstring`): `expected: -` without consuming when it is not there.
@@ -1043,6 +1053,28 @@ mod tests {
         let utc = fields(-44, 3, 15, 0, 0, 0, 0, 0);
         assert_eq!(fmt("y G u X", &utc), "45 BC -44 Z");
         assert_eq!(fmt("k K h b", &utc), "24 0 12 midnight");
+    }
+
+    /// spec 036 FR5: Lean v4.37's formatter: a `+` before a four-letter year of more than four
+    /// digits, the week-based year as it is, the long AM/PM markers, and the offsets' seconds
+    /// (`Offset.toIsoString`, `formatOffsetX`'s dropped seconds, `O`'s `h:mm:ss`).
+    #[test]
+    fn formats_render_as_lean_v4_37_renders_them() {
+        let far = fields(12345, 6, 15, 13, 0, 0, 0, 0);
+        assert_eq!(fmt("uuuu yyyy YYYY uu", &far), "+12345 +12345 +12345 45");
+        assert_eq!(fmt("aaaa a aaaaa", &far), "post meridiem PM p");
+        let zero = fields(0, 6, 15, 0, 0, 0, 0, 0);
+        assert_eq!(fmt("Y YYYY y G", &zero), "0 0000 1 BC");
+        let mut odd = fields(2026, 12, 14, 9, 0, 0, 0, 5400 + 15);
+        assert_eq!(
+            fmt("O OOOO x xx xxx xxxx xxxxx X Z ZZZZ ZZZZZ", &odd),
+            "GMT+1:30:15 GMT+01:30:15 +0130 +0130 +01:30 +013015 +01:30:15 +0130 +013015 \
+             GMT+01:30:15 +01:30:15"
+        );
+        odd.offset = -(3600 + 15);
+        assert_eq!(fmt("x X xxxxx O", &odd), "-01 -01 -01:00:15 GMT-1:00:15");
+        odd.name = "+01:00:15".into();
+        assert_eq!(fmt("VV zzzz", &odd), "GMT-01:00:15 GMT-01:00:15");
     }
 
     /// spec 002 FR29: format strings that are no formats: `offset N: …`, as `specParser.run`
