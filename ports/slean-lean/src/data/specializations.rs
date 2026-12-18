@@ -128,7 +128,7 @@ const ERROR: u8 = 2;
 
 /// `instExceptToTraceResultBool`'s `toTraceResult` (Lean/Util/Trace.lean; `_redArg._lam_0`):
 /// `.error` for an exception, `.success` for `true`, `.failure` for `false`.
-#[lean_obj::lean_export("Lean.instExceptToTraceResultBool._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResultBool._lam_0", boxed)]
 pub fn except_to_trace_result_bool(r: &Obj) -> u8 {
     match except_ok(r) {
         None => ERROR,
@@ -139,7 +139,7 @@ pub fn except_to_trace_result_bool(r: &Obj) -> u8 {
 
 /// `instExceptToTraceResultOption`'s `toTraceResult` (`_redArg._lam_0`): `.error` for an
 /// exception, `.success` for `some`, `.failure` for `none`.
-#[lean_obj::lean_export("Lean.instExceptToTraceResultOption._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResultOption._lam_0", boxed)]
 pub fn except_to_trace_result_option(r: &Obj) -> u8 {
     match except_ok(r) {
         None => ERROR,
@@ -150,7 +150,7 @@ pub fn except_to_trace_result_option(r: &Obj) -> u8 {
 
 /// `instExceptToTraceResultExpr`'s `toTraceResult` (`_redArg._lam_0`): `.error` for an
 /// exception, `.failure` for an expression with a synthetic `sorry`, else `.success`.
-#[lean_obj::lean_export("Lean.instExceptToTraceResultExpr._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResultExpr._lam_0", boxed)]
 pub fn except_to_trace_result_expr(r: &Obj) -> u8 {
     match except_ok(r) {
         None => ERROR,
@@ -167,7 +167,7 @@ pub fn except_to_trace_result_expr(r: &Obj) -> u8 {
 
 /// The low-priority `instExceptToTraceResult`'s `toTraceResult` (`_redArg._lam_0`): `.error` for
 /// an exception, else `.success`.
-#[lean_obj::lean_export("Lean.instExceptToTraceResult._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResult._lam_0", boxed)]
 pub fn except_to_trace_result(r: &Obj) -> u8 {
     match except_ok(r) {
         None => ERROR,

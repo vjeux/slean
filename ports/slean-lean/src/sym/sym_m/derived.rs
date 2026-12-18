@@ -20,9 +20,9 @@ pub fn lean_meta_sym_inst_inhabited_sym_extension_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
-/// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+/// `Lean.Meta.Sym.instInhabitedSymExtension.default._lam_0`: a derived default's closure (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0",
+    "Lean.Meta.Sym.instInhabitedSymExtension.default._lam_0",
     world,
     boxed
 )]
@@ -33,7 +33,7 @@ pub fn lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0() -> lea
 }
 }
 lean_obj::import! {
-    pap fn pap_l_lean_meta_sym_instinhabitedsymextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___lam__0___boxed" / 1;
+    pap fn pap_l_lean_meta_sym_instinhabitedsymextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instInhabitedSymExtension_default___lam__0___boxed" / 1;
 }
 lean_types::lean_items! {
 /// `Lean.Meta.Sym.instInhabitedSymExtension.default._closed_0`, a closed term the lambdas read, built once.
@@ -58,13 +58,13 @@ static K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___CLOSED__1:
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
-/// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0._closed_0`, a closed term the lambdas read, built once.
+/// `Lean.Meta.Sym.instInhabitedSymExtension.default._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("(`Inhabited.default` for `IO.Error`)"));
     x_1
 });
-/// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0._closed_1`, a closed term the lambdas read, built once.
+/// `Lean.Meta.Sym.instInhabitedSymExtension.default._lam_0._closed_1`, a closed term the lambdas read, built once.
 static K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___CLOSED__0.get().clone();

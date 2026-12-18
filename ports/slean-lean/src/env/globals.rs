@@ -850,7 +850,7 @@ lean_obj::import! {
     pap fn core_monad_pure_pap() -> Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
     pap fn core_monad_bind_pap() -> Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
     pap fn core_inhabited_default_pap() -> Closure =
-        "l_Lean_Core_instInhabitedCoreM___redArg___lam__0___boxed" / 3;
+        "l_Lean_Core_instInhabitedCoreM___lam__0___boxed" / 3;
 }
 
 /// `instance : Monad CoreM := let i : Monad CoreM := inferInstance; { pure := i.pure, bind :=
@@ -885,7 +885,7 @@ static G_MONAD_CORE_M: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// `Inhabited (CoreM α)`'s `default` (`_lam_0`): `throw default`, the default exception.
-#[lean_obj::lean_export("Lean.Core.instInhabitedCoreM._redArg._lam_0", world, boxed)]
+#[lean_obj::lean_export("Lean.Core.instInhabitedCoreM._lam_0", world, boxed)]
 pub fn core_inhabited_default_l(_ctx: &Obj, _st: &Obj) -> Obj {
     lean_obj::closure::est_out(Err(inst_inhabited_exception()))
 }

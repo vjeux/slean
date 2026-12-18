@@ -205,7 +205,7 @@ pub mod insts {
         pap fn inter_lam_1_pap() -> Closure = "l_Lean_NameSet_instInter___lam__1" / 2;
         pap fn sdiff_lam_1_pap() -> Closure = "l_Lean_NameSet_instSDiff___lam__1" / 2;
         pap fn singleton_lam_0_pap() -> Closure = "l_Lean_NameSet_instSingletonName___lam__0" / 1;
-        pap fn insert_prod_lam_0_pap() -> Closure = "l_Lean_NameMap_instInsertProdName___redArg___lam__0" / 2;
+        pap fn insert_prod_lam_0_pap() -> Closure = "l_Lean_NameMap_instInsertProdName___lam__0" / 2;
     }
 
     /// `NameSet.instAppend._closed_0`, also `NameSet.instUnion`.
@@ -358,7 +358,7 @@ pub mod insts {
             name_set_insert(NameSet::empty(), Name::from_obj(n)).into_obj()
         }
         /// `instInsertProdName._lam_0`: `m.insert p.1 p.2`.
-        #[lean_obj::lean_export("Lean.NameMap.instInsertProdName._redArg._lam_0")]
+        #[lean_obj::lean_export("Lean.NameMap.instInsertProdName._lam_0")]
         pub fn insert_prod_lam_0(p: Obj, m: Obj) -> Obj {
             use lean_types::{Prod, ProdApi};
             let p = Prod::<Name, Obj>::cast_ref(&p);

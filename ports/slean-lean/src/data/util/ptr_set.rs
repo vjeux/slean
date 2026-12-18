@@ -73,48 +73,36 @@ pub fn ptr_map_find_q(s: &Obj, a: Obj) -> lean_types::Option<Obj> {
 // `_redArg` forms compiled callers reach (raw objects).
 
 lean_obj::import! {
-    pap fn inst_beq_ptr_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_instBEqPtr___redArg___lam__0___boxed" / 2;
-    pap fn inst_hashable_ptr_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_instHashablePtr___redArg___lam__0___boxed" / 1;
+    pap fn inst_beq_ptr_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_instBEqPtr___lam__0___boxed" / 2;
+    pap fn inst_hashable_ptr_lam_0_pap() -> lean_obj::closure::Closure = "l_Lean_instHashablePtr___lam__0___boxed" / 1;
 }
 
-/// `beq a b := ptrAddrUnsafe a == ptrAddrUnsafe b` (`Lean.instBEqPtr._redArg._lam_0`).
-#[lean_obj::lean_export("Lean.instBEqPtr._redArg._lam_0", boxed)]
+/// `beq a b := ptrAddrUnsafe a == ptrAddrUnsafe b` (`Lean.instBEqPtr._lam_0`).
+#[lean_obj::lean_export("Lean.instBEqPtr._lam_0", boxed)]
 pub fn inst_beq_ptr_lam_0(a: &Obj, b: &Obj) -> u8 {
     PtrOps.eq(a, b) as u8
 }
 
-/// `hash a := hash64 (ptrAddrUnsafe a).toUInt64` (`Lean.instHashablePtr._redArg._lam_0`).
-#[lean_obj::lean_export("Lean.instHashablePtr._redArg._lam_0", boxed)]
+/// `hash a := hash64 (ptrAddrUnsafe a).toUInt64` (`Lean.instHashablePtr._lam_0`).
+#[lean_obj::lean_export("Lean.instHashablePtr._lam_0", boxed)]
 pub fn inst_hashable_ptr_lam_0(a: &Obj) -> u64 {
     PtrOps.hash(a)
 }
 
-/// `Lean.instBEqPtr._redArg`.
-#[lean_obj::lean_export("Lean.instBEqPtr._redArg", world, boxed)]
-pub fn inst_beq_ptr_red_arg() -> Obj {
-    static INST: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_beq_ptr_lam_0_pap()));
-    INST.get().clone()
-}
-
-/// `Lean.instBEqPtr`.
+/// `Lean.instBEqPtr`: its closed term `pap instBEqPtr._lam_0`.
 #[lean_obj::lean_export("Lean.instBEqPtr", erased = [0])]
 pub fn inst_beq_ptr() -> lean_types::init::prelude::BEq<Obj> {
-    lean_obj::Value::from_obj(inst_beq_ptr_red_arg())
-}
-
-/// `Lean.instHashablePtr._redArg`.
-#[lean_obj::lean_export("Lean.instHashablePtr._redArg", world, boxed)]
-pub fn inst_hashable_ptr_red_arg() -> Obj {
     static INST: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_hashable_ptr_lam_0_pap()));
-    INST.get().clone()
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_beq_ptr_lam_0_pap()));
+    lean_obj::Value::from_obj(INST.get().clone())
 }
 
-/// `Lean.instHashablePtr`.
+/// `Lean.instHashablePtr`: its closed term `pap instHashablePtr._lam_0`.
 #[lean_obj::lean_export("Lean.instHashablePtr", erased = [0])]
 pub fn inst_hashable_ptr() -> lean_types::init::prelude::Hashable<Obj> {
-    lean_obj::Value::from_obj(inst_hashable_ptr_red_arg())
+    static INST: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(inst_hashable_ptr_lam_0_pap()));
+    lean_obj::Value::from_obj(INST.get().clone())
 }
 
 /// `Lean.PtrSet.insert._redArg`.

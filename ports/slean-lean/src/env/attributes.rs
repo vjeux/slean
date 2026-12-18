@@ -2214,7 +2214,7 @@ pub fn add_attr_entry(
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj, s};
     lean_obj::import! {
-        fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+        fn f_l_lean_instinhabitedenvextension_default(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default";
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         pap fn p_l_lean_instinhabitedattributeimpl_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedAttributeImpl_default___lam__0___boxed" / 6;
         pap fn p_l_lean_instinhabitedattributeimpl_default_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_instInhabitedAttributeImpl_default___lam__1___boxed" / 5;
@@ -2248,7 +2248,7 @@ pub mod lean_consts {
         let v756_x_3 = obj(p_l_lean_instinhabitedtagattribute_default_lam_1_boxed_0());
         let v756_x_4 = obj(p_l_lean_instinhabitedtagattribute_default_lam_0_boxed_0());
         let v756_x_5 = boxed(0);
-        let v756_x_6 = f_l_lean_instinhabitedenvextension_default_redarg();
+        let v756_x_6 = f_l_lean_instinhabitedenvextension_default(lean_obj::Obj::boxed(0));
         let v757_x_1 = ctor(0, [v756_x_6.clone(), v756_x_5.clone(), v756_x_4.clone(), v756_x_3.clone(), v756_x_2.clone(), v756_x_1.clone()], 0).finish();
         let v757_x_2 = c_l_lean_instinhabitedattributeimpl_default();
         ctor(0, [v757_x_2.clone(), v757_x_1.clone()], 0).finish()

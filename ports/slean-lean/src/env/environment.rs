@@ -4931,20 +4931,16 @@ pub fn inst_inhabited_persistent_env_extension_state(
 
 lean_obj::import! {
     pap fn ipee_lam_0_pap() -> Closure =
-        "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__0___boxed" / 3;
+        "l_Lean_instInhabitedPersistentEnvExtension___lam__0___boxed" / 3;
     pap fn ipee_lam_1_pap() -> Closure =
-        "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__1___boxed" / 1;
+        "l_Lean_instInhabitedPersistentEnvExtension___lam__1___boxed" / 1;
     pap fn ipee_lam_2_pap() -> Closure =
-        "l_Lean_instInhabitedPersistentEnvExtension___redArg___lam__2___boxed" / 2;
+        "l_Lean_instInhabitedPersistentEnvExtension___lam__2___boxed" / 2;
     pap fn ees_lam_0_pap0() -> Closure = "l_Lean_EnvExtension_setState___redArg___lam__0___boxed" / 2;
 }
 /// `instInhabitedPersistentEnvExtension`'s `addImportedFn` (`_lam_0`, an `ImportM` action):
 /// `throw default`.
-#[lean_obj::lean_export(
-    "Lean.instInhabitedPersistentEnvExtension._redArg._lam_0",
-    world,
-    boxed
-)]
+#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension._lam_0", world, boxed)]
 pub fn ipee_lam_0(_entries: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Err(ext_io_user_error(
         "(`Inhabited.default` for `IO.Error`)",
@@ -4952,12 +4948,12 @@ pub fn ipee_lam_0(_entries: &Obj, _ctx: &Obj) -> Obj {
     .into_obj()))
 }
 /// Its `statsFn` (`_lam_1`): `fun _ => .nil`.
-#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension._redArg._lam_1", boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension._lam_1", boxed)]
 pub fn ipee_lam_1(_s: &Obj) -> Obj {
     lean_types::init::data::format::basic::Format::nil().into_obj()
 }
 /// Its `exportEntriesFn` (`_lam_2`): `fun _ _ => {}` (three empty entry arrays).
-#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension._redArg._lam_2", boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension._lam_2", boxed)]
 pub fn ipee_lam_2(_env: &Obj, _s: &Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
     OLeanEntries::<Obj>::mk(

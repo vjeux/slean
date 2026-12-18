@@ -135,7 +135,7 @@ lean_obj::import! {
     pap fn pap_l_id_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_id___boxed" / 2;
     pap fn pap_l_instinhabitedeio_aux_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj,
         a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instInhabitedEIO___aux__1___boxed" / 4;
-    pap fn pap_l_lean_instinhabitedenvextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed" / 1;
+    fn call_l_lean_instinhabitedenvextension_default(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default";
     pap fn pap_l_lean_instinhabitedscopedenvextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__0___boxed" / 2;
     pap fn pap_l_lean_instinhabitedscopedenvextension_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__1___boxed" / 2;
     pap fn pap_l_lean_instinhabitedscopedenvextension_default_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__2___boxed" / 1;
@@ -151,26 +151,11 @@ lean_obj::global! {
     pub static G_L_INSTINHABITEDERROR: lean_obj::Obj = "l_instInhabitedError";
 }
 lean_types::lean_items! {
-/// `Lean.instInhabitedEnvExtension.default._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
+/// `Lean.instInhabitedEnvExtension.default ◾`: the extension default, from its own module.
+static K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(
-        pap_l_lean_instinhabitedenvextension_default_redarg_lam_0_boxed_0());
+    let x_1: lean_obj::Obj = call_l_lean_instinhabitedenvextension_default(lean_obj::Obj::boxed(0));
     x_1
-});
-/// `Lean.instInhabitedEnvExtension.default._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: u8 = 0u8;
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
-    let x_6: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let mut x_7: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_6.clone(), x_5.clone(), x_4.clone(), x_3.clone(),
-        x_2.clone(), x_3.clone()], 1).finish();
-    x_7.make_mut().expect("a new constructor").set_u8(0, x_1);
-    x_7
 });
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
@@ -203,7 +188,7 @@ static K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__3: le
 /// `Lean.instInhabitedScopedEnvExtension.default._redArg._closed_4`, a closed term the lambdas read, built once.
 static K_L_LEAN_INSTINHABITEDSCOPEDENVEXTENSION_DEFAULT___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
-    let x_1: lean_obj::Obj = { let i2_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___REDARG___CLOSED__1.get().clone();
+    let x_1: lean_obj::Obj = { let i2_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENVEXTENSION_DEFAULT___CLOSED__1.get().clone();
         i2_2 };
     x_1
 });

@@ -20,9 +20,9 @@ pub fn lean_keyed_decls_attribute_inst_inhabited_def_default() -> lean_obj::Obj 
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
-/// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1`: a derived default's closure (its IR, straight-line).
+/// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._lam_1`: a derived default's closure (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1",
+    "Lean.KeyedDeclsAttribute.instInhabitedDef.default._lam_1",
     world,
     boxed
 )]
@@ -32,9 +32,9 @@ pub fn lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_1(_x_1:
     let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_7.clone()], 0).finish();
     x_8
 }
-/// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0`: a derived default's closure (its IR, straight-line).
+/// `Lean.KeyedDeclsAttribute.instInhabitedDef.default._lam_0`: a derived default's closure (its IR, straight-line).
 #[lean_obj::lean_export(
-    "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0",
+    "Lean.KeyedDeclsAttribute.instInhabitedDef.default._lam_0",
     world,
     boxed
 )]
@@ -59,8 +59,8 @@ pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state_default() -> le
 lean_obj::import! {
     fn call_l_lean_keyeddeclsattribute_evalidentkey(a0: lean_obj::Obj, a1: &lean_obj::Obj,
         a2: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_KeyedDeclsAttribute_evalIdentKey";
-    pap fn pap_l_lean_keyeddeclsattribute_instinhabiteddef_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0___boxed" / 5;
-    pap fn pap_l_lean_keyeddeclsattribute_instinhabiteddef_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__1___boxed" / 6;
+    pap fn pap_l_lean_keyeddeclsattribute_instinhabiteddef_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___lam__0___boxed" / 5;
+    pap fn pap_l_lean_keyeddeclsattribute_instinhabiteddef_default_redarg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___lam__1___boxed" / 6;
 }
 lean_types::lean_items! {
 /// `Lean.addTrace._at_._private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.KeyedDeclsAttribute.evalIdentKey.spec_0.spec_0.spec_2._closed_1`, a closed term the lambdas read, built once.
