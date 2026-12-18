@@ -102,6 +102,18 @@ pub struct ElabLink {
     name: crate::init::prelude::TSyntax,
 }
 
+#[lean_obj::lean_struct("_private.Lean.Elab.DocString.0.Lean.Doc.ModuleDocstringState")]
+pub struct ModuleDocstringState {
+    to_state: State,
+    scoped_exts: lean_obj::LArray<
+        crate::lean::scoped_env_extension::ScopedEnvExtension<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >,
+    >,
+}
+
 #[lean_obj::lean_struct("_private.Lean.Elab.DocString.0.Lean.Doc.Ref")]
 pub struct Ref<T0> {
     content: T0,
@@ -122,6 +134,7 @@ pub mod kinds {
     pub struct ElabFootnote;
     pub struct ElabImage;
     pub struct ElabLink;
+    pub struct ModuleDocstringState;
     pub struct Ref<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }
 

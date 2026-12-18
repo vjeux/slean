@@ -1954,6 +1954,7 @@ _private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec
 _private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote
 _private.Lean.Elab.DocString.0.Lean.Doc.ElabImage
 _private.Lean.Elab.DocString.0.Lean.Doc.ElabLink
+_private.Lean.Elab.DocString.0.Lean.Doc.ModuleDocstringState
 _private.Lean.Elab.DocString.0.Lean.Doc.Ref
 _private.Lean.Elab.ErrorUtils.0.Lean.HasOxfordStrings
 _private.Lean.Elab.ErrorUtils.0.Lean.HasPluralDefaults

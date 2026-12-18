@@ -1,7 +1,8 @@
 //! Startup code of `Lean.Elab.DocString` (src/Lean/Elab/DocString.lean, Copyright Lean FRO, LLC,
 //! Apache 2.0): the `initFn`s of its `builtin_initialize` blocks that make the docstring extension
-//! tables (the six scoped environment extensions and the six builtin `IO.Ref`s), and the lambdas
-//! the extensions close over (ports of their aux declarations, so the closures are native).
+//! tables (`modDocstringStateExt`, the six scoped environment extensions and the six builtin
+//! `IO.Ref`s), and the lambdas the extensions close over (ports of their aux declarations, so the
+//! closures are native).
 //!
 //! What an `initFn` stores in a global table is made persistent-safe first
 //! (`lean_obj::Shared::new(v).into_inner()`): the originals register closed terms.
@@ -13,7 +14,6 @@ use lean_types::prelude::*;
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `Lean.Doc.<s>`.
-#[allow(dead_code)] // v4.37 holds the extensions' initFns, its only users.
 fn doc_name(s: &str) -> Name {
     let n = Name::str(Name::anonymous(), lean_obj::LString::new("Lean"));
     let n = Name::str(n, lean_obj::LString::new("Doc"));
@@ -99,14 +99,44 @@ pub fn init_fn_builtin_code_block_suggestions() -> Result<Obj, IoError> {
     mk_ref(LArray::<Obj>::new().into_obj())
 }
 
-// ----- the scoped extensions (`registerSimpleScopedEnvExtension { addEntry, initial }`) -----
+// ----- `modDocstringStateExt` (`registerEnvExtension (pure none)`) -----
 
-// Up to v4.36: v4.37's scoped-extension descriptors have more lambdas (renumbered), so these
-// initFns and their lambdas are held there and the compiled originals register the extensions.
+/// `private builtin_initialize modDocstringStateExt : EnvExtension (Option ModuleDocstringState) ←
+/// registerEnvExtension (pure none)`: its `initFn` (no `replay?`, `asyncMode := .mainOnly`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2096266574._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_mod_docstring_state_ext() -> Result<Obj, IoError> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let none = lean_types::Option::<Obj>::none().into_obj();
+    crate::core::rt::compat::register_env_extension::<Obj>(
+        lean_obj::Shared::new(mod_docstring_state_ext_mk_initial(none).into_obj()).into_inner(),
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+    )
+    .map(Value::into_obj)
+}
+
+/// `modDocstringStateExt`'s `mkInitial := pure none` (`initFn._lam_0`, over the hoisted `none`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.2096266574._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn mod_docstring_state_ext_lam_0(v: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(v))
+}
+
+// ----- the scoped extensions (`registerSimpleScopedEnvExtension { addEntry, initial }`) -----
 
 use lean_obj::closure::Closure;
 
 lean_obj::import! {
+    pap fn mod_docstring_state_ext_mk_initial(v: Obj) -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_2096266574____hygCtx___hyg_2____boxed" / 2;
     pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;
     pap fn export_entry_set_pap() -> Closure =
         "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2____boxed" / 2;

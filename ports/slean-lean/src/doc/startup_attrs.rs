@@ -1,12 +1,12 @@
 //! Startup code of `Lean.Elab.DocString` (src/Lean/Elab/DocString.lean, Copyright Lean FRO, LLC,
 //! Apache 2.0), continued: the `initFn`s of its sixteen `builtin_initialize registerBuiltinAttribute`
-//! blocks (the docstring extension attributes), with the lambdas their closures run (`initFn._lam_1`s,
-//! the builtin Markdown forms' `_lam_0`s, the shared "cannot be erased" `initFn._lam_2`) as aux
-//! ports.
+//! blocks (the docstring extension attributes), with the lambdas their closures run (each `add`,
+//! and the "cannot be erased" `erase` they share) as aux ports.
 //!
-//! Each `add` runs as the source's: the elaboration step (`checkSuggester`, `genWrapper`,
-//! `mkMdRendererWrapper`, all Rust in `elab::doc_string`) under `TermElabM.run {} {}` and
-//! `MetaM.run {} {}` from the attribute's `CoreM`, then the extension entry
+//! Each `add` runs as the source's: a suggestion provider's type is checked to be `StrLit → DocM
+//! (Array _)`; an expander's wrapper is generated (`genWrapper`, Rust in `elab::doc_string`) under
+//! `TermElabM.run {} {} |>.run {} {}` from the attribute's `CoreM`, and a Markdown renderer's
+//! (`mkMdRendererWrapper`) under `MetaM.run' {} {}`; then the extension entry
 //! (`ScopedEnvExtension.add` / `PersistentEnvExtension.addEntry`) or the builtin declaration
 //! (`declareBuiltin`). What an `initFn` registers is made persistent-safe first
 //! (`lean_obj::Shared`).
@@ -161,14 +161,31 @@ fn add_declaration_ranges_from_syntax(core: &mut CoreM<'_>, decl: Name, stx: &Sy
     Ok(())
 }
 
+/// `if (← findInternalDocString? (← getEnv) decl).isSome then addInheritedDocString wrapper decl`:
+/// a documented expander's wrapper inherits its docstring.
+fn inherit_doc_string(core: &mut CoreM<'_>, wrapper: Name, decl: Name) -> R<()> {
+    use crate::core::rt::CoreOps as _;
+    let doc = crate::parser::safe::doc_extension::rest::find_internal_doc_string_q(
+        core.env(),
+        decl.clone(),
+        true,
+    );
+    let doc = crate::elab::inherit_doc::lift_io(core, doc)?;
+    if doc.get().is_some() {
+        crate::elab::inherit_doc::add_inherited_doc_string(core, wrapper, decl)?;
+    }
+    Ok(())
+}
+
 /// The builtin form's tail: `addDeclarationRangesFromSyntax wrapper stx; declareBuiltin target
-/// (mkApp3 (.const adder []) (toExpr target) (toExpr wrapper) (.const wrapper []));
-/// declareBuiltinDocStringAndRanges wrapper`.
+/// (mkApp3 (.const adder []) (toExpr target) (toExpr wrapper) (.const wrapper []))`, the docstring
+/// inherited (`inherit_doc_string`), then `declareBuiltinDocStringAndRanges wrapper`.
 fn declare_builtin_expander(
     core: &mut CoreM<'_>,
     adder: &str,
     target: Name,
     wrapper: Name,
+    decl: Name,
     stx: &Syntax,
 ) -> R<()> {
     add_declaration_ranges_from_syntax(core, wrapper.clone(), stx)?;
@@ -183,6 +200,7 @@ fn declare_builtin_expander(
         Expr::r#const(wrapper.clone(), lean_types::List::nil()),
     );
     crate::compiler_ir::compiler::init_attr::declare_builtin(core, target, value)?;
+    inherit_doc_string(core, wrapper.clone(), decl)?;
     declare_builtin_doc_string_and_ranges(core, wrapper)?;
     Ok(())
 }
@@ -210,6 +228,22 @@ fn check_meta(core: &mut CoreM<'_>, decl: &Name, kind: &str) -> R<()> {
     crate::doc::elab::doc_string::check_doc_ext_meta(core, decl.clone(), LString::new(kind))
 }
 
+/// `.app (.const ``TSyntaxArray []) (mkApp3 (.const ``List.cons [0]) (.const ``SyntaxNodeKind [])
+/// (toExpr kind) (.app (.const ``List.nil [0]) (.const ``SyntaxNodeKind [])))`: the argument type
+/// of a role (`` `inline ``) or a directive (`` `block ``).
+fn tsyntax_array_of(kind: &str) -> Expr {
+    let node_kind = || konst(&["Lean", "SyntaxNodeKind"], vec![]);
+    let nil = Expr::app(konst(&["List", "nil"], vec![level0()]), node_kind());
+    let cons = Expr::app(konst(&["List", "cons"], vec![level0()]), node_kind());
+    let kinds = Expr::app(Expr::app(cons, to_expr_name(name(&[kind]))), nil);
+    Expr::app(konst(&["Lean", "TSyntaxArray"], vec![]), kinds)
+}
+
+/// `.const ``StrLit []`: a code block's argument type.
+fn str_lit() -> Expr {
+    konst(&["Lean", "Syntax", "StrLit"], vec![])
+}
+
 /// `Inline.{0} ElabInline`.
 fn inline_ret() -> Expr {
     Expr::app(
@@ -233,24 +267,57 @@ fn pair(a: Name, b: Name) -> Obj {
     lean_types::Prod::new(a, b).into_obj()
 }
 
-fn gen_wrapper(
-    core: &mut CoreM<'_>,
-    decl: &Name,
-    arg_ty: LOption<Expr>,
-    ret: Expr,
-    view: LOption<lean_types::Prod<Expr, Name>>,
-) -> R<Name> {
+/// `let ((wrapper, _), _) ← genWrapper decl argTy ret |>.run {} {} |>.run {} {}`.
+fn gen_wrapper(core: &mut CoreM<'_>, decl: &Name, arg_ty: LOption<Expr>, ret: Expr) -> R<Name> {
     let d = decl.clone();
     run_term(core, move |t| {
-        crate::doc::elab::doc_string::gen_wrapper(t, d, arg_ty, ret, view)
+        crate::doc::elab::doc_string::gen_wrapper(t, d, arg_ty, ret)
     })
 }
 
-fn check_suggester(core: &mut CoreM<'_>, decl: &Name, content: Expr, suggestion: Expr) -> R<Name> {
-    let d = decl.clone();
-    run_term(core, move |t| {
-        crate::doc::elab::doc_string::check_suggester(t, d, content, suggestion)
-    })
+/// The suggestion providers' check: `decl` is defined (`(← getEnv).find? decl`) with a type that
+/// `matches .forallE _ (.const ``StrLit _) (.app (.const ``DocM _) (.app (.const ``Array _)
+/// (.const suggestion _))) .default`; else `throwError "Wrong type for {.ofConstName decl}:
+/// {indentD <| repr d.type}"` or `throwError "{.ofConstName decl} is not defined"`.
+fn check_suggester(core: &mut CoreM<'_>, decl: &Name, suggestion: &[&str]) -> R<()> {
+    use crate::core::rt::CoreOps as _;
+    use crate::core::rt::message as msg;
+    use lean_types::lean::expr::{BinderInfo, ExprView};
+    let ofc = |n: &Name| crate::data::vocab::message_format::of_const_name_port(n.clone(), false);
+    let env = core.env();
+    let Some(d) = crate::env::environment::find_q(env, decl.clone(), false)
+        .get()
+        .cloned()
+    else {
+        return crate::doc::log::throw_error(core, crate::m!(ofc(decl), " is not defined"));
+    };
+    let ty = crate::data::vocab::declaration::ci_type(&d);
+    let is_const = |e: &Expr, n: &[&str]| matches!(e.view(), ExprView::Const { decl_name, .. } if *decl_name == name(n));
+    let app_of = |e: &Expr, f: &[&str]| match e.view() {
+        ExprView::App { r#fn, arg } if is_const(r#fn, f) => Some(arg.clone()),
+        _ => None,
+    };
+    let ok = match ty.view() {
+        ExprView::ForallE {
+            binder_type,
+            body,
+            binder_info: BinderInfo::Default,
+            ..
+        } => {
+            is_const(binder_type, &["Lean", "Syntax", "StrLit"])
+                && app_of(body, &["Lean", "Doc", "DocM"])
+                    .and_then(|a| app_of(&a, &["Array"]))
+                    .is_some_and(|s| is_const(&s, suggestion))
+        }
+        _ => false,
+    };
+    if !ok {
+        let shown = crate::data::vocab::expr::derived::lean_inst_repr_expr_repr(ty, &Nat::small(0));
+        let shown = msg::indent_d(msg::of_format(shown));
+        let m = crate::m!("Wrong type for ", ofc(decl), ": ", shown);
+        return crate::doc::log::throw_error(core, m);
+    }
+    Ok(())
 }
 
 fn md_renderer_wrapper(core: &mut CoreM<'_>, decl: &Name, is_inline: bool) -> R<(Name, Name)> {
@@ -262,153 +329,103 @@ fn md_renderer_wrapper(core: &mut CoreM<'_>, decl: &Name, is_inline: bool) -> R<
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
-mod specs {
-    pub use crate::doc::elab::doc_string::constants::{
-        code_block_view_spec, command_view_spec, directive_view_spec, role_view_spec,
-    };
-}
-
 // ----- the sixteen `add`s -----
 
-/// `doc_code_suggestions`: the suggester checked, then `codeSuggestionExt.add name`.
+/// `doc_code_suggestions`: the provider's type checked, then `codeSuggestionExt.add decl`.
 fn add_doc_code_suggestions(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R<()> {
-    let n = check_suggester(
-        core,
-        &decl,
-        konst(&["Lean", "Doc", "VersoCode"], vec![]),
-        konst(&["Lean", "Doc", "CodeSuggestion"], vec![]),
-    )?;
+    check_suggester(core, &decl, &["Lean", "Doc", "CodeSuggestion"])?;
     scoped_add(
         core,
         crate::lean_globals::lean::elab::doc_string::CODE_SUGGESTION_EXT
             .get()
             .clone(),
-        n.into_obj(),
+        decl.into_obj(),
     )
 }
 
-/// `builtin_doc_code_suggestions`: the suggester checked, then `declareBuiltin decl
-/// (mkApp2 (.const addBuiltinCodeSuggester []) (toExpr decl) (.const name []))`.
+/// `builtin_doc_code_suggestions`: the provider's type checked, then `declareBuiltin decl
+/// (mkApp2 (.const ``addBuiltinCodeSuggestion []) (toExpr decl) (.const decl []))`.
 fn add_builtin_doc_code_suggestions(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R<()> {
-    let n = check_suggester(
-        core,
-        &decl,
-        konst(&["Lean", "Doc", "VersoCode"], vec![]),
-        konst(&["Lean", "Doc", "CodeSuggestion"], vec![]),
-    )?;
+    check_suggester(core, &decl, &["Lean", "Doc", "CodeSuggestion"])?;
     declare_builtin_pair(
         core,
-        name(&["Lean", "Doc", "addBuiltinCodeSuggester"]),
+        name(&["Lean", "Doc", "addBuiltinCodeSuggestion"]),
+        decl.clone(),
         decl.clone(),
         decl,
-        n,
     )
 }
 
 /// `doc_role`: meta checked, the role named, its wrapper generated, `docRoleExt.add (roleName,
-/// wrapper)`.
+/// wrapper)`, the docstring inherited.
 fn add_doc_role(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     check_meta(core, &decl, "role")?;
     let role = target_name(core, &stx, "doc_role", decl.clone())?;
-    let arg = crate::doc::elab::doc_string::t_syntax_array_of_cat(name(&[
-        "Lean", "Doc", "Parser", "inline",
-    ]));
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::some(arg),
-        inline_ret(),
-        specs::role_view_spec(),
-    )?;
+    let arg = LOption::some(tsyntax_array_of("inline"));
+    let w = gen_wrapper(core, &decl, arg, inline_ret())?;
     scoped_add(
         core,
         crate::lean_globals::lean::elab::doc_string::DOC_ROLE_EXT
             .get()
             .clone(),
-        pair(role, w),
-    )
+        pair(role, w.clone()),
+    )?;
+    inherit_doc_string(core, w, decl)
 }
 
 /// `builtin_doc_role`: the role named, its wrapper generated and declared as a builtin.
 fn add_builtin_doc_role(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     let role = target_name(core, &stx, "builtin_doc_role", decl.clone())?;
-    let arg = crate::doc::elab::doc_string::t_syntax_array_of_cat(name(&[
-        "Lean", "Doc", "Parser", "inline",
-    ]));
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::some(arg),
-        inline_ret(),
-        specs::role_view_spec(),
-    )?;
-    declare_builtin_expander(core, "addBuiltinRoleExpander", role, w, &stx)
+    let arg = LOption::some(tsyntax_array_of("inline"));
+    let w = gen_wrapper(core, &decl, arg, inline_ret())?;
+    declare_builtin_expander(core, "addBuiltinDocRole", role, w, decl, &stx)
 }
 
-/// `doc_code_block`: meta checked, the block named, its wrapper generated, `docCodeBlockExt.add`.
+/// `doc_code_block`: meta checked, the block named, its wrapper generated, `docCodeBlockExt.add`,
+/// the docstring inherited.
 fn add_doc_code_block(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     check_meta(core, &decl, "code block")?;
     let block = target_name(core, &stx, "doc_code_block", decl.clone())?;
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::some(konst(&["Lean", "Doc", "VersoCodeBlock"], vec![])),
-        block_ret(),
-        specs::code_block_view_spec(),
-    )?;
+    let w = gen_wrapper(core, &decl, LOption::some(str_lit()), block_ret())?;
     scoped_add(
         core,
         crate::lean_globals::lean::elab::doc_string::DOC_CODE_BLOCK_EXT
             .get()
             .clone(),
-        pair(block, w),
-    )
+        pair(block, w.clone()),
+    )?;
+    inherit_doc_string(core, w, decl)
 }
 
 /// `builtin_doc_code_block`.
 fn add_builtin_doc_code_block(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     let block = target_name(core, &stx, "builtin_doc_code_block", decl.clone())?;
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::some(konst(&["Lean", "Doc", "VersoCodeBlock"], vec![])),
-        block_ret(),
-        specs::code_block_view_spec(),
-    )?;
-    declare_builtin_expander(core, "addBuiltinCodeBlockExpander", block, w, &stx)
+    let w = gen_wrapper(core, &decl, LOption::some(str_lit()), block_ret())?;
+    declare_builtin_expander(core, "addBuiltinDocCodeBlock", block, w, decl, &stx)
 }
 
-/// `doc_code_block_suggestions`: `codeBlockSuggestionExt.add name`.
+/// `doc_code_block_suggestions`: the provider's type checked, then `codeBlockSuggestionExt.add
+/// decl`.
 fn add_doc_code_block_suggestions(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R<()> {
-    let n = check_suggester(
-        core,
-        &decl,
-        konst(&["Lean", "Doc", "VersoCodeBlock"], vec![]),
-        konst(&["Lean", "Doc", "CodeBlockSuggestion"], vec![]),
-    )?;
+    check_suggester(core, &decl, &["Lean", "Doc", "CodeBlockSuggestion"])?;
     scoped_add(
         core,
         crate::lean_globals::lean::elab::doc_string::CODE_BLOCK_SUGGESTION_EXT
             .get()
             .clone(),
-        n.into_obj(),
+        decl.into_obj(),
     )
 }
 
 /// `builtin_doc_code_block_suggestions`.
 fn add_builtin_doc_code_block_suggestions(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R<()> {
-    let n = check_suggester(
-        core,
-        &decl,
-        konst(&["Lean", "Doc", "VersoCodeBlock"], vec![]),
-        konst(&["Lean", "Doc", "CodeBlockSuggestion"], vec![]),
-    )?;
+    check_suggester(core, &decl, &["Lean", "Doc", "CodeBlockSuggestion"])?;
     declare_builtin_pair(
         core,
-        name(&["Lean", "Doc", "addBuiltinCodeBlockSuggester"]),
+        name(&["Lean", "Doc", "addBuiltinCodeBlockSuggestion"]),
+        decl.clone(),
         decl.clone(),
         decl,
-        n,
     )
 }
 
@@ -416,72 +433,46 @@ fn add_builtin_doc_code_block_suggestions(core: &mut CoreM<'_>, decl: Name, _stx
 fn add_doc_directive(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     check_meta(core, &decl, "directive")?;
     let dir = target_name(core, &stx, "doc_directive", decl.clone())?;
-    let arg = crate::doc::elab::doc_string::t_syntax_array_of_cat(name(&[
-        "Lean", "Doc", "Parser", "block",
-    ]));
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::some(arg),
-        block_ret(),
-        specs::directive_view_spec(),
-    )?;
+    let arg = LOption::some(tsyntax_array_of("block"));
+    let w = gen_wrapper(core, &decl, arg, block_ret())?;
     scoped_add(
         core,
         crate::lean_globals::lean::elab::doc_string::DOC_DIRECTIVE_EXT
             .get()
             .clone(),
-        pair(dir, w),
-    )
+        pair(dir, w.clone()),
+    )?;
+    inherit_doc_string(core, w, decl)
 }
 
 /// `builtin_doc_directive`.
 fn add_builtin_doc_directive(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     let dir = target_name(core, &stx, "builtin_doc_directive", decl.clone())?;
-    let arg = crate::doc::elab::doc_string::t_syntax_array_of_cat(name(&[
-        "Lean", "Doc", "Parser", "block",
-    ]));
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::some(arg),
-        block_ret(),
-        specs::directive_view_spec(),
-    )?;
-    declare_builtin_expander(core, "addBuiltinDirectiveExpander", dir, w, &stx)
+    let arg = LOption::some(tsyntax_array_of("block"));
+    let w = gen_wrapper(core, &decl, arg, block_ret())?;
+    declare_builtin_expander(core, "addBuiltinDocDirective", dir, w, decl, &stx)
 }
 
 /// `doc_command`.
 fn add_doc_command(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     check_meta(core, &decl, "command")?;
     let cmd = target_name(core, &stx, "doc_command", decl.clone())?;
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::none(),
-        block_ret(),
-        specs::command_view_spec(),
-    )?;
+    let w = gen_wrapper(core, &decl, LOption::none(), block_ret())?;
     scoped_add(
         core,
         crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT
             .get()
             .clone(),
-        pair(cmd, w),
-    )
+        pair(cmd, w.clone()),
+    )?;
+    inherit_doc_string(core, w, decl)
 }
 
 /// `builtin_doc_command`.
 fn add_builtin_doc_command(core: &mut CoreM<'_>, decl: Name, stx: Syntax) -> R<()> {
     let cmd = target_name(core, &stx, "builtin_doc_command", decl.clone())?;
-    let w = gen_wrapper(
-        core,
-        &decl,
-        LOption::none(),
-        block_ret(),
-        specs::command_view_spec(),
-    )?;
-    declare_builtin_expander(core, "addBuiltinCommandExpander", cmd, w, &stx)
+    let w = gen_wrapper(core, &decl, LOption::none(), block_ret())?;
+    declare_builtin_expander(core, "addBuiltinDocCommand", cmd, w, decl, &stx)
 }
 
 /// `doc_inline_md`: meta checked, the renderer's wrapper, `docInlineMdExt.addEntry`.
@@ -539,11 +530,11 @@ fn add_builtin_doc_block_md(core: &mut CoreM<'_>, decl: Name, _stx: Syntax) -> R
 // ----- the attributes' closures, as aux ports -----
 
 /// The compiled closures each `initFn` registers, as aux ports (their own `ports.txt` lines): the
-/// `add` lambda (`initFn._lam_1`, the builtin Markdown forms' `_lam_0`) and the shared `erase`
-/// (`initFn._lam_2` of the first attribute). Each takes the closed terms the compiler captured
-/// (unused here: the add steps above build their own), then the attribute's arguments; the
-/// registered closures are paps of their boxed symbols, so what an `initFn` stores is an ordinary
-/// Lean closure (an environment snapshot compacts the attribute table: no Rust closure objects).
+/// `add` lambda (`initFn._lam_0` or `initFn._lam_1`) and the shared `erase` (`initFn._lam_1` of
+/// the first attribute). Each takes the closed terms the compiler captured (unused here: the add
+/// steps above build their own), then the attribute's arguments; the registered closures are paps
+/// of their boxed symbols, so what an `initFn` stores is an ordinary Lean closure (an environment
+/// snapshot compacts the attribute table: no Rust closure objects).
 pub mod attr_lams {
     use super::*;
 
@@ -553,18 +544,33 @@ pub mod attr_lams {
         add(m, Name::from_obj(decl), stx).map(|()| Obj::boxed(0))
     }
 
-    /// The suggestion attributes' `add`s: five captures, then the declaration, the syntax
-    /// (borrowed) and the kind.
-    macro_rules! lams5 {
+    /// The suggestion attributes' `add`s with their three captures borrowed, then the declaration,
+    /// the syntax (borrowed) and the kind.
+    macro_rules! lams3_borrowed {
         ($($(#[$f_lean:meta])* $f:ident => $add:ident;)*) => {$(
-            #[allow(clippy::too_many_arguments)]
             $(#[$f_lean])* pub fn $f(
                 m: &mut CoreM<'_>,
-                _c1: Obj,
+                _c1: &Obj,
+                _c2: &Obj,
+                _c3: &Obj,
+                decl: Obj,
+                stx: &Obj,
+                _kind: u8,
+            ) -> CoreRes {
+                run(m, super::$add, decl, Syntax::cast_ref(stx).clone())
+            }
+        )*};
+    }
+
+    /// The builtin suggestion attributes' `add`s: three captures (the first borrowed), then the
+    /// declaration, the syntax (borrowed) and the kind.
+    macro_rules! lams3_owned {
+        ($($(#[$f_lean:meta])* $f:ident => $add:ident;)*) => {$(
+            $(#[$f_lean])* pub fn $f(
+                m: &mut CoreM<'_>,
+                _c1: &Obj,
                 _c2: Obj,
                 _c3: Obj,
-                _c4: Obj,
-                _c5: Obj,
                 decl: Obj,
                 stx: &Obj,
                 _kind: u8,
@@ -596,31 +602,34 @@ pub mod attr_lams {
         )*};
     }
 
-    lams5! {
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_suggestions_lam_1 => add_doc_code_suggestions;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3012667787._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_suggestions_lam_1 => add_builtin_doc_code_suggestions;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3302344128._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_suggestions_lam_1 => add_doc_code_block_suggestions;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.117358691._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_suggestions_lam_1 => add_builtin_doc_code_block_suggestions;
+    lams3_borrowed! {
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1913258924._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_suggestions_lam_0 => add_doc_code_suggestions;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.3303397355._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_suggestions_lam_0 => add_doc_code_block_suggestions;
+    }
+
+    lams3_owned! {
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.202337124._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_suggestions_lam_0 => add_builtin_doc_code_suggestions;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.891821846._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_suggestions_lam_0 => add_builtin_doc_code_block_suggestions;
     }
 
     lams6! {
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.2433914457._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_role_lam_1 => add_doc_role;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1425945125._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_role_lam_1 => add_builtin_doc_role;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4079295832._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_lam_1 => add_doc_code_block;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1743325469._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_lam_1 => add_builtin_doc_code_block;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1190586923._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_directive_lam_1 => add_doc_directive;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4071728719._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_directive_lam_1 => add_builtin_doc_directive;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.470231149._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_command_lam_1 => add_doc_command;
-        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.239944653._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_command_lam_1 => add_builtin_doc_command;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1346352463._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_role_lam_1 => add_doc_role;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1159782169._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_role_lam_1 => add_builtin_doc_role;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3297654570._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_code_block_lam_1 => add_doc_code_block;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3816024403._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_code_block_lam_1 => add_builtin_doc_code_block;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1651598379._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_directive_lam_1 => add_doc_directive;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4206382855._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_directive_lam_1 => add_builtin_doc_directive;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.567514881._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] doc_command_lam_1 => add_doc_command;
+        #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.3828486179._hygCtx._hyg.2", via = "Lean.Core.CoreM", boxed)] builtin_doc_command_lam_1 => add_builtin_doc_command;
     }
 
     /// `doc_inline_md`'s `add`: three captures, the declaration, the syntax (borrowed), the kind.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
-    pub fn doc_inline_md_lam_1(
+    pub fn doc_inline_md_lam_0(
         m: &mut CoreM<'_>,
         _c1: Obj,
         _c2: Obj,
@@ -634,11 +643,11 @@ pub mod attr_lams {
 
     /// `doc_block_md`'s `add`.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
-    pub fn doc_block_md_lam_1(
+    pub fn doc_block_md_lam_0(
         m: &mut CoreM<'_>,
         _c1: Obj,
         _c2: Obj,
@@ -704,11 +713,11 @@ pub mod attr_lams {
     /// The `erase` every attribute here shares (`AttributeImpl`'s default): ``throwError
     /// m!"Attribute `[{attrName}]` cannot be erased"``.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.406435892._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1913258924._hygCtx._hyg.2",
         via = "Lean.Core.CoreM",
         boxed
     )]
-    pub fn erase_lam_2(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreRes {
+    pub fn erase_lam_1(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreRes {
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
         let s = |x: &str| {
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(x))
@@ -731,28 +740,117 @@ type AddFn = fn(&mut CoreM<'_>, Name, Syntax) -> R<()>;
 lean_obj::import! {
     pap fn erase_pap() -> Closure =
         "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1913258924____hygCtx___hyg_2____boxed" / 5;
-}
-fn doc_code_suggestions_pap() -> Closure {
-    Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(8, |m, args| {
-        let mut it = args.into_iter().skip(5);
-        let decl = it.next().expect("decl");
-        let stx = it.next().expect("stx");
-        let kind = it.next().expect("kind").unbox().unwrap_or(0) as u8;
-        let z = Obj::boxed(0);
-        attr_lams::doc_code_suggestions_lam_1(
-            m,
-            z.clone(),
-            z.clone(),
-            z.clone(),
-            z.clone(),
-            z,
-            decl,
-            &stx,
-            kind,
-        )
-        .map_err(|e| e.into_obj())
-    })
+    pap fn doc_code_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_1913258924____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_doc_code_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_202337124____hygCtx___hyg_2____boxed" / 9;
+    pap fn doc_role_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1346352463____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_role_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1159782169____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_code_block_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3297654570____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_code_block_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3816024403____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_code_block_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_3303397355____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_doc_code_block_suggestions_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_891821846____hygCtx___hyg_2____boxed" / 9;
+    pap fn doc_directive_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1651598379____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_directive_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_4206382855____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_command_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_567514881____hygCtx___hyg_2____boxed" / 12;
+    pap fn builtin_doc_command_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_3828486179____hygCtx___hyg_2____boxed" / 12;
+    pap fn doc_inline_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_2207032658____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_doc_inline_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_647825297____hygCtx___hyg_2____boxed" / 10;
+    pap fn doc_block_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_6324635____hygCtx___hyg_2____boxed" / 9;
+    pap fn builtin_doc_block_md_pap() -> Closure =
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_627192069____hygCtx___hyg_2____boxed" / 10;
 }
 
-// spec 036 FR4: these DocString attribute initFn hygiene hashes exist only on >= v4.36
-// (`slean-doc` exports 0 modules on <= v4.35).
+/// `registerBuiltinAttribute { ref := decl_name%, name, descr, applicationTime :=
+/// .afterCompilation, add }` with `AttributeImpl`'s default `erase`; `ref` is the `initFn`'s own
+/// name, `add` the pap of its compiled lambda over `captures` closed terms (placeholders: the
+/// aux port builds its own).
+fn register(
+    hyg: u64,
+    attr: &str,
+    descr: &str,
+    add: Closure,
+    captures: usize,
+) -> Result<Obj, IoError> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    let r = crate::core::rt::names::hygienic_private_name(
+        &["Lean", "Elab", "DocString"],
+        &["Lean", "Doc", "initFn"],
+        hyg,
+        2,
+    );
+    let attr_name = name(&[attr]);
+    let core = AttributeImplCore::mk(
+        r,
+        attr_name.clone(),
+        LString::new(descr),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let add = add.apply((0..captures).map(|_| Obj::boxed(0)).collect());
+    let erase = erase_pap().apply1(attr_name.into_obj());
+    let attr = AttributeImpl::mk(core, add, erase);
+    let attr = lean_obj::Shared::new(attr).into_inner();
+    crate::env::attributes::register_builtin_attribute(attr).map(|_| Obj::boxed(0))
+}
+
+macro_rules! attr_init_fns {
+    ($($(#[$f_lean:meta])* $f:ident = $hyg:literal, $attr:literal, $descr:literal, $pap:ident / $caps:literal;)*) => {$(
+        #[doc = concat!("`builtin_initialize registerBuiltinAttribute { name := `", $attr, ", … }`.")]
+        $(#[$f_lean])* pub fn $f() -> Result<Obj, IoError> {
+            register($hyg, $attr, $descr, $pap(), $caps)
+        }
+    )*};
+}
+
+attr_init_fns! {
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1913258924._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_code_suggestions = 1913258924, "doc_code_suggestions",
+        "docstring code element suggestion provider", doc_code_suggestions_pap / 3;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.202337124._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_code_suggestions = 202337124, "builtin_doc_code_suggestions",
+        "docstring code element suggestion provider", builtin_doc_code_suggestions_pap / 3;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1346352463._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_role = 1346352463, "doc_role", "docstring role expander", doc_role_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1159782169._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_role = 1159782169, "builtin_doc_role", "docstring role expander",
+        builtin_doc_role_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3297654570._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_code_block = 3297654570, "doc_code_block", "docstring code block expander",
+        doc_code_block_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3816024403._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_code_block = 3816024403, "builtin_doc_code_block",
+        "docstring code block expander", builtin_doc_code_block_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3303397355._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_code_block_suggestions = 3303397355, "doc_code_block_suggestions",
+        "docstring code block suggestion provider", doc_code_block_suggestions_pap / 3;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.891821846._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_code_block_suggestions = 891821846, "builtin_doc_code_block_suggestions",
+        "builtin docstring code block suggestion provider",
+        builtin_doc_code_block_suggestions_pap / 3;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.1651598379._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_directive = 1651598379, "doc_directive", "docstring directive expander",
+        doc_directive_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.4206382855._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_directive = 4206382855, "builtin_doc_directive",
+        "docstring directive expander", builtin_doc_directive_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.567514881._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_command = 567514881, "doc_command", "docstring command expander",
+        doc_command_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.3828486179._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_command = 3828486179, "builtin_doc_command",
+        "builtin docstring command expander", builtin_doc_command_pap / 6;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.2207032658._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_inline_md = 2207032658, "doc_inline_md",
+        "Markdown renderer for a docstring inline element of type `InlineMdRendererOf X`",
+        doc_inline_md_pap / 3;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.647825297._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_inline_md = 647825297, "builtin_doc_inline_md",
+        "builtin Markdown renderer for a docstring inline element", builtin_doc_inline_md_pap / 4;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.6324635._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_doc_block_md = 6324635, "doc_block_md",
+        "Markdown renderer for a docstring block element of type `BlockMdRendererOf X`",
+        doc_block_md_pap / 3;
+    #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.initFn._@.Lean.Elab.DocString.627192069._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_builtin_doc_block_md = 627192069, "builtin_doc_block_md",
+        "builtin Markdown renderer for a docstring block element", builtin_doc_block_md_pap / 4;
+}

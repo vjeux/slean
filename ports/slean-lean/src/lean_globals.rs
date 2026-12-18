@@ -1011,6 +1011,8 @@ pub mod lean {
         }
         pub mod doc_string {
             lean_obj::global! {
+                /// `_private.Lean.Elab.DocString.0.Lean.Doc.modDocstringStateExt`
+                pub static MOD_DOCSTRING_STATE_EXT: lean_types::lean::environment::EnvExtension<lean_types::Option<lean_types::lean::elab::doc_string::ModuleDocstringState>> = "l___private_Lean_Elab_DocString_0__Lean_Doc_modDocstringStateExt";
                 /// `Lean.Doc.builtinDocCodeBlocks`
                 pub static BUILTIN_DOC_CODE_BLOCKS: lean_obj::Obj = "l_Lean_Doc_builtinDocCodeBlocks";
                 /// `Lean.Doc.builtinDocRoles`

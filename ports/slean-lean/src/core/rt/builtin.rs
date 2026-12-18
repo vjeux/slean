@@ -294,6 +294,50 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                     )
                     .map(drop)
                 }
+                "Lean.Doc.addBuiltinCodeSuggestion" => {
+                    crate::doc::elab::doc_string::add_builtin_code_suggestion(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                    .map(drop)
+                }
+                "Lean.Doc.addBuiltinCodeBlockSuggestion" => {
+                    crate::doc::elab::doc_string::add_builtin_code_block_suggestion(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                    .map(drop)
+                }
+                "Lean.Doc.addBuiltinDocRole" => crate::doc::elab::doc_string::add_builtin_doc_role(
+                    n(0),
+                    n(1),
+                    lean_obj::Value::from_obj(value()),
+                )
+                .map(drop),
+                "Lean.Doc.addBuiltinDocCodeBlock" => {
+                    crate::doc::elab::doc_string::add_builtin_doc_code_block(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                    .map(drop)
+                }
+                "Lean.Doc.addBuiltinDocDirective" => {
+                    crate::doc::elab::doc_string::add_builtin_doc_directive(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                    .map(drop)
+                }
+                "Lean.Doc.addBuiltinDocCommand" => {
+                    crate::doc::elab::doc_string::add_builtin_doc_command(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                    .map(drop)
+                }
                 "Lean.Widget.addBuiltinModule" => {
                     crate::server::widget::user_widget::exports::add_builtin_module(
                         n(0),

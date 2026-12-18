@@ -883,6 +883,7 @@ pub use crate::lean::elab::doc_string::ElabImageApi as _;
 pub use crate::lean::elab::doc_string::ElabLinkApi as _;
 pub use crate::lean::elab::doc_string::FromDocArgApi as _;
 pub use crate::lean::elab::doc_string::InternalStateApi as _;
+pub use crate::lean::elab::doc_string::ModuleDocstringStateApi as _;
 pub use crate::lean::elab::doc_string::RefApi as _;
 pub use crate::lean::elab::doc_string::StateApi as _;
 pub use crate::lean::elab::doc_string::WithSyntaxApi as _;

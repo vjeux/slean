@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString.lean` (Copyright Lean FRO, LLC; Apache 2.0) on
+//! Port of Lean v4.35.0's `src/Lean/Elab/DocString.lean` (Copyright Lean FRO, LLC; Apache 2.0) on
 //! the safe API: the docstring elaboration monad `DocM`, its lift from `TermElabM`, and the
 //! elaborators of Verso inline and block elements, references and module-doc snippets.
 //!
@@ -8,6 +8,10 @@
 //! instances (Meta context): [`lift`]. Lean's generic helpers at `DocM` (logging, errors) are the
 //! module's own specializations' ports, so they keep the instance
 //! path the compiled code takes.
+//!
+//! v4.35 reads the parsed document by matching the `Lean.Doc.Syntax` nodes (Lean/DocString/
+//! Syntax.lean) with syntax quotation patterns; [`is_kind`] and [`arg`] match them as the compiled
+//! patterns do.
 
 use crate::core::rt::message as msg;
 use crate::m;
@@ -24,11 +28,11 @@ use lean_types::lean::doc_string::extension::{
 };
 use lean_types::lean::doc_string::types::{
     Block, BlockApi, BlockView, DescItem, DescItemApi, Inline, InlineApi, InlineView, ListItem,
-    ListItemApi, Part, PartApi,
+    ListItemApi, MathMode, Part, PartApi,
 };
-use lean_types::lean::doc_string::view::*;
 use lean_types::lean::elab::doc_string::{
-    InternalState, InternalStateApi, Ref, RefApi, State, StateApi, SuggestionMode,
+    InternalState, InternalStateApi, ModuleDocstringState, ModuleDocstringStateApi, Ref, RefApi,
+    State, StateApi, SuggestionMode,
 };
 use lean_types::lean::elab::info_tree::types::{
     DocElabInfo, DocElabInfoApi, DocElabKind, DocInfo, DocInfoApi, ElabInfo, ElabInfoApi, Info,
@@ -156,20 +160,15 @@ pub fn get_ref(m: &DocM<'_>) -> Syntax {
     core(m).ctx().r#ref().clone()
 }
 
-/// `getOptions` at `DocM`: through the lift, the docstring state's options (`checkedOptions` of the
-/// lifted context, which panics while dependencies are recorded).
+/// `getOptions` at `DocM`: through the lift, the docstring state's options.
 pub fn get_options(m: &DocM<'_>) -> lean_types::lean::data::options::Options {
-    let opts = m.inner().inner().with_state(|s| s.options().clone());
-    if lean_types::compat::core_ctx_is_recording_deps(core(m).ctx()) {
-        let ctx = crate::core::rt::compat::core_ctx_set_options(core(m).ctx().clone(), opts);
-        return crate::core::rt::compat::core_ctx_checked_options(&ctx);
-    }
-    opts
+    m.inner().inner().with_state(|s| s.options().clone())
 }
 
-/// `getOptions` at `TermElabM` (`checkedOptions` of the Core context).
+/// `getOptions` at `TermElabM`: the Core context's options.
 pub fn term_get_options(t: &TermM<'_>) -> lean_types::lean::data::options::Options {
-    crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx())
+    use lean_types::lean::core_m::ColdApi as _;
+    t.inner().inner().ctx().to_cold().options().clone()
 }
 
 /// `withRef ref x` at `DocM`: the Core context's reference replaced (`replaceRef`).
@@ -186,20 +185,13 @@ pub fn with_ref<T>(m: &mut DocM<'_>, r: &Syntax, f: impl FnOnce(&mut DocM<'_>) -
 }
 
 /// `instMonadLiftTermElabMDocM`'s `monadLift act`: `act` with the docstring state's options and
-/// open declarations in the Core context, and its local context and instances in the Meta
-/// context.
+/// open declarations in the Core context (`{ ρ with openDecls, options }`), and its local context
+/// and instances in the Meta context.
 pub fn lift<T>(m: &mut DocM<'_>, act: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    use lean_types::lean::core_m::ColdApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     let st = get_state(m);
     let t = term(m);
-    let core_ctx = t.inner().inner().ctx().clone();
-    let core_ctx = crate::core::rt::compat::core_ctx_set_options(core_ctx, st.options().clone());
-    let cold = core_ctx
-        .to_cold()
-        .clone()
-        .with_open_decls(st.open_decls().clone());
-    let core_ctx = core_ctx.with_to_cold(cold);
+    let core_ctx = lifted_core_ctx(t.inner().inner().ctx(), &st);
     let meta_ctx = t
         .inner()
         .ctx()
@@ -212,6 +204,20 @@ pub fn lift<T>(m: &mut DocM<'_>, act: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<
     )
 }
 
+/// The lift's Core context: `{ ρ with openDecls, options }` from the docstring state.
+fn lifted_core_ctx(
+    ctx: &lean_types::lean::core_m::Context,
+    st: &State,
+) -> lean_types::lean::core_m::Context {
+    use lean_types::lean::core_m::ColdApi as _;
+    let cold = ctx
+        .to_cold()
+        .clone()
+        .with_open_decls(st.open_decls().clone())
+        .with_options(st.options().clone());
+    ctx.clone().with_to_cold(cold)
+}
+
 /// The Core part of `instMonadLiftTermElabMDocM`: a `CoreM` action with the docstring state's options
 /// and open declarations in the Core context. It reads no Term or Meta slot, as the compiled
 /// `_redArg` callers of a port that only needs Core drop them.
@@ -219,15 +225,8 @@ pub fn lift_core<T>(
     m: &mut DocM<'_>,
     act: impl FnOnce(&mut lean_types::monad::CoreM<'_>) -> R<T>,
 ) -> R<T> {
-    use lean_types::lean::core_m::ColdApi as _;
     let st = get_state(m);
-    let core_ctx = core(m).ctx().clone();
-    let core_ctx = crate::core::rt::compat::core_ctx_set_options(core_ctx, st.options().clone());
-    let cold = core_ctx
-        .to_cold()
-        .clone()
-        .with_open_decls(st.open_decls().clone());
-    let core_ctx = core_ctx.with_to_cold(cold);
+    let core_ctx = lifted_core_ctx(core(m).ctx(), &st);
     let mut m2 = m.map_inner(|a| {
         a.map_inner(|b| {
             b.map_inner(|t| t.map_inner(|meta| meta.map_inner(|c| c.reborrow_with_ctx(&core_ctx))))
@@ -421,9 +420,6 @@ fn map_entries<V: Value>(
 /// `delayLink name`: `.custom (.mk (ElabLink.mk name))`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.delayLink")]
 pub fn delay_link(name: TSyntax) -> ElabInline {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabLink, ElabLinkApi};
     let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_LINK.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabLink::mk(name).into_obj()))
@@ -432,9 +428,6 @@ pub fn delay_link(name: TSyntax) -> ElabInline {
 /// `delayImage alt name`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.delayImage")]
 pub fn delay_image(alt: LString, name: TSyntax) -> ElabInline {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabImage, ElabImageApi};
     let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_IMAGE.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabImage::mk(alt, name).into_obj()))
@@ -443,9 +436,6 @@ pub fn delay_image(alt: LString, name: TSyntax) -> ElabInline {
 /// `delayFootnote name`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.delayFootnote")]
 pub fn delay_footnote(name: TSyntax) -> ElabInline {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabFootnote, ElabFootnoteApi};
     let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_FOOTNOTE.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabFootnote::mk(name).into_obj()))
@@ -691,33 +681,209 @@ pub fn run_doc<T>(
     (r, internal, st)
 }
 
-/// `DocM.execForModule act suggestionMode`: `act` in the current scope's open declarations, local
-/// context, instances and options, with Lean commands in a fresh top-level scope; changes to the
-/// environment are discarded.
+/// `scopedEnvExtensionsRef.get` (Lean/ScopedEnvExtension.lean).
+fn scoped_env_extensions_ref() -> lean_obj::monad::LeanRef<
+    LArray<lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj>>,
+> {
+    lean_obj::monad::LeanRef::new(
+        crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
+    )
+    .expect("scopedEnvExtensionsRef: an IO.Ref")
+}
+
+/// `getModState` at `TermElabM` (`DocM.execForModule`'s specialization): the state
+/// `modDocstringStateExt` holds, else one made of the current scope's open declarations, local
+/// context, instances and options, in a fresh top-level scope and with no scoped extensions,
+/// first stored in the extension (`modifyEnv`, `MetaM`'s).
+fn get_mod_state(t: &mut TermM<'_>) -> ModuleDocstringState {
+    use lean_types::init::prelude::InhabitedApi as _;
+    use lean_types::lean::core_m::ColdApi as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let ext = crate::lean_globals::lean::elab::doc_string::MOD_DOCSTRING_STATE_EXT.get();
+    let async_mode = ext.async_mode().clone();
+    let inh = lean_types::init::prelude::Inhabited::mk(LOption::<ModuleDocstringState>::none());
+    let env = term_env(t);
+    let st = crate::core::rt::compat::env_ext_get_state_unsafe(
+        &inh,
+        ext,
+        env,
+        &async_mode,
+        Name::anonymous(),
+    );
+    if let Some(st) = st.get() {
+        return st.clone();
+    }
+    let open_decls = t.inner().inner().ctx().to_cold().open_decls().clone();
+    let lctx = t.inner().ctx().lctx().clone();
+    let local_instances = t.inner().ctx().local_instances().clone();
+    let options = term_get_options(t);
+    let st = ModuleDocstringState::mk(
+        State::mk(
+            TOP_SCOPES.get().clone(),
+            open_decls,
+            lctx,
+            local_instances,
+            options,
+        ),
+        LArray::new(),
+    );
+    let some = LOption::some(st.clone()).into_obj();
+    crate::meta::imports::meta_modify_env(t.inner_mut(), |env| {
+        crate::env::environment::env_ext_set_state(
+            ::lean_obj::retype(ext.clone()),
+            env,
+            some,
+            &async_mode,
+        )
+    });
+    st
+}
+
+lean_obj::import! {
+    /// `Meta.getLocalInstances`, a `MetaM` action.
+    pap fn get_local_instances() -> Closure = "l_Lean_Meta_getLocalInstances___boxed" / 5;
+}
+
+/// `getModState` (monad-generic): as [`get_mod_state`], through the instances: `getEnv`, then
+/// `getOpenDecls`, `getLCtx`, `liftM Meta.getLocalInstances` and `getOptions`, then `modifyEnv`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.getModState", erased = [0], boxed, red_arg(x1, x2, x4, x5, x6, x7))]
+pub fn get_mod_state_generic(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    _inst_io: &Obj,
+    inst_meta: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    inst_lctx: lean_types::lean::local_context::MonadLCtx<Obj>,
+    inst_resolve: lean_types::lean::resolve_name::MonadResolveName<Obj>,
+    inst_options: lean_types::lean::data::options::MonadOptions<Obj>,
+) -> Obj {
+    use crate::data::monad::Dict;
+    use lean_types::init::prelude::{InhabitedApi as _, MonadLiftTApi as _};
+    use lean_types::lean::data::options::MonadOptionsApi as _;
+    use lean_types::lean::environment::{EnvExtensionApi as _, MonadEnvApi as _};
+    use lean_types::lean::local_context::MonadLCtxApi as _;
+    use lean_types::lean::resolve_name::MonadResolveNameApi as _;
+    let d = Dict::new(&inst_monad);
+    // The continuations' captures, in order: the instances, then what each step read.
+    let caps = vec![
+        d.inst(),
+        inst_env.modify_env().clone(),
+        inst_meta.monad_lift().clone(),
+        inst_lctx.get_l_ctx().clone(),
+        inst_resolve.get_open_decls().clone(),
+        inst_options.get_options().clone(),
+    ];
+    d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
+        let d = Dict::of(&c[0]);
+        let ext = crate::lean_globals::lean::elab::doc_string::MOD_DOCSTRING_STATE_EXT.get();
+        let inh = lean_types::init::prelude::Inhabited::mk(LOption::<ModuleDocstringState>::none());
+        let st = crate::core::rt::compat::env_ext_get_state_unsafe(
+            &inh,
+            ext,
+            lean_types::lean::environment::LeanEnvironment::from_obj(env),
+            ext.async_mode(),
+            Name::anonymous(),
+        );
+        if let Some(st) = st.get() {
+            return d.pure(st.clone().into_obj());
+        }
+        d.bind_with(c[4].clone(), c.to_vec(), |c, open_decls| {
+            let d = Dict::of(&c[0]);
+            let mut c = c.to_vec();
+            c.push(open_decls);
+            d.bind_with(c[3].clone(), c, |c, lctx| {
+                let d = Dict::of(&c[0]);
+                let lift = Closure::cast_ref(&c[2])
+                    .apply2(Obj::boxed(0), get_local_instances().into_obj());
+                let mut c = c.to_vec();
+                c.push(lctx);
+                d.bind_with(lift, c, |c, local_instances| {
+                    let d = Dict::of(&c[0]);
+                    let mut c = c.to_vec();
+                    c.push(local_instances);
+                    d.bind_with(c[5].clone(), c, |c, options| {
+                        let d = Dict::of(&c[0]);
+                        let st = ModuleDocstringState::mk(
+                            State::mk(
+                                TOP_SCOPES.get().clone(),
+                                Value::from_obj(c[6].clone()),
+                                Value::from_obj(c[7].clone()),
+                                Value::from_obj(c[8].clone()),
+                                Value::from_obj(options),
+                            ),
+                            LArray::new(),
+                        );
+                        let set = set_mod_state_fn(st.clone());
+                        let modify = Closure::cast_ref(&c[1]).apply1(set.into_obj());
+                        d.bind_with(modify, vec![c[0].clone(), st.into_obj()], |c, _| {
+                            Dict::of(&c[0]).pure(c[1].clone())
+                        })
+                    })
+                })
+            })
+        })
+    })
+}
+
+/// `fun env => modDocstringStateExt.setState env (some state)`.
+fn set_mod_state_fn(state: ModuleDocstringState) -> Closure {
+    Closure::from_fn_with(vec![state.into_obj()], 1, |c, mut args| {
+        use lean_types::lean::environment::EnvExtensionApi as _;
+        let ext = crate::lean_globals::lean::elab::doc_string::MOD_DOCSTRING_STATE_EXT.get();
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(args.remove(0));
+        let some = LOption::some(ModuleDocstringState::cast_ref(&c[0]).clone()).into_obj();
+        crate::env::environment::env_ext_set_state(
+            ::lean_obj::retype(ext.clone()),
+            env,
+            some,
+            ext.async_mode(),
+        )
+        .into_obj()
+    })
+}
+
+/// `setModState state` (monad-generic): `modifyEnv fun env => modDocstringStateExt.setState env
+/// (some state)`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.setModState", erased = [0], boxed, red_arg(x2, x3))]
+pub fn set_mod_state_generic(
+    _inst_monad: &Obj,
+    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
+    state: ModuleDocstringState,
+) -> Obj {
+    use lean_types::lean::environment::MonadEnvApi as _;
+    Closure::cast_ref(inst_env.modify_env()).apply1(set_mod_state_fn(state).into_obj())
+}
+
+/// `DocM.execForModule act suggestionMode`: `act` in the module docstring context (`getModState`:
+/// its scopes, open declarations, local context, instances and options, with its scoped
+/// extensions in `scopedEnvExtensionsRef` while it runs); changes to the environment are
+/// discarded.
 pub fn doc_m_exec_for_module<T: Value>(
     t: &mut TermM<'_>,
     mode: SuggestionMode,
     act: impl for<'x> FnOnce(&mut DocM<'x>) -> R<T>,
 ) -> R<Prod<T, LArray<DeferredCheck>>> {
-    use lean_types::lean::core_m::ColdApi as _;
-    use lean_types::lean::meta::basic::ContextApi as _;
     without_modifying_env(t, |t| {
+        let exts = scoped_env_extensions_ref();
+        let sc = exts.get();
+        let st = get_mod_state(t);
         with_save_restore_term_state(t, |t| {
-            let open_decls = t.inner().inner().ctx().to_cold().open_decls().clone();
-            let lctx = t.inner().ctx().lctx().clone();
-            let local_instances = t.inner().ctx().local_instances().clone();
-            let options = term_get_options(t);
-            let st = State::mk(
-                TOP_SCOPES.get().clone(),
-                open_decls,
-                lctx.clone(),
-                local_instances,
-                options,
-            );
-            let (r, internal, doc_state) = run_doc(t, mode, st, act);
-            let v = r?;
-            check_unsolved_doc_m_vars(t, &lctx, &doc_state)?;
-            Ok(Prod::new(v, internal.deferred().clone()))
+            lean_obj::except::try_finally(
+                t,
+                |t| {
+                    exts.set(st.scoped_exts().clone());
+                    let (r, internal, doc_state) = run_doc(t, mode, st.to_state().clone(), act);
+                    let v = r?;
+                    check_unsolved_doc_m_vars(t, st.to_state().lctx(), &doc_state)?;
+                    Ok(Prod::new(v, internal.deferred().clone()))
+                },
+                |_| {
+                    exts.set(sc);
+                    Ok(())
+                },
+            )
         })
     })
 }
@@ -729,9 +895,6 @@ pub fn exec_for_module_entry(
     act: Obj,
     mode: SuggestionMode,
 ) -> R<Prod<Obj, LArray<DeferredCheck>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     doc_m_exec_for_module(t, mode, |m| {
         Closure::from_obj(act)
             .call(m, Vec::new())
@@ -740,7 +903,8 @@ pub fn exec_for_module_entry(
 }
 
 /// `DocM.exec declName binders act suggestionMode`: `act` in the declaration's context (its
-/// parameters as local variables, named by `binders`); changes to the environment are discarded.
+/// parameters as local variables, named by `binders`), `scopedEnvExtensionsRef` restored after it;
+/// changes to the environment are discarded.
 pub fn doc_m_exec<T: Value>(
     t: &mut TermM<'_>,
     decl_name: Name,
@@ -767,27 +931,38 @@ pub fn doc_m_exec<T: Value>(
             let ty = crate::data::vocab::declaration::ci_type(&ci);
             let ctx = doc_m_exec_build_context(t, ty, binders)?;
             let (lctx, local_instances) = (ctx.fst().clone(), ctx.snd().clone());
-            let open_decls = t.inner().inner().ctx().to_cold().open_decls().clone();
-            let options = term_get_options(t);
-            let st = State::mk(
-                TOP_SCOPES.get().clone(),
-                open_decls,
-                lctx.clone(),
-                local_instances.clone(),
-                options,
-            );
-            let meta_ctx = t
-                .inner()
-                .ctx()
-                .clone()
-                .with_local_instances(local_instances);
-            let (r, internal, doc_state) = t.with_inner(
-                |meta| meta.reborrow_with_ctx(&meta_ctx),
-                |t| run_doc(t, mode, st, act),
-            );
-            let v = r?;
-            check_unsolved_doc_m_vars(t, &lctx, &doc_state)?;
-            Ok(Prod::new(v, internal.deferred().clone()))
+            let exts = scoped_env_extensions_ref();
+            let sc = exts.get();
+            lean_obj::except::try_finally(
+                t,
+                |t| {
+                    let open_decls = t.inner().inner().ctx().to_cold().open_decls().clone();
+                    let options = term_get_options(t);
+                    let st = State::mk(
+                        TOP_SCOPES.get().clone(),
+                        open_decls,
+                        lctx.clone(),
+                        local_instances.clone(),
+                        options,
+                    );
+                    let meta_ctx = t
+                        .inner()
+                        .ctx()
+                        .clone()
+                        .with_local_instances(local_instances);
+                    let (r, internal, doc_state) = t.with_inner(
+                        |meta| meta.reborrow_with_ctx(&meta_ctx),
+                        |t| run_doc(t, mode, st, act),
+                    );
+                    let v = r?;
+                    check_unsolved_doc_m_vars(t, &lctx, &doc_state)?;
+                    Ok(Prod::new(v, internal.deferred().clone()))
+                },
+                |_| {
+                    exts.set(sc);
+                    Ok(())
+                },
+            )
         })
     })
 }
@@ -801,9 +976,6 @@ pub fn exec_entry(
     act: Obj,
     mode: SuggestionMode,
 ) -> R<Prod<Obj, LArray<DeferredCheck>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     doc_m_exec(t, decl_name, &binders, mode, |m| {
         Closure::from_obj(act)
             .call(m, Vec::new())
@@ -1036,9 +1208,76 @@ pub fn doc_m_exec_get_names(t: &mut TermM<'_>, ids: &Syntax) -> R<LArray<LOption
     Ok(LArray::from_vec(out))
 }
 
+// ---------------------------------------------------------------------------------------------
+// Matching `Lean.Doc.Syntax` nodes as v4.35's syntax quotation patterns do (Lean/Elab/Quotation.lean,
+// `getHeadInfo`): a node is matched by its kind (`Syntax.isOfKind`) and its children by position
+// (`Syntax.getArg`, `missing` past the end), its arity never checked; atoms are not checked; an
+// antiquotation with a token kind (`$x:ident`, `$x:num`, `$x:str`) checks that kind, one of a
+// category (`$v:arg_val`) or with no kind checks nothing; a `null` node pattern checks the node's
+// arity (`Syntax.matchesNull`); a `$xs*` splice binds the node's arguments (`Syntax.getArgs`).
+
+names! {
+    K_ARG_IDENT = "Lean.Doc.Syntax.arg_ident";
+    K_ARG_NUM = "Lean.Doc.Syntax.arg_num";
+    K_ARG_STR = "Lean.Doc.Syntax.arg_str";
+    K_ANON = "Lean.Doc.Syntax.anon";
+    K_NAMED = "Lean.Doc.Syntax.named";
+    K_NAMED_NO_PAREN = "Lean.Doc.Syntax.named_no_paren";
+    K_FLAG_ON = "Lean.Doc.Syntax.flag_on";
+    K_FLAG_OFF = "Lean.Doc.Syntax.flag_off";
+    K_URL = "Lean.Doc.Syntax.url";
+    K_REF = "Lean.Doc.Syntax.ref";
+    K_TEXT = "Lean.Doc.Syntax.text";
+    K_EMPH = "Lean.Doc.Syntax.emph";
+    K_BOLD = "Lean.Doc.Syntax.bold";
+    K_LINK = "Lean.Doc.Syntax.link";
+    K_IMAGE = "Lean.Doc.Syntax.image";
+    K_FOOTNOTE = "Lean.Doc.Syntax.footnote";
+    K_LINEBREAK = "Lean.Doc.Syntax.linebreak";
+    K_CODE = "Lean.Doc.Syntax.code";
+    K_INLINE_MATH = "Lean.Doc.Syntax.inline_math";
+    K_DISPLAY_MATH = "Lean.Doc.Syntax.display_math";
+    K_ROLE = "Lean.Doc.Syntax.role";
+    K_PARA = "Lean.Doc.Syntax.para";
+    K_BLOCKQUOTE = "Lean.Doc.Syntax.blockquote";
+    K_UL = "Lean.Doc.Syntax.ul";
+    K_OL = "Lean.Doc.Syntax.ol";
+    K_DL = "Lean.Doc.Syntax.dl";
+    K_LI = "Lean.Doc.Syntax.li";
+    K_DESC = "Lean.Doc.Syntax.desc";
+    K_FOOTNOTE_REF = "Lean.Doc.Syntax.footnote_ref";
+    K_LINK_REF = "Lean.Doc.Syntax.link_ref";
+    K_DIRECTIVE = "Lean.Doc.Syntax.directive";
+    K_CODEBLOCK = "Lean.Doc.Syntax.codeblock";
+    K_COMMAND = "Lean.Doc.Syntax.command";
+    K_METADATA_BLOCK = "Lean.Doc.Syntax.metadata_block";
+    K_HEADER = "Lean.Doc.Syntax.header";
+    K_STRUCT_INST_FIELDS = "Lean.Parser.Term.structInstFields";
+    K_IDENT = "ident";
+    K_NUM = "num";
+    K_STR = "str";
+}
+
+/// `stx.isOfKind k`.
+pub fn is_kind(stx: &Syntax, k: &'static LeanLazy<Name>) -> bool {
+    slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k.get())
+}
+
 /// `stx[i]`.
 pub fn arg(stx: &Syntax, i: usize) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(i))
+}
+
+/// `stx[i].getArgs`: a `$xs*` splice's `TSyntaxArray`.
+fn arg_args(stx: &Syntax, i: usize) -> LArray<TSyntax> {
+    ::lean_obj::retype(slean_init::core_data::init::prelude::syntax_get_args(&arg(
+        stx, i,
+    )))
+}
+
+/// `stx.matchesNull n`: a `null` node of `n` children.
+fn matches_null(stx: &Syntax, n: usize) -> bool {
+    slean_init::core_data::init::prelude::syntax_matches_null(stx.clone(), &Nat::small(n))
 }
 
 /// `DocArg.syntax`: the syntax an argument was drawn from.
@@ -1053,29 +1292,26 @@ pub fn doc_arg_syntax(a: &lean_types::lean::elab::doc_string::DocArg) -> Syntax 
     }
 }
 
-/// `DocArg.ofSyntax stx`: the argument value's view as a `DocArg`.
+/// `DocArg.ofSyntax stx`: `` `(arg_val| $x:ident) `` is `.ident x`, `` `(arg_val| $x:num) `` is
+/// `.num x` and `` `(arg_val| $x:str) `` is `.str x`; anything else is an error.
 #[lean_obj::lean_export("Lean.Doc.DocArg.ofSyntax", boxed)]
 pub fn doc_arg_of_syntax(
     t: &mut TermM<'_>,
     stx: TSyntax,
 ) -> R<lean_types::lean::elab::doc_string::DocArg> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{DocArg, DocArgApi};
-    match crate::parser::safe::view::arg_val_view_of(stx.raw())
-        .as_ref()
-        .map(|v| v.view())
-    {
-        Some(ArgValViewView::Name { x }) => Ok(DocArg::ident(x.clone())),
-        Some(ArgValViewView::Num { lit, .. }) => Ok(DocArg::num(lit.clone())),
-        Some(ArgValViewView::Str { lit, .. }) => Ok(DocArg::str(lit.clone())),
-        _ => crate::doc::log::throw_error_at(
-            t,
-            stx.raw(),
-            msg::of_str("Failed to parse argument value"),
-        ),
+    let s = stx.raw();
+    let x = arg(s, 0);
+    if is_kind(s, &K_ARG_IDENT) && is_kind(&x, &K_IDENT) {
+        return Ok(DocArg::ident(TSyntax::mk(x)));
     }
+    if is_kind(s, &K_ARG_NUM) && is_kind(&x, &K_NUM) {
+        return Ok(DocArg::num(TSyntax::mk(x)));
+    }
+    if is_kind(s, &K_ARG_STR) && is_kind(&x, &K_STR) {
+        return Ok(DocArg::str(TSyntax::mk(x)));
+    }
+    crate::doc::log::throw_error_at(t, s, msg::of_str("Failed to parse argument value"))
 }
 
 /// A `Meta.Hint.Suggestion` of the string `s` (the `String` coercion: every other field its
@@ -1140,34 +1376,44 @@ pub fn severity_hint(t: &mut TermM<'_>, r: Syntax) -> R<MessageData> {
     )
 }
 
-/// `asNamed stx`: a named argument's name and value.
+/// `asNamed stx`: `` `(doc_arg|$x:ident := $v:arg_val) `` and `` `(doc_arg|($x:ident :=
+/// $v:arg_val)) ``'s name and value.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.asNamed")]
-pub fn as_named(stx: TSyntax) -> LOption<Prod<TSyntax, TSyntax>> {
-    match crate::parser::safe::view::arg_view_of(stx.raw())
-        .as_ref()
-        .map(|v| v.view())
-    {
-        Some(ArgViewView::Named { name, val, .. }) => {
-            LOption::some(Prod::new(name.clone(), val.clone()))
-        }
-        _ => LOption::none(),
+pub fn as_named(stx: Syntax) -> LOption<Prod<TSyntax, TSyntax>> {
+    let (x, v) = if is_kind(&stx, &K_NAMED_NO_PAREN) {
+        (arg(&stx, 0), arg(&stx, 2))
+    } else if is_kind(&stx, &K_NAMED) {
+        (arg(&stx, 1), arg(&stx, 3))
+    } else {
+        return LOption::none();
+    };
+    if !is_kind(&x, &K_IDENT) {
+        return LOption::none();
     }
+    LOption::some(Prod::new(TSyntax::mk(x), TSyntax::mk(v)))
 }
 
-/// `takeFlag.asFlag stx`: a flag's name and whether it is on.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.takeFlag.asFlag")]
-pub fn take_flag_as_flag(stx: TSyntax) -> LOption<Prod<TSyntax, lean_types::Boxed<bool>>> {
+/// `getFlag.asFlag stx`: `` `(doc_arg|+$x:ident) ``'s name and `true`, `` `(doc_arg|-$x:ident) ``'s
+/// and `false`.
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.getFlag.asFlag")]
+pub fn get_flag_as_flag(stx: TSyntax) -> LOption<Prod<TSyntax, lean_types::Boxed<bool>>> {
     use lean_types::containers::BoxedApi;
-    match crate::parser::safe::view::arg_view_of(stx.raw())
-        .as_ref()
-        .map(|v| v.view())
-    {
-        Some(ArgViewView::Flag { name, is_on, .. }) => LOption::some(Prod::new(
-            name.clone(),
-            lean_types::Boxed::<bool>::new(is_on),
-        )),
-        _ => LOption::none(),
+    let s = stx.raw();
+    let is_on = if is_kind(s, &K_FLAG_ON) {
+        true
+    } else if is_kind(s, &K_FLAG_OFF) {
+        false
+    } else {
+        return LOption::none();
+    };
+    let x = arg(s, 1);
+    if !is_kind(&x, &K_IDENT) {
+        return LOption::none();
     }
+    LOption::some(Prod::new(
+        TSyntax::mk(x),
+        lean_types::Boxed::<bool>::new(is_on),
+    ))
 }
 
 static SYNTAX_NODE_KIND: LeanLazy<lean_types::lean::expr::Expr> = LeanLazy::new(|| {
@@ -1177,53 +1423,6 @@ static SYNTAX_NODE_KIND: LeanLazy<lean_types::lean::expr::Expr> = LeanLazy::new(
     }
     Expr::r#const(N.get().clone(), List::nil())
 });
-
-/// `.const c [0]`.
-fn const_level_zero(c: &Name) -> lean_types::lean::expr::Expr {
-    use lean_types::lean::expr::{Expr, ExprApi};
-    use lean_types::lean::level::{Level, LevelApi};
-    Expr::r#const(c.clone(), List::cons(Level::zero(), List::nil()))
-}
-
-/// `oneKind kind`: the singleton list of syntax node kinds `[kind]`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.oneKind")]
-pub fn one_kind(kind: Name) -> lean_types::lean::expr::Expr {
-    use lean_types::lean::expr::{Expr, ExprApi};
-    names! {
-        CONS = "List.cons";
-        NIL = "List.nil";
-    }
-    let nil = Expr::app(const_level_zero(NIL.get()), SYNTAX_NODE_KIND.get().clone());
-    let f = Expr::app(const_level_zero(CONS.get()), SYNTAX_NODE_KIND.get().clone());
-    let f = Expr::app(f, crate::data::vocab::to_expr::name_to_expr_aux(kind));
-    Expr::app(f, nil)
-}
-
-/// `tSyntaxOfCat kind`: `TSyntax [kind]`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.tSyntaxOfCat")]
-pub fn t_syntax_of_cat(kind: Name) -> lean_types::lean::expr::Expr {
-    use lean_types::lean::expr::{Expr, ExprApi};
-    names! {
-        TSYNTAX = "Lean.TSyntax";
-    }
-    Expr::app(
-        Expr::r#const(TSYNTAX.get().clone(), List::nil()),
-        one_kind(kind),
-    )
-}
-
-/// `tSyntaxArrayOfCat kind`: `TSyntaxArray [kind]`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.tSyntaxArrayOfCat")]
-pub fn t_syntax_array_of_cat(kind: Name) -> lean_types::lean::expr::Expr {
-    use lean_types::lean::expr::{Expr, ExprApi};
-    names! {
-        TSYNTAX_ARRAY = "Lean.TSyntaxArray";
-    }
-    Expr::app(
-        Expr::r#const(TSYNTAX_ARRAY.get().clone(), List::nil()),
-        one_kind(kind),
-    )
-}
 
 /// The state of a `SimpleScopedEnvExtension` (`ext.getState env`).
 pub fn scoped_state(ext: &Obj, env: lean_types::lean::environment::LeanEnvironment) -> Obj {
@@ -1327,38 +1526,29 @@ pub fn resolve_builtin_doc_name(t: &mut TermM<'_>, builtins: &Obj, x: Name) -> R
     Ok(LOption::none())
 }
 
-/// `mkArgVal arg`: the argument value as a term.
+/// `mkArgVal arg`: `` `(arg_val|$n:ident) ``, `` `(arg_val|$n:num) `` and `` `(arg_val|$s:str) ``'s
+/// value as a term.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.mkArgVal", boxed)]
 pub fn mk_arg_val(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
-    match crate::parser::safe::view::arg_val_view_of(arg.raw())
-        .as_ref()
-        .map(|v| v.view())
+    let s = arg.raw();
+    let x = self::arg(s, 0);
+    if (is_kind(s, &K_ARG_IDENT) && is_kind(&x, &K_IDENT))
+        || (is_kind(s, &K_ARG_NUM) && is_kind(&x, &K_NUM))
+        || (is_kind(s, &K_ARG_STR) && is_kind(&x, &K_STR))
     {
-        Some(ArgValViewView::Name { x }) => Ok(x.clone()),
-        Some(ArgValViewView::Num { lit, .. }) => Ok(lit.clone()),
-        Some(ArgValViewView::Str { lit, .. }) => Ok(lit.clone()),
-        _ => throw_error_at(
-            m,
-            arg.raw(),
-            msg::of_str("Didn't understand as argument value"),
-        ),
+        return Ok(TSyntax::mk(x));
     }
+    throw_error_at(m, s, msg::of_str("Didn't understand as argument value"))
 }
 
-/// `mkArg arg`: the document argument as an argument of a term application: a positional value,
-/// or `(x := v)` for a named argument or a flag (`true` and `false` quoted with the current macro
+/// `mkArg arg`: the document argument as an argument of a term application:
+/// `` `(doc_arg|$x:arg_val) ``'s value, `(x := true)` for `+x`, `(x := false)` for `-x`, and `(x :=
+/// v)` for `(x := v)` and the obsolete `x := v` (`true` and `false` quoted with the current macro
 /// scope, resolved to `Bool.true` and `Bool.false`).
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.mkArg", boxed)]
 pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::ColdApi;
-    use lean_types::lean::doc_string::view::ArgViewView;
     names! {
         NAMED_ARGUMENT = "Lean.Parser.Term.namedArgument";
         TRUE_ID = "true";
@@ -1367,65 +1557,62 @@ pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
         BOOL_FALSE = "Bool.false";
     }
     // `(Parser.Term.argument| ($x := $v))`, every token at `SourceInfo.fromRef ref`.
-    let named = |m: &mut DocM<'_>, x: &TSyntax, v: Syntax| -> TSyntax {
+    let named = |m: &mut DocM<'_>, x: Syntax, v: Syntax| -> TSyntax {
         let r = get_ref(m);
         let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
         let atom = |s: &str| Syntax::atom(info.clone(), ls(s));
-        let args = vec![atom("("), x.raw().clone(), atom(":="), v, atom(")")];
+        let args = vec![atom("("), x, atom(":="), v, atom(")")];
         TSyntax::mk(Syntax::node(
             info.clone(),
             NAMED_ARGUMENT.get().clone(),
             LArray::from_vec(args),
         ))
     };
-    let Some(view) = crate::parser::safe::view::arg_view_of(arg.raw()) else {
-        return throw_error_at(m, arg.raw(), msg::of_str("Didn't understand as argument"));
+    // `(Parser.Term.argument| ($x := true))` (or `false`).
+    let flag = |m: &mut DocM<'_>, x: Syntax, is_on: bool| -> TSyntax {
+        let (text, id, decl) = if is_on {
+            ("true", TRUE_ID.get(), BOOL_TRUE.get())
+        } else {
+            ("false", FALSE_ID.get(), BOOL_FALSE.get())
+        };
+        let core = term(m).inner().inner();
+        let cold = core.ctx().to_cold();
+        let (main_module, scope) = (cold.quot_context().clone(), cold.curr_macro_scope().clone());
+        let r = get_ref(m);
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
+        let value = Syntax::ident(
+            info,
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(ls(text)),
+            slean_init::core_data::init::prelude::add_macro_scope(main_module, id.clone(), scope),
+            List::from_vec(vec![Preresolved::decl(decl.clone(), List::nil())]),
+        );
+        named(m, x, value)
     };
-    match view.view() {
-        ArgViewView::Anon { val, .. } => mk_arg_val(m, val.clone()),
-        ArgViewView::Flag { name, is_on, .. } => {
-            let (text, id, decl) = if is_on {
-                ("true", TRUE_ID.get(), BOOL_TRUE.get())
-            } else {
-                ("false", FALSE_ID.get(), BOOL_FALSE.get())
-            };
-            let core = term(m).inner().inner();
-            let cold = core.ctx().to_cold();
-            let (main_module, scope) =
-                (cold.quot_context().clone(), cold.curr_macro_scope().clone());
-            let r = get_ref(m);
-            let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);
-            let value = Syntax::ident(
-                info,
-                slean_init::core_data::init::prelude::string_to_raw_substring_prime(ls(text)),
-                slean_init::core_data::init::prelude::add_macro_scope(
-                    main_module,
-                    id.clone(),
-                    scope,
-                ),
-                List::from_vec(vec![Preresolved::decl(decl.clone(), List::nil())]),
-            );
-            Ok(named(m, name, value))
-        }
-        ArgViewView::Named {
-            parens, name, val, ..
-        } => {
-            if parens.get().is_none() {
-                log_warning_at(m, arg.raw(), msg::of_text_string(ls("Obsolete syntax")))?;
-            }
-            let v = mk_arg_val(m, val.clone())?;
-            Ok(named(m, name, v.raw().clone()))
-        }
-        ArgViewView::_Phantom(..) => unreachable!(),
+    let s = arg.raw();
+    if is_kind(s, &K_ANON) {
+        return mk_arg_val(m, TSyntax::mk(self::arg(s, 0)));
     }
+    if is_kind(s, &K_FLAG_ON) {
+        return Ok(flag(m, self::arg(s, 1), true));
+    }
+    if is_kind(s, &K_FLAG_OFF) {
+        return Ok(flag(m, self::arg(s, 1), false));
+    }
+    if is_kind(s, &K_NAMED) {
+        let v = mk_arg_val(m, TSyntax::mk(self::arg(s, 3)))?;
+        return Ok(named(m, self::arg(s, 1), v.raw().clone()));
+    }
+    if is_kind(s, &K_NAMED_NO_PAREN) && is_kind(&self::arg(s, 0), &K_IDENT) {
+        log_warning_at(m, s, msg::of_text_string(ls("Obsolete syntax")))?;
+        let v = mk_arg_val(m, TSyntax::mk(self::arg(s, 2)))?;
+        return Ok(named(m, self::arg(s, 0), v.raw().clone()));
+    }
+    throw_error_at(m, s, msg::of_str("Didn't understand as argument"))
 }
 
 /// `mkAppStx name args`: `name args...` as a term application.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.mkAppStx", boxed)]
 pub fn mk_app_stx(m: &mut DocM<'_>, name: TSyntax, args: Obj) -> R<TSyntax> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     names! {
         APP = "Lean.Parser.Term.app";
     }
@@ -1634,33 +1821,6 @@ pub fn str_msg(s: LString) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(s)
 }
 
-/// `refName name`: the reference name, which must be non-empty and made of reference-name
-/// characters.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.refName", boxed)]
-pub fn ref_name(m: &mut DocM<'_>, name: &TSyntax) -> R<LString> {
-    let s = crate::parser::safe::doc_syntax::entries::get_verso_ref_name(name);
-    if s.as_str().is_empty() {
-        return throw_error_at(
-            m,
-            name.raw(),
-            msg::of_str("A reference name may not be empty"),
-        );
-    }
-    if let Some(ch) = s
-        .as_str()
-        .chars()
-        .find(|ch| matches!(ch, '[' | ']' | '^' | '\\' | '\n' | '\t'))
-    {
-        let quoted = slean_init::core_data::init::data::repr::char_quote(ch);
-        let msg = m!(
-            "A reference name may not contain ",
-            msg::of_format(lean_types::init::data::format::basic::Format::text(quoted))
-        );
-        return throw_error_at(m, name.raw(), msg);
-    }
-    Ok(s)
-}
-
 /// The `TSyntax` elements of a `TSyntaxArray` object.
 fn stx_array(o: &Obj) -> Vec<TSyntax> {
     LArray::<TSyntax>::cast_ref(o).iter().cloned().collect()
@@ -1753,9 +1913,6 @@ fn run_expanders(
 /// `elabInline stx`: the syntax of an inline element elaborated to an inline element.
 #[lean_obj::lean_export("Lean.Doc.elabInline", boxed)]
 pub fn elab_inline(m: &mut DocM<'_>, stx: TSyntax) -> R<Inl> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let info = Info::of_doc_info(DocInfo::mk(ElabInfo::mk(
         ELAB_INLINE.get().clone(),
         stx.raw().clone(),
@@ -1767,106 +1924,117 @@ pub fn elab_inline(m: &mut DocM<'_>, stx: TSyntax) -> R<Inl> {
 }
 
 fn elab_inline_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Inl> {
-    let Some(v) = crate::parser::safe::view::inline_view_of(stx.raw()) else {
-        log_error_at(
-            m,
-            stx.raw(),
-            m!("Unsupported syntax ", msg::of_syntax(stx.raw())),
-        )?;
-        return Ok(inline_empty());
-    };
-    use crate::parser::safe::doc_syntax::entries as dsyn;
-    match v.view() {
-        InlineViewView::Text { view_ } => Ok(Inl::text(dsyn::get_verso_text(view_.content()))),
-        InlineViewView::Emph { view_ } => Ok(Inl::emph(elab_inlines(m, view_.content())?)),
-        InlineViewView::Bold { view_ } => Ok(Inl::bold(elab_inlines(m, view_.content())?)),
-        InlineViewView::Link { view_ } => match view_.target().view() {
-            LinkTargetViewView::Url { url, .. } => {
-                let content = elab_inlines(m, view_.content())?;
-                Ok(Inl::link(content, dsyn::get_verso_link_url(url)))
-            }
-            LinkTargetViewView::Ref { name, .. } => {
-                let content = elab_inlines(m, view_.content())?;
-                Ok(Inl::other(delay_link(name.clone()), content))
-            }
-            LinkTargetViewView::_Phantom(..) => unreachable!(),
-        },
-        InlineViewView::Image { view_ } => match view_.target().view() {
-            LinkTargetViewView::Url { url, .. } => Ok(Inl::image(
-                dsyn::get_verso_image_alt(view_.alt()),
-                dsyn::get_verso_link_url(url),
-            )),
-            LinkTargetViewView::Ref { name, .. } => Ok(Inl::other(
-                delay_image(dsyn::get_verso_image_alt(view_.alt()), name.clone()),
-                LArray::new(),
-            )),
-            LinkTargetViewView::_Phantom(..) => unreachable!(),
-        },
-        InlineViewView::Footnote { view_ } => Ok(Inl::other(
-            delay_footnote(view_.name().clone()),
+    use slean_init::core_data::init::meta::defs::tsyntax_get_string as get_string;
+    let s = stx.raw();
+    let str_at = |x: Syntax| get_string(&TSyntax::mk(x));
+    // `` `(inline|$s:str) ``
+    if is_kind(s, &K_TEXT) && is_kind(&arg(s, 0), &K_STR) {
+        return Ok(Inl::text(str_at(arg(s, 0))));
+    }
+    // `` `(inline|_[$inl*]) `` and `` `(inline|*[$inl*]) ``
+    if is_kind(s, &K_EMPH) {
+        return Ok(Inl::emph(elab_inlines(m, arg_args(s, 1).as_obj())?));
+    }
+    if is_kind(s, &K_BOLD) {
+        return Ok(Inl::bold(elab_inlines(m, arg_args(s, 1).as_obj())?));
+    }
+    // `` `(inline|link[$inl*]($url)) `` and `` `(inline|link[$inl*][$name]) ``
+    if is_kind(s, &K_LINK) {
+        let target = arg(s, 3);
+        if is_kind(&target, &K_URL) {
+            let content = elab_inlines(m, arg_args(s, 1).as_obj())?;
+            return Ok(Inl::link(content, str_at(arg(&target, 1))));
+        }
+        if is_kind(&target, &K_REF) {
+            let content = elab_inlines(m, arg_args(s, 1).as_obj())?;
+            return Ok(Inl::other(
+                delay_link(TSyntax::mk(arg(&target, 1))),
+                content,
+            ));
+        }
+    }
+    // `` `(inline|image($alt)($url)) `` and `` `(inline|image($alt)[$name]) ``
+    if is_kind(s, &K_IMAGE) {
+        let target = arg(s, 3);
+        if is_kind(&target, &K_URL) {
+            return Ok(Inl::image(str_at(arg(s, 1)), str_at(arg(&target, 1))));
+        }
+        if is_kind(&target, &K_REF) {
+            let image = delay_image(str_at(arg(s, 1)), TSyntax::mk(arg(&target, 1)));
+            return Ok(Inl::other(image, LArray::new()));
+        }
+    }
+    // `` `(inline|footnote($ref)) ``
+    if is_kind(s, &K_FOOTNOTE) {
+        return Ok(Inl::other(
+            delay_footnote(TSyntax::mk(arg(s, 1))),
             LArray::new(),
-        )),
-        InlineViewView::Linebreak { view_ } => Ok(Inl::linebreak(
-            crate::data::vocab::syntax::get_atom_val(view_.newline()),
-        )),
-        InlineViewView::Code { view_ } => {
-            let content = view_.content().clone();
-            let code = dsyn::get_verso_code(view_.content());
-            if suggestions_enabled(&get_options(m)) {
-                if let Some((b, e)) = get_range(stx.raw()) {
-                    let suggesters = lift(m, |t| code_suggestions_unsafe(t))?;
-                    let mut suggestions: Vec<Obj> = Vec::new();
-                    for suggest in suggesters.iter() {
-                        let suggest = suggest.clone();
-                        let content = content.clone();
-                        let found = try_catch(
-                            m,
-                            |m| {
-                                with_enable_info_tree(m, false, |m| {
-                                    Closure::from_obj(suggest)
-                                        .call(m, vec![content.into_obj()])
-                                        .map_err(Exception::from_obj)
-                                })
-                                .map(Some)
-                            },
-                            |_, _| Ok(None),
-                        )?;
-                        if let Some(found) = found {
-                            suggestions.extend(LArray::<Obj>::from_obj(found).iter().cloned());
-                        }
-                    }
-                    if !suggestions.is_empty() {
-                        elab_inline_code_suggestions(m, stx, &b, &e, suggestions)?;
+        ));
+    }
+    // `` `(inline|line!$s) ``
+    if is_kind(s, &K_LINEBREAK) {
+        return Ok(Inl::linebreak(str_at(arg(s, 1))));
+    }
+    // `` `(inline|code($s)) ``
+    if is_kind(s, &K_CODE) {
+        let content = TSyntax::mk(arg(s, 1));
+        if suggestions_enabled(&get_options(m)) {
+            if let Some((b, e)) = get_range(s) {
+                let suggesters = lift(m, |t| code_suggestions_unsafe(t))?;
+                let mut suggestions: Vec<Obj> = Vec::new();
+                for suggest in suggesters.iter() {
+                    let suggest = suggest.clone();
+                    let content = content.clone();
+                    let found = try_catch(
+                        m,
+                        |m| {
+                            with_enable_info_tree(m, false, |m| {
+                                Closure::from_obj(suggest)
+                                    .call(m, vec![content.into_obj()])
+                                    .map_err(Exception::from_obj)
+                            })
+                            .map(Some)
+                        },
+                        |_, _| Ok(None),
+                    )?;
+                    if let Some(found) = found {
+                        suggestions.extend(LArray::<Obj>::from_obj(found).iter().cloned());
                     }
                 }
+                if !suggestions.is_empty() {
+                    elab_inline_code_suggestions(m, stx, &b, &e, suggestions)?;
+                }
             }
-            Ok(Inl::code(code))
         }
-        InlineViewView::Math { view_ } => Ok(Inl::math(
-            view_.mode(),
-            dsyn::get_verso_code(view_.code().content()),
-        )),
-        InlineViewView::Role { view_ } => {
-            let name = view_.name().clone();
-            let expanders = {
-                let name = name.clone();
-                lift(m, |t| role_expanders_for_unsafe(t, name))?
-            };
-            let args = vec![view_.content().clone(), view_.args().clone()];
-            if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Role)? {
-                return Ok(Inl::from_obj(res));
-            }
-            let env_entries = scoped_state(
-                crate::lean_globals::lean::elab::doc_string::DOC_ROLE_EXT.get(),
-                get_env(m),
-            );
-            let builtins = builtin_ref_get(
-                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get(),
-            );
-            throw_unknown_doc_elem(m, env_entries, builtins, name, ls("role"))
-        }
-        InlineViewView::_Phantom(..) => unreachable!(),
+        return Ok(Inl::code(get_string(&content)));
     }
+    // `` `(inline|\math code($s)) `` and `` `(inline|\displaymath code($s)) ``
+    if is_kind(s, &K_INLINE_MATH) && is_kind(&arg(s, 1), &K_CODE) {
+        return Ok(Inl::math(MathMode::Inline, str_at(arg(&arg(s, 1), 1))));
+    }
+    if is_kind(s, &K_DISPLAY_MATH) && is_kind(&arg(s, 1), &K_CODE) {
+        return Ok(Inl::math(MathMode::Display, str_at(arg(&arg(s, 1), 1))));
+    }
+    // `` `(inline|role{$name $args*}[$inl*]) ``
+    if is_kind(s, &K_ROLE) {
+        let name = TSyntax::mk(arg(s, 1));
+        let expanders = {
+            let name = name.clone();
+            lift(m, |t| role_expanders_for_unsafe(t, name))?
+        };
+        let args = vec![arg_args(s, 5).into_obj(), arg_args(s, 2).into_obj()];
+        if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Role)? {
+            return Ok(Inl::from_obj(res));
+        }
+        let env_entries = scoped_state(
+            crate::lean_globals::lean::elab::doc_string::DOC_ROLE_EXT.get(),
+            get_env(m),
+        );
+        let builtins =
+            builtin_ref_get(crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_ROLES.get());
+        return throw_unknown_doc_elem(m, env_entries, builtins, name, ls("role"));
+    }
+    throw_error_at(m, s, m!("Unsupported syntax ", msg::of_syntax(s)))
 }
 
 /// The suggestions of the code element `stx` (spanning `b` to `e`): a warning offering to insert
@@ -1968,9 +2136,6 @@ fn elab_title(m: &mut DocM<'_>, stx: &Syntax, xs: &Obj) -> R<LArray<Inl>> {
 /// `elabBlock stx`: the syntax of a block element elaborated to a block element.
 #[lean_obj::lean_export("Lean.Doc.elabBlock", boxed)]
 pub fn elab_block(m: &mut DocM<'_>, stx: TSyntax) -> R<Blk> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let info = Info::of_doc_info(DocInfo::mk(ElabInfo::mk(
         ELAB_BLOCK.get().clone(),
         stx.raw().clone(),
@@ -1982,206 +2147,213 @@ pub fn elab_block(m: &mut DocM<'_>, stx: TSyntax) -> R<Blk> {
 }
 
 fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
-    use crate::parser::safe::doc_syntax::entries as dsyn;
-    use lean_types::lean::doc_string::view::{BlockViewView, DescItemViewApi as _};
-    let Some(v) = crate::parser::safe::view::block_view_of(stx.raw()) else {
-        log_error_at(
-            m,
-            stx.raw(),
-            m!("Unsupported syntax: ", msg::of_syntax(stx.raw())),
-        )?;
-        return Ok(block_empty());
+    use slean_init::core_data::init::meta::defs::{
+        tsyntax_get_nat as get_nat, tsyntax_get_string as get_string,
     };
-    match v.view() {
-        BlockViewView::Para { view_ } => Ok(Blk::para(elab_inlines(m, view_.content())?)),
-        BlockViewView::Blockquote { view_ } => {
-            Ok(Blk::blockquote(elab_blocks_of(m, view_.content())?))
+    let s = stx.raw();
+    let str_at = |x: &Syntax| get_string(&TSyntax::mk(x.clone()));
+    let unsupported = |m: &mut DocM<'_>| -> R<Blk> {
+        throw_error_at(m, s, m!("Unsupported syntax: ", msg::of_syntax(s)))
+    };
+    // `` `(block|para[$inls*]) `` and `` `(block| > $blocks*) ``
+    if is_kind(s, &K_PARA) {
+        return Ok(Blk::para(elab_inlines(m, arg_args(s, 1).as_obj())?));
+    }
+    if is_kind(s, &K_BLOCKQUOTE) {
+        return Ok(Blk::blockquote(elab_blocks_of(m, arg_args(s, 1).as_obj())?));
+    }
+    // `` `(block|ul{$[* $itemss*]*}) `` and `` `(block|ol($n){$[* $itemss*]*}) ``
+    if is_kind(s, &K_UL) || is_kind(s, &K_OL) {
+        let ol = is_kind(s, &K_OL);
+        let Some(itemss) = list_items(&arg(s, if ol { 4 } else { 1 })) else {
+            return unsupported(m);
+        };
+        let mut items = Vec::with_capacity(itemss.len());
+        for item in itemss {
+            items.push(ListItem::mk(elab_blocks_of(m, item.as_obj())?));
         }
-        BlockViewView::Ul { view_ } => {
-            let mut items = Vec::new();
-            for item in view_.items().iter() {
-                items.push(ListItem::mk(elab_blocks_of(m, item.contents())?));
-            }
-            Ok(Blk::ul(LArray::from_vec(items)))
+        let items = LArray::from_vec(items);
+        if ol {
+            let n = get_nat(&TSyntax::mk(arg(s, 1)));
+            return Ok(Blk::ol(lean_obj::Int::of_nat(&n), items));
         }
-        BlockViewView::Ol { view_ } => {
-            let mut items = Vec::new();
-            for item in view_.items().iter() {
-                items.push(ListItem::mk(elab_blocks_of(m, item.contents())?));
+        return Ok(Blk::ul(items));
+    }
+    // `` `(block|dl{$items*}) ``, each `` `(desc_item|: $term* => $desc*) ``
+    if is_kind(s, &K_DL) {
+        let mut items = Vec::new();
+        for item in arg_args(s, 1).iter() {
+            let item = item.raw().clone();
+            if !is_kind(&item, &K_DESC) {
+                return crate::elab_decl::do_::basic::throw_unsupported_syntax();
             }
-            Ok(Blk::ol(
-                lean_obj::Int::of_nat(view_.start()),
-                LArray::from_vec(items),
-            ))
+            items.push(with_ref(m, &item, |m| {
+                let term = elab_inlines(m, arg_args(&item, 1).as_obj())?;
+                let desc = elab_blocks_of(m, arg_args(&item, 3).as_obj())?;
+                Ok(DescItem::mk(term, desc))
+            })?);
         }
-        BlockViewView::Dl { view_ } => {
-            let mut items = Vec::new();
-            for item in view_.items().iter() {
-                let r = item.stx().raw().clone();
-                items.push(with_ref(m, &r, |m| {
-                    let term = elab_inlines(m, item.term())?;
-                    let desc = elab_blocks_of(m, item.desc())?;
-                    Ok(DescItem::mk(term, desc))
-                })?);
-            }
-            Ok(Blk::dl(LArray::from_vec(items)))
+        return Ok(Blk::dl(LArray::from_vec(items)));
+    }
+    // `` `(block|[^$ref]: $content*) ``
+    if is_kind(s, &K_FOOTNOTE_REF) {
+        let r = arg(s, 1);
+        let ref_str = str_at(&r);
+        if map_get(get_internal(m).footnotes(), &ref_str).is_some() {
+            return throw_error_at(m, &r, str_msg(ls("Reference already found")));
         }
-        BlockViewView::FootnoteRef { view_ } => {
-            let ref_str = ref_name(m, view_.name())?;
-            if map_get(get_internal(m).footnotes(), &ref_str).is_some() {
-                return throw_error_at(
-                    m,
-                    view_.name().raw(),
-                    str_msg(ls("Reference already found")),
-                );
-            }
-            let content = elab_inlines(m, view_.content())?;
-            let location = view_.name().raw().clone();
-            modify_internal(m, |st| {
-                let f = map_insert(
-                    st.footnotes().clone(),
-                    ref_str,
-                    Ref::mk(Inl::concat(content), location, false),
-                );
-                st.with_footnotes(f)
-            });
-            Ok(block_empty())
-        }
-        BlockViewView::LinkRef { view_ } => {
-            let ref_str = ref_name(m, view_.name())?;
-            if map_get(get_internal(m).urls(), &ref_str).is_some() {
-                return throw_error_at(
-                    m,
-                    view_.name().raw(),
-                    str_msg(ls("Reference already found")),
-                );
-            }
-            let url = dsyn::get_verso_link_ref_url(view_.url());
-            let location = view_.name().raw().clone();
-            modify_internal(m, |st| {
-                let u = map_insert(st.urls().clone(), ref_str, Ref::mk(url, location, false));
-                st.with_urls(u)
-            });
-            Ok(block_empty())
-        }
-        BlockViewView::Directive { view_ } => {
-            let name = view_.name().clone();
-            let expanders = {
-                let name = name.clone();
-                lift(m, |t| directive_expanders_for_unsafe(t, name))?
-            };
-            let args = vec![view_.content().clone(), view_.args().clone()];
-            if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Directive)? {
-                return Ok(Blk::from_obj(res));
-            }
-            let env_entries = scoped_state(
-                crate::lean_globals::lean::elab::doc_string::DOC_DIRECTIVE_EXT.get(),
-                get_env(m),
+        let content = elab_inlines(m, arg_args(s, 3).as_obj())?;
+        modify_internal(m, |st| {
+            let f = map_insert(
+                st.footnotes().clone(),
+                ref_str,
+                Ref::mk(Inl::concat(content), r, false),
             );
-            let builtins = builtin_ref_get(
-                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
-            );
-            throw_unknown_doc_elem(m, env_entries, builtins, name, ls("directive"))
+            st.with_footnotes(f)
+        });
+        return Ok(block_empty());
+    }
+    // `` `(block|[$ref]: $url) ``
+    if is_kind(s, &K_LINK_REF) {
+        let r = arg(s, 1);
+        let ref_str = str_at(&r);
+        if map_get(get_internal(m).urls(), &ref_str).is_some() {
+            return throw_error_at(m, &r, str_msg(ls("Reference already found")));
         }
-        BlockViewView::Codeblock { view_ } => match view_.name_q().get() {
-            None => {
-                let opener = view_.open_fence().clone();
-                let content = view_.content().clone();
-                if suggestions_enabled(&get_options(m)) {
-                    if let Some((b, e)) = get_range(opener.raw()) {
-                        let suggesters = lift(m, |t| code_block_suggestions_unsafe(t))?;
-                        let mut suggestions: Vec<Obj> = Vec::new();
-                        for suggest in suggesters.iter() {
-                            let suggest = suggest.clone();
-                            let content = content.clone();
-                            let found = try_catch(
-                                m,
-                                |m| {
-                                    with_enable_info_tree(m, false, |m| {
-                                        Closure::from_obj(suggest)
-                                            .call(m, vec![content.into_obj()])
-                                            .map_err(Exception::from_obj)
-                                    })
-                                    .map(Some)
-                                },
-                                |_, _| Ok(None),
-                            )?;
-                            if let Some(found) = found {
-                                suggestions.extend(LArray::<Obj>::from_obj(found).iter().cloned());
-                            }
-                        }
-                        if !suggestions.is_empty() {
-                            elab_block_code_suggestions(m, &opener, &b, &e, suggestions)?;
+        let url = str_at(&arg(s, 3));
+        modify_internal(m, |st| {
+            let u = map_insert(st.urls().clone(), ref_str, Ref::mk(url, r, false));
+            st.with_urls(u)
+        });
+        return Ok(block_empty());
+    }
+    // `` `(block| ::: $name $args* { $content*}) ``
+    if is_kind(s, &K_DIRECTIVE) {
+        let name = TSyntax::mk(arg(s, 1));
+        let expanders = {
+            let name = name.clone();
+            lift(m, |t| directive_expanders_for_unsafe(t, name))?
+        };
+        let args = vec![arg_args(s, 4).into_obj(), arg_args(s, 2).into_obj()];
+        if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Directive)? {
+            return Ok(Blk::from_obj(res));
+        }
+        let env_entries = scoped_state(
+            crate::lean_globals::lean::elab::doc_string::DOC_DIRECTIVE_EXT.get(),
+            get_env(m),
+        );
+        let builtins = builtin_ref_get(
+            crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_DIRECTIVES.get(),
+        );
+        return throw_unknown_doc_elem(m, env_entries, builtins, name, ls("directive"));
+    }
+    if is_kind(s, &K_CODEBLOCK) {
+        let info = arg(s, 1);
+        // `` `(block| ```%$opener | $s ```) ``
+        if matches_null(&info, 0) {
+            let opener = TSyntax::mk(arg(s, 0));
+            let content = TSyntax::mk(arg(s, 3));
+            if suggestions_enabled(&get_options(m)) {
+                if let Some((b, e)) = get_range(opener.raw()) {
+                    let suggesters = lift(m, |t| code_block_suggestions_unsafe(t))?;
+                    let mut suggestions: Vec<Obj> = Vec::new();
+                    for suggest in suggesters.iter() {
+                        let suggest = suggest.clone();
+                        let content = content.clone();
+                        let found = try_catch(
+                            m,
+                            |m| {
+                                with_enable_info_tree(m, false, |m| {
+                                    Closure::from_obj(suggest)
+                                        .call(m, vec![content.into_obj()])
+                                        .map_err(Exception::from_obj)
+                                })
+                                .map(Some)
+                            },
+                            |_, _| Ok(None),
+                        )?;
+                        if let Some(found) = found {
+                            suggestions.extend(LArray::<Obj>::from_obj(found).iter().cloned());
                         }
                     }
+                    if !suggestions.is_empty() {
+                        elab_block_code_suggestions(m, &opener, &b, &e, suggestions)?;
+                    }
                 }
-                Ok(Blk::code(dsyn::get_verso_code_block(&content)))
             }
-            Some(name) => {
-                let name = name.clone();
-                let expanders = {
-                    let name = name.clone();
-                    lift(m, |t| code_block_expanders_for_unsafe(t, name))?
-                };
-                let args = vec![view_.content().clone().into_obj(), view_.args().clone()];
-                if let Some(res) =
-                    run_expanders(m, &expanders, args, &name, DocElabKind::CodeBlock)?
-                {
-                    return Ok(Blk::from_obj(res));
-                }
-                let env_entries = scoped_state(
-                    crate::lean_globals::lean::elab::doc_string::DOC_CODE_BLOCK_EXT.get(),
-                    get_env(m),
-                );
-                let builtins = builtin_ref_get(
-                    crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
-                );
-                throw_unknown_doc_elem(m, env_entries, builtins, name, ls("code block"))
-            }
-        },
-        BlockViewView::Command { view_ } => {
-            let name = view_.name().clone();
+            return Ok(Blk::code(get_string(&content)));
+        }
+        // `` `(block| ```$name $args* | $s ```) ``
+        if matches_null(&info, 2) {
+            let name = TSyntax::mk(arg(&info, 0));
             let expanders = {
                 let name = name.clone();
-                lift(m, |t| command_expanders_for_unsafe(t, name))?
+                lift(m, |t| code_block_expanders_for_unsafe(t, name))?
             };
-            let args = vec![view_.args().clone()];
-            if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Command)? {
+            let args = vec![arg(s, 3).into_obj(), arg_args(&info, 1).into_obj()];
+            if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::CodeBlock)? {
                 return Ok(Blk::from_obj(res));
             }
             let env_entries = scoped_state(
-                crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT.get(),
+                crate::lean_globals::lean::elab::doc_string::DOC_CODE_BLOCK_EXT.get(),
                 get_env(m),
             );
             let builtins = builtin_ref_get(
-                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+                crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS.get(),
             );
-            throw_unknown_doc_elem(m, env_entries, builtins, name, ls("document command"))
+            return throw_unknown_doc_elem(m, env_entries, builtins, name, ls("code block"));
         }
-        BlockViewView::Metadata { .. } => {
-            let h = if get_range(stx.raw()).is_some() {
-                let r = stx.raw().clone();
-                lift(m, |t| {
-                    message_hint(
-                        t,
-                        str_msg(ls("Remove it")),
-                        vec![hint_suggestion(ls(""))],
-                        Some(r),
-                    )
-                })?
-            } else {
-                str_msg(ls(""))
-            };
-            log_error(m, m!("Part metadata is not supported in docstrings.", h))?;
-            Ok(block_empty())
-        }
-        BlockViewView::Header { .. } => throw_error_at(
-            m,
-            stx.raw(),
-            m!("Unsupported syntax: ", msg::of_syntax(stx.raw())),
-        ),
-        BlockViewView::_Phantom(..) => unreachable!(),
+        return unsupported(m);
     }
+    // `` `(block| command{$name $args*}) ``
+    if is_kind(s, &K_COMMAND) {
+        let name = TSyntax::mk(arg(s, 1));
+        let expanders = {
+            let name = name.clone();
+            lift(m, |t| command_expanders_for_unsafe(t, name))?
+        };
+        let args = vec![arg_args(s, 2).into_obj()];
+        if let Some(res) = run_expanders(m, &expanders, args, &name, DocElabKind::Command)? {
+            return Ok(Blk::from_obj(res));
+        }
+        let env_entries = scoped_state(
+            crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT.get(),
+            get_env(m),
+        );
+        let builtins = builtin_ref_get(
+            crate::lean_globals::lean::elab::doc_string::BUILTIN_DOC_COMMANDS.get(),
+        );
+        return throw_unknown_doc_elem(m, env_entries, builtins, name, ls("document command"));
+    }
+    // `` `(block|%%%$_*%%%) ``
+    if is_kind(s, &K_METADATA_BLOCK) && is_kind(&arg(s, 1), &K_STRUCT_INST_FIELDS) {
+        let h = if get_range(s).is_some() {
+            let r = s.clone();
+            lift(m, |t| {
+                message_hint(
+                    t,
+                    str_msg(ls("Remove it")),
+                    vec![hint_suggestion(ls(""))],
+                    Some(r),
+                )
+            })?
+        } else {
+            str_msg(ls(""))
+        };
+        log_error(m, m!("Part metadata is not supported in docstrings.", h))?;
+        return Ok(block_empty());
+    }
+    unsupported(m)
+}
+
+/// `$[* $itemss*]*`'s lists: each item a `Lean.Doc.Syntax.li` node, its blocks its children at 1;
+/// `None` when one is not.
+fn list_items(items: &Syntax) -> Option<Vec<LArray<TSyntax>>> {
+    let items = slean_init::core_data::init::prelude::syntax_get_args(items);
+    items
+        .iter()
+        .map(|li| is_kind(li, &K_LI).then(|| arg_args(li, 1)))
+        .collect()
 }
 
 /// The suggestions of the anonymous code block opened by `opener` (spanning `b` to `e`): a warning
@@ -2230,6 +2402,14 @@ pub fn take_first_q(xs: &[TSyntax]) -> Option<(TSyntax, Vec<TSyntax>)> {
     xs.split_first().map(|(x, rest)| (x.clone(), rest.to_vec()))
 }
 
+/// `` `(block|header($n){$name*}) ``'s level (`n.getNat`) and title.
+fn header_of(x: &Syntax) -> Option<(Nat, LArray<TSyntax>)> {
+    is_kind(x, &K_HEADER).then(|| {
+        let n = slean_init::core_data::init::meta::defs::tsyntax_get_nat(&TSyntax::mk(arg(x, 1)));
+        (n, arg_args(x, 4))
+    })
+}
+
 /// `elabBlocks' level`: the blocks before the first header of `level` or shallower, then the
 /// parts of the headers of exactly `level`, consuming the blocks they cover.
 pub fn elab_blocks_prime(
@@ -2237,28 +2417,20 @@ pub fn elab_blocks_prime(
     level: usize,
     blocks: &mut Vec<TSyntax>,
 ) -> R<(Vec<Blk>, Vec<Prt>)> {
-    use lean_types::lean::doc_string::view::BlockViewView;
     let mut pre = Vec::new();
     let mut sub = Vec::new();
     loop {
         let Some((x, xs)) = take_first_q(blocks) else {
             break;
         };
-        let header =
-            crate::parser::safe::view::block_view_of(x.raw()).and_then(|v| match v.view() {
-                BlockViewView::Header { view_ } => {
-                    Some((view_.level().clone(), view_.content().clone()))
-                }
-                _ => None,
-            });
-        if let Some((n, header_name)) = header {
+        if let Some((n, header_name)) = header_of(x.raw()) {
             let lvl = Nat::small(level);
             if n < lvl {
                 return Ok((pre, sub));
             } else if n == lvl {
                 *blocks = xs;
                 let (content, sub_parts) = elab_blocks_prime(m, level + 1, blocks)?;
-                let title = elab_title(m, x.raw(), &header_name)?;
+                let title = elab_title(m, x.raw(), header_name.as_obj())?;
                 let md_title = markdown_title(m, &title)?;
                 sub.push(Prt::mk(
                     title,
@@ -2308,22 +2480,11 @@ pub fn elab_mod_snippet_prime(
     level: Nat,
     blocks: &Obj,
 ) -> R<Snippet> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let blocks = LArray::<TSyntax>::cast_ref(blocks);
-    use lean_types::lean::doc_string::view::BlockViewView;
     let mut snippet = Snippet::mk(LArray::new(), LArray::new(), range);
     let mut max_level = level;
     for b in blocks.iter() {
-        let header =
-            crate::parser::safe::view::block_view_of(b.raw()).and_then(|v| match v.view() {
-                BlockViewView::Header { view_ } => {
-                    Some((view_.level().clone(), view_.content().clone()))
-                }
-                _ => None,
-            });
-        if let Some((n, content)) = header {
+        if let Some((n, content)) = header_of(b.raw()) {
             if n > max_level {
                 let max = max_level.to_small().unwrap_or(usize::MAX);
                 let got = n.to_small().unwrap_or(usize::MAX);
@@ -2337,7 +2498,7 @@ pub fn elab_mod_snippet_prime(
                 log_error_at(m, b.raw(), msg)?;
             } else {
                 max_level = nat_succ(&n);
-                let title = elab_title(m, b.raw(), &content)?;
+                let title = elab_title(m, b.raw(), content.as_obj())?;
                 let Some(header_range) = get_declaration_range_q(m, b.raw())?.get().cloned() else {
                     return throw_error_at(
                         m,
@@ -2371,11 +2532,9 @@ pub fn elab_mod_snippet_prime(
 /// references, which are marked seen.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.fixupInline", boxed)]
 pub fn fixup_inline(m: &mut DocM<'_>, inl: Inl) -> R<Inl> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabFootnote, ElabImage, ElabLink};
     use lean_types::lean::elab::doc_string::{ElabFootnoteApi, ElabImageApi, ElabLinkApi};
+    use slean_init::core_data::init::meta::defs::tsyntax_get_string as get_string;
     match inl.view() {
         InlineView::Concat { content } => Ok(Inl::concat(fixup_inlines(m, content)?)),
         InlineView::Emph { content } => Ok(Inl::emph(fixup_inlines(m, content)?)),
@@ -2410,7 +2569,7 @@ pub fn fixup_inline(m: &mut DocM<'_>, inl: Inl) -> R<Inl> {
                 .clone();
             if let Some(v) = dynamic_get(&val, &link_t) {
                 let name = ElabLink::cast_ref(v).name().clone();
-                let name_str = ref_name(m, &name)?;
+                let name_str = get_string(&name);
                 if let Some(r) = map_get(get_internal(m).urls(), &name_str).cloned() {
                     let url = r.content().clone();
                     if !r.seen() {
@@ -2433,7 +2592,7 @@ pub fn fixup_inline(m: &mut DocM<'_>, inl: Inl) -> R<Inl> {
                     let im = ElabImage::cast_ref(v);
                     (im.alt().clone(), im.name().clone())
                 };
-                let name_str = ref_name(m, &name)?;
+                let name_str = get_string(&name);
                 if let Some(r) = map_get(get_internal(m).urls(), &name_str).cloned() {
                     let url = r.content().clone();
                     if !r.seen() {
@@ -2453,7 +2612,7 @@ pub fn fixup_inline(m: &mut DocM<'_>, inl: Inl) -> R<Inl> {
             }
             if let Some(v) = dynamic_get(&val, &foot_t) {
                 let name = ElabFootnote::cast_ref(v).name().clone();
-                let name_str = ref_name(m, &name)?;
+                let name_str = get_string(&name);
                 if let Some(r) = map_get(get_internal(m).footnotes(), &name_str).cloned() {
                     let content = r.content().clone();
                     if !r.seen() {
@@ -2626,9 +2785,6 @@ pub fn without_exporting<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>) -> R
 /// warned about.
 #[lean_obj::lean_export("Lean.Doc.elabBlocks", boxed)]
 pub fn elab_blocks(m: &mut DocM<'_>, blocks: Obj) -> R<Prod<LArray<Blk>, LArray<Prt>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     without_exporting(m, |m| {
         let mut st: Vec<TSyntax> = stx_array(&blocks);
         let (bs, ps) = elab_blocks_prime(m, 0, &mut st)?;
@@ -2646,9 +2802,6 @@ pub fn elab_mod_snippet(
     blocks: &Obj,
     nesting_level: Nat,
 ) -> R<Snippet> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let s = elab_mod_snippet_prime(m, range, nesting_level, blocks)?;
     let s = fixup_snippet(m, s)?;
     warn_unused_refs(m)?;
@@ -2761,10 +2914,6 @@ pub mod builtin;
 // The checks of documentation extensions and the generator of their wrappers (batch 3).
 
 names! {
-    ROLE_VIEW_NAME = "Lean.Doc.RoleView";
-    DIRECTIVE_VIEW_NAME = "Lean.Doc.DirectiveView";
-    CODE_BLOCK_VIEW_NAME = "Lean.Doc.CodeBlockView";
-    COMMAND_VIEW_NAME = "Lean.Doc.CommandView";
     OPT_PARAM = "optParam";
     MANY_NAME = "Lean.Doc.many";
     FLAG_NAME = "Lean.Doc.flag";
@@ -2777,12 +2926,15 @@ names! {
     BIND_BIND = "Bind.bind";
     STATE_T = "StateT";
     LIFT_M = "liftM";
-    PARSER_ARG = "Lean.Doc.Parser.arg";
-    TAKE_POSITIONAL = "Lean.Doc.takePositional";
-    TAKE_NAMED = "Lean.Doc.takeNamed";
-    TAKE_MANY = "Lean.Doc.takeMany";
-    TAKE_FLAG = "Lean.Doc.takeFlag";
-    NO_MORE_ARGS = "Lean.Doc.noMoreArgs";
+    TSYNTAX_NAME = "Lean.TSyntax";
+    TSYNTAX_ARRAY_NAME = "Lean.TSyntaxArray";
+    INLINE_CAT = "inline";
+    DOC_ARG_CAT = "doc_arg";
+    GET_POSITIONAL = "Lean.Doc.getPositional";
+    GET_NAMED = "Lean.Doc.getNamed";
+    GET_MANY = "Lean.Doc.getMany";
+    GET_FLAG = "Lean.Doc.getFlag";
+    DONE = "Lean.Doc.done";
     GET_ARGS = "getArgs";
 }
 
@@ -2825,121 +2977,6 @@ fn find_const(
     smap_find_const(consts.as_obj(), decl_name).get().cloned()
 }
 
-/// `checkContentParamType declName expected`: the declaration's last parameter has type
-/// `expected`.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.checkContentParamType", boxed)]
-pub fn check_content_param_type(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: Name,
-    expected: lean_types::lean::expr::Expr,
-) -> R<()> {
-    use crate::core::rt::CoreOps;
-    use crate::meta::basic::MetaOps;
-    let env = m.inner().env();
-    let Some(ci) = find_const(env, &decl_name) else {
-        let msg = m!(
-            "`",
-            crate::data::vocab::message_format::of_const_name_port(decl_name, false),
-            "` not found"
-        );
-        return meta_throw(m, msg);
-    };
-    let ty = crate::data::vocab::declaration::ci_type(&ci);
-    m.forall_telescope(ty, false, |m, args, _| {
-        let Some(fin) = args.len().checked_sub(1).and_then(|i| args.get(i)).cloned() else {
-            let msg = m!(
-                "Expected a content parameter on `",
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-                "`"
-            );
-            return meta_throw(m, msg);
-        };
-        let fvar_id = crate::data::vocab::expr::fvar_id_bang(&fin);
-        let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
-        let ty = crate::data::vocab::local_context::ty(&decl);
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(m, ty.clone(), expected.clone())? {
-            let msg = m!(
-                "Expected type of last parameter to `",
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-                "` to be `",
-                msg::of_expr(&expected),
-                "` but got `",
-                msg::of_expr(&ty),
-                "`"
-            );
-            return meta_throw(m, msg);
-        }
-        Ok(())
-    })
-}
-
-/// `checkSuggester declName contentType suggestionType`: the declaration takes one parameter of
-/// type `contentType` and returns `DocM (Array suggestionType)`; its name.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.checkSuggester", boxed)]
-pub fn check_suggester(
-    t: &mut TermM<'_>,
-    decl_name: Name,
-    content_type: lean_types::lean::expr::Expr,
-    suggestion_type: lean_types::lean::expr::Expr,
-) -> R<Name> {
-    use crate::core::rt::CoreOps;
-    let arr = crate::meta::app_builder::exports::mk_app_m(
-        t.inner_mut(),
-        ARRAY_NAME.get().clone(),
-        LArray::from_vec(vec![suggestion_type]),
-    )?;
-    let ret_type = crate::meta::app_builder::exports::mk_app_m(
-        t.inner_mut(),
-        DOC_M_NAME.get().clone(),
-        LArray::from_vec(vec![arr]),
-    )?;
-    let env = t.inner().inner().env();
-    let Some(ci) = find_const(env, &decl_name) else {
-        let msg = m!(
-            "`",
-            crate::data::vocab::message_format::of_const_name_port(decl_name, false),
-            "` not found"
-        );
-        return term_throw(t, msg);
-    };
-    let ty = crate::data::vocab::declaration::ci_type(&ci);
-    let (dn, rt) = (
-        lean_obj::Shared::new(decl_name.clone()),
-        lean_obj::Shared::new(ret_type.clone()),
-    );
-    term_forall_telescope(t, ty, move |t, args, ret| {
-        let ret_type = rt.get();
-        let decl_name = dn.get().clone();
-        if args.len() != 1 {
-            let msg = m!(
-                "Expected exactly one parameter to `",
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-                "`"
-            );
-            return term_throw(t, msg);
-        }
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(
-            t.inner_mut(),
-            ret.clone(),
-            ret_type.clone(),
-        )? {
-            let msg = m!(
-                "Expected return type of `",
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-                "` to be `",
-                msg::of_expr(&ret_type),
-                "` but got `",
-                msg::of_expr(&ret),
-                "`"
-            );
-            return term_throw(t, msg);
-        }
-        Ok(Obj::boxed(0))
-    })?;
-    check_content_param_type(t.inner_mut(), decl_name.clone(), content_type)?;
-    Ok(decl_name)
-}
-
 /// `throwError msg` at `TermElabM`.
 fn term_throw<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
     crate::doc::log::throw_error(t, msg)
@@ -2966,16 +3003,6 @@ fn term_forall_telescope(
     })
 }
 
-/// `elementViews`: the view of each kind of document element, with a description of the element.
-fn element_views() -> Vec<(Name, &'static str)> {
-    vec![
-        (ROLE_VIEW_NAME.get().clone(), "role"),
-        (DIRECTIVE_VIEW_NAME.get().clone(), "directive"),
-        (CODE_BLOCK_VIEW_NAME.get().clone(), "code block"),
-        (COMMAND_VIEW_NAME.get().clone(), "block-level command"),
-    ]
-}
-
 /// `mkLambdaFVars xs e` with the default options.
 fn lambda_fvars(
     m: &mut lean_types::monad::MetaM<'_>,
@@ -2994,16 +3021,16 @@ fn lambda_fvars(
     )
 }
 
-/// `genWrapper declName argType retType view?`: the `declName ++ getArgs` wrapper that reads the
-/// declaration's arguments (positional, named, `many`, `flag` and the element's view) from a
-/// document's argument syntax and then calls it; an existing wrapper is checked and reused.
+/// `genWrapper declName argType retType`: the `declName ++ getArgs` wrapper that reads the
+/// declaration's arguments (positional, named, `many` and `flag`) from a document's argument
+/// syntax and then calls it, after checking the types of its last parameter (`argType`, when
+/// given) and its result (`DocM retType`).
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.genWrapper", boxed)]
 pub fn gen_wrapper(
     t: &mut TermM<'_>,
     decl_name: Name,
     arg_type: LOption<lean_types::lean::expr::Expr>,
     ret_type: lean_types::lean::expr::Expr,
-    view_q: LOption<Prod<lean_types::lean::expr::Expr, Name>>,
 ) -> R<Name> {
     use crate::core::rt::CoreOps;
     use crate::meta::basic::MetaOps;
@@ -3012,7 +3039,7 @@ pub fn gen_wrapper(
         DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
     };
     use lean_types::lean::elab::doc_string::{ArgSpec, ArgSpecApi};
-    use lean_types::lean::expr::{Expr, ExprApi};
+    use lean_types::lean::expr::Expr;
     let env = t.inner().inner().env();
     let Some(ci) = find_const(env, &decl_name) else {
         let msg = m!(
@@ -3023,20 +3050,14 @@ pub fn gen_wrapper(
         return term_throw(t, msg);
     };
     let arg_spec = {
-        let (decl_name, arg_type, ret_type, view_q) = (
+        let (decl_name, arg_type, ret_type) = (
             lean_obj::Shared::new(decl_name.clone()),
             lean_obj::Shared::new(arg_type.clone()),
             lean_obj::Shared::new(ret_type.clone()),
-            lean_obj::Shared::new(view_q.clone()),
         );
         let ty = crate::data::vocab::declaration::ci_type(&ci);
         term_forall_telescope(t, ty, move |t, args, ret| {
-            let (decl_name, arg_type, ret_type, view_q) = (
-                decl_name.get(),
-                arg_type.get(),
-                ret_type.get(),
-                view_q.get(),
-            );
+            let (decl_name, arg_type, ret_type) = (decl_name.get(), arg_type.get(), ret_type.get());
             let ofc =
                 |n: &Name| crate::data::vocab::message_format::of_const_name_port(n.clone(), false);
             let mut arg_spec: Vec<ArgSpec> = Vec::new();
@@ -3052,95 +3073,10 @@ pub fn gen_wrapper(
                     crate::meta::meta_basic::exports::fvar_id_get_decl(t.inner_mut(), fvar_id)?;
                 let name = crate::data::vocab::local_context::user_name(&local_decl);
                 let arg_ty = crate::data::vocab::local_context::ty(&local_decl);
-                let as_view = match view_q.get() {
-                    Some(p) => {
-                        let (view_ty, get) = (p.fst().clone(), p.snd().clone());
-                        let eq = crate::meta::meta_basic::exports::is_expr_def_eq(
-                            t.inner_mut(),
-                            arg_ty.clone(),
-                            view_ty.clone(),
-                        )?;
-                        if eq { Some((view_ty, get)) } else { None }
-                    }
-                    None => None,
-                };
-                let prev_view = arg_spec.iter().find_map(|s| {
-                    let _ = s;
-
-                    None
-                });
-                if let Some(prev) = prev_view {
-                    let msg = if as_view.is_some() {
-                        m!(
-                            "`",
-                            ofc(&decl_name),
-                            "` takes the view of the element twice, as `",
-                            msg::of_name(&prev),
-                            "` and as `",
-                            msg::of_name(&name),
-                            "`, but there can be at most one view."
-                        )
-                    } else {
-                        m!(
-                            "`",
-                            ofc(&decl_name),
-                            "` takes the argument `",
-                            msg::of_name(&name),
-                            "` after the view `",
-                            msg::of_name(&prev),
-                            "`. Arguments must precede a view."
-                        )
-                    };
-                    return term_throw(t, msg);
-                }
-                let mut other_view: Option<(Name, &str)> = None;
-                if as_view.is_none() {
-                    for (view_name, kind) in element_views() {
-                        let c0 = Expr::r#const(view_name.clone(), List::nil());
-                        if crate::meta::meta_basic::exports::is_expr_def_eq(
-                            t.inner_mut(),
-                            arg_ty.clone(),
-                            c0,
-                        )? {
-                            other_view = Some((view_name, kind));
-                        }
-                    }
-                }
-                if let Some((view_name, kind)) = other_view {
-                    let msg = match view_q.get() {
-                        Some(p) => m!(
-                            "`",
-                            ofc(&decl_name),
-                            "` takes `",
-                            msg::of_name(&name),
-                            " : ",
-                            ofc(&view_name),
-                            "`, which is the view of a ",
-                            msg::of_str(kind),
-                            ". Use `",
-                            msg::of_expr(p.fst()),
-                            "` instead."
-                        ),
-                        None => m!(
-                            "`",
-                            ofc(&decl_name),
-                            "` takes `",
-                            msg::of_name(&name),
-                            " : ",
-                            ofc(&view_name),
-                            "`, which is the view of a ",
-                            msg::of_str(kind),
-                            ". This extension has no view."
-                        ),
-                    };
-                    return term_throw(t, msg);
-                }
                 let arity = |n: &Name, k: usize| {
                     crate::data::vocab::expr::is_app_of_arity_prime(&arg_ty, n, Nat::small(k))
                 };
-                if let Some((view_ty, get)) = as_view {
-                    let _ = (&view_ty, &get);
-                } else if arity(OPT_PARAM.get(), 2) {
+                if arity(OPT_PARAM.get(), 2) {
                     let n2 = Nat::small(2);
                     let ty0 = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
                         &arg_ty,
@@ -3188,6 +3124,33 @@ pub fn gen_wrapper(
                     arg_spec.push(ArgSpec::positional(name, arg_ty));
                 }
             }
+            if args.is_empty() {
+                let msg = m!("Expected at least one parameter to `", ofc(&decl_name), "`");
+                return term_throw(t, msg);
+            }
+            if let Some(expected) = arg_type.get() {
+                let fin = args.get(args.len() - 1).expect("a last parameter").clone();
+                let fvar_id = crate::data::vocab::expr::fvar_id_bang(&fin);
+                let local_decl =
+                    crate::meta::meta_basic::exports::fvar_id_get_decl(t.inner_mut(), fvar_id)?;
+                let ty = crate::data::vocab::local_context::ty(&local_decl);
+                if !crate::meta::meta_basic::exports::is_expr_def_eq(
+                    t.inner_mut(),
+                    ty.clone(),
+                    expected.clone(),
+                )? {
+                    let msg = m!(
+                        "Expected type of last parameter to `",
+                        ofc(&decl_name),
+                        "` to be `",
+                        msg::of_expr(expected),
+                        "` but got `",
+                        msg::of_expr(&ty),
+                        "`"
+                    );
+                    return term_throw(t, msg);
+                }
+            }
             let expected = crate::meta::app_builder::exports::mk_app_m(
                 t.inner_mut(),
                 DOC_M_NAME.get().clone(),
@@ -3216,9 +3179,15 @@ pub fn gen_wrapper(
         .iter()
         .cloned()
         .collect();
+    // `inls`, made and unused.
+    let inls = syntax_kinds_lit(t.inner_mut(), INLINE_CAT.get())?;
+    crate::meta::app_builder::exports::mk_app_m(
+        t.inner_mut(),
+        TSYNTAX_ARRAY_NAME.get().clone(),
+        LArray::from_vec(vec![inls]),
+    )?;
     let parser = match arg_type.get() {
         Some(at) => {
-            check_content_param_type(t.inner_mut(), decl_name.clone(), at.clone())?;
             let bn = crate::doc::log::mk_fresh_binder_name(t);
             let dn = decl_name.clone();
             t.inner_mut().with_local_decl(
@@ -3236,83 +3205,40 @@ pub fn gen_wrapper(
     };
     let parser_ty =
         crate::meta::infer_type::exports::infer_type_imp(t.inner_mut(), parser.clone())?;
+    // `mkFreshUserName (declName ++ `getArgs)`, its name unused.
+    crate::env::core_m_ops::mk_fresh_user_name(
+        t.inner_mut().inner_mut(),
+        name_append(&decl_name, GET_ARGS.get()),
+    )?;
     let name = name_append(&decl_name, GET_ARGS.get());
     let env = t.inner().inner().env();
-    match crate::env::environment::find_q(env, name.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(existing) => {
-            let ty_eq = crate::meta::meta_basic::exports::is_expr_def_eq(
-                t.inner_mut(),
-                crate::data::vocab::declaration::ci_type(&existing),
-                parser_ty,
-            )?;
-            let val_eq = match crate::data::vocab::declaration::value_q(existing, false)
-                .get()
-                .cloned()
-            {
-                Some(v) => {
-                    crate::meta::meta_basic::exports::is_expr_def_eq(t.inner_mut(), v, parser)?
-                }
-                None => false,
-            };
-            if !(ty_eq && val_eq) {
-                let msg = m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(name.clone(), false),
-                    "` is not the wrapper for `",
-                    crate::data::vocab::message_format::of_const_name_port(
-                        decl_name.clone(),
-                        false
-                    ),
-                    "`"
-                );
-                return term_throw(t, msg);
-            }
-        }
-        None => {
-            let env = t.inner().inner().env();
-            let is_meta =
-                crate::compiler_ir::compiler::meta_attr::is_marked_meta(env, decl_name.clone());
-            let val = DefinitionVal::mk(
-                ConstantVal::mk(name.clone(), List::nil(), parser_ty),
-                parser,
-                ReducibilityHints::regular(0),
-                DefinitionSafety::Safe,
-                List::from_vec(vec![name.clone()]),
-            );
-            crate::env::add_decl::add_and_compile(
-                t.inner_mut().inner_mut(),
-                Declaration::defn_decl(val),
-                true,
-                is_meta,
-            )?;
-            let env = t.inner().inner().env();
-            let doc = crate::parser::safe::doc_extension::rest::find_internal_doc_string_q(
-                env,
-                decl_name.clone(),
-                true,
-            );
-            let doc = match doc {
-                Ok(d) => d,
-                Err(e) => {
-                    use lean_types::lean::exception::ExceptionApi;
-                    let r = t.inner().inner().ctx().r#ref().clone();
-                    let s = slean_init::system::init::system::io_error::to_string(e);
-                    return Err(Exception::error(r, msg::of_text_string(s)));
-                }
-            };
-            if doc.get().is_some() {
-                crate::doc::doc_string::add::add_inherited_doc_string_term(
-                    t,
-                    name.clone(),
-                    decl_name.clone(),
-                )?;
-            }
-        }
-    }
+    let is_meta = crate::compiler_ir::compiler::meta_attr::is_marked_meta(env, decl_name.clone());
+    let val = DefinitionVal::mk(
+        ConstantVal::mk(name.clone(), List::nil(), parser_ty),
+        parser,
+        ReducibilityHints::regular(0),
+        DefinitionSafety::Safe,
+        List::from_vec(vec![name.clone()]),
+    );
+    crate::env::add_decl::add_and_compile(
+        t.inner_mut().inner_mut(),
+        Declaration::defn_decl(val),
+        true,
+        is_meta,
+    )?;
     Ok(name)
+}
+
+/// `mkListLit (.const ``SyntaxNodeKind []) [toExpr kind]`.
+fn syntax_kinds_lit(
+    m: &mut lean_types::monad::MetaM<'_>,
+    kind: &Name,
+) -> R<lean_types::lean::expr::Expr> {
+    crate::meta::app_builder::mk_list_lit(
+        m,
+        SYNTAX_NODE_KIND.get().clone(),
+        &[crate::data::vocab::to_expr::name_to_expr_aux(kind.clone())],
+    )
 }
 
 /// `genWrapper.build i argSpec args body`: the wrapper's body from the `i`th argument on.
@@ -3340,7 +3266,7 @@ pub fn gen_wrapper_build(
             ArgSpecView::Positional { name, r#type } => {
                 let a = app_opt_m(
                     m,
-                    TAKE_POSITIONAL.get(),
+                    GET_POSITIONAL.get(),
                     vec![Some(r#type.clone()), None, Some(to_expr_name(name))],
                 )?;
                 (a, name.clone(), r#type.clone())
@@ -3356,13 +3282,13 @@ pub fn gen_wrapper_build(
                     Some(to_expr_name(name)),
                     Some(default.clone()),
                 ];
-                let a = app_opt_m(m, TAKE_NAMED.get(), xs)?;
+                let a = app_opt_m(m, GET_NAMED.get(), xs)?;
                 (a, name.clone(), r#type.clone())
             }
             ArgSpecView::Many { name, r#type } => {
                 let a = app_opt_m(
                     m,
-                    TAKE_MANY.get(),
+                    GET_MANY.get(),
                     vec![Some(r#type.clone()), None, Some(to_expr_name(name))],
                 )?;
                 let arr = app_m(m, ARRAY_NAME.get(), vec![r#type.clone()])?;
@@ -3378,7 +3304,7 @@ pub fn gen_wrapper_build(
                     .clone(),
                     List::nil(),
                 );
-                let a = app_m(m, TAKE_FLAG.get(), vec![to_expr_name(name), d])?;
+                let a = app_m(m, GET_FLAG.get(), vec![to_expr_name(name), d])?;
                 (
                     a,
                     name.clone(),
@@ -3395,12 +3321,10 @@ pub fn gen_wrapper_build(
         })?;
         app_m(m, BIND_BIND.get(), vec![arg, k])
     } else {
-        let last = app_m(m, NO_MORE_ARGS.get(), Vec::new())?;
-        let arr = app_m(
-            m,
-            ARRAY_NAME.get(),
-            vec![t_syntax_of_cat(PARSER_ARG.get().clone())],
-        )?;
+        let last = app_m(m, DONE.get(), Vec::new())?;
+        let kinds = syntax_kinds_lit(m, DOC_ARG_CAT.get())?;
+        let stx = app_m(m, TSYNTAX_NAME.get(), vec![kinds])?;
+        let arr = app_m(m, ARRAY_NAME.get(), vec![stx])?;
         let doc_m = app_m(m, DOC_M_NAME.get(), Vec::new())?;
         let st = app_m(m, STATE_T.get(), vec![arr, doc_m])?;
         let bn = crate::doc::log::mk_fresh_binder_name(m);
@@ -3432,9 +3356,6 @@ pub fn gen_wrapper_build_entry(
     args: LArray<lean_types::lean::expr::Expr>,
     body: LOption<lean_types::lean::expr::Expr>,
 ) -> R<lean_types::lean::expr::Expr> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let specs: Vec<_> = arg_spec.iter().cloned().collect();
     let i = i.to_small().map(|n| n as usize).unwrap_or(usize::MAX);
     gen_wrapper_build(
@@ -3738,26 +3659,21 @@ fn from_doc_arg(
     })
 }
 
-/// `takePositional name`: the first positional argument, removed from the arguments.
-#[lean_obj::lean_export("Lean.Doc.takePositional", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn take_positional(
+/// `getPositional name`: the first positional argument (`` `(doc_arg|$v:arg_val) ``), removed from
+/// the arguments.
+#[lean_obj::lean_export("Lean.Doc.getPositional", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+pub fn get_positional(
     m: &mut DocM<'_>,
     inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
     name: Name,
     args: Args,
 ) -> R<Prod<Obj, Args>> {
-    use lean_types::lean::doc_string::view::ArgViewView;
     for i in 0..args.len() {
-        let a = args.get(i).unwrap();
-        let Some(view) = crate::parser::safe::view::arg_view_of(a.raw()) else {
-            continue;
-        };
-        if let ArgViewView::Anon { val, .. } = view.view() {
+        let a = args.get(i).unwrap().raw().clone();
+        if is_kind(&a, &K_ANON) {
             let rest = remove_arg(&args, i);
-            let v = {
-                let val = val.clone();
-                lift(m, |t| doc_arg_of_syntax(t, val))?
-            };
+            let v = TSyntax::mk(arg(&a, 0));
+            let v = lift(m, |t| doc_arg_of_syntax(t, v))?;
             let r = from_doc_arg(m, &inst, v.into_obj())?;
             return Ok(Prod::new(r, rest));
         }
@@ -3768,9 +3684,9 @@ pub fn take_positional(
     )
 }
 
-/// `takeNamed name default`: the named argument `name`, removed from the arguments, or `default`.
-#[lean_obj::lean_export("Lean.Doc.takeNamed", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn take_named(
+/// `getNamed name default`: the named argument `name`, removed from the arguments, or `default`.
+#[lean_obj::lean_export("Lean.Doc.getNamed", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
+pub fn get_named(
     m: &mut DocM<'_>,
     inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
     name: &Name,
@@ -3779,7 +3695,7 @@ pub fn take_named(
 ) -> R<Prod<Obj, Args>> {
     let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(name);
     for i in 0..args.len() {
-        let a = args.get(i).unwrap().clone();
+        let a = args.get(i).unwrap().raw().clone();
         if let Some(p) = as_named(a).get() {
             let (x, v) = (p.fst().clone(), p.snd().clone());
             let xid = slean_init::core_data::init::prelude::name_erase_macro_scopes(
@@ -3796,9 +3712,9 @@ pub fn take_named(
     Ok(Prod::new(default, args))
 }
 
-/// `takeMany name`: every named argument `name`, removed from the arguments.
-#[lean_obj::lean_export("Lean.Doc.takeMany", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn take_many(
+/// `getMany name`: every named argument `name`, removed from the arguments.
+#[lean_obj::lean_export("Lean.Doc.getMany", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+pub fn get_many(
     m: &mut DocM<'_>,
     inst: lean_types::lean::elab::doc_string::FromDocArg<Obj>,
     name: &Name,
@@ -3808,7 +3724,7 @@ pub fn take_many(
     let mut this_arg = Vec::new();
     let mut others = Vec::new();
     for a in args.iter() {
-        if let Some(p) = as_named(a.clone()).get() {
+        if let Some(p) = as_named(a.raw().clone()).get() {
             let (x, v) = (p.fst().clone(), p.snd().clone());
             let xid = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                 &slean_init::core_data::init::prelude::syntax_get_id(x.raw()),
@@ -3828,9 +3744,9 @@ pub fn take_many(
     Ok(Prod::new(LArray::from_vec(out), LArray::from_vec(others)))
 }
 
-/// `takeFlag name default`: the flag `name`, removed from the arguments, or `default`.
-#[lean_obj::lean_export("Lean.Doc.takeFlag", boxed)]
-pub fn take_flag(
+/// `getFlag name default`: the flag `name`, removed from the arguments, or `default`.
+#[lean_obj::lean_export("Lean.Doc.getFlag", boxed)]
+pub fn get_flag(
     _m: &mut DocM<'_>,
     name: &Name,
     default: bool,
@@ -3840,7 +3756,7 @@ pub fn take_flag(
     let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(name);
     for i in 0..args.len() {
         let a = args.get(i).unwrap().clone();
-        if let Some(p) = take_flag_as_flag(a).get() {
+        if let Some(p) = get_flag_as_flag(a).get() {
             let (x, v) = (p.fst().clone(), p.snd().get());
             let xid = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                 &slean_init::core_data::init::prelude::syntax_get_id(x.raw()),
@@ -3853,85 +3769,32 @@ pub fn take_flag(
     Ok(Prod::new(lean_types::Boxed::new(default), args))
 }
 
-/// `noMoreArgs`: an error at each remaining argument.
-#[lean_obj::lean_export("Lean.Doc.noMoreArgs", boxed)]
-pub fn no_more_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Obj, Args>> {
-    use lean_types::lean::doc_string::view::ArgViewView;
+/// `done`: an error at each remaining argument: `` `(doc_arg|+$x:ident) `` and
+/// `` `(doc_arg|-$x:ident) `` are unexpected flags, `` `(doc_arg| ($x := $_)) `` and
+/// `` `(doc_arg| $x:ident := $_) `` unexpected named arguments, `` `(doc_arg| $_:arg_val) `` an
+/// unexpected positional argument.
+#[lean_obj::lean_export("Lean.Doc.done", boxed)]
+pub fn done(m: &mut DocM<'_>, args: Args) -> R<Prod<Obj, Args>> {
+    let id_msg = |x: &Syntax| msg::of_name(&slean_init::core_data::init::prelude::syntax_get_id(x));
     for a in args.iter() {
-        let view = crate::parser::safe::view::arg_view_of(a.raw());
-        let msg = match view.as_ref().map(|v| v.view()) {
-            Some(ArgViewView::Flag { name, .. }) => m!(
-                "Unexpected flag `",
-                msg::of_name(&slean_init::core_data::init::prelude::syntax_get_id(
-                    name.raw()
-                )),
-                "`"
-            ),
-            Some(ArgViewView::Named { name, .. }) => m!(
-                "Unexpected named argument `",
-                msg::of_name(&slean_init::core_data::init::prelude::syntax_get_id(
-                    name.raw()
-                )),
-                "`"
-            ),
-            Some(ArgViewView::Anon { .. }) => msg::of_str("Unexpected positional argument"),
-            _ => msg::of_str("Unexpected argument"),
+        let a = a.raw();
+        let flag = arg(a, 1);
+        let no_paren = arg(a, 0);
+        let msg = if (is_kind(a, &K_FLAG_ON) || is_kind(a, &K_FLAG_OFF)) && is_kind(&flag, &K_IDENT)
+        {
+            m!("Unexpected flag `", id_msg(&flag), "`")
+        } else if is_kind(a, &K_NAMED) {
+            m!("Unexpected named argument `", id_msg(&arg(a, 1)), "`")
+        } else if is_kind(a, &K_NAMED_NO_PAREN) && is_kind(&no_paren, &K_IDENT) {
+            m!("Unexpected named argument `", id_msg(&no_paren), "`")
+        } else if is_kind(a, &K_ANON) {
+            msg::of_str("Unexpected positional argument")
+        } else {
+            msg::of_str("Unexpected argument")
         };
-        log_error_at(m, a.raw(), msg)?;
+        log_error_at(m, a, msg)?;
     }
     Ok(Prod::new(Obj::boxed(0), args))
-}
-
-/// `roleView`: the view of the role being elaborated (the reference).
-#[lean_obj::lean_export("Lean.Doc.roleView", boxed)]
-pub fn role_view(
-    m: &mut DocM<'_>,
-    args: Args,
-) -> R<Prod<lean_types::lean::doc_string::view::RoleView, Args>> {
-    let r = get_ref(m);
-    match crate::parser::safe::view::role_view_of(&r) {
-        Some(v) => Ok(Prod::new(v, args)),
-        None => throw_error(m, msg::of_str("Expected a role")),
-    }
-}
-
-/// `directiveView`: the view of the directive being elaborated (the reference).
-#[lean_obj::lean_export("Lean.Doc.directiveView", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn directive_view(
-    m: &mut DocM<'_>,
-    args: Args,
-) -> R<Prod<lean_types::lean::doc_string::view::DirectiveView, Args>> {
-    let r = get_ref(m);
-    match crate::parser::safe::view::directive_view_of(&r) {
-        Some(v) => Ok(Prod::new(v, args)),
-        None => throw_error(m, msg::of_str("Expected a directive")),
-    }
-}
-
-/// `codeBlockView`: the view of the code block being elaborated (the reference).
-#[lean_obj::lean_export("Lean.Doc.codeBlockView", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn code_block_view(
-    m: &mut DocM<'_>,
-    args: Args,
-) -> R<Prod<lean_types::lean::doc_string::view::CodeBlockView, Args>> {
-    let r = get_ref(m);
-    match crate::parser::safe::view::code_block_view_of(&r) {
-        Some(v) => Ok(Prod::new(v, args)),
-        None => throw_error(m, msg::of_str("Expected a code block")),
-    }
-}
-
-/// `commandView`: the view of the block-level command being elaborated (the reference).
-#[lean_obj::lean_export("Lean.Doc.commandView", boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn command_view(
-    m: &mut DocM<'_>,
-    args: Args,
-) -> R<Prod<lean_types::lean::doc_string::view::CommandView, Args>> {
-    let r = get_ref(m);
-    match crate::parser::safe::view::command_view_of(&r) {
-        Some(v) => Ok(Prod::new(v, args)),
-        None => throw_error(m, msg::of_str("Expected a block-level command")),
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3962,9 +3825,9 @@ fn builtin_alter_push(r: &Obj, k: Name, wrapper: Name, imp: Obj) {
     });
 }
 
-/// `addBuiltinCodeSuggester decl val`.
-#[lean_obj::lean_export("Lean.Doc.addBuiltinCodeSuggester", io, boxed)]
-pub fn add_builtin_code_suggester(
+/// `addBuiltinCodeSuggestion decl val`.
+#[lean_obj::lean_export("Lean.Doc.addBuiltinCodeSuggestion", io, boxed)]
+pub fn add_builtin_code_suggestion(
     decl: Name,
     val: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
@@ -3976,9 +3839,9 @@ pub fn add_builtin_code_suggester(
     Ok(())
 }
 
-/// `addBuiltinCodeBlockSuggester decl val`.
-#[lean_obj::lean_export("Lean.Doc.addBuiltinCodeBlockSuggester", io, boxed)]
-pub fn add_builtin_code_block_suggester(
+/// `addBuiltinCodeBlockSuggestion decl val`.
+#[lean_obj::lean_export("Lean.Doc.addBuiltinCodeBlockSuggestion", io, boxed)]
+pub fn add_builtin_code_block_suggestion(
     decl: Name,
     val: Obj,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
@@ -3990,9 +3853,9 @@ pub fn add_builtin_code_block_suggester(
     Ok(())
 }
 
-/// `addBuiltinRoleExpander roleName wrapperName impl`.
-#[lean_obj::lean_export("Lean.Doc.addBuiltinRoleExpander", io, boxed)]
-pub fn add_builtin_role_expander(
+/// `addBuiltinDocRole roleName wrapperName impl`.
+#[lean_obj::lean_export("Lean.Doc.addBuiltinDocRole", io, boxed)]
+pub fn add_builtin_doc_role(
     role_name: Name,
     wrapper_name: Name,
     imp: Obj,
@@ -4006,9 +3869,9 @@ pub fn add_builtin_role_expander(
     Ok(())
 }
 
-/// `addBuiltinCodeBlockExpander blockName wrapper impl`.
-#[lean_obj::lean_export("Lean.Doc.addBuiltinCodeBlockExpander", io, boxed)]
-pub fn add_builtin_code_block_expander(
+/// `addBuiltinDocCodeBlock blockName wrapper impl`.
+#[lean_obj::lean_export("Lean.Doc.addBuiltinDocCodeBlock", io, boxed)]
+pub fn add_builtin_doc_code_block(
     block_name: Name,
     wrapper: Name,
     imp: Obj,
@@ -4022,9 +3885,9 @@ pub fn add_builtin_code_block_expander(
     Ok(())
 }
 
-/// `addBuiltinDirectiveExpander directiveName wrapper impl`.
-#[lean_obj::lean_export("Lean.Doc.addBuiltinDirectiveExpander", io, boxed)]
-pub fn add_builtin_directive_expander(
+/// `addBuiltinDocDirective directiveName wrapper impl`.
+#[lean_obj::lean_export("Lean.Doc.addBuiltinDocDirective", io, boxed)]
+pub fn add_builtin_doc_directive(
     directive_name: Name,
     wrapper: Name,
     imp: Obj,
@@ -4038,9 +3901,9 @@ pub fn add_builtin_directive_expander(
     Ok(())
 }
 
-/// `addBuiltinCommandExpander commandName wrapper impl`.
-#[lean_obj::lean_export("Lean.Doc.addBuiltinCommandExpander", io, boxed)]
-pub fn add_builtin_command_expander(
+/// `addBuiltinDocCommand commandName wrapper impl`.
+#[lean_obj::lean_export("Lean.Doc.addBuiltinDocCommand", io, boxed)]
+pub fn add_builtin_doc_command(
     command_name: Name,
     wrapper: Name,
     imp: Obj,
@@ -4081,9 +3944,6 @@ fn builtin_values(r: &Obj) -> LArray<Obj> {
 /// builtin ones.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.codeSuggestionsUnsafe", boxed)]
 pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let names = name_set_to_array(&scoped_state(
         crate::lean_globals::lean::elab::doc_string::CODE_SUGGESTION_EXT.get(),
         term_env(t),
@@ -4102,9 +3962,6 @@ pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
     boxed
 )]
 pub fn code_block_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let names = name_set_to_array(&scoped_state(
         crate::lean_globals::lean::elab::doc_string::CODE_BLOCK_SUGGESTION_EXT.get(),
         term_env(t),
@@ -4151,7 +4008,6 @@ fn expanders_for(
     eval: impl FnOnce(&mut TermM<'_>, usize, LArray<Name>) -> R<LArray<Prod<Name, Obj>>>,
 ) -> R<LArray<Prod<Name, Obj>>> {
     if let Some(x) = try_realize(t, name)? {
-        check_deprecated_expander(t, name, &x)?;
         let names: LArray<Name> = name_map_get_or_empty(&scoped_state(ext, term_env(t)), &x);
         let builtins: LArray<Prod<Name, Obj>> =
             name_map_get_or_empty(&builtin_ref_get(builtins), &x);
@@ -4175,16 +4031,6 @@ fn expanders_for(
     }
 }
 
-/// v4.37's `Linter.checkDeprecatedAt name x` once `name` resolves to the constant `x`: in the
-/// `*ExpandersForUnsafe` lookups (a deprecated role, code block, directive or command) and in the
-/// `name` role (Builtin.lean); nothing up to v4.36.
-fn check_deprecated_expander(t: &mut TermM<'_>, name: &TSyntax, x: &Name) -> R<()> {
-    {
-        let _ = (t, name, x);
-        Ok(())
-    }
-}
-
 /// `roleExpandersForUnsafe roleName`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.DocString.0.Lean.Doc.roleExpandersForUnsafe",
@@ -4194,9 +4040,6 @@ pub fn role_expanders_for_unsafe(
     t: &mut TermM<'_>,
     role_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     expanders_for(
         t,
         &role_name,
@@ -4215,9 +4058,6 @@ pub fn code_block_expanders_for_unsafe(
     t: &mut TermM<'_>,
     code_block_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     expanders_for(
         t,
         &code_block_name,
@@ -4236,9 +4076,6 @@ pub fn directive_expanders_for_unsafe(
     t: &mut TermM<'_>,
     directive_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     expanders_for(
         t,
         &directive_name,
@@ -4258,11 +4095,7 @@ pub fn command_expanders_for_unsafe(
     t: &mut TermM<'_>,
     command_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     if let Some(x) = try_realize(t, &command_name)? {
-        check_deprecated_expander(t, &command_name, &x)?;
         let names: LArray<Name> = name_map_get_or_empty(
             &scoped_state(
                 crate::lean_globals::lean::elab::doc_string::DOC_COMMAND_EXT.get(),
@@ -4315,9 +4148,6 @@ pub fn elab_blocks_prime_entry(
     level: &Nat,
     blocks: Obj,
 ) -> R<Prod<Prod<LArray<Blk>, LArray<Prt>>, LArray<TSyntax>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let blocks = LArray::<TSyntax>::from_obj(blocks);
     let mut st: Vec<TSyntax> = blocks.iter().cloned().collect();
     // A header's level is a small number; a level past `usize` is deeper than any header.
@@ -4577,63 +4407,7 @@ pub fn mk_md_renderer_wrapper(
 /// globals.
 pub mod constants {
     use lean_obj::LString;
-    use lean_types::init::prelude::Name;
-    use lean_types::lean::expr::{Expr, ExprApi};
-    use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
-
-    use crate::core::rt::names::name_fresh;
-
-    fn view_spec(ty: &[&str], f: &[&str]) -> LOption<Prod<Expr, Name>> {
-        LOption::some(Prod::new(
-            Expr::r#const(name_fresh(ty), List::nil()),
-            name_fresh(f),
-        ))
-    }
-
-    /// `roleViewSpec`: `some (.const ``RoleView [], ``Lean.Doc.roleView)`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.roleViewSpec",
-        module = "Lean.Elab.DocString"
-    )]
-    pub fn role_view_spec() -> LOption<Prod<Expr, Name>> {
-        view_spec(&["Lean", "Doc", "RoleView"], &["Lean", "Doc", "roleView"])
-    }
-
-    /// `directiveViewSpec`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.directiveViewSpec",
-        module = "Lean.Elab.DocString"
-    )]
-    pub fn directive_view_spec() -> LOption<Prod<Expr, Name>> {
-        view_spec(
-            &["Lean", "Doc", "DirectiveView"],
-            &["Lean", "Doc", "directiveView"],
-        )
-    }
-
-    /// `codeBlockViewSpec`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.codeBlockViewSpec",
-        module = "Lean.Elab.DocString"
-    )]
-    pub fn code_block_view_spec() -> LOption<Prod<Expr, Name>> {
-        view_spec(
-            &["Lean", "Doc", "CodeBlockView"],
-            &["Lean", "Doc", "codeBlockView"],
-        )
-    }
-
-    /// `commandViewSpec`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.commandViewSpec",
-        module = "Lean.Elab.DocString"
-    )]
-    pub fn command_view_spec() -> LOption<Prod<Expr, Name>> {
-        view_spec(
-            &["Lean", "Doc", "CommandView"],
-            &["Lean", "Doc", "commandView"],
-        )
-    }
+    use lean_types::Option as LOption;
 
     mod paps {
         lean_obj::import! {
@@ -4750,9 +4524,6 @@ pub mod constants {
     /// `instMonadLiftTermElabMDocM`: its `monadLift` (the ported method) as a closure.
     #[lean_obj::lean_export("Lean.Doc.instMonadLiftTermElabMDocM", module = "Lean.Elab.DocString")]
     pub fn inst_monad_lift_term_elab_m_doc_m() -> lean_obj::Obj {
-        // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-        // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-        // through the ports-compat trampolines (DIFFERENCES.md).
         use lean_obj::Value as _;
         monad_lift_paps::monad_lift().into_obj()
     }

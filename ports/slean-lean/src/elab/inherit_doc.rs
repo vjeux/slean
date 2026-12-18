@@ -104,7 +104,7 @@ pub fn init_fn_erase(m: &mut CoreM<'_>, attr_name: Obj, _decl: &Obj) -> CoreResu
 
 /// An `IO` result in `CoreM` (`MonadLiftT IO CoreM`): an error becomes an exception at the
 /// context's reference.
-fn lift_io<T>(m: &mut CoreM<'_>, r: Result<T, IoError>) -> CoreResult<T> {
+pub(crate) fn lift_io<T>(m: &mut CoreM<'_>, r: Result<T, IoError>) -> CoreResult<T> {
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     r.map_err(|e| {
@@ -172,7 +172,11 @@ fn find_inherited(env: LeanEnvironment, n: &Name) -> Option<Name> {
 
 /// `addInheritedDocString declName target` (src/Lean/DocString/Extension.lean) in `CoreM`:
 /// `declName`'s docstring is `target`'s, an alias in `inheritDocStringExt`.
-fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) -> CoreResult<()> {
+pub(crate) fn add_inherited_doc_string(
+    m: &mut CoreM<'_>,
+    decl_name: Name,
+    target: Name,
+) -> CoreResult<()> {
     let attr_msg = |suffix: &str| {
         MessageData::compose(
             MessageData::compose(
