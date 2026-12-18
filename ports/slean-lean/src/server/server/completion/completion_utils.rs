@@ -23,11 +23,6 @@ fn ascii_lower(b: u8) -> u8 {
     if b.is_ascii_uppercase() { b + 32 } else { b }
 }
 
-/// `UInt8.toAsciiUpper`.
-fn ascii_upper(b: u8) -> u8 {
-    if b.is_ascii_lowercase() { b - 32 } else { b }
-}
-
 /// `Char.toLower` (ASCII letters only).
 fn char_lower(c: char) -> char {
     if c.is_ascii_uppercase() {
@@ -44,32 +39,25 @@ pub fn string_characters_in(a: &LString, b: &LString) -> bool {
     go_fast_scalar_(a.as_bytes(), b.as_bytes(), 0, 0)
 }
 
-fn go_fast_scalar_(a: &[u8], b: &[u8], a_pos: usize, b_pos: usize) -> bool {
-    if a_pos < a.len() {
-        let a_byte = a[a_pos];
-        // A non-ASCII byte of `a` gives up on the fast path.
-        if a_byte & 0x80 != 0 {
-            go_(a, b, a_pos, b_pos)
-        } else {
-            scan_(a, b, ascii_lower(a_byte), ascii_upper(a_byte), a_pos, b_pos)
+/// `goFastScalar aPos bPos`, the ASCII fast path of `go`: a non-ASCII byte in either string gives
+/// up on it.
+fn go_fast_scalar_(a: &[u8], b: &[u8], mut a_pos: usize, mut b_pos: usize) -> bool {
+    loop {
+        if a_pos >= a.len() {
+            return true;
         }
-    } else {
-        true
-    }
-}
-
-fn scan_(a: &[u8], b: &[u8], lower: u8, upper: u8, a_pos: usize, mut b_pos: usize) -> bool {
-    while b_pos < b.len() {
-        let b_byte = b[b_pos];
-        if b_byte == lower || b_byte == upper {
-            return go_fast_scalar_(a, b, a_pos + 1, b_pos + 1);
-        } else if b_byte & 0x80 != 0 {
-            // A non-ASCII byte of `b` gives up on the fast path.
+        if b_pos >= b.len() {
+            return false;
+        }
+        let (a_byte, b_byte) = (a[a_pos], b[b_pos]);
+        if a_byte & 0x80 != 0 || b_byte & 0x80 != 0 {
             return go_(a, b, a_pos, b_pos);
         }
         b_pos += 1;
+        if ascii_lower(a_byte) == ascii_lower(b_byte) {
+            a_pos += 1;
+        }
     }
-    false
 }
 
 /// The character at byte `pos` of `s` and the byte position after it (`get'`, `next'`).
@@ -96,37 +84,27 @@ fn go_(a: &[u8], b: &[u8], mut a_pos: usize, mut b_pos: usize) -> bool {
     }
 }
 
-/// `Lean.String.charactersIn.goFastScalar aSize bSize aPos bPos` (the sizes are the strings').
-#[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.goFastScalar", erased = [6, 7], boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x4, x5), red_arg_boxed)]
+fn byte_idx(p: &PosRaw) -> usize {
+    p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize)
+}
+
+/// `Lean.String.charactersIn.goFastScalar aPos bPos`.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.goFastScalar",
+    boxed
+)]
 pub fn string_characters_in_go_fast_scalar(
     a: &LString,
     b: &LString,
-    _a_size: usize,
-    _b_size: usize,
-    a_pos: usize,
-    b_pos: usize,
+    a_pos: PosRaw,
+    b_pos: PosRaw,
 ) -> bool {
-    go_fast_scalar_(a.as_bytes(), b.as_bytes(), a_pos, b_pos)
-}
-
-/// `Lean.String.charactersIn.scan lower upper aSize bSize aPos bPos`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Server.Completion.CompletionUtils.0.Lean.String.charactersIn.scan", erased = [8, 9], boxed, red_arg(x0 borrowed, x1 borrowed, x2, x3, x4, x5, x6, x7), red_arg_boxed)]
-pub fn string_characters_in_scan(
-    a: &LString,
-    b: &LString,
-    lower: u8,
-    upper: u8,
-    _a_size: usize,
-    _b_size: usize,
-    a_pos: usize,
-    b_pos: usize,
-) -> bool {
-    scan_(a.as_bytes(), b.as_bytes(), lower, upper, a_pos, b_pos)
-}
-
-fn byte_idx(p: &PosRaw) -> usize {
-    p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize)
+    go_fast_scalar_(
+        a.as_bytes(),
+        b.as_bytes(),
+        byte_idx(&a_pos),
+        byte_idx(&b_pos),
+    )
 }
 
 /// `Lean.String.charactersIn.go aPos bPos`.

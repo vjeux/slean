@@ -15,7 +15,7 @@ use super::basic::{
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatView};
-use lean_types::init::prelude::{Name, PosRaw, Syntax};
+use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
@@ -531,21 +531,6 @@ pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
 
 // ----- Goals -----
 
-/// `InfoTree.goalsAt?.isByBlock stx` (private in Lean): a `by` token, or a node of two arguments
-/// whose first is one.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.goalsAt?.isByBlock",
-    boxed
-)]
-pub fn is_by_block(stx: Syntax) -> bool {
-    slean_init::core_data::init::meta::defs::syntax_is_token(LString::new("by"), stx.clone())
-        || (slean_init::core_data::init::prelude::syntax_get_num_args(&stx) == Nat::small(2)
-            && slean_init::core_data::init::meta::defs::syntax_is_token(
-                LString::new("by"),
-                slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::small(0)),
-            ))
-}
-
 /// `InfoTree.goalsAt?.hasNestedTactic hoverPos pos tailPos t` (private in Lean): a tactic node
 /// below `t` (through macro expansions, not into `by` blocks) ending after `hoverPos`, other than
 /// the tactic at `pos`/`tailPos` itself.
@@ -610,19 +595,6 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
             else {
                 return collected();
             };
-            let col = crate::data::data::position::to_position(text.clone(), &pos)
-                .column()
-                .clone();
-            let gs: Vec<GoalsAtResult> = gs
-                .into_iter()
-                .map(|g| {
-                    if g.hanging_by() {
-                        g.with_hanging_by(false).with_indented(hover_col <= col)
-                    } else {
-                        g
-                    }
-                })
-                .collect();
             let (pos_i, tail_i) = (byte_idx(&pos), byte_idx(&tail_pos));
             if !(pos_i <= &hover) {
                 return List::from_vec(gs);
@@ -648,17 +620,12 @@ pub fn goals_at_q(text: FileMap, t: InfoTree, hover_pos: PosRaw) -> List<GoalsAt
                     has_nested_tactic(&hover_pos, &pos, &tail_pos, c).then_some(())
                 })
                 .is_none();
+            let col = crate::data::data::position::to_position(text.clone(), &pos)
+                .column()
+                .clone();
             let indented = hover_col < col;
-            let hanging_by = is_by_block(stx);
             let priority = Nat::small(if hover == tail_trail { 0 } else { 1 });
-            let r = GoalsAtResult::mk(
-                ctx.clone(),
-                ti.clone(),
-                use_after,
-                indented,
-                hanging_by,
-                priority,
-            );
+            let r = GoalsAtResult::mk(ctx.clone(), ti.clone(), use_after, indented, priority);
             List::from_vec(vec![r])
         },
         LOption::none(),
