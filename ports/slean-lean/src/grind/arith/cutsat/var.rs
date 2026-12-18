@@ -1,7 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Var.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Var.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat variables (`mkVar`, with the facts a
-//! new variable brings: nonnegativity and nonlinear occurrences), and linear polynomials of
-//! `Int` terms (`toPoly`).
+//! new variable brings: nonnegativity and nonlinear occurrences, and the reactivation of a
+//! variable a backtracked case created), and linear polynomials of `Int` terms (`toPoly`, and
+//! `toPoly?` for terms in the preprocessor's normal form).
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! entries from export!.
@@ -28,12 +29,15 @@ use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 name! {
     INT = "Int",
+    OF_NAT = "OfNat.ofNat",
+    NEG = "Neg.neg",
     HADD = "HAdd.hAdd",
+    HSUB = "HSub.hSub",
     HMUL = "HMul.hMul",
     HDIV = "HDiv.hDiv",
     HMOD = "HMod.hMod",
@@ -41,41 +45,37 @@ name! {
     CLS_INTERNALIZE = "grind.debug.lia.internalize",
 }
 
+/// `instantiateMVarsIfMVarApp e`: what a `match_expr e with` of a `do` block does first.
+fn inst_if_mvar_app(m: &mut MetaM<'_>, e: &Expr) -> Expr {
+    crate::meta::offset::instantiate_mvars_if_mvar_app(m, e)
+}
+
+/// `isIntValue e` (Lean/Meta/LitValues.lean).
+fn is_int_value(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
+    crate::meta::lit_values::is_int_value(m, e)
+}
+
 /// `isNonlinearTerm e` (private, `MetaM`): `a * b`, `a / b` and `a % b` with `b` not a
 /// numeral, or `a ^ b` with a non-numeral, on `Int`.
 fn is_nonlinear_term(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
-    let (head, args) = spine(e);
+    let e = inst_if_mvar_app(m, e);
+    let (head, args) = spine(&e);
     if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HMUL.get(), 6) {
         return crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(m, i.clone());
     }
     if let Some([_, _, _, i, _, b]) = app_of(&head, &args, HDIV.get(), 6) {
-        return Ok(
-            crate::meta::lit_values::exports::get_int_value_q(m, b.clone())?
-                .get()
-                .is_none()
-                && crate::meta::inst_testers::exports::int_s_is_inst_h_div_int(m, i.clone())?,
-        );
+        return Ok(!is_int_value(m, b)?
+            && crate::meta::inst_testers::exports::int_s_is_inst_h_div_int(m, i.clone())?);
     }
     if let Some([_, _, _, i, _, b]) = app_of(&head, &args, HMOD.get(), 6) {
-        return Ok(
-            crate::meta::lit_values::exports::get_int_value_q(m, b.clone())?
-                .get()
-                .is_none()
-                && crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int(m, i.clone())?,
-        );
+        return Ok(!is_int_value(m, b)?
+            && crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int(m, i.clone())?);
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HPOW.get(), 6) {
         if !crate::meta::inst_testers::exports::int_s_is_inst_h_pow_int(m, i.clone())? {
             return Ok(false);
         }
-        return Ok(
-            crate::meta::lit_values::exports::get_int_value_q(m, a.clone())?
-                .get()
-                .is_none()
-                || crate::meta::lit_values::exports::get_int_value_q(m, b.clone())?
-                    .get()
-                    .is_none(),
-        );
+        return Ok(!is_int_value(m, a)? || !is_int_value(m, b)?);
     }
     Ok(false)
 }
@@ -108,7 +108,8 @@ fn register_nonlinear_occ(g: &mut GoalM<'_>, arg: Expr, x: &Nat) -> Res<()> {
 
 /// `registerNonlinearOccsAt e x` (private): the nonlinear occurrences of `x`'s term `e`.
 fn register_nonlinear_occs_at(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
-    let (head, args) = spine(e);
+    let e = inst_if_mvar_app(meta(g), e);
+    let (head, args) = spine(&e);
     if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
         register_go(g, a, x)?;
         return register_go(g, b, x);
@@ -120,19 +121,10 @@ fn register_nonlinear_occs_at(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
         return register_nonlinear_occ(g, b.clone(), x);
     }
     if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HPOW.get(), 6) {
-        if crate::meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?
-            .get()
-            .is_none()
-        {
+        if !is_int_value(meta(g), a)? {
             register_nonlinear_occ(g, a.clone(), x)?;
         }
-        if crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
-            .get()
-            .is_none()
-            && crate::meta::lit_values::exports::get_nat_value_q(meta(g), b)?
-                .get()
-                .is_none()
-        {
+        if !is_int_value(meta(g), b)? && !crate::meta::lit_values::is_nat_value(meta(g), b)? {
             let b2 = mk_nat_var(g, b.clone())?.fst().clone();
             let generation = crate::grind::goal_types::get_generation(g, b)?;
             crate::grind::internalize::internalize_impl(
@@ -149,7 +141,8 @@ fn register_nonlinear_occs_at(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
 
 /// `registerNonlinearOccsAt.go e x`: the factors of a product.
 fn register_go(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
-    let (head, args) = spine(e);
+    let ei = inst_if_mvar_app(meta(g), e);
+    let (head, args) = spine(&ei);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
         if crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
             register_go(g, a, x)?;
@@ -159,14 +152,33 @@ fn register_go(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
     register_nonlinear_occ(g, e.clone(), x)
 }
 
-/// `mkVar e` (`mkVarImpl`, exported as `lean_grind_cutsat_mk_var`): `e`'s cutsat variable, made
-/// with empty constraint sets when new.
+/// `assertVarFacts e x`: the facts of the new variable `x` whose term is `e` (its natural cast,
+/// its nonnegativity, and its nonlinear occurrences).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.assertVarFacts", boxed)]
+pub fn assert_var_facts(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
+    assert_nat_cast(g, &e, x.clone())?;
+    assert_nonneg(g, e.clone(), x.clone())?;
+    if is_nonlinear_term(meta(g), &e)? {
+        register_nonlinear_occs_at(g, &e, &x)?;
+    }
+    Ok(())
+}
+
+type Active = PersistentArray<Boxed<bool>>;
+
+/// `mkVar e` (`mkVarImpl`, exported as `lean_grind_cutsat_mk_var`): `e`'s cutsat variable
+/// (reactivated when a backtracked case created it), made with empty constraint sets when new.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkVarImpl", symbol = "lean_grind_cutsat_mk_var", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     let key = ExprPtr::mk(e.clone());
     let s = get(g)?;
-    if let Some(v) = var_map(&s).find(&key) {
-        return Ok(v.clone());
+    if let Some(v) = var_map(&s).find(&key).cloned() {
+        let active = at(Active::cast_ref(s.active()), idx(&v)).get();
+        drop(s);
+        if !active {
+            super::eq_cnstr::reactivate_var(g, v.clone())?;
+        }
+        return Ok(v);
     }
     let var = PersistentArrayApi::size(vars(&s)).clone();
     drop(s);
@@ -190,6 +202,7 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
             .push(slean_rt::containers::TreeSetExt::empty());
         let elim = PersistentArray::<LOption<EqCnstr>>::from_obj(s.elim_eqs().clone())
             .push(LOption::none());
+        let active = Active::from_obj(s.active().clone()).push(Boxed::new(true));
         s.with_vars(vs.into_obj())
             .with_var_map(vm.into_obj())
             .with_dvds(dvds.into_obj())
@@ -198,17 +211,14 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
             .with_diseqs(diseqs.into_obj())
             .with_occurs(occurs.into_obj())
             .with_elim_eqs(elim.into_obj())
+            .with_active(active.into_obj())
     });
     crate::grind::solver_ext::entry_mark_term(
         g,
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
         e.clone(),
     )?;
-    assert_nat_cast(g, e.clone(), var.clone())?;
-    assert_nonneg(g, e.clone(), var.clone())?;
-    if is_nonlinear_term(meta(g), &e)? {
-        register_nonlinear_occs_at(g, &e, &var)?;
-    }
+    assert_var_facts(g, e, var.clone())?;
     Ok(var)
 }
 
@@ -330,6 +340,98 @@ pub fn to_poly(g: &mut GoalM<'_>, e: Expr) -> Res<Poly> {
             }
             None => return add_monomial(g, e, p),
         }
+    }
+}
+
+/// `isLinearArith e` (private): `toLinearExpr` decomposes `e` (a numeral, `-a`, `a + b`, `a - b`,
+/// or `k * a` / `a * k` for a numeral `k`).
+fn is_linear_arith(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    use crate::meta::inst_testers::exports as t;
+    let ei = inst_if_mvar_app(meta(g), e);
+    let (head, args) = spine(&ei);
+    if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
+        return is_int_value(meta(g), e);
+    }
+    if let Some([_, i, _]) = app_of(&head, &args, NEG.get(), 3) {
+        return t::int_s_is_inst_neg_int(meta(g), i.clone());
+    }
+    if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HADD.get(), 6) {
+        return t::int_s_is_inst_h_add_int(meta(g), i.clone());
+    }
+    if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HSUB.get(), 6) {
+        return t::int_s_is_inst_h_sub_int(meta(g), i.clone());
+    }
+    if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
+        if !t::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
+            return Ok(false);
+        }
+        return Ok(is_int_value(meta(g), a)? || is_int_value(meta(g), b)?);
+    }
+    Ok(false)
+}
+
+/// `toPoly? e`: the polynomial of `e` when `e` is in the normal form of the `grind`
+/// preprocessor (a left-nested sum of monomials `k * a`, `k ∉ {0, 1}`, or `a`, then an optional
+/// nonzero numeral, no atom decomposed by `toLinearExpr`), `none` otherwise.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toPoly?", boxed)]
+pub fn to_poly_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Poly>> {
+    let zero = || Poly::num(Int::from_i64(0));
+    if let Some(k) = crate::meta::lit_values::exports::get_int_value_q(meta(g), e.clone())?
+        .get()
+        .cloned()
+    {
+        return Ok(LOption::some(Poly::num(k)));
+    }
+    let Some((a, b)) = add(g, &e, true)? else {
+        return Ok(LOption::from_option(to_poly_monomial(g, &e, zero())?));
+    };
+    let p = if let Some(k) = crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
+        .get()
+        .cloned()
+    {
+        if k == Int::from_i64(0) {
+            return Ok(LOption::none());
+        }
+        Poly::num(k)
+    } else {
+        let Some(p) = to_poly_monomial(g, &b, zero())? else {
+            return Ok(LOption::none());
+        };
+        p
+    };
+    Ok(LOption::from_option(to_poly_go(g, a, p)?))
+}
+
+/// `toPoly?.monomial? e p`: the monomial `e` in front of `p`.
+fn to_poly_monomial(g: &mut GoalM<'_>, e: &Expr, p: Poly) -> Res<Option<Poly>> {
+    if let Some((k, a)) = mul(g, e, true)? {
+        // `(← isLinearArith a)` is lifted out of the condition: it runs first.
+        let linear = is_linear_arith(g, &a)?;
+        if k == Int::from_i64(0) || k == Int::from_i64(1) || linear {
+            return Ok(None);
+        }
+        let x = mk_var(g, a)?;
+        return Ok(Some(Poly::add(k, x, p)));
+    }
+    if is_linear_arith(g, e)? {
+        return Ok(None);
+    }
+    let x = mk_var(g, e.clone())?;
+    Ok(Some(Poly::add(Int::from_i64(1), x, p)))
+}
+
+/// `toPoly?.go e p`: the monomials of the sum `e` in front of `p`.
+fn to_poly_go(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Option<Poly>> {
+    let (mut e, mut p) = (e, p);
+    loop {
+        let Some((a, b)) = add(g, &e, true)? else {
+            return to_poly_monomial(g, &e, p);
+        };
+        let Some(q) = to_poly_monomial(g, &b, p)? else {
+            return Ok(None);
+        };
+        e = a;
+        p = q;
     }
 }
 

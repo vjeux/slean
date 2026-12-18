@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's state access, variables and
-//! occurrences, the partial model's evaluation, and the constraints' printing, denotation and
-//! triviality tests.
+//! occurrences, the partial model's evaluation, the split depth stored constraints record
+//! (`markStored`), and the constraints' printing, denotation and triviality tests.
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! entries from export!.
@@ -94,7 +94,7 @@ pub fn at<T: Value>(a: &PersistentArray<T>, i: usize) -> T {
         .clone()
 }
 
-fn ext_id() -> usize {
+pub(crate) fn ext_id() -> usize {
     idx(CUTSAT_EXT.get().id())
 }
 
@@ -172,22 +172,14 @@ pub fn is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
 
 /// `canBeEvaluated α`: the embedded values of `α`'s numerals can be computed (its modulus is
 /// known).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.canBeEvaluated", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
-    let (head, args) = spine(&ty);
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.canBeEvaluated", boxed, red_arg(x0 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
+    let (head, args) = spine(ty);
     if let Some([n]) = app_of(&head, &args, FIN.get(), 1) {
-        return Ok(
-            crate::meta::lit_values::exports::get_nat_value_q(meta(g), n)?
-                .get()
-                .is_some(),
-        );
+        return crate::meta::lit_values::is_nat_value(meta(g), n);
     }
     if let Some([w]) = app_of(&head, &args, BIT_VEC.get(), 1) {
-        return Ok(
-            crate::meta::lit_values::exports::get_nat_value_q(meta(g), w)?
-                .get()
-                .is_some(),
-        );
+        return crate::meta::lit_values::is_nat_value(meta(g), w);
     }
     Ok([
         UINT8.get(),
@@ -334,6 +326,50 @@ pub fn denote_poly(vars: &Vars, p: &Poly) -> Expr {
 #[lean_obj::lean_export("Int.Internal.Linear.Poly.denoteExpr'", boxed, red_arg(x0, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn poly_denote_expr(g: &mut GoalM<'_>, p: Poly) -> Res<Expr> {
     Ok(denote_poly(vars(&get(g)?), &p))
+}
+
+// ----- the split depth of stored constraints
+
+/// `some (← getGoalStackDepth)`.
+fn stored_depth(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
+    Ok(LOption::some(crate::grind::hoist::get_goal_stack_depth(g)?))
+}
+
+/// `EqCnstr.markStored c`: the split depth of the current goal recorded in `c`, unless `c` was
+/// already stored.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.EqCnstr.markStored", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
+pub fn eq_mark_stored(g: &mut GoalM<'_>, c: EqCnstr) -> Res<EqCnstr> {
+    if c.depth_q().get().is_some() {
+        return Ok(c);
+    }
+    Ok(c.with_depth_q(stored_depth(g)?))
+}
+
+/// `DvdCnstr.markStored c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.markStored", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
+pub fn dvd_mark_stored(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<DvdCnstr> {
+    if c.depth_q().get().is_some() {
+        return Ok(c);
+    }
+    Ok(c.with_depth_q(stored_depth(g)?))
+}
+
+/// `LeCnstr.markStored c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.LeCnstr.markStored", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
+pub fn le_mark_stored(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
+    if c.depth_q().get().is_some() {
+        return Ok(c);
+    }
+    Ok(c.with_depth_q(stored_depth(g)?))
+}
+
+/// `DiseqCnstr.markStored c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.markStored", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
+pub fn diseq_mark_stored(g: &mut GoalM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr> {
+    if c.depth_q().get().is_some() {
+        return Ok(c);
+    }
+    Ok(c.with_depth_q(stored_depth(g)?))
 }
 
 fn throw_unexpected<T>(g: &mut GoalM<'_>, pp: MessageData) -> Res<T> {
