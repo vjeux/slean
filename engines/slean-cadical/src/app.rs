@@ -441,6 +441,44 @@ mod tests {
 
     /// spec 028 DEC-3: `cadical <problem> <proof> <options>` as `bv_decide` runs it: the verdicts,
     /// the witness, a proof file, the exit codes, and a refused option.
+    /// spec 028 FR5, DEC-9: the LRAT proof of a problem on which libstdc++ and libc++ break
+    /// CaDiCaL's `std::sort` ties differently (tests/verif's `incRefHugeMt_spec`, one of
+    /// Verif/runtime/RC.lean's queries). Linux builds CaDiCaL against libstdc++ and gets its proof;
+    /// macOS and Windows (llvm-mingw) build it against libc++, as stock Lean does everywhere, and get
+    /// stock's. A change of either side's standard library shows here.
+    #[test]
+    fn the_app_breaks_sort_ties_as_its_standard_library() {
+        let dir = std::env::temp_dir().join(format!("slean-cadical-ties-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cnf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/sort-ties.cnf");
+        let proof = dir.join("ties.lrat");
+        let args: Vec<String> = [
+            cnf.to_string_lossy().into_owned(),
+            proof.to_string_lossy().into_owned(),
+        ]
+        .into_iter()
+        .chain(
+            ["--unsat", "--lrat", "--quiet", "--shrink=0", "--binary=1"]
+                .iter()
+                .map(|a| a.to_string()),
+        )
+        .collect();
+        assert_eq!(super::main(&args), 20);
+        let bytes = std::fs::read(&proof).unwrap();
+        let fnv = bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+        });
+        // (length, FNV-1a 64) of the proof: libstdc++'s, then libc++'s (stock Lean's).
+        let expected = if cfg!(target_os = "linux") {
+            (985_860, 0xa7e0_9da3_a87c_c042)
+        } else {
+            (1_009_063, 0x4a71_81be_97dc_c993)
+        };
+        assert_eq!((bytes.len(), fnv), expected);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_app_solves_as_bv_decide_runs_it() {
         let dir = std::env::temp_dir().join(format!("slean-cadical-app-{}", std::process::id()));

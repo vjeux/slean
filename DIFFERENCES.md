@@ -61,6 +61,10 @@ The numbers in the `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` names that messages p
 
 `bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) rejects what slean-sat's flat buffers cannot hold: an expression with a width, length, count or variable index past 2^32, an LRAT problem with an atom beyond 2^31 − 2, or 2^32 clauses, words or RAT hint groups. Stock Lean tries such an input, building a node per bit or an assignment per atom, and needs tens of GiB of memory for it. Every other input gets stock Lean's verdict (spec 028 FR3).
 
+## `bv_decide` certificates on Linux
+
+On Linux, the LRAT certificate `bv_decide` stores (its `_cert_def` declaration) can differ from stock Lean's for some problems. CaDiCaL sorts with comparators that can tie (`std::sort`, which is not stable) and iterates an `unordered_set`; the C++ standard library decides the order of those ties. Stock Lean builds CaDiCaL against libc++, while slean's Linux build uses the system's libstdc++, so on such a problem the solver can take another path to another proof. Stock Lean run with slean's `cadical` (`set_option sat.solver`) writes slean's certificate, and the same CaDiCaL source built against libc++ writes stock's. Both proofs are valid and the kernel checks them; the theorem and its statement are the same. macOS and Windows builds use libc++ and write stock's certificates (spec 028 FR5, DEC-9).
+
 ## Errors in interpreted code called from compiled code
 
 Release builds are compiled with `panic = "abort"`. An interpreter error (a `sorry`, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean: `#eval` and `native_decide` report it. One case differs: when the error happens inside an interpreted closure that compiled code called (a library function such as `List.map` applying an interpreted function), stock Lean's C++ exception unwinds through that compiled code to the handler, while a release build of slean reports the error and ends the process. Without any handler, both end the process.
