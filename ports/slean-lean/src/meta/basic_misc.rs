@@ -802,6 +802,20 @@ pub fn map_forall_telescope_core(
     })
 }
 
+/// `Meta.orElse x y` (`x <|> y` at `MetaM`): `x`, or, after an exception `Core.tryCatch` hands
+/// over (interrupts and runtime exceptions pass), the state saved before `x` restored and `y`.
+pub fn or_else<T>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+    y: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    let s = m.save_state()?;
+    lean_obj::except::try_catch(m, x, |m, _| {
+        m.restore(&s)?;
+        y(m)
+    })
+}
+
 /// The compiled entries.
 pub mod exports {
     use lean_obj::{Obj, Value as _};
@@ -1083,24 +1097,21 @@ pub mod exports {
         let (res, e) = super::instantiate_lambda_with_param_infos(m, e, args, cleanup_annotations)?;
         Ok(lean_types::Prod::new(lean_obj::LArray::from_vec(res), e))
     }
-    /// `Meta.orElse x y`: `x`, or after any exception `Core.tryCatch` hands over, the saved state
-    /// restored and `y ()` (both Lean actions).
+    /// `Meta.orElse x y`: [`super::or_else`] over the two Lean actions.
     #[lean_obj::lean_export("Lean.Meta.orElse", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn or_else(
         m: &mut MetaM<'_>,
         x: lean_obj::Obj,
         y: lean_obj::Obj,
     ) -> MetaResult<lean_obj::Obj> {
-        let s = m.save_state()?;
-        lean_obj::except::try_catch(
+        super::or_else(
             m,
             |m| {
                 <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x)
                     .call(m, Vec::new())
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },
-            |m, _| {
-                m.restore(&s)?;
+            |m| {
                 <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&y)
                     .call(m, vec![lean_obj::Obj::boxed(0)])
                     .map_err(lean_types::lean::exception::Exception::from_obj)

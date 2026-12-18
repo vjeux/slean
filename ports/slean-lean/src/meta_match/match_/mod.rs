@@ -4,6 +4,7 @@ pub mod alt_telescopes;
 pub mod basic;
 pub mod case_array_sizes;
 pub mod case_values;
+pub mod dite_tree;
 pub mod m_var_renaming;
 pub mod match_;
 pub mod match_eqs;
