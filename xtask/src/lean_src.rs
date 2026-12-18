@@ -136,9 +136,9 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
 /// ([`STDLIB_DIGEST`]). They are read from there; nothing is downloaded.
 pub const STDLIB: &str = "stdlib";
 
-/// [`tree_digest`] of `stdlib/`: Lean v4.35.0's files, as its source tarball (SHA-256
-/// 6747b099…) holds them. A vendored tree with any other byte is not Lean's.
-pub const STDLIB_DIGEST: &str = "da5b3af70c314682e412c52275ef1c9e9288d0692f03f73edb66c00900622815";
+/// [`tree_digest`] of `stdlib/`: Lean v4.34.1's files, as its source tarball (SHA-256
+/// 724107b7…) holds them. A vendored tree with any other byte is not Lean's.
+pub const STDLIB_DIGEST: &str = "e73906fdc4aa00265c80a041e39523323ec08303c0e992bbac0196fd12548914";
 
 /// The SHA-256 of a tree's files (`files`: each path relative to the tree's root, `/`-separated, and
 /// its bytes), in path order: each path, a NUL byte, the length of its bytes (8 bytes, little
@@ -251,7 +251,7 @@ pub fn vendored() -> Result<PathBuf, String> {
     let digest = tree_digest(files_on_disk(&dir)?);
     if digest != STDLIB_DIGEST {
         return Err(format!(
-            "{}: not Lean v4.35.0's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
+            "{}: not Lean v4.34.1's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
             dir.display()
         ));
     }
