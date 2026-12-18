@@ -897,14 +897,37 @@ impl MCtx {
     }
 
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
-        let n = self.fresh_name(st);
+        let (prefix, depth) = (self.ngen.prefix, self.depth);
+        let idx = self.reserve_names(1);
+        self.mk_reserved_level_mvar_in(st, prefix, idx, depth)
+    }
+
+    /// Takes `n` names from the generator for universe metavariables made later
+    /// ([`MCtx::mk_reserved_level_mvar_in`]): the names after them are the ones Meta's take, as if
+    /// the metavariables were made now. Answers the first name's index.
+    pub fn reserve_names(&mut self, n: u32) -> u64 {
+        let base = self.ngen.idx;
+        for i in 0..u64::from(n) {
+            name_site(base + i);
+        }
+        self.ngen.idx += u64::from(n);
+        base
+    }
+
+    /// `mkFreshLevelMVar` under a name [`MCtx::reserve_names`] took (the generator's `prefix`
+    /// then, index `idx`), at the depth `depth` of the context it was taken in.
+    pub(crate) fn mk_reserved_level_mvar_in(
+        &mut self,
+        st: &mut slean_term::Local<'_>,
+        prefix: NameId,
+        idx: u64,
+        depth: u32,
+    ) -> LevelId {
+        let n = st.mk_name_num(prefix, idx);
         let level = st.mk_level_mvar(n);
         self.created_levels.push(self.lmvars.len() as u32);
         self.by_level.insert(level, self.lmvars.len());
-        self.lmvars.push(LMVarDecl {
-            level,
-            depth: self.depth,
-        });
+        self.lmvars.push(LMVarDecl { level, depth });
         level
     }
 
@@ -1369,4 +1392,37 @@ pub fn default_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -
         return decline("synthPending: an instance synthesis");
     }
     Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 020 FR10: a global candidate's universe metavariables take their names when
+    /// `getInstances` finds it, in v4.36's order, and are made under those names, at that depth,
+    /// only when the resolution tries it: the same levels the eager `mkFreshLevelMVar`s make.
+    #[test]
+    fn reserved_names_make_the_levels_fresh_ones_would() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let ctx = || {
+            let mut a = MCtx::new(2, 2, Vec::new(), Vec::new(), [], []);
+            a.ngen = NameGen { prefix, idx: 7 };
+            a
+        };
+        let mut eager = ctx();
+        let made: Vec<LevelId> = (0..3)
+            .map(|_| eager.mk_fresh_level_mvar_in(&mut st))
+            .collect();
+        let mut lazy = ctx();
+        let first = lazy.reserve_names(3);
+        assert_eq!((first, lazy.ngen.idx), (7, eager.ngen.idx));
+        // The second candidate level only, made after the names were taken.
+        let l = lazy.mk_reserved_level_mvar_in(&mut st, prefix, first + 1, 2);
+        assert_eq!(l, made[1]);
+        assert_eq!(lazy.level_depth(l), 2);
+        assert!(lazy.level_assignable(l));
+        assert_eq!(lazy.created_lmvars().count(), 1);
+    }
 }

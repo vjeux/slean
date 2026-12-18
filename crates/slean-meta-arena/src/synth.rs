@@ -65,12 +65,64 @@ pub struct GlobalInstance {
 /// synthesized (their positions among its arguments).
 #[derive(Clone, Debug)]
 pub struct Instance {
-    /// The candidate: a global instance's constant at fresh universe metavariables (made when
-    /// `getInstances` finds it, as v4.36's does: the names they take count), or a local
-    /// instance's free variable.
-    pub val: ExprId,
+    /// The candidate ([`Instance::make`]).
+    pub val: InstanceVal,
     /// `synthOrder`
     pub synth_order: std::rc::Rc<[u32]>,
+}
+
+/// A candidate of `getInstances`.
+#[derive(Clone, Copy, Debug)]
+pub enum InstanceVal {
+    /// A local instance's free variable.
+    Local(ExprId),
+    /// A global instance's constant at fresh universe metavariables. v4.36 makes them when
+    /// `getInstances` finds the candidate, and the names they take count; here their names are
+    /// taken then (the generator's `prefix`, indices `base..base + num_levels`, at `depth`) and
+    /// the metavariables made when the resolution tries the candidate: most candidates are never
+    /// tried, and nothing outside a try reads them.
+    Global {
+        /// The instance.
+        name: NameId,
+        /// The generator's prefix the names were taken under.
+        prefix: NameId,
+        /// The first name's index.
+        base: u64,
+        /// The instance's universe parameters, one metavariable (and name) each.
+        num_levels: u32,
+        /// The metavariable context's depth then.
+        depth: u32,
+    },
+}
+
+impl Instance {
+    /// The candidate's term: a global one's universe metavariables made under the names
+    /// `getInstances` took for them.
+    pub fn make<C: ArenaCtx>(&self, chk: &mut Checker<'_, C>) -> ExprId {
+        match self.val {
+            InstanceVal::Local(e) => e,
+            InstanceVal::Global {
+                name,
+                prefix,
+                base,
+                num_levels,
+                depth,
+            } => {
+                let ls: Vec<LevelId> = (0..u64::from(num_levels))
+                    .map(|j| {
+                        chk.ctx.mctx_mut().mk_reserved_level_mvar_in(
+                            &mut chk.st,
+                            prefix,
+                            base + j,
+                            depth,
+                        )
+                    })
+                    .collect();
+                let ls = chk.st.intern_levels(&ls);
+                chk.st.mk_const(name, ls)
+            }
+        }
+    }
 }
 
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
@@ -770,15 +822,20 @@ fn instances_of<C: SynthHost>(
                 g
             }
         };
-        // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now.
+        // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now:
+        // the names now, the metavariables when the candidate is tried ([`Instance::make`]).
         let mut out: Vec<Instance> = Vec::with_capacity(globals.len());
+        let (prefix, depth) = (chk.ctx.mctx().ngen.prefix, chk.ctx.mctx().depth);
         for g in globals.iter() {
-            let ls: Vec<LevelId> = (0..g.num_levels)
-                .map(|_| mk_fresh_level_mvar(chk))
-                .collect();
-            let ls = chk.st.intern_levels(&ls);
+            let base = chk.ctx.mctx_mut().reserve_names(g.num_levels);
             out.push(Instance {
-                val: chk.st.mk_const(g.name, ls),
+                val: InstanceVal::Global {
+                    name: g.name,
+                    prefix,
+                    base,
+                    num_levels: g.num_levels,
+                    depth,
+                },
                 synth_order: g.synth_order.clone(),
             });
         }
@@ -800,7 +857,7 @@ fn instances_of<C: SynthHost>(
                     .into())
             })?;
             out.push(Instance {
-                val: fvar,
+                val: InstanceVal::Local(fvar),
                 synth_order,
             });
         }
@@ -952,7 +1009,7 @@ fn get_subgoals<C: SynthHost>(
     xs: &[ExprId],
     inst: &Instance,
 ) -> R<(Vec<ExprId>, ExprId, ExprId)> {
-    let mut inst_val = inst.val;
+    let mut inst_val = inst.make(chk);
     let mut inst_type = crate::infer::infer_type(chk, inst_val)?;
     let mut mvars: Vec<ExprId> = Vec::new();
     let mut subst: Vec<ExprId> = Vec::new();
@@ -1401,9 +1458,14 @@ impl Synth {
         }
         self.generator_stack[top].curr_instance_idx = idx;
         crate::trace(|| {
+            // A global candidate's universe metavariables are not made before it is tried.
+            let cand = match inst.val {
+                InstanceVal::Local(e) => chk.pp(e),
+                InstanceVal::Global { name, .. } => chk.st.name_to_string(name),
+            };
             format!(
                 "apply {} to goal {} (ngen {})",
-                chk.pp(inst.val),
+                cand,
                 chk.pp(key),
                 chk.ctx.mctx().ngen.idx
             )
