@@ -8,7 +8,7 @@ use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{
-    BinderInfo, Expr, ExprApi, ExprStructEq, ExprView, FVarId, LiteralView, MVarId,
+    BinderInfo, Expr, ExprApi, ExprStructEq, ExprView, FVarId, LiteralView,
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List};

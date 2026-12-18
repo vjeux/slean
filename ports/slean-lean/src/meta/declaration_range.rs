@@ -102,7 +102,6 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
     ranges: lean_types::lean::data::declaration_range::DeclarationRanges,
 ) {
     use lean_types::init::prelude::NameApi as _;
-    use lean_types::lean::environment::AsyncModeApi as _;
     if lean_types::externs::init::prelude::name_beq(
         &decl_name,
         &lean_types::init::prelude::Name::anonymous(),
