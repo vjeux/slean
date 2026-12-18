@@ -1422,12 +1422,15 @@ pub fn parse_imports(
     Ok(Prod::new(imports, Prod::new(pos, messages.clone())))
 }
 
-/// `printImports input fileName?`: each import's .olean file, one per line.
+/// `printImports input fileName?`: each import's .olean file, one per line (`lean --deps`). An
+/// import held natively, with no `.olean` on disk, is named by the file holding it (spec 017
+/// FR44, [`crate::env::native_slean::deps_file`]).
 #[lean_obj::lean_export("Lean.Elab.printImports", io, boxed, types(ret = "()"))]
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
         let fname = crate::data::util::path::find_olean(dep.module().clone())?;
+        let fname = crate::env::native_slean::deps_file(dep.module(), &fname);
         crate::elab::parse_imports_fast::println(fname.to_string().clone())?;
     }
     Ok(Obj::boxed(0))
