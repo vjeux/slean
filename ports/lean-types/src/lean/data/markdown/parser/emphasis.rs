@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Markdown.DelimSequence")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj]))]
 #[lean(default = <DelimSequence as DelimSequenceApi>::mk(<crate::init::data::string::defs::SlicePos as crate::init::data::string::defs::SlicePosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0))), 65u32, lean_obj::Nat::from_u64(0), false, false))]
 pub struct DelimSequence {
     start_pos: crate::init::data::string::defs::SlicePos,
@@ -15,7 +15,7 @@ pub struct DelimSequence {
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.InlineTok")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum InlineTok {
     Inline {
         i: crate::lean::data::markdown::inline::Inline,

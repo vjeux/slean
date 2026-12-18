@@ -4,7 +4,6 @@
 
 #[lean_obj::lean_enum("Lean.Markdown.HtmlBlockKind")]
 #[derive(LeanBEq, LeanRepr, LeanInhabited)]
-#[lean(skip(BEq), skip(Repr), skip(Inhabited), skip(Elim))]
 #[lean(default = crate::lean::data::markdown::parser::html::HtmlBlockKind::RawText)]
 pub enum HtmlBlockKind {
     RawText,

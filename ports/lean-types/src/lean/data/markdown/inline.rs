@@ -7,7 +7,6 @@ pub type Extensions = bool;
 
 #[lean_obj::lean_struct("Lean.Markdown.ExternalRef")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
 #[lean(default = <ExternalRef as ExternalRefApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), false))]
 pub struct ExternalRef {
     destination: lean_obj::LString,
@@ -17,7 +16,7 @@ pub struct ExternalRef {
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.Inline")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum Inline {
     Text {
         range: crate::init::data::string::subslice::Subslice,
@@ -110,7 +109,7 @@ pub struct LinkLabel {
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.LinkTarget")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum LinkTarget {
     Inline {
         open_paren: crate::init::data::string::subslice::Subslice,
@@ -150,14 +149,14 @@ pub struct RefDef {
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.RefTarget")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum RefTarget {
     InDocument { definition: RefDef },
     External { r#ref: ExternalRef },
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.ReferenceLinkForm")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum ReferenceLinkForm {
     Full {
         open_bracket: crate::init::data::string::subslice::Subslice,
