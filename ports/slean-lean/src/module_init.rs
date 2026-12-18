@@ -1796,6 +1796,34 @@ lean_obj::lean_module_init! {
             exported l_Lean_Lsp_FileSystemWatcher_delete,
         ];
     }
+    "Lean.Data.Markdown.Block" {
+        imports [
+            "Init.Data.Hashable",
+            "Std.Data.HashMap.Basic",
+            "Init.Data.Ord.Basic",
+            "Init.Data.Ord.Array",
+            "Init.WFExtrinsicFix",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Init.Data.Vector.Basic",
+            "Init.Internal.Order.Basic",
+            "Std.Data.Iterators.Consumers.Monadic.Set",
+            "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.TreeMap.Raw.Basic",
+            "Std.Data.TreeSet.Raw.Basic",
+            "Lean.Data.Markdown.Inline",
+            "Lean.Data.Markdown.InlineSource",
+        ];
+        steps [
+            exported l_Lean_Markdown_instInhabitedColumns_default,
+            exported l_Lean_Markdown_instInhabitedColumns,
+            exported l_Lean_Markdown_Columns_instLE,
+            exported l_Lean_Markdown_Columns_instLT,
+            exported l_Lean_Markdown_instInhabitedFenceChar_default,
+            exported l_Lean_Markdown_instInhabitedFenceChar,
+        ];
+    }
     "Lean.Data.Markdown.Inline" {
         imports [
             "Init.Data.Hashable",
@@ -1851,6 +1879,50 @@ lean_obj::lean_module_init! {
     }
     "Lean.Data.Markdown.Lines" {
         imports ["Init.Data.String.Subslice", "Init.Data.String.FindPos"];
+    }
+    "Lean.Data.Markdown.Parser" {
+        imports ["Lean.Data.Markdown.Parser.Block", "Lean.Data.Markdown.Parser.Inline"];
+    }
+    "Lean.Data.Markdown.Parser.Block" {
+        imports [
+            "Init.Core",
+            "Init.NotationExtra",
+            "Init.Data.String.Iterate",
+            "Init.Data.Array.QSort.Basic",
+            "Init.Data.String.Compare",
+            "Lean.Data.Markdown.Block",
+            "Lean.Data.Markdown.InlineCursor",
+            "Lean.Data.Markdown.Parser.RefDef",
+            "Lean.Data.Markdown.Parser.Cursor",
+            "Lean.Data.Markdown.Parser.BlockZipper",
+        ];
+        globals [
+            l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseAtxHeading_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseAtxHeading_x3f___closed__1___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseBlockquoteMarker_x3f___closed__0___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseHtmlBlockStart_x3f___closed__5___boxed__const__1,
+            l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseHtmlBlockStart_x3f___closed__11___boxed__const__1,
+            l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseAtxHeading_x3f_spec__1___redArg___closed__0___boxed__const__1,
+        ];
+        steps [
+            constant l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseAtxHeading_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.parseAtxHeading?._closed_0._boxed_const_1" box u32 32,
+            constant l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseAtxHeading_x3f___closed__1___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.parseAtxHeading?._closed_1._boxed_const_1" box u32 9,
+            constant l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseBlockquoteMarker_x3f___closed__0___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.parseBlockquoteMarker?._closed_0._boxed_const_1" box u32 62,
+            constant l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseHtmlBlockStart_x3f___closed__5___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.parseHtmlBlockStart?._closed_5._boxed_const_1" box u32 47,
+            constant l___private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseHtmlBlockStart_x3f___closed__11___boxed__const__1 "_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.parseHtmlBlockStart?._closed_11._boxed_const_1" box u32 60,
+            constant l___private_Init_While_0__repeatM_erased___at___00__private_Lean_Data_Markdown_Parser_Block_0__Lean_Markdown_parseAtxHeading_x3f_spec__1___redArg___closed__0___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_._private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.parseAtxHeading?.spec_1._redArg._closed_0._boxed_const_1" box u32 35,
+        ];
+    }
+    "Lean.Data.Markdown.Parser.BlockZipper" {
+        imports [
+            "Init",
+            "Lean.Data.Markdown.Block",
+            "Lean.Data.Markdown.Parser.Html",
+            "Lean.Data.Markdown.Parser.Children",
+        ];
+    }
+    "Lean.Data.Markdown.Parser.Children" {
+        imports ["Init", "Lean.Data.Markdown.Block"];
     }
     "Lean.Data.Markdown.Parser.Cursor" {
         imports ["Init.Core", "Init.NotationExtra", "Lean.Data.Markdown.Block"];
@@ -8846,6 +8918,35 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.Tactic.BVDecide.Reflect" {
         imports ["Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical"];
+    }
+    "Lean.Meta.Tactic.BVDecide.Reflect.Basic" {
+        imports [
+            "Std.Data.HashMap.Basic",
+            "Init.Data.Ord.Basic",
+            "Init.Data.Ord.Array",
+            "Init.WFExtrinsicFix",
+            "Init.Data.Range.Basic",
+            "Init.Data.Array.Subarray",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Init.Data.Vector.Basic",
+            "Init.Internal.Order.Basic",
+            "Std.Data.Iterators.Consumers.Monadic.Set",
+            "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.TreeMap.Raw.Basic",
+            "Std.Data.TreeSet.Raw.Basic",
+            "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
+            "Lean.Data.RArray",
+            "Lean.Meta.Sym.SymM",
+            "Lean.Meta.Tactic.BVDecide.Normalize.Basic",
+        ];
+        steps [
+            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp,
+            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp,
+            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred,
+            exported l_Lean_Meta_Tactic_BVDecide_instToExprGate,
+            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVPred,
+            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVLogicalExpr,
+        ];
     }
     "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVExpr" {
         imports ["Lean.Meta.Tactic.BVDecide.Reflect.Basic", "Std.Tactic.BVDecide.Reflect"];
