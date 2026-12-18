@@ -27,6 +27,7 @@ mod elab_parse_imports_fast;
 mod elab_scoped;
 mod env_lazy_import;
 mod env_native_slean;
+mod env_pack_read;
 mod env_parallel_import;
 mod meta_exact_index;
 mod meta_whnf_memo;

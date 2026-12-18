@@ -272,7 +272,7 @@ fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<bool, Error> {
 }
 
 /// The package packs of a search-path directory: its `*.slean` files whose profile is a package
-/// pack's (`lib/lean/core.slean`, a package's `<name>.slean`), found once a process.
+/// pack's (`lib/lean/core.slean`, a package's `<name>.package.slean`), found once a process.
 pub fn package_packs(dir: &Path) -> Vec<PathBuf> {
     thread_local! {
         static FOUND: std::cell::RefCell<HashMap<PathBuf, Vec<PathBuf>>> = Default::default();
@@ -289,20 +289,74 @@ pub fn package_packs(dir: &Path) -> Vec<PathBuf> {
             .collect();
         files.sort();
         for f in files {
-            let mut head = [0u8; 16];
-            let ok = std::fs::File::open(&f)
-                .and_then(|mut h| std::io::Read::read_exact(&mut h, &mut head))
-                .is_ok();
-            // The magic, then the revision (u32 at 8) and the profile (byte 12).
-            if ok
-                && slean_pack::raw::is_pack(&head)
-                && head[12] == slean_pack::format::Profile::Package as u8
-            {
-                out.push(f);
+            if is_package_pack(&f) {
+                // spec 017 FR52: a pack shipped compact (a release's core, a CDN's object) is made
+                // raw once, where it is or in the cache, and read from there.
+                match slean_pack::install::raw_path(&f) {
+                    Ok(raw) => out.push(raw),
+                    Err(e) => eprintln!("slean: {e}"),
+                }
             }
         }
     }
     FOUND.with(|f| f.borrow_mut().insert(dir.to_path_buf(), out.clone()));
+    out
+}
+
+/// Whether the file at `path` is a pack (a module pack or a package pack, raw or compact), by its
+/// header's magic.
+pub fn is_pack_file(path: &Path) -> bool {
+    let mut head = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut h| std::io::Read::read_exact(&mut h, &mut head))
+        .is_ok()
+        && slean_pack::raw::is_pack(&head)
+}
+
+/// Whether the file at `path` is a package pack (raw or compact), by its header: the magic, then
+/// the revision (u32 at 8) and the profile (byte 12).
+pub fn is_package_pack(path: &Path) -> bool {
+    let mut head = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut h| std::io::Read::read_exact(&mut h, &mut head))
+        .is_ok()
+        && slean_pack::raw::is_pack(&head)
+        && head[12] == slean_pack::format::Profile::Package as u8
+}
+
+/// spec 017 FR54: the package pack that holds the module whose `.olean` path (as `findOLean` gives
+/// it) is `olean`: one of the packs of the nearest directory above it that has package packs, the
+/// module named by the path below that directory; `None` when none holds it.
+pub fn holder_of(olean: &Path) -> Option<PathBuf> {
+    let mut dir = olean.parent();
+    while let Some(d) = dir {
+        let packs = package_packs(d);
+        if !packs.is_empty() {
+            let stem = olean.with_extension("");
+            let rel = stem.strip_prefix(d).ok()?;
+            let mut m = c::name_anonymous();
+            for comp in rel.components() {
+                m = c::name_str(m, LString::new(&comp.as_os_str().to_string_lossy()));
+            }
+            return packs.into_iter().find(|p| {
+                PackMat::open(p).is_ok_and(|p| p.module_row(&m).is_ok_and(|r| r.is_some()))
+            });
+        }
+        dir = d.parent();
+    }
+    None
+}
+
+/// spec 017 FR54: the modules the package packs of the search-path directory `dir` hold, each as
+/// the path of its `.olean` under `dir` without the extension (what `findAllWithExt` lists them
+/// as).
+pub fn package_modules(dir: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for path in package_packs(dir) {
+        if let Ok(pack) = PackMat::open(&path) {
+            out.extend(pack.module_paths().unwrap_or_default());
+        }
+    }
     out
 }
 
@@ -326,6 +380,36 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
     let holds = roots.contains(pkg);
     ROOTS.with(|r| r.borrow_mut().insert(dir.to_path_buf(), roots));
     holds
+}
+
+impl PackMat {
+    /// Each of the pack's modules as the path of its `.olean` under its search-path directory,
+    /// without the extension (`Init/Data/List`).
+    fn module_paths(&self) -> Result<Vec<String>, Error> {
+        let tt = TermTables::of(&self.pack)?;
+        let modules = self.pack.modules()?;
+        let mut out = Vec::with_capacity(modules.len() as usize);
+        for row in 0..modules.len() {
+            let mut n = modules.get(row)?.name;
+            let mut parts = Vec::new();
+            loop {
+                match tt.name(n)?.view() {
+                    slean_term::NameView::Anonymous => break,
+                    slean_term::NameView::Str(p, s) => {
+                        parts.push(tt.str(s.0)?.to_owned());
+                        n = p.0;
+                    }
+                    slean_term::NameView::Num(p, k) => {
+                        parts.push(k.to_string());
+                        n = p.0;
+                    }
+                }
+            }
+            parts.reverse();
+            out.push(parts.join("/"));
+        }
+        Ok(out)
+    }
 }
 
 impl PackMat {

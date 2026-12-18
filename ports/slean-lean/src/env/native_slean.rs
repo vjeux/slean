@@ -330,6 +330,10 @@ pub fn deps_file(m: &Name, m_file: &FilePath) -> FilePath {
     if Path::new(olean).exists() {
         return m_file.clone();
     }
+    // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
+    if let Some(p) = crate::env::pack_read::holder_of(Path::new(olean)) {
+        return FilePath::mk(lean_obj::LString::new(&p.to_string_lossy()));
+    }
     let holder = dotted(m).and_then(|name| {
         // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
         let rel = name.len() + ".olean".len();

@@ -31,8 +31,12 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// The Lean core's package pack in a toolchain's `lib/lean`: compact in a release archive, raw once
+/// installed or first read.
+pub const CORE: &str = "core.slean";
+
 /// Whether the file at `path` starts as a compact pack does.
-fn is_compact_file(path: &Path) -> Result<bool, Error> {
+pub fn is_compact_file(path: &Path) -> Result<bool, Error> {
     let mut head = [0u8; HEADER_LEN];
     let mut f = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
     match f.read_exact(&mut head) {
