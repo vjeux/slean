@@ -727,7 +727,6 @@ pub fn lean_lib_rec_build_shared(
                     crate::config::lean_lib::link_args(lib.clone()),
                     crate::config::lean_lib::is_plugin(lib.clone()),
                     cfg!(windows),
-                    LOption::none(),
                     fetch.clone(),
                     &cur,
                     stack,

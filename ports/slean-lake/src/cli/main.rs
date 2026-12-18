@@ -12,7 +12,7 @@
 //! `pkgName`, `relPkgDir`, `pkgDir`, `relConfigFile`, `configFile`, `configLang?`,
 //! `relManifestFile`, `packageOverrides`, `lakeOpts`, `leanOpts`, `scope`, `remoteUrl`) and the
 //! bytes `reconfigure`, `updateDeps`, `updateToolchain`; a `BuildConfig` `toLogConfig`,
-//! `outputsFile?`, `leanOptOverrides`, `macosxDeploymentTarget?` and the bytes `oldMode`,
+//! `outputsFile?`, `leanOptOverrides` and the bytes `oldMode`,
 //! `trustHash`, `noBuild`, `verbosity`, `showSuccess`; a `LogConfig` `out`
 //! and the bytes `failLv`, `outLv`, `ansiMode`. `OutStream`: 0 `stdout`, 1 `stderr`; `LogLevel`:
 //! 0 `trace` … 3 `error`; `Verbosity`: 0 `quiet`, 1 `normal`, 2 `verbose`; `AnsiMode`: 0 `auto`,
@@ -1042,7 +1042,7 @@ fn mk_build_config(opts: &Obj, out: u8, show_success: bool) -> Obj {
         use slean_rt::containers::TreeMapExt;
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj()
     };
-    Obj::new_ctor(0, [log_cfg, outputs_file, overrides, none()], 5)
+    Obj::new_ctor(0, [log_cfg, outputs_file, overrides], 5)
         .u8(0, byte(opts, lob::OLD_MODE))
         .u8(1, byte(opts, lob::TRUST_HASH))
         .u8(2, byte(opts, lob::NO_BUILD))

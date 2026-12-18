@@ -4178,7 +4178,6 @@ pub fn module_rec_build_dynlib(
                     md::module_link_args(m.clone()),
                     true,
                     cfg!(windows),
-                    LOption::none(),
                     fetch.clone(),
                     &cur,
                     stack,

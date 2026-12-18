@@ -2450,35 +2450,6 @@ fn exe_extension() -> &'static str {
     if cfg!(windows) { "exe" } else { "" }
 }
 
-/// `getMacOSXDeploymentTarget?`: the build configuration's (`BuildConfig` field 3).
-fn macosx_deployment_target(m: &JobM<'_>) -> Option<String> {
-    let cfg = m.ctx.ctor().expect("a BuildContext").field(0).clone();
-    LOption::<LString>::cast_ref(field(&cfg, 3))
-        .get()
-        .map(|s| s.as_str().to_string())
-}
-
-/// `addPureTrace ver caption` of a string: `Hash.ofHashable` (`String.hash` mixed into nil).
-fn add_pure_string_trace(m: &mut JobM<'_>, s: &str, caption: &str) {
-    let hash = trace::hash_mix(1723, slean_rt::string::hash(&LString::new(s)));
-    m.add_trace(trace::of_hash(
-        hash,
-        LString::new(&format!("{caption}: {s}")),
-    ));
-}
-
-/// The macOS deployment target (the argument, else the build's), its trace added.
-fn deployment_target_in(m: &mut JobM<'_>, ver: &LOption<LString>) -> LOption<LString> {
-    let v = ver
-        .get()
-        .map(|s| s.as_str().to_string())
-        .or_else(|| macosx_deployment_target(m));
-    if let Some(v) = &v {
-        add_pure_string_trace(m, v, "MACOSX_DEPLOYMENT_TARGET");
-    }
-    LOption::from_option(v.map(|v| LString::new(&v)))
-}
-
 /// A `Dynlib` `{name, path, deps, plugin}` (no runtime-only dependencies).
 pub(crate) fn dynlib(name: LString, path: Obj, deps: Obj, plugin: bool) -> Obj {
     Obj::new_ctor(
@@ -2506,15 +2477,12 @@ fn build_shared_lib_sync_in(
     linker: FilePath,
     plugin: bool,
     link_deps: bool,
-    ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
     m.add_trace(platform_trace());
-    let ver = deployment_target_in(m, ver);
-    let (lf, objs, libs, v) = (
+    let (lf, objs, libs) = (
         lean_obj::Shared::new(lib_file.clone()),
         lean_obj::Shared::new(link_objs),
         lean_obj::Shared::new(link_libs.clone()),
-        lean_obj::Shared::new(ver.clone()),
     );
     let linker = lean_obj::Shared::new(linker);
     let build = job_action(move |m| {
@@ -2525,7 +2493,6 @@ fn build_shared_lib_sync_in(
             lf.get().clone(),
             &la(all),
             linker.get().clone(),
-            v.get().clone(),
             m.log.take(),
         );
         adopt_log(m, r)
@@ -2550,9 +2517,9 @@ fn build_shared_lib_sync_in(
     ))
 }
 
-/// `Lake.buildSharedLibSync libName libFile linkObjs linkLibs args linker plugin linkDeps
-/// macosxDeploymentTarget?`: the platform (and deployment target) traces, then the shared
-/// library linked by `linker` (a restored artifact), as a `Dynlib`.
+/// `Lake.buildSharedLibSync libName libFile linkObjs linkLibs args linker plugin linkDeps`: the
+/// platform trace, then the shared library linked by `linker` (a restored artifact), as a
+/// `Dynlib`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.buildSharedLibSync", world, boxed)]
 pub fn build_shared_lib_sync(
@@ -2564,7 +2531,6 @@ pub fn build_shared_lib_sync(
     linker: LString,
     plugin: bool,
     link_deps: bool,
-    ver: LOption<LString>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2583,7 +2549,6 @@ pub fn build_shared_lib_sync(
         FilePath::mk(linker),
         plugin,
         link_deps,
-        &ver,
     );
     m.finish(r)
 }
@@ -2599,27 +2564,20 @@ fn build_lean_shared_lib_sync_in(
     args: Vec<String>,
     plugin: bool,
     link_deps: bool,
-    ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
     let lt = m.lean_trace();
     m.add_trace(lt);
     m.add_trace(platform_trace());
-    let (lf, objs, libs, v) = (
+    let (lf, objs, libs) = (
         lean_obj::Shared::new(lib_file.clone()),
         lean_obj::Shared::new(link_objs),
         lean_obj::Shared::new(link_libs.clone()),
-        lean_obj::Shared::new(ver.clone()),
     );
     let build = job_action(move |m| {
         let all = lean_link_args_in(m, objs.get(), libs.get(), &args, link_deps, true)?;
         let cc = FilePath::cast_ref(field(&lean_install(m), 14)).clone();
-        let r = crate::build::actions::compile_shared_lib(
-            lf.get().clone(),
-            &la(all),
-            cc,
-            v.get().clone(),
-            m.log.take(),
-        );
+        let r =
+            crate::build::actions::compile_shared_lib(lf.get().clone(), &la(all), cc, m.log.take());
         adopt_log(m, r)
     });
     let pkg_q = m.pkg_q();
@@ -2663,9 +2621,9 @@ fn lean_link_args_in(
     Ok(all)
 }
 
-/// `Lake.buildLeanSharedLibSync libName libFile linkObjs linkLibs args plugin linkDeps
-/// macosxDeploymentTarget?`: Lean's and the platform's traces, then the shared library linked
-/// by the toolchain's cc with Lean's link arguments.
+/// `Lake.buildLeanSharedLibSync libName libFile linkObjs linkLibs args plugin linkDeps`: Lean's
+/// and the platform's traces, then the shared library linked by the toolchain's cc with Lean's
+/// link arguments.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.buildLeanSharedLibSync", world, boxed)]
 pub fn build_lean_shared_lib_sync(
@@ -2676,7 +2634,6 @@ pub fn build_lean_shared_lib_sync(
     args: LArray<LString>,
     plugin: bool,
     link_deps: bool,
-    ver: LOption<LString>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2694,13 +2651,11 @@ pub fn build_lean_shared_lib_sync(
         strings(&args),
         plugin,
         link_deps,
-        &ver,
     );
     m.finish(r)
 }
 
 /// `buildLeanExeSync` within a running port.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_lean_exe_sync_in(
     m: &mut JobM<'_>,
     exe_file: &FilePath,
@@ -2708,28 +2663,19 @@ pub(crate) fn build_lean_exe_sync_in(
     link_libs: LArray<Obj>,
     args: Vec<String>,
     shared_lean: bool,
-    ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
     let lt = m.lean_trace();
     m.add_trace(lt);
     m.add_trace(platform_trace());
-    let ver = deployment_target_in(m, ver);
-    let (ef, objs, libs, v) = (
+    let (ef, objs, libs) = (
         lean_obj::Shared::new(exe_file.clone()),
         lean_obj::Shared::new(link_objs),
         lean_obj::Shared::new(link_libs),
-        lean_obj::Shared::new(ver),
     );
     let build = job_action(move |m| {
         let all = lean_link_args_in(m, objs.get(), libs.get(), &args, true, shared_lean)?;
         let cc = FilePath::cast_ref(field(&lean_install(m), 14)).clone();
-        let r = crate::build::actions::compile_exe(
-            ef.get().clone(),
-            &la(all),
-            cc,
-            v.get().clone(),
-            m.log.take(),
-        );
+        let r = crate::build::actions::compile_exe(ef.get().clone(), &la(all), cc, m.log.take());
         adopt_log(m, r)
     });
     let pkg_q = m.pkg_q();
@@ -2747,9 +2693,9 @@ pub(crate) fn build_lean_exe_sync_in(
     Ok(field(&art, 1).clone())
 }
 
-/// `Lake.buildLeanExeSync exeFile linkObjs linkLibs args sharedLean macosxDeploymentTarget?`:
-/// Lean's, the platform's (and the deployment target's) traces, then the executable linked by the
-/// toolchain's cc (an executable artifact, restored), giving its path.
+/// `Lake.buildLeanExeSync exeFile linkObjs linkLibs args sharedLean`: Lean's and the platform's
+/// traces, then the executable linked by the toolchain's cc (an executable artifact, restored),
+/// giving its path.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.buildLeanExeSync", world, boxed)]
 pub fn build_lean_exe_sync(
@@ -2758,7 +2704,6 @@ pub fn build_lean_exe_sync(
     link_libs: LArray<Obj>,
     args: LArray<LString>,
     shared_lean: bool,
-    ver: LOption<LString>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2774,7 +2719,6 @@ pub fn build_lean_exe_sync(
         link_libs,
         strings(&args),
         shared_lean,
-        &ver,
     );
     m.finish(r)
 }
@@ -2857,7 +2801,7 @@ fn link_job(
 }
 
 /// `Lake.buildSharedLib libName libFile linkObjs linkLibs weakArgs traceArgs linker
-/// extraDepTrace plugin linkDeps macosxDeploymentTarget?`.
+/// extraDepTrace plugin linkDeps`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.buildSharedLib", world, boxed)]
 pub fn build_shared_lib(
@@ -2871,7 +2815,6 @@ pub fn build_shared_lib(
     extra_dep_trace: Obj,
     plugin: bool,
     link_deps: bool,
-    ver: LOption<LString>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2884,10 +2827,7 @@ pub fn build_shared_lib(
         lean_obj::Shared::new(lib_file),
         lean_obj::Shared::new(linker),
     );
-    let (extra, ver) = (
-        lean_obj::Shared::new(extra_dep_trace),
-        lean_obj::Shared::new(ver),
-    );
+    let extra = lean_obj::Shared::new(extra_dep_trace);
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
     let body = move |m: &mut JobM<'_>, objs: LArray<FilePath>, libs: LArray<Obj>| {
         let t = m.run(extra.get())?;
@@ -2905,7 +2845,6 @@ pub fn build_shared_lib(
             FilePath::mk(linker.get().clone()),
             plugin,
             link_deps,
-            ver.get(),
         )
     };
     link_job(
@@ -2922,8 +2861,8 @@ pub fn build_shared_lib(
     )
 }
 
-/// `Lake.buildLeanSharedLib libName libFile linkObjs linkLibs weakArgs traceArgs plugin linkDeps
-/// macosxDeploymentTarget?`.
+/// `Lake.buildLeanSharedLib libName libFile linkObjs linkLibs weakArgs traceArgs plugin
+/// linkDeps`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.buildLeanSharedLib", world, boxed)]
 pub fn build_lean_shared_lib(
@@ -2935,7 +2874,6 @@ pub fn build_lean_shared_lib(
     trace_args: LArray<LString>,
     plugin: bool,
     link_deps: bool,
-    ver: LOption<LString>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2943,10 +2881,9 @@ pub fn build_lean_shared_lib(
     ctx: &Obj,
     trace: &Obj,
 ) -> Obj {
-    let (name, file, ver) = (
+    let (name, file) = (
         lean_obj::Shared::new(lib_name),
         lean_obj::Shared::new(lib_file),
-        lean_obj::Shared::new(ver),
     );
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
     let body = move |m: &mut JobM<'_>, objs: LArray<FilePath>, libs: LArray<Obj>| {
@@ -2962,7 +2899,6 @@ pub fn build_lean_shared_lib(
             args,
             plugin,
             link_deps,
-            ver.get(),
         )
     };
     link_job(
@@ -2979,8 +2915,7 @@ pub fn build_lean_shared_lib(
     )
 }
 
-/// `Lake.buildLeanExe exeFile linkObjs linkLibs weakArgs traceArgs sharedLean
-/// macosxDeploymentTarget?`.
+/// `Lake.buildLeanExe exeFile linkObjs linkLibs weakArgs traceArgs sharedLean`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.buildLeanExe", world, boxed)]
 pub fn build_lean_exe(
@@ -2990,7 +2925,6 @@ pub fn build_lean_exe(
     weak_args: LArray<LString>,
     trace_args: LArray<LString>,
     shared_lean: bool,
-    ver: LOption<LString>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2998,13 +2932,13 @@ pub fn build_lean_exe(
     ctx: &Obj,
     trace: &Obj,
 ) -> Obj {
-    let (file, ver) = (lean_obj::Shared::new(exe_file), lean_obj::Shared::new(ver));
+    let file = lean_obj::Shared::new(exe_file);
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
     let body = move |m: &mut JobM<'_>, objs: LArray<FilePath>, libs: LArray<Obj>| {
         add_pure_strings_trace(m, &tr, "traceArgs");
         let mut args = weak.clone();
         args.extend(tr.iter().cloned());
-        build_lean_exe_sync_in(m, file.get(), objs, libs, args, shared_lean, ver.get())
+        build_lean_exe_sync_in(m, file.get(), objs, libs, args, shared_lean)
     };
     link_job(
         DATA_KIND_FILE_PATH_C.get().clone(),

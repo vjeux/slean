@@ -111,13 +111,6 @@ pub fn get_lean_opt_overrides(functor: impl Value, inst: Obj) -> Obj {
     config_map(functor, inst, proj(2))
 }
 
-/// `Lake.getMacOSXDeploymentTarget?`.
-#[lean_obj::lean_export("Lake.getMacOSXDeploymentTarget?._redArg", types(x0 = "lean_obj::Obj"))]
-#[lean_obj::lean_export("Lake.getMacOSXDeploymentTarget?", erased = [0], types(x1 = "lean_types::init::prelude::Functor<lean_obj::Obj>"))]
-pub fn get_macosx_deployment_target_q(functor: impl Value, inst: Obj) -> Obj {
-    config_map(functor, inst, proj(3))
-}
-
 /// `Lake.instMonadLiftLakeMBuildTOfPure` (`[Pure m]`, the `pure` closure): `monadLift x` reads
 /// the build context and runs the `LakeM` action on its `Lake.Context` (field 1), returning
 /// its result through `pure`.

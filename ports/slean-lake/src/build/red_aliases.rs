@@ -10,7 +10,6 @@ pub use crate::build::context_getters::get_is_quiet as get_is_quiet_red;
 pub use crate::build::context_getters::get_is_verbose as get_is_verbose_red;
 pub use crate::build::context_getters::get_lean_opt_overrides as get_lean_opt_overrides_red;
 pub use crate::build::context_getters::get_lean_trace as get_lean_trace_red;
-pub use crate::build::context_getters::get_macosx_deployment_target_q as get_mac_osxdeployment_target_q_red;
 pub use crate::build::context_getters::get_no_build as get_no_build_red;
 pub use crate::build::context_getters::get_trust_hash as get_trust_hash_red;
 pub use crate::build::context_getters::get_verbosity as get_verbosity_red;

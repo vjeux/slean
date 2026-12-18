@@ -1,9 +1,9 @@
 //! Port of Lake's `Lake.Build.Context` (`src/lake/Lake/Build/Context.lean`): the build
 //! configuration's progress setting and the job queue. The monadic getters stay compiled.
 //!
-//! A `BuildConfig` holds four objects (`toLogConfig`, `outputsFile?`, `leanOptOverrides`,
-//! `macosxDeploymentTarget?`), then the bytes `oldMode`, `trustHash`, `noBuild`, `verbosity`
-//! (`quiet` 0, `normal` 1, `verbose` 2) and `showSuccess`.
+//! A `BuildConfig` holds three objects (`toLogConfig`, `outputsFile?`, `leanOptOverrides`),
+//! then the bytes `oldMode`, `trustHash`, `noBuild`, `verbosity` (`quiet` 0, `normal` 1,
+//! `verbose` 2) and `showSuccess`.
 
 use lean_obj::{LArray, Obj, Value};
 

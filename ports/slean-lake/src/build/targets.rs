@@ -198,13 +198,8 @@ fn shared_of_static_in(
         args.extend(strings(LArray::<LString>::cast_ref(l.field(20))));
         let cc = FilePath::cast_ref(l.field(14)).clone();
         let args = LArray::from_vec(args.iter().map(|s| LString::new(s)).collect());
-        let r = crate::build::actions::compile_shared_lib(
-            dl.get().clone(),
-            &args,
-            cc,
-            LOption::none(),
-            m.log.take(),
-        );
+        let r =
+            crate::build::actions::compile_shared_lib(dl.get().clone(), &args, cc, m.log.take());
         adopt_log(m, r)
     });
     crate::build::common::build_file_prime_in(m, dynlib_path.clone(), build, false)?;
@@ -452,7 +447,6 @@ pub fn lean_exe_rec_build_exe(
                         LArray::<Obj>::cast_ref(c.field(2)).clone(),
                         args,
                         shared_lean,
-                        &LOption::none(),
                     )
                 };
                 let j = map_file_job(

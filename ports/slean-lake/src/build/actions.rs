@@ -167,10 +167,20 @@ pub fn compile_static_lib(
     })
 }
 
-fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
-    match ver.get() {
-        Some(v) => vec![("MACOSX_DEPLOYMENT_TARGET", v.as_str().to_string())],
-        None => vec![],
+/// `getMacOSXDeploymentEnv` (private): on macOS, `MACOSX_DEPLOYMENT_TARGET=99.0` unless the
+/// environment sets the variable (a far-future minimum silences the linker's warnings about
+/// libraries newer than the host's version); elsewhere nothing.
+fn macosx_deployment_env() -> Vec<(&'static str, String)> {
+    use lean_types::containers::OptionApi as _;
+    let var = LString::new("MACOSX_DEPLOYMENT_TARGET");
+    if cfg!(target_os = "macos")
+        && lean_types::externs::init::system::io::get_env(&var)
+            .get()
+            .is_none()
+    {
+        vec![("MACOSX_DEPLOYMENT_TARGET", "99.0".to_string())]
+    } else {
+        vec![]
     }
 }
 
@@ -180,41 +190,33 @@ fn link(
     head: Vec<String>,
     link_args: &LArray<LString>,
     linker: &FilePath,
-    ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
     create_parent_dirs(log, out)?;
     let mut args = head;
     args.extend(mk_args_in(log, out, link_args.iter().map(|a| a.as_str()))?);
-    let args = spawn(&s(linker), args, deployment_env(ver));
+    let args = spawn(&s(linker), args, macosx_deployment_env());
     unit(proc_in(log, &args, false, &LOption::none()))
 }
 
-/// `Lake.compileSharedLib libFile linkArgs linker macosxDeploymentTarget?`.
+/// `Lake.compileSharedLib libFile linkArgs linker`.
 #[lean_obj::lean_export("Lake.compileSharedLib", world, boxed)]
 pub fn compile_shared_lib(
     lib: FilePath,
     link_args: &LArray<LString>,
     linker: FilePath,
-    ver: LOption<LString>,
     log: Obj,
 ) -> Obj {
     run(log, |log| {
         let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
-        link(log, &lib, head, link_args, &linker, &ver)
+        link(log, &lib, head, link_args, &linker)
     })
 }
 
-/// `Lake.compileExe binFile linkArgs linker macosxDeploymentTarget?`, the link planned for slean's
-/// toolchain first (spec 035 FR10: a program importing Lean or Lake on slean's `libleanshared`,
-/// with its shim beside it).
+/// `Lake.compileExe binFile linkArgs linker`, the link planned for slean's toolchain first
+/// (spec 035 FR10: a program importing Lean or Lake on slean's `libleanshared`, with its shim
+/// beside it).
 #[lean_obj::lean_export("Lake.compileExe", world, boxed)]
-pub fn compile_exe(
-    bin: FilePath,
-    link_args: &LArray<LString>,
-    linker: FilePath,
-    ver: LOption<LString>,
-    log: Obj,
-) -> Obj {
+pub fn compile_exe(bin: FilePath, link_args: &LArray<LString>, linker: FilePath, log: Obj) -> Obj {
     run(log, |log| {
         create_parent_dirs(log, &bin)?;
         let mut raw = vec!["-o".to_string(), s(&bin)];
@@ -226,7 +228,7 @@ pub fn compile_exe(
             &bin,
             planned[2..].iter().map(String::as_str),
         )?);
-        let args = spawn(&s(&linker), args, deployment_env(&ver));
+        let args = spawn(&s(&linker), args, macosx_deployment_env());
         unit(proc_in(log, &args, false, &LOption::none()))
     })
 }
