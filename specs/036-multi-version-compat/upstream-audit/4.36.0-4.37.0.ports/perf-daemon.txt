@@ -3,7 +3,23 @@
 # lanes accounted for, one `<decl>  # <how>` a line, sorted by declaration: re-ported (name the
 # commit), or checked to compute as before (say why). `cargo xtask port-drift --strict` fails on a
 # declaration two files list.
+Lean.Core.betaReduce  # re-ported in cc96ce348 (Core.transform rebuilds an application with Expr.mapAppN, so an unchanged one stays pointer-equal)
+Lean.Elab.Command.elabEval  # re-ported in cc96ce348 (elabEvalCore with the module's mkMessageData)
+Lean.Elab.Command.elabEvalBang  # re-ported in cc96ce348 (elabEvalCore with the module's mkMessageData)
+Lean.Elab.Command.elabEvalCoreUnsafe  # re-ported in cc96ce348 (mkMessage through mkCheckedMessage, silenceUnit, an unsupported-syntax exception from building the action rethrown)
+Lean.Elab.Command.elabRunCmd  # re-ported in cc96ce348 (elabEvalCore with the module's mkMessageData)
+Lean.Elab.Command.elabRunElab  # re-ported in cc96ce348 (elabEvalCore with the module's mkMessageData)
+Lean.Elab.Command.elabRunMeta  # re-ported in cc96ce348 (elabEvalCore with the module's mkMessageData)
 Lean.Html.characterReference?  # re-ported in ed59c06ce (numericCharacterReference?, Lean.Html.CharRef)
+Lean.MapDeclarationExtension.contains  # computes as before: findSortedByName? makes binSearch's probes with one Name.quickCmp each, as bin_search does (the borrowed Inhabited instance, gone from _redArg, in cc96ce348)
+Lean.MapDeclarationExtension.find?  # computes as before: findSortedByName? makes binSearch's probes with one Name.quickCmp each, as bin_search does (the borrowed Inhabited instance, gone from _redArg, in cc96ce348)
+Lean.Meta.eraseInaccessibleAnnotations  # re-ported in cc96ce348 (through Core.transform's Expr.mapAppN)
+Lean.Meta.erasePatternRefAnnotations  # re-ported in cc96ce348 (through Core.transform's Expr.mapAppN)
+Lean.Meta.unfoldDeclsFrom  # re-ported in cc96ce348 (through Core.transform's Expr.mapAppN)
+Lean.Meta.unfoldIfArgIsAppOf  # re-ported in cc96ce348 (through Core.transform's Expr.mapAppN)
+Lean.Meta.zetaDeltaFVars  # computes as before: it runs Meta.transform, whose text is unchanged; only Core.transform's application case changed
+Lean.Meta.zetaReduce  # computes as before: it runs Meta.transform, whose text is unchanged; only Core.transform's application case changed
+Lean.TagDeclarationExtension.isTagged  # computes as before: containsSortedName makes binSearchContains' probes with one Name.quickCmp each, as bin_search does
 Std.Time.DateTime.format  # re-ported in ad07c6686 (format.rs's formatter is v4.37's formatWith/fieldValue?: padFourDigitYear, formatOffsetX, formatGmtOffset, zoneLabel)
 Std.Time.DateTime.fromISO8601String  # re-ported in ad07c6686 (parse.rs's generic_parse is v4.37's parser: reserve, DateBuilder.build)
 Std.Time.DateTime.toISO8601String  # re-ported in ad07c6686 (the v4.37 formatter: uuuu through padFourDigitYear)
@@ -11,6 +27,7 @@ Std.Time.GenericFormat.parseBuilder  # re-ported in ad07c6686 (builderParser.go 
 Std.Time.PlainDate.parse  # re-ported in ad07c6686 (format.rs's uuuu is v4.37's parseFourDigitYear true (some 0))
 Std.Time.PlainDateTime.addNanoseconds  # re-ported in cc6f7edcc (its ofWallTime is v4.37's: PlainDate.ofEpochDay, PlainTime.ofNanoseconds)
 Std.Time.TimeZone.Offset.toIsoString  # re-ported in 0a05f862f (seconds when they are not zero)
+_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgCore  # computes as before: its text is unchanged; exprToJson and idbgServer moved unchanged to Lean.Idbg (their v4.37 names in cc96ce348)
 _private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.builderParser.go  # re-ported in ad07c6686 (parseWith config (reservedDigits xs))
 _private.Std.Time.Format.Basic.0.Std.Time.exactlyChars.go  # computes as before: its source is unchanged, and the `parse` it calls is its parser argument
 _private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum  # computes as before: it and parseAtLeastNum have the same text in 4.36.0 and 4.37.0
