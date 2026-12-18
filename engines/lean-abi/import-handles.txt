@@ -93,13 +93,9 @@ Lean.Meta.Sym.Arith.PolyM	PolyM	7	--r-c-c
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM	DefEqM	7	--r-c-c
 # `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
 Lean.Meta.Sym.Arith.NormM	NormM	8	-r-r-c-c
-# bv_decide's reflection and CEGAR monads: pointer-keyed caches and the solver, restored.
-# In <= v4.35, `ReifyM` was named `M` (stacked on SymM, 8 slots) and `LemmaM` had 9 slots (spec 036 FR4).
-Lean.Meta.Tactic.BVDecide.ReifyM	ReifyM	11	-r--r-r-c-c
+# bv_decide's reflection monads (Lean v4.35.0: `M` stacked on SymM with 8 slots, `LemmaM` with 9 slots).
 Lean.Meta.Tactic.BVDecide.M	ReifyM	8	-r-r-c-c
-Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	12	r-r--r-r-c-c
 Lean.Meta.Tactic.BVDecide.LemmaM	LemmaM	9	r-r-r-c-c
-Lean.Meta.Tactic.BVDecide.CegarM	CegarM	14	-rr-r--r-r-c-c
 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM	PreProcessM	11	-r--r-r-c-c
 # `ReaderT Context PreProcessM` (a private abbrev; `Context` is one unboxed `Bool`).
 _private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.AnalysisM	AnalysisM	12	s-r--r-r-c-c
