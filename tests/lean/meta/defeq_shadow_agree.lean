@@ -21,8 +21,10 @@ telescope) and elaborates polymorphic operators (`getFunInfoNArgs` of a function
 metavariables, on a miss of Meta's cache), a coercion to a function (`CoeFun`'s telescope, whose
 `outParam` binder's `isClass?` takes a name) and `Int` sums against offsets (`isOffset?`'s
 `matchesInstance`, Meta's `isDefEq` of `instHAdd Int _` with `instHAdd Nat _`, which opens
-binders, asked again within one unification and answered from the question's memo): the engine
-takes Meta's names. (The reference prints no shadow counts.)
+binders, asked again within one unification and answered from the question's memo), and two
+compositions with different arguments (`Function.comp`'s body `f (g x)` is simple for
+`isNonTrivialRegular`, so `tryHeuristic` is skipped and lazy delta reduction unfolds both sides,
+whose `fun`s `isDefEqBinding` compares): the engine takes Meta's names. (The reference prints no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -145,6 +147,9 @@ example (x y : Nat) (h : ∀ n m : Nat, (n : Int) + 1 + ((m : Int) + 1) > 0) :
 example (x y : Nat)
     (h : ∀ n m : Nat, ((n : Int) + 1) * ((m : Int) + 1) = ((m : Int) + 1) * ((n : Int) + 1)) :
     ((x : Int) + 1) * ((y : Int) + 1) = ((y : Int) + 1) * ((x : Int) + 1) := h _ _
+
+example (h : Nat → Nat → Nat) (g : Nat → Nat) :
+    Function.comp (h (2 + 2)) g = Function.comp (h 4) g := rfl
 "
 
 /-- The shadows' counts on standard error: their lines reporting a differing question. -/

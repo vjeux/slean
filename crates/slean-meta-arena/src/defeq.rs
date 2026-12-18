@@ -1577,9 +1577,9 @@ fn is_simple<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, allow_app: bool) -> b
         | ExprView::Str(_)
         | ExprView::FVar(_)
         | ExprView::MVar(_) => true,
-        ExprView::App(f, a) => {
-            allow_app && is_simple(chk, a, false) && is_simple(chk, f, allow_app)
-        }
+        // `isSimple a false && isSimple f allowApp`: an application is simple whatever `allowApp`
+        // (the flag reaches only the function's own position).
+        ExprView::App(f, a) => is_simple(chk, a, false) && is_simple(chk, f, allow_app),
         ExprView::Proj(_, _, b) => is_simple(chk, b, false),
         ExprView::MData(_, b) => is_simple(chk, b, allow_app),
         _ => false,
