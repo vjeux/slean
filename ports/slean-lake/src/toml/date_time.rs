@@ -60,7 +60,9 @@ fn time_of_str(t: &str) -> Option<Obj> {
                 let mantissa = n(f)?;
                 let c = time.ctor().expect("a Time");
                 let [hh, mm, ss] = [0, 1, 2].map(|i| nat(c.field(i)).clone());
-                let exponent = Nat::from_u64(f.chars().count() as u64);
+                // `f.positions.length - 1`: the slice's positions before its end, one per
+                // character (spec 031 FR113: slean had the count itself, one too many).
+                let exponent = Nat::from_u64(f.chars().count().saturating_sub(1) as u64);
                 Some(time_obj(hh, mm, ss, exponent, mantissa))
             }
             [s] => of_valid(n(h)?, n(m)?, n(s)?),

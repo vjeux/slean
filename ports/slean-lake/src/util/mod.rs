@@ -8,6 +8,7 @@ pub mod proc;
 pub mod binder;
 pub mod casing;
 pub mod cli;
+pub mod core_ctx;
 pub mod cycle;
 pub mod date;
 pub mod e_state_t;

@@ -10,25 +10,25 @@ use slean_cadical as _;
 use slean_init as _;
 use slean_ir_capi as _;
 
-/// spec 016 FR2: the `TraceState` of the TOML loader's `Core.State` has Lean's layout (the
+/// spec 016 FR2: the `TraceState` of Lake's own elaborations' `Core.State` has Lean's layout (the
 /// `traces` object, then the `tid` scalar), so its shape-checked view reads `tid` back as 0
 /// (a hand-built two-object state read `tid` as 1).
 #[test]
-fn toml_core_state_trace_state_has_leans_layout() {
-    let ts = TraceState::from_obj(slean_lake::toml::load::empty_trace_state(Obj::boxed(0)));
+fn core_state_trace_state_has_leans_layout() {
+    let ts = TraceState::from_obj(slean_lake::util::core_ctx::empty_trace_state(Obj::boxed(0)));
     assert_eq!(ts.tid(), 0);
 }
 
-/// spec 031 FR25: the `Core.Context` of Lake's TOML loader, builtin lint and translation
+/// spec 031 FR25: the `Core.Context` of Lake's builtin lint and translation
 /// (`{fileName, fileMap}`) has `Core.Context.Cold`'s field defaults: `maxRecDepth` 1000 (slean
 /// had the `maxRecDepth` option's 512) and no inherited trace options (slean had the classes
 /// registered as inherited at startup; perf-corpus-lake, Dec 18).
 #[test]
-fn toml_core_context_has_core_contexts_field_defaults() {
+fn core_context_has_core_contexts_field_defaults() {
     use lean_obj::Value as _;
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _};
     use slean_rt::containers::hash_set::HashSetExt as _;
-    let ctx = Context::from_obj(slean_lake::toml::load::core_context(
+    let ctx = Context::from_obj(slean_lake::util::core_ctx::core_context(
         lean_obj::LString::new("lakefile.toml").into_obj(),
         slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
