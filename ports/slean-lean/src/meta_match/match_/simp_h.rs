@@ -1,6 +1,6 @@
-//! `Lean.Meta.Match.SimpH` (`Lean/Meta/Match/SimpH.lean`): the simplifier of the hypotheses of
-//! conditional equation theorems (`forall xs, eqs → False`), by substitution, injection and
-//! `contradiction`.
+//! `Lean.Meta.Match.SimpH` (Lean v4.37.0's `Lean/Meta/Match/SimpH.lean`): the simplifier of the
+//! overlap hypotheses of conditional equation theorems (`forall xs, eqs → False`), by
+//! substitution, injection, distinct float literals and `contradiction`.
 
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta_match::util::*;
@@ -134,6 +134,15 @@ fn process_next_eq(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
                     )?;
                     return Ok(true);
                 }
+                if crate::tactic::meta::tactic::contradiction::close_if_distinct_float_lits(
+                    m,
+                    &s_mvar_id,
+                    &mk_fvar(&eq),
+                    &lhs,
+                    &rhs,
+                )? {
+                    return Ok(false);
+                }
                 if is_fvar(&rhs) && s_xs.contains(&fvar_id_of(&rhs)) {
                     subst_rhs(m, st, &eq, &fvar_id_of(&rhs))?;
                     return Ok(true);
@@ -200,18 +209,24 @@ fn go(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
     }
 }
 
-/// `simpH mvarId numEqs`: closes the goal of an unsimplified equation theorem hypothesis, or
-/// returns a residual goal whose type is the simplified hypothesis.
+/// `simpH mvarId numEqs`: simplifies the overlap hypothesis `∀ xs, eqs → False` (the goal's type)
+/// of an equation for a `match` alternative. `none` when the hypothesis is redundant (its
+/// equations are contradictory, and the goal is closed); otherwise a goal whose type is the
+/// simplified hypothesis, from which the goal is proved. The equations are processed one at a time
+/// (`SimpH.go`).
 pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<MVarId>> {
     m.with_transparency(TransparencyMode::Default, |m| {
         let ty = get_mvar_type(m, mvar_id)?;
         let num_vars =
             m.forall_telescope(ty, false, |_, ys, _| Ok(ys.len().saturating_sub(num_eqs)))?;
-        let fvar_ids = crate::data::vocab::local_context::get_fvar_ids(m.lctx());
-        let mvar_id = crate::meta::meta_tactic::clear::exports::try_clear_many(
+        // The local declarations the hypothesis does not depend on, removed in one pass
+        // (`cleanup`): `tryClearMany` cleared them one at a time, a new goal for each, quadratic in
+        // a `match` on many string literals.
+        let mvar_id = crate::tactic::meta::tactic::cleanup::exports::cleanup(
             m,
             mvar_id.clone(),
-            &fvar_ids,
+            LArray::new(),
+            false,
         )?;
         let r = crate::meta::meta_tactic::intro::exports::intro_n(
             m,
@@ -274,10 +289,9 @@ pub fn simp_h(m: &mut MetaM<'_>, mvar_id: &MVarId, num_eqs: usize) -> R<Option<M
     })
 }
 
-/// `simpH? h numEqs`: the simplified equation theorem hypothesis, or `none` when it is
-/// redundant.
+/// `simpH? h numEqs`: the simplified form of the overlap hypothesis `h`, or `none` when it is
+/// redundant (see [`simp_h`]); only the statement is computed.
 pub fn simp_h_q(m: &mut MetaM<'_>, h: &Expr, num_eqs: usize) -> R<Option<Expr>> {
-    // Held on v4.37 (`simpH`'s steps changed there): Rust callers reach the compiled original.
     {
         let prf = mk_fresh_expr_synthetic_opaque_mvar(
             m,

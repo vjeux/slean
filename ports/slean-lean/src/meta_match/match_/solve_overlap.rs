@@ -103,8 +103,15 @@ fn injection_any(
             if is_def_eq(m, &lhs, &rhs)? {
                 continue;
             }
-            // v4.37 closes the goal on distinct `Float`/`Float32` literals.
-
+            if crate::tactic::meta::tactic::contradiction::close_if_distinct_float_lits(
+                m,
+                mvar_id,
+                &mk_fvar(local_decl.fvar_id()),
+                &lhs,
+                &rhs,
+            )? {
+                return Ok(InjectionAnyResult::Solved);
+            }
             let lhs = whnf(m, &lhs)?;
             let rhs = whnf(m, &rhs)?;
             if is_raw_nat_lit(&lhs) && is_raw_nat_lit(&rhs) {
