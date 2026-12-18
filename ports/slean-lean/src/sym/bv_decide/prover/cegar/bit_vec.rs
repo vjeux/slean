@@ -535,3 +535,13 @@ pub fn entry_solve(b: &mut BvSolverM<'_>) -> Res<Except<Assignment, Obj>> {
 pub fn entry_check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     check_bit_vec(d)
 }
+
+/// The closed constants of the compiled module: `Std.Sat.AIG.empty` at `BVBit`, as
+/// `BvSolverM.push.addExpr` specializes it.
+pub mod lean_consts {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit;
+
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.BvSolverM.push.addExpr.spec_0", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec")] pub c_l_std_sat_aig_empty_at_bvsolverm_push_addexpr_spec_0 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.BvSolverM.push.addExpr.spec_0" = {
+        lean_obj::Value::into_obj(slean_init::sat::lean_std::sat::aig::basic::aig_empty::<BVBit>())
+    } }
+}

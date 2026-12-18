@@ -340,3 +340,14 @@ pub fn entry_decls_to_dsimproc(
 ) -> Res<DResult> {
     decls_to_dsimproc(d, decls, e)
 }
+
+/// `Decls.Entry`'s derived `Inhabited` (`.thm default`), whose functions lean-types leaves out:
+/// constants, built on first use and kept persistent.
+pub mod entry_inhabited {
+    use lean_types::lean::meta::sym::d_simp::rewrite::Entry;
+
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.instInhabitedEntry.default", module = "Lean.Meta.Sym.DSimp.Rewrite")] pub c_l_lean_meta_sym_dsimp_decls_instinhabitedentry_default "Lean.Meta.Sym.DSimp.Decls.instInhabitedEntry.default" = {
+        lean_obj::Value::into_obj(<Entry as lean_types::derive::Inhabited>::default_value())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.instInhabitedEntry", module = "Lean.Meta.Sym.DSimp.Rewrite")] pub c_l_lean_meta_sym_dsimp_decls_instinhabitedentry "Lean.Meta.Sym.DSimp.Decls.instInhabitedEntry" = { c_l_lean_meta_sym_dsimp_decls_instinhabitedentry_default() } }
+}

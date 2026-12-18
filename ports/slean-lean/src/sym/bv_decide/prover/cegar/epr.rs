@@ -40,3 +40,13 @@ pub fn check_epr(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
 pub fn entry_check_epr(d: &mut CegarM<'_>, cex: CounterExample) -> Res<bool> {
     check_epr(d, &cex)
 }
+
+/// The closed constants of the compiled module: `Std.Sat.AIG.empty` at `BVBit`, as
+/// `EprM.checkQuant`'s `SubsolverT.check` specializes it.
+pub mod lean_consts {
+    use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit;
+
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver.0.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.liftBvSolverM._at_.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.check._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.EprM.checkQuant.spec_0.spec_0.spec_1", module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr")] pub c_l_std_sat_aig_empty_at_eprm_checkquant_spec_1 "Std.Sat.AIG.empty._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Subsolver.0.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.liftBvSolverM._at_.Lean.Meta.Tactic.BVDecide.Cegar.SubsolverT.check._at_._private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr.0.Lean.Meta.Tactic.BVDecide.Cegar.EprM.checkQuant.spec_0.spec_0.spec_1" = {
+        lean_obj::Value::into_obj(slean_init::sat::lean_std::sat::aig::basic::aig_empty::<BVBit>())
+    } }
+}

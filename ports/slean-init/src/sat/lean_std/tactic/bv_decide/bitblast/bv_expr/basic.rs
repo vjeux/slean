@@ -523,3 +523,12 @@ pub fn bv_pred_mk_ult(w: Nat, lhs: BVExpr, rhs: BVExpr) -> BVPred {
 pub fn inst_to_string_bv_bit_lam_0(b: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::LString::new(&bv_bit_to_string(BVBit::cast_ref(&b))).into_obj()
 }
+
+/// `BVLogicalExpr`'s derived `Inhabited` (`.const false`), whose functions lean-types leaves out:
+/// constants, built on first use and kept persistent.
+pub mod logical_inhabited {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instInhabitedBVLogicalExpr.default", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_instinhabitedbvlogicalexpr_default "Std.Tactic.BVDecide.instInhabitedBVLogicalExpr.default" = {
+        lean_obj::Value::into_obj(super::bv_logical_expr_false())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instInhabitedBVLogicalExpr", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_instinhabitedbvlogicalexpr "Std.Tactic.BVDecide.instInhabitedBVLogicalExpr" = { c_l_std_tactic_bvdecide_instinhabitedbvlogicalexpr_default() } }
+}

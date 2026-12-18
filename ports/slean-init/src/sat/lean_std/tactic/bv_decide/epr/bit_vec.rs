@@ -93,19 +93,36 @@ pub fn to_bv_pred_bool_decls() -> LArray<Prod<Name, Name>> {
 }
 
 /// `toSortAux elems default x`: the `x.toNat`-th element, `default` past the end.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.EPR.BitVec.toSortAux", erased = [0, 1])]
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.EPR.BitVec.toSortAux",
+    erased = [0],
+    boxed,
+    red_arg(x2 borrowed, x3 borrowed, x4),
+    red_arg_boxed
+)]
 pub fn to_sort_aux(
-    elems: lean_types::List<Obj>,
-    default: Obj,
-    x: &lean_types::init::prelude::BitVec,
+    _n: &Nat,
+    elems: &lean_types::List<Obj>,
+    default: &Obj,
+    x: lean_types::init::prelude::BitVec,
 ) -> Obj {
     use lean_types::ListApi as _;
     let i = x.to_fin().val().to_u64().map_or(usize::MAX, |i| i as usize);
-    elems.iter().nth(i).cloned().unwrap_or(default)
+    elems
+        .iter()
+        .nth(i)
+        .cloned()
+        .unwrap_or_else(|| default.clone())
 }
 
 /// `instConst _quantIdx default`: `default` (an opaque constant to MBQI).
-#[lean_obj::lean_export("Std.Tactic.BVDecide.EPR.BitVec.instConst", erased = [0])]
-pub fn inst_const(_quant_idx: &Nat, default: Obj) -> Obj {
-    default
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.EPR.BitVec.instConst",
+    erased = [0],
+    boxed,
+    red_arg(x2 borrowed),
+    red_arg_boxed
+)]
+pub fn inst_const(_quant_idx: &Nat, default: &Obj) -> Obj {
+    default.clone()
 }
