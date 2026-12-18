@@ -16,8 +16,6 @@ use slean_init as _;
 #[cfg(test)]
 use slean_cadical as _;
 #[cfg(test)]
-use slean_image as _;
-#[cfg(test)]
 use slean_ir_capi as _;
 
 #[cfg(test)]

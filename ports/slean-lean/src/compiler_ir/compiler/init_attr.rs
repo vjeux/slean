@@ -117,8 +117,6 @@ lean_obj::import! {
     /// `Lean.runModInitCore` (`@[extern "lean_run_mod_init_core"]`, the runtime's): runs the module
     /// initializer named `sym` if the binary has it.
     fn lean_run_mod_init_core(sym: &lean_obj::LString) -> core::result::Result<bool, lean_types::init::system::io_error::Error> = "lean_run_mod_init_core";
-    /// slean-ir's: binds the interpreter to the runtime and to Lean's environments (idempotent).
-    fn slean_ir_ensure_ready() -> u8 = "slean_ir_ensure_ready";
 }
 
 /// `attr.getParam? env fn`.
@@ -584,7 +582,7 @@ pub fn run_init_attr_for_mod(
     // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
     // the registries slean scopes, left process-wide state behind (the covering rule's record)
     exempt_scoped_registries();
-    let (r, wrote) = lean_obj::init_snapshot::watching_writes(|| {
+    let (r, wrote) = lean_obj::init_watch::watching_writes(|| {
         crate::env::environment::running_inits_of(&module, || {
             run_init_attr_for_mod_inits(env, opts, m, mod_idx)
         })
@@ -628,7 +626,7 @@ fn exempt_scoped_registries() {
             // the record of the modules whose initializers ran, which this run keeps
             INTERPRETED_MOD_INITS.get(),
         ] {
-            lean_obj::init_snapshot::exempt(cell);
+            lean_obj::init_watch::exempt(cell);
         }
     });
 }
@@ -837,9 +835,7 @@ static INITS_RUN: std::sync::Mutex<std::collections::BTreeSet<String>> =
 
 /// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
 /// declaration (`init_decl` anonymous) evaluated and run, else `runInit` of its initializer, which
-/// stores the value (the interpreter's `[init]` values, or the declaration's native slot). Tagged
-/// with the declaration's name for an import image's recording (spec 011 FR19: the cells it
-/// writes; `Name.toString (escape := true)`, as slean-image keys `[init]` values).
+/// stores the value (the interpreter's `[init]` values, or the declaration's native slot).
 fn run_init_entry(
     env: &LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
@@ -848,58 +844,17 @@ fn run_init_entry(
 ) -> Result<(), IoError> {
     use lean_types::init::prelude::ExceptView;
     use lean_types::init::system::io_error::ErrorApi as _;
-    let key =
-        slean_init::core_data::init::data::to_string::name::name_to_string(decl.clone(), true);
-    lean_obj::init_snapshot::producing(key.as_str(), || {
-        if matches!(init_decl.view(), NameView::Anonymous) {
-            let f = match crate::env::environment::eval_const(env, opts, decl, false).view() {
-                ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
-                ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
-            };
-            f.call(&mut lean_obj::monad::Io::new(), Vec::new())
-                .map_err(IoError::from_obj)?;
-        } else {
-            lean_run_init(env, opts, decl, init_decl)?;
-        }
-        Ok(())
-    })
-}
-
-/// spec 011 FR19: runs the `[init]` declaration `decl` alone, as [`run_init_attr_for_mod`] does for
-/// each of a module's (its builtin initializer, else its regular one, else `decl` itself when it is
-/// an `IO Unit` initializer), marking nothing module-wide: an image hit re-runs the initializers
-/// whose values it could not keep (a value holding a task, a mutex, …) and restores the rest.
-pub fn run_init_decl(
-    env: &LeanEnvironment,
-    opts: &lean_types::lean::data::options::Options,
-    decl: &Name,
-) -> Result<(), String> {
-    let init_decl = match get_init_fn_name_for_q(env.clone(), decl.clone()).get() {
-        Some(i) => i.clone(),
-        None if is_io_unit_init_fn(env.clone(), decl.clone()) => Name::anonymous(),
-        None => {
-            return Err(format!(
-                "{}: not an `[init]` declaration",
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    decl.clone(),
-                    true
-                )
-                .as_str()
-            ));
-        }
-    };
-    run_init_entry(env, opts, decl, &init_decl).map_err(|e| {
-        slean_init::system::init::system::io_error::to_string(e)
-            .as_str()
-            .to_string()
-    })
-}
-
-/// spec 011 FR19: binds the interpreter to this process's runtime and to Lean's environment
-/// objects (slean-ir's `slean_ir_ensure_ready`, idempotent), for an import image's hit, which skips
-/// the initializers that bind them at their first run.
-pub fn ensure_interpreter_ready() {
-    let _ = slean_ir_ensure_ready();
+    if matches!(init_decl.view(), NameView::Anonymous) {
+        let f = match crate::env::environment::eval_const(env, opts, decl, false).view() {
+            ExceptView::Ok { a0 } => lean_obj::closure::Closure::from_obj(a0.clone()),
+            ExceptView::Error { a0 } => return Err(IoError::user_error(a0.clone())),
+        };
+        f.call(&mut lean_obj::monad::Io::new(), Vec::new())
+            .map_err(IoError::from_obj)?;
+    } else {
+        lean_run_init(env, opts, decl, init_decl)?;
+    }
+    Ok(())
 }
 
 /// `runInitAttrsForModules env modIdxs opts` (`--incr-load`): [`run_init_attr_for_mod`] for each

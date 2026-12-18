@@ -271,9 +271,7 @@ fn name_string(n: &Name) -> String {
 }
 // spec 011 FR32: the module whose initializers registered each option (`registerOption`), so that
 // an environment knows only its imports' options, as a fresh process importing them does.
-crate::env::environment::keyed_tags! {
-    static OPTION_TAGS = "option-modules";
-}
+static OPTION_TAGS: crate::env::environment::KeyedTags = crate::env::environment::KeyedTags::new();
 
 /// `registerOption name decl`: only during initialization, once per name; tagged with the module
 /// whose initializers register it (spec 011 FR32).

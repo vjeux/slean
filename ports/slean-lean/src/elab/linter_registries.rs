@@ -65,7 +65,6 @@ impl Registry {
     /// Appends the entry `f` makes from its index, tagged as [`Registry::push`] tags; returns the
     /// index.
     pub fn push_with(self, f: impl FnOnce(usize) -> Obj) -> usize {
-        participate();
         let mut tags = self.tags().lock().unwrap_or_else(|e| e.into_inner());
         let r = self.array();
         let ls = r.get();
@@ -113,29 +112,4 @@ impl Registry {
             ),
         }
     }
-}
-
-fn participate() {
-    use lean_obj::init_snapshot::{Participant, encode_tags, participate, restore_tags};
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    fn lock(r: Registry) -> std::sync::MutexGuard<'static, Vec<Option<u64>>> {
-        r.tags().lock().unwrap_or_else(|e| e.into_inner())
-    }
-    ONCE.call_once(|| {
-        participate(Participant {
-            name: "linter-modules",
-            save: || encode_tags(&lock(Registry::Linters)),
-            restore: |b| restore_tags(&mut lock(Registry::Linters), b),
-        });
-        participate(Participant {
-            name: "module-linter-modules",
-            save: || encode_tags(&lock(Registry::Module)),
-            restore: |b| restore_tags(&mut lock(Registry::Module), b),
-        });
-        participate(Participant {
-            name: "stateful-linter-modules",
-            save: || encode_tags(&lock(Registry::Stateful)),
-            restore: |b| restore_tags(&mut lock(Registry::Stateful), b),
-        });
-    });
 }

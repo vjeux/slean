@@ -5406,9 +5406,8 @@ fn derivable_ref() -> lean_obj::monad::LeanRef<NameSet> {
 
 // spec 011 FR32: the modules whose initializers registered each derivable class (builtin ones stay
 // visible everywhere), so that an environment sees only its imports' deriving handlers.
-crate::env::environment::keyed_tags! {
-    static DERIVABLE_TAGS = "derivable-class-modules";
-}
+static DERIVABLE_TAGS: crate::env::environment::KeyedTags =
+    crate::env::environment::KeyedTags::new();
 
 /// `hasDerivingHandler className`: whether `className` was registered as derivable (an `IO` caller
 /// has no environment: every registration counts).

@@ -61,7 +61,7 @@ pub mod except;
 pub mod external;
 pub mod ffi;
 pub mod graph;
-pub mod init_snapshot;
+pub mod init_watch;
 pub mod lean_export;
 pub mod lean_h;
 pub mod lean_main;

@@ -93,69 +93,11 @@ fn handler_tags() -> std::sync::MutexGuard<'static, Option<HandlerTags>> {
 
 /// Notes a handler of `class_name` registered now, tagged with the module whose initializers run.
 fn note_handler(class_name: &Name) {
-    static PARTICIPATES: std::sync::Once = std::sync::Once::new();
-    PARTICIPATES.call_once(|| {
-        lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
-            name: "deriving-handler-modules",
-            save: save_handler_tags,
-            restore: restore_handler_tags,
-        })
-    });
     handler_tags()
         .get_or_insert_with(Default::default)
         .entry(crate::env::environment::name_hash(class_name))
         .or_default()
         .push(crate::env::environment::initializing_module());
-}
-
-/// The handler tags in an import image's initializers' state: per class, its hash, then its tags.
-fn save_handler_tags() -> Vec<u8> {
-    let mut out = Vec::new();
-    if let Some(m) = handler_tags().as_ref() {
-        for (class, tags) in m {
-            let b = lean_obj::init_snapshot::encode_tags(tags);
-            out.extend_from_slice(&class.to_le_bytes());
-            out.extend_from_slice(&(b.len() as u32).to_le_bytes());
-            out.extend_from_slice(&b);
-        }
-    }
-    out
-}
-
-/// Puts saved handler tags back in a process where no module's initializers ran (an image hit
-/// replaces the handler lists too).
-fn restore_handler_tags(b: &[u8]) -> bool {
-    let mut m = HandlerTags::default();
-    let mut rest = b;
-    while !rest.is_empty() {
-        let Some((class, r)) = rest.split_at_checked(8) else {
-            return false;
-        };
-        let Some((len, r)) = r.split_at_checked(4) else {
-            return false;
-        };
-        let len = u32::from_le_bytes(len.try_into().unwrap_or_default()) as usize;
-        let Some((tags, r)) = r.split_at_checked(len) else {
-            return false;
-        };
-        let Some(tags) = lean_obj::init_snapshot::decode_tags(tags) else {
-            return false;
-        };
-        m.insert(
-            u64::from_le_bytes(class.try_into().unwrap_or_default()),
-            tags,
-        );
-        rest = r;
-    }
-    let mut cur = handler_tags();
-    if cur
-        .as_ref()
-        .is_some_and(|c| c.values().flatten().any(Option::is_some))
-    {
-        return false;
-    }
-    *cur = Some(m);
-    true
 }
 
 /// `handlers` (a class's handler list, newest first) as `env` sees them: the builtin ones and its

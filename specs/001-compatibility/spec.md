@@ -38,7 +38,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 | FR4 | `oracle arena`; `oracle lean-core`; `oracle mathlib` | corpus |
 | FR5 | `oracle heartbeats`; `oracle lean-tests`; `oracle slean-tests` (tests/lean/meta/expr_eq_memo_heartbeats.lean: repeated comparisons of two copies of a term built in rounds charge what the first one counted) | integration |
 | FR6 | `oracle tc-unifier-traces`; `oracle lean-tests` | integration |
-| FR7 | `oracle lean-tests`; `oracle mathlib-modules`; `import_keys_ignore_library_order` | integration, corpus |
+| FR7 | `oracle lean-tests`; `oracle mathlib-modules` | corpus |
 | FR8 | `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
 | FR9 | `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
 | FR10 | `oracle lean-tests`; `oracle lean-bench` | integration |

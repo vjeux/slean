@@ -46,10 +46,6 @@ pub const USER_VARS: &[Entry] = &[
         "`1`: read and write `.olean` files as Lean does, rather than slean's native stores.",
     ),
     e(
-        "SLEAN_IMAGES",
-        "Import images: `0` uses none, `load` reads them but writes none, `always` writes one on the first miss; a compile Lake drives uses none unless `lake` or `always` (spec 011 FR28).",
-    ),
-    e(
         "SLEAN_JIT",
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
@@ -98,14 +94,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child process of slean-panic's test of a panic in an export (spec 003 FR9).",
     ),
     e(
-        "SLEAN_INTERNAL_EPOCH_ROLE",
-        "Marks the child processes of slean-image's build-epoch test.",
-    ),
-    e(
-        "SLEAN_INTERNAL_EPOCH_DIR",
-        "The directory of slean-image's build-epoch test's links (`lake`, and the wrappers `perf` and `lean`).",
-    ),
-    e(
         "SLEAN_INTERNAL_MEMCHECK_CHILD",
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
@@ -135,7 +123,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "import-census",
-        "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
+        "When an import finishes: the resident memory by kind of mapping (module regions, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),
     e(
         "jit",
@@ -148,18 +136,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "probe",
         "The all-Rust binary's gaps: a native of Lean's own modules this process lacks (`native-miss`, once per symbol; spec 015 FR17).",
-    ),
-    e(
-        "image",
-        "Each import-image lookup and save: hit, miss, reject (with its reason), marker, save, save-failed, and small-delta for a miss within 200 modules of its best base, which saves no image of its own (spec 011 FR29).",
-    ),
-    e(
-        "image-stats",
-        "What each import image saved or loaded holds and costs (sizes and times).",
-    ),
-    e(
-        "image-key",
-        "Every part of each import key computed, to find what differs between two keys.",
     ),
     e(
         "simp-arena",
@@ -239,7 +215,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "env-loader",
-        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `image <modules>` (an image hit), `extend <base modules> <modules> <memory|image|manifest>`, or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+        "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
     e(
         "lake-worker",
@@ -271,22 +247,6 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "jit-rc-inline-max",
         "The largest JIT batch (IR instructions) that counts references inline rather than through helpers (default 64; 0: always helpers).",
-    ),
-    e(
-        "image-max-bytes",
-        "The size the import-image directory is kept under (default 2 GiB: 8/100ths of `cache-max-gb`, spec 011 FR29).",
-    ),
-    e(
-        "image-build-savers",
-        "How many import images one Lake build saves at once (default a quarter of the machine's threads, from 1 to 4; spec 011 FR24).",
-    ),
-    e(
-        "image-evicted-days",
-        "How long, in days, a key whose import image was evicted before any load is not saved again (spec 011 FR20; default 7, 0 saves again at once).",
-    ),
-    e(
-        "image-threads",
-        "The threads that authenticate and validate an import image (default: the cores, up to 8).",
     ),
     e(
         "memcheck-quarantine-mib",
@@ -487,10 +447,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "perf-map",
         "Lists each function compiled just in time in `/tmp/perf-<pid>.map`, Linux perf's map of JIT code, under its Lean name and tier, so that profiles attribute the samples in it (spec 015 FR35).",
-    ),
-    e(
-        "image-sync",
-        "Saves import images in the importing process rather than a forked child.",
     ),
     e(
         "memcheck-sites",
@@ -739,11 +695,11 @@ mod tests {
     /// areas not named; spaces and empty items are ignored.
     #[test]
     fn log_areas_go_to_stderr_or_their_file() {
-        let l = list(" jit , image=/tmp/i.log,,probe=");
+        let l = list(" jit , zygote=/tmp/z.log,,probe=");
         assert_eq!(log_target(&l, "jit"), Some(LogTarget::Stderr));
         assert_eq!(
-            log_target(&l, "image"),
-            Some(LogTarget::File(PathBuf::from("/tmp/i.log")))
+            log_target(&l, "zygote"),
+            Some(LogTarget::File(PathBuf::from("/tmp/z.log")))
         );
         assert_eq!(log_target(&l, "probe"), Some(LogTarget::Stderr));
         assert_eq!(log_target(&l, "cdn"), None);

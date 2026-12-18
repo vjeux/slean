@@ -184,10 +184,6 @@ pub fn run(
             serial: i.serial,
         })
         .collect();
-    let images_before = ctx
-        .slean
-        .as_ref()
-        .and_then(|s| crate::slean::image_cache_state(&s.env));
     // spec 040 FR87: `--fail-fast`: after an item fails, errs or times out, no other item starts.
     let stopped = std::sync::atomic::AtomicBool::new(false);
     let mut results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
@@ -210,24 +206,6 @@ pub fn run(
     });
     // spec 040 FR86: no worker outlives the run.
     crate::workers::shutdown();
-    // spec 040 FR17: the import-image cache's state, before and after (images are slean's
-    // default, so correctness runs test them with the oracle's own cache).
-    if let (Some(before), Some(after)) = (
-        images_before,
-        ctx.slean
-            .as_ref()
-            .and_then(|s| crate::slean::image_cache_state(&s.env)),
-    ) {
-        notes.push(format!(
-            "import images on, cache {}: before {}; after {} (net {:+} images: saves minus least-recently-used evictions at the size cap)",
-            before.0.display(),
-            crate::slean::image_cache_line(&before),
-            crate::slean::image_cache_line(&after),
-            after.1 as i64 - before.1 as i64
-        ));
-    } else if ctx.slean.is_some() {
-        notes.push("import images off".to_string());
-    }
     // Heartbeat-only differences of listed tests don't block (spec 040 FR8).
     crate::deferred::apply(
         &crate::deferred::parse(crate::deferred::LIST),

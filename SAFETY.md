@@ -69,7 +69,6 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-record` | the raw recording readers: entry, diff and syntax fingerprints, and the command hooks |
 | `slean-leanobj` | the runtime `export!`'s generated glue: compiled originals called by address, local ELF symbols, module initializers, static Lean objects |
 | `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
-| `slean-image` | import images: mapping, relocation, and the fork of the background save |
 | `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads, and the C library heap's trim after a heavy declaration |
 | `slean-frontend` | the call of Lean's C++ shell `lean_main` |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
@@ -92,7 +91,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 - **Updates:** `make_mut` updates in place when the object is exclusive and copies otherwise. This is Lean's reset/reuse, and the container twins rebuild nodes with it too.
 - **Threads:**
   - `Obj` is `!Send`. A Rust-originated send goes through `Shared<T>`, which marks the object graph multi-threaded.
-  - `Persistent<T>` covers objects with reference count 0 (from .olean files and images). It is `Send + Sync`, for read-only parallel work such as the kernel.
+  - `Persistent<T>` covers objects with reference count 0 (from region files: `.olean` parts, packs, snapshots). It is `Send + Sync`, for read-only parallel work such as the kernel.
 - **Statics:** `LeanStatic<T>` is itself the `#[no_mangle]` global that compiled C reads (`repr(transparent)` over the pointer). It is set once in initialization order and read as `&T`.
 - **Typed values:** `LArray<T>` (iterators yielding `&T`), `LString` (reads as `&str`), `Nat`, `IORef<T>`, `IO<T> = Result<T, IOError>`.
 - **Closures:** `Closure::from_fn` takes a `Fn` that is `'static` and captures no handle, because Lean may call it re-entrantly. Typed `call(&mut handle, args)`.

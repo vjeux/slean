@@ -35,8 +35,6 @@ fn main() -> Result<(), String> {
     )?;
     write(&dir, "store", &seeds::stores(&modules)?)?;
     write(&dir, "database", &seeds::databases(&modules)?)?;
-    write(&dir, "image_section", &seeds::image_sections(&oleans))?;
-    write(&dir, "image_sealed", &seeds::image_trailers(&oleans).1)?;
     write(&dir, "json", &seeds::json())?;
     write(&dir, "repl", &seeds::repl())?;
     write(&dir, "lsp", &seeds::lsp())?;

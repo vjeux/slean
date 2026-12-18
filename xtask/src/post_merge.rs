@@ -463,7 +463,6 @@ fn culprit_line(root: &Path, commits: &[String], (first, last): (usize, usize)) 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let root = crate::util::repo_root();
-    let work = crate::oracle::work_dir(None);
     if let Some(j) = count_arg(&args, "-j").or_else(|| count_arg(&args, "--jobs")) {
         let _ = JOBS.set(j);
     }
@@ -650,11 +649,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let mut proof_cache: Option<Result<String, String>> = None;
-    let image = image_check(&root, &work);
-    match &image {
-        Ok(line) => println!("{line}"),
-        Err(e) => println!("post-merge: {head}: {e}"),
-    }
     let perf = if args.iter().any(|a| a == "--no-perf") {
         Ok(String::new())
     } else {
@@ -741,7 +735,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
-    image?;
     perf?;
     versions?;
     version_tests?;
@@ -1087,14 +1080,8 @@ pub const PERF_ITEMS: &[&str] = &[
 /// item does the same work in every run (Dec 14, one build, four runs each: with them, core/grind
 /// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
 /// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
-/// G). Import images off too: a new binary's first runs build its image, so a run's count depended on
-/// whether the image had been saved yet (kernel perf, Dec 15: core/structural read 84, then 77, then
-/// 68.5 G on one build; the cycle at 8a044f27 flagged +6.5%). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &[
-    "SLEAN_JIT=0",
-    "SLEAN_TUNE=par-kernel-workers=0",
-    "SLEAN_IMAGES=0",
-];
+/// G). Changing it starts a new baseline.
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"];
 
 /// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
 /// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
@@ -1375,157 +1362,6 @@ pub fn perf_measure_of(report: &str) -> PerfMeasure {
     out
 }
 
-/// Whether an image log (`SLEAN_LOG=image`: `<event> <key> <pid>` lines) records a hit (`hit`, or
-/// `fast-hit` from the mapped fast path, slean_oracle::slean::HIT_EVENTS).
-pub fn image_hit(log: &str) -> bool {
-    log.lines().any(|l| {
-        l.split(' ')
-            .next()
-            .is_some_and(|e| slean_oracle::slean::HIT_EVENTS.contains(&e))
-    })
-}
-
-/// spec 011 / spec 004 FR6 (runtime, Dec 12): `import Mathlib` twice with a fresh image
-/// directory (`SLEAN_IMAGES=always`: the first run saves) must hit the image on the second run;
-/// a regression that silently falls back to an unsaveable import (or rejects the image) fails.
-/// It runs twice: with the save in the process (`SLEAN_DEBUG=image-sync`), and as users get it, the
-/// save in a background child (runtime's image-bg), the second run waiting until the image has landed
-/// (an `.img` and no `.saving` lock, at most 30 s; runtime, Dec 13).
-fn image_check(root: &Path, work: &Path) -> Result<String, String> {
-    let mathlib = work.join("src/mathlib4");
-    let lean = root.join("target/slean-toolchain/bin/lean");
-    if !mathlib.join(".lake/build/lib/lean/Mathlib.olean").is_file() {
-        return Ok(format!(
-            "post-merge: image check skipped: no Mathlib build in {}",
-            mathlib.display()
-        ));
-    }
-    let mut paths = vec![mathlib.join(".lake/build/lib/lean")];
-    if let Ok(rd) = std::fs::read_dir(mathlib.join(".lake/packages")) {
-        let mut pkgs: Vec<_> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
-        pkgs.sort();
-        paths.extend(pkgs.into_iter().map(|p| p.join(".lake/build/lib/lean")));
-    }
-    let lean_path = std::env::join_paths(&paths).map_err(|e| e.to_string())?;
-    let mut lines = vec![];
-    for sync in [true, false] {
-        let dir = std::env::temp_dir().join(format!(
-            "slean-image-check-{}-{}",
-            std::process::id(),
-            if sync { "sync" } else { "background" }
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        let r = image_check_in(&lean, &lean_path, &dir, sync);
-        lines.push(settle_check_dir(&dir, r)?);
-    }
-    Ok(format!("post-merge: image check: {}", lines.join("; ")))
-}
-
-/// spec 004 FR6: a passing image check's directory goes; a failing one's stays and the error names
-/// it, so what the saving process left there (`.unsaveable`, `.seen`, the image logs) can be read
-/// (runtime, Dec 14: a background save logged only `save-failed`, and its directory was gone).
-fn settle_check_dir(dir: &Path, r: Result<String, String>) -> Result<String, String> {
-    match r {
-        Ok(s) => {
-            let _ = std::fs::remove_dir_all(dir);
-            Ok(s)
-        }
-        Err(e) => Err(format!("{e} (its directory is kept: {})", dir.display())),
-    }
-}
-
-/// One image check in the fresh directory `dir` (see [`image_check`]).
-fn image_check_in(
-    lean: &Path,
-    lean_path: &std::ffi::OsStr,
-    dir: &Path,
-    sync: bool,
-) -> Result<String, String> {
-    // The check's own image cache (its cache home, the user's other caches linked).
-    let home = crate::util::cache_home_owning(&dir.join("cache-home"), &["images"])?;
-    let images = slean_base::cache_dir_in(&home, "images");
-    // The image directory exists first: with SLEAN_IMAGES=always nothing else creates it, and a
-    // save lock in a missing directory reads as `busy`.
-    std::fs::create_dir_all(&images).map_err(|e| e.to_string())?;
-    std::fs::write(dir.join("check.lean"), "import Mathlib\n").map_err(|e| e.to_string())?;
-    let mode = if sync {
-        "in-process save"
-    } else {
-        "background save"
-    };
-    let mut logs = vec![];
-    let mut times = vec![];
-    for run in 0..2 {
-        if run == 1 && !sync {
-            let since = std::time::Instant::now();
-            while !image_settled(&images) {
-                if since.elapsed() > std::time::Duration::from_secs(30) {
-                    return Err(format!(
-                        "image check ({mode}): no image landed within 30 s of the first `import Mathlib` exiting (first run's log: {:?})",
-                        logs[0]
-                    ));
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-        }
-        let log = dir.join(format!("image-{run}.log"));
-        let t = std::time::Instant::now();
-        let mut cmd = Command::new(lean);
-        cmd.arg("check.lean")
-            .current_dir(dir)
-            .env("LEAN_PATH", lean_path)
-            .env("XDG_CACHE_HOME", &home)
-            .env("SLEAN_IMAGES", "always")
-            .env("SLEAN_LOG", format!("image={}", log.display()));
-        if sync {
-            cmd.env("SLEAN_DEBUG", "image-sync");
-        }
-        let out = cmd
-            .output()
-            .map_err(|e| format!("{}: {e}", lean.display()))?;
-        times.push(t.elapsed().as_secs_f64());
-        if !out.status.success() {
-            return Err(format!(
-                "image check ({mode}): `import Mathlib` failed: {}",
-                String::from_utf8_lossy(&out.stderr)
-                    .lines()
-                    .take(5)
-                    .collect::<Vec<_>>()
-                    .join(" | ")
-            ));
-        }
-        logs.push(
-            std::fs::read_to_string(&log)
-                .unwrap_or_default()
-                .trim()
-                .to_string(),
-        );
-    }
-    if image_hit(&logs[1]) {
-        Ok(format!(
-            "{mode}: `import Mathlib` saved its image ({:.1} s) and hit it on the second run ({:.1} s)",
-            times[0], times[1]
-        ))
-    } else {
-        Err(format!(
-            "image check ({mode}): the second `import Mathlib` didn't hit its image (first run's log: {:?}; second's: {:?})",
-            logs[0], logs[1]
-        ))
-    }
-}
-
-/// Whether a background save has landed in `images`: an image file there, and no save lock.
-fn image_settled(images: &Path) -> bool {
-    let names: Vec<String> = std::fs::read_dir(images)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
-    names.iter().any(|n| n.ends_with(".img")) && !names.iter().any(|n| n.ends_with(".saving"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1571,11 +1407,7 @@ mod tests {
     fn perf_baselines_are_kept_per_environment() {
         assert_eq!(
             super::PERF_ENV,
-            [
-                "SLEAN_JIT=0",
-                "SLEAN_TUNE=par-kernel-workers=0",
-                "SLEAN_IMAGES=0"
-            ]
+            ["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"]
         );
         assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");
@@ -1704,24 +1536,6 @@ mod tests {
         assert!(super::proof_cache_verdict(cold, "proof-cache miss C 1us\n").is_err());
     }
 
-    /// spec 004 FR6: a passing image check's directory is removed, a failing one's is kept and
-    /// named in the error.
-    #[test]
-    fn a_failing_image_check_keeps_its_directory() {
-        let dir = std::env::temp_dir().join(format!("slean-pm-keep-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let e = super::settle_check_dir(&dir, Err("no image landed".into())).unwrap_err();
-        assert!(
-            dir.is_dir() && e.contains(&dir.display().to_string()),
-            "{e}"
-        );
-        assert_eq!(
-            super::settle_check_dir(&dir, Ok("hit".into())).unwrap(),
-            "hit"
-        );
-        assert!(!dir.exists());
-    }
-
     /// spec 004 FR6: new failures that pass a rerun alone at the same commit are flaky, not
     /// bisected; ones that fail it again are bisected (positive control).
     #[test]
@@ -1745,35 +1559,6 @@ mod tests {
             c.windows(2)
                 .any(|w| w[0] == "--filter" && w[1] == "tests/elab/grind_inj.lean")
         );
-    }
-
-    /// spec 004 FR6: the background-save image check waits until an image has landed: an `.img`
-    /// and no `.saving` lock (a saver's temporary file doesn't count).
-    #[test]
-    fn a_background_save_has_landed_once_its_lock_is_gone() {
-        let d = std::env::temp_dir().join(format!("slean-pm-settled-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        assert!(!super::image_settled(&d));
-        std::fs::write(d.join("k.tmp.42"), "").unwrap();
-        std::fs::write(d.join("k.saving"), "").unwrap();
-        assert!(!super::image_settled(&d));
-        std::fs::write(d.join("k.img"), "").unwrap();
-        assert!(!super::image_settled(&d));
-        std::fs::remove_file(d.join("k.saving")).unwrap();
-        assert!(super::image_settled(&d));
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    /// spec 004 FR6: the image check passes only on a hit in the second run's log (positive
-    /// control: a save without a later hit, the unsaveable fallback, fails).
-    #[test]
-    fn the_image_check_needs_a_hit() {
-        assert!(image_hit("hit 1a2b 77\n"));
-        assert!(image_hit("fast-hit 1a2b 77\n"));
-        assert!(!image_hit("miss 1a2b 76\nsave 1a2b 76\n"));
-        assert!(!image_hit("miss 1a2b 76\nsave-failed 1a2b 76\n"));
-        assert!(!image_hit(""));
     }
 
     /// spec 004 FR6: a commit that does not build on its own is skipped, never blamed: the

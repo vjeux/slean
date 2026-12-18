@@ -545,9 +545,8 @@ pub fn get_num_builtin_attributes_impl()
     Ok(lean_obj::Nat::small(map.size()))
 }
 
-crate::env::environment::keyed_tags! {
-    static ATTRIBUTE_TAGS = "attribute-modules";
-}
+static ATTRIBUTE_TAGS: crate::env::environment::KeyedTags =
+    crate::env::environment::KeyedTags::new();
 
 /// spec 011 FR32: whether the attribute `name`, if an initializer registered it, is `env`'s: a
 /// builtin one, or one a module of `env`'s imports registered. The registries keyed by an

@@ -176,39 +176,6 @@ pub fn database(bytes: &[u8], dir: &Path) -> Outcome {
     Outcome::of(ok)
 }
 
-/// The code address closures may point at in [`image_section`].
-pub const IMAGE_CODE: u64 = 0xc0de;
-
-/// A heap image's data section as slean-image validates it after its MAC (spec 011 FR11, FR16):
-/// the first 8 bytes give the address the section is mapped at (aligned; refused if the section
-/// would wrap the address space), the rest is the section, whose closures may point at
-/// [`IMAGE_CODE`] only.
-pub fn image_section(bytes: &[u8]) -> Outcome {
-    use slean_image::verify::{closure_code, validate};
-    if bytes.len() < 8 {
-        return Outcome::Refused;
-    }
-    let addr = (u64::from_le_bytes(bytes[..8].try_into().unwrap()) & !7) as usize;
-    let data = &bytes[8..];
-    if addr.checked_add(data.len()).is_none() {
-        return Outcome::Refused;
-    }
-    let _ = closure_code(data);
-    Outcome::of(validate(data, addr, &[], &[IMAGE_CODE], None).is_ok())
-}
-
-/// An image file's tail as slean-image reads it: authenticated under
-/// [`crate::seeds::IMAGE_KEY`], then its closure code table split off. Only an unchanged sealed
-/// file is accepted.
-pub fn image_sealed(bytes: &[u8]) -> Outcome {
-    use slean_image::verify::{split_code_names, unseal};
-    let _ = split_code_names(bytes);
-    let Ok(inner) = unseal(bytes, &crate::seeds::IMAGE_KEY) else {
-        return Outcome::Refused;
-    };
-    Outcome::of(split_code_names(inner).is_ok())
-}
-
 /// A JSON text as Lean's `Json.parse` reads it (slean-data): the language server's messages and
 /// the REPL's commands; parsed, printed back compact.
 pub fn json(bytes: &[u8]) -> Outcome {

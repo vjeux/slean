@@ -23,10 +23,6 @@ pub struct SaveState {
     pub deps: Vec<RegionView>,
     /// The libraries loaded when the compactor was created (closure code pointers).
     pub libs: Vec<LibInfo>,
-    /// Keep unevaluated thunks unevaluated (heap images; see [`LiveGraph::lazy_thunks`]).
-    pub lazy_thunks: bool,
-    /// Which of them may stay so ([`LiveGraph::keep_lazy`]).
-    pub keep_lazy: fn(usize) -> bool,
     /// The replacements written for external objects, held as long as the compactor.
     pub replacements: crate::live::Replacements,
 }
@@ -159,8 +155,6 @@ pub unsafe fn save_part_as(
     };
     let graph = LiveGraph {
         deps: &st.deps,
-        lazy_thunks: st.lazy_thunks,
-        keep_lazy: st.keep_lazy,
         replacements: &st.replacements,
     };
     c.compact_root(&graph, root).map_err(|e| e.to_string())?;
@@ -207,8 +201,6 @@ pub unsafe fn new_state(
         compactor,
         deps,
         libs: loaded_libs(),
-        lazy_thunks: false,
-        keep_lazy: |_| false,
         replacements: Default::default(),
     }
 }

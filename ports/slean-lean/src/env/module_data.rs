@@ -531,8 +531,8 @@ pub fn set_imported_entries(
             .expect("an index of the extensions");
         let entries = e.snd().clone();
         // spec 017 FR27: an empty array leaves the slot's shared empty array (`replicate`'s), so that
-        // reading the module's entries later (`[init]`'s scan of every module, also on an image
-        // hit) reads no object mapped from the module's file; but one standing for a pack-held
+        // reading the module's entries later (`[init]`'s scan of every module) reads no object
+        // mapped from the module's file; but one standing for a pack-held
         // module's deferred entries (spec 017 FR59) is placed.
         if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
             return states;
@@ -1552,24 +1552,6 @@ pub fn import_modules_core(
     Ok(Obj::boxed(0))
 }
 
-/// `ImportState.imageKey s`: the module closure and its regions, as `finalizeImport` computes
-/// them.
-pub fn import_state_image_key(s: &ImportState) -> Prod<LArray<Name>, LArray<CompactedRegion>> {
-    let mut regions: Vec<CompactedRegion> = Vec::new();
-    let modules: Vec<ImportedModule> = s
-        .module_names()
-        .iter()
-        .filter_map(|n| s.module_name_map().get(n).cloned())
-        .collect();
-    for m in &modules {
-        regions.extend(m.parts().iter().map(|p| p.snd().clone()));
-    }
-    for m in &modules {
-        regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
-    }
-    Prod::new(s.module_names().clone(), LArray::from_vec(regions))
-}
-
 // ----- subsumesInfo -----
 
 use lean_types::lean::declaration::{AxiomValApi, ConstantInfoView, TheoremValApi};
@@ -1819,15 +1801,14 @@ pub struct ExtendPlan {
 }
 
 /// spec 011 FR31: what extending `base` to the import `s` takes ([`extend_import`]), decided before
-/// the base's modules' initializers run (an image's base restores or runs them, [`extend_planned`]
-/// then runs the other modules'): `None` when `base` cannot be extended so: its modules are not
+/// anything of the extension runs ([`extend_planned`] then runs the other modules' initializers):
+/// `None` when `base` cannot be extended so: its modules are not
 /// the first of `s`'s, in its order and imported as `s` imports them, it holds local constants, or
 /// another module's constant is in it already (the cold path then decides between the two
 /// definitions, or reports the conflict). A base declined so has run nothing in the process: its
 /// initializers would have registered their persistent extensions before the import's own, in the
 /// base's order, which a module's `.olean` writes its extensions' entries in (the oracle, 23
-/// Mathlib modules, when a base that another import saved was declined and the import fell back to
-/// a cold one).
+/// Mathlib modules, when a base was declined and the import fell back to a cold one).
 pub fn plan_extend(
     base: &LeanEnvironment,
     s: &ImportState,
@@ -2346,13 +2327,13 @@ pub fn import_modules(
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
-    // loaded, initializers on) goes through it: the process's kept imports, the image cache and
-    // the extension of a kept or saved base, each giving the environment this import makes.
+    // loaded, initializers on) goes through it: the process's kept imports and the extension of a
+    // kept base, each giving the environment this import makes.
     if leak_env
         && load_exts
         && crate::data::util::importing_flag::is_initializer_execution_enabled()
     {
-        return crate::elab::import::import_modules_with_image(
+        return crate::elab::import::import_modules_kept(
             imports,
             opts,
             trust_level,

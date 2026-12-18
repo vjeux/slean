@@ -50,7 +50,6 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
 fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
-    std::hint::black_box(import_image_entry_points());
     std::hint::black_box(lean_entry_points());
     std::hint::black_box(kernel_entry_points());
     // The shell's thread catches what Lean's C++ throws (an LLVM binding's `unreachable_reached`).
@@ -83,13 +82,6 @@ pub fn interpreter_entry_points() -> [*const (); 7] {
 /// link.
 pub fn compacted_region_entry_points() -> [*const (); 3] {
     slean_olean_abi::externs::entry_points()
-}
-
-/// `slean_import_image_load` and `_save`: slean-image's heap image cache (runtime track, R3), in
-/// place of the C defaults of lean-patches/0040. A reference from code the binary runs keeps them
-/// in the link.
-pub fn import_image_entry_points() -> [*const (); 2] {
-    slean_image::entry_points()
 }
 
 /// The ports of Lean's own Lean code (slean-lean, spec 002 FR32): its exported symbols and slot

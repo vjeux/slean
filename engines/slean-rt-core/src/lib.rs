@@ -30,7 +30,7 @@ pub mod float;
 pub mod frame;
 pub mod hash;
 pub mod init;
-pub mod init_snapshot;
+pub mod init_watch;
 pub mod io;
 pub mod lean;
 // spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.
@@ -44,8 +44,6 @@ pub mod mutex;
 pub mod nat;
 pub mod object;
 pub(crate) mod os;
-#[cfg(windows)]
-pub use os::process_symbol_table;
 pub use os::{lookup_process_symbol, process_exited};
 pub mod process;
 pub(crate) mod rc_census;

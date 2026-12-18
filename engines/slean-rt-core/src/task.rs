@@ -150,7 +150,7 @@ pub fn collect_all() {
     crate::alloc::trim_system_heap();
 }
 
-/// spec 011 FR15: runs `f` with the task manager's lock held when no thread but the caller runs a
+/// spec 010 FR27: runs `f` with the task manager's lock held when no thread but the caller runs a
 /// task (every other worker idle, nothing queued), given how many threads the manager knows to hold
 /// nothing: its idle workers and the threads blocked waiting for a task. While `f` runs they can
 /// only wait on the manager's condition variables or their parking (a worker collecting its heap

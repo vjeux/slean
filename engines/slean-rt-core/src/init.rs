@@ -119,7 +119,7 @@ pub(crate) fn set_batch_elaboration(v: bool) {
 /// Whether `lean_main`'s own thread waits, blocked, for the thread it runs the shell on.
 static WAITING_MAIN_THREAD: AtomicBool = AtomicBool::new(false);
 
-/// spec 011 FR15: whether this process's main thread is blocked joining the thread that runs
+/// spec 010 FR27: whether this process's main thread is blocked joining the thread that runs
 /// `lean_main`'s shell (it holds no lock while it waits).
 pub fn waiting_main_thread() -> bool {
     WAITING_MAIN_THREAD.load(Ordering::Relaxed)

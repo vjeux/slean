@@ -57,20 +57,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "image_section"
-path = "fuzz_targets/image_section.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "image_sealed"
-path = "fuzz_targets/image_sealed.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "json"
 path = "fuzz_targets/json.rs"
 test = false

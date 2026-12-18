@@ -13,10 +13,8 @@
 //! - several import closures in one process (spec 011 FR30): a program importing `Init.Prelude`,
 //!   then a module whose initializer registers an extension, then `Init.Prelude` again, which
 //!   writes the first environment's module data; `importModules` again in one process getting
-//!   the kept environment (spec 011 FR32); an import whose image is extended from the
-//!   image of its first modules (spec 011 FR31), its environment the cold import's, and not from a
-//!   base another import saved with other import flags; and a REPL
-//!   session's imports kept in its process (spec 011 FR32), answered as fresh imports.
+//!   the kept environment (spec 011 FR32); and a REPL session's imports kept in its process,
+//!   one of them extended from an earlier one (spec 011 FR31, FR32), answered as fresh imports.
 //!
 //! None needs Mathlib or the network, so it runs in gates and CI.
 
@@ -38,7 +36,8 @@ pub const USAGE: &str =
       stored, opened in the server and checked in the REPL with them served, every answer the
       uncached one (spec 017 FR48), a program importing three closures in one process, the
       first environment made before the second's extension was registered (spec 011 FR30), and
-      an import extended from its base image, as a cold import makes it (spec 011 FR31).
+      a REPL session's import extended from an earlier one, as a fresh import makes it (spec 011
+      FR31).
       Each step must finish within SECS (default 60). Fails on any
       failed step. BIN defaults to target/slean-toolchain/bin/lean; the scratch directory is
       removed unless --keep or a step failed.
@@ -514,9 +513,6 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         Ok(())
     };
     let ok = step(&mut steps, "gc: a cache root over its budget", || {
-        for i in 0..4 {
-            file(&format!("images/{i:032x}.img"), 1 << 20)?;
-        }
         file("plugin-shims/a/libshim.so", 1 << 20)?;
         file("unpacked-db/a.db", 1 << 20)?;
         // module summaries: two libraries' logs (and a seal); `lean --version` answers
@@ -526,11 +522,12 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         for i in 0..3 {
             file(&format!("lean-version/lean-version-{i}-2-3-4.5-6.7"), 100)?;
         }
-        // entries no version reads
+        // entries no version reads (import images, deleted with slean-image)
+        file("images/0123456789abcdef.img", 10)?;
         file("lean-version-1-2-3-4.5-6.7", 10)?;
         file("olean-validated-v1/x", 10)?;
         file("olean-validated-v1.idx", 10)?;
-        Ok("4 images, a plugin shim and a database of 1 MiB, 2 module summary logs of 64 KiB, 3 `lean --version` answers, 3 dead entries".into())
+        Ok("a plugin shim and a database of 1 MiB, 2 module summary logs of 64 KiB, 3 `lean --version` answers, 4 dead entries".into())
     });
     if !ok {
         return steps;
@@ -540,7 +537,6 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             .arg("gc")
             .env("XDG_CACHE_HOME", dir)
             .env("SLEAN_TUNE", "cache-max-gb=0.001")
-            .env_remove("SLEAN_INTERNAL_IMAGE_DIR")
             .output()
             .map_err(|e| format!("{}: {e}", bin.display()))?;
         let text = format!(
@@ -551,7 +547,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         if !out.status.success() {
             return Err(format!("lean gc: {}\n{text}", out.status));
         }
-        if !text.contains("before") || !text.contains("images") {
+        if !text.contains("before") || !text.contains("plugin-shims") {
             return Err(format!("no size table:\n{text}"));
         }
         let size = |d: &str| -> u64 {
@@ -575,11 +571,10 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
                 })
                 .sum()
         };
-        // budgets of 1 MiB in total: 8/100 for images, 2/100 for plugin shims, 4/100 for
-        // databases, 1/100 for module summaries and `lean --version` answers (a 256th of it)
+        // budgets of 1 MiB in total: 2/100 for plugin shims, 4/100 for databases, 1/100 for
+        // module summaries and `lean --version` answers (a 256th of it)
         let hundredth = (1u64 << 20) / 100;
         for (d, budget) in [
-            ("images", hundredth * 8),
             ("plugin-shims", hundredth * 2),
             ("unpacked-db", hundredth * 4),
             ("module-summaries", hundredth - hundredth / 256),
@@ -593,6 +588,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             }
         }
         for dead in [
+            "images",
             "lean-version-1-2-3-4.5-6.7",
             "olean-validated-v1",
             "olean-validated-v1.idx",
@@ -602,7 +598,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             }
         }
         Ok(format!(
-            "images, plugin shims, databases, module summaries and `lean --version` answers under budget, 3 dead entries removed ({} lines)",
+            "plugin shims, databases, module summaries and `lean --version` answers under budget, 4 dead entries removed ({} lines)",
             text.lines().count()
         ))
     });
@@ -755,29 +751,6 @@ unsafe def main (args : List String) : IO Unit := do
   enableInitializersExecution
   let env3 ← importModules #[{module := `Init.Prelude}] {} (loadExts := true)
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
-";
-
-/// spec 011 FR31: a module whose initializer registers a persistent extension (`EXT` is replaced
-/// by its name).
-const REG_MODULE: &str = "import Lean.Elab.Command
-open Lean
-initialize EXT : SimplePersistentEnvExtension Name NameSet ←
-  registerSimplePersistentEnvExtension { addEntryFn := fun s n => s.insert n, addImportedFn := fun _ => {} }
-";
-
-/// spec 011 FR31: an import of [`REG_MODULE`]'s two modules in the other order than
-/// [`REG_USER`]'s, whose image becomes a base [`REG_USER`]'s import declines.
-const REG_BASE: &str = "import SmokeRegB
-import SmokeRegA
-";
-
-/// spec 011 FR31: a module adding entries to both extensions: its `.olean` writes them in the
-/// order its imports registered the extensions.
-const REG_USER: &str = "import SmokeRegA
-import SmokeRegB
-open Lean
-run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regA.addEntry env `a
-run_cmd Elab.Command.liftCoreM <| modifyEnv fun env => regB.addEntry env `b
 ";
 
 /// spec 011 FR32: a module whose initializers register an equation getter for `Nat.pred`, an
@@ -943,24 +916,6 @@ fn stop_repl_servers(dir: &Path) {
     }
 }
 
-/// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
-/// [`FLAGGED_IMPORT`]'s modules.
-const PRIVATE_IMPORT: &str = "module
-
-import Lean
-";
-
-/// spec 011 FR31: the same modules as [`PRIVATE_IMPORT`]'s first, one of them imported publicly:
-/// its public declaration names a constant of that module, which only a public import makes
-/// visible (an import extended from the private import's image reports it imported privately).
-const FLAGGED_IMPORT: &str = "module
-
-import Lean
-public import Lean.Elab.Term.TermElabM
-
-public abbrev Elab := Lean.Elab.Term.TermElab
-";
-
 /// spec 011 FR32: a program importing `Init.Prelude` twice through `importModules` (persistent,
 /// `leakEnv`): the second import is the process's kept environment (its constant map the same
 /// object), with the same modules.
@@ -975,7 +930,7 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{a.header.moduleNames.size == b.header.moduleNames.size} {ptrAddrUnsafe a.constants.map₁ == ptrAddrUnsafe b.constants.map₁}\"
 ";
 
-/// An import whose image becomes the base of [`EXTENDED_IMPORT`]'s.
+/// An import of [`EXTENDED_IMPORT`]'s first modules, which a REPL session extends.
 const BASE_IMPORT: &str = "import Lean.Elab.Command
 ";
 
@@ -1026,25 +981,6 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
                 args.join(" "),
                 o.status
             ))
-        }
-    };
-    // `lean FILE` in `dir` with the variables `env`: its output
-    let lean_with = |file: &str, env: &[(&str, String)]| -> Result<String, String> {
-        let mut cmd = Command::new(bin);
-        cmd.arg(file).current_dir(dir).env_remove("LEAN_SYSROOT");
-        for (k, v) in env {
-            cmd.env(k, v);
-        }
-        let o = output_within(cmd, timeout).map_err(|e| format!("lean {file}: {e}"))?;
-        let text = format!(
-            "{}{}",
-            String::from_utf8_lossy(&o.stdout),
-            String::from_utf8_lossy(&o.stderr)
-        );
-        if o.status.success() {
-            Ok(text)
-        } else {
-            Err(format!("lean {file}: {}\n{text}", o.status))
         }
     };
     let ok = step(&mut steps, "env: an extension's module", || {
@@ -1276,153 +1212,6 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         }
         Ok("the same import again is the kept environment".into())
     });
-    // spec 011 FR31: an import's image extended from its best base, as a cold import makes it
-    step(&mut steps, "env: an image extended", || {
-        std::fs::write(dir.join("Base.lean"), BASE_IMPORT).map_err(|e| e.to_string())?;
-        std::fs::write(dir.join("Extended.lean"), EXTENDED_IMPORT).map_err(|e| e.to_string())?;
-        let log = dir.join("image.log");
-        let xdg = dir.join("xdg").display().to_string();
-        // the cold import first (images off), in the same cache home: its record of validated files
-        // serves the runs after it
-        let cold = lean_with(
-            "Extended.lean",
-            &[
-                ("XDG_CACHE_HOME", xdg.clone()),
-                ("SLEAN_IMAGES", "0".to_string()),
-            ],
-        )?;
-        let images = [
-            ("XDG_CACHE_HOME", xdg),
-            ("SLEAN_LOG", format!("image={}", log.display())),
-            ("SLEAN_DEBUG", "image-sync".to_string()),
-        ];
-        // the base's image: a marker, then the image
-        for _ in 0..2 {
-            lean_with("Base.lean", &images)?;
-        }
-        let extended = lean_with("Extended.lean", &images)?;
-        let lines = std::fs::read_to_string(&log).unwrap_or_default();
-        if !lines.lines().any(|l| l.starts_with("base-hit ")) {
-            return Err(format!("no base image loaded:\n{lines}"));
-        }
-        if extended != cold || !extended.contains("depends on axioms: [propext]") {
-            return Err(format!("extended:\n{extended}\ncold:\n{cold}"));
-        }
-        // again without the walk, as the extended import's manifest says (images only read, so
-        // that the key's recurrence does not save its own image instead). The manifest's regions
-        // map at fixed addresses: a run in which one of their ranges is already mapped (the
-        // process's address-space layout differs run to run) walks instead, as spec 011 FR31 has
-        // it, so such a run is retried (twice at most); any other reason fails the step
-        let mut again = images.to_vec();
-        again.push(("SLEAN_IMAGES", "load".to_string()));
-        let mut attempts = 0;
-        let fast = loop {
-            attempts += 1;
-            let before = std::fs::read_to_string(&log).map_or(0, |s| s.len());
-            let fast = lean_with("Extended.lean", &again)?;
-            let lines = std::fs::read_to_string(&log).unwrap_or_default();
-            let run = lines.get(before..).unwrap_or_default();
-            if run.lines().any(|l| l.starts_with("fast-extend ")) {
-                break fast;
-            }
-            let collided = run.lines().any(|l| {
-                l.starts_with("fast-extend-reject ") && l.ends_with(" a region's range is mapped")
-            });
-            if !collided || attempts == 3 {
-                return Err(format!("no extension without the walk:\n{lines}"));
-            }
-        };
-        if fast != cold {
-            return Err(format!("extended without the walk:\n{fast}\ncold:\n{cold}"));
-        }
-        // spec 011 FR29: its key's recurrence saves no image of its own (43 modules beyond the
-        // base, within `SAVE_MIN_DELTA`): it extends the base again
-        let again = lean_with("Extended.lean", &images)?;
-        let lines = std::fs::read_to_string(&log).unwrap_or_default();
-        let saves = lines.lines().filter(|l| l.starts_with("save ")).count();
-        if !lines.lines().any(|l| l.starts_with("small-delta ")) || saves != 1 || again != cold {
-            return Err(format!("saved within 200 modules of its base:\n{lines}"));
-        }
-        Ok("the base image extended by 43 modules, with and without the walk, the environment a cold import makes, and no image of its own saved".into())
-    });
-    // spec 011 FR31: a base image another import saved with the same modules but other import
-    // flags is not extended: the import imports what its flags make visible
-    step(&mut steps, "env: a base of other flags", || {
-        std::fs::write(dir.join("Private.lean"), PRIVATE_IMPORT).map_err(|e| e.to_string())?;
-        std::fs::write(dir.join("Flagged.lean"), FLAGGED_IMPORT).map_err(|e| e.to_string())?;
-        let images = [
-            (
-                "XDG_CACHE_HOME",
-                dir.join("xdg-flags").display().to_string(),
-            ),
-            ("SLEAN_DEBUG", "image-sync".to_string()),
-        ];
-        // the private import's image: a marker, then the image
-        for _ in 0..2 {
-            lean_with("Private.lean", &images)?;
-        }
-        let out = lean_with("Flagged.lean", &images)?;
-        if out.contains("error") {
-            return Err(out);
-        }
-        Ok("a public import of a module of a saved private import's modules".into())
-    });
-    // spec 011 FR31: a base declined (its modules in another order) runs none of its initializers:
-    // the `.olean` a module compiles writes its extensions in its own imports' order, as a cold
-    // import does
-    step(&mut steps, "env: a declined base", || {
-        for (m, ext) in [("SmokeRegA", "regA"), ("SmokeRegB", "regB")] {
-            std::fs::write(
-                dir.join(format!("{m}.lean")),
-                REG_MODULE.replace("EXT", ext),
-            )
-            .map_err(|e| e.to_string())?;
-            lean(&["-o", &format!("out/{m}.olean"), &format!("{m}.lean")])?;
-        }
-        std::fs::write(dir.join("RegBase.lean"), REG_BASE).map_err(|e| e.to_string())?;
-        std::fs::write(dir.join("RegUser.lean"), REG_USER).map_err(|e| e.to_string())?;
-        let lean_out =
-            |file: &str, olean: &str, env: &[(&str, String)]| -> Result<Vec<u8>, String> {
-                let mut cmd = Command::new(bin);
-                cmd.args(["-o", olean, file])
-                    .current_dir(dir)
-                    .env("LEAN_PATH", &out)
-                    .env_remove("LEAN_SYSROOT");
-                for (k, v) in env {
-                    cmd.env(k, v);
-                }
-                let o = output_within(cmd, timeout).map_err(|e| format!("lean {file}: {e}"))?;
-                if !o.status.success() {
-                    return Err(format!(
-                        "lean {file}: {}\n{}",
-                        o.status,
-                        String::from_utf8_lossy(&o.stderr)
-                    ));
-                }
-                std::fs::read(dir.join(olean)).map_err(|e| e.to_string())
-            };
-        let xdg = dir.join("xdg-reg").display().to_string();
-        let images = [
-            ("XDG_CACHE_HOME", xdg.clone()),
-            ("SLEAN_DEBUG", "image-sync".to_string()),
-        ];
-        // the base's image: a marker, then the image
-        for _ in 0..2 {
-            lean_out("RegBase.lean", "out/RegBase.olean", &images)?;
-        }
-        let with_base = lean_out("RegUser.lean", "out/RegUser.olean", &images)?;
-        let cold = lean_out(
-            "RegUser.lean",
-            "out/RegUserCold.olean",
-            &[("XDG_CACHE_HOME", xdg), ("SLEAN_IMAGES", "0".to_string())],
-        )?;
-        if with_base != cold {
-            return Err(
-                "the module's .olean after a declined base differs from the cold import's".into(),
-            );
-        }
-        Ok("the .olean a cold import writes, after a base of the modules in another order".into())
-    });
     // spec 011 FR32 Tier 1: a REPL session's imports kept in its process: the same header again,
     // then one importing 43 more modules (an extension of the first in memory), answer as the
     // session importing only the last header does
@@ -1430,15 +1219,12 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         let req = |text: &str| format!("{}\n\n", json!({ "cmd": text }).to_string());
         let base = format!("{BASE_IMPORT}#eval 1\n");
         let session = format!("{}{}{}", req(&base), req(&base), req(EXTENDED_IMPORT));
-        let images = [
-            (
-                "XDG_CACHE_HOME".to_string(),
-                dir.join("xdg-repl").display().to_string(),
-            ),
-            ("SLEAN_IMAGES".to_string(), "0".to_string()),
-        ];
-        let kept = repl_session(bin, dir, &images, &session)?;
-        let alone = repl_session(bin, dir, &images, &req(EXTENDED_IMPORT))?;
+        let env = [(
+            "XDG_CACHE_HOME".to_string(),
+            dir.join("xdg-repl").display().to_string(),
+        )];
+        let kept = repl_session(bin, dir, &env, &session)?;
+        let alone = repl_session(bin, dir, &env, &req(EXTENDED_IMPORT))?;
         // the last answer of the session (its environment's id aside) is the lone session's
         let last = |out: &str| -> Option<String> {
             let answer = out.trim().rsplit("\n\n").next()?.to_string();

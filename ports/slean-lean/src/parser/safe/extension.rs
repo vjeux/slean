@@ -1382,9 +1382,8 @@ pub fn get_parser_alias_info(
 
 // spec 011 FR32: the module whose initializers registered each parser alias (`registerAlias`), so
 // that an environment resolves only its imports' aliases.
-crate::env::environment::keyed_tags! {
-    static PARSER_ALIAS_TAGS = "parser-alias-modules";
-}
+static PARSER_ALIAS_TAGS: crate::env::environment::KeyedTags =
+    crate::env::environment::KeyedTags::new();
 
 /// `registerAlias aliasName declName p kind? info`, tagged with the module whose initializers
 /// register it (spec 011 FR32).

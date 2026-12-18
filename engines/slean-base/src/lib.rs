@@ -68,8 +68,6 @@ pub fn config_root() -> Option<PathBuf> {
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
-/// The purpose of the key that authenticates import images (slean-image).
-pub const IMAGE_KEY: &str = "slean 2026-12-14 import image MAC";
 /// The purpose of the key that seals the shared libraries slean-ir caches (AOT libraries,
 /// plugin shims).
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
@@ -82,7 +80,7 @@ pub fn key_path() -> Option<PathBuf> {
     config_root().map(|c| c.join("key"))
 }
 
-/// spec 007 FR2: the key of `purpose` ([`IMAGE_KEY`], [`SEAL_KEY`]), derived from this user's
+/// spec 007 FR2: the key of `purpose` ([`SEAL_KEY`], [`OLEAN_VALIDATED_KEY`]), derived from this user's
 /// secret, which is made when there is none (32 bytes of the system's randomness, readable by
 /// its owner only). Keys of different purposes are unrelated, so that what one authenticates
 /// never passes for another's.
@@ -235,10 +233,10 @@ mod tests {
             let mode = std::fs::metadata(&path).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let image = derive(IMAGE_KEY, &s);
+        let validated = derive(OLEAN_VALIDATED_KEY, &s);
         let seal = derive(SEAL_KEY, &s);
-        assert_ne!(image, seal);
-        assert_ne!(image, s);
+        assert_ne!(validated, seal);
+        assert_ne!(validated, s);
         let _ = std::fs::remove_dir_all(&d);
     }
 

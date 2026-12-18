@@ -1,6 +1,6 @@
 //! `SLEAN_LOG=import-census`: where an import's memory is, printed when it finishes (the lazy
 //! import work's measure, olean/db Dec 14): the process's resident pages by kind of mapping
-//! (`/proc/self/smaps`: the module regions, import images and stores mapped from files, the code,
+//! (`/proc/self/smaps`: the module regions and stores mapped from files, the code,
 //! the heap), and the heap objects the new environment reaches, by part (the constant maps, each
 //! environment extension's state, the header), objects mapped from files left out (a module
 //! region's objects are paid for by its file's pages, not the heap).
@@ -23,8 +23,6 @@ struct Resident {
 fn kind(path: &str) -> &'static str {
     if path.contains("/slean/regions/") {
         "module regions (region cache)"
-    } else if path.contains("/slean/images/") {
-        "import images"
     } else if path.ends_with(".slean") {
         "stores (.slean)"
     } else if [

@@ -327,7 +327,7 @@ fn freeing_a_region_advances_the_generation_of_unmapped_regions() {
     }
 }
 
-/// spec 017 FR28, spec 011 FR27: the region files validated ahead of an import (`parts_validate`, on
+/// spec 017 FR28, FR22: the region files validated ahead of an import (`parts_validate`, on
 /// the prevalidation workers) are recorded with the digests of their bytes, as the import's own walk
 /// records a file: an import key finds each digest recorded instead of reading the file again.
 #[test]

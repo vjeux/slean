@@ -48,8 +48,8 @@ nix = { workspace = true, features = ["signal"] }
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 slean-rt-core = { path = "../../engines/slean-rt-core", features = ["abi"] }
 # The C entries the crate's ports import and the binary links from the crates above this one
-# (`lean_instantiate_expr_mvars`, `lean_eval_const`, `slean_import_image_*`, ...): the frontend
-# brings them all (its `cpp` ports, slean-ir's capi, slean-image).
+# (`lean_instantiate_expr_mvars`, `lean_eval_const`, ...): the frontend brings them all (its `cpp`
+# ports, slean-ir's capi).
 slean-frontend = { path = "../slean-frontend" }
 # The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from
 # slean-driver's slean-cadical (spec 004 FR37: not a dependency of this crate's library).
