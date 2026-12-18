@@ -43,6 +43,8 @@ crate::builtin_options! {
     namespace "Lean.Linter";
     #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.651724526._hygCtx._hyg.4", io, boxed)] init_fn_linter_deprecated_deprecated_target = "linter.deprecated.deprecatedTarget": Bool = true,
         "if true, warn when a `@[deprecated]` attribute points at a declaration that is itself deprecated";
+    #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.448960154._hygCtx._hyg.4", io, boxed)] init_fn_linter_deprecated_automation_attr = "linter.deprecated.automationAttr": Bool = true,
+        "if true, warn when a deprecated declaration is tagged with an attribute such as `simp` or `grind` that lets automation use it without a deprecation warning";
     #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1975727962._hygCtx._hyg.4", io, boxed)] init_fn_linter_deprecated = "linter.deprecated": Bool = true,
         "if true, generate deprecation warnings";
 }

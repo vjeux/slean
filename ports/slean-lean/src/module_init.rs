@@ -6740,12 +6740,15 @@ lean_obj::lean_module_init! {
         globals [
             l_Lean_Linter_linter_deprecated,
             l_Lean_Linter_linter_deprecated_deprecatedTarget,
+            l_Lean_Linter_linter_deprecated_automationAttr,
             l_Lean_Linter_deprecatedAttr,
         ];
         steps [
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated,
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_651724526____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_deprecatedTarget,
+            init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_448960154____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_automationAttr,
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_ -> l_Lean_Linter_deprecatedAttr,
+            init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_3091180067____hygCtx___hyg_2_,
         ];
     }
     "Lean.Linter.DocsOnAlt" {

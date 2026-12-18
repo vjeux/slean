@@ -1764,33 +1764,87 @@ pub fn postpone_elab_term(
     })
 }
 
-/// `checkDeprecatedCore constName allowSuggestion`: the deprecation linter, unless switched off.
+/// `mkPatternDeprecationHint declName newName` (private): in a pattern, the replacement of a
+/// deprecated constant offered only if it can be used in patterns, and why not otherwise.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.mkPatternDeprecationHint",
+    boxed
+)]
+pub fn mk_pattern_deprecation_hint(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    new_name: Name,
+) -> TermResult<MessageData> {
+    let env = m.inner().with_state(|s| {
+        use lean_types::lean::core_m::StateApi as _;
+        s.env().clone()
+    });
+    if crate::env::environment::is_constructor(env.clone(), new_name.clone())
+        || crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(
+            &env, &new_name,
+        )
+    {
+        return crate::elab::linter::deprecated::mk_ident_hint(m, &decl_name, &new_name);
+    }
+    let t =
+        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
+    Ok(crate::data::vocab::message::message_note(crate::m!(
+        t("`"),
+        crate::data::vocab::message_format::of_const_name_port(new_name.clone(), true),
+        t(
+            "` is neither a constructor nor a `@[match_pattern]` definition, so it cannot be used in this pattern. Written as `"
+        ),
+        crate::data::vocab::message_format::string_to_message_data_port(
+            crate::data::data::name::get_string_bang(&new_name)
+        ),
+        t("`, it would instead be a new pattern variable that matches every value.")
+    )))
+}
+
+lean_obj::import! {
+    /// `mkPatternDeprecationHint constName` as a closure (`DeprecationHint.custom`'s function).
+    pap fn mk_pattern_deprecation_hint_pap(decl_name: Obj) -> lean_obj::closure::Closure =
+        "l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_mkPatternDeprecationHint___boxed" / 7;
+}
+
+/// `checkDeprecatedCore constName hint`: `Linter.checkDeprecatedAt` at the current ref; in a
+/// pattern, the default hint becomes `mkPatternDeprecationHint`'s.
 #[lean_obj::lean_export("Lean.Elab.Term.checkDeprecatedCore", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn check_deprecated_core(
     m: &mut TermM<'_>,
     const_name: Name,
-    allow_suggestion: bool,
+    hint: lean_types::lean::linter::deprecated::DeprecationHint,
 ) -> TermResult<()> {
-    // v4.37 passes a hint instead (`.ident` for `allowSuggestion := true`, `.none` for `false`, as
-    // its `mkConst` does), reads `inPattern` and Core's `checkDeprecated`: held there.
-    {
-        if m.ctx().check_deprecated() {
-            {
-                crate::elab::linter::deprecated::entries::check_deprecated(
-                    m.inner_mut(),
-                    const_name,
-                    allow_suggestion,
-                )?;
-            }
-        }
-        Ok(())
-    }
+    use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintView};
+    let hint = if m.ctx().in_pattern() && matches!(hint.view(), DeprecationHintView::Ident) {
+        DeprecationHint::custom(
+            mk_pattern_deprecation_hint_pap(const_name.clone().into_obj()).into_obj(),
+        )
+    } else {
+        hint
+    };
+    let r = crate::core::rt::core_m::CoreOps::ref_(m.inner_mut().inner_mut());
+    crate::elab::linter::deprecated::check_deprecated_at(m.inner_mut(), &r, &const_name, hint)
 }
 
-/// `<= v4.34` trampoline for `Lean.Elab.Term.checkDeprecatedCore` (no `allowSuggestion`; spec 036 FR4).
-#[allow(dead_code)]
-pub fn check_deprecated_core_v434(m: &mut TermM<'_>, const_name: Name) -> TermResult<()> {
-    check_deprecated_core(m, const_name, true)
+/// `withoutCheckDeprecatedSynthetic x`: `x` reporting deprecated constants and syntax only at
+/// syntax written by the user, when it reports them everywhere (`.all` becomes `.userWritten`).
+pub fn without_check_deprecated_synthetic<T>(
+    m: &mut TermM<'_>,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    use lean_types::lean::core_m::{ContextApi as _, DeprecationCheck};
+    crate::elab::port_util::with_core_ctx_t(
+        m,
+        |ctx| {
+            if matches!(ctx.check_deprecated(), DeprecationCheck::All) {
+                ctx.with_check_deprecated(DeprecationCheck::UserWritten)
+            } else {
+                ctx
+            }
+        },
+        x,
+    )
 }
 
 /// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
@@ -1801,10 +1855,12 @@ pub fn mk_const(
     const_name: Name,
     explicit_levels: List<lean_types::lean::level::Level>,
 ) -> TermResult<Expr> {
-    // version-diff 4.34..4.35 (V4_35): `allowSuggestion := false` (from v4.35) is what v4.34 does
-    // without the parameter.
     use lean_types::lean::declaration::ConstantValApi;
-    check_deprecated_core(m, const_name.clone(), false)?;
+    check_deprecated_core(
+        m,
+        const_name.clone(),
+        lean_types::lean::linter::deprecated::DeprecationHint::none(),
+    )?;
     let cinfo = get_const_val(m, const_name.clone())?;
     let n_explicit = explicit_levels.iter().count();
     let n_params = cinfo.level_params().iter().count();
@@ -1837,7 +1893,13 @@ pub fn check_deprecated(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> TermResult<(
     let f = crate::data::vocab::expr::get_app_fn(e);
     if let ExprView::Const { decl_name, .. } = f.view() {
         let decl_name = decl_name.clone();
-        return with_ref(m, r, |m| check_deprecated_core(m, decl_name, true));
+        return with_ref(m, r, |m| {
+            check_deprecated_core(
+                m,
+                decl_name,
+                lean_types::lean::linter::deprecated::DeprecationHint::ident(),
+            )
+        });
     }
     Ok(())
 }

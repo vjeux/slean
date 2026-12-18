@@ -261,8 +261,8 @@ pub fn init_fn_lam_3(
                     }
                 }
             }
-            let old = crate::env::environment::find_q(env.clone(), decl_name.clone(), b);
-            let new = crate::env::environment::find_q(env, new_name.clone(), b);
+            let old = crate::env::environment::find_const_val_q(env.clone(), decl_name.clone(), b);
+            let new = crate::env::environment::find_const_val_q(env, new_name.clone(), b);
             if let (Some(old_decl), Some(new_decl)) = (old.get().cloned(), new.get().cloned()) {
                 let same = run_meta_defaults(c, |mm| {
                     crate::elab::linter::deprecated::are_types_reducibly_def_eq(
@@ -317,11 +317,13 @@ pub fn init_fn_lam_3(
                         cat(vec![
                             m("The updated constant has a different type:"),
                             crate::data::vocab::message_format::indent_expr_port(
-                                crate::data::vocab::declaration::ci_type(&new_decl),
+                                lean_types::lean::declaration::ConstantValApi::r#type(&new_decl)
+                                    .clone(),
                             ),
                             m("\ninstead of"),
                             crate::data::vocab::message_format::indent_expr_port(
-                                crate::data::vocab::declaration::ci_type(&old_decl),
+                                lean_types::lean::declaration::ConstantValApi::r#type(&old_decl)
+                                    .clone(),
                             ),
                             m(
                                 "\n\nThis suggests that addressing the deprecation might be more involved than simply replacing the old name with the new name. This is often expected, but sometimes it indicates that the deprecation is in favor of the wrong declaration, or that there is a mistake in one of the statements.\n\nIf the type difference is intentional, use `+typeChanged` to silence this warning.",

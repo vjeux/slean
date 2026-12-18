@@ -246,18 +246,20 @@ fn rec_of(v: &ConstantInfoView<'_>) -> Option<RecursorVal> {
         _ => None,
     }
 }
+/// `isDefn? constName` on the environment `env`: the definition `constName`, if it is one; a kind
+/// and info that disagree panic as the original does.
+pub fn find_defn(env: LeanEnvironment, n: Name) -> LOption<DefinitionVal> {
+    match info_of_kind(env, n, ConstantKind::Defn, defn_of) {
+        Ok(v) => LOption::from_option(v),
+        Err(()) => unreachable_none::<DefinitionVal>("Lean.isDefn?", 115),
+    }
+}
 /// `isDefn? constName`; a kind and info that disagree panic as the original does.
 #[lean_obj::lean_export("Lean.isDefn?", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_defn_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    with_env(
-        &monad,
-        &menv,
-        vec![n.into_obj()],
-        |env, c| match info_of_kind(env, name_cap(c, 0), ConstantKind::Defn, defn_of) {
-            Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => unreachable_none::<DefinitionVal>("Lean.isDefn?", 115).into_obj(),
-        },
-    )
+    with_env(&monad, &menv, vec![n.into_obj()], |env, c| {
+        find_defn(env, name_cap(c, 0)).into_obj()
+    })
 }
 /// `isCtor? constName`.
 #[lean_obj::lean_export("Lean.isCtor?", erased = [0], red_arg(x1, x2, x3))]

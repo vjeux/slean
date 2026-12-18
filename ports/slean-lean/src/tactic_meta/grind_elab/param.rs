@@ -687,6 +687,37 @@ fn push_extra_inj(params: Params, thm: Obj) -> Params {
     params.with_extra_inj(inj.into_obj())
 }
 
+/// `Linter.checkDeprecatedAt id declName`.
+pub fn check_deprecated_at(
+    m: &mut lean_types::monad::MetaM<'_>,
+    id: &Syntax,
+    decl_name: &Name,
+) -> Res<()> {
+    crate::elab::linter::deprecated::check_deprecated_at(
+        m,
+        id,
+        decl_name,
+        lean_types::lean::linter::deprecated::DeprecationHint::ident(),
+    )
+}
+
+/// `unless (← isDefn? declName).isSome do Linter.checkDeprecatedAt id declName`: definitions are
+/// unfolded, acting on occurrences that are already in the goal, so only other constants are
+/// reported.
+pub fn check_deprecated_at_unless_defn(
+    m: &mut lean_types::monad::MetaM<'_>,
+    id: &Syntax,
+    decl_name: &Name,
+) -> Res<()> {
+    if crate::env::monad_env::find_defn(crate::meta::basic::MetaOps::env(m), decl_name.clone())
+        .get()
+        .is_some()
+    {
+        return Ok(());
+    }
+    check_deprecated_at(m, id, decl_name)
+}
+
 /// `processParam params p mod? id minIndexable only incremental`: a declaration parameter (or a
 /// `grind` attribute name, or dot notation elaborated as a term) added to `params` according to
 /// its modifier.
@@ -792,7 +823,24 @@ pub fn process_param(
             return Err(err);
         }
     };
-    crate::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
+    // Definitions are unfolded, acting on occurrences that are already in the goal.
+    let env = m.inner().inner().with_state(|s| {
+        use lean_types::lean::core_m::StateApi as _;
+        s.env().clone()
+    });
+    if crate::env::monad_env::find_defn(env, decl_name.clone())
+        .get()
+        .is_none()
+    {
+        let id_stx = Syntax::from_obj(id.clone().into_obj());
+        crate::elab::term::term_elab_m::with_ref(m, &id_stx, |m| {
+            crate::elab::term::term_elab_m::check_deprecated_core(
+                m,
+                decl_name.clone(),
+                lean_types::lean::linter::deprecated::DeprecationHint::ident(),
+            )
+        })?;
+    }
     let kind = match mod_q.get() {
         Some(md) => crate::grind::attr::entry_get_attr_kind_core(
             m.inner_mut().inner_mut(),
@@ -1136,7 +1184,6 @@ fn elab_grind_param(
                     id,
                     lean_types::Option::none(),
                 )?;
-            crate::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
             if let Some(n) = crate::grind::cases::is_cases_attr_candidate_q(
                 m.inner_mut().inner_mut(),
                 decl_name.clone(),

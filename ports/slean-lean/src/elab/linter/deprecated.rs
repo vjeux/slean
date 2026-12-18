@@ -1,8 +1,9 @@
-//! Port of part of Lean v4.36.0's `src/Lean/Linter/Deprecated.lean` (Copyright Microsoft
-//! Corporation, Apache 2.0) on lean-obj's safe API: the deprecation queries and the warning every
-//! reference to a deprecated constant gets (`checkDeprecated`, which every constant reference
-//! runs). The `deprecated` attribute's parser (a lambda), `mkSinceHint`, `areTypesReduciblyDefEq`
-//! and `mkDeprecationHint?` stay compiled.
+//! Port of part of Lean v4.37.0's `src/Lean/Linter/Deprecated.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0) on lean-obj's safe API: the deprecation queries, the warning a
+//! reference to a deprecated constant gets (`checkDeprecated`, `checkDeprecatedAt`, with the
+//! replacement hints `mkReplacementHint` and `mkIdentHint`), `currentDate`, `mkSinceHint`,
+//! `areTypesReduciblyDefEq`, and `Core.checkDeprecatedAtRef`'s setter. The `deprecated`
+//! attribute's registration is in `deprecated_startup`, its lambdas in `deprecated_attr_lams`.
 
 #![forbid(unsafe_code)]
 
@@ -11,6 +12,7 @@ use crate::core::rt::names::name;
 use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::exception::Exception;
+use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintView};
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -73,10 +75,12 @@ fn note(msg: MessageData) -> MessageData {
     crate::data::vocab::message::message_note(msg)
 }
 
-/// `checkDeprecated declName allowSuggestion`: the deprecation warning for a reference to a
-/// deprecated constant (with its replacement, how its type, namespace or visibility differs, and a
-/// replacement hint), unless `linter.deprecated` is off.
-pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bool) -> R<()> {
+/// `checkDeprecated declName hint`: the deprecation warning for a reference to a deprecated
+/// constant at the current ref (with its replacement, how its type, namespace or visibility
+/// differs, and the hint `hint` makes when the types agree), unless `linter.deprecated` is off.
+/// Callers usually go through [`check_deprecated_at`], which respects `checkDeprecated`.
+pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHint) -> R<()> {
+    use lean_types::lean::declaration::ConstantValApi;
     use lean_types::lean::linter::deprecated::DeprecationEntryApi;
     let lo = crate::core::rt::log::get_linter_options(m);
     if !crate::elab::linter::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo) {
@@ -108,27 +112,32 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                 });
                 let old_pfx = crate::data::data::name::get_prefix(&decl_name);
                 let new_pfx = crate::data::data::name::get_prefix(&new_name);
-                let found_old =
-                    crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
+                let found_old = crate::env::environment::find_const_val_q(
+                    env.clone(),
+                    decl_name.clone(),
+                    false,
+                );
                 let Some(old_decl) = found_old.get().cloned() else {
                     break 'build;
                 };
                 let found_new =
-                    crate::env::environment::find_q(env.clone(), new_name.clone(), false);
+                    crate::env::environment::find_const_val_q(env.clone(), new_name.clone(), false);
                 let Some(new_decl) = found_new.get().cloned() else {
                     break 'build;
                 };
                 let defeq = are_types_reducibly_def_eq(m, &old_decl, &new_decl)?;
                 if !defeq {
-                    let new_ty = crate::data::vocab::declaration::ci_type(&new_decl);
-                    let old_ty = crate::data::vocab::declaration::ci_type(&old_decl);
                     msg = MessageData::compose(
                         msg,
                         note(cat(vec![
                             s("The updated constant has a different type:"),
-                            crate::data::vocab::message_format::indent_expr_port(new_ty),
+                            crate::data::vocab::message_format::indent_expr_port(
+                                new_decl.r#type().clone(),
+                            ),
                             s("\ninstead of"),
-                            crate::data::vocab::message_format::indent_expr_port(old_ty),
+                            crate::data::vocab::message_format::indent_expr_port(
+                                old_decl.r#type().clone(),
+                            ),
                         ])),
                     );
                 }
@@ -185,9 +194,19 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                         );
                     }
                 }
-                if allow_suggestion && defeq {
-                    if let Some(h) = mk_deprecation_hint_q(m, &decl_name, &new_name)? {
-                        msg = MessageData::compose(msg, h);
+                if defeq {
+                    match hint.view() {
+                        DeprecationHintView::None => {}
+                        DeprecationHintView::Ident => {
+                            let h = mk_ident_hint(m, &decl_name, &new_name)?;
+                            msg = MessageData::compose(msg, h);
+                        }
+                        DeprecationHintView::Custom { mk_ } => {
+                            let h = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(mk_)
+                                .call(m, vec![lean_obj::Value::into_obj(new_name.clone())])
+                                .map_err(Exception::from_obj)?;
+                            msg = MessageData::compose(msg, MessageData::from_obj(h));
+                        }
                     }
                 }
             }
@@ -236,9 +255,49 @@ pub mod entries {
     }
     /// `checkDeprecated`.
     #[lean_obj::lean_export("Lean.Linter.checkDeprecated", boxed)]
-    pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bool) -> R<()> {
-        super::check_deprecated(m, decl_name, allow_suggestion)
+    pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHint) -> R<()> {
+        super::check_deprecated(m, decl_name, hint)
     }
+    /// `checkDeprecatedAt`.
+    #[lean_obj::lean_export("Lean.Linter.checkDeprecatedAt", boxed)]
+    pub fn check_deprecated_at(
+        m: &mut MetaM<'_>,
+        r: &lean_types::init::prelude::Syntax,
+        decl_name: Name,
+        hint: DeprecationHint,
+    ) -> R<()> {
+        super::check_deprecated_at(m, r, &decl_name, hint)
+    }
+}
+
+/// `withRef ref x` in `MetaM`.
+fn with_ref_meta<T>(
+    m: &mut MetaM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    f: impl FnOnce(&mut MetaM<'_>) -> T,
+) -> T {
+    use lean_types::lean::core_m::ContextApi as _;
+    let core_ctx = m.inner().ctx().clone();
+    let new_ref = slean_init::core_data::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(|core| core.rebind(&core_ctx), f)
+}
+
+/// `checkDeprecatedAt ref declName hint`: [`check_deprecated`] at `ref`, unless deprecation checks
+/// are off there (`Core.shouldCheckDeprecated`).
+pub fn check_deprecated_at(
+    m: &mut MetaM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    decl_name: &Name,
+    hint: DeprecationHint,
+) -> R<()> {
+    with_ref_meta(m, r, |m| {
+        if crate::env::core_m_ops::should_check_deprecated(m.inner(), r) {
+            check_deprecated(m, decl_name.clone(), hint)
+        } else {
+            Ok(())
+        }
+    })
 }
 
 #[allow(dead_code)]
@@ -386,53 +445,68 @@ pub fn mk_since_hint(c: &mut crate::core::rt::core_m::CoreM<'_>, stx: Syntax) ->
 /// parameters, reducibly definitionally equal.
 pub fn are_types_reducibly_def_eq(
     m: &mut MetaM<'_>,
-    d1: &lean_types::lean::declaration::ConstantInfo,
-    d2: &lean_types::lean::declaration::ConstantInfo,
+    d1: &lean_types::lean::declaration::ConstantVal,
+    d2: &lean_types::lean::declaration::ConstantVal,
 ) -> R<bool> {
     use crate::meta::basic::MetaOps;
-    if crate::data::vocab::declaration::num_level_params(d1)
-        != crate::data::vocab::declaration::num_level_params(d2)
-    {
+    use lean_types::lean::declaration::ConstantValApi;
+    if d1.level_params().iter().count() != d2.level_params().iter().count() {
         return Ok(false);
     }
     let base = name(&["_deprecated"]);
-    let levels: Vec<lean_types::lean::level::Level> =
-        crate::data::vocab::declaration::level_params(d1)
-            .iter()
-            .enumerate()
-            .map(|(i, _)| {
-                lean_types::lean::level::Level::param(Name::num(base.clone(), Nat::small(i)))
-            })
-            .collect();
+    let levels: Vec<lean_types::lean::level::Level> = d1
+        .level_params()
+        .iter()
+        .enumerate()
+        .map(|(i, _)| lean_types::lean::level::Level::param(Name::num(base.clone(), Nat::small(i))))
+        .collect();
     let levels: lean_types::List<lean_types::lean::level::Level> =
         lean_types::ListApi::from_vec(levels);
-    let t1 = crate::env::environment::instantiate_type_level_params(d1, levels.clone());
-    let t2 = crate::env::environment::instantiate_type_level_params(d2, levels);
+    let t1 = crate::env::environment::constant_val_instantiate_type_level_params(d1, &levels);
+    let t2 = crate::env::environment::constant_val_instantiate_type_level_params(d2, &levels);
     m.with_reducible(|m| crate::meta::meta_basic::is_expr_def_eq_guarded(m, t1, t2))
 }
 
-/// `mkDeprecationHint? declName newName` (private): a hint replacing the reference (an identifier
-/// written as `declName` and resolving to it alone) by `newName` as it can be written here.
-pub fn mk_deprecation_hint_q(
-    m: &mut MetaM<'_>,
-    decl_name: &Name,
-    new_name: &Name,
-) -> R<Option<MessageData>> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::init::prelude::SyntaxView;
-    let r = m.inner_mut().ref_();
-    let SyntaxView::Ident { val: written, .. } = r.view() else {
-        return Ok(None);
-    };
-    let written = written.clone();
-    if slean_init::core_data::init::prelude::name_has_macro_scopes(&written) {
-        return Ok(None);
-    }
-    if crate::data::vocab::syntax::get_range_q(&r, true)
+/// `mkReplacementHint ref replacement`: a hint offering to replace `ref` by `replacement`, or
+/// nothing when `ref` has no source position.
+pub fn mk_replacement_hint(m: &mut MetaM<'_>, r: &Syntax, replacement: LString) -> R<MessageData> {
+    if crate::data::vocab::syntax::get_range_q(r, true)
         .get()
         .is_none()
     {
-        return Ok(None);
+        return Ok(crate::lean_globals::lean::message::NIL.get().clone());
+    }
+    let sugg = hint_suggestion(
+        replacement,
+        None,
+        None,
+        None,
+        lean_types::lean::meta::hint::DiffGranularity::Auto,
+    );
+    crate::meta::hint::message_data_hint(
+        m.inner_mut(),
+        crate::core::rt::message::of_str("Replace the deprecated name:"),
+        &lean_obj::LArray::from_vec(vec![sugg]),
+        Some(r.clone()),
+        lean_types::Option::none(),
+        false,
+    )
+}
+
+/// `mkIdentHint declName newName`: `DeprecationHint.ident`'s hint, offering to replace the current
+/// ref, an identifier written as a name that resolves to `declName` alone, by the shortest name
+/// that resolves to `newName`; nothing otherwise.
+pub fn mk_ident_hint(m: &mut MetaM<'_>, decl_name: &Name, new_name: &Name) -> R<MessageData> {
+    use crate::core::rt::core_m::CoreOps;
+    use lean_types::init::prelude::SyntaxView;
+    let nil = || crate::lean_globals::lean::message::NIL.get().clone();
+    let r = m.inner_mut().ref_();
+    let SyntaxView::Ident { val: written, .. } = r.view() else {
+        return Ok(nil());
+    };
+    let written = written.clone();
+    if slean_init::core_data::init::prelude::name_has_macro_scopes(&written) {
+        return Ok(nil());
     }
     let res = crate::env::resolve_name::direct::resolve_global_name(m, &written, true)?;
     let only = res.iter().count() == 1
@@ -441,36 +515,22 @@ pub fn mk_deprecation_hint_q(
             .next()
             .is_some_and(|p| *p.fst() == *decl_name && p.snd().iter().next().is_none());
     if !only {
-        return Ok(None);
+        return Ok(nil());
     }
     let Some(replacement) =
         crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
             m, new_name, false,
         )?
     else {
-        return Ok(None);
+        return Ok(nil());
     };
     let text =
         slean_init::core_data::init::data::to_string::name::name_to_string(replacement, true);
-    let sugg = hint_suggestion(
-        text,
-        None,
-        None,
-        None,
-        lean_types::lean::meta::hint::DiffGranularity::Auto,
-    );
-    let hint = crate::meta::hint::message_data_hint(
-        m.inner_mut(),
-        s("Replace the deprecated name:"),
-        &lean_obj::LArray::from_vec(vec![sugg]),
-        Some(r),
-        lean_types::Option::none(),
-        false,
-    )?;
-    Ok(Some(hint))
+    mk_replacement_hint(m, &r, text)
 }
 
-/// Port entries of `currentDate`, `mkSinceHint`, `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
+/// Port entries of `currentDate`, `mkSinceHint`, `areTypesReduciblyDefEq`, `mkReplacementHint`
+/// and `mkIdentHint`.
 pub mod hint_entries {
     use super::*;
 
@@ -500,26 +560,66 @@ pub mod hint_entries {
     )]
     pub fn are_types_reducibly_def_eq(
         m: &mut MetaM<'_>,
-        d1: &lean_types::lean::declaration::ConstantInfo,
-        d2: &lean_types::lean::declaration::ConstantInfo,
+        d1: &lean_types::lean::declaration::ConstantVal,
+        d2: &lean_types::lean::declaration::ConstantVal,
     ) -> R<bool> {
         super::are_types_reducibly_def_eq(m, d1, d2)
     }
-    /// `mkDeprecationHint? declName newName`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint?",
-        boxed
-    )]
-    pub fn mk_deprecation_hint_q(
+    /// `mkReplacementHint ref replacement`.
+    #[lean_obj::lean_export("Lean.Linter.mkReplacementHint", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
+    pub fn mk_replacement_hint(
         m: &mut MetaM<'_>,
-        decl_name: Name,
-        new_name: Name,
-    ) -> R<lean_types::Option<MessageData>> {
-        Ok(
-            match super::mk_deprecation_hint_q(m, &decl_name, &new_name)? {
-                Some(h) => lean_types::Option::some(h),
-                None => lean_types::Option::none(),
-            },
-        )
+        r: Syntax,
+        replacement: LString,
+    ) -> R<MessageData> {
+        super::mk_replacement_hint(m, &r, replacement)
     }
+    /// `mkIdentHint declName newName`.
+    #[lean_obj::lean_export("Lean.Linter.mkIdentHint", boxed)]
+    pub fn mk_ident_hint(m: &mut MetaM<'_>, decl_name: Name, new_name: Name) -> R<MessageData> {
+        super::mk_ident_hint(m, &decl_name, &new_name)
+    }
+}
+
+/// `builtin_initialize Core.checkDeprecatedAtRef.set fun ref declName => (checkDeprecatedAt ref
+/// declName).run'`: its `initFn`, the ref set to `initFn._lam_0`.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.3091180067._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
+pub fn init_fn_set_check_deprecated_at_ref() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    lean_obj::import! {
+        pap fn lam_0_pap(empty: Obj) -> lean_obj::closure::Closure =
+            "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_Deprecated_3091180067____hygCtx___hyg_2____boxed" / 6;
+    }
+    let r = lean_obj::monad::LeanRef::<Obj>::new(
+        crate::env::core_m_startup::CHECK_DEPRECATED_AT_REF
+            .get()
+            .clone(),
+    )
+    .expect("checkDeprecatedAtRef: an IO.Ref");
+    // The compiled closure captures the empty name set its `MetaM.run'` context starts from.
+    r.set(lean_obj::Shared::new(lam_0_pap(Obj::boxed(1)).into_obj()).into_inner());
+    Ok(Obj::boxed(0))
+}
+
+/// `Core.checkDeprecatedAtRef`'s value (`initFn._lam_0`): `(checkDeprecatedAt ref declName).run'`,
+/// with the default hint, from `MetaM`'s default context and state.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Deprecated.3091180067._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+pub fn init_fn_check_deprecated_at_ref_value(
+    c: &mut crate::core::rt::core_m::CoreM<'_>,
+    _empty: Obj,
+    r: &Syntax,
+    decl_name: Name,
+) -> R<()> {
+    crate::elab_decl::util::run_meta_default(c, |m| {
+        check_deprecated_at(m, r, &decl_name, DeprecationHint::ident())
+    })
 }
