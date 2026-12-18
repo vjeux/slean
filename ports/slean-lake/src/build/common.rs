@@ -1648,40 +1648,24 @@ pub fn get_artifacts_using_trace_q(
 }
 
 /// `getArtifactsUsingCache? inputHash pkg` within a running port: the package's cached outputs
-/// of the input hash, resolved; on a failure, its log (as one verbose entry listing the issues)
-/// and nothing.
+/// of the input hash, resolved; when they do not resolve, a warning listing the issues (the log
+/// of the failure, taken) and nothing. A failure reading the cached outputs (`readOutputs?`)
+/// fails the job.
 pub(crate) fn get_artifacts_using_cache_in(
     m: &mut JobM<'_>,
     inst: &Obj,
     input_hash: u64,
     pkg: &Obj,
 ) -> Result<Option<Obj>, Failed> {
-    let ini_failure = |m: &mut JobM<'_>, e: usize| {
-        // `takeLogFrom e`.
-        let log = m.log.take();
-        let pos = Nat::from_u64(e as u64).into_obj();
-        let taken = crate::util::log::log_take_from(&log, pos.clone());
-        m.log = Log::of(crate::util::log::log_drop_from(log, &pos));
-        let hash = trace::to_string_port(input_hash);
-        let short: String = hash.as_str().chars().take(7).collect();
-        let mut msg = format!(
-            "input '{short}' found in package artifact cache, but some output(s) have issues:"
-        );
-        for entry in LArray::<Obj>::cast_ref(&taken).iter() {
-            let message = LString::cast_ref(entry.ctor().expect("a LogEntry").field(0));
-            msg.push_str(&format!("\n- {}", message.as_str()));
-        }
-        m.log.push(TRACE, &msg);
-    };
     let cache = m.lake_cache();
     let scope = crate::config::package::cache_scope(pkg.clone());
     let r = crate::config::cache::read_outputs_q(cache, scope, input_hash, m.log.take());
     let c = r.ctor().expect("an EResult");
     m.log = Log::of(c.field(1).clone());
     if c.tag() != 0 {
-        let e = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-        ini_failure(m, e);
-        return Ok(None);
+        return Err(Failed(
+            Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize
+        ));
     }
     let Some(out) = LOption::<Obj>::cast_ref(c.field(0)).get().cloned() else {
         return Ok(None);
@@ -1689,7 +1673,21 @@ pub(crate) fn get_artifacts_using_cache_in(
     match resolve_outputs_in(m, inst, out) {
         Ok(a) => Ok(Some(a)),
         Err(Failed(e)) => {
-            ini_failure(m, e);
+            // `takeLogFrom e`.
+            let log = m.log.take();
+            let pos = Nat::from_u64(e as u64).into_obj();
+            let taken = crate::util::log::log_take_from(&log, pos.clone());
+            m.log = Log::of(crate::util::log::log_drop_from(log, &pos));
+            let hash = trace::to_string_port(input_hash);
+            let short: String = hash.as_str().chars().take(7).collect();
+            let mut msg = format!(
+                "input '{short}' found in package artifact cache, but some output(s) have issues:"
+            );
+            for entry in LArray::<Obj>::cast_ref(&taken).iter() {
+                let message = LString::cast_ref(entry.ctor().expect("a LogEntry").field(0));
+                msg.push_str(&format!("\n- {}", message.as_str()));
+            }
+            m.log.push(crate::util::elog::WARNING, &msg);
             Ok(None)
         }
     }

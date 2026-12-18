@@ -358,7 +358,9 @@ pub fn write_outputs_core(
     }
 }
 
-/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file.
+/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file. The
+/// file decodes as an `Option CacheOutput` (JSON `null` is nothing); invalid JSON is a warning
+/// and nothing.
 #[lean_obj::lean_export("Lake.Cache.readOutputs?", world, boxed)]
 pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> Obj {
     let mut log = ELog::of(log);
@@ -366,13 +368,27 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
     let ps = file.to_string().as_str().to_string();
     let r: Result<Obj, LogFailed> = match slean_init::system::init::system::io::read_file(&file) {
         Ok(contents) => {
+            // `Option.fromJson?`: `null` is `none`, anything else `some <$> fromJson? j`.
             let parsed = match slean_lean::data::data::json_parse::parse(contents).view() {
-                lean_types::init::prelude::ExceptView::Ok { a0 } => decode_output(a0.obj()),
+                lean_types::init::prelude::ExceptView::Ok { a0 } => {
+                    let j = a0.obj();
+                    if j.is_scalar() && j.unbox() == Some(0) {
+                        Ok(None)
+                    } else {
+                        decode_output(j).map(Some)
+                    }
+                }
                 lean_types::init::prelude::ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
             };
             match parsed {
-                Ok(out) => Ok(LOption::some(out).into_obj()),
-                Err(e) => Err(log.error(&format!("{ps}: invalid JSON: {e}"))),
+                Ok(out) => Ok(LOption::from_option(out).into_obj()),
+                Err(e) => {
+                    log.push(
+                        crate::util::elog::WARNING,
+                        &format!("{ps}: invalid JSON: {e}"),
+                    );
+                    Ok(LOption::<Obj>::none().into_obj())
+                }
             }
         }
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {

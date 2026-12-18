@@ -11,6 +11,7 @@ use lean_types::init::system::io_error::Error as IoError;
 /// LogLevel: 0 `trace` (Lake's `logVerbose`), 1 `info`, 2 `warning`, 3 `error`.
 pub(crate) const TRACE: u8 = 0;
 pub(crate) const INFO: u8 = 1;
+pub(crate) const WARNING: u8 = 2;
 pub(crate) const ERROR: u8 = 3;
 
 /// The log of a running `LogIO` port.
