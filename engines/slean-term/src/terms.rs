@@ -372,7 +372,7 @@ pub(crate) fn levels_hash_flags<T: Terms + ?Sized>(t: &T, ls: &[LevelId]) -> (u6
 }
 
 /// The hash and flags of a level list from its levels' hashes and flags.
-pub(crate) fn levels_hash_flags_with(ls: impl IntoIterator<Item = (u64, u8)>) -> (u64, u8) {
+pub fn levels_hash_flags_with(ls: impl IntoIterator<Item = (u64, u8)>) -> (u64, u8) {
     let mut flags = 0;
     let h = crate::hash::list_hash(
         0x4c4c,
@@ -385,6 +385,6 @@ pub(crate) fn levels_hash_flags_with(ls: impl IntoIterator<Item = (u64, u8)>) ->
 }
 
 /// The hash of a big natural number.
-pub(crate) fn big_nat_hash(n: &BigUint) -> u64 {
+pub fn big_nat_hash(n: &BigUint) -> u64 {
     nat_limbs_hash(n.iter_u64_digits())
 }

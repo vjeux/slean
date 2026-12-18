@@ -71,6 +71,31 @@ impl NameNode {
     pub(crate) fn same(&self, o: &NameNode) -> bool {
         self.kind == o.kind && self.prefix == o.prefix && self.payload == o.payload
     }
+
+    /// spec 017 DEC-9: the node of `v` with its derived field (Lean's `Name.hash`) computed from
+    /// its prefix's hash (`prefix_hash`) and its string's (`str_hash`): what the store interns,
+    /// and what a pack's unpack writes, from the same structural fields.
+    pub fn build(
+        v: NameView,
+        prefix_hash: impl Fn(NameId) -> u64,
+        str_hash: impl Fn(StrId) -> u64,
+    ) -> NameNode {
+        match v {
+            NameView::Anonymous => NameNode::ANONYMOUS,
+            NameView::Str(p, s) => NameNode {
+                kind: NAME_STR,
+                prefix: p.0,
+                payload: u64::from(s.0),
+                hash: hash::name_str_hash(prefix_hash(p), str_hash(s)),
+            },
+            NameView::Num(p, n) => NameNode {
+                kind: NAME_NUM,
+                prefix: p.0,
+                payload: n,
+                hash: hash::name_num_hash(prefix_hash(p), n),
+            },
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -201,7 +226,7 @@ impl LevelNode {
 
     /// Builds a node from its view; `child` gives the hash and flags of child levels,
     /// `name_hash` the hash of names.
-    pub(crate) fn build(
+    pub fn build(
         v: LevelView,
         child: impl Fn(LevelId) -> (u64, u8),
         name_hash: impl Fn(NameId) -> u64,
@@ -482,14 +507,23 @@ const SEED_STR: u64 = 0xe0_000b;
 const SEED_MDATA: u64 = 0xe0_000c;
 const SEED_PROJ: u64 = 0xe0_000d;
 
-/// What building an expression node needs to know about the objects it refers to.
-pub(crate) trait NodeEnv {
+/// What building an expression node needs to know about the objects it refers to: the store
+/// it is interned into, or a pack's unpack, which computes every derived field from the
+/// structural ones children first (spec 017 DEC-9).
+pub trait NodeEnv {
+    /// The node of an expression already built.
     fn e(&self, e: ExprId) -> &ExprNode;
+    /// Lean's `Name.hash` of a name.
     fn name_hash(&self, n: NameId) -> u64;
+    /// A level's hash and flags.
     fn level_info(&self, l: LevelId) -> (u64, u8);
+    /// A level list's hash and flags ([`crate::levels_hash_flags_with`]).
     fn levels_info(&self, ls: LevelsId) -> (u64, u8);
+    /// A string's hash ([`crate::hash::lean_string_hash`]).
     fn str_hash(&self, s: StrId) -> u64;
+    /// A big natural's hash ([`crate::big_nat_hash`]).
     fn nat_hash(&self, n: NatId) -> u64;
+    /// A metadata map's hash ([`crate::kvmap_hash`]).
     fn mdata_hash(&self, m: MDataId) -> u64;
 }
 
@@ -740,7 +774,7 @@ impl ExprNode {
     }
 
     /// Builds a node (fields and cached data) from its view.
-    pub(crate) fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
+    pub fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
         let mut n = ExprNode::default();
         let mut flags: u8 = 0;
         // The support kept in `d` (every kind but `let`).
