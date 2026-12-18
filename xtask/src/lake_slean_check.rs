@@ -4017,6 +4017,24 @@ pub fn run(args: &Args) -> Result<(), String> {
             home(&String::from_utf8_lossy(&n.stdout), &slean_home),
             home(&String::from_utf8_lossy(&o.stdout), &stock_home),
         );
+        // spec 035 FR4, DEC-9 (DIFFERENCES.md): an installation that bundles no C compiler (the
+        // stand-in's) runs the host's `CC`, else `clang` when the path has one, else `cc`, where
+        // stock Lake runs `cc`.
+        let n_out = if o_out.lines().any(|l| l == "LEAN_CC=cc") {
+            n_out
+                .lines()
+                .map(|l| {
+                    if l == "LEAN_CC=clang" {
+                        "LEAN_CC=cc"
+                    } else {
+                        l
+                    }
+                })
+                .map(|l| format!("{l}\n"))
+                .collect::<String>()
+        } else {
+            n_out
+        };
         // (Each home's own `ELAN_TOOLCHAIN`-free lines; `LEAN_GITHASH` is Lean's here, the stand-in's.)
         if (n.status.code(), &n_out) != (o.status.code(), &o_out) {
             ov_wrong.push(format!(
