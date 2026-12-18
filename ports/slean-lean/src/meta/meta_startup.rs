@@ -1037,48 +1037,80 @@ fn empty_instances() -> lean_types::lean::meta::instances::Instances {
 }
 
 /// Instances' `builtin_initialize instanceExtension : SimpleScopedEnvExtension InstanceEntry
-/// Instances ← registerSimpleScopedEnvExtension { initial := {}, addEntry := addInstanceEntry,
-/// exportEntry? := …, trackGen := true }`: its `initFn`. An instance exports at every level
-/// unless it has no global name or a private one (then at the private level only).
+/// Instances ← registerSimpleScopedEnvExtensionWithSummaries (build :=
+/// InstanceModuleSummary.ofEntries) (addImported := InstanceModuleSummary.addImported) { initial :=
+/// {}, addEntry := addInstanceEntry, addImportedEntry := addImportedInstanceEntry, exportEntry? :=
+/// …, trackGen := true }`: its `initFn`. An instance exports at every level unless it has no
+/// global name or a private one (then at the private level only).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2",
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.3357444920._hygCtx._hyg.2",
     io,
     boxed
 )]
 pub fn init_fn_instance_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
-    use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _, Instances};
-    register_simple_scoped_env_extension_ex(
+    use lean_types::lean::meta::instances::Instances;
+    use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi as _;
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, Instances>(
         crate::core::rt::names::name(&["Lean", "Meta", "instanceExtension"]),
-        |s, e| {
-            crate::meta::instances::add_instance_entry(
-                Instances::from_obj(s),
-                InstanceEntry::from_obj(e),
-            )
-            .into_obj()
-        },
-        empty_instances().into_obj(),
-        |s| s,
-        |_env, e| {
-            use lean_types::OptionApi as _;
-            use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
-            let public = InstanceEntry::cast_ref(&e)
-                .global_name_q()
-                .get()
-                .is_some_and(|n| !crate::core::private_name::is_private_name(n));
-            let some = lean_types::Option::<lean_obj::Obj>::some(e).into_obj();
-            if public {
-                OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some)
-            } else {
-                let none = lean_types::Option::<lean_obj::Obj>::none().into_obj();
-                OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none, some)
-            }
-            .into_obj()
-        },
+        instance_add_entry_pap().into_obj(),
+        empty_instances(),
+        instance_finalize_import_pap().into_obj(),
+        instance_export_entry_pap().into_obj(),
         true,
         false,
+        lean_types::Option::none(),
     )
+    .with_add_imported_entry(instance_add_imported_entry_pap().into_obj());
+    crate::env::scoped_env_extension::register_simple_scoped_env_extension_with_summaries(
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(descr)),
+        instance_summary_of_entries_pap().into_obj(),
+        instance_summary_add_imported_pap().into_obj(),
+    )
+}
+
+/// `instanceExtension`'s `exportEntry?` (`initFn._lam_2`): every level for an instance with a
+/// public global name, the private level only otherwise.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_2._@.Lean.Meta.Instances.3357444920._hygCtx._hyg.2",
+    boxed
+)]
+pub fn instance_export_entry(_env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
+    let public = InstanceEntry::cast_ref(&e)
+        .global_name_q()
+        .get()
+        .is_some_and(|n| !crate::core::private_name::is_private_name(n));
+    let some = lean_types::Option::<lean_obj::Obj>::some(e).into_obj();
+    if public {
+        OLeanEntries::<lean_obj::Obj>::mk(some.clone(), some.clone(), some)
+    } else {
+        let none = lean_types::Option::<lean_obj::Obj>::none().into_obj();
+        OLeanEntries::<lean_obj::Obj>::mk(none.clone(), none, some)
+    }
+    .into_obj()
+}
+
+/// `instanceExtension`'s `finalizeImport` (the field's default, `id`; `initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Instances.3357444920._hygCtx._hyg.2",
+    boxed
+)]
+pub fn instance_finalize_import(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
+
+lean_obj::import! {
+    pap fn instance_add_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_addInstanceEntry" / 2;
+    pap fn instance_add_imported_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_addImportedInstanceEntry" / 2;
+    pap fn instance_finalize_import_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_3357444920____hygCtx___hyg_2____boxed" / 1;
+    pap fn instance_export_entry_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_3357444920____hygCtx___hyg_2____boxed" / 2;
+    pap fn instance_summary_of_entries_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_InstanceModuleSummary_ofEntries___boxed" / 2;
+    pap fn instance_summary_add_imported_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_InstanceModuleSummary_addImported___boxed" / 4;
 }
 
 /// Instances' `instance` attribute's `add` (`_lam_2`; two hoisted constants first): the priority

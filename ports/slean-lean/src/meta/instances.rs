@@ -670,6 +670,98 @@ pub fn add_imported_instance_entry(d: Instances, e: Entry) -> Instances {
     }
 }
 
+/// `BEq InstanceEntry`: `e₁.val == e₂.val`, the discrimination tree's value equality.
+fn instance_entry_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+    Entry::cast_ref(a).val() == Entry::cast_ref(b).val()
+}
+
+/// `InstanceModuleSummary.ofEntries env es`: the global instance entries the current module
+/// exports, preprocessed for its olean (the discrimination tree's roots, the named entries the
+/// module owns sorted by `ImportedDeclKeyedMap.sortOwned`, the other named entries in order).
+pub fn instance_module_summary_of_entries(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    es: &LArray<Entry>,
+) -> lean_types::lean::meta::instances::InstanceModuleSummary {
+    use lean_types::lean::meta::instances::{InstanceModuleSummary, InstanceModuleSummaryApi as _};
+    let mut owned: Vec<(Name, Entry)> = Vec::new();
+    let (mut foreign_names, mut foreign_entries) = (Vec::new(), Vec::new());
+    for e in es.iter() {
+        if let Some(n) = e.global_name_q().get() {
+            if crate::env::decl_keyed_map::is_owned(env.clone(), n.clone()) {
+                owned.push((n.clone(), e.clone()));
+            } else {
+                foreign_names.push(n.clone());
+                foreign_entries.push(e.clone());
+            }
+        }
+    }
+    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(instance_entry_beq);
+    let entries: Vec<_> = es
+        .iter()
+        .map(|e| (e.keys().clone(), e.clone().into_obj()))
+        .collect();
+    let roots = lean_obj::retype(crate::meta::discr_tree::basic::module_roots_of(
+        &beq, &entries,
+    ));
+    let (owned_names, owned_entries) = crate::env::decl_keyed_map::sort_owned(owned);
+    InstanceModuleSummary::mk(
+        roots,
+        lean_types::Prod::new(owned_names, owned_entries),
+        lean_types::Prod::new(
+            LArray::from_vec(foreign_names),
+            LArray::from_vec(foreign_entries),
+        ),
+    )
+}
+
+/// `InstanceModuleSummary.addImported d mods`: the global entries of all imported modules (in
+/// module order, with their summaries) added to the empty instance set `d`, as
+/// `addImportedInstanceEntry` would: the discrimination tree from the summaries' roots, the
+/// instance names' imported map from their owned and foreign entries.
+pub fn instance_module_summary_add_imported(
+    d: Instances,
+    mods: &[Option<lean_types::lean::meta::instances::InstanceModuleSummary>],
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> Instances {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::const_map::ConstMapApi as _;
+    use lean_types::lean::decl_keyed_map::DeclKeyedMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    use lean_types::lean::meta::instances::InstanceModuleSummaryApi as _;
+    let idxs: Vec<_> = mods.iter().flatten().collect();
+    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(instance_entry_beq);
+    let roots: Vec<_> = idxs
+        .iter()
+        .map(|s| lean_obj::retype(s.roots().clone()))
+        .collect();
+    let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::<Entry>::from_obj(
+        crate::meta::discr_tree::basic::of_module_roots(&beq, &roots).into_obj(),
+    );
+    let consts = crate::env::environment::to_kernel_env(env.clone())
+        .constants()
+        .map1()
+        .clone();
+    let owned: Vec<(LArray<Name>, LArray<Entry>)> = mods
+        .iter()
+        .map(|s| match s {
+            Some(s) => (s.owned().fst().clone(), s.owned().snd().clone()),
+            None => (LArray::new(), LArray::new()),
+        })
+        .collect();
+    let foreign: Vec<(LArray<Name>, LArray<Entry>)> = idxs
+        .iter()
+        .map(|s| (s.foreign().fst().clone(), s.foreign().snd().clone()))
+        .collect();
+    let imported = crate::env::decl_keyed_map::of_modules(
+        consts,
+        &owned,
+        &foreign,
+        &<Entry as lean_types::derive::Inhabited>::default_value(),
+    );
+    let names = instance_names(&d).clone().with_imported(imported);
+    d.with_discr_tree(tree).with_instance_names(names)
+}
+
 /// `Instances.eraseCore d declName`: the erasure logged for the class of the entry it had (if
 /// any), then the name erased.
 pub fn instances_erase_core(d: Instances, decl_name: Name) -> Instances {
@@ -829,6 +921,35 @@ pub mod exports {
     }
 
     // The instance table's accessors.
+
+    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries", boxed)]
+    pub fn instance_module_summary_of_entries(
+        env: lean_types::lean::environment::LeanEnvironment,
+        es: &LArray<super::Entry>,
+    ) -> lean_types::lean::meta::instances::InstanceModuleSummary {
+        super::instance_module_summary_of_entries(&env, es)
+    }
+
+    /// `InstanceModuleSummary.addImported d mods` (`ImportM`).
+    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.addImported", io, boxed)]
+    pub fn instance_module_summary_add_imported(
+        d: super::Instances,
+        mods: LArray<
+            lean_types::Prod<
+                lean_types::Option<lean_types::lean::meta::instances::InstanceModuleSummary>,
+                LArray<lean_types::lean::scoped_env_extension::Entry<super::Entry>>,
+            >,
+        >,
+        ctx: &lean_obj::Obj,
+    ) -> Result<super::Instances, lean_types::init::system::io_error::Error> {
+        use lean_types::ProdApi as _;
+        // `(← read).env`: the import context's first field.
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            ctx.ctor().expect("an ImportM context").field(0).clone(),
+        );
+        let mods: Vec<_> = mods.iter().map(|p| p.fst().get().cloned()).collect();
+        Ok(super::instance_module_summary_add_imported(d, &mods, &env))
+    }
 
     #[lean_obj::lean_export("Lean.Meta.addImportedInstanceEntry")]
     pub fn add_imported_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
