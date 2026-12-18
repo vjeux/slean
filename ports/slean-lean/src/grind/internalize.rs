@@ -1388,11 +1388,6 @@ pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<
         ctor_app = Expr::app(ctor_app, proj);
     }
     let ctor_app = crate::grind::simp::preprocess_light(g, ctor_app)?;
-    // v4.37 (#16101): `ctorApp` is not internalized here (its projections may be strict ancestors of
-    // `a`, still in progress); it is queued with the equality below.
-
-    internalize_impl(g, ctor_app.clone(), generation.clone(), LOption::none())?;
-
     let u = get_level(meta(g), a_type.clone())?;
     let expected_prop = Expr::app(
         Expr::app(
