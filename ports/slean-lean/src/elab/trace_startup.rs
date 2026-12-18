@@ -750,7 +750,8 @@ lean_obj::import! {
 #[lean_obj::builtin_doc(
     decl = "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
     lean_src = "Lean/Elab/MutualDef.lean:21",
-    doc, doc_end = "\n"
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
@@ -776,7 +777,8 @@ pub fn init_fn_expose_attr() -> Result<Obj, IoError> {
 #[lean_obj::builtin_doc(
     decl = "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2",
     lean_src = "Lean/Elab/MutualDef.lean:37",
-    doc, doc_end = "\n"
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2",

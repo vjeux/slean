@@ -774,7 +774,13 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let lean = root.join("target/slean-pgo-gen-toolchain/bin/lean");
-    let tests = root.join("target/lean4/tests/elab");
+    // Lean's elaboration tests are lean4's tests/elab from v4.35.0, tests/lean/run before it
+    // (v4.34.1's checkout).
+    let tests = ["target/lean4/tests/elab", "target/lean4/tests/lean/run"]
+        .iter()
+        .map(|d| root.join(d))
+        .find(|d| d.is_dir())
+        .unwrap_or_else(|| root.join("target/lean4/tests/elab"));
     let mut files = pgo_training_files(&tests)?;
     // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
     let import_lean = dir.join("ImportLean.lean");
