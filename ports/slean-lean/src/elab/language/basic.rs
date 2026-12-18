@@ -1052,11 +1052,11 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8", module = "Lean.Language.Basic")] pub c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8 "Lean.Language.instImpl._@.Lean.Language.Basic.3093936625._hygCtx._hyg.8" = {
         let v861_x_1 = s("SnapshotLeaf");
-        let v861_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30();
+        let v861_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_29();
         let v861_x_3 = c_l_lean_language_snapshot_desc_autoparam_closed_0();
         f_l_lean_name_mkstr3(v861_x_3.clone(), v861_x_2.clone(), v861_x_1.clone())
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30 "Lean.Language.instImpl._closed_0._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30" = {
+    lean_obj::lean_const! { pub(crate) c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_29 "Lean.Language.instImpl._closed_0._@.Lean.Language.Basic.3470488393._hygCtx._hyg.29" = {
         s("Language")
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instInhabitedSnapshotTreeTransform", module = "Lean.Language.Basic")] pub c_l_lean_language_instinhabitedsnapshottreetransform "Lean.Language.instInhabitedSnapshotTreeTransform" = { c_l_lean_language_instinhabitedsnapshottreetransform_default() } }
@@ -1068,7 +1068,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotLeaf", module = "Lean.Language.Basic")] pub c_l_lean_language_insttypenamesnapshotleaf "Lean.Language.instTypeNameSnapshotLeaf" = { c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instTypeNameSnapshotTree", module = "Lean.Language.Basic")] pub c_l_lean_language_insttypenamesnapshottree "Lean.Language.instTypeNameSnapshotTree" = {
         let v863_x_1 = s("SnapshotTree");
-        let v863_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_30();
+        let v863_x_2 = c_l_lean_language_instimpl_closed_0_00_x40_lean_language_basic_3470488393_hygctx_hyg_29();
         let v863_x_3 = c_l_lean_language_snapshot_desc_autoparam_closed_0();
         f_l_lean_name_mkstr3(v863_x_3.clone(), v863_x_2.clone(), v863_x_1.clone())
     } }
@@ -1150,7 +1150,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_language_snapshot_desc_autoparam_closed_2 "Lean.Language.Snapshot.desc._autoParam._closed_2" = { s("Tactic") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_language_snapshot_desc_autoparam_closed_27 "Lean.Language.Snapshot.desc._autoParam._closed_27" = { s("toString") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_language_snapshot_desc_autoparam_closed_5 "Lean.Language.Snapshot.desc._autoParam._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30", module = "Lean.Language.Basic")] pub c_lean_language_instimpl_lean_language_basic_3470488393_hygctx_hyg_30 "Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Language.SnapshotTree")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.29", module = "Lean.Language.Basic")] pub c_lean_language_instimpl_lean_language_basic_3470488393_hygctx_hyg_29 "Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.29" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Language.SnapshotTree")) } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
