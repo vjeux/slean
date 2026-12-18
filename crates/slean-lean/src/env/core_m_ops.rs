@@ -3,6 +3,7 @@
 //! `DeclNameGenerator.mkUniqueName`. The checks run on every step (`checkSystem`,
 //! `checkInterrupted`, the option flags) stay compiled: their bodies are a few instructions.
 
+use crate::core::rt::core_m::CoreOps as _;
 use crate::env::environment::instantiate_level_params_call;
 use crate::env::environment::{contains_on_branch, set_exporting};
 use lean_containers::name::quick_cmp;
@@ -1232,19 +1233,6 @@ pub fn wrap_async_as_snapshot(
 
 // ----- `compileDecls` (its closures paps of its exported lambdas) -----
 
-/// `modifyEnv f` in `CoreM`: the environment updated, the cache reset.
-pub(crate) fn core_modify_env(
-    m: &mut CoreM<'_>,
-    f: impl FnOnce(LeanEnvironment) -> LeanEnvironment,
-) {
-    use lean_types::lean::core_m::StateApi;
-    m.state().update(|s| {
-        let env = f(s.env().clone());
-        s.with_env(env)
-            .with_cache(crate::core::rt::imports::core_cache_default())
-    });
-}
-
 /// `withExporting (isExporting := false) x` in `CoreM` (`withoutExporting`): outside the module
 /// system, or when not exporting, just `x`; otherwise `x` with exporting off, restored after.
 fn core_without_exporting(
@@ -1262,9 +1250,9 @@ fn core_without_exporting(
     if !is_module || !old {
         return x(m);
     }
-    core_modify_env(m, |env| set_exporting(env, false));
+    m.modify_env(|env| set_exporting(env, false));
     let r = x(m);
-    core_modify_env(m, |env| set_exporting(env, old));
+    m.modify_env(|env| set_exporting(env, old));
     r
 }
 
@@ -1302,7 +1290,7 @@ pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result
             saved_state_restore(m, &state)?;
             for d in LArray::<Name>::cast_ref(&decls).iter() {
                 let d = d.clone();
-                core_modify_env(m, move |env| {
+                m.modify_env(move |env| {
                     crate::compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, d)
                 });
             }
@@ -1360,7 +1348,7 @@ pub fn cd_lam_1(
     log_errors: u8,
     _a: &Obj,
 ) -> Result<Obj, Exception> {
-    core_modify_env(m, |_| LeanEnvironment::from_obj(async_env));
+    m.modify_env(|_| LeanEnvironment::from_obj(async_env));
     let r = do_compile(m, LArray::from_obj(decls), log_errors != 0);
     cd_lam_0(m, res)?;
     r
@@ -1412,7 +1400,7 @@ pub fn compile_decls(
         Obj::boxed(log_errors as usize),
     );
     let main_env = res.main_env().clone();
-    core_modify_env(m, |_| main_env);
+    m.modify_env(|_| main_env);
     let tk = slean_init::system::init::system::cancel_token::new();
     let desc = slean_init::core_data::init::data::to_string::name::name_to_string(
         N_COMPILE_DECLS.get().clone(),
