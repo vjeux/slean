@@ -237,7 +237,7 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
                 )
             },
         )?;
-        let value = replace_logic_constants(mm.core_mut(), value)?;
+        let value = replace_unsafe_rec_names(mm.core_mut(), value)?;
         let value = macro_inline(mm.core_mut(), value)?;
         let value = inline_matchers(mm.core_mut(), value)?;
         let value = macro_inline(mm.core_mut(), value)?;
@@ -525,10 +525,10 @@ pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
     })
 }
 
-/// `replaceLogicConstants value` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1).
-fn replace_logic_constants(m: &mut CoreM<'_>, value: Expr) -> Res<Expr> {
+/// `replaceUnsafeRecNames value` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.33.1).
+fn replace_unsafe_rec_names(m: &mut CoreM<'_>, value: Expr) -> Res<Expr> {
     use crate::meta::transform::{Step, core_done, core_transform};
-    let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> Res<Step> {
+    let mut pre = |_m: &mut CoreM<'_>, e: &Expr| -> Res<Step> {
         let ExprView::Const { decl_name, us } = e.view() else {
             return Ok(Step::Continue(None));
         };
@@ -536,12 +536,7 @@ fn replace_logic_constants(m: &mut CoreM<'_>, value: Expr) -> Res<Expr> {
             Some(safe) => Expr::r#const(safe.clone(), us.clone()),
             None => e.clone(),
         };
-        let env = m.env().clone();
-        let replaced = crate::compiler_ir::compiler::c_simp_attr::replace_constant_q(m, env, &e2)?
-            .get()
-            .cloned()
-            .unwrap_or(e2);
-        Ok(Step::Done(replaced))
+        Ok(Step::Done(e2))
     };
     core_transform(m, &value, &mut pre, &mut core_done)
 }

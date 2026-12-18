@@ -51,8 +51,6 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_first___boxed" / 8;
     pap fn p_of_nat(f: Obj) -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNat___boxed" / 8;
-    pap fn p_of_nat_lt(f: Obj) -> Closure =
-        "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_ofNatLT___boxed" / 8;
     pap fn p_to_nat() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed" / 7;
     pap fn p_fold_nat_pow() -> Closure =
@@ -697,26 +695,16 @@ fn relation_folders(t: &Tys) -> Table {
     ]
 }
 
-/// `conversionFolders`: each `ofNat`/`ofNatLT` pair shares its lambda, the `toNat`s one `Folder.toNat`.
+/// `conversionFolders` (v4.33.1: `ofNat` & `toNat`, no `ofNatLT`).
 fn conversion_folders() -> Table {
-    let (u8f, u16f, u32f, u64f) = (
-        o(of_nat_u8_pap()),
-        o(of_nat_u16_pap()),
-        o(of_nat_u32_pap()),
-        o(of_nat_u64_pap()),
-    );
     let to_nat = o(p_to_nat());
     vec![
-        ("UInt8.ofNat", o(p_of_nat(u8f.clone()))),
-        ("UInt16.ofNat", o(p_of_nat(u16f.clone()))),
-        ("UInt32.ofNat", o(p_of_nat(u32f.clone()))),
-        ("UInt64.ofNat", o(p_of_nat(u64f.clone()))),
+        ("UInt8.ofNat", o(p_of_nat(o(of_nat_u8_pap())))),
+        ("UInt16.ofNat", o(p_of_nat(o(of_nat_u16_pap())))),
+        ("UInt32.ofNat", o(p_of_nat(o(of_nat_u32_pap())))),
+        ("UInt64.ofNat", o(p_of_nat(o(of_nat_u64_pap())))),
         ("USize.ofNat", o(p_of_nat(o(of_nat_usize_pap())))),
         ("Char.ofNat", o(p_of_nat(o(of_nat_char_pap())))),
-        ("UInt8.ofNatLT", o(p_of_nat_lt(u8f))),
-        ("UInt16.ofNatLT", o(p_of_nat_lt(u16f))),
-        ("UInt32.ofNatLT", o(p_of_nat_lt(u32f))),
-        ("UInt64.ofNatLT", o(p_of_nat_lt(u64f))),
         ("UInt8.toNat", to_nat.clone()),
         ("UInt16.toNat", to_nat.clone()),
         ("UInt32.toNat", to_nat.clone()),

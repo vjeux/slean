@@ -1862,19 +1862,6 @@ impl Emit {
     fn emit_init_fn(&mut self, m: &mut CompilerM<'_>, phases: IRPhases) -> Res<()> {
         let env = env_of(m);
         let imp_init_fns = self.import_init_fns(m, Some(phases))?;
-        let lean_init_fn_q = if phases == IRPhases::Comptime {
-            None
-        } else if uses_module_from(&env, LEAN.get())
-            && !crate::data::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
-        {
-            Some("lean_initialize")
-        } else {
-            Some("lean_initialize_runtime_module")
-        };
-        if let Some(f) = lean_init_fn_q {
-            let l = format!("void {f}();");
-            self.emit_ln(&l);
-        }
         let initialized = format!(
             "_G_{}initialized",
             mk_module_initialization_prefix(phases).as_str()
@@ -1891,10 +1878,6 @@ impl Emit {
         self.emit_ln(&l);
         let l = format!("{initialized} = true;");
         self.emit_ln(&l);
-        if let Some(f) = lean_init_fn_q {
-            let l = format!("{f}();");
-            self.emit_ln(&l);
-        }
         for f in imp_init_fns {
             self.with_err_ret(&format!("{f}(builtin)"));
             self.emit_ln("lean_dec_ref(res);");
@@ -1971,7 +1954,13 @@ impl Emit {
             );
         }
         let env = env_of(m);
+        let uses_lean_api = uses_module_from(&env, LEAN.get());
         self.emit_ln("char ** lean_setup_args(int argc, char ** argv);");
+        self.emit_ln(if uses_lean_api {
+            "void lean_initialize();"
+        } else {
+            "void lean_initialize_runtime_module();"
+        });
         for l in [
             "#if defined(WIN32) || defined(_WIN32)",
             "#include <windows.h>",
@@ -2005,6 +1994,11 @@ impl Emit {
             IRPhases::All
         };
         let res_line = format!("  res = {}(1 /* builtin */);", self.mod_init_fn(m, phases));
+        let init_line = if uses_lean_api {
+            "  lean_initialize();"
+        } else {
+            "  lean_initialize_runtime_module();"
+        };
         for l in [
             "}",
             "int main(int argc, char ** argv) {",
@@ -2014,6 +2008,7 @@ impl Emit {
             "#endif",
             "  lean_object* res;",
             "  argv = lean_setup_args(argc, argv);",
+            init_line,
         ] {
             self.emit_ln(l);
         }

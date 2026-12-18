@@ -400,7 +400,6 @@ enum F {
     First(Vec<F>),
     NatPow,
     OfNat(fn(&Nat) -> LitValue),
-    OfNatLT(fn(&Nat) -> LitValue),
     ToNat,
     ArrayLiteral,
     TaskGet,
@@ -802,16 +801,6 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             Ok(Some(LetValue::lit(mk(&v))))
         }
-        F::OfNatLT(mk) => {
-            let [first, _] = args else { return Ok(None) };
-            let Some(a) = fvar_arg(first) else {
-                return Ok(None);
-            };
-            let Some(v) = get_nat_lit(fm.m, &a)? else {
-                return Ok(None);
-            };
-            Ok(Some(LetValue::lit(mk(&v))))
-        }
         F::ToNat => {
             let Some(a) = args1(args) else {
                 return Ok(None);
@@ -1144,7 +1133,6 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                 "decLt" => BinaryDecision($ty, $ty, $ops::lt),
                 "decLe" => BinaryDecision($ty, $ty, $ops::le),
                 "ofNat" => OfNat(|v| LitValue::from_lit($ty, v)),
-                "ofNatLT" => OfNatLT(|v| LitValue::from_lit($ty, v)),
                 "toNat" => ToNat,
                 _ => return None,
             }
@@ -2501,21 +2489,6 @@ pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
     let Some(v) = one_fvar(args) else {
         return fnone();
     };
-    let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
-        return fnone();
-    };
-    let lit = LitValue::from_obj(Closure::from_obj(f).apply1(n.into_obj()));
-    fsome(LetValue::lit(lit))
-}
-
-/// `Folder.ofNatLT f args` (the bound's proof carries nothing).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNatLT", monad = LcnfFolderM, boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
-pub fn folder_of_nat_lt(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
-    let v = match arg_list(args).as_slice() {
-        [a, _] => fvar_arg(a),
-        _ => None,
-    };
-    let Some(v) = v else { return fnone() };
     let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
         return fnone();
     };
