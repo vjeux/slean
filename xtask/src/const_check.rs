@@ -700,10 +700,14 @@ impl<'a> RustEval<'a> {
                         let v = self.expr(&m.args[0], env);
                         Term::Call("lean_array_push".into(), vec![recv, v])
                     }
-                    "u8" | "u16" | "u32" | "u64" | "f64" | "f32" => {
+                    // `.usize(i, v)` sets the `i`th `usize` field, the first words of the scalars.
+                    "u8" | "u16" | "u32" | "u64" | "f64" | "f32" | "usize" => {
                         let recv = self.expr(&m.receiver, env);
                         let (Some(off), Some(v)) = (
-                            m.args.first().and_then(Self::lit_u64),
+                            m.args
+                                .first()
+                                .and_then(Self::lit_u64)
+                                .map(|o| if method == "usize" { 8 * o } else { o }),
                             m.args.get(1).map(|a| self.expr(a, env)),
                         ) else {
                             return Term::Opaque(format!(".{method} arguments"));
