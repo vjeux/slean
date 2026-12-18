@@ -1,16 +1,14 @@
 //! Port of Lake's `Lake.CLI.BuiltinLint` (`src/lake/Lake/CLI/BuiltinLint.lean`): `lake lint`'s
-//! builtin linting. Text-linter warnings and code quality entries are recovered from the
-//! `.olean`s of the package's modules (imported at the `server` level); environment linters,
-//! deferred docstring checks and package code quality checks run in `CoreM` over the imported
-//! environment. Lake code is not under a heartbeat budget.
+//! builtin linting. Text-linter warnings are recovered from the `.olean`s of the package's
+//! modules (imported at the `server` level); environment linters and deferred docstring checks
+//! run in `CoreM` over the imported environment. Lake code is not under a heartbeat budget.
 //!
-//! Layouts (IR): `Args` holds `linterOverrides`, `mods`, `checks`, `srcSearchPath` and the bytes
+//! Layouts (IR): `Args` holds `linterOverrides`, `mods`, `srcSearchPath` and the bytes
 //! `lintOnly`, `mode` (`Mode`: 0 `report`, 1 `recordExceptions`, 2 `codeQuality`); an
 //! `ExceptionRecord` `file`, `pos`, `option`; `LintingOutcome` is `reported failed` (0, a byte),
 //! `recorded records unlocated` (1) or `codeQualityChecks entries` (2), `DeferredCheckOutcome` its
-//! first two. A `LintEntry` holds `linter`, `message`, `position?`, `file`; a
-//! `CodeQualityLogEntry` `linter?`, `entry`; a `NamedEnvLinter` `toEnvLinter`, `optName`,
-//! `declName`.
+//! first two. A `LintEntry` holds `linter`, `message`, `position?`, `file`; a `NamedEnvLinter`
+//! `toEnvLinter`, `optName`, `declName`.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -25,8 +23,6 @@ use lean_types::monad::CoreM;
 lean_obj::import! {
     /// `Lean.Linter.getAllLints env`
     fn get_all_lints(env: &Obj) -> Obj = "l_Lean_Linter_getAllLints";
-    /// `Lean.Linter.getAllCodeQualityEntries env`
-    fn get_all_code_quality_entries(env: &Obj) -> Obj = "l_Lean_Linter_getAllCodeQualityEntries";
     /// `Lean.LeanOptions.ofArray`
     fn lean_options_of_array(opts: &Obj) -> Obj = "l_Lean_LeanOptions_ofArray";
     /// `Lean.Core.CoreM.toIO x ctx s`: the result and the final state, an exception as a user
@@ -45,18 +41,10 @@ lean_obj::import! {
     /// numLinters useErrorFormat` (CoreM)
     #[slot]
     fn format_linter_results(m: &mut CoreM<'_>, results: LArray<Obj>, decls: &LArray<Name>, group_by_filename: u8, where_desc: LString, num_linters: Nat, use_error_format: u8) -> Result<Obj, Obj> = "l_Lean_Linter_EnvLinter_formatLinterResults"(results, decls, group_by_filename, where_desc, num_linters, use_error_format, m..2);
-    /// `Lean.Linter.CodeQuality.getPackageChecks` (CoreM)
-    #[slot]
-    fn get_package_checks(m: &mut CoreM<'_>) -> Result<LArray<Obj>, Obj> = "l_Lean_Linter_CodeQuality_getPackageChecks"(m..2);
-    /// `Lean.Linter.CodeQuality.runPackageChecks checks ctx` (CoreM)
-    #[slot]
-    fn run_package_checks(m: &mut CoreM<'_>, checks: LArray<Obj>, ctx: Obj) -> Result<Obj, Obj> = "l_Lean_Linter_CodeQuality_runPackageChecks"(checks, ctx, m..2);
     /// `Lean.Linter.CodeQuality.instToJsonEntry.toJson`
     fn entry_to_json(e: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_Linter_CodeQuality_instToJsonEntry_toJson";
     /// `Lean.findOLean mod` (IO)
     fn find_olean(m: Name) -> Result<FilePath, IoError> = "l_Lean_findOLean";
-    /// `Lean.MessageData.format msg ctx?` (BaseIO: the format itself)
-    fn message_data_format(msg: Obj, ctx: Obj) -> Obj = "l_Lean_MessageData_format";
     /// `ST.Ref.get`
     fn ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
     /// `Lean.CompactedRegion.free region` (IO, unsafe)
@@ -206,49 +194,6 @@ pub fn collect_text_lints(env: &Obj, pkg_root: &Name) -> LArray<Obj> {
         }
     }
     LArray::from_vec(acc)
-}
-
-/// `Lake.BuiltinLint.collectRecordedCodeQuality args linterOpts env mod collectedModules`
-/// (private): the recorded code quality entries of the package's modules not collected yet, and
-/// the collected modules.
-pub fn collect_recorded_code_quality(
-    args: &Obj,
-    linter_opts: &Obj,
-    env: &Obj,
-    m: &Name,
-    collected: Obj,
-) -> Obj {
-    let root = slean_init::core_data::init::meta::defs::name_get_root(m);
-    let mut collected =
-        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::from_obj(collected);
-    let mut acc = Vec::new();
-    for p in LArray::<Obj>::cast_ref(&get_all_code_quality_entries(env)).iter() {
-        let n = Name::cast_ref(field(p, 0));
-        if !(slean_lean::data::data::name::is_prefix_of(&root, n)
-            && !slean_lean::data::data::name_map::basic::name_set_contains(&collected, n))
-        {
-            continue;
-        }
-        collected = slean_lean::data::data::name_map::basic::name_set_insert(collected, n.clone());
-        for e in LArray::<Obj>::cast_ref(field(p, 1)).iter() {
-            // `e.linter?.all (isLinterEnabledByOptions · linterOpts)` under `--lint-only`
-            if lint_only(args) {
-                if let Some(l) = LOption::<Name>::cast_ref(field(e, 0)).get() {
-                    let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
-                    if !slean_lean::elab::linter::entries::is_linter_enabled_by_options(l, lo) {
-                        continue;
-                    }
-                }
-            }
-            acc.push(field(e, 1).clone());
-        }
-    }
-    Obj::new_ctor(
-        0,
-        [LArray::from_vec(acc).into_obj(), collected.into_obj()],
-        0,
-    )
-    .finish()
 }
 
 /// `Lake.BuiltinLint.getIsModule modData` (private): whether the module participates in the
@@ -990,41 +935,6 @@ fn hash_map_keys(m: &Obj) -> Vec<Name> {
     )
 }
 
-/// `Lake.BuiltinLint.runPackageCodeQualityChecks sp env mod` (private): the registered package
-/// code quality checks over the package of `mod`; their errors on standard error.
-pub fn run_package_code_quality_checks(sp: Obj, env: Obj, m: Name) -> Result<Obj, IoError> {
-    let (sp, m) = (lean_obj::Shared::new(sp), lean_obj::Shared::new(m));
-    let r = run_core(&env, move |cm| {
-        let (sp, m) = (sp.get().clone(), m.get().clone());
-        let checks = get_package_checks(cm)?;
-        let ctx = Obj::new_ctor(0, [sp.clone(), m.clone().into_obj()], 0).finish();
-        let result = run_package_checks(cm, checks, ctx)?;
-        let (outcome, errors) = (
-            field(&result, 0).clone(),
-            LArray::<Obj>::cast_ref(field(&result, 1)).clone(),
-        );
-        let failed = !errors.is_empty();
-        for e in errors.iter() {
-            let fmt = message_data_format(e.clone(), Obj::boxed(0));
-            core_io(eprintln(
-                slean_init::core_data::init::data::format::basic::pretty(
-                    lean_types::init::data::format::basic::Format::from_obj(fmt),
-                    &Nat::from_u64(120),
-                    Nat::from_u64(0),
-                    Nat::from_u64(0),
-                )
-                .as_str(),
-            ))?;
-        }
-        Ok(Obj::new_ctor(0, [outcome, Obj::boxed(usize::from(failed))], 0).finish())
-    })?;
-    // `⟨outcome, anyFailed⟩`
-    let failed = field(&r, 1).unbox() == Some(1);
-    Ok(Obj::new_ctor(0, [field(&r, 0).clone()], 1)
-        .u8(0, u8::from(failed))
-        .finish())
-}
-
 /// A `String` key of a `Std.HashMap` (`Hashable String`, `BEq String`).
 pub struct StrKey;
 
@@ -1075,12 +985,8 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         ),
         LString::new("EnvLinter"),
     ));
-    let check_imports: Vec<Obj> = LArray::<Name>::cast_ref(field(&args, 2))
-        .iter()
-        .map(|c| import_of(c.clone()))
-        .collect();
     // `args.srcSearchPath ++ (← getSrcSearchPath)`
-    let mut sp: Vec<FilePath> = lean_types::List::<FilePath>::cast_ref(field(&args, 3))
+    let mut sp: Vec<FilePath> = lean_types::List::<FilePath>::cast_ref(field(&args, 2))
         .iter()
         .cloned()
         .collect();
@@ -1098,11 +1004,6 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         .get()
         .clone()
         .into_obj();
-    let mut metrics_collected =
-        slean_lean::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
-            .get()
-            .clone()
-            .into_obj();
     for m in &mods {
         drop(slean_lean::data::util::importing_flag::enable_initializers_execution());
         // The `.olean` header tells whether `m` is a module-system module: import at the server
@@ -1134,8 +1035,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         };
         // `OLeanLevel.server` (1) or `.private` (2)
         let level = if is_module { 1 } else { 2 };
-        let mut imports = vec![import_of(m.clone()), env_linter_module.clone()];
-        imports.extend(check_imports.iter().cloned());
+        let imports = vec![import_of(m.clone()), env_linter_module.clone()];
         let env = slean_lean::env::module_data::import_modules(
             LArray::from_vec(
                 imports
@@ -1202,16 +1102,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
             &mut records,
             &mut entries,
         );
-        if mode(&args) == CODE_QUALITY {
-            let r = collect_recorded_code_quality(&args, &linter_opts, &env, m, metrics_collected);
-            metrics_collected = field(&r, 1).clone();
-            entries.extend(LArray::<Obj>::cast_ref(field(&r, 0)).iter().cloned());
-            let pc = run_package_code_quality_checks(sp.clone(), env.clone(), m.clone())?;
-            entries.extend(LArray::<Obj>::cast_ref(field(&pc, 0)).iter().cloned());
-            if byte(&pc, 0) != 0 {
-                any_failed = true;
-            }
-        } else {
+        if mode(&args) != CODE_QUALITY {
             let root = slean_init::core_data::init::meta::defs::name_get_root(m);
             let r = run_deferred_checks(
                 &args,
@@ -1242,7 +1133,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 let j = entry_to_json(e);
                 println(slean_lean::data::data::json::pretty(j, &Nat::from_u64(80)).as_str())?;
             }
-            Ok(u32::from(any_failed))
+            Ok(0)
         }
     }
 }
@@ -1296,28 +1187,6 @@ pub fn collect_text_lints_port(
 ) -> LArray<lean_types::Prod<Name, LArray<lean_types::lean::linter::persistent_lint_log::LintEntry>>>
 {
     LArray::from_obj(collect_text_lints(env.as_obj(), pkg_root).into_obj())
-}
-
-/// `Lake.BuiltinLint.collectRecordedCodeQuality args linterOpts env mod collectedModules`
-/// (private).
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.collectRecordedCodeQuality",
-    boxed
-)]
-pub fn collect_recorded_code_quality_port(
-    args: &Obj,
-    linter_opts: &LinterOptions,
-    env: &LeanEnvironment,
-    m: &Name,
-    collected: TreeSet<Name>,
-) -> lean_types::Prod<LArray<lean_types::lean::linter::code_quality::basic::Entry>, TreeSet<Name>> {
-    lean_types::Prod::from_obj(collect_recorded_code_quality(
-        args,
-        linter_opts.as_obj(),
-        env.as_obj(),
-        m,
-        collected.into_obj(),
-    ))
 }
 
 /// `Lake.BuiltinLint.getIsModule modData` (private).
@@ -1420,20 +1289,6 @@ pub fn run_environment_linters_port(
         env.into_obj(),
         m,
     )
-}
-
-/// `Lake.BuiltinLint.runPackageCodeQualityChecks sp env mod` (private).
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runPackageCodeQualityChecks",
-    io,
-    boxed
-)]
-pub fn run_package_code_quality_checks_port(
-    sp: lean_types::List<FilePath>,
-    env: LeanEnvironment,
-    m: Name,
-) -> Result<Obj, IoError> {
-    run_package_code_quality_checks(sp.into_obj(), env.into_obj(), m)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
