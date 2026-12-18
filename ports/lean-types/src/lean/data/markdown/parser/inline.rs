@@ -11,7 +11,25 @@ pub struct BracketOpener {
     active: bool,
 }
 
+#[lean_obj::lean_struct(
+    "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.InlineTokenizerState"
+)]
+pub struct InlineTokenizerState {
+    out: lean_obj::LArray<crate::lean::data::markdown::parser::emphasis::InlineTok>,
+    rest: crate::lean::data::markdown::inline_cursor::InlineCursor,
+    text_start: crate::init::data::string::defs::SlicePos,
+    prev_char: u32,
+    brackets: lean_obj::LArray<BracketOpener>,
+    last_backtick_sequence: crate::lean_std::data::hash_map::basic::HashMap<
+        lean_obj::Nat,
+        crate::init::data::string::defs::SlicePos,
+    >,
+    backticks_scanned: bool,
+    html_scans: crate::lean::data::markdown::parser::html::HtmlScanMemo,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BracketOpener;
+    pub struct InlineTokenizerState;
 }

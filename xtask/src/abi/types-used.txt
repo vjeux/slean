@@ -1025,6 +1025,9 @@ Lean.Macro.State
 Lean.MacroScopesView
 Lean.MapDeclarationExtension
 Lean.Markdown.Cursor
+Lean.Markdown.HtmlCloser
+Lean.Markdown.HtmlScanMemo
+Lean.Markdown.InlineContext
 Lean.Markdown.InlineSource
 Lean.Markdown.Lines
 Lean.MessageData
@@ -1989,6 +1992,8 @@ _private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.IndentedLine
 _private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.LineState
 _private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ListMarkerMatch
 _private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ThematicBreakCheck
+_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.DelimiterMatchState
+_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.InlineTokenizerState
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocFrame
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind

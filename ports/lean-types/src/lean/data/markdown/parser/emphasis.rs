@@ -25,6 +25,21 @@ pub enum InlineTok {
     },
 }
 
+#[lean_obj::lean_struct(
+    "_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.DelimiterMatchState"
+)]
+pub struct DelimiterMatchState {
+    delimiters: lean_obj::LArray<OpenerFrame>,
+    output: lean_obj::LArray<crate::lean::data::markdown::inline::Inline>,
+    math_openers: lean_obj::LArray<
+        crate::Prod<
+            crate::init::data::string::defs::SlicePos,
+            crate::Prod<lean_obj::Nat, lean_obj::Nat>,
+        >,
+    >,
+    openers_bottom: crate::init::data::vector::basic::Vector<lean_obj::Nat>,
+}
+
 #[lean_obj::lean_struct("_private.Lean.Data.Markdown.Parser.Emphasis.0.Lean.Markdown.OpenerFrame")]
 #[derive(LeanInhabited)]
 #[lean(skip(Inhabited))]
@@ -41,6 +56,7 @@ pub struct OpenerFrame {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DelimSequence;
+    pub struct DelimiterMatchState;
     pub struct InlineTok;
     pub struct OpenerFrame;
 }

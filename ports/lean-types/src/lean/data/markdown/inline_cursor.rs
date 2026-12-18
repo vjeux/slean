@@ -10,7 +10,15 @@ pub struct InlineCursor {
     stop_pos: crate::init::data::string::defs::SlicePos,
 }
 
+#[lean_obj::lean_struct("Lean.Markdown.InlineContext")]
+pub struct InlineContext {
+    refs: lean_obj::Obj,
+    src: crate::lean::data::markdown::inline_source::InlineSource,
+    extensions: bool,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    pub struct InlineContext;
     pub struct InlineCursor;
 }
