@@ -663,9 +663,9 @@ pub fn add_imported_globals(
     Ok(s)
 }
 
-/// `addImportedFn descr as`: the initial state with the imported global entries added (each
-/// through `ofOLeanEntry` in `ImportM`), the scoped ones collected by namespace, then
-/// `finalizeImport`; one state on the stack.
+/// `addImportedFn descr as`: the state `descr.importGlobals as` builds from the imported global
+/// entries, the scoped ones collected by namespace (each through `ofOLeanEntry` on that state, in
+/// `ImportM`), then `finalizeImport`; one state on the stack.
 #[lean_obj::lean_export("Lean.ScopedEnvExtension.addImportedFn", erased = [0, 1, 2], io, boxed, red_arg(x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn add_imported_fn(
     descr: Descr,
@@ -688,8 +688,8 @@ pub fn add_imported_fn(
             }
         }
         let lazy = crate::env::lazy_import::lazy_scoped_state(
-            descr.mk_initial().clone(),
-            descr.add_entry().clone(),
+            descr.import_globals().clone(),
+            ctx.clone().into_obj(),
             descr.finalize_import().clone(),
             as_.clone().into_obj(),
         );
@@ -741,31 +741,24 @@ fn add_imported_eager(
     use lean_obj::closure::decode_est_out;
     type IoError = lean_types::init::system::io_error::Error;
     let io = |r: Obj| decode_est_out(r).map_err(IoError::from_obj);
-    let mut s = io(closure(descr.mk_initial()).apply1(Obj::boxed(0)))?;
+    // `let mut s ← descr.importGlobals as`
+    let s = io(closure(descr.import_globals()).apply3(
+        as_.clone().into_obj(),
+        ctx.clone().into_obj(),
+        Obj::boxed(0),
+    ))?;
     let mut scoped = ScopedEntries::<Obj>::mk(SMap::empty());
     let of_olean = closure(descr.of_o_lean_entry());
     for a in as_.iter() {
         for e in a.iter() {
-            match e.view() {
-                EntryView::Global { a0 } => {
-                    let b = io(of_olean.apply4(
-                        s.clone(),
-                        a0.clone(),
-                        ctx.clone().into_obj(),
-                        Obj::boxed(0),
-                    ))?;
-                    s = closure(descr.add_entry()).apply2(s, b);
-                }
-                EntryView::Scoped { a0: ns, a1 } => {
-                    let b = io(of_olean.apply4(
-                        s.clone(),
-                        a1.clone(),
-                        ctx.clone().into_obj(),
-                        Obj::boxed(0),
-                    ))?;
-                    scoped = scoped_entries_insert(scoped, ns.clone(), b);
-                }
-                _ => unreachable!(),
+            if let EntryView::Scoped { a0: ns, a1 } = e.view() {
+                let b = io(of_olean.apply4(
+                    s.clone(),
+                    a1.clone(),
+                    ctx.clone().into_obj(),
+                    Obj::boxed(0),
+                ))?;
+                scoped = scoped_entries_insert(scoped, ns.clone(), b);
             }
         }
     }
@@ -834,28 +827,32 @@ pub fn add_imported_continued(
     let mut scoped = base.scoped_entries().clone();
     let of_olean = closure(descr.of_o_lean_entry());
     let r = (|| -> Result<Obj, IoError> {
+        // The later modules' global entries first (the default `importGlobals`: each through
+        // `ofOLeanEntry` and `addImportedEntry`), then their scoped entries on that state, as
+        // `addImportedFn` orders them.
         for a in as_.iter() {
             for e in a.iter() {
-                match e.view() {
-                    EntryView::Global { a0 } => {
-                        let b = io(of_olean.apply4(
-                            s.clone(),
-                            a0.clone(),
-                            ctx.clone().into_obj(),
-                            Obj::boxed(0),
-                        ))?;
-                        s = closure(descr.add_entry()).apply2(s.clone(), b);
-                    }
-                    EntryView::Scoped { a0: ns, a1 } => {
-                        let b = io(of_olean.apply4(
-                            s.clone(),
-                            a1.clone(),
-                            ctx.clone().into_obj(),
-                            Obj::boxed(0),
-                        ))?;
-                        scoped = scoped_entries_insert(scoped.clone(), ns.clone(), b);
-                    }
-                    _ => unreachable!(),
+                if let EntryView::Global { a0 } = e.view() {
+                    let b = io(of_olean.apply4(
+                        s.clone(),
+                        a0.clone(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ))?;
+                    s = closure(descr.add_imported_entry()).apply2(s.clone(), b);
+                }
+            }
+        }
+        for a in as_.iter() {
+            for e in a.iter() {
+                if let EntryView::Scoped { a0: ns, a1 } = e.view() {
+                    let b = io(of_olean.apply4(
+                        s.clone(),
+                        a1.clone(),
+                        ctx.clone().into_obj(),
+                        Obj::boxed(0),
+                    ))?;
+                    scoped = scoped_entries_insert(scoped.clone(), ns.clone(), b);
                 }
             }
         }

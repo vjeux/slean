@@ -308,36 +308,30 @@ pub fn force_scoped_of(descr: &Obj, s: Obj) -> Obj {
 /// `mkInitial`'s state with every global entry of `entries` added by `addEntry`, as
 /// ScopedEnvExtension.addImportedFn does (`ofOLeanEntry` returns its entry), the heartbeats it
 /// allocates not charged to the thread that forces it.
-pub fn lazy_scoped_state(
-    mk_initial: Obj,
-    add_entry: Obj,
-    finalize_import: Obj,
-    entries: Obj,
-) -> Obj {
+pub fn lazy_scoped_state(import_globals: Obj, ctx: Obj, finalize_import: Obj, entries: Obj) -> Obj {
     let f = Closure::from_fn_with(
-        vec![mk_initial, add_entry, finalize_import, entries],
+        vec![import_globals, ctx, finalize_import, entries],
         1,
         |caps, _unit| scoped_state(&caps[0], &caps[1], &caps[2], &caps[3]),
     );
     thunk_mk_boxed(Obj::boxed(0), f.into_obj())
 }
 
-fn scoped_state(mk_initial: &Obj, add_entry: &Obj, finalize_import: &Obj, entries: &Obj) -> Obj {
-    use lean_types::lean::scoped_env_extension::{Entry, EntryView};
+/// The state `addImportedFn` computes: `finalizeImport (← descr.importGlobals entries)` in the
+/// import's context `ctx` (the default `importGlobals` adds each global entry to the initial state
+/// with `addImportedEntry`; `registerSimpleScopedEnvExtensionWithSummaries`' builds it from the
+/// modules' summaries).
+fn scoped_state(import_globals: &Obj, ctx: &Obj, finalize_import: &Obj, entries: &Obj) -> Obj {
     let hb = lean_types::externs::init::system::io::get_num_heartbeats();
-    let mut s = match decode_est_out(Closure::cast_ref(mk_initial).apply1(Obj::boxed(0))) {
+    let s = match decode_est_out(Closure::cast_ref(import_globals).apply3(
+        entries.clone(),
+        ctx.clone(),
+        Obj::boxed(0),
+    )) {
         Ok(s) => s,
-        // the pure constructor's `mkInitial` returns its initial state
-        Err(_) => panic!("slean: a pure scoped extension's mkInitial failed"),
+        // a pure extension's `importGlobals` only adds entries (or reads its summaries)
+        Err(_) => panic!("slean: a pure scoped extension's importGlobals failed"),
     };
-    let add = Closure::cast_ref(add_entry);
-    for a in LArray::<LArray<Entry<Obj>>>::cast_ref(entries).iter() {
-        for e in a.iter() {
-            if let EntryView::Global { a0 } = e.view() {
-                s = add.apply2(s, a0.clone());
-            }
-        }
-    }
     let s = Closure::cast_ref(finalize_import).apply1(s);
     let _ = lean_types::externs::init::system::io::set_num_heartbeats(hb);
     s
