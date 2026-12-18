@@ -144,8 +144,8 @@ pub fn entry_cache_insert(
 
 /// `Cache.cast aig1 aig2 cache h`: the same cache over the extended AIG (`exprs.cast h`, the map
 /// as it is: both are their maps, the proofs erased).
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.cast", boxed, red_arg(x2))]
-pub fn entry_cache_cast(_aig1: &AIG<BVBit>, _aig2: &AIG<BVBit>, cache: Cache, _h: Obj) -> Cache {
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.cast", erased = [3], boxed, red_arg(x2))]
+pub fn entry_cache_cast(_aig1: &AIG<BVBit>, _aig2: &AIG<BVBit>, cache: Cache) -> Cache {
     cache
 }
 
