@@ -267,15 +267,14 @@ struct FCx<'a> {
     ctx: &'a Obj,
 }
 
-/// `recCollectLocalModules.go root col viaImport`: the root's local imports first (depth first,
-/// in import order), then the root. A root whose imports failed marks the collection and is kept
-/// only when not reached by an import.
+/// `recCollectLocalModules.go root col`: the root's local imports first (depth first, in import
+/// order), then the root. A root whose imports failed marks the collection and is not kept (the
+/// failure is discarded here: the module's build reports it).
 fn collect_go(
     c: &FCx<'_>,
     lib_name: &Obj,
     root: &Obj,
     col: &mut Collection,
-    via_import: bool,
     log: Obj,
 ) -> Result<Obj, Obj> {
     if !col.seen.insert(ModKey(mod_name(root))) {
@@ -296,9 +295,6 @@ fn collect_go(
     let rc = res.ctor().expect("a JobResult");
     if rc.tag() != 0 {
         col.has_errors = true;
-        if !via_import {
-            col.mods.push(root.clone());
-        }
         return Ok(log);
     }
     let mut log = log;
@@ -308,7 +304,7 @@ fn collect_go(
             lean_types::init::prelude::Name::cast_ref(lib.ctor().expect("a LeanLib").field(1)),
             lean_types::init::prelude::Name::cast_ref(lib_name),
         ) {
-            log = collect_go(c, lib_name, m, col, true, log)?;
+            log = collect_go(c, lib_name, m, col, log)?;
         }
     }
     col.mods.push(root.clone());
@@ -349,7 +345,7 @@ pub fn lean_lib_rec_collect_local_modules(
         let mut log = l.take();
         let mut col = Collection::default();
         for m in mods.iter() {
-            match collect_go(&c, &lib_name, m, &mut col, false, log) {
+            match collect_go(&c, &lib_name, m, &mut col, log) {
                 Ok(l) => log = l,
                 Err(r) => return r,
             }
@@ -358,10 +354,7 @@ pub fn lean_lib_rec_collect_local_modules(
         if col.has_errors {
             l.push(
                 crate::util::elog::ERROR,
-                &format!(
-                    "{}: some modules have bad imports or could not be read",
-                    name_str(&lib_name)
-                ),
+                &format!("{}: some modules have bad imports", name_str(&lib_name)),
             );
         }
         let job = job_pure_anon(LArray::from_vec(col.mods).into_obj());
