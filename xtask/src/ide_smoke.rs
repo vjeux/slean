@@ -1099,14 +1099,29 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("extended:\n{extended}\ncold:\n{cold}"));
         }
         // again without the walk, as the extended import's manifest says (images only read, so
-        // that the key's recurrence does not save its own image instead)
+        // that the key's recurrence does not save its own image instead). The manifest's regions
+        // map at fixed addresses: a run in which one of their ranges is already mapped (the
+        // process's address-space layout differs run to run) walks instead, as spec 011 FR31 has
+        // it, so such a run is retried (twice at most); any other reason fails the step
         let mut again = images.to_vec();
         again.push(("SLEAN_IMAGES", "load".to_string()));
-        let fast = lean_with("Extended.lean", &again)?;
-        let lines = std::fs::read_to_string(&log).unwrap_or_default();
-        if !lines.lines().any(|l| l.starts_with("fast-extend ")) {
-            return Err(format!("no extension without the walk:\n{lines}"));
-        }
+        let mut attempts = 0;
+        let fast = loop {
+            attempts += 1;
+            let before = std::fs::read_to_string(&log).map_or(0, |s| s.len());
+            let fast = lean_with("Extended.lean", &again)?;
+            let lines = std::fs::read_to_string(&log).unwrap_or_default();
+            let run = lines.get(before..).unwrap_or_default();
+            if run.lines().any(|l| l.starts_with("fast-extend ")) {
+                break fast;
+            }
+            let collided = run.lines().any(|l| {
+                l.starts_with("fast-extend-reject ") && l.ends_with(" a region's range is mapped")
+            });
+            if !collided || attempts == 3 {
+                return Err(format!("no extension without the walk:\n{lines}"));
+            }
+        };
         if fast != cold {
             return Err(format!("extended without the walk:\n{fast}\ncold:\n{cold}"));
         }
