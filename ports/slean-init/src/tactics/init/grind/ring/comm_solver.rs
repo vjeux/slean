@@ -10,9 +10,6 @@ use lean_types::init::grind::ring::comm_solver::{
 };
 use std::cmp::Ordering;
 
-/// `hugeFuel`: the recursion budget of `Mon.mul`, `Mon.revlex` and `Poly.combine` (never reached in
-/// practice; past it they fall back to concatenation or the well-founded comparison).
-const HUGE_FUEL: u64 = 1_000_000;
 
 fn int(n: i64) -> Int {
     Int::from_i64(n)
@@ -177,10 +174,12 @@ pub fn mon_mul_go_entry(fuel: &Nat, m1: Mon, m2: Mon) -> Mon {
     mon_mul_go(fuel.to_u64().unwrap_or(u64::MAX), m1, m2)
 }
 
-/// `Mon.mul m₁ m₂`: `go hugeFuel m₁ m₂`.
+/// `Mon.mul m₁ m₂`: `go (m₁.length + m₂.length + 1) m₁ m₂`. Each step of `go` shortens one of the
+/// two monomials, so that fuel never runs out: unbounded fuel computes the same product without
+/// the two length walks.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.mul")]
 pub fn mon_mul(m1: Mon, m2: Mon) -> Mon {
-    mon_mul_go(HUGE_FUEL, m1, m2)
+    mon_mul_go(u64::MAX, m1, m2)
 }
 
 /// `Mon.mul_nc m₁ m₂`: the non-commutative product (the last power of `m₁` merged with the first
@@ -272,7 +271,7 @@ pub fn mon_revlex_fuel(_fuel: &Nat, m1: &Mon, m2: &Mon) -> u8 {
     ord_u8(mon_revlex_ord(m1, m2))
 }
 
-/// `Mon.revlex m₁ m₂`: `revlexFuel hugeFuel m₁ m₂`.
+/// `Mon.revlex m₁ m₂`: `revlexFuel (m₁.length + m₂.length + 1) m₁ m₂`, fuel that never runs out.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.revlex", boxed, ret_repr = u8)]
 pub fn mon_revlex(m1: &Mon, m2: &Mon) -> u8 {
     ord_u8(mon_revlex_ord(m1, m2))
@@ -585,10 +584,12 @@ pub fn poly_combine_go(fuel: Nat, p1: Poly, p2: Poly) -> Poly {
     combine_go(fuel.to_u64().unwrap_or(u64::MAX), p1, p2)
 }
 
-/// `Poly.combine p₁ p₂`: `go hugeFuel p₁ p₂`.
+/// `Poly.combine p₁ p₂`: `go (p₁.length + p₂.length + 1) p₁ p₂`. Each step of `go` shortens one
+/// of the two polynomials, so that fuel never runs out: unbounded fuel computes the same sum
+/// without the two length walks.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine")]
 pub fn combine(p1: Poly, p2: Poly) -> Poly {
-    combine_go(HUGE_FUEL, p1, p2)
+    combine_go(u64::MAX, p1, p2)
 }
 
 /// `Poly.mul.go p₂ p₁ acc`.
@@ -1192,7 +1193,6 @@ pub fn to_poly_c_nc(e: Expr, c: Nat) -> Poly {
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::nat;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Grind.CommRing.hugeFuel", module = "Init.Grind.Ring.CommSolver")] pub c_l_lean_grind_commring_hugefuel "Lean.Grind.CommRing.hugeFuel" = { nat(1000000) } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
