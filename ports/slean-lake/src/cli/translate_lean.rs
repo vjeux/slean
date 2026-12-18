@@ -480,13 +480,8 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
     let src = opt(c.field(3)).map(|src| {
         let sc = src.ctor().expect("a DependencySrc");
         let inner = if sc.tag() == 0 {
-            // `.path dir copy`
-            let copy = if sc.u8(0) != 0 {
-                node("null", vec![atom("copy")])
-            } else {
-                empty()
-            };
-            node("Lake.DSL.fromPath", vec![copy, s(sc.field(0))])
+            // `.path dir`
+            node("Lake.DSL.fromPath", vec![s(sc.field(0))])
         } else {
             // `.git url rev? subDir?`
             let part = |sep: &str, o: &Obj| match opt(o) {

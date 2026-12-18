@@ -248,9 +248,6 @@ pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
                 lean_types::init::system::file_path::FilePath::cast_ref(sc.field(0)).clone(),
             );
             t = insert(t, "path", string(dir));
-            if sc.u8(0) != 0 {
-                t = insert(t, "copy", boolean(true));
-            }
         } else {
             t = insert(t, "git", string(s(sc.field(0))));
             if let Some(rev) = opt(sc.field(1)) {
