@@ -1190,11 +1190,12 @@ pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                                 lean_types::Option::some(goal),
                             )
                         })?;
-                        let msg = crate::grind::main_result::entry_result_to_message_data(
+                        let msg = crate::grind::main_result::result_to_error_message_data(
                             meta(t),
-                            result,
+                            &result,
+                            TACTIC_NAME_FINISH.get().clone(),
                         )?;
-                        throw_error(t, m!("`finish` failed\n", msg))
+                        throw_error(t, msg)
                     }
                     None => replace_main_goal(t, List::nil()),
                 }
@@ -1204,6 +1205,7 @@ pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 name! {
+    TACTIC_NAME_FINISH = "finish",
     K_CASES = "Lean.Parser.Tactic.Grind.cases",
     K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace",
     K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_",

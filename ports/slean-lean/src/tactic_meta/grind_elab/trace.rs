@@ -1,10 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Trace.lean` (Copyright Amazon.com, Inc. or
-//! its affiliates, Apache 2.0), the part without syntax quotations: `withTracing`.
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Trace.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): `withTracing`, `symInit` and `evalFinishTrace`, whose `grind`
+//! scripts are built as the compiled quotations build them.
 //!
-//! Stay Lean's: `symInit` and `evalFinishTrace`, which build the `grind` script they suggest from
-//! quotations.
-//!
-//! Safe code over lean-types handles; entries from export!.
+//! Safe code over lean-types handles; each entry is its function's `#[lean_export]`.
 
 use crate::m;
 use crate::tactic_meta::grind_elab::runtime::{Res, with_ctx};
@@ -125,6 +123,7 @@ pub fn sym_init(
 crate::name! {
     K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
     CAT_GRIND = "grind",
+    TACTIC_NAME_FINISH_TRACE = "finish?",
 }
 
 /// `{ suggestion := .tsyntax (kind := k) tac }`.
@@ -193,24 +192,14 @@ pub fn eval_finish_trace(
         let ps_obj = ps.clone().into_obj();
         crate::tactic_meta::grind_elab::param::with_params(t, params, &ps_obj, only, move |t| {
             // `Action.mkFinish` (an `IO` action lifted into the tactic monad)
-            let a = match crate::grind::finish::entry_mk_finish(
-                crate::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
-                    .get()
-                    .clone(),
-            ) {
-                Ok(a) => a,
-                Err(err) => {
-                    // `liftIOCore`: `Exception.error ref (toString err)`, no message context.
-                    let msg = slean_init::system::init::system::io_error::to_string(err);
-                    let r = crate::tactic_meta::grind_elab::runtime::core_ctx(t)
-                        .r#ref()
-                        .clone();
-                    return Err(<lean_types::lean::exception::Exception as lean_types::lean::exception::ExceptionApi>::error(
-                        r,
-                        crate::data::vocab::message_format::string_to_message_data_port(msg),
-                    ));
-                }
-            };
+            let a = crate::tactic_meta::helpers::lift_io_core(
+                crate::tactic_meta::grind_elab::runtime::core(t),
+                crate::grind::finish::entry_mk_finish(
+                    crate::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
+                        .get()
+                        .clone(),
+                ),
+            )?;
             let goal = crate::tactic_meta::grind_elab::basic::get_main_goal(t)?;
             let params = t.ctx().params().clone();
             let sym = t.ctx().sym();
@@ -312,13 +301,12 @@ pub fn eval_finish_trace(
                                 lean_types::Option::some(goal),
                             )?;
                             let meta = g.inner_mut().inner_mut().inner_mut();
-                            let msg = crate::grind::main_result::entry_result_to_message_data(
-                                meta, result,
-                            )?;
-                            crate::tactic::meta::tactic::util::throw_error(
+                            let msg = crate::grind::main_result::result_to_error_message_data(
                                 meta,
-                                m!("`finish?` failed\n", msg),
-                            )
+                                &result,
+                                TACTIC_NAME_FINISH_TRACE.get().clone(),
+                            )?;
+                            crate::tactic::meta::tactic::util::throw_error(meta, msg)
                         }
                         _ => unreachable!("an ActionResult"),
                     }
