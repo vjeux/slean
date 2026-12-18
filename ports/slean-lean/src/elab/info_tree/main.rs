@@ -1620,18 +1620,15 @@ pub(crate) mod run_core_m_imports {
             "l_Lean_Core_CoreM_toIO___redArg";
     }
 
-    /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
-    pub fn with_options_unrestricted(
-        f: lean_obj::Obj,
-        x: lean_obj::Obj,
-    ) -> lean_obj::closure::Closure {
-        {
-            lean_obj::import! {
-                pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-                    "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
-            }
-            p(f, x)
-        }
+    /// `withOptions f x` as a `CoreM` action: `Core.instMonadWithOptionsCoreM`'s method applied
+    /// (its erased type, `f`, `x`).
+    pub fn with_options(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj {
+        let inst = crate::env::globals::core_inst_monad_with_options_core_m();
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&inst).apply3(
+            lean_obj::Obj::boxed(0),
+            f,
+            x,
+        )
     }
 }
 
@@ -1727,8 +1724,8 @@ pub fn context_info_run_core_m(
     // `withOptions (fun _ => info.options) x`; the function is applied before `x` runs.
     let opts = cci.options().clone();
     let f = lean_obj::closure::Closure::from_fn_local(1, move |_| opts.clone().into_obj());
-    let x = run_core_m_imports::with_options_unrestricted(f.into_obj(), x);
-    let r = run_core_m_imports::core_m_to_io(x.into_obj(), ctx.into_obj(), st.into_obj());
+    let x = run_core_m_imports::with_options(f.into_obj(), x);
+    let r = run_core_m_imports::core_m_to_io(x, ctx.into_obj(), st.into_obj());
     r.map(|p| {
         lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::cast_ref(&p)
             .fst()

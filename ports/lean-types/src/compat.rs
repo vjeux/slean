@@ -100,8 +100,6 @@ pub fn core_ctx_with_cold_and_diag(
     ctx.with_to_cold(cold).with_diag(diag)
 }
 
-
-
 /// Construct `Lean.SimplePersistentEnvExtensionDescr` (drops `log_writes` in <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]
