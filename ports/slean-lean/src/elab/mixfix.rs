@@ -214,7 +214,7 @@ fn expand(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
 #[lean_obj::builtin_macro(
     "Lean.Parser.Command.mixfix",
     decl = "Lean.Elab.Command.expandMixfix",
-    lean_src = "Lean/Elab/Mixfix.lean:16",
+    lean_src = "Lean/Elab/Mixfix.lean:11",
     range = "11:44-34:36",
     selection = "11:48-11:60"
 )]

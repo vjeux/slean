@@ -442,10 +442,10 @@ crate::static_name! {
 /// The `initialize` command should usually be preferred over using this attribute directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.regularInitAttr",
-    lean_src = "Lean/Compiler/InitAttr.lean:88",
+    lean_src = "Lean/Compiler/InitAttr.lean:103",
     doc,
-    range = "88:0-101:91",
-    selection = "101:19-101:34"
+    range = "103:0-116:91",
+    selection = "116:19-116:34"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.3980671908._hygCtx._hyg.2",
@@ -468,10 +468,10 @@ pub fn init_fn_regular_init_attr() -> Result<ParametricAttribute<Name>, IoError>
 /// should not be used otherwise.
 #[lean_obj::builtin_doc(
     decl = "Lean.builtinInitAttr",
-    lean_src = "Lean/Compiler/InitAttr.lean:103",
+    lean_src = "Lean/Compiler/InitAttr.lean:118",
     doc,
-    range = "103:0-110:100",
-    selection = "110:19-110:34"
+    range = "118:0-125:100",
+    selection = "125:19-125:34"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.1632222590._hygCtx._hyg.2",

@@ -68,10 +68,10 @@ fn keyed_attr(
 /// formatting syntax of kind `k`.
 #[lean_obj::builtin_doc(
     decl = "Lean.PrettyPrinter.formatterAttribute",
-    lean_src = "Lean/PrettyPrinter/Formatter.lean:65",
+    lean_src = "Lean/PrettyPrinter/Formatter.lean:67",
     doc,
-    range = "65:0-91:3",
-    selection = "72:26-72:44"
+    range = "67:0-93:3",
+    selection = "74:26-74:44"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2",
@@ -124,10 +124,10 @@ pub fn formatter_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> CoreRes
 /// `Formatter` in the parameter types.
 #[lean_obj::builtin_doc(
     decl = "Lean.PrettyPrinter.combinatorFormatterAttribute",
-    lean_src = "Lean/PrettyPrinter/Formatter.lean:93",
+    lean_src = "Lean/PrettyPrinter/Formatter.lean:95",
     doc,
-    range = "93:0-107:54",
-    selection = "103:26-103:54"
+    range = "95:0-109:54",
+    selection = "105:26-105:54"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.4150507199._hygCtx._hyg.2",

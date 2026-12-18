@@ -77,10 +77,10 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
 /// directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Do.doElemElabAttribute",
-    lean_src = "Lean/Elab/Do/Basic.lean:975",
+    lean_src = "Lean/Elab/Do/Basic.lean:979",
     doc,
-    range = "975:0-989:102",
-    selection = "989:19-989:38"
+    range = "979:0-993:102",
+    selection = "993:19-993:38"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.3836101110._hygCtx._hyg.2",

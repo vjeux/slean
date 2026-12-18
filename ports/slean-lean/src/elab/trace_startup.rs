@@ -621,10 +621,10 @@ lean_obj::import! {
 /// directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Term.termElabAttribute",
-    lean_src = "Lean/Elab/Term/TermElabM.lean:643",
+    lean_src = "Lean/Elab/Term/TermElabM.lean:647",
     doc,
-    range = "643:0-654:100",
-    selection = "654:19-654:36"
+    range = "647:0-658:100",
+    selection = "658:19-658:36"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.4065920628._hygCtx._hyg.2",

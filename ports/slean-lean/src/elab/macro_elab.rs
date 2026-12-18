@@ -61,7 +61,7 @@ fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.macro",
     decl = "Lean.Elab.Command.elabMacro",
-    lean_src = "Lean/Elab/Macro.lean:18",
+    lean_src = "Lean/Elab/Macro.lean:14",
     range = "14:50-44:31",
     selection = "14:54-14:63"
 )]

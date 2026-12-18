@@ -2222,7 +2222,7 @@ pub fn declare_syntax_cat_quot_parser(
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.syntaxCat",
     decl = "Lean.Elab.Command.elabDeclareSyntaxCat",
-    lean_src = "Lean/Elab/Syntax.lean:307",
+    lean_src = "Lean/Elab/Syntax.lean:281",
     range = "281:34-296:17",
     selection = "281:38-281:58"
 )]
@@ -2342,7 +2342,7 @@ mod sa_imports {
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.syntaxAbbrev",
     decl = "Lean.Elab.Command.elabSyntaxAbbrev",
-    lean_src = "Lean/Elab/Syntax.lean:457",
+    lean_src = "Lean/Elab/Syntax.lean:403",
     range = "403:39-409:49",
     selection = "403:43-403:59"
 )]

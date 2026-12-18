@@ -598,7 +598,7 @@ pub fn with_position_after_linebreak_formatter(m: &mut FormatterM<'_>, p0: Obj) 
         Exception> { crate::pp::entries::with_fn_formatter(m, &Obj::boxed(0), p0.clone()).map(drop) }
 
 /// `Lean.Parser.antiquotNestedExpr.parenthesizer`
-#[lean_obj::builtin_parenthesizer("Lean.Parser.antiquotNestedExpr", decl = "Lean.Parser.antiquotNestedExpr.parenthesizer",
+#[lean_obj::builtin_parenthesizer("antiquotNestedExpr", decl = "Lean.Parser.antiquotNestedExpr.parenthesizer",
         lean_src = "Lean/Parser/Extra.lean:1")]
 #[lean_obj::lean_export("Lean.Parser.antiquotNestedExpr.parenthesizer", boxed)]
 pub fn antiquot_nested_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
@@ -937,7 +937,7 @@ pub fn suppress_inside_quot_parenthesizer(m: &mut ParenthesizerM<'_>, p0: Obj) -
         Exception> { adapt_cacheable_context_parenthesizer(m, Obj::boxed(0), p0.clone()) }
 
 /// `Lean.Parser.antiquotNestedExpr.formatter`
-#[lean_obj::builtin_formatter("Lean.Parser.antiquotNestedExpr", decl = "Lean.Parser.antiquotNestedExpr.formatter",
+#[lean_obj::builtin_formatter("antiquotNestedExpr", decl = "Lean.Parser.antiquotNestedExpr.formatter",
         lean_src = "Lean/Parser/Extra.lean:1")]
 #[lean_obj::lean_export("Lean.Parser.antiquotNestedExpr.formatter", boxed)]
 pub fn antiquot_nested_expr_formatter(m: &mut FormatterM<'_>) -> Result<(),

@@ -474,7 +474,7 @@ pub mod entries {
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.macro_rules",
         decl = "Lean.Elab.Command.elabMacroRules",
-        lean_src = "Lean/Elab/MacroRules.lean:55",
+        lean_src = "Lean/Elab/MacroRules.lean:50",
         range = "50:38-68:32",
         selection = "50:42-50:56"
     )]

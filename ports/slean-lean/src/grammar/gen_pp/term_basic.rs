@@ -332,7 +332,7 @@ pub fn term_strict_implicit_right_bracket_formatter(m: &mut FormatterM<'_>) -> R
         PP_S8.get().clone()).map(drop) }) }
 
 /// `Lean.Parser.Tactic.tacticSeqIndentGt.parenthesizer`
-#[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.tacticSeqIndentGt",
+#[lean_obj::builtin_parenthesizer("Lean.Parser.Tactic.tacticSeq",
         decl = "Lean.Parser.Tactic.tacticSeqIndentGt.parenthesizer", lean_src = "Lean/Parser/Term/Basic.lean:86")]
 #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqIndentGt.parenthesizer", boxed)]
 pub fn tactic_tactic_seq_indent_gt_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
@@ -668,7 +668,7 @@ pub fn term_strict_implicit_binder_parenthesizer(m: &mut ParenthesizerM<'_>, req
         term_strict_implicit_left_bracket_parenthesizer(m) }) })).map(drop)) })).map(drop)) })).map(drop) }
 
 /// `Lean.Parser.Tactic.tacticSeqIndentGt.formatter`
-#[lean_obj::builtin_formatter("Lean.Parser.Tactic.tacticSeqIndentGt",
+#[lean_obj::builtin_formatter("Lean.Parser.Tactic.tacticSeq",
         decl = "Lean.Parser.Tactic.tacticSeqIndentGt.formatter", lean_src = "Lean/Parser/Term/Basic.lean:86")]
 #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqIndentGt.formatter", boxed)]
 pub fn tactic_tactic_seq_indent_gt_formatter(m: &mut FormatterM<'_>) -> Result<(),
