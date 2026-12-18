@@ -1,0 +1,5 @@
+# port-drift 4.36.0 -> 4.37.0 (spec 036 FR5): the ported declarations whose Lean source v4.37.0
+# changed or removed that this branch has accounted for, one `<decl>  # <how>` a line: re-ported
+# (name the commit), or checked to compute as before (say why). `cargo xtask port-drift` lists the
+# rest (`--crate <crate>`, `--diff` for both texts), and `--strict` fails while any is left; the
+# `gap-open src/` line of 4.36.0-4.37.0.txt closes when it passes.

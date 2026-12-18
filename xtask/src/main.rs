@@ -58,6 +58,7 @@ mod pantograph;
 mod pap_check;
 mod perf;
 mod perf_tests;
+mod port_drift;
 mod post_merge;
 mod prepush;
 mod push;
@@ -117,6 +118,7 @@ fn usage() -> String {
         slean_native_corpus::USAGE,
         slean_native_corpus::STORE_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
+        port_drift::USAGE,
         startup::USAGE,
         byname::USAGE,
         core_modules::USAGE,
@@ -237,6 +239,7 @@ fn main() {
         Some("abi-verify") => lean_export::verify_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("panic-positions") => panic_positions::run(args),
+        Some("port-drift") => port_drift::run(args),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),
