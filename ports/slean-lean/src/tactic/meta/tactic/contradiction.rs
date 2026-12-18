@@ -212,21 +212,9 @@ fn is_eq_or_heq(e: &Expr) -> bool {
     }
 }
 
-fn is_false_const(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_to_string(decl_name) == "False")
-}
-
-/// `Simp.isEqnThmHypothesis e`.
+/// `isGenDiseq e` (private): `Simp.isEqnThmHypothesis e`.
 fn is_gen_diseq(e: &Expr) -> bool {
-    fn go(e: &Expr) -> bool {
-        match e.view() {
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => (is_eq_or_heq(binder_type) || calls::has_loose_bvar(body, 0)) && go(body),
-            _ => is_false_const(e),
-        }
-    }
-    matches!(e.view(), ExprView::ForallE { .. }) && go(e)
+    crate::simp::rewrite::is_eqn_thm_hypothesis(e)
 }
 
 /// `mkGenDiseqMask e`: which binders are equalities without forward dependencies.

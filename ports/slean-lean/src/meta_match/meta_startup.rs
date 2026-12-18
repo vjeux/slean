@@ -225,7 +225,7 @@ pub fn init_fn_matcher_like_ext() -> Result<lean_obj::Obj, lean_types::init::sys
     "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.4022410904._hygCtx._hyg.2",
     boxed
 )]
-pub fn match_eqs_reserved_name_candidate(s: &lean_obj::LString) -> bool {
+pub fn match_eqs_reserved_name_candidate(s: lean_obj::LString) -> bool {
     crate::meta::eqns::is_eqn_reserved_name_suffix(s.as_str()) || s.as_str() == "splitter"
 }
 
@@ -250,12 +250,10 @@ pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -
     boxed
 )]
 pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
-    use lean_types::OptionApi as _;
-    crate::meta_match::match_::match_eqs::private_entries::is_match_congr_eq_name_q(
-        lean_types::lean::environment::LeanEnvironment::from_obj(env),
-        lean_types::init::prelude::Name::from_obj(n),
+    crate::meta_match::match_::match_eqs::is_match_congr_eq_name_q(
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::init::prelude::Name::from_obj(n),
     )
-    .get()
     .is_some() as u8
 }
 
@@ -355,10 +353,10 @@ pub fn init_fn_match_eqs_reserved_name_action()
     })
 }
 
-/// MatchEqs' second action: a match congruence equation name's equations generated
-/// (`genMatchCongrEqnsImpl`).
+/// MatchEqs' second action: the congruence equation `matchDeclName.congr_eq_<idx>` realized on its
+/// own (`realizeMatchCongrEqn`), for an index of an alternative.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.2767730534._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3137464131._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -366,19 +364,26 @@ pub fn init_fn_match_eqs_reserved_name_action()
 pub fn init_fn_match_congr_eqs_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     register_reserved_name_action(|c, name| {
-        use lean_types::OptionApi as _;
         let env = crate::core::rt::core_m::CoreOps::env(c);
-        let Some(p) =
-            crate::meta_match::match_::match_eqs::private_entries::is_match_congr_eq_name_q(
-                env, name,
-            )
-            .get()
-            .cloned()
+        let Some((p, idx)) =
+            crate::meta_match::match_::match_eqs::is_match_congr_eq_name_q(&env, &name)
         else {
             return Ok(false);
         };
+        let Some(match_info) =
+            crate::meta_match::match_::matcher_info::get_matcher_info_core_q(&env, &p)
+        else {
+            return Ok(false);
+        };
+        let num_alts = crate::meta_match::match_::matcher_info::num_alts(&match_info);
+        let Some(idx) = idx.to_small() else {
+            return Ok(false);
+        };
+        if !(0 < idx && idx <= num_alts) {
+            return Ok(false);
+        }
         run_meta(c, |m| {
-            crate::meta_match::match_::match_eqs::gen_match_congr_eqns_impl(m, &p)
+            crate::meta_match::match_::match_eqs::realize_match_congr_eqn(m, &p, idx - 1)
         })?;
         Ok(true)
     })
@@ -550,7 +555,6 @@ pub fn init_fn_matcher_extension()
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
     use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{
         AsyncBranch, AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries,
         OLeanEntriesApi as _,
