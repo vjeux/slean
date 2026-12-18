@@ -1,8 +1,8 @@
-//! Port of part of Lean v4.36.0's `src/Lean/Linter/Deprecated.lean` (Copyright Microsoft
-//! Corporation, Apache 2.0) on lean-obj's safe API: the deprecation queries and the warning every
+//! Port of part of Lean v4.35.0's `src/Lean/Linter/Deprecated.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0) on lean-obj's safe API: the deprecation queries, the warning every
 //! reference to a deprecated constant gets (`checkDeprecated`, which every constant reference
-//! runs). The `deprecated` attribute's parser (a lambda), `mkSinceHint`, `areTypesReduciblyDefEq`
-//! and `mkDeprecationHint?` stay compiled.
+//! runs), `areTypesReduciblyDefEq` and `mkDeprecationHint?`. The `deprecated` attribute's lambdas
+//! are in deprecated_attr_lams.rs, its `initFn` in deprecated_startup.rs.
 
 #![forbid(unsafe_code)]
 
@@ -246,69 +246,9 @@ fn _nat(n: usize) -> Nat {
     Nat::small(n)
 }
 
-// ----- `currentDate`, `mkSinceHint`, `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
+// ----- `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
 
 use lean_types::init::prelude::Syntax;
-
-type IoError = lean_types::init::system::io_error::Error;
-type PlainDate = lean_types::lean_std::time::date::plain_date::PlainDate;
-
-lean_obj::import! {
-    /// `Std.Time.PlainDate.now`: today in the local time zone.
-    fn plain_date_now() -> Result<PlainDate, IoError> = "l_Std_Time_PlainDate_now";
-    /// `Std.Time.Timestamp.now`.
-    fn timestamp_now() -> Result<lean_types::lean_std::time::date_time::timestamp::Timestamp, IoError> =
-        "lean_get_current_time";
-    /// `Std.Time.DateTime.ofTimestamp tm rules`.
-    fn date_time_of_timestamp(
-        tm: lean_types::lean_std::time::date_time::timestamp::Timestamp,
-        rules: lean_types::lean_std::time::zoned::zone_rules::ZoneRules,
-    ) -> lean_types::lean_std::time::date_time::DateTime = "l_Std_Time_DateTime_ofTimestamp"(tm, rules);
-    /// `Std.Time.DateTime.toPlainDate dt`.
-    fn date_time_to_plain_date(dt: &lean_types::lean_std::time::date_time::DateTime) -> PlainDate =
-        "l_Std_Time_DateTime_toPlainDate"(dt);
-}
-
-/// `mkSinceHint._lam_0 since _`: the code action's title, `"Try this: " ++ since`.
-fn try_this_title_pap(since: LString) -> lean_obj::closure::Closure {
-    {
-        lean_obj::import! {
-            pap fn p(since: LString) -> lean_obj::closure::Closure =
-                "l_Lean_Linter_mkSinceHint___lam__0___boxed" / 2;
-        }
-        p(since)
-    }
-}
-
-lean_obj::global! {
-    /// `Std.Time.TimeZone.ZoneRules.UTC`.
-    pub static ZONE_RULES_UTC: lean_types::lean_std::time::zoned::zone_rules::ZoneRules =
-        "l_Std_Time_TimeZone_ZoneRules_UTC";
-}
-
-/// `currentDate` (private): today in the local time zone, in UTC when the zone is unavailable.
-pub fn current_date() -> Result<PlainDate, IoError> {
-    match plain_date_now() {
-        Ok(d) => Ok(d),
-        Err(_) => {
-            let tm = timestamp_now()?;
-            let dt = date_time_of_timestamp(tm, ZONE_RULES_UTC.get().clone());
-            Ok(date_time_to_plain_date(&dt))
-        }
-    }
-}
-
-/// `MonadLift IO CoreM`: an IO error becomes `Exception.error ref (toString e)`.
-fn lift_io<T>(c: &mut crate::core::rt::core_m::CoreM<'_>, r: Result<T, IoError>) -> R<T> {
-    use crate::core::rt::core_m::CoreOps;
-    r.map_err(|e| {
-        use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
-            slean_init::system::init::system::io_error::to_string(e),
-        ));
-        Exception::error(c.ref_(), msg)
-    })
-}
 
 /// A `MessageData.hint` suggestion: the text, its message, the code action's title, at `span`.
 pub(crate) fn hint_suggestion(
@@ -339,46 +279,6 @@ pub(crate) fn hint_suggestion(
         opt(span),
         lean_types::Option::none(),
         diff_granularity,
-    )
-}
-
-/// `mkSinceHint stx`: a hint offering to append `(since := "<today>")` at the end of `stx`, or
-/// nothing when `stx` has no position.
-pub fn mk_since_hint(c: &mut crate::core::rt::core_m::CoreM<'_>, stx: Syntax) -> R<MessageData> {
-    use lean_types::lean::syntax::{Range, RangeApi};
-    let Some(insert_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&stx, true)
-        .get()
-        .cloned()
-    else {
-        return Ok(crate::lean_globals::lean::message::NIL.get().clone());
-    };
-    let date = lift_io(c, current_date())?;
-    let since = format!(
-        "(since := \"{}\")",
-        slean_init::system::lean_std::time::format::to_lean_date_string(date).as_str()
-    );
-    let since = LString::new(&since);
-    let title = try_this_title_pap(since.clone());
-    let msg = {
-        use lean_types::init::data::format::basic::{Format, FormatApi};
-        crate::data::vocab::message::message_of_format(Format::text(since.clone()))
-    };
-    let span =
-        crate::data::vocab::syntax::of_range(Range::mk(insert_pos.clone(), insert_pos), true);
-    let sugg = hint_suggestion(
-        LString::new(&format!(" {}", since.as_str())),
-        Some(msg),
-        Some(lean_obj::Value::into_obj(title)),
-        Some(span),
-        lean_types::lean::meta::hint::DiffGranularity::None,
-    );
-    crate::meta::hint::message_data_hint(
-        c,
-        s("Add the current date:"),
-        &lean_obj::LArray::from_vec(vec![sugg]),
-        Some(stx),
-        lean_types::Option::none(),
-        false,
     )
 }
 
@@ -470,29 +370,10 @@ pub fn mk_deprecation_hint_q(
     Ok(Some(hint))
 }
 
-/// Port entries of `currentDate`, `mkSinceHint`, `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
+/// Port entries of `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
 pub mod hint_entries {
     use super::*;
 
-    /// `currentDate`.
-    #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate", io, boxed)]
-    pub fn current_date() -> Result<PlainDate, IoError> {
-        super::current_date()
-    }
-    /// `mkSinceHint._lam_0 since _`: `"Try this: " ++ since`.
-    #[lean_obj::lean_export("Lean.Linter.mkSinceHint._lam_0", boxed)]
-    pub fn mk_since_hint_lam_0(since: &Obj, _x: &Obj) -> LString {
-        let since: LString = lean_obj::Value::from_obj(since.clone());
-        LString::new(&format!("Try this: {}", since.as_str()))
-    }
-    /// `mkSinceHint stx`.
-    #[lean_obj::lean_export("Lean.Linter.mkSinceHint", boxed)]
-    pub fn mk_since_hint(
-        c: &mut crate::core::rt::core_m::CoreM<'_>,
-        stx: Syntax,
-    ) -> R<MessageData> {
-        super::mk_since_hint(c, stx)
-    }
     /// `areTypesReduciblyDefEq decl₁ decl₂`.
     #[lean_obj::lean_export(
         "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq",

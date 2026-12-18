@@ -1,8 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DeprecatedSyntax.lean` (Copyright (c) 2026 Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/DeprecatedSyntax.lean` (Copyright (c) 2026 Lean FRO,
 //! LLC, Apache 2.0): the extension recording the syntax kinds marked `deprecated_syntax`, with its
-//! startup code (the `linter.deprecated.syntax` option and the extension's registration),
-//! `isDeprecatedSyntax`, and `checkDeprecatedSyntax`'s decision (which message, at which syntax),
-//! over the caller's `Linter.logLintIf`.
+//! startup code (the `linter.deprecated.syntax` option and the extension's registration), and
+//! `checkDeprecatedSyntax`'s decision (which message, at which syntax), over the caller's
+//! `Linter.logLintIf`.
 //!
 //! The generic `checkDeprecatedSyntax` (its dictionaries) has no caller outside this module's
 //! compiled code: the elaborators each specialize it, and their Rust calls
@@ -117,7 +117,9 @@ fn state(env: LeanEnvironment) -> Obj {
     )
 }
 
-/// `isDeprecatedSyntax env kind`: whether `kind` is marked by `deprecated_syntax`.
+/// Whether `kind` is marked by `deprecated_syntax` (`(deprecatedSyntaxExt.getState env).contains
+/// kind`). Not a declaration of v4.35.0 (v4.36's `isDeprecatedSyntax`): the tactic slice's v4.36
+/// `evalTactic` still calls it, until tactic/elab/tactic/basic.rs is ported to v4.35.0.
 pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
     crate::data::data::name_map::basic::name_map_contains(&state(env), kind)
 }
@@ -216,16 +218,5 @@ pub fn deprecated_syntax_warning(
             stx.clone(),
             m!("syntax '", kind, "' has been deprecated", extra()),
         )),
-    }
-}
-
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    /// `isDeprecatedSyntax env kind`.
-    #[lean_obj::lean_export("Lean.Elab.isDeprecatedSyntax", boxed)]
-    pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
-        super::is_deprecated_syntax(env, kind)
     }
 }

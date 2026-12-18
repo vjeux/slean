@@ -2018,8 +2018,6 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     Ok(())
 }
 
-// v4.37 reworked `deprecated_syntax` (replacements): `elabDeprecatedSyntax` is held there.
-
 /// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
 /// kind's deprecation (warning when `since` is missing).
 #[lean_obj::builtin_command_elab(
@@ -2028,14 +2026,12 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
     lean_src = "Lean/Elab/BuiltinCommand.lean:777"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedSyntax", boxed)]
-pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol,
-    // held on v4.37, so v4.37 runs its compiled original.
+pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::deprecated_syntax::{
         SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
     };
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    let id = arg(&stx, 1);
+    let id = arg(stx, 1);
     let ns = get_scope(m)?.curr_namespace().clone();
     let k = lean_obj::Shared::new(slean_init::core_data::init::prelude::syntax_get_id(&id));
     let ns = lean_obj::Shared::new(ns);
@@ -2043,30 +2039,25 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         crate::elab::log::check_syntax_node_kind_at_namespaces(m, k.get(), ns.get())
     })?;
     let str_lit = |s: &Syntax| slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(s);
-    let a2 = arg(&stx, 2);
+    let a2 = arg(stx, 2);
     let text_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&a2) {
         LOption::none()
     } else {
         str_lit(&arg(&a2, 0))
     };
-    let a3 = arg(&stx, 3);
+    let a3 = arg(stx, 3);
     let since_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&a3) {
         LOption::none()
     } else {
         str_lit(&arg(&a3, 3))
     };
     if since_q.get().is_none() {
-        let s = lean_obj::Shared::new(stx.clone());
-        let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
-            crate::core::rt::compat::mk_since_hint(m, s.get().clone())
-        })?;
-        let msg = compose(
-            sm(
+        crate::elab::log::log_warning(
+            m,
+            str_coe(
                 "`deprecated_syntax` should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
             ),
-            hint,
-        );
-        crate::elab::log::log_warning(m, msg)?;
+        )?;
     }
     let entry = SyntaxDeprecationEntry::mk(kind, text_q, since_q);
     m.state().update(move |s| {
@@ -2246,8 +2237,6 @@ fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedModule", boxed)]
 pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    // version-diff 4.35..4.36 (V4_36): the since hint arrived in v4.36:
-    // `crate::core::rt::compat::mk_since_hint` is empty before.
     use lean_types::lean::deprecated_module::{
         DeprecatedModuleEntry, DeprecatedModuleEntryApi as _,
     };
@@ -2289,17 +2278,12 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         crate::elab::log::log_warning(m, str_coe("module is already marked as deprecated"))?;
     }
     if since_q.get().is_none() {
-        let s = lean_obj::Shared::new(stx.clone());
-        let hint: lean_types::lean::message::MessageData = lift_core_r(m, move |m| {
-            crate::core::rt::compat::mk_since_hint(m, s.get().clone())
-        })?;
-        let msg = compose(
-            sm(
+        crate::elab::log::log_warning(
+            m,
+            str_coe(
                 "`deprecated_module` should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
             ),
-            hint,
-        );
-        crate::elab::log::log_warning(m, msg)?;
+        )?;
     }
     let entry = DeprecatedModuleEntry::mk(message_q, since_q);
     m.state().update(move |s| {

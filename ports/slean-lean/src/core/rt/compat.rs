@@ -375,17 +375,6 @@ pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
     )
 }
 
-/// `Lean.Linter.mkSinceHint` (>= v4.36); empty `MessageData` in <= v4.35 (spec 036 FR4).
-#[inline]
-pub fn mk_since_hint(
-    m: &mut lean_types::monad::CoreM<'_>,
-    stx: lean_types::init::prelude::Syntax,
-) -> Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> {
-    let _ = (&m, &stx);
-
-    crate::elab::linter::deprecated::mk_since_hint(m, stx)
-}
-
 /// `System.Uri.fileUriToPath?` (owned `LString` in >= v4.36, `&LString` in <= v4.35; spec 036 FR4).
 #[inline]
 pub fn file_uri_to_path_q(

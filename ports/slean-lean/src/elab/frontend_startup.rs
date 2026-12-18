@@ -274,20 +274,20 @@ fn deprecated_arg_init_fn_name() -> Name {
     crate::core::rt::names::hygienic_private_name(
         &["Lean", "Elab", "DeprecatedArg"],
         &["Lean", "Elab", "initFn"],
-        3307094584,
+        3249530483,
         2,
     )
 }
 
 lean_obj::import! {
-    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 13;
-    pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 5;
+    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 13;
+    pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `deprecated_arg, descr := "mark a
 /// parameter as deprecated", add }`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.3249530483._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -316,9 +316,9 @@ pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
     )
 }
 
-/// `deprecated_arg`'s default `erase` (the `initFn`'s `_lam_3`).
+/// `deprecated_arg`'s default `erase` (the `initFn`'s `_lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_3._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3249530483._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -326,13 +326,13 @@ pub fn deprecated_arg_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreRe
     crate::meta::startup::attr_cannot_be_erased(m, &attr)
 }
 
-/// `deprecated_arg`'s `add declName stx kind` (the `initFn`'s `_lam_2`; its seven leading
+/// `deprecated_arg`'s `add declName stx kind` (the `initFn`'s `_lam_1`; its seven leading
 /// arguments are the compiled closure's closed terms): `deprecated_arg old new? text? (since :=
 /// s)?`, where `new` must be a parameter of the declaration and `old` must not be one any more; a
-/// missing `since` is a warning with a hint; the entry goes to `deprecatedArgExt`.
+/// missing `since` is a warning; the entry goes to `deprecatedArgExt`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2",
+    "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.DeprecatedArg.3249530483._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -461,14 +461,13 @@ pub fn deprecated_arg_add(
         return crate::core::rt::monad_env::throw_error(m, msg);
     }
     if since_q.is_none() {
-        let hint = crate::core::rt::compat::mk_since_hint(m, stx.clone())?;
-        let msg = MessageData::compose(
-            text(
+        use lean_types::init::data::format::basic::{Format, FormatApi as _};
+        crate::core::rt::log::log_warning(
+            m,
+            crate::data::vocab::message::message_of_format(Format::text(LString::new(
                 "`[deprecated_arg]` attribute should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
-            ),
-            hint,
-        );
-        crate::core::rt::log::log_warning(m, msg)?;
+            ))),
+        )?;
     }
     let entry = DeprecatedArgEntry::mk(
         decl,

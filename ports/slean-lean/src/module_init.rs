@@ -2977,7 +2977,7 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_817751715____hygCtx___hyg_4_ -> l_Lean_Elab_linter_deprecated_arg,
             init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_ -> l_Lean_Elab_deprecatedArgExt,
-            init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_,
+            init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2_,
         ];
     }
     "Lean.Elab.DeprecatedSyntax" {
@@ -6660,7 +6660,6 @@ lean_obj::lean_module_init! {
             "Lean.Elab.InfoTree.Main",
             "Lean.ExtraModUses",
             "Lean.Meta.Hint",
-            "Std.Time.Format",
         ];
         globals [
             l_Lean_Linter_linter_deprecated,
@@ -6670,7 +6669,7 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated,
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_651724526____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_deprecatedTarget,
-            init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_ -> l_Lean_Linter_deprecatedAttr,
+            init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1425340232____hygCtx___hyg_2_ -> l_Lean_Linter_deprecatedAttr,
         ];
     }
     "Lean.Linter.DocsOnAlt" {
