@@ -72,8 +72,8 @@ pub fn mk_unknown_identifier_message_core(
         crate::data::vocab::message_format::of_const_name_port(hint.clone(), false),
     );
     let comp = MessageData::compose;
-    let idx_env = env;
-    let note = match crate::env::environment::get_module_idx_for_q(idx_env, hint).get() {
+    // Asked of the private view: the public view's imported constants lack the private ones.
+    let note = match crate::env::environment::get_module_idx_for_q(&private_env, hint).get() {
         None => comp(
             comp(str_msg("A private declaration `"), c),
             str_msg(

@@ -35,7 +35,7 @@ fn max_heartbeats(opts: &Options) -> usize {
 /// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
 fn max_rec_depth(opts: &Options) -> usize {
     let n = crate::data::data::options::get_nat(opts, &opt_name("maxRecDepth"), 512);
-    to_usize(&n)
+    n.to_u64().map_or(0, |v| v as usize)
 }
 
 /// The kernel's hook for the checks `addDecl` runs in tasks (spec 014 FR41: slean-kernel-lean's

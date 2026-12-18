@@ -1,30 +1,13 @@
-//! Port of the cached-data functions of Lean v4.36.0's `src/kernel/expr.cpp` (Copyright
-//! Microsoft Corporation, Apache 2.0), and of v4.37.0-rc2's where they differ (spec 036 FR3):
-//! `Expr.mkData` and `Expr.mkAppData`, which pack an expression's hash, loose bound variable range,
+//! Port of the cached-data functions of Lean v4.37.0's `src/kernel/expr.cpp` (Copyright
+//! Microsoft Corporation, Apache 2.0): `Expr.mkData` and `Expr.mkAppData`, which pack an expression's hash, loose bound variable range,
 //! approximate depth and has-fvar/mvar/param flags into the `Expr.Data` word stored in every
 //! `Expr` object.
 
 use crate::obj::ObjRef;
 use std::ffi::CStr;
 
-/// `lean_expr_mk_data`'s hash argument: a `uint64_t` (its low 32 bits kept) until v4.36, a `uint32_t` from
-/// v4.37 (spec 036 FR3).
+/// `lean_expr_mk_data`'s hash argument, a `uint32_t`.
 pub type DataHash = u32;
-
-/// `lean_uint32_mix_hash` (lean.h, Lean v4.37): `mixHash32`, the block step of MurmurHash3_x86_32 with
-/// `k ^= k >> 15` in place of its rotation; v4.37's `Expr.Data` hashes combine with it.
-#[inline]
-pub fn uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
-    k = k.wrapping_mul(0xcc9e2d51);
-    k ^= k >> 15;
-    k = k.wrapping_mul(0x1b873593);
-    h ^= k;
-    h = h.rotate_left(13);
-    h.wrapping_mul(5).wrapping_add(0xe6546b64)
-}
-
-/// `lean::hash(uint64, uint64)` from `src/runtime/hash.h` (MurmurHash2-style mix): slean-hash's.
-pub use slean_base::hash::mix_hash as hash;
 
 #[inline]
 fn approx_depth(data: u64) -> u16 {
@@ -52,9 +35,8 @@ pub fn mk_data(
         _ => return Err(c"too many bound variables"),
     };
     let r = range as u32;
-    let h = hash as u32;
     // `+` as in the C++; the fields do not overlap.
-    Ok((h as u64)
+    Ok((hash as u64)
         .wrapping_add((approx_depth as u64) << 32)
         .wrapping_add((has_fvar as u64) << 40)
         .wrapping_add((has_expr_mvar as u64) << 41)
@@ -63,11 +45,11 @@ pub fn mk_data(
         .wrapping_add((r as u64) << 44))
 }
 
-/// `lean_expr_mk_app_data`.
+/// `lean_expr_mk_app_data`: the two hashes combined by `lean_uint32_mix_hash`.
 pub fn mk_app_data(f_data: u64, a_data: u64) -> u64 {
     let depth = (approx_depth(f_data).max(approx_depth(a_data)) + 1).min(255);
     let range = bvar_range(f_data).max(bvar_range(a_data));
-    let h = hash(f_data, a_data) as u32;
+    let h = slean_term::hash::lean_uint32_mix_hash(f_data as u32, a_data as u32);
     ((f_data | a_data) & (15u64 << 40))
         | (h as u64)
         | ((depth as u64) << 32)
@@ -84,7 +66,7 @@ mod tests {
 
     #[test]
     fn mk_data_packs_fields() {
-        let d = mk_data(0x1234_5678_9abc_def0_u64, &boxed(3), 300, 1, 0, 1, 0).unwrap();
+        let d = mk_data(0x9abc_def0, &boxed(3), 300, 1, 0, 1, 0).unwrap();
         assert_eq!(d as u32, 0x9abc_def0);
         assert_eq!(approx_depth(d), 255);
         assert_eq!(bvar_range(d), 3);
@@ -100,6 +82,9 @@ mod tests {
         assert_eq!(approx_depth(d), 10);
         assert_eq!(bvar_range(d), 5);
         assert_eq!((d >> 40) & 15, 0b0011);
-        assert_eq!(d as u32, hash(f, a) as u32);
+        assert_eq!(
+            d as u32,
+            slean_term::hash::lean_uint32_mix_hash(f as u32, a as u32)
+        );
     }
 }

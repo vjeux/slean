@@ -53,6 +53,8 @@ pub fn default_command_context() -> CommandContext {
         lean_types::Option::none(),
         lean_types::Option::none(),
         false,
+        // `checkDeprecated := .all`, the field's default.
+        lean_types::lean::core_m::DeprecationCheck::All,
     )
 }
 

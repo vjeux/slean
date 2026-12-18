@@ -117,9 +117,9 @@ pub(crate) fn rec_depth_budget() -> Option<usize> {
 }
 
 /// The recursion depth past which `maxRecDepth` = `max` raises `deepRecursion`, `max` times the
-/// kernel's factor, and none for 0 (wrapping on overflow, as Lean v4.36.0's does).
+/// kernel's factor, and none for 0; a product that overflows is no limit (lean4#15973).
 fn rec_depth_limit(max: usize) -> Option<usize> {
-    (max > 0).then(|| max.wrapping_mul(KERNEL_REC_DEPTH_FACTOR))
+    (max > 0).then(|| max.saturating_mul(KERNEL_REC_DEPTH_FACTOR))
 }
 
 /// The current scope's heartbeat limit (`maxHeartbeats` as the kernel gets it), if it sets one.
@@ -239,8 +239,8 @@ mod rec_depth_tests {
     fn rec_depth_limit_follows_the_version() {
         assert_eq!(super::rec_depth_limit(0), None);
         assert_eq!(super::rec_depth_limit(256), Some(16 * 256));
-        // The smallest `maxRecDepth` whose scaled limit overflows: v4.36's product wraps to 0.
+        // The smallest `maxRecDepth` whose scaled limit overflows: no limit.
         let huge = usize::MAX / 16 + 1;
-        assert_eq!(super::rec_depth_limit(huge), Some(0));
+        assert_eq!(super::rec_depth_limit(huge), Some(usize::MAX));
     }
 }
