@@ -418,3 +418,17 @@ impl HashEq for crate::lean::meta::tactic::grind::types::kinds::HoistKey {
         }
     }
 }
+
+/// `Lean.Meta.Tactic.BVDecide.EPR.SortId` (new in v4.37, `deriving Hashable, DecidableEq`): a
+/// one-field structure over its index, its derived hash, and the indices' equality.
+impl HashEq for crate::lean::meta::tactic::bv_decide::epr::basic::kinds::SortId {
+    fn lean_hash(o: &Obj) -> u64 {
+        crate::derive::Hashable::hash(
+            crate::lean::meta::tactic::bv_decide::epr::basic::SortId::cast_ref(o),
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        use crate::lean::meta::tactic::bv_decide::epr::basic::{SortId, SortIdApi};
+        SortId::cast_ref(a).idx() == SortId::cast_ref(b).idx()
+    }
+}

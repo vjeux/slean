@@ -667,6 +667,23 @@ pub fn with_mvar_context<R>(
     )
 }
 
+/// `PreProcessM.addHyps hyps`: the hypotheses appended, each traced as learned.
+pub fn add_hyps(m: &mut PreProcessM<'_>, hyps: Vec<Hyp>) -> Res<()> {
+    for hyp in &hyps {
+        let t = hyp.r#type().clone();
+        crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+            crate::core::rt::message::MessageData::compose(
+                crate::core::rt::message::of_str("Learned hypothesis: "),
+                crate::core::rt::message::of_expr(&t),
+            )
+        })?;
+    }
+    let old: Vec<Hyp> = m.with_state(|s| s.hypotheses().iter().cloned().collect());
+    let all = LArray::from_vec(old.into_iter().chain(hyps).collect());
+    m.state().update(|s| s.with_hypotheses(all));
+    Ok(())
+}
+
 /// `k` under the meta context `meta_ctx` (its local context and instances).
 fn with_meta_context<R>(
     m: &mut PreProcessM<'_>,

@@ -3,7 +3,7 @@
 //! Apache 2.0): hypotheses about the fields of the interesting structures in the local context,
 //! then the structure simp lemmas. `addStructureSimpLemmas` stays compiled.
 
-use crate::core::rt::message::{MessageData, of_expr, of_str};
+use crate::core::rt::message::{MessageData, of_str};
 use crate::meta::basic::MetaOps;
 use crate::sym::bv_decide::normalize::basic::{map_simp_hyps, target_mvar_id, with_mvar_context};
 use lean_obj::closure::Closure;
@@ -75,20 +75,6 @@ fn const_info(
             crate::meta::imports::throw_error_meta(sym(m).inner_mut(), msg)
         }
     }
-}
-
-/// `PreProcessM.addHyps hyps`.
-fn add_hyps(m: &mut PreProcessM<'_>, hyps: Vec<Hyp>) -> Res<()> {
-    for hyp in &hyps {
-        let t = hyp.r#type().clone();
-        crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
-            MessageData::compose(of_str("Learned hypothesis: "), of_expr(&t))
-        })?;
-    }
-    let old: Vec<Hyp> = m.with_state(|s| s.hypotheses().iter().cloned().collect());
-    let all = LArray::from_vec(old.into_iter().chain(hyps).collect());
-    m.state().update(|s| s.with_hypotheses(all));
-    Ok(())
 }
 
 /// `structuresPass.postprocess goal`: the hypotheses simplified with the structure and default
@@ -207,7 +193,7 @@ pub fn structures_run(m: &mut PreProcessM<'_>) -> Res<bool> {
                 }
             }
         }
-        add_hyps(m, new_hyps)?;
+        super::basic::add_hyps(m, new_hyps)?;
         postprocess(m, &goal)
     })
 }

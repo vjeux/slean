@@ -23,10 +23,10 @@ lean_obj::import! {
     pap fn rewrite_pap(thms: Obj, d: Obj) -> lean_obj::closure::Closure =
         "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
     /// `dischargeNone` as a `Discharger`.
-    pap fn discharge_none_pap() -> lean_obj::closure::Closure =
+    pub pap fn discharge_none_pap() -> lean_obj::closure::Closure =
         "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
     /// `fun _ => return .rfl`, `Methods.pre`'s default.
-    pap fn rfl_simproc_pap() -> lean_obj::closure::Closure =
+    pub pap fn rfl_simproc_pap() -> lean_obj::closure::Closure =
         "l_Lean_Meta_Sym_mkMethods___lam__0___boxed" / 11;
 }
 

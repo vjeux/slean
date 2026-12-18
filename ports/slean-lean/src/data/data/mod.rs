@@ -40,3 +40,4 @@ pub mod s_map;
 pub mod s_set;
 pub mod stream_io;
 pub mod trie;
+pub mod union_find;

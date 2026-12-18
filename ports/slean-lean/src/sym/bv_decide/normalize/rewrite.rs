@@ -172,7 +172,7 @@ const DSIMP_PRE: [DSimproc; 5] = [
 
 /// `Array.qsort as lt` (`Init/Data/Array/QSort/Basic.lean`): Lean's quicksort, its pivot and
 /// partition, so that the elements `lt` does not order end up where Lean puts them.
-fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
+pub(crate) fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
     fn partition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
         let mid = (lo + hi) / 2;
         if lt(&v[mid], &v[lo]) {
