@@ -10,11 +10,8 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::monad::Layer;
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::data::range::polymorphic::p_range::{Rco, RcoApi as _};
-use lean_types::lean::declaration::ConstructorValApi as _;
-use lean_types::lean::meta::cases_info::{
-    CasesAltInfo, CasesAltInfoApi as _, CasesInfo, CasesInfoApi as _,
-};
+use lean_types::init::data::range::polymorphic::p_range::Rco;
+use lean_types::lean::meta::cases_info::{CasesAltInfo, CasesInfo};
 
 type R<T> = MetaResult<T>;
 

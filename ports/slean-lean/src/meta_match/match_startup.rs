@@ -49,17 +49,11 @@ pub fn init_fn_trace_classes() -> Result<lean_obj::Obj, lean_types::init::system
 )]
 pub fn init_fn_matcher_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
-    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::prelude::Name;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use slean_rt::containers::PersistentHashMapExt as _;
     let empty =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Name>::empty();
-    let n = crate::core::rt::names::name(&["_private", "Lean", "Meta", "Match", "Match"]);
-    let n = Name::num(n, lean_obj::Nat::from_u64(0));
-    let n = Name::str(n, lean_obj::LString::new("Lean"));
-    let n = Name::str(n, lean_obj::LString::new("Meta"));
-    let n = Name::str(n, lean_obj::LString::new("Match"));
-    let n = Name::str(n, lean_obj::LString::new("matcherExt"));
     crate::env::environment::register_env_extension(
         lean_obj::Shared::new(matcher_ext_mk_initial(empty.into_obj()).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),

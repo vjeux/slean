@@ -11,11 +11,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
-use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionVal,
-    DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
-};
-use lean_types::lean::environment::LeanEnvironmentApi as _;
+use lean_types::lean::declaration::{ConstantVal, Declaration, DefinitionVal, ReducibilityHints};
 use lean_types::lean::exception::Exception;
 
 type R<T> = MetaResult<T>;

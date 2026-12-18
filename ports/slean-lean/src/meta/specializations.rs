@@ -148,7 +148,7 @@ pub fn add_trace_node(m: &mut MetaM<'_>, old: Obj, data: Obj, r: Obj, msg: Obj) 
 pub fn instantiate_mvars_by_state_ref(e: Obj, state: &Obj) -> Obj {
     #[allow(unused_imports)]
     use crate::core::rt::views::*;
-    use lean_types::lean::meta::basic::{State, StateApi as _};
+    use lean_types::lean::meta::basic::State;
     let e = Expr::from_obj(e);
     if !e.has_mvar() {
         return eio_ok(e.into_obj());

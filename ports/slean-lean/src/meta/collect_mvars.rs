@@ -11,8 +11,7 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::LArray;
-use lean_types::lean::metavar_context::{DelayedMetavarAssignmentApi as _, MetavarContextApi as _};
-use lean_types::lean::util::collect_m_vars::{State, StateApi as _};
+use lean_types::lean::util::collect_m_vars::State;
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type R<T> = MetaResult<T>;

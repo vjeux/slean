@@ -10,11 +10,9 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::diagnostics::{DiagSummary, DiagSummaryApi as _};
-use lean_types::lean::meta::tactic::simp::simp_theorems::{
-    Origin, OriginView, SimpTheorem, SimpTheoremApi as _,
-};
-use lean_types::lean::meta::tactic::simp::types::{Diagnostics, DiagnosticsApi as _};
+use lean_types::lean::meta::diagnostics::DiagSummary;
+use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginView, SimpTheorem};
+use lean_types::lean::meta::tactic::simp::types::Diagnostics;
 
 use crate::meta::diagnostics::{append_section, threshold, trace_msg};
 use crate::meta::imports::MetaResult;

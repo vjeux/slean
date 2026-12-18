@@ -10,13 +10,11 @@ use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
 use lean_obj::{LString, Nat};
 use lean_types::init::data::format::basic::Format;
-use lean_types::lean::data::lsp::basic::{TextEdit, TextEditApi as _};
-use lean_types::lean::data::position::{FileMap, FileMapApi as _};
+use lean_types::lean::data::lsp::basic::TextEdit;
+use lean_types::lean::data::position::FileMap;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextView,
-};
-use lean_types::lean::syntax::{Range, RangeApi as _};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText, SuggestionTextView};
+use lean_types::lean::syntax::Range;
 
 crate::static_name! {
     O_INPUT_WIDTH = "format.inputWidth";

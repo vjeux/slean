@@ -135,16 +135,10 @@ lean_obj::global! {
 pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::env_extension::MapDeclarationExtension;
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::meta::tactic::fun_ind_info::FunIndInfoApi as _;
     let ext = MapDeclarationExtension::<lean_obj::Obj>::from_obj(FUN_IND_INFO_EXT.get().clone());
     let name = info.fun_ind_name().clone();
     let env = c.env();
-    let mode = ext
-        .to_persistent_env_extension()
-        .to_env_extension()
-        .async_mode()
-        .clone();
     let inhabited = lean_types::init::prelude::Inhabited::mk(
         crate::lean_globals::lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
             .get()

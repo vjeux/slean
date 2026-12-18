@@ -5,8 +5,6 @@
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
 
-use lean_types::lean::meta::basic::ExprConfigCacheKey;
-
 // `checkInferTypeCache`'s (held on v4.37).
 use slean_rt::containers::PersistentHashMapExt;
 
@@ -988,8 +986,7 @@ pub fn is_type_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 
 /// `isPropFormerType type`.
 pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    { Ok(type_former_type_level(m, ty)? == Some(Level::zero())) }
+    Ok(type_former_type_level(m, ty)? == Some(Level::zero()))
 }
 
 /// `isTypeFormer e`.

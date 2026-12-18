@@ -11,7 +11,7 @@ use crate::core::rt::message::of_level;
 use crate::core::rt::views::*;
 use crate::m;
 use lean_obj::Nat;
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, ConstructorValApi as _};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 
 crate::static_name! {
     N_NAT_SUCC = "Nat.succ";

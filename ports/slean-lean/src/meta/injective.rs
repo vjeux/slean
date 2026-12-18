@@ -16,10 +16,9 @@ use crate::meta::app_builder::{mk_eq, mk_eq_heq};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
-use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi as _, ApplyNewGoals};
+use lean_types::init::meta::defs::{ApplyConfig, ApplyNewGoals};
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantVal, ConstantValApi as _, ConstructorVal, ConstructorValApi as _,
-    Declaration, DeclarationApi as _, InductiveValApi as _, TheoremVal, TheoremValApi as _,
+    ConstantInfoView, ConstantVal, ConstructorVal, Declaration, TheoremVal,
 };
 use lean_types::lean::meta::tactic::injection::InjectionResultView;
 use lean_types::lean::metavar_context::MetavarKind;

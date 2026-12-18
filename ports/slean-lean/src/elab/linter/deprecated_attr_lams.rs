@@ -137,10 +137,3 @@ pub fn deprecated_get_param(
     };
     Ok(DeprecationEntry::mk(new_name_q, opt(text_s), opt(since_s)).into_obj())
 }
-
-pub(crate) fn names(parts: &[&str]) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::{Name, NameApi as _};
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}

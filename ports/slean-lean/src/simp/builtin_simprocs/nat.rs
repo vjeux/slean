@@ -175,19 +175,6 @@ pub(super) fn nat_shift_right(a: &Nat, b: &Nat) -> Nat {
     Nat::from_limbs(&out)
 }
 
-/// `Nat.powMod b e m`, by its recursion.
-pub(super) fn pow_mod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
-    if e.is_zero() {
-        return Nat::small(1).modulo(m);
-    }
-    let r = pow_mod(&b.mul(b).modulo(m), &e.div(&Nat::small(2)), m);
-    if e.modulo(&Nat::small(2)) == Nat::small(1) {
-        r.mul(b).modulo(m)
-    } else {
-        r
-    }
-}
-
 crate::static_name! {
     N_LOG2 = "Nat.log2";
     N_POW_MOD = "Nat.powMod";

@@ -10,12 +10,9 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
-use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
-use lean_types::lean::core_m::StateApi as _;
+use lean_types::init::meta_types::NameGenerator;
 use lean_types::lean::local_context::LocalContext;
-use lean_types::lean::metavar_context::{
-    MetavarContext, MetavarContextApi as _, MetavarDeclApi as _,
-};
+use lean_types::lean::metavar_context::MetavarContext;
 use slean_leanobj::fx::FxHashMap;
 
 crate::static_name! {

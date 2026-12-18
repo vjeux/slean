@@ -12,11 +12,10 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
-    DefinitionSafety, DefinitionVal, DefinitionValApi as _, ReducibilityHints,
-    ReducibilityHintsApi as _, TheoremVal, TheoremValApi as _,
+    ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
+    TheoremVal,
 };
-use lean_types::lean::environment::{AsyncConstantInfoApi as _, ConstantKind};
+use lean_types::lean::environment::ConstantKind;
 
 type R<T> = MetaResult<T>;
 

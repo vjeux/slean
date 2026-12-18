@@ -16,12 +16,12 @@ use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::int::linear::{
-    Expr as IExpr, ExprApi as _, ExprView as IExprView, Poly as IPoly, PolyView as IPolyView,
+    Expr as IExpr, ExprView as IExprView, Poly as IPoly, PolyView as IPolyView,
 };
 use lean_types::init::data::nat::internal::linear::{
-    Expr as NExpr, ExprApi as _, ExprCnstr as NCnstr, ExprCnstrApi as _, ExprView as NExprView,
+    Expr as NExpr, ExprCnstr as NCnstr, ExprView as NExprView,
 };
-use lean_types::init::data::r_array::{RArray, RArrayApi as _};
+use lean_types::init::data::r_array::RArray;
 use lean_types::lean::meta::k_expr_map::KExprMap;
 use slean_init::arith::init::data::int::linear as ilc;
 use slean_init::arith::init::data::nat::internal::linear as nlc;

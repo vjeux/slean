@@ -9,9 +9,7 @@ use crate::core::rt::core_m::{CoreM, CoreOps as _, CoreResult};
 use crate::core::rt::views::*;
 use crate::meta::basic::MetaOps;
 use lean_obj::Obj;
-use lean_types::lean::environment::{
-    AsyncMode, EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
-};
+use lean_types::lean::environment::{AsyncMode, PersistentEnvExtension};
 
 fn ext_async_mode(ext: &Obj) -> AsyncMode {
     PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
@@ -87,11 +85,6 @@ fn is_no_confusion(env: &Environment, n: &Name) -> bool {
             .get()
             .obj(),
     );
-    let mode = ext
-        .to_persistent_env_extension()
-        .to_env_extension()
-        .async_mode()
-        .clone();
     crate::env::env_extension::map_contains_ref(ext, env, n)
 }
 

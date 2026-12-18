@@ -9,10 +9,8 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{Nat, Obj};
-use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
-use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnInfoApi as _, CoeFnType};
-use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+use lean_types::lean::meta::coe_attr::{CoeFnInfo, CoeFnType};
+use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
 use slean_rt::containers::TreeMapExt as _;
 
 type CoeMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, CoeFnInfo>;

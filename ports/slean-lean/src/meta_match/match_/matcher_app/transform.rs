@@ -9,7 +9,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta_match::util::*;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::ContextApi;
 use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};

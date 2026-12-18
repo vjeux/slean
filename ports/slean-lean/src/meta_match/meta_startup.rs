@@ -514,7 +514,6 @@ pub fn init_fn_matcher_extension()
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
     use lean_types::init::prelude::InhabitedApi as _;
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{
         AsyncBranch, AsyncMode, AsyncModeApi as _, LeanEnvironment, OLeanEntries,
         OLeanEntriesApi as _,

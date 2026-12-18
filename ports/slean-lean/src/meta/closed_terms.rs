@@ -10,10 +10,7 @@
 use crate::core::rt::views::*;
 use lean_obj::{LString, Nat};
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
-use lean_types::lean::expr::MVarIdApi as _;
-use lean_types::lean::meta::basic::{
-    Config, ConfigWithKey, ConfigWithKeyApi as _, ProjReductionKind,
-};
+use lean_types::lean::meta::basic::{Config, ConfigWithKey, ProjReductionKind};
 
 /// `{ : Meta.Config }` with `transparency`, `iota` and `proj` given and every other field at its
 /// declared default (Lean/Meta/Basic.lean's `structure Config`).

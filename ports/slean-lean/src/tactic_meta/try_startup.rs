@@ -51,7 +51,6 @@ pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_try_suggestion_extension() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
-    use lean_types::OptionApi as _;
 
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Elab", "Tactic", "Try", "trySuggestionExtension"]),

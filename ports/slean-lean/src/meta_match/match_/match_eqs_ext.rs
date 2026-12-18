@@ -11,7 +11,6 @@ use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi, LeanEn
 use lean_types::lean::meta::r#match::match_eqs_ext::{
     MatchEqns, MatchEqnsApi, MatchEqnsExtState, MatchEqnsExtStateApi,
 };
-use lean_types::prelude::*;
 
 fn name_beq() -> lean_types::init::prelude::BEq<Name> {
     slean_init::lean_globals::init::prelude::INST_B_EQ

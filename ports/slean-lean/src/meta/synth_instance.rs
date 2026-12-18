@@ -1467,7 +1467,6 @@ pub mod cache {
     use crate::meta::basic::TransparencyMode;
 
     use lean_types::lean::meta::synth_instance::PreprocessResult;
-    use slean_rt::containers::{PersistentHashMapExt, PersistentHashSetExt};
 
     crate::static_name! {
         N_WILD = "__wild__";
