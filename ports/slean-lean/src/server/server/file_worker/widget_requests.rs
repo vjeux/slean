@@ -18,8 +18,11 @@ fn idx(p: &PosRaw) -> usize {
 
 /// `Lean.Widget.kmpSearch query text`: the byte positions of every match of `query` in `text`
 /// (Knuth–Morris–Pratt over the UTF-8 bytes).
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch")]
-pub fn kmp_search(query: LString, text: LString) -> LArray<PosRaw> {
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch",
+    boxed
+)]
+pub fn kmp_search(query: &LString, text: &LString) -> LArray<PosRaw> {
     if query.as_bytes().is_empty() {
         return LArray::new();
     }
@@ -75,7 +78,7 @@ pub fn kmp_search_build_kmp_table(w: &lean_types::ByteArray) -> LArray<Int> {
     "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.contains",
     boxed
 )]
-pub fn widget_contains(query: LString, text: LString) -> bool {
+pub fn widget_contains(query: &LString, text: &LString) -> bool {
     !kmp_search(query, text).is_empty()
 }
 
@@ -521,7 +524,7 @@ pub mod popups {
             }
         }
         let text = crate::server::widget::tagged_text::strip_tags(rewrite(tt, to_text));
-        crate::server::server::file_worker::widget_requests::kmp_search(query.clone(), text)
+        crate::server::server::file_worker::widget_requests::kmp_search(query, &text)
     }
 
     /// `highlightTaggedText.go tt` in `StateM TaggedTextHighlightState`, over erased tags: `text`
@@ -772,10 +775,7 @@ pub mod popups {
                     indent.clone(),
                     Nat::small(0),
                 );
-                if crate::server::server::file_worker::widget_requests::widget_contains(
-                    query.clone(),
-                    s,
-                ) {
+                if crate::server::server::file_worker::widget_requests::widget_contains(query, &s) {
                     return (
                         MessageData::trace(
                             data.clone().with_collapsed(false),
@@ -962,13 +962,13 @@ pub mod popups {
             }
         }
         /// `findTaggedTextMatches query tt toText`.
-        #[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches", erased = [0], red_arg(x1, x2, x3))]
+        #[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches", erased = [0], boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed)]
         pub fn find_tagged_text_matches_e(
-            query: LString,
+            query: &LString,
             tt: TT<Obj>,
             to_text: Obj,
         ) -> LArray<PosRaw> {
-            super::find_tagged_text_matches(&query, &tt, &to_text_of(&to_text))
+            super::find_tagged_text_matches(query, &tt, &to_text_of(&to_text))
         }
         /// `highlightTaggedText query tt highlighted toText highlightTag`.
         #[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
@@ -1106,7 +1106,7 @@ pub mod popups {
             boxed
         )]
         pub fn unfold_message_data_traces_containing_e(
-            query: LString,
+            query: &LString,
             indent: Nat,
             msg: MessageData,
             nctx: NamingContext,

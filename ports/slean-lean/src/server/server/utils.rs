@@ -342,7 +342,7 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
 /// `Lean.Server.moduleFromDocumentUri uri`: the module the URI's file is in the source search
 /// path, or `` `external:<uri> ``.
 #[lean_obj::lean_export("Lean.Server.moduleFromDocumentUri", io, boxed)]
-pub fn module_from_document_uri(uri: LString) -> Result<Name, IoError> {
+pub fn module_from_document_uri(uri: &LString) -> Result<Name, IoError> {
     let Some(path) = crate::core::rt::compat::file_uri_to_path_q(&uri)
         .get()
         .cloned()

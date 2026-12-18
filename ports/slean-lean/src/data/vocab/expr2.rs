@@ -693,29 +693,6 @@ pub fn any_fvar(e: &Expr, p: &dyn Fn(&FVarId) -> bool) -> bool {
         _ => false,
     }
 }
-fn any_mvar(e: &Expr, p: &dyn Fn(&MVarId) -> bool) -> bool {
-    if !e.has_expr_mvar() {
-        return false;
-    }
-    match e.view() {
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => any_mvar(binder_type, p) || any_mvar(body, p),
-        ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => any_mvar(expr, p),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => any_mvar(r#type, p) || any_mvar(value, p) || any_mvar(body, p),
-        ExprView::App { r#fn, arg } => any_mvar(r#fn, p) || any_mvar(arg, p),
-        ExprView::Mvar { mvar_id } => p(mvar_id),
-        _ => false,
-    }
-}
 /// `Expr.hasAnyFVar e p`.
 #[lean_obj::lean_export("Lean.Expr.hasAnyFVar", boxed)]
 pub fn has_any_fvar(e: Expr, p: Obj) -> bool {

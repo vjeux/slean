@@ -548,10 +548,10 @@ lean_obj::import! {
     world,
     boxed
 )]
-pub fn mk_describe_mvar_lam_0(mvar: Obj, init_indices: Obj, from_delayed: u8, pp_ctx: Obj) -> Obj {
+pub fn mk_describe_mvar_lam_0(mvar: Obj, init_indices: Obj, from_delayed: u8, pp_ctx: &Obj) -> Obj {
     let x = describe_mvar_pap(mvar, init_indices, Obj::boxed(usize::from(from_delayed)));
     let r = crate::meta::basic_misc::exports::pp_context_run_meta_m(
-        &lean_types::lean::data::pp_context::PPContext::from_obj(pp_ctx),
+        lean_types::lean::data::pp_context::PPContext::cast_ref(pp_ctx),
         x.into_obj(),
     );
     // an `IO` result: `EST.Out`

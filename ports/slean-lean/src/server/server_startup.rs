@@ -1250,9 +1250,9 @@ fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoE
     let s = |x: &str| lean_obj::LString::new(x).into_obj();
     let add = widget_module_add(
         Obj::boxed(builtin as usize),
-        Obj::boxed(1),
         s("Lean"),
         s("Widget"),
+        Obj::boxed(1),
         name.clone(),
         leaf,
     );
@@ -1282,33 +1282,33 @@ fn mk_widget_module_attr(leaf: Obj, builtin: bool, name: Obj) -> Result<Obj, IoE
     Ok(attr.into_obj())
 }
 
-/// `mkAttr` (`initFn._lam_4`): as the `initFn` calls it.
+/// `mkAttr` (`initFn._lam_3`): as the `initFn` calls it.
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
     world,
     boxed
 )]
-pub fn widget_module_lam_4(leaf: Obj, builtin: u8, name: Obj) -> Obj {
+pub fn widget_module_lam_3(leaf: Obj, builtin: u8, name: Obj) -> Obj {
     lean_obj::closure::est_out(
         mk_widget_module_attr(leaf, builtin != 0, name).map_err(lean_obj::Value::into_obj),
     )
 }
 
 /// The attributes' `add := fun decl stx kind => Prod.fst <$> MetaM.run do withoutExporting do …`
-/// (`initFn._lam_3`, over `builtin`, `true`, `"Lean"`, `"Widget"`, the attribute's name and the
+/// (`initFn._lam_2`, over `builtin`, `"Lean"`, `"Widget"`, `true`, the attribute's name and the
 /// empty tree the `{}` context is built with).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
 pub fn widget_module_attr_add(
     m: &mut lean_types::monad::CoreM<'_>,
     builtin: u8,
-    full_names: u8,
     lean: Obj,
     widget: Obj,
+    full_names: u8,
     name: Obj,
     _leaf: Obj,
     decl: Obj,
@@ -1321,18 +1321,18 @@ pub fn widget_module_attr_add(
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         crate::meta::imports::without_exporting(&mut m3, |mm| {
-            widget_module_add_body(mm, builtin, decl, full_names, lean, widget, stx, kind, name)
+            widget_module_add_body(mm, builtin, decl, lean, widget, full_names, stx, kind, name)
         })
     });
     r
 }
 
-/// The `MetaM` part of `add` (`initFn._lam_2`): `ensureNoArgs`, global only, `e := toModule decl`
+/// The `MetaM` part of `add` (`initFn._lam_1`): `ensureNoArgs`, global only, `e := toModule decl`
 /// evaluated, the hash-collision warnings, then `declareBuiltin` of `addBuiltinModule` (builtin)
 /// or `moduleRegistry.addEntry`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_1._@.Lean.Widget.UserWidget.1579414551._hygCtx._hyg.2",
     via = "Lean.Meta.MetaM",
     boxed
 )]
@@ -1340,9 +1340,9 @@ pub fn widget_module_add_body(
     m: &mut lean_types::monad::MetaM<'_>,
     builtin: u8,
     decl: Obj,
-    full_names: u8,
     lean: Obj,
     widget: Obj,
+    full_names: u8,
     stx: Obj,
     kind: u8,
     name: Obj,
@@ -1460,7 +1460,7 @@ pub fn widget_module_attr_erase(
 }
 
 lean_obj::import! {
-    pap fn widget_module_add(builtin: Obj, full_names: Obj, lean: Obj, widget: Obj, name: Obj, leaf: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__3_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 12;
+    pap fn widget_module_add(builtin: Obj, lean: Obj, widget: Obj, full_names: Obj, name: Obj, leaf: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 12;
     pap fn widget_module_erase(name: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1579414551____hygCtx___hyg_2____boxed" / 5;
 }
 

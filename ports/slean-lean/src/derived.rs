@@ -744,107 +744,6 @@ pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_js
         i1_7 } _ => unreachable!("a constructor the case lists") } }; x_7 } _ => unreachable!(
         "a constructor the case lists") }
 }
-/// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_6.spec_7._redArg`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_6.spec_7._redArg",
-    boxed,
-    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
-)]
-pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_with_beq_at_lean_lsp_inst_beq_publish_diagnostics_params_beq_spec_2_spec_6_spec_7_red_arg<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
-    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_3)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
-    match x_5 as usize { 1 => {  x_5 } 0 => { let x_6: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let x_7: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))));
-        let x_8: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).to_u64().and_then(
-        |i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).get(i as usize)).expect("an index in bounds").clone();
-        let x_9: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).to_u64().and_then(
-        |i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_2)).get(i as usize)).expect("an index in bounds").clone();
-        let x_10: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_8.clone()));
-        let x_11: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_9.clone()));
-        let x_12: u8 = call_l_lean_lsp_instbeqdiagnostictag_beq(x_10, x_11);
-        match x_12 as usize { 0 => {  x_12 } 1 => { let x_13: u8 = call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqdiagnosticwith_beq_at_00lean_lsp_instbeqpublishdiagnosticsparams_beq_spec_2_spec_6_spec_7_redarg(
-        x_1, x_2, x_7.clone()); x_13 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
-}
-/// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_7.spec_9._redArg`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_7.spec_9._redArg",
-    boxed,
-    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
-)]
-pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_with_beq_at_lean_lsp_inst_beq_publish_diagnostics_params_beq_spec_2_spec_7_spec_9_red_arg<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
-    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_3)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
-    match x_5 as usize { 1 => {  x_5 } 0 => { let x_6: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let x_7: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))));
-        let x_8: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).to_u64().and_then(
-        |i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).get(i as usize)).expect("an index in bounds").clone();
-        let x_9: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).to_u64().and_then(
-        |i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_2)).get(i as usize)).expect("an index in bounds").clone();
-        let x_10: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_8.clone()));
-        let x_11: u8 = <lean_types::Boxed<u8> as lean_types::BoxedApi<u8>>::get(
-        <lean_types::Boxed<u8> as lean_obj::Value>::cast_ref(&x_9.clone()));
-        let x_12: u8 = call_l_lean_lsp_instbeqleandiagnostictag_beq(x_10, x_11);
-        match x_12 as usize { 0 => {  x_12 } 1 => { let x_13: u8 = call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqdiagnosticwith_beq_at_00lean_lsp_instbeqpublishdiagnosticsparams_beq_spec_2_spec_7_spec_9_redarg(
-        x_1, x_2, x_7.clone()); x_13 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
-}
-/// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_8.spec_11._redArg`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqDiagnosticWith.beq._at_.Lean.Lsp.instBEqPublishDiagnosticsParams.beq.spec_2.spec_8.spec_11._redArg",
-    boxed,
-    types(x0 = "&lean_obj::Obj", x1 = "&lean_obj::Obj", x2 = "lean_obj::Obj")
-)]
-pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_diagnostic_with_beq_at_lean_lsp_inst_beq_publish_diagnostics_params_beq_spec_2_spec_8_spec_11_red_arg<A1: lean_obj::Value,
-        A2: lean_obj::Value, A3: lean_obj::Value>(x_1: &A1, x_2: &A2, x_3: A3) -> u8 {
-    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
-    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
-    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
-    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_5: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_3)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)));
-    match x_5 as usize { 1 => {  x_5 } 0 => { let x_6: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let x_7: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6))));
-        let x_8: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).to_u64().and_then(
-        |i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).get(i as usize)).expect("an index in bounds").clone();
-        let x_9: lean_obj::Obj = <lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)).to_u64().and_then(
-        |i| <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_2)).get(i as usize)).expect("an index in bounds").clone();
-        let x_10: u8 = call_l_lean_lsp_instbeqdiagnosticrelatedinformation_beq(&x_8, &x_9);
-        match x_10 as usize { 0 => {  x_10 } 1 => { let x_11: u8 = call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqdiagnosticwith_beq_at_00lean_lsp_instbeqpublishdiagnosticsparams_beq_spec_2_spec_8_spec_11_redarg(
-        x_1, x_2, x_7.clone()); x_11 } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
-        "a constructor the case lists") }
-}
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_11.spec_16.spec_18.spec_23`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.fromJson?._at_.Lean.Option.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonDiagnosticWith.fromJson._at_.Lean.Array.fromJson?._at_.Lean.Json.getObjValAs?._at_.Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson.spec_2.spec_4.spec_5.spec_11.spec_16.spec_18.spec_23",
@@ -1038,15 +937,6 @@ pub fn _private_init_data_array_basic_0_array_map_munsafe_map_at_lean_array_from
 }
 }
 lean_obj::import! {
-    fn call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqdiagnosticwith_beq_at_00lean_lsp_instbeqpublishdiagnosticsparams_beq_spec_2_spec_6_spec_7_redarg(
-        a0: &lean_obj::Obj, a1: &lean_obj::Obj,
-        a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00instBEqOption_beq___at___00Lean_Lsp_instBEqDiagnosticWith_beq___at___00Lean_Lsp_instBEqPublishDiagnosticsParams_beq_spec__2_spec__6_spec__7___redArg";
-    fn call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqdiagnosticwith_beq_at_00lean_lsp_instbeqpublishdiagnosticsparams_beq_spec_2_spec_7_spec_9_redarg(
-        a0: &lean_obj::Obj, a1: &lean_obj::Obj,
-        a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00instBEqOption_beq___at___00Lean_Lsp_instBEqDiagnosticWith_beq___at___00Lean_Lsp_instBEqPublishDiagnosticsParams_beq_spec__2_spec__7_spec__9___redArg";
-    fn call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqdiagnosticwith_beq_at_00lean_lsp_instbeqpublishdiagnosticsparams_beq_spec_2_spec_8_spec_11_redarg(
-        a0: &lean_obj::Obj, a1: &lean_obj::Obj,
-        a2: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00instBEqOption_beq___at___00Lean_Lsp_instBEqDiagnosticWith_beq___at___00Lean_Lsp_instBEqPublishDiagnosticsParams_beq_spec__2_spec__8_spec__11___redArg";
     fn call_l_lean_json_getnat_x3f(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Json_getNat_x3f";
     fn call_l_lean_jsonnumber_fromnat(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_JsonNumber_fromNat";
     fn call_l_lean_lsp_instbeqdiagnosticrelatedinformation_beq(a0: &lean_obj::Obj,
@@ -1494,6 +1384,44 @@ pub fn lean_lsp_completion_item_tag_of_nat<A1: lean_obj::Value>(_x_1: &A1) -> le
 pub fn lean_lsp_inst_beq_completion_item() -> lean_obj::Obj {
     K_L_LEAN_LSP_INSTBEQCOMPLETIONITEM.get().clone()
 }
+/// v4.36's `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqCompletionItem.beq.spec_5.spec_5._redArg`
+/// (v4.35.0 compiles no such specialization): the comparison of `n` tags, all equal.
+fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_completion_item_beq_spec_5_spec_5_red_arg<A1: lean_obj::Value>(
+        x_1: A1) -> u8 {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
+    match x_3 as usize { 1 => {  x_3 } 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
+        let x_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)))); let x_6: u8 = { let (i1_1,): (lean_obj::Obj,) = (
+        x_5.clone(),); let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0); let i1_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i1_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)));
+        match i1_3 as usize { 1 => {  i1_3 } 0 => { let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
+        let i1_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_4)))); let i1_6: u8 = { let (i2_1,): (lean_obj::Obj,) = (
+        i1_5.clone(),); let i2_2: lean_obj::Obj = lean_obj::Obj::boxed(0); let i2_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i2_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2)));
+        match i2_3 as usize { 1 => {  i2_3 } 0 => { let i2_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
+        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_4)))); let i2_6: u8 = { let (i3_1,): (lean_obj::Obj,) = (
+        i2_5.clone(),); let i3_2: lean_obj::Obj = lean_obj::Obj::boxed(0); let i3_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &i3_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_2)));
+        match i3_3 as usize { 1 => {  i3_3 } 0 => { let i3_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
+        let i3_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_4))));
+        let i3_6: u8 = array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_completion_item_beq_spec_5_spec_5_red_arg(
+        i3_5.clone()); i3_6 } _ => unreachable!("a constructor the case lists") } }; i2_6 } _ => unreachable!(
+        "a constructor the case lists") } }; i1_6 } _ => unreachable!("a constructor the case lists") } };
+        x_6 } _ => unreachable!("a constructor the case lists") }
+}
 /// `Lean.Lsp.instBEqCompletionItem.beq`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Lean.Lsp.instBEqCompletionItem.beq",
@@ -1616,7 +1544,7 @@ pub fn lean_lsp_inst_beq_completion_item_beq<A1: lean_obj::Value, A2: lean_obj::
         let i3_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
         std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
         std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_4))));
-        let i3_6: u8 = call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqcompletionitem_beq_spec_5_spec_5_redarg(
+        let i3_6: u8 = array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_completion_item_beq_spec_5_spec_5_red_arg(
         i3_5.clone()); i3_6 } _ => unreachable!("a constructor the case lists") } }; i2_6 } _ => unreachable!(
         "a constructor the case lists") } }; i1_11 } _ => unreachable!(
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
@@ -1757,7 +1685,7 @@ pub fn lean_lsp_inst_beq_resolvable_completion_item_beq<A1: lean_obj::Value, A2:
         let i3_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
         std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
         std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_4))));
-        let i3_6: u8 = call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqcompletionitem_beq_spec_5_spec_5_redarg(
+        let i3_6: u8 = array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_completion_item_beq_spec_5_spec_5_red_arg(
         i3_5.clone()); i3_6 } _ => unreachable!("a constructor the case lists") } }; i2_6 } _ => unreachable!(
         "a constructor the case lists") } }; i1_11 } _ => unreachable!(
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") } } _ => unreachable!(
@@ -1813,48 +1741,6 @@ pub fn lean_lsp_inst_to_json_document_symbol_aux<A2: lean_obj::Value>(x_2: A2) -
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_lsp_insttojsondocumentsymbolaux_tojson_2(
         lean_obj::Obj::boxed(0), x_2.clone()));
     x_3
-}
-/// `Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqCompletionItem.beq.spec_5.spec_5._redArg`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Array.isEqvAux._at_.instBEqOption.beq._at_.Lean.Lsp.instBEqCompletionItem.beq.spec_5.spec_5._redArg",
-    boxed,
-    types(x0 = "lean_obj::Obj")
-)]
-pub fn array_is_eqv_aux_at_inst_beq_option_beq_at_lean_lsp_inst_beq_completion_item_beq_spec_5_spec_5_red_arg<A1: lean_obj::Value>(
-        x_1: A1) -> u8 {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: u8 = u8::from(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)));
-    match x_3 as usize { 1 => {  x_3 } 0 => { let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let x_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)))); let x_6: u8 = { let (i1_1,): (lean_obj::Obj,) = (
-        x_5.clone(),); let i1_2: lean_obj::Obj = lean_obj::Obj::boxed(0); let i1_3: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &i1_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_2)));
-        match i1_3 as usize { 1 => {  i1_3 } 0 => { let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let i1_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i1_4)))); let i1_6: u8 = { let (i2_1,): (lean_obj::Obj,) = (
-        i1_5.clone(),); let i2_2: lean_obj::Obj = lean_obj::Obj::boxed(0); let i2_3: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &i2_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_2)));
-        match i2_3 as usize { 1 => {  i2_3 } 0 => { let i2_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let i2_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i2_4)))); let i2_6: u8 = { let (i3_1,): (lean_obj::Obj,) = (
-        i2_5.clone(),); let i3_2: lean_obj::Obj = lean_obj::Obj::boxed(0); let i3_3: u8 = u8::from(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &i3_1)) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_2)));
-        match i3_3 as usize { 1 => {  i3_3 } 0 => { let i3_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
-        let i3_5: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_1)).sub(<lean_obj::Nat as lean_obj::Value>::cast_ref(
-        std::borrow::Borrow::<lean_obj::Obj>::borrow(&i3_4))));
-        let i3_6: u8 = call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqcompletionitem_beq_spec_5_spec_5_redarg(
-        i3_5.clone()); i3_6 } _ => unreachable!("a constructor the case lists") } }; i2_6 } _ => unreachable!(
-        "a constructor the case lists") } }; i1_6 } _ => unreachable!("a constructor the case lists") } };
-        x_6 } _ => unreachable!("a constructor the case lists") }
 }
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Array.toJson._at_.Lean.Json.opt._at_.Lean.Lsp.instToJsonDocumentSymbolAux.toJson._at_.Lean.Lsp.instToJsonDocumentSymbol.go.spec_0.spec_0.spec_1.spec_2`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
@@ -1940,8 +1826,6 @@ pub fn _private_init_data_list_impl_0_list_flat_map_tr_go_at_lean_lsp_inst_to_js
 }
 }
 lean_obj::import! {
-    fn call_l_array_iseqvaux_at_00instbeqoption_beq_at_00lean_lsp_instbeqcompletionitem_beq_spec_5_spec_5_redarg(
-        a0: lean_obj::Obj) -> u8 = "l_Array_isEqvAux___at___00instBEqOption_beq___at___00Lean_Lsp_instBEqCompletionItem_beq_spec__5_spec__5___redArg";
     fn call_l_lean_lsp_instbeqinsertreplaceedit_beq(a0: &lean_obj::Obj,
         a1: &lean_obj::Obj) -> u8 = "l_Lean_Lsp_instBEqInsertReplaceEdit_beq";
     fn call_l_lean_lsp_instbeqresolvablecompletionitemdata_beq(a0: &lean_obj::Obj,

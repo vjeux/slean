@@ -701,25 +701,6 @@ pub mod rest {
     }
 }
 
-/// Whether `n` is `Lean.Parser.Command.commentBody`.
-fn is_comment_body(n: &Name) -> bool {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut n = n.clone();
-    loop {
-        let next = match n.view() {
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Anonymous => break,
-            _ => return false,
-        };
-        n = next;
-    }
-    parts == ["commentBody", "Command", "Parser", "Lean"]
-}
-
 fn is_verso_comment_body(n: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     let mut parts = Vec::new();

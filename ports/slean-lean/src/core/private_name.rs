@@ -142,31 +142,3 @@ pub fn private_prefix_q(n: &Name) -> LOption<Name> {
         LOption::none()
     }
 }
-
-/// v4.37's `isPrivateName n`: some `num` component of `n` closes a private prefix
-/// (`isPrivatePrefix`: `_private` then `str` components, then `0`), so `n` is
-/// `mkPrivateNameCore mainModule userName` for a `mainModule` without number components.
-fn is_private_name_v4_37(n: &Name) -> bool {
-    let mut n = n;
-    loop {
-        match n.view() {
-            NameView::Str { pre, .. } => n = pre,
-            NameView::Num { pre, .. } => {
-                if is_private_prefix(n) {
-                    return true;
-                }
-                n = pre;
-            }
-            _ => return false,
-        }
-    }
-}
-
-/// `Name.appendCore n m`: `m`'s components after `n`'s, macro scopes not handled.
-fn append_core(n: Name, m: &Name) -> Name {
-    match m.view() {
-        NameView::Str { pre, str } => Name::str(append_core(n, pre), str.clone()),
-        NameView::Num { pre, i } => Name::num(append_core(n, pre), i.clone()),
-        _ => n,
-    }
-}

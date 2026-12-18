@@ -51,7 +51,7 @@ lean_obj::import! {
         "l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn___lam__1_00___x40_Lean_LibrarySuggestions_Basic_2654663577____hygCtx___hyg_2____boxed" / 1;
     // librarySuggestionsAttr's validate
     pap fn attr_validate_pap() -> Closure =
-        "l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn___lam__1_00___x40_Lean_LibrarySuggestions_Basic_3716816319____hygCtx___hyg_2____boxed" / 4;
+        "l___private_Lean_LibrarySuggestions_Basic_0__Lean_LibrarySuggestions_initFn___lam__0_00___x40_Lean_LibrarySuggestions_Basic_3716816319____hygCtx___hyg_2____boxed" / 4;
 }
 
 /// A `List` of the values, in order.
@@ -291,10 +291,10 @@ pub fn selector_add_imported(entries: &Obj) -> Obj {
     }
 }
 
-/// `librarySuggestionsAttr`'s `validate declName` (`_lam_1`): the declaration must have type
+/// `librarySuggestionsAttr`'s `validate declName` (`_lam_0`): the declaration must have type
 /// `Selector`; it is then recorded in `librarySuggestionsExt`.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.Basic.3716816319._hygCtx._hyg.2",
+    "_private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.Basic.3716816319._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

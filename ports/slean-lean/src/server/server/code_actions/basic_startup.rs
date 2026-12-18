@@ -36,7 +36,7 @@ lean_obj::import! {
     pap fn provider_attr_erase_pap(attr: Obj) -> Closure =
         "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 5;
     pap fn provider_attr_add_pap(builtin: Obj, async_decl: Obj, lean: Obj, server: Obj, attr: Obj) -> Closure =
-        "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__2_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 11;
+        "l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2____boxed" / 11;
     pap fn handle_code_action_pap() -> Closure = "l_Lean_Server_handleCodeAction___boxed" / 3;
     pap fn handle_code_action_resolve_pap() -> Closure =
         "l_Lean_Server_handleCodeActionResolve___boxed" / 3;
@@ -159,7 +159,7 @@ pub fn provider_attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreR
     crate::env::attributes::throw_cannot_be_erased(m, &Name::from_obj(attr))
 }
 
-/// `mkAttr`'s `add decl stx kind` (`_lam_2`, given `builtin`, `.anonymous`, the `Lean.Server`
+/// `mkAttr`'s `add decl stx kind` (`_lam_1`, given `builtin`, `.anonymous`, the `Lean.Server`
 /// namespace's parts and the attribute's name): a non-builtin attribute's declaration must be
 /// `meta` (checked under the attribute name `` `name ``, as the source writes it); no arguments, a
 /// global attribute on a `CodeActionProvider`; the builtin attribute declares the registration
@@ -167,7 +167,7 @@ pub fn provider_attr_erase_l(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreR
 /// `codeActionProviderExt`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_2._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
+    "_private.Lean.Server.CodeActions.Basic.0.Lean.Server.initFn._lam_1._@.Lean.Server.CodeActions.Basic.1656927832._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

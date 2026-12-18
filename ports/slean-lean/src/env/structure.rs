@@ -503,8 +503,7 @@ pub fn get_structure_resolution_order_q(
 }
 
 /// `registerStructure env e`: the structure's info (field names in order, field infos sorted by
-/// `StructureFieldInfo.lt`), logged by its name; a second registration is the source's panic,
-/// returning `env`.
+/// `StructureFieldInfo.lt`) added to `structureExt`.
 #[lean_obj::lean_export("Lean.registerStructure")]
 pub fn register_structure(
     env: LeanEnvironment,
@@ -514,8 +513,6 @@ pub fn register_structure(
     let name = e.struct_name().clone();
     let ext = ext();
     let mode = ext.to_env_extension().async_mode().clone();
-    // v4.36 registers a structure once (up to v4.35 its entry is added again).
-
     let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
     let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();
     let mut sorted = fields;
@@ -804,19 +801,19 @@ pub mod generic {
 
 /// `setStructureParents structName parentInfo` (Lean/Structure.lean, over the caller's
 /// dictionaries), as the compiled code builds it: the structure's entry, re-added to
-/// `structureExt` with the new parents (the declaration change logged when the extension logs
-/// writes), or "cannot set structure parents" when the structure is not in the current module.
+/// `structureExt` with the new parents, or "cannot set structure parents" when the structure is
+/// not in the current module.
 pub mod set_parents {
     use super::*;
     use lean_obj::closure::Closure;
     use lean_types::init::prelude::{BindApi, Monad, MonadApi};
-    use lean_types::lean::environment::{AsyncMode, EnvExtension, MonadEnv, MonadEnvApi};
+    use lean_types::lean::environment::{AsyncMode, MonadEnv, MonadEnvApi};
     use lean_types::lean::exception::MonadError;
     use lean_types::lean::message::MessageData;
 
     lean_obj::import! {
-        pap fn lam_0_pap(inh: Obj, beq: Obj, hash: Obj, n: Obj, parents: Obj, modify: Obj, inst_monad: Obj, inst_error: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__0" / 9;
-        pap fn lam_1_pap(info: Obj, parents: Obj, add_entry: Obj, log: Obj, env_ext: Obj, mode: Obj, decl: Obj, n: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__1___boxed" / 9;
+        pap fn lam_1_pap(inh: Obj, beq: Obj, hash: Obj, n: Obj, parents: Obj, modify: Obj, inst_monad: Obj, inst_error: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__1" / 9;
+        pap fn lam_0_pap(info: Obj, parents: Obj, ext: Obj, mode: Obj, decl: Obj) -> Closure = "l_Lean_setStructureParents___redArg___lam__0___boxed" / 6;
         pap fn name_beq_pap() -> Closure = "l_Lean_Name_beq___boxed" / 2;
         pap fn name_hash_pap() -> Closure = "l_Lean_Name_hash___override___boxed" / 1;
     }
@@ -853,7 +850,7 @@ pub mod set_parents {
         parents: LArray<StructureParentInfo>,
     ) -> Obj {
         let b = inst_monad.to_bind().bind().clone();
-        let k = lam_0_pap(
+        let k = lam_1_pap(
             INH_STATE.get().clone(),
             name_beq_pap().into_obj(),
             name_hash_pap().into_obj(),
@@ -872,9 +869,8 @@ pub mod set_parents {
     }
 
     /// `setStructureParents structName parentInfo` run directly on a `CoreM`-based handle: the
-    /// structure's entry in `structureExt` re-added with the new parents (the declaration change
-    /// logged first when the extension logs writes), or "cannot set structure parents" through
-    /// `add` when the structure is not in the current module.
+    /// structure's entry in `structureExt` re-added with the new parents, or "cannot set structure
+    /// parents" through `add` when the structure is not in the current module.
     pub fn set_structure_parents_direct<'a, H: crate::core::rt::trace::TraceM<'a>>(
         h: &mut H,
         n: &Name,
@@ -883,10 +879,7 @@ pub mod set_parents {
     ) -> crate::core::rt::core_m::CoreResult<()> {
         use lean_types::lean::core_m::StateApi as _;
         let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(super::ext().as_obj());
-        let env_ext = pext.to_env_extension().clone();
-        let add_entry = pext.add_entry_fn().clone();
-        let mode = env_ext.async_mode().clone();
-        let log = false;
+        let mode = pext.to_env_extension().async_mode().clone();
         let env = h.trace_core().with_state(|s| s.env().clone());
         let st = crate::env::environment::persistent_get_state(
             Inhabited::<Obj>::from_obj(INH_STATE.get().clone()),
@@ -906,49 +899,21 @@ pub mod set_parents {
             return crate::core::rt::monad_env::throw_error_with(h, m, add);
         };
         let info = info.clone().with_parent_info(parents);
-        let f = register_lam_0_closure(add_entry, info.into_obj());
-        let n = n.clone();
-        h.modify_env_m(move |mut env| {
-            if log {
-                env = crate::env::environment::log_decl_change(env, n);
-            }
-            crate::env::environment::modify_state_core(
-                EnvExtension::from_obj(env_ext.into_obj()),
-                env,
-                f.into_obj(),
-                &mode,
-                Name::anonymous(),
-            )
+        let pext = pext.clone();
+        h.modify_env_m(move |env| {
+            crate::env::environment::add_entry(pext, env, info.into_obj(), &mode, Name::anonymous())
         });
         Ok(())
     }
 
     /// The exported lambdas.
-    /// `registerStructure._lam_0 addEntryFn e s`: `{ s with state := addEntryFn s.state e }` on a
-    /// `PersistentEnvExtensionState` (`PersistentEnvExtension.addEntry`'s modifier, which the
-    /// compiler shares with `setStructureParents`).
-    #[lean_obj::lean_export("Lean.registerStructure._lam_0")]
-    pub fn register_structure_lam_0(add_entry_fn: Obj, e: Obj, s: Obj) -> Obj {
-        let c = s.ctor().expect("PersistentEnvExtensionState");
-        let (imported, state) = (c.field(0).clone(), c.field(1).clone());
-        let state = Closure::cast_ref(&add_entry_fn).apply(vec![state, e]);
-        Obj::new_ctor(0, [imported, state], 0).finish()
-    }
-
-    /// `registerStructure._lam_0 addEntryFn e` as a closure of the state.
-    fn register_lam_0_closure(add_entry_fn: Obj, e: Obj) -> Closure {
-        Closure::from_fn_with(vec![add_entry_fn, e], 1, |c, mut a| {
-            register_structure_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("the state"))
-        })
-    }
-
     pub mod lambdas {
         use super::*;
 
-        /// The structure's entry looked up; `modifyEnv` with the update, or the error.
+        /// The structure's entry looked up (`_lam_1`); `modifyEnv` with the update, or the error.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.setStructureParents._redArg._lam_0")]
-        pub fn sp_lam_0(
+        #[lean_obj::lean_export("Lean.setStructureParents._redArg._lam_1")]
+        pub fn sp_lam_1(
             inh: Obj,
             _beq: Obj,
             _hash: Obj,
@@ -961,10 +926,7 @@ pub mod set_parents {
         ) -> Obj {
             let ext = crate::lean_globals::lean::structure::STRUCTURE_EXT.get();
             let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj());
-            let env_ext = pext.to_env_extension().clone();
-            let add_entry = pext.add_entry_fn().clone();
-            let mode = env_ext.async_mode().clone();
-            let log = lean_types::compat::env_ext_log_writes(&env_ext);
+            let mode = pext.to_env_extension().async_mode().clone();
             let st = crate::env::environment::persistent_get_state(
                 Inhabited::<Obj>::from_obj(inh),
                 pext,
@@ -977,15 +939,12 @@ pub mod set_parents {
             let n = Name::from_obj(n);
             match map.find(&n) {
                 Some(info) => {
-                    let k = lam_1_pap(
+                    let k = lam_0_pap(
                         info.clone().into_obj(),
                         parents,
-                        add_entry,
-                        Obj::boxed(log as usize),
-                        env_ext.into_obj(),
+                        pext.clone().into_obj(),
                         mode.into_obj(),
                         Name::anonymous().into_obj(),
-                        n.into_obj(),
                     );
                     Closure::cast_ref(&modify).apply1(k.into_obj())
                 }
@@ -1003,31 +962,14 @@ pub mod set_parents {
                 }
             }
         }
-        /// The environment update: `structureExt.modifyState` with the new parents (the change
-        /// logged first when the extension logs writes).
-        #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.setStructureParents._redArg._lam_1", boxed)]
-        pub fn sp_lam_1(
-            info: Obj,
-            parents: Obj,
-            add_entry: Obj,
-            log: u8,
-            env_ext: Obj,
-            mode: &Obj,
-            decl: Obj,
-            n: Obj,
-            env: Obj,
-        ) -> Obj {
+        /// The environment update (`_lam_0`): `structureExt.addEntry env { info with parentInfo }`.
+        #[lean_obj::lean_export("Lean.setStructureParents._redArg._lam_0", boxed)]
+        pub fn sp_lam_0(info: Obj, parents: Obj, ext: Obj, mode: &Obj, decl: Obj, env: Obj) -> Obj {
             let info = StructureInfo::from_obj(info).with_parent_info(LArray::from_obj(parents));
-            let f = register_lam_0_closure(add_entry, info.into_obj());
-            let mut env = LeanEnvironment::from_obj(env);
-            if log != 0 {
-                env = crate::env::environment::log_decl_change(env, Name::from_obj(n));
-            }
-            crate::env::environment::modify_state_core(
-                EnvExtension::from_obj(env_ext),
-                env,
-                f.into_obj(),
+            crate::env::environment::add_entry(
+                PersistentEnvExtension::from_obj(ext),
+                LeanEnvironment::from_obj(env),
+                info.into_obj(),
                 AsyncMode::cast_ref(mode),
                 Name::from_obj(decl),
             )

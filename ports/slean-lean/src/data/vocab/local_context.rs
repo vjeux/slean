@@ -410,13 +410,12 @@ pub fn mk_empty(_u: Obj) -> LocalContext {
     )
 }
 /// `LocalContext.isEmpty l`.
-#[lean_obj::lean_export("Lean.LocalContext.isEmpty", boxed)]
 pub fn is_empty(l: &LocalContext) -> bool {
     map(l).is_empty()
 }
-/// `<= v4.35` owned C-ABI trampoline for `Lean.LocalContext.isEmpty` (spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn is_empty_v435(l: LocalContext) -> bool {
+/// `LocalContext.isEmpty l` as `@[export lean_local_ctx_is_empty]` (an owned argument).
+#[lean_obj::lean_export("Lean.LocalContext.isEmpty", symbol = "lean_local_ctx_is_empty", boxed)]
+pub fn is_empty_export(l: LocalContext) -> bool {
     is_empty(&l)
 }
 fn add(l: LocalContext, decl: LocalDecl, aux: Option<(FVarId, Name)>) -> LocalContext {
@@ -577,13 +576,12 @@ pub(crate) fn erase_ref(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     })
 }
 /// `LocalContext.erase l fvarId`.
-#[lean_obj::lean_export("Lean.LocalContext.erase", boxed)]
 pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     erase_ref(l, fvar_id)
 }
-/// `<= v4.35` owned C-ABI trampoline for `Lean.LocalContext.erase` (spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn erase_v435(l: LocalContext, fvar_id: FVarId) -> LocalContext {
+/// `LocalContext.erase l fvarId` as `@[export lean_local_ctx_erase]` (owned arguments).
+#[lean_obj::lean_export("Lean.LocalContext.erase", symbol = "lean_local_ctx_erase")]
+pub fn erase_export(l: LocalContext, fvar_id: FVarId) -> LocalContext {
     erase_ref(l, &fvar_id)
 }
 /// `LocalContext.pop l`: the last declaration removed.

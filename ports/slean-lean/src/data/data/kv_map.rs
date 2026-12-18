@@ -294,7 +294,7 @@ pub fn data_value_beq_exp(
 }
 
 /// `DataValue.str v` (src/Lean/Data/KVMap.lean): the value's `toString` (a string as itself).
-#[lean_obj::lean_export("Lean.DataValue.str")]
+#[lean_obj::lean_export("Lean.DataValue.str", symbol = "lean_data_value_to_string")]
 pub fn data_value_str(v: DataValue) -> LString {
     match v.view() {
         DataValueView::OfString { v } => v.clone(),

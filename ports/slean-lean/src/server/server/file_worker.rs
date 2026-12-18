@@ -2466,7 +2466,7 @@ pub fn init_and_run_worker(
         .clone();
     let doc = DocumentMeta::mk(
         item.uri().clone(),
-        crate::server::server::utils::module_from_document_uri(item.uri().clone())?,
+        crate::server::server::utils::module_from_document_uri(item.uri())?,
         item.version().clone(),
         crate::data::data::position::string_to_file_map(
             slean_init::core_data::init::data::string::extra::string_crlf_to_lf(item.text()),
@@ -3007,7 +3007,7 @@ pub mod setup {
         });
         let file_setup_result: FileSetupResult =
             crate::server::server::file_worker::setup_file::setup_file(
-                doc.clone(),
+                &doc,
                 header.clone(),
                 handle_stderr.into_obj(),
             )?;

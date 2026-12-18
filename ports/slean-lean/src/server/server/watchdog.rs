@@ -2223,11 +2223,11 @@ pub fn handle_prepare_rename(
 /// `Lean.Server.Watchdog.handleDidOpen p` (ServerM): a worker for the document.
 #[lean_obj::lean_export("Lean.Server.Watchdog.handleDidOpen", io, boxed, types(ret = "()"))]
 pub fn handle_did_open(
-    p: LeanDidOpenTextDocumentParams,
+    p: &LeanDidOpenTextDocumentParams,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
     let doc = p.to_did_open_text_document_params().text_document();
-    let module = crate::server::server::utils::module_from_document_uri(doc.uri().clone())?;
+    let module = crate::server::server::utils::module_from_document_uri(doc.uri())?;
     // LSP refers to characters by (line, column): converting CRLF to LF keeps both.
     let text = crate::data::data::position::string_to_file_map(
         slean_init::core_data::init::data::string::extra::string_crlf_to_lf(doc.text()),
@@ -2481,7 +2481,7 @@ pub fn handle_notification(
                     .clone()
                     .into_obj(),
             )?;
-            handle_did_open(LeanDidOpenTextDocumentParams::from_obj(p), ctx)
+            handle_did_open(&LeanDidOpenTextDocumentParams::from_obj(p), ctx)
         }
         "textDocument/didChange" => {
             let p = parse(

@@ -20,8 +20,8 @@ lean_obj::import! {
     pap fn to_string_attribute_kind_pap() -> Closure =
         "l_Lean_instToStringAttributeKind___lam__0___boxed" / 1;
     pap fn lift_io_core_pap() -> Closure = "l_Lean_Core_liftIOCore___boxed" / 5;
-    pap fn with_options_core_m_pap() -> Closure =
-        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 6;
+    pap fn with_options_core_m_pap(value_bool: Obj, value_nat: Obj) -> Closure =
+        "l_Lean_Core_instMonadWithOptionsCoreM___lam__0___boxed" / 8;
     pap fn try_catch_runtime_ex_pap() -> Closure = "l_Lean_Core_tryCatchRuntimeEx___boxed" / 6;
 }
 
@@ -58,7 +58,12 @@ pub fn core_inst_monad_lift_io_core_m() -> Obj {
 /// `instance : MonadWithOptions CoreM where withOptions f x := …` (src/Lean/CoreM.lean).
 #[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_with_options_core_m() -> Obj {
-    with_options_core_m_pap().into_obj()
+    use crate::lean_globals::lean::data::kv_map::{INST_VALUE_BOOL, INST_VALUE_NAT};
+    with_options_core_m_pap(
+        INST_VALUE_BOOL.get().clone().into_obj(),
+        INST_VALUE_NAT.get().clone().into_obj(),
+    )
+    .into_obj()
 }
 
 /// `instance : MonadRuntimeException CoreM where tryCatchRuntimeEx := Core.tryCatchRuntimeEx`
@@ -221,15 +226,6 @@ static G_BY_EXACT_DECL_NAME_TO_STRING: lean_obj::LeanLazy<Obj> = lean_obj::LeanL
     tactic_block(exact(proj)).into_obj()
 });
 
-/// `by rfl`.
-static G_BY_RFL: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-    tactic_block(node(
-        &["Lean", "Parser", "Tactic", "tacticRfl"],
-        vec![atom("rfl")],
-    ))
-    .into_obj()
-});
-
 /// `by exact decl_name%`: the `(ref : Name := by exact decl_name%)` default of a registration
 /// function, for the other crates' `_auto_N` constants (one shared closed `Syntax`).
 pub fn by_exact_decl_name() -> Obj {
@@ -287,11 +283,6 @@ pub fn mk_map_declaration_extension_auto_3() -> Obj {
 pub fn persistent_env_extension_descr_core_name_auto_param() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
-/// `registerEnvExtension`'s `name`.
-#[lean_obj::lean_export("Lean.registerEnvExtension._auto_1", module = "Lean.Environment")]
-pub fn register_env_extension_auto_1() -> Obj {
-    G_BY_EXACT_DECL_NAME.get().clone()
-}
 /// `KeyedDeclsAttribute.init`'s `attrDeclName` (src/Lean/KeyedDeclsAttribute.lean).
 #[lean_obj::lean_export(
     "Lean.KeyedDeclsAttribute.init._auto_1",
@@ -331,8 +322,6 @@ lean_obj::import! {
         "l_Lean_Core_instMonadEnvCoreM___lam__1___boxed" / 4;
     pap fn core_options_get_options_pap() -> Closure =
         "l_Lean_Core_instMonadOptionsCoreM___lam__0___boxed" / 3;
-    pap fn core_options_get_options_unrestricted_pap() -> Closure =
-        "l_Lean_Core_instMonadOptionsCoreM___lam__1___boxed" / 3;
     pap fn core_ngen_get_pap() -> Closure =
         "l_Lean_Core_instMonadNameGeneratorCoreM___lam__0___boxed" / 3;
     pap fn core_ngen_set_pap() -> Closure =
@@ -406,15 +395,11 @@ pub fn core_inst_monad_env_core_m() -> Obj {
     .into_obj()
 }
 
-/// `instance : MonadOptions CoreM where getOptions := return checkedOptions (← read);
-/// getOptionsUnrestricted := return (← read).options`.
+/// `instance : MonadOptions CoreM where getOptions := return (← read).options`.
 #[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM", module = "Lean.CoreM")]
 pub fn core_inst_monad_options_core_m() -> Obj {
-    lean_types::compat::monad_options_mk(
-        core_options_get_options_pap().into_obj(),
-        core_options_get_options_unrestricted_pap().into_obj(),
-    )
-    .into_obj()
+    lean_types::lean::data::options::MonadOptions::mk(core_options_get_options_pap().into_obj())
+        .into_obj()
 }
 
 /// `instance : MonadNameGenerator CoreM where getNGen := return (← get).ngen; setNGen ngen :=
@@ -649,16 +634,10 @@ pub fn core_env_modify_env(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     });
     core_ok(Obj::boxed(0))
 }
-/// `getOptions := return checkedOptions (← read)`.
+/// `getOptions := return (← read).options`.
 #[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM._lam_0", world, boxed)]
 pub fn core_options_get_options_l(ctx: &Obj, _st: &Obj) -> Obj {
     core_ok(crate::env::core_m_ops::checked_options(core_ctx(ctx)).into_obj())
-}
-/// `getOptionsUnrestricted := return (← read).options`.
-#[lean_obj::lean_export("Lean.Core.instMonadOptionsCoreM._lam_1", world, boxed)]
-pub fn core_options_get_options_unrestricted_l(ctx: &Obj, _st: &Obj) -> Obj {
-    use lean_types::lean::core_m::ColdApi;
-    core_ok(core_cold(ctx).options().clone().into_obj())
 }
 /// `getNGen := return (← get).ngen`.
 #[lean_obj::lean_export("Lean.Core.instMonadNameGeneratorCoreM._lam_0", world, boxed)]
@@ -797,15 +776,6 @@ pub fn core_except_throw_l(ex: Obj, _ctx: &Obj, _st: &Obj) -> Obj {
     lean_obj::closure::est_out(Err(ex))
 }
 
-lean_obj::import! {
-    pap fn report_violation_pap() -> Closure =
-        "l_Lean_Core_instMonadWithOptionsCoreM_reportViolation" / 1;
-}
-
-/// `reportViolation` as a function value (a closed term).
-static REPORT_VIOLATION: lean_obj::LeanLazy<Obj> =
-    lean_obj::LeanLazy::new(|| report_violation_pap().into_obj());
-
 /// `withOptionsUnrestricted f x` (src/Lean/CoreM.lean) on `CoreM`'s context and state reference:
 /// `x` under the options `f` makes of the context's (their flags and `maxRecDepth` re-read), the
 /// kernel's diagnostics switched to match first (`modifyEnv`, which also clears the cache).
@@ -839,15 +809,17 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
     core_run_with(x, ctx.into_obj(), st)
 }
 
-/// `withOptions f x` (`_lam_0`): inside a computation recording its dependencies `f` is
-/// `reportViolation`; then `withOptionsUnrestricted f x`.
-#[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM._lam_0", erased = [0], world, boxed)]
-pub fn core_with_options_l(f: Obj, x: Obj, ctx: &Obj, st: &Obj) -> Obj {
-    let f = if lean_types::compat::core_ctx_is_recording_deps(core_ctx(ctx)) {
-        REPORT_VIOLATION.get().clone()
-    } else {
-        f
-    };
+/// `withOptions f x` (`_lam_0`, given the `KVMap.Value` instances `diagnostics.get` and
+/// `maxRecDepth.get` read, which [`with_options_unrestricted_raw`] reads directly).
+#[lean_obj::lean_export("Lean.Core.instMonadWithOptionsCoreM._lam_0", erased = [2], world, boxed)]
+pub fn core_with_options_l(
+    _value_bool: Obj,
+    _value_nat: Obj,
+    f: Obj,
+    x: Obj,
+    ctx: &Obj,
+    st: &Obj,
+) -> Obj {
     with_options_unrestricted_raw(&f, &x, ctx, st)
 }
 
@@ -934,26 +906,6 @@ pub fn core_inst_inhabited_core_m() -> lean_types::init::prelude::Inhabited<Obj>
         lean_obj::LeanLazy::new(|| core_inhabited_default_pap().into_obj());
     // a single-field class is its field
     lean_types::init::prelude::Inhabited::<Obj>::from_obj(G.get().clone())
-}
-
-/// `instMonadWithOptionsCoreM.reportViolation opts`: the panic about a `withOptions` inside a
-/// recording computation, then `opts` unchanged (`id`, the `Inhabited (Options → Options)`
-/// default).
-pub fn core_report_violation(
-    opts: lean_types::lean::data::options::Options,
-) -> lean_types::lean::data::options::Options {
-    const MSG: &str = "PANIC at Lean.Core.instMonadWithOptionsCoreM.reportViolation \
-        Lean.CoreM:445:4: `withOptions` called inside a computation recording its dependencies; \
-        a transformer may derive a recorded option's value from the ambient options, which the \
-        dependency log does not capture. Use `Lean.withSetOption` for a value independent of the \
-        ambient options";
-    let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
-        crate::env::core_m_ops::id_fn().clone(),
-    );
-    let f = lean_types::externs::init::prelude::panic_core(&inh, LString::new(MSG));
-    lean_types::lean::data::options::Options::from_obj(
-        Closure::cast_ref(&f).apply1(opts.into_obj()),
-    )
 }
 
 lean_obj::import! {

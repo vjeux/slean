@@ -66,9 +66,9 @@ lean_obj::import! {
         "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__5_00___x40_Lean_Server_CodeActions_Attr_73882864____hygCtx___hyg_2____boxed" / 2;
     // the `hole_code_action` attribute (1824323934); its `erase` is every attribute's here
     pap fn hole_attr_add_pap(attr: Obj, async_decl: Obj) -> Closure =
-        "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed" / 8;
+        "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed" / 8;
     pap fn attr_erase_pap(attr: Obj) -> Closure =
-        "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__2_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_1824323934____hygCtx___hyg_2____boxed" / 5;
     // cmdCodeActionExt (145477870)
     pap fn cmd_export_entries_pap() -> Closure =
         "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed" / 1;
@@ -83,8 +83,8 @@ lean_obj::import! {
     pap fn cmd_add_imported_pap(builtins: Obj) -> Closure =
         "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__5_00___x40_Lean_Server_CodeActions_Attr_145477870____hygCtx___hyg_2____boxed" / 4;
     // the `command_code_action` attribute (249496773)
-    pap fn cmd_attr_add_pap(async_decl: Obj, attr: Obj, lean: Obj, kind: Obj, start: Obj) -> Closure =
-        "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__1_00___x40_Lean_Server_CodeActions_Attr_249496773____hygCtx___hyg_2____boxed" / 11;
+    pap fn cmd_attr_add_pap(async_decl: Obj, start: Obj, attr: Obj, lean: Obj, kind: Obj) -> Closure =
+        "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_249496773____hygCtx___hyg_2____boxed" / 11;
     // the `builtin_command_code_action` attribute (1324802641)
     pap fn builtin_cmd_attr_add_pap(lean: Obj, kind: Obj) -> Closure =
         "l___private_Lean_Server_CodeActions_Attr_0__Lean_CodeAction_initFn___lam__0_00___x40_Lean_Server_CodeActions_Attr_1324802641____hygCtx___hyg_2____boxed" / 8;
@@ -390,10 +390,10 @@ pub fn init_fn_command_code_action_attr() -> Result<(), IoError> {
         "Declare a new command code action, to appear in the code actions on commands",
         cmd_attr_add_pap(
             Name::anonymous().into_obj(),
+            Obj::boxed(0),
             attr.into_obj(),
             shared(lean_obj::LString::new("Lean")).into_obj(),
             shared(lean_obj::LString::new("command_code_action")).into_obj(),
-            Obj::boxed(0),
         ),
     )
 }
@@ -417,10 +417,10 @@ pub fn init_fn_builtin_command_code_action_attr() -> Result<(), IoError> {
     )
 }
 
-/// Every attribute's default `erase` (`_lam_2` of `hole_code_action`'s `initFn`, given the
+/// Every attribute's default `erase` (`_lam_1` of `hole_code_action`'s `initFn`, given the
 /// attribute's name): ``throwError m!"Attribute `[{name}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_2._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -469,11 +469,11 @@ fn get_sorry_dep_is_some(m: &mut CoreM<'_>, decl: &Name) -> bool {
         .is_some()
 }
 
-/// `hole_code_action`'s `add decl stx kind` (`_lam_1`, given the attribute's name and `.anonymous`):
+/// `hole_code_action`'s `add decl stx kind` (`_lam_0`, given the attribute's name and `.anonymous`):
 /// no arguments, a global attribute on a `meta` declaration; unless it is in progress (a `sorry`
 /// dependency), its code action, evaluated, joins `holeCodeActionExt`.
 #[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.1824323934._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -527,24 +527,24 @@ fn realize_args(m: &mut CoreM<'_>, stx: &Syntax) -> CoreResult<LArray<Name>> {
     Ok(LArray::from_vec(out))
 }
 
-/// `command_code_action`'s `add decl stx kind` (`_lam_1`, given `.anonymous`, the attribute's
-/// name, the syntax kind's parts and the fold's start): a global attribute on a `meta`
+/// `command_code_action`'s `add decl stx kind` (`_lam_0`, given `.anonymous`, the fold's start,
+/// the attribute's name and the syntax kind's parts): a global attribute on a `meta`
 /// declaration; `(attr| command_code_action $args*)` (anything else is ignored), the arguments
 /// resolved; unless the declaration is in progress, each argument's module recorded as a use and
 /// the entry, with its evaluated code action, joins `cmdCodeActionExt`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_1._@.Lean.Server.CodeActions.Attr.249496773._hygCtx._hyg.2",
+    "_private.Lean.Server.CodeActions.Attr.0.Lean.CodeAction.initFn._lam_0._@.Lean.Server.CodeActions.Attr.249496773._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
 pub fn cmd_attr_add_l(
     m: &mut CoreM<'_>,
     _async_decl: Obj,
+    _start: &Obj,
     attr: Obj,
     lean: Obj,
     kind_name: Obj,
-    _start: &Obj,
     decl: Obj,
     stx: Obj,
     kind: u8,

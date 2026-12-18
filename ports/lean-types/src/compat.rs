@@ -100,20 +100,7 @@ pub fn core_ctx_with_cold_and_diag(
     ctx.with_to_cold(cold).with_diag(diag)
 }
 
-/// Construct `Lean.MonadOptions` (unboxed 1-field `getOptions` in <= v4.35, boxed 2-field
-/// `(getOptions, getOptionsUnrestricted)` in >= v4.36; spec 036 FR4).
-#[inline]
-pub fn monad_options_mk(get_options: Obj, get_options_unrestricted: Obj) -> MonadOptions<Obj> {
-    let _ = &get_options_unrestricted;
 
-    MonadOptions::mk(get_options)
-}
-
-/// `inst.getOptionsUnrestricted` (>= v4.36) or `inst.getOptions` (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn monad_options_get_unrestricted(inst: &MonadOptions<Obj>) -> &Obj {
-    inst.get_options()
-}
 
 /// Construct `Lean.SimplePersistentEnvExtensionDescr` (drops `log_writes` in <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]

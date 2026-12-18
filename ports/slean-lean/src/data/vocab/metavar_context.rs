@@ -2007,9 +2007,9 @@ pub mod decl_inst {
     lean_obj::import! {
         pap fn mvar_beq_pap() -> Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
         pap fn mvar_hash_pap() -> Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
-        pap fn lam_0_pap(user_name: Obj, lctx: Obj, ty: Obj, depth: Obj, insts: Obj, kind: Obj, num_scope_args: Obj, index: Obj, beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__0___boxed" / 12;
-        pap fn lam_1_pap(lctx: Obj, user_name: Obj, depth: Obj, insts: Obj, kind: Obj, num_scope_args: Obj, index: Obj, beq: Obj, hash: Obj, m: Obj, modify: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__1___boxed" / 12;
-        pap fn lam_2_pap(user_name: Obj, depth: Obj, insts: Obj, kind: Obj, num_scope_args: Obj, index: Obj, beq: Obj, hash: Obj, m: Obj, modify: Obj, inst_monad: Obj, inst_mctx: Obj, ty: Obj, bind: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__2___boxed" / 15;
+        pap fn lam_0_pap(decl: Obj, lctx: Obj, ty: Obj, beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__0" / 7;
+        pap fn lam_1_pap(lctx: Obj, decl: Obj, beq: Obj, hash: Obj, m: Obj, modify: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__1" / 7;
+        pap fn lam_2_pap(decl: Obj, beq: Obj, hash: Obj, m: Obj, modify: Obj, inst_monad: Obj, inst_mctx: Obj, bind: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__2" / 9;
         pap fn lam_3_pap(m: Obj, beq: Obj, hash: Obj, modify: Obj, inst_monad: Obj, inst_mctx: Obj, bind: Obj) -> Closure = "l_Lean_instantiateMVarDeclMVars___redArg___lam__3___boxed" / 8;
     }
 
@@ -2040,47 +2040,31 @@ pub mod decl_inst {
     /// The exported lambdas.
     pub mod lambdas {
         use super::*;
+        use lean_types::lean::metavar_context::MetavarDeclApi;
 
-        /// `modifyMCtx`'s update: the instantiated declaration written back.
-        #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_0", boxed)]
+        /// `modifyMCtx`'s update (`_lam_0`, given the declaration, its instantiated local context
+        /// and type, `BEq`/`Hashable MVarId` and the metavariable): `{ mvarDecl with lctx, type }`
+        /// written back.
+        #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_0")]
         pub fn imdm_lam_0(
-            user_name: Obj,
+            decl: Obj,
             lctx: Obj,
             ty: Obj,
-            depth: Obj,
-            insts: Obj,
-            kind: u8,
-            num_scope_args: Obj,
-            index: Obj,
             _beq: Obj,
             _hash: Obj,
             m: Obj,
             mctx: Obj,
         ) -> Obj {
-            let d = MetavarDecl::mk(
-                Name::from_obj(user_name),
-                LocalContext::from_obj(lctx),
-                Expr::from_obj(ty),
-                Nat::from_obj(depth),
-                LArray::from_obj(insts),
-                MetavarKind::from_repr(kind),
-                Nat::from_obj(num_scope_args),
-                Nat::from_obj(index),
-            );
+            let d = MetavarDecl::from_obj(decl)
+                .with_lctx(LocalContext::from_obj(lctx))
+                .with_type(Expr::from_obj(ty));
             insert_decl(MetavarContext::from_obj(mctx), MVarId::from_obj(m), d).into_obj()
         }
-        /// The type instantiated: `shareCommon' (lctx, type)`, then `modifyMCtx`.
-        #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_1", boxed)]
+        /// The type instantiated (`_lam_1`): `shareCommon' (lctx, type)`, then `modifyMCtx`.
+        #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_1")]
         pub fn imdm_lam_1(
             lctx: Obj,
-            user_name: Obj,
-            depth: Obj,
-            insts: Obj,
-            kind: u8,
-            num_scope_args: Obj,
-            index: Obj,
+            decl: Obj,
             beq: Obj,
             hash: Obj,
             m: Obj,
@@ -2091,62 +2075,33 @@ pub mod decl_inst {
             let p = lean_types::Prod::<Obj, Obj>::new(lctx, ty);
             let p = lean_types::externs::init::share_common::share_common_prime(&p);
             let (lctx2, ty2) = (p.fst().clone(), p.snd().clone());
-            let f = lam_0_pap(
-                user_name,
-                lctx2,
-                ty2,
-                depth,
-                insts,
-                Obj::boxed(kind as usize),
-                num_scope_args,
-                index,
-                beq,
-                hash,
-                m,
-            );
+            let f = lam_0_pap(decl, lctx2, ty2, beq, hash, m);
             Closure::cast_ref(&modify).apply1(f.into_obj())
         }
-        /// The local context instantiated: then the type.
+        /// The local context instantiated (`_lam_2`): then the type.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_2", boxed)]
+        #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_2")]
         pub fn imdm_lam_2(
-            user_name: Obj,
-            depth: Obj,
-            insts: Obj,
-            kind: u8,
-            num_scope_args: Obj,
-            index: Obj,
+            decl: Obj,
             beq: Obj,
             hash: Obj,
             m: Obj,
             modify: Obj,
             inst_monad: Obj,
             inst_mctx: Obj,
-            ty: Obj,
             b: Obj,
             lctx: Obj,
         ) -> Obj {
-            let k = lam_1_pap(
-                lctx,
-                user_name,
-                depth,
-                insts,
-                Obj::boxed(kind as usize),
-                num_scope_args,
-                index,
-                beq,
-                hash,
-                m,
-                modify,
-            );
+            let ty = MetavarDecl::cast_ref(&decl).r#type().clone();
+            let k = lam_1_pap(lctx, decl, beq, hash, m, modify);
             let t = super::super::generic2::instantiate_mvars(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_mctx),
-                Expr::from_obj(ty),
+                ty,
             );
             bind(&b, t, k)
         }
-        /// The declaration read: its local context instantiated first.
+        /// The declaration read (`_lam_3`): its local context instantiated first.
         #[allow(clippy::too_many_arguments)]
         #[lean_obj::lean_export("Lean.instantiateMVarDeclMVars._redArg._lam_3", boxed)]
         pub fn imdm_lam_3(
@@ -2159,28 +2114,22 @@ pub mod decl_inst {
             b: Obj,
             mctx: &Obj,
         ) -> Obj {
-            use lean_types::lean::metavar_context::MetavarDeclApi;
             let d = mctx_get_decl(MetavarContext::cast_ref(mctx), MVarId::cast_ref(&m).clone());
+            let lctx = d.lctx().clone();
             let k = lam_2_pap(
-                d.user_name().clone().into_obj(),
-                d.depth().clone().into_obj(),
-                d.local_instances().clone().into_obj(),
-                Obj::boxed(d.kind() as usize),
-                d.num_scope_args().clone().into_obj(),
-                d.index().clone().into_obj(),
+                d.into_obj(),
                 beq,
                 hash,
                 m,
                 modify,
                 inst_monad.clone(),
                 inst_mctx.clone(),
-                d.r#type().clone().into_obj(),
                 b.clone(),
             );
             let l = super::super::lctx_inst::instantiate_lctx_mvars(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_mctx),
-                d.lctx().clone(),
+                lctx,
             );
             bind(&b, l, k)
         }

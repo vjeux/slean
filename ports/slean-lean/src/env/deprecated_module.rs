@@ -74,40 +74,17 @@ pub fn get_deprecated_module_by_idx_q(
     }
 }
 
-lean_obj::import! {
-    pap fn sdm_lam_0_pap(entry: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Environment_setDeprecatedModule___lam__0" / 2;
-}
-
-/// `setDeprecatedModule`'s update (`_lam_0`, given the entry): `{ s with state := entry }`.
-#[lean_obj::lean_export("Lean.Environment.setDeprecatedModule._lam_0")]
-pub fn sdm_lam_0(entry: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
-    crate::env::environment::pess_lam_0(entry, s)
-}
-
-/// `Environment.setDeprecatedModule entry env`: `deprecatedModuleExt.setState env entry` (its
-/// extension's async mode, the generation bumped, an unlogged write).
+/// `Environment.setDeprecatedModule entry env`: `deprecatedModuleExt.setState env entry`.
 #[lean_obj::lean_export("Lean.Environment.setDeprecatedModule")]
 pub fn set_deprecated_module(
     entry: lean_types::Option<lean_types::lean::deprecated_module::DeprecatedModuleEntry>,
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::environment::LeanEnvironment {
     use lean_obj::Value;
-    use lean_types::lean::environment::{EnvExtension, EnvExtensionApi};
     let ext = crate::lean_globals::lean::deprecated_module::DEPRECATED_MODULE_EXT.get();
-    // a `ModuleEnvExtension` is its `EnvExtension` first
-    let e = EnvExtension::<lean_obj::Obj>::cast_ref(
-        ext.ctor()
-            .expect("ModuleEnvExtension: a structure")
-            .field(0),
-    )
-    .clone();
-    let mode = e.async_mode().clone();
-    crate::env::environment::env_ext_modify_state(
-        e,
+    crate::env::environment::persistent_set_state(
+        lean_types::lean::environment::PersistentEnvExtension::from_obj(ext.as_obj().clone()),
         env,
-        sdm_lam_0_pap(entry.into_obj()).into_obj(),
-        &mode,
-        lean_types::init::prelude::Name::anonymous(),
+        entry.into_obj(),
     )
 }

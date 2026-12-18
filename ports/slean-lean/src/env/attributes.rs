@@ -1103,14 +1103,14 @@ pub fn rta_mk_initial_lam(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
-/// `registerTagAttribute`'s `add` (`_lam_8`, given the extension, `validate` and the attribute's
+/// `registerTagAttribute`'s `add` (`_lam_7`, given `validate`, the extension and the attribute's
 /// name): no arguments, global only, not imported, from the present async context, validated,
 /// then the tag.
-#[lean_obj::lean_export("Lean.registerTagAttribute._lam_8", via = "Lean.Core.CoreM", boxed)]
+#[lean_obj::lean_export("Lean.registerTagAttribute._lam_7", via = "Lean.Core.CoreM", boxed)]
 pub fn rta_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
-    ext: Obj,
     validate: Obj,
+    ext: Obj,
     name: Obj,
     decl: Obj,
     stx: Obj,
@@ -1172,8 +1172,8 @@ lean_obj::import! {
         "l_Lean_registerTagAttribute___lam__5___boxed" / 4;
     pap fn rta_mk_initial_lam_pap(empty: Obj) -> lean_obj::closure::Closure =
         "l_Lean_registerTagAttribute___lam__6___boxed" / 2;
-    pap fn rta_add_lam_pap(ext: Obj, validate: Obj, name: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerTagAttribute___lam__8___boxed" / 9;
+    pap fn rta_add_lam_pap(validate: Obj, ext: Obj, name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerTagAttribute___lam__7___boxed" / 9;
     pap fn rta_name_set_insert_pap() -> lean_obj::closure::Closure = "l_Lean_NameSet_insert" / 2;
 }
 
@@ -1213,7 +1213,7 @@ pub fn register_tag_attribute(
         &Inhabited::mk(Obj::boxed(0)),
         d,
     )?;
-    let add = rta_add_lam_pap(ext.clone().into_obj(), validate, name.clone().into_obj());
+    let add = rta_add_lam_pap(validate, ext.clone().into_obj(), name.clone().into_obj());
     let attr_core = AttributeImplCore::mk(r#ref, name.clone(), descr, application_time);
     let attr = AttributeImpl::mk(
         attr_core,
@@ -1386,21 +1386,21 @@ pub fn register_parametric_attribute_ext(
     .map(|e| ParamExt::from_obj(e.into_obj()))
 }
 
-/// `registerParametricAttributeForExt`'s `add` (`_lam_1`, given `afterSet`, `getParam`, the
-/// extension and the attribute's core): global only, not imported, the parameter recorded, then
+/// `registerParametricAttributeForExt`'s `add` (`_lam_0`, given `getParam`, the extension,
+/// `afterSet` and the attribute's core): global only, not imported, the parameter recorded, then
 /// `afterSet`, whose failure (other than an interrupt or a runtime exception) restores the
 /// environment.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "Lean.registerParametricAttributeForExt._redArg._lam_1",
+    "Lean.registerParametricAttributeForExt._redArg._lam_0",
     via = "Lean.Core.CoreM",
     boxed
 )]
 pub fn rpafe_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
-    after_set: Obj,
     get_param: Obj,
     ext: Obj,
+    after_set: Obj,
     core: Obj,
     decl: Obj,
     stx: Obj,
@@ -1459,9 +1459,9 @@ pub fn rpafe_add_lam(
     }
 }
 
-/// `registerParametricAttributeForExt`'s `erase` (`_lam_2`, given the attribute's core).
+/// `registerParametricAttributeForExt`'s `erase` (`_lam_1`, given the attribute's core).
 #[lean_obj::lean_export(
-    "Lean.registerParametricAttributeForExt._redArg._lam_2",
+    "Lean.registerParametricAttributeForExt._redArg._lam_1",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1476,10 +1476,10 @@ pub fn rpafe_erase_lam(
 }
 
 lean_obj::import! {
-    pap fn rpafe_add_lam_pap(after_set: Obj, get_param: Obj, ext: Obj, core: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeForExt___redArg___lam__1___boxed" / 10;
+    pap fn rpafe_add_lam_pap(get_param: Obj, ext: Obj, after_set: Obj, core: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttributeForExt___redArg___lam__0___boxed" / 10;
     pap fn rpafe_erase_lam_pap(core: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeForExt___redArg___lam__2___boxed" / 5;
+        "l_Lean_registerParametricAttributeForExt___redArg___lam__1___boxed" / 5;
 }
 
 /// `registerParametricAttributeForExt impl ext`: the attribute over `ext`, registered as builtin.
@@ -1497,9 +1497,9 @@ pub fn register_parametric_attribute_for_ext(
     };
     let core = imp.to_attribute_impl_core().clone();
     let add = rpafe_add_lam_pap(
-        imp.after_set().clone(),
         imp.get_param().clone(),
         ext.clone().into_obj(),
+        imp.after_set().clone(),
         core.clone().into_obj(),
     );
     let attr = AttributeImpl::mk(
@@ -1638,11 +1638,11 @@ pub fn rea_erase_lam(
     throw_cannot_be_erased(m, &Name::from_obj(name))
 }
 
-/// An enumeration attribute's `add` (`spec_2`'s `_lam_2`, given `validate`, its value, the
+/// An enumeration attribute's `add` (`spec_2`'s `_lam_1`, given `validate`, its value, the
 /// extension and its name): no arguments, global only, not imported, validated, then the value.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_2",
+    "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_1",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1707,7 +1707,7 @@ lean_obj::import! {
     pap fn rea_erase_lam_pap(name: Obj) -> lean_obj::closure::Closure =
         "l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__0___boxed" / 5;
     pap fn rea_add_lam_pap(validate: Obj, val: Obj, ext: Obj, name: Obj) -> lean_obj::closure::Closure =
-        "l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__2___boxed" / 10;
+        "l_List_mapTR_loop___at___00Lean_registerEnumAttributes_spec__2___redArg___lam__1___boxed" / 10;
 }
 
 /// `registerEnumAttributes attrDescrs validate applicationTime ref`: one extension of the

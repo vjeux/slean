@@ -133,7 +133,7 @@ pub fn run_lake_setup_file_process_stderr(
 /// `lake setup-file`, or why there is none.
 #[lean_obj::lean_export("Lean.Server.FileWorker.setupFile", io, boxed)]
 pub fn setup_file(
-    m: DocumentMeta,
+    m: &DocumentMeta,
     header: ModuleHeader,
     handle_stderr: Obj,
 ) -> Result<FileSetupResult, IoError> {
@@ -148,7 +148,7 @@ pub fn setup_file(
     if !slean_init::system::init::system::io::path_exists(&lake_path) {
         return Ok(FileSetupResult::no_lakefile());
     }
-    let result = run_lake_setup_file(&m, lake_path, file_path, header, handle_stderr)?;
+    let result = run_lake_setup_file(m, lake_path, file_path, header, handle_stderr)?;
     let sa = result.spawn_args();
     let mut parts = vec![sa.cmd().as_str().to_string()];
     parts.extend(sa.args().iter().map(|a| a.as_str().to_string()));

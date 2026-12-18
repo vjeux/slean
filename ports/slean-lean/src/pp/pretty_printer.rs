@@ -666,9 +666,9 @@ pub mod lazy_lams {
     /// | .ok fmt => return .ofFormatWithInfos fmt | .error ex => return m!"[Error pretty printing:
     /// {ex}]"`.
     #[lean_obj::lean_export("Lean.MessageData.ofFormatWithInfosM._lam_0", world, boxed)]
-    pub fn of_format_with_infos_m_lam_0(fmt: Obj, ctx: Obj) -> Obj {
+    pub fn of_format_with_infos_m_lam_0(fmt: Obj, ctx: &Obj) -> Obj {
         match crate::core::rt::compat::pp_context_run_meta_m::<FormatWithInfos>(
-            PPContext::from_obj(ctx),
+            PPContext::cast_ref(ctx).clone(),
             fmt,
         ) {
             Ok(f) => MessageData::of_format_with_infos(f).into_obj(),
@@ -701,10 +701,10 @@ pub mod lazy_lams {
     /// |>.toBaseIO) with | .ok fmt => return .ofFormatWithInfos fmt | .error ex => return
     /// m!"[Error pretty printing signature: {ex}]{Format.line}{c}"`.
     #[lean_obj::lean_export("Lean.MessageData.signature._lam_0", world, boxed)]
-    pub fn signature_lam_0(c: Obj, ctx: Obj) -> Obj {
+    pub fn signature_lam_0(c: Obj, ctx: &Obj) -> Obj {
         let x = pp_signature_pap(c.clone());
         match crate::core::rt::compat::pp_context_run_meta_m::<FormatWithInfos>(
-            PPContext::from_obj(ctx),
+            PPContext::cast_ref(ctx).clone(),
             x.into_obj(),
         ) {
             Ok(f) => MessageData::of_format_with_infos(f).into_obj(),

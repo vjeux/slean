@@ -199,13 +199,21 @@ fn same_scopes(
     })
 }
 
-/// The constants a command added: those registered after the state before it (`constAddedGens`
-/// past its `constGen`).
-fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
-    {
-        let _ = (env, base_gen);
-        Vec::new()
-    }
+/// The constants a command added: the environment's private async constants (every constant it
+/// adds, synchronously or not, newest first) past those of the state before it.
+fn added_after(env: &LeanEnvironment, before: &LeanEnvironment) -> Vec<Name> {
+    use lean_types::lean::environment::{
+        AsyncConstApi as _, AsyncConstantInfoApi as _, AsyncConstsApi as _, VisibilityMapApi as _,
+    };
+    let after = env.async_consts_map().private();
+    let base = before.async_consts_map().private();
+    let n = after.size().sub(base.size()).to_u64().unwrap_or(0) as usize;
+    after
+        .rev_list()
+        .iter()
+        .take(n)
+        .map(|c| c.const_info().name().clone())
+        .collect()
 }
 
 /// The first part of a constant that differs between two runs, if any.
@@ -269,9 +277,8 @@ pub fn changes(
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
-    let base_gen = Nat::small(0);
-    let old_names = added_after(oenv, &base_gen);
-    let new_names = added_after(nenv, &base_gen);
+    let old_names = added_after(oenv, before.env());
+    let new_names = added_after(nenv, before.env());
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();
     let new_set: HashSet<Fp> = new_names.iter().map(keyed::name_fp).collect();
     for n in old_names.iter().chain(&new_names) {

@@ -474,10 +474,7 @@ pub fn is_tracing_enabled_for(
         vec![d.inst(), inst_options.into_obj(), cls.into_obj()],
         |c, inherited| {
             let d = Dict::of(&c[0]);
-            let get_opts = lean_types::compat::monad_options_get_unrestricted(
-                MonadOptions::<Obj>::cast_ref(&c[1]),
-            )
-            .clone();
+            let get_opts = MonadOptions::<Obj>::cast_ref(&c[1]).get_options().clone();
             d.bind_with(
                 get_opts,
                 vec![c[0].clone(), inherited, c[2].clone()],
@@ -1109,10 +1106,9 @@ fn with_trace_node_head(
     body: NodeBody,
 ) -> Obj {
     let d = Dict::of(&insts.monad);
-    let get_opts = lean_types::compat::monad_options_get_unrestricted(
-        MonadOptions::<Obj>::cast_ref(&insts.options),
-    )
-    .clone();
+    let get_opts = MonadOptions::<Obj>::cast_ref(&insts.options)
+        .get_options()
+        .clone();
     let mut caps = insts.to_caps();
     caps.push(cls.into_obj());
     caps.push(k);
@@ -1506,7 +1502,7 @@ pub fn add_trace_as_messages(
 ) -> Obj {
     let inst_log = inst_log.into_obj();
     let d = Dict::new(&inst_monad);
-    let get_opts = lean_types::compat::monad_options_get_unrestricted(&inst_options).clone();
+    let get_opts = inst_options.get_options().clone();
     let caps = vec![
         d.inst(),
         inst_ref.into_obj(),

@@ -59,8 +59,8 @@ fn run_core_m(ctx: Obj, x: Closure) -> Obj {
     world,
     boxed
 )]
-pub fn pp_fns_lam_0(ctx: Obj, e: Obj) -> Obj {
-    run_meta_m(ctx, pp_expr_with_infos(e, Obj::boxed(1), delab()))
+pub fn pp_fns_lam_0(ctx: &Obj, e: Obj) -> Obj {
+    run_meta_m(ctx.clone(), pp_expr_with_infos(e, Obj::boxed(1), delab()))
 }
 
 /// `ppConstNameWithInfos := fun ctx n => ctx.runMetaM <| withoutContext <| ppConstNameWithInfos
@@ -70,8 +70,8 @@ pub fn pp_fns_lam_0(ctx: Obj, e: Obj) -> Obj {
     world,
     boxed
 )]
-pub fn pp_fns_lam_1(ctx: Obj, n: Obj) -> Obj {
-    run_meta_m(ctx, pp_const_name_with_infos(n))
+pub fn pp_fns_lam_1(ctx: &Obj, n: Obj) -> Obj {
+    run_meta_m(ctx.clone(), pp_const_name_with_infos(n))
 }
 
 /// `ppLevel := fun ctx l => ctx.runMetaM <| withoutContext <| ppLevel l` (`initFn._lam_2`).
@@ -80,8 +80,8 @@ pub fn pp_fns_lam_1(ctx: Obj, n: Obj) -> Obj {
     world,
     boxed
 )]
-pub fn pp_fns_lam_2(ctx: Obj, l: Obj) -> Obj {
-    run_meta_m(ctx, pp_level(l))
+pub fn pp_fns_lam_2(ctx: &Obj, l: Obj) -> Obj {
+    run_meta_m(ctx.clone(), pp_level(l))
 }
 
 /// `ppGoal := fun ctx mvarId => ctx.runMetaM <| withoutContext <| Meta.ppGoal mvarId`
@@ -91,8 +91,8 @@ pub fn pp_fns_lam_2(ctx: Obj, l: Obj) -> Obj {
     world,
     boxed
 )]
-pub fn pp_fns_lam_3(ctx: Obj, g: Obj) -> Obj {
-    run_meta_m(ctx, pp_goal(g))
+pub fn pp_fns_lam_3(ctx: &Obj, g: Obj) -> Obj {
+    run_meta_m(ctx.clone(), pp_goal(g))
 }
 
 /// `ppTerm := fun ctx stx => ctx.runCoreM <| withoutContext <| ppTerm stx` (`initFn._lam_4`).
@@ -101,8 +101,8 @@ pub fn pp_fns_lam_3(ctx: Obj, g: Obj) -> Obj {
     world,
     boxed
 )]
-pub fn pp_fns_lam_4(ctx: Obj, stx: Obj) -> Obj {
-    run_core_m(ctx, pp_term(stx))
+pub fn pp_fns_lam_4(ctx: &Obj, stx: Obj) -> Obj {
+    run_core_m(ctx.clone(), pp_term(stx))
 }
 
 /// `builtin_initialize ppFnsRef.set { ppExprWithInfos, ppConstNameWithInfos, ppTerm, ppLevel,

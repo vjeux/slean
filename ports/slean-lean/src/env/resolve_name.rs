@@ -1238,7 +1238,7 @@ pub mod global {
         pap fn rgn_lam_3_pap(env: Obj, opts: Obj, ns: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__3___boxed" / 15;
         pap fn rgn_lam_4_pap(env: Obj, opts: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj, get_open_decls: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__4___boxed" / 15;
         pap fn rgn_lam_5_pap(inst_res: Obj, env: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__5___boxed" / 14;
-        pap fn rgn_lam_6_pap(inst_opts: Obj, inst_res: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__6___boxed" / 13;
+        pap fn rgn_lam_6_pap(inst_res: Obj, id: Obj, pure: Obj, enable_log: Obj, pred: Obj, inst_monad: Obj, inst_env: Obj, inst_opts: Obj, inst_log: Obj, inst_ctx: Obj, bind: Obj, get_env: Obj) -> Closure = "l_Lean_resolveGlobalName___redArg___lam__6___boxed" / 13;
     }
 
     /// `resolveGlobalName._closed_0`: `fun p => isPrivateName p.1`.
@@ -1316,7 +1316,6 @@ pub mod global {
         let get_env = inst_env.get_env().clone();
         let p = inst_monad.to_applicative().to_pure().pure().clone();
         let k = rgn_lam_6_pap(
-            inst_opts.into_obj(),
             inst_res,
             id.into_obj(),
             p,
@@ -1324,6 +1323,7 @@ pub mod global {
             IS_PRIVATE_FST.get().clone(),
             inst_monad.into_obj(),
             inst_env.into_obj(),
+            inst_opts.into_obj(),
             inst_log,
             inst_ctx,
             b.clone(),
@@ -1574,7 +1574,6 @@ pub mod global {
         #[allow(clippy::too_many_arguments)]
         #[lean_obj::lean_export("Lean.resolveGlobalName._redArg._lam_6", boxed)]
         pub fn rgn_lam_6(
-            inst_opts: Obj,
             inst_res: Obj,
             id: Obj,
             p: Obj,
@@ -1582,6 +1581,7 @@ pub mod global {
             pred: Obj,
             inst_monad: Obj,
             inst_env: Obj,
+            inst_opts: Obj,
             inst_log: Obj,
             inst_ctx: Obj,
             b: Obj,

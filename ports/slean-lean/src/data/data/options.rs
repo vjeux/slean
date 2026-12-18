@@ -433,8 +433,7 @@ pub fn merge_by(f: Obj, o1: Options, o2: Options) -> Options {
     Options::mk(merged.into_obj(), has_trace)
 }
 
-/// `instMonadOptionsOfMonadLift`: `getOptions` and `getOptionsUnrestricted` lifted from the inner
-/// monad.
+/// `instMonadOptionsOfMonadLift`: `getOptions` lifted from the inner monad.
 #[lean_obj::lean_export("Lean.instMonadOptionsOfMonadLift", erased = [0, 1], red_arg(x2, x3))]
 pub fn inst_monad_options_of_monad_lift(
     lift: lean_types::init::prelude::MonadLift<lean_obj::Obj>,
@@ -443,12 +442,9 @@ pub fn inst_monad_options_of_monad_lift(
     use lean_types::init::prelude::MonadLiftApi;
     use lean_types::lean::data::options::MonadOptionsApi;
     let l = lean_obj::closure::Closure::cast_ref(lift.monad_lift());
-    let restricted = l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone());
-    let unrestricted = l.apply2(
-        lean_obj::Obj::boxed(0),
-        lean_types::compat::monad_options_get_unrestricted(&opts).clone(),
-    );
-    lean_types::compat::monad_options_mk(restricted, unrestricted)
+    lean_types::lean::data::options::MonadOptions::mk(
+        l.apply2(lean_obj::Obj::boxed(0), opts.get_options().clone()),
+    )
 }
 
 lean_obj::import! {

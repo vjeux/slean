@@ -159,18 +159,6 @@ fn get_root(n: &Name) -> Name {
         n = p;
     }
 }
-/// The root `n` (one component) built afresh on the heap, for the root-package cache: the cache lives
-/// as long as the process, longer than the regions an import's module names come from (its modules'
-/// regions, which `Environment.freeRegions` unmaps), so it keeps none of their objects (spec 017
-/// FR7: a module imported again after the first import's regions were freed read a cached root
-/// of those regions, unmapped since).
-fn heap_root(n: &Name) -> Name {
-    match n.view() {
-        NameView::Str { str, .. } => Name::str(Name::anonymous(), LString::new(str.as_str())),
-        _ => n.clone(),
-    }
-}
-
 fn root_string(m: &Name) -> String {
     slean_init::core_data::init::data::to_string::name::name_to_string(get_root(m), false)
         .as_str()

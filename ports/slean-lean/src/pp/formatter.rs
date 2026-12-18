@@ -562,11 +562,6 @@ pub fn trailing_node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResu
 }
 
 /// `pushNone.formatter`, `hygieneInfoNoAntiquot.formatter`: `goLeft`.
-#[lean_obj::lean_export(
-    "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3",
-    via = "Lean.PrettyPrinter.FormatterM",
-    boxed
-)]
 pub fn go_left_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     go_left(m);
     unit()

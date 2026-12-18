@@ -111,7 +111,7 @@ fn fold_stage2<A>(
 
 /// `looksLikeOldCodegenName` (v4.35 Lean/Environment.lean): a name whose last component an old code
 /// generator's auxiliary constant starts with.
-fn looks_like_old_codegen_name(n: &Name) -> bool {
+pub(crate) fn looks_like_old_codegen_name(n: &Name) -> bool {
     match n.view() {
         lean_types::init::prelude::NameView::Str { str, .. } => {
             let s = str.as_str();

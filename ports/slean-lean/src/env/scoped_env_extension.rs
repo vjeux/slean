@@ -731,9 +731,6 @@ pub fn add_imported_continued(
 
 type ScopedIoError = lean_types::init::system::io_error::Error;
 
-static NO_SCOPE_CHANGED_DECLS: lean_obj::LeanLazy<Obj> =
-    lean_obj::LeanLazy::new(|| LArray::<Name>::new().into_obj());
-
 /// `ScopedEnvExtension.mkInitial descr`: one scope holding the descriptor's initial state.
 #[lean_obj::lean_export("Lean.ScopedEnvExtension.mkInitial", erased = [0, 1, 2], io, boxed, red_arg(x3, void), red_arg_boxed)]
 pub fn mk_initial(descr: Descr) -> Result<Stack, ScopedIoError> {

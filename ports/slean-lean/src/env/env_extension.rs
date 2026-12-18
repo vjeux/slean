@@ -635,10 +635,19 @@ pub fn rspe_add_imported_lam(add_imported_fn: Obj, nil: Obj, as_: Obj, _ctx: &Ob
     lean_obj::closure::est_out(Ok(Prod::<Obj, Obj>::new(nil, st).into_obj()))
 }
 
-/// `registerSimplePersistentEnvExtension`'s replay wrapper (`_lam_5`, given the descriptor's
-/// `replay`): the entries `newState` adds over `oldState` replayed on `s`, in front of `s`'s own.
+/// `registerSimplePersistentEnvExtension`'s replay wrapper (`_lam_5`, given `List.take`'s initial
+/// array capacity `0` and the descriptor's `replay`): the entries `newState` adds over `oldState`
+/// (`newState.1.take (newState.1.length - oldState.1.length)`) replayed on `s`, in front of `s`'s
+/// own.
 #[lean_obj::lean_export("Lean.registerSimplePersistentEnvExtension._redArg._lam_5", boxed)]
-pub fn rspe_replay_lam(replay: Obj, old: &Obj, new: Obj, _consts: &Obj, s: Obj) -> Obj {
+pub fn rspe_replay_lam(
+    _capacity: &Obj,
+    replay: Obj,
+    old: &Obj,
+    new: Obj,
+    _consts: &Obj,
+    s: Obj,
+) -> Obj {
     type St = Prod<List<Obj>, Obj>;
     let s = St::from_obj(s);
     let new = St::from_obj(new);
@@ -670,8 +679,8 @@ lean_obj::import! {
         "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__3___boxed" / 1;
     pap fn rspe_add_imported_lam_pap(f: Obj, nil: Obj) -> Closure =
         "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__4___boxed" / 5;
-    pap fn rspe_replay_lam_pap(replay: Obj) -> Closure =
-        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__5___boxed" / 5;
+    pap fn rspe_replay_lam_pap(capacity: Obj, replay: Obj) -> Closure =
+        "l_Lean_registerSimplePersistentEnvExtension___redArg___lam__5___boxed" / 6;
 }
 
 /// `registerSimplePersistentEnvExtension descr`: a persistent extension whose state pairs the
@@ -699,7 +708,9 @@ pub fn register_simple_persistent_env_extension(
     );
     let replay_q = match descr.replay_q().get() {
         None => lean_types::Option::none(),
-        Some(r) => lean_types::Option::some(rspe_replay_lam_pap(r.clone()).into_obj()),
+        Some(r) => {
+            lean_types::Option::some(rspe_replay_lam_pap(Obj::boxed(0), r.clone()).into_obj())
+        }
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         descr.name().clone(),

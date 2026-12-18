@@ -497,8 +497,8 @@ lean_obj::import! {
         "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__1" / 1;
     pap fn combinator_add_imported(empty: Obj) -> lean_obj::closure::Closure =
         "l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1___boxed" / 2;
-    pap fn combinator_attr_add(is_meta: Obj, ext: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__4___boxed" / 8;
+    pap fn combinator_attr_add(ext: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__3___boxed" / 7;
     pap fn combinator_attr_erase(name: Name) -> lean_obj::closure::Closure =
         "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0___boxed" / 5;
 }
@@ -558,7 +558,7 @@ pub fn register_combinator_attribute(
     // `recordExtraModUseFromDecl (isMeta := false)`'s flag is the add lambda's first argument
     let attr = AttributeImpl::mk(
         core,
-        combinator_attr_add(Obj::boxed(0), ext.clone()).into_obj(),
+        combinator_attr_add(ext.clone()).into_obj(),
         combinator_attr_erase(name).into_obj(),
     );
     crate::env::attributes::register_builtin_attribute(attr.clone())?;
@@ -764,19 +764,18 @@ fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> {
     )
 }
 
-/// `registerCombinatorAttribute`'s `add := fun decl stx _ => do …`
-/// (src/Lean/ParserCompiler/Attribute.lean:34): the parser the attribute names, resolved with
-/// info and recorded as an extra module use (`isMeta`, its first argument, closed over), then
-/// `(parserDeclName, decl)` added to the extension of the environment read first (as Lean's code
-/// does, so changes the resolution made to the environment are not kept).
+/// `registerCombinatorAttribute`'s `add := fun decl stx _ => do …` (`_lam_3`,
+/// src/Lean/ParserCompiler/Attribute.lean:34): the parser the attribute names, resolved with
+/// info and recorded as an extra module use (`isMeta := false`), then `(parserDeclName, decl)`
+/// added to the extension of the environment read first (as Lean's code does, so changes the
+/// resolution made to the environment are not kept).
 #[lean_obj::lean_export(
-    "Lean.ParserCompiler.registerCombinatorAttribute._lam_4",
+    "Lean.ParserCompiler.registerCombinatorAttribute._lam_3",
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn register_combinator_attribute_lam_4(
+pub fn register_combinator_attribute_lam_3(
     m: &mut lean_types::monad::CoreM<'_>,
-    is_meta: u8,
     ext: Obj,
     decl: Obj,
     stx: Obj,
@@ -796,7 +795,7 @@ pub fn register_combinator_attribute_lam_4(
             id,
             lean_types::Option::none(),
         )?;
-    crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &parser_decl_name, is_meta != 0)?;
+    crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &parser_decl_name, false)?;
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::<Name, Name>::new(parser_decl_name, decl).into_obj();

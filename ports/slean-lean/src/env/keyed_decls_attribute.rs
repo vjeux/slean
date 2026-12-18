@@ -205,15 +205,15 @@ type CoreResult<T> = Result<T, lean_types::lean::exception::Exception>;
 type LOption<T> = lean_types::Option<T>;
 use lean_types::lean::keyed_decls_attribute::Def;
 
-/// `init`'s `finalizeImport` (`_lam_0`): `id`.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_0", boxed)]
+/// `init`'s `finalizeImport` (`_lam_3`): `id`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_3", boxed)]
 pub fn kda_finalize_lam(s: &Obj) -> Obj {
     s.clone()
 }
 
-/// `init`'s `ofOLeanEntry` (`_lam_1`, given the definition; an `ImportM` action returning its
+/// `init`'s `ofOLeanEntry` (`_lam_0`, given the definition; an `ImportM` action returning its
 /// `EST.Out` cell): the entry with its value, by `evalConstCheck` in the importing environment.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_1", world, boxed)]
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_0", world, boxed)]
 pub fn kda_of_olean_entry_lam(df: Obj, _s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
     use lean_types::init::prelude::ExceptView;
     use lean_types::lean::environment::ContextApi;
@@ -240,14 +240,14 @@ pub fn kda_of_olean_entry_lam(df: Obj, _s: &Obj, entry: Obj, ctx: &Obj) -> Obj {
     }
 }
 
-/// `init`'s `toOLeanEntry` (`_lam_2`): `(·.toOLeanEntry)`.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_2", boxed)]
+/// `init`'s `toOLeanEntry` (`_lam_1`): `(·.toOLeanEntry)`.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_1", boxed)]
 pub fn kda_to_olean_entry_lam(e: &Obj) -> Obj {
     Entry::cast_ref(e).to_o_lean_entry().clone().into_obj()
 }
 
-/// `init`'s `exportEntry?` (`_lam_3`): the entry at every level.
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_3", boxed)]
+/// `init`'s `exportEntry?` (`_lam_2`): the entry at every level.
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.init._redArg._lam_2", boxed)]
 pub fn kda_export_entry_lam(_env: &Obj, e: Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
     let e = LOption::some(e);
@@ -307,9 +307,10 @@ fn core_eval_const_check(
     }
 }
 
-/// `init`'s attribute `add` (`_lam_5`): the declaration checked to be `meta`, its key, its value
-/// by `evalConstCheck` (none for a declaration depending on `sorry`), the scoped entry, then
-/// `onAdded`.
+/// `init`'s attribute `add` (`_lam_5`, given the attribute's declaration, `evalKey`, the value
+/// type, the entry's flag (`true`), the extension and `onAdded`): the declaration checked to be
+/// `meta`, its key (`evalKey false`), its value by `evalConstCheck` (none for a declaration
+/// depending on `sorry`), the scoped entry, then `onAdded false`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "Lean.KeyedDeclsAttribute.init._redArg._lam_5",
@@ -320,7 +321,6 @@ pub fn kda_add_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     attr_decl_name: Obj,
     eval_key: Obj,
-    b0: u8,
     value_type_name: Obj,
     b1: u8,
     ext: Obj,
@@ -340,7 +340,7 @@ pub fn kda_add_lam(
         lean_types::lean::attributes::AttributeKind::from_repr(kind),
     )?;
     let key = lean_obj::closure::Closure::cast_ref(&eval_key)
-        .call(m, vec![Obj::boxed(b0 as usize), stx])
+        .call(m, vec![Obj::boxed(0), stx])
         .map_err(Exception::from_obj)?;
     let env = m.with_state(|s| s.env().clone());
     if crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
@@ -379,10 +379,7 @@ pub fn kda_add_lam(
         ))
     });
     lean_obj::closure::Closure::cast_ref(&on_added)
-        .call(
-            m,
-            vec![Obj::boxed(b0 as usize), decl.into_obj(), key.into_obj()],
-        )
+        .call(m, vec![Obj::boxed(0), decl.into_obj(), key.into_obj()])
         .map_err(Exception::from_obj)
 }
 
@@ -447,7 +444,6 @@ pub fn kda_erase_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     ext: Obj,
     inh: &Obj,
-    gen_recorded: u8,
     name: Obj,
     decl: Obj,
 ) -> CoreResult<Obj> {
@@ -475,14 +471,14 @@ pub fn kda_erase_lam(
     Ok(Obj::boxed(0))
 }
 
-/// `init`'s builtin attribute `add` (`_lam_8`, given `evalKey`, `true`, the value type, the builtin
-/// attribute's name, the attribute's declaration and `onAdded`): global only; the key evaluated;
-/// a declaration of the value type registered by `declareBuiltin` as
-/// `addBuiltin valueType attrDecl key declName decl`, then `onAdded`; another type is
-/// `throwAttrDeclNotOfExpectedType`'s error.
+/// `init`'s builtin attribute `add` (`_lam_9`, given `evalKey`, `true`, the value type, the builtin
+/// attribute's name, `builtinName.isAnonymous` (`false` where it is built), the attribute's
+/// declaration and `onAdded`): global only; the key evaluated; a declaration of the value type
+/// registered by `declareBuiltin` as `addBuiltin valueType attrDecl key declName decl`, then
+/// `onAdded`; another type is `throwAttrDeclNotOfExpectedType`'s error.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "Lean.KeyedDeclsAttribute.init._redArg._lam_8",
+    "Lean.KeyedDeclsAttribute.init._redArg._lam_9",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -492,6 +488,7 @@ pub fn kda_builtin_add_lam(
     b1: u8,
     value_type_name: Obj,
     builtin_name: Obj,
+    anonymous: u8,
     attr_decl_name: Obj,
     on_added: Obj,
     decl: Obj,
@@ -514,7 +511,7 @@ pub fn kda_builtin_add_lam(
     let cnst = |n: Name| Expr::r#const(n, List::nil());
     let expected = cnst(value_type.clone());
     match ty.view() {
-        ExprView::Const { decl_name: c, .. } if c == &value_type => {
+        ExprView::Const { decl_name: c, .. } if c == &value_type && anonymous == 0 => {
             let key_name = Name::from_obj(key.clone());
             let args = [
                 cnst(value_type.clone()),
@@ -547,10 +544,10 @@ crate::static_name! {
     N_ADD_BUILTIN = "Lean.KeyedDeclsAttribute.addBuiltin";
 }
 
-/// `init`'s builtin attribute `erase` (`_lam_9`, given its name): the default, ``Attribute
+/// `init`'s builtin attribute `erase` (`_lam_8`, given its name): the default, ``Attribute
 /// `[name]` cannot be erased``.
 #[lean_obj::lean_export(
-    "Lean.KeyedDeclsAttribute.init._redArg._lam_9",
+    "Lean.KeyedDeclsAttribute.init._redArg._lam_8",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -564,23 +561,23 @@ pub fn kda_builtin_erase_lam(
 
 lean_obj::import! {
     pap fn kda_finalize_lam_pap() -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__0___boxed" / 1;
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__3___boxed" / 1;
     pap fn kda_of_olean_entry_lam_pap(df: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__1___boxed" / 5;
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__0___boxed" / 5;
     pap fn kda_to_olean_entry_lam_pap() -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__2___boxed" / 1;
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__1___boxed" / 1;
     pap fn kda_export_entry_lam_pap() -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__3___boxed" / 2;
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__2___boxed" / 2;
     pap fn kda_mk_initial_lam_pap(table_ref: Obj) -> lean_obj::closure::Closure =
         "l_Lean_KeyedDeclsAttribute_init___redArg___lam__4___boxed" / 2;
-    pap fn kda_add_lam_pap(attr_decl_name: Obj, eval_key: Obj, b0: Obj, value_type_name: Obj, b1: Obj, ext: Obj, on_added: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__5___boxed" / 13;
-    pap fn kda_erase_lam_pap(ext: Obj, inh: Obj, b0: Obj, name: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__7___boxed" / 8;
-    pap fn kda_builtin_add_lam_pap(eval_key: Obj, b1: Obj, value_type_name: Obj, builtin_name: Obj, attr_decl_name: Obj, on_added: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__8___boxed" / 12;
+    pap fn kda_add_lam_pap(attr_decl_name: Obj, eval_key: Obj, value_type_name: Obj, b1: Obj, ext: Obj, on_added: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__5___boxed" / 12;
+    pap fn kda_erase_lam_pap(ext: Obj, inh: Obj, name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__7___boxed" / 7;
+    pap fn kda_builtin_add_lam_pap(eval_key: Obj, b1: Obj, value_type_name: Obj, builtin_name: Obj, anonymous: Obj, attr_decl_name: Obj, on_added: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__9___boxed" / 13;
     pap fn kda_builtin_erase_lam_pap(builtin_name: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__9___boxed" / 5;
+        "l_Lean_KeyedDeclsAttribute_init___redArg___lam__8___boxed" / 5;
     pap fn kda_const_lam_pap(s: Obj) -> lean_obj::closure::Closure =
         "l_Lean_KeyedDeclsAttribute_init___redArg___lam__6___boxed" / 2;
     pap fn kda_insert_pap() -> lean_obj::closure::Closure =
@@ -652,6 +649,7 @@ pub fn init(
             Obj::boxed(1),
             df.value_type_name().clone().into_obj(),
             df.builtin_name().clone().into_obj(),
+            Obj::boxed(0),
             attr_decl_name.clone().into_obj(),
             df.on_added().clone(),
         );
@@ -672,7 +670,6 @@ pub fn init(
     let add = kda_add_lam_pap(
         attr_decl_name.clone().into_obj(),
         df.eval_key().clone(),
-        Obj::boxed(0),
         df.value_type_name().clone().into_obj(),
         Obj::boxed(1),
         ext.clone(),
@@ -681,7 +678,6 @@ pub fn init(
     let erase = kda_erase_lam_pap(
         ext.clone(),
         KDA_DEFAULT_STATE.get().clone(),
-        Obj::boxed(0),
         df.name().clone().into_obj(),
     );
     let core = AttributeImplCore::mk(
