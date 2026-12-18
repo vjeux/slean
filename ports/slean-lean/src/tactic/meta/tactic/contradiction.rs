@@ -1,5 +1,7 @@
-//! `Lean.Meta.Tactic.Contradiction` (`Lean/Meta/Tactic/Contradiction.lean`): `MVarId.contradiction`
-//! and `MVarId.contradictionCore`, closing a goal from contradictory hypotheses.
+//! `Lean.Meta.Tactic.Contradiction` (Lean v4.37.0's `Lean/Meta/Tactic/Contradiction.lean`):
+//! `MVarId.contradiction` and `MVarId.contradictionCore`, closing a goal from contradictory
+//! hypotheses, with the pieces the `match` equations use: `elimEmptyInductive`,
+//! `mkGenDiseqFalseProof?`, `processGenDiseq` and `MVarId.closeIfDistinctFloatLits`.
 
 use crate::core::rt::trace::trace;
 use crate::core::rt::views::ExprExt;
@@ -178,8 +180,9 @@ fn elim_empty(
     })
 }
 
-/// `elimEmptyInductive mvarId fvarId fuel`.
-fn elim_empty_inductive(
+/// `elimEmptyInductive mvarId fvarId fuel`: closes `mvarId` if the type of `fvarId` is an empty
+/// inductive type; `fuel` bounds the goals the search visits. Whether the goal has been closed.
+pub fn elim_empty_inductive(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     fvar_id: &FVarId,
@@ -240,17 +243,27 @@ pub fn mk_gen_diseq_mask(e: &Expr) -> Vec<bool> {
     acc
 }
 
-/// `processGenDiseq mvarId localDecl`: a "generalized disequality" hypothesis closes the goal.
-fn process_gen_diseq(
+/// `mkGenDiseqFalseProof? h type`: for `h : type` with `type` a "generalized disequality" (see
+/// [`process_gen_diseq`]), a proof of `False` when the equality hypotheses of `type` are proved by
+/// reflexivity.
+pub fn mk_gen_diseq_false_proof_q(
     m: &mut MetaM<'_>,
-    mvar_id: &MVarId,
-    local_decl: &LocalDecl,
-) -> MetaResult<bool> {
-    let ty = local_decl.type_().clone();
-    let h = Expr::fvar(local_decl.fvar_id().clone());
-    let val = m.with_new_mctx_depth(false, |m| -> MetaResult<Option<Expr>> {
+    h: &Expr,
+    ty: &Expr,
+) -> MetaResult<Option<Expr>> {
+    if !is_gen_diseq(ty) {
+        return crate::meta::imports::panic_meta(
+            m,
+            "Lean.Meta.mkGenDiseqFalseProof?",
+            "Lean.Meta.Tactic.Contradiction",
+            122,
+            2,
+            "assertion violation: isGenDiseq type\n  ",
+        );
+    }
+    m.with_new_mctx_depth(false, |m| -> MetaResult<Option<Expr>> {
         let (args, _, _) = calls::forall_meta_telescope(m, ty.clone())?;
-        let mask = mk_gen_diseq_mask(&ty);
+        let mask = mk_gen_diseq_mask(ty);
         for (arg, use_refl) in args.iter().zip(mask.iter()) {
             if !*use_refl {
                 continue;
@@ -276,20 +289,53 @@ fn process_gen_diseq(
         if crate::meta::has_assignable_mvar::exports::has_assignable_mvar(m, false_proof.clone())? {
             return Ok(None);
         }
-        let ty = get_type(m, mvar_id)?;
-        Ok(Some(crate::meta::app_builder::exports::mk_false_elim(
-            m,
-            ty,
-            false_proof,
-        )?))
-    })?;
-    match val {
-        Some(v) => {
-            calls::assign(m, mvar_id, v);
-            Ok(true)
+        Ok(Some(false_proof))
+    })
+}
+
+/// `processGenDiseq mvarId localDecl`: closes the goal if `localDecl` is a "generalized
+/// disequality" whose equalities hold by reflexivity, such as
+/// `h : (x y : Nat) (ys : List Nat) → x = 0 → y::ys = [a, b, c] → False` (the hypotheses of the
+/// conditional equations of `match` expressions).
+pub fn process_gen_diseq(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    local_decl: &LocalDecl,
+) -> MetaResult<bool> {
+    let h = Expr::fvar(local_decl.fvar_id().clone());
+    let Some(false_proof) = mk_gen_diseq_false_proof_q(m, &h, local_decl.type_())? else {
+        return Ok(false);
+    };
+    let ty = get_type(m, mvar_id)?;
+    let v = crate::meta::app_builder::exports::mk_false_elim(m, ty, false_proof)?;
+    calls::assign(m, mvar_id, v);
+    Ok(true)
+}
+
+/// `mvarId.closeIfDistinctFloatLits h lhs rhs`: closes `mvarId` when `h : lhs = rhs` equates two
+/// distinct `Float`/`Float32` literals (`injection` would unfold the float model on both sides,
+/// which is very slow). Whether the goal has been closed.
+pub fn close_if_distinct_float_lits(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    h: &Expr,
+    lhs: &Expr,
+    rhs: &Expr,
+) -> MetaResult<bool> {
+    m.with_mvar_context(mvar_id, |m| {
+        if crate::meta::lit_values::float_lit_values_eq_q(m, lhs, rhs)? != Some(false) {
+            return Ok(false);
         }
-        None => Ok(false),
-    }
+        let eq = crate::meta::app_builder::exports::mk_eq(m, lhs.clone(), rhs.clone())?;
+        let hne = crate::meta::app_builder::exports::mk_decide_proof(
+            m,
+            crate::data::vocab::expr3::mk_not(eq),
+        )?;
+        let ty = get_type(m, mvar_id)?;
+        let v = crate::meta::app_builder::exports::mk_absurd(m, ty, h.clone(), hne)?;
+        calls::assign(m, mvar_id, v);
+        Ok(true)
+    })
 }
 
 /// `mvarId.contradictionCore config`: whether the goal has contradictory hypotheses (and is now
@@ -465,10 +511,7 @@ pub mod exports {
     }
 
     /// `elimEmptyInductive mvarId fvarId fuel`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive",
-        boxed
-    )]
+    #[lean_obj::lean_export("Lean.Meta.elimEmptyInductive", boxed)]
     pub fn elim_empty_inductive(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -499,8 +542,8 @@ pub mod exports {
         "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq",
         boxed
     )]
-    pub fn is_gen_diseq(e: Expr) -> bool {
-        super::is_gen_diseq(&e)
+    pub fn is_gen_diseq(e: &Expr) -> bool {
+        super::is_gen_diseq(e)
     }
 
     /// `mkGenDiseqMask.go e acc`.
@@ -522,10 +565,7 @@ pub mod exports {
     }
 
     /// `processGenDiseq mvarId localDecl`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq",
-        boxed
-    )]
+    #[lean_obj::lean_export("Lean.Meta.processGenDiseq", boxed)]
     pub fn process_gen_diseq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -533,6 +573,32 @@ pub mod exports {
     ) -> MetaResult<bool> {
         crate::tactic::init_ports();
         super::process_gen_diseq(m, &mvar_id, &local_decl)
+    }
+
+    /// `mkGenDiseqFalseProof? h type`.
+    #[lean_obj::lean_export("Lean.Meta.mkGenDiseqFalseProof?", boxed)]
+    pub fn mk_gen_diseq_false_proof_q(
+        m: &mut MetaM<'_>,
+        h: Expr,
+        ty: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        crate::tactic::init_ports();
+        Ok(lean_types::Option::from_option(
+            super::mk_gen_diseq_false_proof_q(m, &h, &ty)?,
+        ))
+    }
+
+    /// `mvarId.closeIfDistinctFloatLits h lhs rhs`.
+    #[lean_obj::lean_export("Lean.MVarId.closeIfDistinctFloatLits", boxed)]
+    pub fn close_if_distinct_float_lits(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        h: Expr,
+        lhs: Expr,
+        rhs: Expr,
+    ) -> MetaResult<bool> {
+        crate::tactic::init_ports();
+        super::close_if_distinct_float_lits(m, &mvar_id, &h, &lhs, &rhs)
     }
 
     /// `mkGenDiseqMask e`.
