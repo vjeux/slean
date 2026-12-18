@@ -1792,14 +1792,14 @@ pub mod exports {
     }
 
     /// `instance : Inhabited (TacticM α)`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticM", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticM", erased = [0])]
     pub fn inst_inhabited_tactic_m() -> lean_types::init::prelude::Inhabited<Obj> {
         crate::tactic::init_ports();
         lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_tactic_m_pap().into_obj())
     }
 
     /// `instance : OrElse (TacticM α) := ⟨Tactic.orElse⟩`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.instOrElseTacticM", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.instOrElseTacticM", erased = [0])]
     pub fn inst_or_else_tactic_m() -> lean_types::init::prelude::OrElse<Obj> {
         crate::tactic::init_ports();
         lean_types::init::prelude::OrElse::from_obj(or_else_pap(Obj::boxed(0)).into_obj())

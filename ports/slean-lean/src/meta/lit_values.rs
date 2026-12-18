@@ -238,43 +238,6 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
     }
 }
 
-fn pow2(bits: &Nat) -> Nat {
-    lean_types::externs::init::prelude::pow(&Nat::small(2), bits)
-}
-
-/// `getLitValueModulus? α`: the number of values of a fixed-width literal type (`Fin n`,
-/// `BitVec w`, the `UInt`s and `Int`s), as a `match_expr` in a `do` block.
-pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Option<Nat>> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-    {
-        let a = crate::meta::offset::instantiate_mvars_if_mvar_app_ref(m, alpha);
-        if let Some(args) = let_expr(&a, N_FIN.get(), 1) {
-            return get_nat_value_q(m, &args[0]);
-        }
-        if let Some(args) = let_expr(&a, N_BIT_VEC.get(), 1) {
-            let Some(w) = get_nat_value_q(m, &args[0])? else {
-                return Ok(None);
-            };
-            return Ok(Some(pow2(&w)));
-        }
-        for (n, bits) in [
-            (N_UINT8.get(), 8),
-            (N_UINT16.get(), 16),
-            (N_UINT32.get(), 32),
-            (N_UINT64.get(), 64),
-            (N_INT8.get(), 8),
-            (N_INT16.get(), 16),
-            (N_INT32.get(), 32),
-            (N_INT64.get(), 64),
-        ] {
-            if let_expr(&a, n, 0).is_some() {
-                return Ok(Some(pow2(&Nat::small(bits))));
-            }
-        }
-        Ok(None)
-    }
-}
-
 /// `getBoolLit? e`.
 pub fn get_bool_lit_q(e: &Expr) -> Option<bool> {
     match consume_mdata(e).view() {
@@ -784,10 +747,6 @@ pub mod exports {
         e: Expr,
     ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
         Ok(sigma(super::get_bit_vec_value_q(m, &e)?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.getLitValueModulus?", boxed)]
-    pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: Expr) -> R<lean_types::Option<Nat>> {
-        Ok(opt(super::get_lit_value_modulus_q(m, &alpha)?))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.LitValues.0.Lean.Meta.getBoolLit?", boxed)]
     pub fn get_bool_lit_q(e: &Expr) -> lean_types::Option<lean_types::Boxed<bool>> {

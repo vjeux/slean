@@ -2343,17 +2343,17 @@ pub mod exports {
             "l_Lean_Meta_LazyDiscrTree_InitResults_append" / 3;
     }
     /// `PreDiscrTree.instAppend`: `⟨PreDiscrTree.append⟩`.
-    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.PreDiscrTree.instAppend", erased = [0])]
     pub fn pre_inst_append() -> lean_types::init::prelude::Append<PreDiscrTree<Obj>> {
         Value::from_obj(pre_append_pap(Obj::boxed(0)).into_obj())
     }
     /// `InitResults.instAppend`: `⟨InitResults.append⟩`.
-    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitResults.instAppend", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.InitResults.instAppend", erased = [0])]
     pub fn init_results_inst_append() -> lean_types::init::prelude::Append<InitResults<Obj>> {
         Value::from_obj(init_results_append_pap(Obj::boxed(0)).into_obj())
     }
     /// `instEmptyCollectionTrie`: `⟨.node #[] 0 {} #[]⟩`.
-    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.instEmptyCollectionTrie", erased = [0])]
     pub fn inst_empty_collection_trie() -> lean_types::init::core::EmptyCollection<Trie<Obj>> {
         let t: Trie<Obj> = Trie::mk(
             LArray::new(),

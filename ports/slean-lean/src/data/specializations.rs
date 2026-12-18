@@ -61,19 +61,16 @@ pub fn option_get_nat(opts: &Obj, opt: &Obj) -> Obj {
 
 /// `PersistentHashMap.empty` (Lean/Data/PersistentHashMap.lean), at any key and value.
 #[lean_obj::lean_export(
-    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_1._redArg",
-    world,
-    boxed
+    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_1",
+    erased = [0]
 )]
 #[lean_obj::lean_export(
-    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_0._redArg",
-    world,
-    boxed
+    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_0",
+    erased = [0]
 )]
 #[lean_obj::lean_export(
-    "Lean.PersistentHashMap.empty._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_1._redArg",
-    world,
-    boxed
+    "Lean.PersistentHashMap.empty._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_1",
+    erased = [0]
 )]
 pub fn persistent_hash_map_empty() -> Obj {
     PersistentHashMap::<Name, Obj>::empty().into_obj()

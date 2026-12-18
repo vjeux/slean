@@ -1157,7 +1157,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
             let used = Nat::small(xs.len() + fields1.len() + fields2.len() + 3);
             if arity < used {
                 return panic_assert(
-                    511,
+                    490,
                     10,
                     "assertion violation: arity \u{2265} xs.size + fields1.size + fields2.size + 3\n          ",
                 );

@@ -584,7 +584,9 @@ fn elab_do_let_id_decl_body(
 /// `getLetConfigAndCheckMut letConfigStx mutTk? initConfig` (private).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.getLetConfigAndCheckMut",
-    boxed
+    boxed,
+    red_arg(x0, x1 borrowed, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void),
+    red_arg_boxed
 )]
 pub fn get_let_config_and_check_mut(
     m: &mut DoElabM<'_>,

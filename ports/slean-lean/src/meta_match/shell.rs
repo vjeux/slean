@@ -83,9 +83,7 @@ fn default_num_threads() -> u32 {
 /// `mkShellOptions ()` (`lean_shell_options_mk`): the default options.
 #[lean_obj::lean_export(
     "_private.Lean.Shell.0.Lean.mkShellOptions",
-    symbol = "lean_shell_options_mk",
-    red_arg(void),
-    red_arg_boxed
+    symbol = "lean_shell_options_mk"
 )]
 pub fn mk_shell_options(_u: Obj) -> ShellOptions {
     ShellOptions::mk(

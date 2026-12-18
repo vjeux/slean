@@ -417,7 +417,7 @@ pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
 pub mod exports {
 
     /// `instInhabitedTrie`: `⟨.node #[] #[]⟩` (a one-field class, so the object is the value).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedTrie", erased = [0])]
     pub fn inst_inhabited_trie() -> lean_types::init::prelude::Inhabited<Trie<Obj>> {
         Value::from_obj(Trie::<Obj>::mk(LArray::new(), LArray::new()).into_obj())
     }
@@ -492,7 +492,7 @@ pub mod exports {
     }
 
     /// `DiscrTree.instInhabited`: `⟨{}⟩` (the empty tree).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabited", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabited", erased = [0])]
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
         use lean_types::init::prelude::InhabitedApi as _;
         lean_types::init::prelude::Inhabited::mk(super::empty())
@@ -511,7 +511,7 @@ pub mod exports {
     }
 
     /// `DiscrTree.empty` (its type argument erased).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0])]
     pub fn empty() -> DiscrTree<Obj> {
         super::empty()
     }

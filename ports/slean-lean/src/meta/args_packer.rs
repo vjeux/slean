@@ -621,8 +621,8 @@ pub mod mutual {
         if !crate::data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
             return Ok(panic_expr(
                 "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
-                330,
-                4,
+                318,
+                6,
                 "assertion violation: xType.isAppOfArity ``PSum 2\n    ",
             ));
         }

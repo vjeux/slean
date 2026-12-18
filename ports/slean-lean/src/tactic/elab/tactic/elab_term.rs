@@ -899,7 +899,7 @@ pub mod exports {
         range = "308:49-312:28",
         selection = "308:53-308:68"
     )]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.evalConstructor", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.evalConstructor", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_constructor(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_constructor(t)

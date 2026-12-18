@@ -1315,14 +1315,14 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
     "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.topSort",
     boxed
 )]
-pub fn top_sort(m: &mut TermM<'_>, pattern_vars: &LArray<Expr>) -> Result<LArray<Expr>> {
+pub fn top_sort(m: &mut TermM<'_>, pattern_vars: LArray<Expr>) -> Result<LArray<Expr>> {
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     use slean_rt::containers::TreeSetExt;
     let init = TopSortState::mk(TreeSet::empty(), TreeSet::empty(), LArray::new());
     let (r, s) = lean_obj::monad::StateLayer::run(init, m.reborrow(), |sm| {
         let sm = &mut sm.reborrow();
         for e in pattern_vars.iter() {
-            visit(sm, pattern_vars, e.clone())?;
+            visit(sm, &pattern_vars, e.clone())?;
         }
         Ok(())
     });
@@ -1457,7 +1457,7 @@ pub fn main(
         },
     );
     let ps = r?;
-    let pattern_vars = top_sort(m, s.pattern_vars())?;
+    let pattern_vars = top_sort(m, s.pattern_vars().clone())?;
     let pv2 = pattern_vars.clone();
     trace_match(m, move || {
         mcat(mtext("patternVars after topSort: "), msg_of_exprs(&pv2))

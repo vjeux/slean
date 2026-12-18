@@ -9,13 +9,13 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.Meta.instInhabitedKExprMap`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Meta.instInhabitedKExprMap", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.instInhabitedKExprMap", erased = [0])]
 pub fn lean_meta_inst_inhabited_kexpr_map() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Meta.instInhabitedKExprMap.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Meta.instInhabitedKExprMap.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.instInhabitedKExprMap.default", erased = [0])]
 pub fn lean_meta_inst_inhabited_kexpr_map_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_META_INSTINHABITEDKEXPRMAP_DEFAULT___CLOSED__0.get().clone();
     x_2

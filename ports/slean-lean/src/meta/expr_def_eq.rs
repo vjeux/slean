@@ -3671,7 +3671,10 @@ pub mod exports {
     pub fn is_assigned_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         Ok(super::is_assigned(m, e))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.expandDelayedAssigned?", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.expandDelayedAssigned?",
+        boxed
+    )]
     pub fn expand_delayed_assigned_q_e(
         m: &mut MetaM<'_>,
         t: Expr,
