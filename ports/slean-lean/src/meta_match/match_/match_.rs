@@ -11,7 +11,6 @@ use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
 use crate::meta_match::match_::basic::*;
 use crate::meta_match::match_::case_array_sizes::{case_array_sizes, default_prefixes};
-#[allow(unused_imports)] // the v4.36 processValue body (v4.37 forwards it)
 use crate::meta_match::match_::case_values::{case_values, default_h_name_prefix};
 use crate::meta_match::match_::matcher_info::{
     overlaps_empty, overlaps_insert, overlaps_overlapping,
@@ -34,14 +33,12 @@ use lean_types::lean::meta::r#match::basic::{
     ProblemApi,
 };
 use lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoalApi;
-#[allow(unused_imports)] // the v4.36 processValue body (v4.37 forwards it)
 use lean_types::lean::meta::r#match::case_values::CaseValuesSubgoalApi;
 use lean_types::lean::meta::r#match::matcher_info::{
     AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Overlaps, OverlapsApi,
 };
 use lean_types::lean::meta::tactic::cases::{CasesSubgoal, CasesSubgoalApi};
 use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
-#[allow(unused_imports)] // subst_pairs: the v4.36 processValue body
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 use lean_types::prelude::*;
@@ -52,6 +49,8 @@ use std::collections::HashSet;
 crate::meta_match_name! {
     MATCH_MATCH = "Meta.Match.match",
     MATCH_DEBUG = "Meta.Match.debug",
+    FLOAT = "Float",
+    FLOAT32 = "Float32",
     NAT_ZERO = "Nat.zero",
     NAT_SUCC = "Nat.succ",
     INT_OF_NAT = "Int.ofNat",
@@ -1230,12 +1229,44 @@ fn subst_pairs(s: &FVarSubst) -> Vec<(FVarId, Expr)> {
     out
 }
 
+/// `unifyFloatValues x p` (private): each value pattern in the first column replaced by the first
+/// value pattern of that column that denotes the same value (`normMatchValue`), so that values can
+/// be compared syntactically. Only for a `Float`/`Float32` discriminant: normalization is costly in
+/// matches with many values.
+fn unify_float_values(m: &mut MetaM<'_>, x: &Expr, p: &Problem) -> R<Problem> {
+    with_goal_of(m, p, |m| {
+        let ty = infer_type(m, x)?;
+        let ty = whnf_d(m, &ty)?;
+        if !is_const_of(&ty, FLOAT.get()) && !is_const_of(&ty, FLOAT32.get()) {
+            return Ok(p.clone());
+        }
+        let mut reps: Vec<(Expr, Expr)> = Vec::new();
+        let mut alts = Vec::with_capacity(p.alts().len());
+        for alt in p.alts().iter() {
+            let Some(PatternView::Val { e: v }) = first_pattern(alt).map(|q| q.view()) else {
+                alts.push(alt.clone());
+                continue;
+            };
+            let key = crate::meta_match::match_::value::norm_match_value(m, v)?;
+            if let Some((_, rep)) = reps.iter().find(|(k, _)| *k == key) {
+                let mut ps = vec![Pattern::val(rep.clone())];
+                ps.extend(tail_patterns(alt));
+                alts.push(alt.clone().with_patterns(list(ps)));
+            } else {
+                reps.push((key, v.clone()));
+                alts.push(alt.clone());
+            }
+        }
+        Ok(p.clone().with_alts(list(alts)))
+    })
+}
+
 /// `processValue p`: the value step.
 fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
-    // Held on v4.37 (float value patterns): `process` reaches the compiled original.
     {
         trace(m, MATCH_MATCH.get(), || m!("value step"))?;
         let (x, xs) = split_vars(p);
+        let p = &unify_float_values(m, &x, p)?;
         let x_fvar = fvar_id_of(&x);
         let values = collect_values(p);
         let need_hyps =
@@ -2931,13 +2962,12 @@ pub mod private_entries {
             super::solve_some_local_fvar_id_cnstr_q(m, &alt)?,
         ))
     }
-    /// `e` is borrowed by v4.37's compiled signature and owned before.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isCtorIdxHasNotBit?",
-        types(x0 = "lean_types::lean::expr::Expr")
+        boxed
     )]
-    pub fn is_ctor_idx_has_not_bit_q_e(e: impl std::borrow::Borrow<Expr>) -> LOption<FVarId> {
-        LOption::from_option(super::is_ctor_idx_has_not_bit_q(e.borrow()))
+    pub fn is_ctor_idx_has_not_bit_q_e(e: &Expr) -> LOption<FVarId> {
+        LOption::from_option(super::is_ctor_idx_has_not_bit_q(e))
     }
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.contradiction",
@@ -3015,6 +3045,13 @@ pub mod private_entries {
     #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processValue", boxed)]
     pub fn process_value_e(m: &mut MetaM<'_>, p: Problem) -> R<LArray<Problem>> {
         Ok(arr(super::process_value(m, &p)?))
+    }
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.unifyFloatValues",
+        boxed
+    )]
+    pub fn unify_float_values_e(m: &mut MetaM<'_>, x: Expr, p: Problem) -> R<Problem> {
+        super::unify_float_values(m, &x, &p)
     }
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.collectArraySizes",

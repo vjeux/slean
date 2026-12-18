@@ -1,5 +1,5 @@
-//! `Lean.Meta.Match.Value` (`Lean/Meta/Match/Value.lean`): which terms the match compiler
-//! splits on with `caseValues`, and their normal forms.
+//! `Lean.Meta.Match.Value` (Lean v4.37.0's `Lean/Meta/Match/Value.lean`): which terms the match
+//! compiler splits on with `caseValues`, and their normal forms (`normMatchValue`).
 
 use crate::meta::basic::MetaM;
 use crate::meta::lit_values as lv;
