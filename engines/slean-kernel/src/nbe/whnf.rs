@@ -11,7 +11,7 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::tc::{R, reject};
+use crate::tc::R;
 
 use crate::tc::{nat_bytes, nat_max_size};
 
