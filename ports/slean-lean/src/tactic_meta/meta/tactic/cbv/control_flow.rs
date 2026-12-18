@@ -104,7 +104,7 @@ fn const_levels(f: &Expr) -> List<Level> {
         ExprView::Const { us, .. } => us.clone(),
         _ => {
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.constLevels! Lean.Expr:1023:16: constant expected",
+                "PANIC at Lean.Expr.constLevels! Lean.Expr:1006:18: constant expected",
             );
             List::nil()
         }
@@ -364,7 +364,7 @@ fn decide_result(
         _ => {
             // `let .step bool hbool _ cd := result | unreachable!`
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Meta.Sym.Simp.simpAndMatchIteDecidable Lean.Meta.Tactic.Cbv.ControlFlow:113:44: unreachable code has been reached",
+                "PANIC at Lean.Meta.Sym.Simp.simpAndMatchIteDecidable Lean.Meta.Tactic.Cbv.ControlFlow:122:42: unreachable code has been reached",
             );
             crate::sym::simp::simp_m::throw_error(d, m!("<default>"))
         }

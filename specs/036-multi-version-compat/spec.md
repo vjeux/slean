@@ -37,6 +37,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
   1. Delete all `ports-compat.txt` files, all `lean_4_33`/`lean_4_34`/`lean_4_35`/`lean_4_37` Cargo features and `if_ge_4_XX!`/`if_le_4_XX!` macros from port crates, and all `compat/` multi-version overlay directories.
   2. Cut `lean-4.36.0` from that clean pure-Rust `main`.
   3. Bring up every required release branch (`lean-4.35.0`, `lean-4.34.1`, `lean-4.34.0`, `lean-4.33.1`, `lean-4.33.0`, and advance `main` to `v4.37.0`), editing `ports/` and vendored `stdlib/` cleanly in place for each exact release tag and verifying every branch against FR5.
+- **FR10 — Version-specific source positions follow the branch's stdlib.** A panic message a port writes names the position Lean bakes into it when it compiles the declaration (`mkPanicMessageWithDecl module decl line col msg`), and every release moves those positions. `cargo xtask panic-positions` MUST check every position written in `ports/`, `engines/` and `crates/` (a `PANIC at D M:L:C` literal, or a call passing a declaration, a module and a line and column) against the branch's vendored `stdlib/`: line and column, in codepoints from 0, start a `panic!`, `unreachable!` or `assert!` of the declaration, and a message the port spells out is the source's. `--fix` moves each drifted position to the declaration's one matching panic and fails on an ambiguous or missing one rather than guessing. `cargo xtask submit`'s pre-push runs the check on every branch.
 
 ## Verification plan
 
@@ -51,6 +52,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
 | FR7 | `source_tarballs_are_pinned_for_every_minor`; `verified_cache_stays_offline`; `the_vendored_sources_are_leans_byte_for_byte`, `a_trees_digest_is_its_paths_and_bytes` (the vendored tree, its digest, read from disk or a commit); `vendored_upstream_sources_skip_the_deny_rules_only_byte_for_byte` (the deny-rules exemption holds only for the pinned tree); `sha256_mismatch_fails_loudly_without_extracting`; `unsafe_tar_entries_are_rejected`; `xtask lean-src` | unit, integration |
 | FR8 | `every_workspace_crate_is_classified`; `classifies_engine_only_port_only_and_mixed_commits`; `sync_engines_refuses_mixed_commits_and_propagates_engine_only`; `xtask sync-engines` | unit, integration |
 | FR9 | `zero_port_compat_files_overlays_or_version_macros` | unit, integration |
+| FR10 | xtask `panic_positions::tests::literal_and_call_positions_are_found`, `positions_are_checked_and_moved_by_declaration_and_message`; `cargo xtask panic-positions` (pre-push) | unit, CI |
 
 ## Decision log
 

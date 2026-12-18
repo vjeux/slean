@@ -413,8 +413,8 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &lean_obj::LString::new("Lean.Elab.PreDefinition.PartialFixpoint.Main"),
                     &lean_obj::LString::new("Lean.Elab.partialFixpoint"),
-                    Nat::from_u64(150),
-                    Nat::from_u64(43),
+                    Nat::from_u64(147),
+                    Nat::from_u64(52),
                     &lean_obj::LString::new("getRecAppSyntax? failed"),
                 );
                 let _ = slean_init::core_data::init::prelude::panic(&none, msg);

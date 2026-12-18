@@ -521,9 +521,9 @@ fn go_core(
                 // `(← go …).get!` on `none`.
                 return crate::meta::imports::panic_meta(
                     m,
-                    "_private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go",
+                    "Option.get!",
                     "Init.Data.Option.BasicAux",
-                    16,
+                    22,
                     14,
                     "value is none",
                 );
@@ -650,9 +650,9 @@ pub fn wrap_instance(
             Some(e) => Ok(e),
             None => crate::meta::imports::panic_meta(
                 m,
-                "Lean.Meta.wrapInstance",
+                "Option.get!",
                 "Init.Data.Option.BasicAux",
-                16,
+                22,
                 14,
                 "value is none",
             ),

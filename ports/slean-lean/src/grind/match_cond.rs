@@ -280,9 +280,7 @@ fn is_false(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, match_cond: Option<&Expr>
         let rhs_args = app_args(rhs);
         for i in params..params + fields {
             let (Some(a), Some(b)) = (lhs_args.get(i), rhs_args.get(i)) else {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                );
+                return crate::grind::handles::panic_m("Error: index out of bounds");
             };
             if is_false(g, a, b, match_cond)? {
                 return Ok(true);
@@ -512,9 +510,7 @@ fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
         let mut modified = false;
         for i in params..params + fields {
             let Some(arg) = args.get(i).cloned() else {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                );
+                return crate::grind::handles::panic_m("Error: index out of bounds");
             };
             let arg2 = prove_false_go(g, &arg)?;
             if !arg.ptr_eq(&arg2) {

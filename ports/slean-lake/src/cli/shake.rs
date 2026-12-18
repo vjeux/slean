@@ -928,7 +928,7 @@ pub fn decode_header(stx: &Obj) -> (Option<Obj>, Option<Obj>, Vec<Obj>) {
         panic_at(
             "Lake.CLI.Shake",
             "_private.Lake.CLI.Shake.0.Lake.Shake.decodeHeader",
-            414,
+            397,
             11,
             &format!("unexpected header syntax {}", syntax_string(stx)),
         );
@@ -1010,7 +1010,7 @@ pub fn decode_import(stx: &Obj) -> Import {
         panic_at(
             "Lake.CLI.Shake",
             "_private.Lake.CLI.Shake.0.Lake.Shake.decodeImport",
-            419,
+            402,
             11,
             &format!("unexpected syntax {}", syntax_string(stx)),
         );

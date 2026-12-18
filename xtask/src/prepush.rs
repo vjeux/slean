@@ -532,6 +532,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
+        // spec 036 FR10: the panic positions ports write are the branch's stdlib's.
+        eprintln!("pre-push: panic-positions");
+        crate::panic_positions::check(&crate::util::repo_root(), false)?;
         // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");

@@ -544,7 +544,7 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
     match o.get() {
         Some(e) => Ok(e.clone()),
         None => crate::grind::handles::panic_m(
-            "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
         ),
     }
 }
@@ -557,7 +557,7 @@ fn field_char0(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
         Some(p) => p.fst().clone(),
         None => {
             return crate::grind::handles::panic_m(
-                "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+                "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
             );
         }
     };
@@ -1425,9 +1425,7 @@ pub(crate) fn vars_at(
         match x.to_small().and_then(|i| all.get(i)) {
             Some(e) => out.push(e.clone()),
             None => {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-                );
+                return crate::grind::handles::panic_m("Error: index out of bounds");
             }
         }
     }

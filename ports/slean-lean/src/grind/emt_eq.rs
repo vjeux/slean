@@ -460,9 +460,14 @@ fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
         V::LeftRight => "failed to find patterns searching from left to right",
         V::RightLeft => "failed to find patterns searching from right to left",
         V::Default { .. } => "failed to find patterns",
-        _ => {
+        V::EqBoth { .. } => {
             return crate::grind::handles::panic_m(
-                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:333:16: unreachable code has been reached",
+                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:329:18: unreachable code has been reached",
+            );
+        }
+        V::User => {
+            return crate::grind::handles::panic_m(
+                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:336:18: unreachable code has been reached",
             );
         }
     })

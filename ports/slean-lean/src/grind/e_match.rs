@@ -351,7 +351,7 @@ pub fn match_args_q(g: &mut GoalM<'_>, c: Choice, p: &Expr, e: &Expr) -> Res<LOp
             // `e.appArg!` on a non-application: Lean's panic, then the default `Expr`.
             _ => {
                 return panic_m(
-                    "PANIC at Lean.Expr.appArg! Lean.Expr:1505:15: application expected",
+                    "PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected",
                 );
             }
         };

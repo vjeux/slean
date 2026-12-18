@@ -915,7 +915,7 @@ fn internalize_args(
     if fun_cc {
         let ExprView::App { r#fn: curr, arg: a } = e.view() else {
             return crate::grind::handles::panic_m(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:749:31: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:660:35: unreachable code has been reached",
             );
         };
         let (curr, a) = (curr.clone(), a.clone());

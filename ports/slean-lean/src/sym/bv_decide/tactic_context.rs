@@ -76,8 +76,8 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
             slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Init.Data.Option.BasicAux"),
                 &LString::new("Option.get!"),
-                Nat::small(14),
                 Nat::small(22),
+                Nat::small(14),
                 &LString::new("value is none"),
             ),
         ),

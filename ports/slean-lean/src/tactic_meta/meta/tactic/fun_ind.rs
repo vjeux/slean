@@ -812,7 +812,7 @@ fn fold_and_collect_core(
                     "foldAndCollect",
                     398,
                     6,
-                    "assertion violated: fvar == oldIH\n      ",
+                    "assertion violation: fvar == oldIH\n      ",
                 );
             }
             Ok(Expr::fvar(new_ih.clone()))
@@ -2275,7 +2275,7 @@ pub fn set_nary_fun_ind_info(
             "setNaryFunIndInfo",
             932,
             2,
-            "assertion violated: fixedParamPerms.perms.size = 1 -- only non-mutual for now\n  ",
+            "assertion violation: fixedParamPerms.perms.size = 1 -- only non-mutual for now\n  ",
         );
     }
     let fun_ind_name = crate::tactic::meta::tactic::fun_ind_info::exports::get_fun_induct_name(
@@ -2311,7 +2311,7 @@ pub fn set_nary_fun_ind_info(
                     "setNaryFunIndInfo",
                     942,
                     8,
-                    "assertion violated: j + 1 < unaryFunIndInfo.params.size\n        ",
+                    "assertion violation: j + 1 < unaryFunIndInfo.params.size\n        ",
                 );
             }
             params.push(
@@ -2331,7 +2331,7 @@ pub fn set_nary_fun_ind_info(
             "setNaryFunIndInfo",
             947,
             4,
-            "assertion violated: j + 1 = unaryFunIndInfo.params.size\n\n    ",
+            "assertion violation: j + 1 = unaryFunIndInfo.params.size\n\n    ",
         );
     }
     let level_mask: Vec<bool> = unary.level_mask().iter().map(|b| b.get()).collect();
@@ -2634,7 +2634,7 @@ pub fn with_let_decls<R>(
             "withLetDecls",
             1086,
             2,
-            "assertion violated: es.size = ts.size\n  ",
+            "assertion violation: es.size = ts.size\n  ",
         );
     }
     fn go<R>(
@@ -2683,7 +2683,7 @@ fn positions_group_and_sort(m: &mut MetaM<'_>, xs: &[RecArgInfo], ys: &[usize]) 
         let _ = slean_init::core_data::init::prelude::panic(
             &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
             lean_obj::LString::new(
-                "PANIC at Lean.Elab.Structural.Positions.groupAndSort Lean.Elab.PreDefinition.Structural.Basic:63:2: assertion violated: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",
+                "PANIC at Lean.Elab.Structural.Positions.groupAndSort Lean.Elab.PreDefinition.Structural.Basic:63:2: assertion violation: Array.range xs.size == positions.flatten.qsort Nat.blt\n  ",
             ),
         );
         let _ = m;
@@ -2794,7 +2794,7 @@ fn derive_induction_structural_do_realize(
             "deriveInductionStructural.doRealize",
             1111,
             2,
-            "assertion violated: infos.size > 0\n  ",
+            "assertion violation: infos.size > 0\n  ",
         );
     }
     let perms: Vec<LArray<LOption<Nat>>> = fixed_param_perms.perms().iter().cloned().collect();
@@ -3067,7 +3067,7 @@ fn derive_induction_structural_body(
                 "deriveInductionStructural.doRealize",
                 1182,
                 6,
-                "assertion violated: brecMotiveTypes.size = positions.size\n\n      ",
+                "assertion violation: brecMotiveTypes.size = positions.size\n\n      ",
             );
         }
         // The varying parameters removed from the context.
@@ -3473,7 +3473,7 @@ pub fn refined_arguments(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Vec<bool>> {
             "refinedArguments",
             1347,
             2,
-            "assertion violated: revDeps.size = mask.size\n  ",
+            "assertion violation: revDeps.size = mask.size\n  ",
         );
     }
     for i in 0..mask.len() {
@@ -3779,7 +3779,7 @@ fn derive_cases_do_realize(
                     "deriveCases",
                     1462,
                     8,
-                    "assertion violated: j < paramsMask.size\n        ",
+                    "assertion violation: j < paramsMask.size\n        ",
                 );
             }
             if params_mask.get(j).copied().unwrap_or(false) {
