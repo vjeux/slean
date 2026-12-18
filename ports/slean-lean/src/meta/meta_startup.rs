@@ -1050,6 +1050,7 @@ fn empty_instances() -> lean_types::lean::meta::instances::Instances {
 pub fn init_fn_instance_extension()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
     use lean_types::lean::meta::instances::Instances;
     use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi as _;
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, Instances>(

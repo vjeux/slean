@@ -103,10 +103,6 @@ fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
     m.with_mctx_ref(|mctx| crate::meta::meta_basic::mctx_expr_assignment(mctx, id).is_some())
 }
 
-// v4.37 rewrote type class resolution's cache (`SynthInstanceCache`, no synthNorm memo) and the
-// ports of `synthInstanceCore?` and the engine below are held there (spec 036 FR2): on v4.37,
-// [`synth_instance_core`] calls the compiled original and the engine is not compiled.
-
 // ---------------------------------------------------------------------------------------------
 // Tables.
 

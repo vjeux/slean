@@ -211,8 +211,7 @@ pub fn instantiate_rev_range_slice(e: &Expr, begin: usize, end: usize, subst: &[
     }
 }
 
-/// `Lean.Expr.cleanupAnnotations e`. v4.37 changed it (its port is held there, spec 036 FR2) and
-/// its compiled code borrows `e`, so on v4.37 this calls the compiled original.
+/// `Lean.Expr.cleanupAnnotations e`.
 pub fn expr_cleanup_annotations(e: Expr) -> Expr {
     crate::data::vocab::expr2::cleanup_annotations(e)
 }

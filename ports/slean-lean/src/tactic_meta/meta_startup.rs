@@ -174,19 +174,47 @@ pub fn init_fn_cbv_eval_ext() -> Result<lean_obj::Obj, lean_types::init::system:
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
 // Rust closures, built `Shared`.
 
-/// FunInd's `builtin_initialize` of `registerReservedNamePredicate isFunInductName`,
-/// `registerReservedNamePredicate isFunCasesName` (both entries) and the action deriving the
-/// `induct`/`fun_cases` principles of a safe definition: its `initFn`.
+/// FunInd's candidate filter for `isFunInductName` (`initFn._lam_0`): `(· matches "induct" |
+/// "induct_unfolding" | "mutual_induct" | "mutual_induct_unfolding")`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4256658486._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._lam_0._@.Lean.Meta.Tactic.FunInd.4281018856._hygCtx._hyg.2",
+    boxed
+)]
+pub fn fun_induct_name_candidate(s: &lean_obj::LString) -> bool {
+    crate::meta::startup::is_one_of(
+        s,
+        &[
+            "induct",
+            "induct_unfolding",
+            "mutual_induct",
+            "mutual_induct_unfolding",
+        ],
+    )
+}
+
+/// FunInd's candidate filter for `isFunCasesName` (`initFn._lam_1`): `(· matches "fun_cases" |
+/// "fun_cases_unfolding")`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._lam_1._@.Lean.Meta.Tactic.FunInd.4281018856._hygCtx._hyg.2",
+    boxed
+)]
+pub fn fun_cases_name_candidate(s: &lean_obj::LString) -> bool {
+    crate::meta::startup::is_one_of(s, &["fun_cases", "fun_cases_unfolding"])
+}
+
+/// FunInd's `builtin_initialize` of `registerReservedNamePredicate (candidate) isFunInductName`,
+/// `registerReservedNamePredicate (candidate) isFunCasesName` (both entries) and the action
+/// deriving the `induct`/`fun_cases` principles of a safe definition: its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.FunInd.0.Lean.Tactic.FunInd.initFn._@.Lean.Meta.Tactic.FunInd.4281018856._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_fun_ind_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(is_fun_induct_name_pap())?;
-    register_builtin_reserved_name_predicate(is_fun_cases_name_pap())?;
+    register_builtin_reserved_name_predicate(fun_induct_candidate_pap(), is_fun_induct_name_pap())?;
+    register_builtin_reserved_name_predicate(fun_cases_candidate_pap(), is_fun_cases_name_pap())?;
     register_reserved_name_action(|c, name| {
         use lean_types::init::prelude::NameView;
         let env = crate::core::rt::core_m::CoreOps::env(c);
@@ -221,6 +249,8 @@ pub fn init_fn_fun_ind_reserved_names()
 lean_obj::import! {
     pap fn is_fun_induct_name_pap() -> lean_obj::closure::Closure = "l_Lean_Tactic_FunInd_isFunInductName___boxed" / 2;
     pap fn is_fun_cases_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_isFunCasesName___boxed" / 2;
+    pap fn fun_induct_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn___lam__0_00___x40_Lean_Meta_Tactic_FunInd_4281018856____hygCtx___hyg_2____boxed" / 1;
+    pap fn fun_cases_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn___lam__1_00___x40_Lean_Meta_Tactic_FunInd_4281018856____hygCtx___hyg_2____boxed" / 1;
 }
 
 /// `ext.add b kind` at `CoreM` (`ScopedEnvExtension.add`: the entry at the current namespace).

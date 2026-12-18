@@ -15,7 +15,6 @@ use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::{ExprConfigCacheKey, ProjReductionKind};
 use slean_rt::containers::PersistentHashMapExt;
 
-// `whnfImp`'s (held on v4.37).
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 
 use crate::core::rt::views::*;
@@ -1258,8 +1257,6 @@ pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 }
 
 fn whnf_core_entry(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    // Held on v4.37 (its `reduceRec` and `toCtorWhenStructure` changed there): Rust callers reach
-    // the compiled original.
     whnf_core_go(m, e)
 }
 
@@ -1957,7 +1954,6 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    // Held on v4.37 (its `reduceRec` changed there): Rust callers reach the compiled original.
     {
         let e = crate::meta::infer_type::consume_mdata(e);
         if expr_tag(&e) != expr_tag::APP {

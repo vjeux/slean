@@ -567,6 +567,7 @@ pub fn instances_get_class_changes(
 ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
     class_changes(d)
         .find(class_name)
+        .cloned()
         .unwrap_or_else(lean_types::List::nil)
 }
 
