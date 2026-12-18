@@ -206,8 +206,9 @@ macro_rules! zst_trampolines {
 }
 
 /// Whether `fun` is one of the trampolines of zero-sized closures' Lean closures, whose first
-/// fixed argument is then their entry's address ([`crate::graph`]'s digests read it as code).
-pub(crate) fn is_unboxed_trampoline(fun: usize) -> bool {
+/// fixed argument is then their entry's address ([`crate::graph`]'s digests read it as code, and
+/// slean-olean-abi's reader moves it with the closure's code when relocating a snapshot).
+pub fn is_unboxed_trampoline(fun: usize) -> bool {
     [
         zst1 as *const () as usize,
         zst2 as *const () as usize,
