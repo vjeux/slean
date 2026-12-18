@@ -42,7 +42,6 @@ leanLibDir = "lib/lean"
 nativeLibDir = "lib/lean"
 moreLeanArgs = ["-Dinterpreter.prefer_native=false", "-Dpp.rawOnError=true"]
 moreLeancArgs = ["-I", {include}]
-leanOptions.linter.coreInternal = true
 
 [[lean_lib]]
 name = "Init"
@@ -740,7 +739,7 @@ mod tests {
         }
         assert!(!t.contains("name = \"LeanExport\""));
         assert!(t.contains("-Dinterpreter.prefer_native=false"));
-        assert!(t.contains("leanOptions.linter.coreInternal = true"));
+        assert!(!t.contains("linter.coreInternal"));
         assert_eq!(t.matches("defaultFacets = [\"leanArts\"]").count(), 8);
     }
 }
