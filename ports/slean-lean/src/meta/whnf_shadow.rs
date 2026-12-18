@@ -20,7 +20,7 @@ use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContextApi as _, LocalDeclView};
 use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
-use slean_kernel::tc::LocalDecl;
+use slean_kernel::error::LocalDecl;
 use slean_leanobj::fx::FxHashMap;
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;

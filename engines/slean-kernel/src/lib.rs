@@ -22,12 +22,12 @@
 pub mod alloc;
 pub mod builtins;
 pub mod ctx;
-mod decl;
 pub mod env;
+pub mod error;
 mod expr;
-pub mod inductive;
 pub mod kcheck;
 mod level;
+pub mod limits;
 pub mod loader;
 pub mod names;
 pub mod nbe;
@@ -35,9 +35,10 @@ pub mod tc;
 
 pub use ctx::{Kernel, ReduceCtx};
 pub use env::Env;
+pub use error::{Failure, KernelError, R};
 pub use expr::expr_eqv;
 pub use loader::{EnvLoader, Loading, NativeError, NativeValue, NoLoader};
-pub use tc::{Checker, Failure, KernelError, R};
+pub use tc::Checker;
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -269,7 +270,7 @@ pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) 
         .iter()
         .any(|&e| st.expr(e).loose_bvar_range() == u32::MAX)
     {
-        return tc::decline(TOO_DEEP);
+        return error::decline(TOO_DEEP);
     }
     Ok(())
 }

@@ -20,7 +20,7 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::tc::R;
+use crate::error::R;
 
 /// Unfoldings in weak head normal forms before a definition gets a rule.
 const HOT: u32 = 32;
@@ -287,7 +287,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         base: usize,
     ) -> R<u32> {
         if self.derived.nodes.len() - base >= MAX_NODES {
-            return crate::tc::decline("derived rule too large");
+            return crate::error::decline("derived rule too large");
         }
         let mut args: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
         for i in 0..arity {

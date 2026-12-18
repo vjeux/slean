@@ -1,4 +1,7 @@
-//! The type checker: type inference, weak head normalization and definitional equality.
+//! The reducer `Checker`: type inference, weak head normalization and definitional equality,
+//! generic over a reduction context (spec 014 FR18, [`crate::ctx`]), for Meta's native `whnf` and
+//! `isDefEq` (spec 027) and the Step 3 call corpus (`kcheck corpus`). The kernel's own checks run
+//! on the evaluation-based kernel alone ([`crate::nbe`]).
 //!
 //! A port of Lean 4's `src/kernel/type_checker.cpp` (v4.36.0), with the recursor and
 //! quotient reduction of `inductive.h` and `quot.h`, on hash-consed terms: caches are
@@ -16,200 +19,14 @@ use slean_term::*;
 use crate::builtins::STRING_EXPANSION;
 use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
 use crate::env::Env;
+use crate::error::*;
 use crate::expr::*;
 use crate::level::LevelOps;
+use crate::limits::*;
 use crate::names::Names;
-
-/// How a check failed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Failure {
-    /// The input is wrong: Lean's kernel throws an exception.
-    Reject,
-    /// slean cannot decide (a resource limit); never a verdict.
-    Decline,
-}
-
-/// What Lean's kernel exception holds for a rejection (spec 014 FR31): its kind and its terms, in the
-/// checker's store.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Detail {
-    /// `unknownConstant`: the constant.
-    UnknownConstant(NameId),
-    /// `alreadyDeclared`: the name.
-    AlreadyDeclared(NameId),
-    /// `declTypeMismatch`: the declaration's value has this type.
-    DeclTypeMismatch(ExprId),
-    /// `declHasMVars`: the declaration, the term with a metavariable.
-    DeclHasMVars(NameId, ExprId),
-    /// `declHasFVars`: the declaration, the term with a free variable.
-    DeclHasFVars(NameId, ExprId),
-    /// `funExpected`: the application whose function's type is not a function's.
-    FunExpected(ExprId),
-    /// `typeExpected`: the term whose type is not a sort.
-    TypeExpected(ExprId),
-    /// `letTypeMismatch`: the variable, its value's type, its declared type.
-    LetTypeMismatch(NameId, ExprId, ExprId),
-    /// `exprTypeMismatch`: the term, its expected type.
-    ExprTypeMismatch(ExprId, ExprId),
-    /// `appTypeMismatch`: the application, its function's type, its argument's type.
-    AppTypeMismatch(ExprId, ExprId, ExprId),
-    /// `invalidProj`: the projection.
-    InvalidProj(ExprId),
-    /// `thmTypeIsNotProp`: the theorem, its type.
-    ThmTypeIsNotProp(NameId, ExprId),
-    /// `other`: the message (the error's) as Lean's kernel words it.
-    Other,
-}
-
-/// A rejection as Lean's kernel reports it (spec 014 FR31).
-#[derive(Clone, Debug)]
-pub struct Rejection {
-    /// The exception's kind and terms.
-    pub detail: Detail,
-    /// The local context then: the variables of the binders being checked, outermost first.
-    pub lctx: Vec<(u32, LocalDecl)>,
-    /// Raised while a value was checked with its own declaration visible (an unsafe definition,
-    /// a mutual block): Lean's exception then holds the environment with the declaration.
-    pub in_value: bool,
-    /// The constants an inductive block had declared by then (its types, those of its auxiliary
-    /// block for nested occurrences, its constructors): Lean's exception holds the environment
-    /// with them, where the names it prints are resolved.
-    pub declared: Vec<ConstantInfo>,
-}
-
-/// A kernel error.
-#[derive(Clone, Debug)]
-pub struct KernelError {
-    /// Rejection or decline.
-    pub failure: Failure,
-    /// What went wrong.
-    pub msg: String,
-    /// Lean's exception for a rejection whose report is Lean's (spec 014 FR31); `None` when the
-    /// rejection is slean's own or not yet reported as Lean reports it.
-    pub detail: Option<Box<Rejection>>,
-}
-
-impl std::fmt::Display for KernelError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.msg)
-    }
-}
-
-/// Result of a kernel operation.
-pub type R<T> = Result<T, Box<KernelError>>;
-
-/// A rejection.
-pub fn reject<T>(msg: impl Into<String>) -> R<T> {
-    Err(Box::new(KernelError {
-        failure: Failure::Reject,
-        msg: msg.into(),
-        detail: None,
-    }))
-}
-
-/// A rejection Lean's kernel reports as `Kernel.Exception.other msg`, with this message (spec 014
-/// FR31).
-pub fn reject_other<T>(msg: impl Into<String>) -> R<T> {
-    reject_as(msg, Detail::Other, false)
-}
-
-/// A rejection Lean's kernel reports as `detail`, whose terms are closed (spec 014 FR31): raised
-/// `in_value` when the declaration was visible to its own check.
-pub fn reject_as<T>(msg: impl Into<String>, detail: Detail, in_value: bool) -> R<T> {
-    Err(Box::new(KernelError {
-        failure: Failure::Reject,
-        msg: msg.into(),
-        detail: Some(Box::new(Rejection {
-            detail,
-            lctx: Vec::new(),
-            in_value,
-            declared: Vec::new(),
-        })),
-    }))
-}
-
-/// A decline.
-pub fn decline<T>(msg: impl Into<String>) -> R<T> {
-    Err(Box::new(KernelError {
-        failure: Failure::Decline,
-        msg: msg.into(),
-        detail: None,
-    }))
-}
-
-/// Upper bound on the bytes of numerals the kernel computes: Lean's `LEAN_NAT_MAX_SIZE`, read once
-/// ([`read_nat_size`]).
-pub(crate) fn nat_max_size() -> usize {
-    static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *N.get_or_init(|| read_nat_size(std::env::var_os("LEAN_NAT_MAX_SIZE").as_deref()))
-}
-
-/// `LEAN_NAT_MAX_SIZE_DEFAULT`: 128 MiB.
-const NAT_MAX_SIZE_DEFAULT: usize = 128 * 1024 * 1024;
-
-/// `read_nat_size_env` (src/kernel/type_checker.cpp): the value of `strtoull(s, &end, 10)`, the
-/// default when it read no digit or something follows the number. White space and a sign may come
-/// first, a negative number wraps around, and one past 64 bits is the largest.
-fn read_nat_size(value: Option<&std::ffi::OsStr>) -> usize {
-    let Some(s) = value else {
-        return NAT_MAX_SIZE_DEFAULT;
-    };
-    let b = s.as_encoded_bytes();
-    let mut i = b
-        .iter()
-        .take_while(|c| matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r'))
-        .count();
-    let neg = match b.get(i) {
-        Some(b'-') => {
-            i += 1;
-            true
-        }
-        Some(b'+') => {
-            i += 1;
-            false
-        }
-        _ => false,
-    };
-    let digits = &b[i..];
-    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
-        return NAT_MAX_SIZE_DEFAULT;
-    }
-    let mut v: u64 = 0;
-    for &d in digits {
-        match v
-            .checked_mul(10)
-            .and_then(|x| x.checked_add(u64::from(d - b'0')))
-        {
-            Some(x) => v = x,
-            None => return usize::MAX,
-        }
-    }
-    (if neg { v.wrapping_neg() } else { v }) as usize
-}
-
-/// The bytes Lean's kernel counts for a number below 2^64 (`lean_nat_size_in_bytes`: a scalar
-/// occupies one machine word, and so does a one-limb number; [`nat_bytes`]).
-pub(crate) const WORD_NAT_BYTES: usize = 8;
 
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
 const DEFAULT_STACK_ROOM: usize = 4 << 20;
-/// The stack size kernel threads should get (virtual memory; pages are committed as used).
-pub const STACK_SIZE: usize = 4 << 30;
-/// Stack kept free below the recursion limit.
-pub const STACK_MARGIN: usize = 32 << 20;
-
-/// A local declaration (free variable).
-#[derive(Clone, Copy, Debug)]
-pub struct LocalDecl {
-    /// User-facing name.
-    pub name: NameId,
-    /// Type.
-    pub ty: ExprId,
-    /// Value of a `let` variable.
-    pub value: Option<ExprId>,
-    /// Binder info.
-    pub bi: BinderInfo,
-}
 
 /// A constant found in the environment or in the overlay of an inductive block being
 /// added.
@@ -273,20 +90,6 @@ fn pair_key(a: ExprId, b: ExprId) -> u64 {
         (b.raw(), a.raw())
     };
     (u64::from(x) << 32) | u64::from(y)
-}
-
-/// The size in bytes of a natural number, as Lean's `lean_nat_size_in_bytes` bounds it.
-/// The bytes Lean counts for a numeral (`lean_nat_size_in_bytes`): eight per 64-bit limb, eight
-/// for a small one.
-/// Lean's kernel's refusal of a numeral past `LEAN_NAT_MAX_SIZE` (spec 014 FR31: its words).
-pub(crate) const NAT_TOO_BIG: &str = "the kernel refused a `Nat` numeral because its size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it";
-
-/// Lean's kernel's refusal of a `Nat.pow` whose result would be past `LEAN_NAT_MAX_SIZE` (spec 014
-/// FR31: its words).
-pub(crate) const POW_TOO_BIG: &str = "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it";
-
-pub(crate) fn nat_bytes(v: &BigUint) -> usize {
-    (v.bits() as usize).div_ceil(64).max(1) * 8
 }
 
 /// One kernel worker: a term store overlay, caches and a local context. Its reductions are
@@ -3032,46 +2835,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(true);
         }
         Ok(false)
-    }
-}
-
-#[cfg(test)]
-mod nat_size_tests {
-    use super::nat_bytes;
-    use num_bigint::BigUint;
-
-    /// spec 014 FR15: numerals are measured as Lean measures them (`lean_nat_size_in_bytes`: eight
-    /// bytes per 64-bit limb, eight for a small one), so `LEAN_NAT_MAX_SIZE` refuses the numerals
-    /// Lean's kernel refuses (lean4 tests/elab/nat_size_limit.lean: 2^64 is within 16 bytes, 2^128
-    /// is not).
-    #[test]
-    fn numerals_are_measured_as_lean_measures_them() {
-        assert_eq!(nat_bytes(&BigUint::from(0u32)), 8);
-        assert_eq!(nat_bytes(&BigUint::from(u64::MAX)), 8);
-        assert_eq!(nat_bytes(&(BigUint::from(1u32) << 64)), 16);
-        assert_eq!(nat_bytes(&((BigUint::from(1u32) << 128) - 1u32)), 16);
-        assert_eq!(nat_bytes(&(BigUint::from(1u32) << 128)), 24);
-        assert_eq!(nat_bytes(&BigUint::from(u64::MAX)), super::WORD_NAT_BYTES);
-    }
-
-    /// spec 014 FR31: `LEAN_NAT_MAX_SIZE` is read as Lean's `read_nat_size_env` reads it
-    /// (`strtoull`; the outputs of stock Lean v4.36.0 on tests/data/fast_kernel_nat_tiny.lean under
-    /// these values agree).
-    #[test]
-    fn the_numeral_size_limit_is_read_as_lean_reads_it() {
-        use super::{NAT_MAX_SIZE_DEFAULT, read_nat_size};
-        let read = |s: &str| read_nat_size(Some(std::ffi::OsStr::new(s)));
-        assert_eq!(read_nat_size(None), NAT_MAX_SIZE_DEFAULT);
-        assert_eq!(read("4"), 4);
-        assert_eq!(read(" \t4"), 4);
-        assert_eq!(read("+4"), 4);
-        assert_eq!(read("-1"), usize::MAX);
-        assert_eq!(read("-0"), 0);
-        assert_eq!(read("99999999999999999999"), usize::MAX);
-        assert_eq!(read("18446744073709551615"), usize::MAX);
-        for default in ["", " ", "-", "4 ", "4x", "x", "0x10", "+-4"] {
-            assert_eq!(read(default), NAT_MAX_SIZE_DEFAULT, "{default:?}");
-        }
     }
 }
 

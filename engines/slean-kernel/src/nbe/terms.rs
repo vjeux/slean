@@ -226,7 +226,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn query_reject<T>(
         &mut self,
         msg: &str,
-        make: impl FnOnce(&mut Self, &mut ReadBack) -> R<crate::tc::Detail>,
+        make: impl FnOnce(&mut Self, &mut ReadBack) -> R<crate::error::Detail>,
     ) -> R<T> {
         if self.query_rb.is_none() {
             return reject(msg);
@@ -234,7 +234,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let built = self.with_read_back(|k, rb| {
             let detail = make(k, rb)?;
             let lctx = k.exception_lctx(rb)?;
-            Ok(crate::tc::Rejection {
+            Ok(crate::error::Rejection {
                 detail,
                 lctx,
                 in_value: false,
@@ -242,8 +242,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             })
         });
         match built {
-            Ok(rej) => Err(Box::new(crate::tc::KernelError {
-                failure: crate::tc::Failure::Reject,
+            Ok(rej) => Err(Box::new(crate::error::KernelError {
+                failure: crate::error::Failure::Reject,
                 msg: msg.to_owned(),
                 detail: Some(Box::new(rej)),
             })),
@@ -253,8 +253,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The local context of an exception: the variables of the binders and `let`s its terms name
     /// (and the ones their types and values name), in the order the check opened them.
-    fn exception_lctx(&mut self, rb: &mut ReadBack) -> R<Vec<(u32, crate::tc::LocalDecl)>> {
-        let mut decls: std::collections::BTreeMap<u32, crate::tc::LocalDecl> = Default::default();
+    fn exception_lctx(&mut self, rb: &mut ReadBack) -> R<Vec<(u32, crate::error::LocalDecl)>> {
+        let mut decls: std::collections::BTreeMap<u32, crate::error::LocalDecl> =
+            Default::default();
         loop {
             let next = rb
                 .binders
@@ -274,7 +275,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             };
             decls.insert(
                 i,
-                crate::tc::LocalDecl {
+                crate::error::LocalDecl {
                     name: d.name,
                     ty,
                     value,
@@ -369,9 +370,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's
     /// built yet, where the check builds them (a query, a declaration's check, an inductive block's).
-    pub(super) fn plain(&self, err: &crate::tc::KernelError, msg: &str) -> bool {
+    pub(super) fn plain(&self, err: &crate::error::KernelError, msg: &str) -> bool {
         self.query_rb.is_some()
-            && err.failure == crate::tc::Failure::Reject
+            && err.failure == crate::error::Failure::Reject
             && err.detail.is_none()
             && err.msg == msg
     }
@@ -381,7 +382,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(never)]
     pub(super) fn type_expected<T>(
         &mut self,
-        err: Box<crate::tc::KernelError>,
+        err: Box<crate::error::KernelError>,
         t: ExprId,
         env: EnvId,
         sub: Sub,
@@ -390,7 +391,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Err(err);
         }
         self.query_reject("type expected", |k, rb| {
-            Ok(crate::tc::Detail::TypeExpected(k.term_in(t, env, sub, rb)?))
+            Ok(crate::error::Detail::TypeExpected(
+                k.term_in(t, env, sub, rb)?,
+            ))
         })
     }
 
@@ -400,14 +403,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(never)]
     pub(super) fn type_expected_value<T>(
         &mut self,
-        err: Box<crate::tc::KernelError>,
+        err: Box<crate::error::KernelError>,
         t: V,
     ) -> R<T> {
         if !self.plain(&err, "type expected") {
             return Err(err);
         }
         self.query_reject("type expected", |k, rb| {
-            Ok(crate::tc::Detail::TypeExpected(k.term_of(t, rb)?))
+            Ok(crate::error::Detail::TypeExpected(k.term_of(t, rb)?))
         })
     }
 
@@ -417,14 +420,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(never)]
     pub(super) fn fun_expected_value<T>(
         &mut self,
-        err: Box<crate::tc::KernelError>,
+        err: Box<crate::error::KernelError>,
         app: V,
     ) -> R<T> {
         if !self.plain(&err, "function expected") {
             return Err(err);
         }
         self.query_reject("function expected", |k, rb| {
-            Ok(crate::tc::Detail::FunExpected(k.term_of(app, rb)?))
+            Ok(crate::error::Detail::FunExpected(k.term_of(app, rb)?))
         })
     }
 
@@ -434,7 +437,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline(never)]
     pub(super) fn fun_expected<T>(
         &mut self,
-        err: Box<crate::tc::KernelError>,
+        err: Box<crate::error::KernelError>,
         f: ExprId,
         rev: &[ExprId],
         i: usize,
@@ -445,7 +448,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Err(err);
         }
         self.query_reject("function expected", |k, rb| {
-            Ok(crate::tc::Detail::FunExpected(
+            Ok(crate::error::Detail::FunExpected(
                 k.app_prefix_term(f, rev, i, env, sub, rb)?,
             ))
         })
@@ -459,7 +462,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::too_many_arguments)]
     pub(super) fn app_mismatch<T>(
         &mut self,
-        err: Box<crate::tc::KernelError>,
+        err: Box<crate::error::KernelError>,
         f: ExprId,
         rev: &[ExprId],
         i: usize,
@@ -479,7 +482,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             };
             let at = k.infer(a, env, sub, false)?;
             let at = k.term_of(at, rb)?;
-            Ok(crate::tc::Detail::AppTypeMismatch(app, fty, at))
+            Ok(crate::error::Detail::AppTypeMismatch(app, fty, at))
         })
     }
 }

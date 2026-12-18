@@ -50,12 +50,92 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     // Both writers of a module's own `.slean`: the value store, and the module pack (spec 017
     // DEC-9) until the benchmark of every use case picks one.
     let packs = dir.join("pack");
-    let result = check(&lean, &dir, None).and_then(|()| {
-        std::fs::create_dir_all(&packs).map_err(|e| format!("{}: {e}", packs.display()))?;
-        check(&lean, &packs, Some("slean-writer=pack"))
-    });
+    let result = check(&lean, &dir, None)
+        .and_then(|()| {
+            std::fs::create_dir_all(&packs).map_err(|e| format!("{}: {e}", packs.display()))?;
+            check(&lean, &packs, Some("slean-writer=pack"))
+        })
+        .and_then(|()| fork_server_cap(&lean, &dir));
     let _ = std::fs::remove_dir_all(&dir);
     result
+}
+
+/// spec 042 FR4: runs of ten environments in one runtime directory keep at most two fork servers
+/// live (`fork_server::MAX_SERVERS`): the first two start one each, the others (every server used
+/// within the last minute) run by themselves; each run answers. The servers are asked to end
+/// afterwards.
+#[cfg(unix)]
+fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
+    use std::io::{BufRead, Write};
+    let runtime = std::env::temp_dir().join(format!("slean-fsc-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
+    let work = dir.join("fork-server-cap");
+    std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
+    std::fs::write(work.join("C.lean"), "#eval 20 + 22\n").map_err(|e| e.to_string())?;
+    let servers = runtime.join("slean");
+    let live = || -> Vec<PathBuf> {
+        std::fs::read_dir(&servers)
+            .map(|rd| {
+                rd.flatten()
+                    .map(|e| e.path())
+                    .filter(|p| {
+                        p.file_name()
+                            .and_then(|n| n.to_str())
+                            .and_then(|n| n.strip_prefix("fork-"))
+                            .and_then(|n| n.strip_suffix(".sock"))
+                            .is_some_and(|h| h.len() == 16)
+                            && std::os::unix::net::UnixStream::connect(p).is_ok()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut result = Ok(());
+    for i in 0..10 {
+        let o = Command::new(lean)
+            .arg("C.lean")
+            .current_dir(&work)
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("FORK_SERVER_CAP_CHECK", i.to_string())
+            .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let out = String::from_utf8_lossy(&o.stdout);
+        let n = live().len();
+        if !o.status.success() || !out.contains("42") {
+            result = Err(format!(
+                "fork server cap: run {i}: {}\n{out}{}",
+                o.status,
+                String::from_utf8_lossy(&o.stderr)
+            ));
+            break;
+        }
+        if n != (i + 1).min(2) {
+            result = Err(format!(
+                "fork server cap: {n} servers live after the runs of {} environments",
+                i + 1
+            ));
+            break;
+        }
+    }
+    for s in live() {
+        if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&s) {
+            let _ = writeln!(c, "{{\"shutdown\": true}}");
+            let mut line = String::new();
+            let _ = std::io::BufReader::new(c).read_line(&mut line);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&runtime);
+    result?;
+    println!("ok: runs of 10 environments kept 2 fork servers live, every run answered");
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn fork_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
+    Ok(())
 }
 
 fn compile(
@@ -375,6 +455,50 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     }
     println!(
         "ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone, P's docstring and ranges when asked for"
+    );
+    // spec 017 FR59: an `--incr-save` snapshot of a file importing P holds P's deferred entries
+    // (its compiler declarations), which `--incr-load` then compiles a changed command with.
+    let incr = |src: &str, flag: &str| -> Result<String, String> {
+        std::fs::write(user.join("Incr.lean"), src).map_err(|e| e.to_string())?;
+        let o = Command::new(lean)
+            .args([
+                "-Dlinter.all=false",
+                "-DElab.inServer=true",
+                "-DstderrAsMessages=false",
+                flag,
+                "Incr.lean",
+            ])
+            .current_dir(&user)
+            .env("LEAN_PATH", &lib)
+            .env_remove("SLEAN_OLEAN")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        if !o.status.success() {
+            return Err(format!(
+                "lean {flag} Incr.lean: {}\n{}{err}",
+                o.status,
+                String::from_utf8_lossy(&o.stdout)
+            ));
+        }
+        Ok(err)
+    };
+    let saved = incr(
+        "import P\n#eval IO.eprintln s!\"first {double 1}\"\n#eval IO.eprintln s!\"second {double 2}\"\n",
+        "--incr-save=incr.snap",
+    )?;
+    let loaded = incr(
+        "import P\n#eval IO.eprintln s!\"first {double 1}\"\n#eval IO.eprintln s!\"changed {double 3}\"\n",
+        "--incr-load=incr.snap",
+    )?;
+    if !saved.contains("second 4") || !loaded.contains("changed 6") || loaded.contains("first 2") {
+        return Err(format!(
+            "--incr-save then --incr-load over a package pack:\nsaved:\n{saved}\nloaded:\n{loaded}"
+        ));
+    }
+    println!(
+        "ok: an --incr-save snapshot over the package pack holds its deferred entries: --incr-load compiles a changed command"
     );
     // spec 017 FR56: the interpreter environment of P (and of the core it imports, from the
     // toolchain's files) reads P's IR and attributes from the package pack's rows.

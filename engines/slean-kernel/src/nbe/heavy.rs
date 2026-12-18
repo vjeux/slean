@@ -126,7 +126,7 @@ impl HeavyGate {
     pub(crate) fn for_run() -> Option<HeavyGate> {
         let budget = match slean_base::tune::<usize>("nbe-heavy-budget-mib") {
             Some(mib) => mib.saturating_mul(1 << 20),
-            None => available_memory()? / 4 * 3,
+            None => usize::try_from(slean_base::mem::available()?).unwrap_or(usize::MAX) / 4 * 3,
         };
         Some(HeavyGate::new(budget))
     }
@@ -182,51 +182,6 @@ impl HeavyGate {
     pub(crate) fn budget(&self) -> usize {
         self.budget
     }
-}
-
-/// The bytes the machine has available (`MemAvailable`) or, when less, the room under the
-/// memory limits of the process's cgroup and its ancestors (cgroup v2: `memory.max` less
-/// `memory.current`); `None` when neither is known.
-pub(crate) fn available_memory() -> Option<usize> {
-    let machine = std::fs::read_to_string("/proc/meminfo").ok().and_then(|s| {
-        let line = s.lines().find(|l| l.starts_with("MemAvailable:"))?;
-        let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-        Some(kb.saturating_mul(1024))
-    });
-    let cgroup = std::fs::read_to_string("/proc/self/cgroup")
-        .ok()
-        .and_then(|s| cgroup_room(&s, &|p| std::fs::read_to_string(p).ok()));
-    let room = match (machine, cgroup) {
-        (Some(a), Some(b)) => a.min(b),
-        (a, b) => a.or(b)?,
-    };
-    Some(usize::try_from(room).unwrap_or(usize::MAX))
-}
-
-/// The room under the memory limits of the cgroup v2 path in `proc_cgroup` (the contents of
-/// `/proc/self/cgroup`) and its ancestors, its files read with `read`.
-fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
-    let path = proc_cgroup
-        .lines()
-        .find_map(|l| l.strip_prefix("0::"))?
-        .trim_end_matches('/');
-    let mut room: Option<u64> = None;
-    let mut p = path;
-    loop {
-        let dir = format!("/sys/fs/cgroup{p}");
-        let max = read(&format!("{dir}/memory.max")).and_then(|s| s.trim().parse::<u64>().ok());
-        let current =
-            read(&format!("{dir}/memory.current")).and_then(|s| s.trim().parse::<u64>().ok());
-        if let (Some(max), Some(current)) = (max, current) {
-            let r = max.saturating_sub(current);
-            room = Some(room.map_or(r, |x| x.min(r)));
-        }
-        match p.rfind('/') {
-            Some(i) if !p.is_empty() => p = &p[..i],
-            _ => break,
-        }
-    }
-    room
 }
 
 #[cfg(test)]
@@ -333,28 +288,5 @@ mod tests {
         gate.release(c, 90);
         assert!(gate.try_reserve(b, 40), "the heavy workers hold nothing");
         assert_eq!(gate.held(), (40, 1));
-    }
-
-    /// spec 014 FR28: the room under a cgroup's limits is the least over it and its ancestors
-    /// that have one.
-    #[test]
-    fn the_room_of_a_cgroup_is_its_tightest_ancestors() {
-        let files = |p: &str| -> Option<String> {
-            Some(
-                match p {
-                    "/sys/fs/cgroup/a/memory.max" => "1000",
-                    "/sys/fs/cgroup/a/memory.current" => "400",
-                    "/sys/fs/cgroup/a/b/memory.max" => "max",
-                    "/sys/fs/cgroup/a/b/memory.current" => "300",
-                    "/sys/fs/cgroup/memory.max" => "10000",
-                    "/sys/fs/cgroup/memory.current" => "1000",
-                    _ => return None,
-                }
-                .to_string(),
-            )
-        };
-        assert_eq!(cgroup_room("0::/a/b\n", &files), Some(600));
-        assert_eq!(cgroup_room("0::/\n", &files), Some(9000));
-        assert_eq!(cgroup_room("1:memory:/x\n", &files), None);
     }
 }

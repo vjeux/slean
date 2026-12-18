@@ -10,7 +10,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::tc::{Detail, Failure, KernelError, R, reject, reject_as};
+use crate::error::{Detail, Failure, KernelError, R, reject, reject_as};
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Options of [`check_export_nbe`] (the same as the reference checker's).
@@ -70,7 +70,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 Ok(None) => {}
                 Err(m) => {
-                    return crate::tc::decline(format!(
+                    return crate::error::decline(format!(
                         "constant '{}' could not be loaded: {m}",
                         self.name_str(cv.name)
                     ));
@@ -437,7 +437,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let loading = self.vk.loading.expect("a worker's loading");
         let b = self.blk();
         let mut tc = super::block::BlockTc::new(b, loading, k as u32);
-        let r = crate::decl::check_generated(&mut tc, &decls[k]);
+        let r = tc.check_generated(&decls[k]);
         let r = tc.finish(r);
         if matches!(&r, Err(e) if e.failure == Failure::Decline) {
             self.blk().reset_session();
@@ -650,7 +650,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// ([`Worker::with_loader`]).
     pub fn add_inductive_decoded(
         &mut self,
-        decode: impl FnOnce(&mut slean_term::Local<'a>) -> crate::inductive::IndDecl,
+        decode: impl FnOnce(&mut slean_term::Local<'a>) -> super::inductive::IndDecl,
     ) -> R<Vec<ConstantInfo>> {
         let loading = self
             .vk
@@ -661,7 +661,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let d = decode(&mut b.st);
         // The block is the check's only own declaration, after every constant of the environment.
         let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
-        let r = crate::inductive::add_inductive(&mut tc, &d);
+        let r = super::inductive::add_inductive(&mut tc, &d);
         let r = tc.finish(r);
         self.blk_settle(r)
     }
@@ -676,7 +676,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let b = self.blk_with_room();
         b.clear_own();
         let mut tc = super::block::BlockTc::new(b, loading, u32::MAX);
-        let r = crate::decl::add_quot(&mut tc);
+        let r = super::quot::add_quot(&mut tc);
         let r = tc.finish(r);
         self.blk_settle(r)
     }
@@ -1042,7 +1042,7 @@ fn check_nbe_impl<
             let (current, started, checked) = (&current[i], &started[i], &checked);
             let h = std::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
-                .stack_size(crate::tc::STACK_SIZE)
+                .stack_size(crate::limits::STACK_SIZE)
                 .spawn_scoped(s, move || {
                     // Sessions sized to this worker's share (spec 014 FR17); a loader of its own
                     // (when the environment does not hold every constant), which holds what its
@@ -1052,7 +1052,7 @@ fn check_nbe_impl<
                     let mut w =
                         Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
                     w.set_theorem_values(opts.theorem_values.clone());
-                    w.set_stack_room(crate::tc::STACK_SIZE);
+                    w.set_stack_room(crate::limits::STACK_SIZE);
                     w.vk.set_heavy_gate(gate);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
                     // The latest declaration (in file order) this worker checked since it last
@@ -1489,7 +1489,7 @@ fn own_ok(d: &ExportDecl, i: usize) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inductive::{IndDecl, IndType};
+    use crate::nbe::inductive::{IndDecl, IndType};
 
     /// spec 014 FR9: whether an inductive block's parameters match is decided definitionally, by
     /// the evaluation-based kernel: a mutual block whose second type's parameter has the first's
