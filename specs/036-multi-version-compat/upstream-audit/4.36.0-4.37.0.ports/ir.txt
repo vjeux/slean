@@ -1,0 +1,7 @@
+# port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), IR lane's ledger: the ported declarations whose Lean
+# source v4.37.0 changed or removed that this lane accounted for, one `<decl>  # <how>` a line,
+# sorted by declaration: re-ported (name the commit), or checked to compute as before (say why).
+# Each lane keeps its own file here (`<lane>.txt`); `cargo xtask port-drift --strict` fails on a
+# declaration two files list.
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod  # re-ported in 63e38ad9e (noNative, IO Bool)
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs  # re-ported in 63e38ad9e (builds noNative)

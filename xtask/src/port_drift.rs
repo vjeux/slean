@@ -9,9 +9,11 @@
 //! (`<sysroot>/src/lean/<Module>.lean`, Lake's under `src/lean/lake/`) is then compared between
 //! the two toolchains.
 //!
-//! A declaration the branch has re-ported, or checked to compute as before, is accounted for in
-//! the transition's `upstream-audit/<base>-<target>.ports.txt` (`<decl>  # <how>`). The report
-//! leaves those out, and `--strict` fails while any change or removal is not accounted for.
+//! A declaration the branch has re-ported, or checked to compute as before, is accounted for in a
+//! lane's file of the transition's `upstream-audit/<base>-<target>.ports/` (`<lane>.txt`, lines
+//! `<decl>  # <how>`: one file per lane, so that lanes never conflict). The report leaves those
+//! out, and `--strict` fails while any change or removal is not accounted for, or a declaration
+//! is accounted for twice.
 
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -22,10 +24,11 @@ pub const USAGE: &str = "  port-drift [--base V] [--crate C] [--diff] [--strict]
       the previous release (--base, default: the upstream-audit manifest's `<base>-<this
       branch's version>`) and this branch's (elan's toolchains, $LEAN_SYSROOT for this branch's):
       changed, removed, unchanged or unlocated (no source range). It prints a table per crate,
-      then each change and removal not yet accounted for in
-      specs/036-multi-version-compat/upstream-audit/<base>-<target>.ports.txt. --crate keeps
-      one crate, --diff prints both texts of each change, and --strict fails on any change or
-      removal not accounted for. --blame REV ends with a draft line for each of them: the
+      then each change and removal not yet accounted for in a lane's file of
+      specs/036-multi-version-compat/upstream-audit/<base>-<target>.ports/ (`<decl>  # <how>`
+      lines). --crate keeps one crate, --diff prints both texts of each change, and --strict
+      fails on any change or removal not accounted for, or one accounted for twice. --blame REV
+      ends with a draft line for each of them: the
       latest commit after REV (the branch point, e.g. `git merge-base origin/main HEAD`) that
       touched the Rust of its exports (each export's function, and the function of its file it
       delegates to), or `NOT TOUCHED` with the export's position. Check each line before
@@ -255,26 +258,44 @@ fn export_names(text: &str) -> Vec<String> {
     out
 }
 
-/// The transition's accounted-for declarations (`<decl>  # <how>` lines; `#` comments and blank
-/// lines skipped).
-fn accounted(path: &Path) -> Result<BTreeSet<String>, String> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Ok(BTreeSet::new());
-    };
-    let mut out = BTreeSet::new();
-    for (k, line) in text.lines().enumerate() {
-        let entry = line.split('#').next().unwrap_or("").trim();
-        if entry.is_empty() {
-            continue;
+/// The transition's accounted-for declarations, each with the places that list it (`file:line`):
+/// the `<decl>  # <how>` lines of the files of `dir` (`<base>-<target>.ports/<lane>.txt`, one per
+/// lane, so that lanes appending never conflict) and of `single` (`<base>-<target>.ports.txt`)
+/// if present. `#` comments and blank lines are skipped; a declaration listed twice is an overlap.
+fn accounted(dir: &Path, single: &Path) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "txt"))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    if single.is_file() {
+        files.push(single.to_path_buf());
+    }
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for path in files {
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        for (k, line) in text.lines().enumerate() {
+            let entry = line.split('#').next().unwrap_or("").trim();
+            if entry.is_empty() {
+                continue;
+            }
+            if entry.contains(char::is_whitespace) {
+                return Err(format!(
+                    "{}:{}: expected `<decl>  # <how it is accounted for>`, got `{line}`",
+                    path.display(),
+                    k + 1
+                ));
+            }
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            out.entry(entry.to_string())
+                .or_default()
+                .push(format!("{name}:{}", k + 1));
         }
-        if entry.contains(char::is_whitespace) {
-            return Err(format!(
-                "{}:{}: expected `<decl>  # <how it is accounted for>`, got `{line}`",
-                path.display(),
-                k + 1
-            ));
-        }
-        out.insert(entry.to_string());
     }
     Ok(out)
 }
@@ -348,10 +369,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         || Toolchain::load(target_root),
     );
     let (b, t) = (b?, t?);
-    let accounted_path = root
-        .join(AUDIT_DIR)
-        .join(format!("{base}-{target}.ports.txt"));
-    let done = accounted(&accounted_path)?;
+    let accounted_path = root.join(AUDIT_DIR).join(format!("{base}-{target}.ports"));
+    let done = accounted(
+        &accounted_path,
+        &root
+            .join(AUDIT_DIR)
+            .join(format!("{base}-{target}.ports.txt")),
+    )?;
     let ports = ported(&root);
     let (mut bfiles, mut tfiles) = (HashMap::new(), HashMap::new());
     let mut table = Vec::new();
@@ -413,7 +437,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             if !changed {
                 continue;
             }
-            if done.contains(r) || done.contains(&r2) {
+            if done.contains_key(r) || done.contains_key(&r2) {
                 c.accounted += 1;
                 continue;
             }
@@ -455,7 +479,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         table.push((krate.clone(), c));
     }
     println!(
-        "Ported declarations whose Lean source differs between {base} and {target}, not yet accounted for in {}:\n\n| crate | exports | declarations | changed | removed | accounted for | unlocated |\n|---|--:|--:|--:|--:|--:|--:|",
+        "Ported declarations whose Lean source differs between {base} and {target}, not yet accounted for in {}/:\n\n| crate | exports | declarations | changed | removed | accounted for | unlocated |\n|---|--:|--:|--:|--:|--:|--:|",
         accounted_path
             .strip_prefix(&root)
             .unwrap_or(&accounted_path)
@@ -485,9 +509,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         print!("{drafts}");
     }
-    if strict && open > 0 {
+    // A declaration two lanes (or one twice) account for: whose is it?
+    let twice: Vec<String> = done
+        .iter()
+        .filter(|(_, places)| places.len() > 1)
+        .map(|(d, places)| format!("`{d}` ({})", places.join(", ")))
+        .collect();
+    if !twice.is_empty() {
+        println!(
+            "\n{} declaration(s) accounted for more than once:\n- {}",
+            twice.len(),
+            twice.join("\n- ")
+        );
+    }
+    if strict && (open > 0 || !twice.is_empty()) {
         return Err(format!(
-            "port-drift (spec 036 FR5): {open} changed or removed ported declaration(s) not accounted for"
+            "port-drift (spec 036 FR5): {open} changed or removed ported declaration(s) not accounted for, {} accounted for more than once",
+            twice.len()
         ));
     }
     Ok(())
@@ -877,20 +915,32 @@ mod tests {
     }
 
     /// spec 036 FR5: the ported declarations are the `lean_export` attributes' names, on one line
-    /// or split over two; an accounted-for line is a declaration and a comment.
+    /// or split over two; an accounted-for line is a declaration and a comment, read from every
+    /// lane's file and the single file, and a declaration two files list is found twice.
     #[test]
     fn exports_and_accounted_lines_are_read() {
         let text = "#[lean_obj::lean_export(\"A.b\", boxed)]\nfn f() {}\n#[lean_obj::lean_export(\n    \"_private.M.0.c._lam_0\",\n    io\n)]\n// lean_export(x) is not a name\n";
         assert_eq!(export_names(text), vec!["A.b", "_private.M.0.c._lam_0"]);
-        let path =
-            std::env::temp_dir().join(format!("port-drift-accounted-{}", std::process::id()));
-        std::fs::write(&path, "# header\nA.b  # re-ported in abc\n\nC.d\n").unwrap();
+        let tmp = std::env::temp_dir().join(format!("port-drift-accounted-{}", std::process::id()));
+        let dir = tmp.join("4.36.0-4.37.0.ports");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("ir.txt"),
+            "# header\nA.b  # re-ported in abc\n\nC.d\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("frontend.txt"), "E.f  # computes as before\nA.b\n").unwrap();
+        std::fs::write(dir.join("notes.md"), "Z.z\n").unwrap();
+        let single = tmp.join("4.36.0-4.37.0.ports.txt");
+        std::fs::write(&single, "G.h\n").unwrap();
+        let done = accounted(&dir, &single).unwrap();
         assert_eq!(
-            accounted(&path).unwrap(),
-            ["A.b", "C.d"].into_iter().map(String::from).collect()
+            done.keys().map(String::as_str).collect::<Vec<_>>(),
+            vec!["A.b", "C.d", "E.f", "G.h"]
         );
-        std::fs::write(&path, "A.b re-ported\n").unwrap();
-        assert!(accounted(&path).is_err());
-        let _ = std::fs::remove_file(&path);
+        assert_eq!(done["A.b"], vec!["frontend.txt:2", "ir.txt:2"]);
+        std::fs::write(dir.join("ir.txt"), "A.b re-ported\n").unwrap();
+        assert!(accounted(&dir, &single).is_err());
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
