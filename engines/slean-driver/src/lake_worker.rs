@@ -10,8 +10,13 @@
 //! instead of every module importing alone; and what a run's elaboration changes (an `initialize`d
 //! reference it writes, a parser it evaluates) ends with its child, as with a `lean` of its own. A
 //! request whose imports lack a module whose initializers an earlier run's import ran here (and
-//! whose effects stay, an `initialize` of Aesop's declaring a rule set) runs in the worker
-//! restarted in place, as a fresh `lean` runs it ([`foreign`], spec 011 FR32's covering rule).
+//! whose effects stay, an `initialize` of Aesop's declaring a rule set) runs in a worker forked
+//! anew, as a fresh `lean` runs it ([`foreign`], spec 011 FR32's covering rule): the process the
+//! build started stays pristine (it imports nothing and runs no initializer) and forks the process
+//! serving the requests ([`serve_requests`]), which hands such a request back to it; before forking
+//! another for it, the pristine process builds the parts of its import closure that packs hold
+//! (spec 017 DEC-9: pure data), which that process and every later one take instead of building
+//! them.
 //!
 //! `lean --lake-worker <MiB>`: past that much anonymous memory (every run's imported environment
 //! stays, `leakEnv`) the worker says so in its answer (`"retire": true`) and ends after it.
@@ -60,22 +65,72 @@ pub fn main() -> i32 {
     // spec 042 FR2: the worker's imports validate their files on its own thread, as the zygote's:
     // threads would outlive them and refuse every later fork.
     slean_olean::prevalidate::disable();
-    // The requests read and the answers written through descriptors of their own (closed on a
-    // restart's exec), not Rust's standard streams, whose locks a child would inherit held.
+    // The requests read and the answers written through descriptors of their own, not Rust's
+    // standard streams, whose locks a child would inherit held.
     let (Ok(input), Ok(output)) = (
         std::io::stdin().as_fd().try_clone_to_owned(),
         std::io::stdout().as_fd().try_clone_to_owned(),
     ) else {
         return 1;
     };
-    let input = std::io::BufReader::new(std::fs::File::from(input));
     let mut out = std::fs::File::from(output);
-    // A restarted worker (`restart`) first answers the request it restarted for, named by its
-    // last argument; a new one says it is ready.
-    let pending = std::env::args().nth(3);
-    if pending.is_none() && writeln!(out, "ready").is_err() {
+    if writeln!(out, "ready").is_err() {
         return 1;
     }
+    // The pristine process: each process serving the requests is forked from here, the first
+    // with no request, a later one for the request the previous one handed back.
+    let mut pending: Option<String> = None;
+    loop {
+        if let Some(file) = pending.as_deref().and_then(request_file) {
+            let _ = slean_lean::env::pack_read::preload_file(&file);
+        }
+        let Ok((back, handed)) = nix::unistd::pipe2(nix::fcntl::OFlag::O_CLOEXEC) else {
+            return 1;
+        };
+        let pid = match slean_rt::task::fork_runtime() {
+            Ok(pid) => pid,
+            Err(e) => {
+                eprintln!("lean {FLAG}: {e}");
+                return 1;
+            }
+        };
+        if pid == 0 {
+            drop(back);
+            std::process::exit(serve_requests(&input, &out, pending.take(), handed));
+        }
+        drop(handed);
+        let mut line = String::new();
+        let _ = std::fs::File::from(back).read_to_string(&mut line);
+        let status = wait(pid);
+        if line.is_empty() {
+            // It ended (the end of the input, its memory budget, a broken stream): so does the
+            // worker.
+            return match status {
+                Ok(nix::sys::wait::WaitStatus::Exited(_, code)) => code,
+                _ => 1,
+            };
+        }
+        pending = Some(line);
+    }
+}
+
+/// In a process forked from the pristine one: the requests, from `pending` (one handed back by
+/// the previous process) then the worker's input, each answered on `out`; one this process's
+/// imports keep from running ([`foreign`]) is handed back on `handed` and the process ends.
+/// Returns the exit code.
+fn serve_requests(
+    input: &std::os::fd::OwnedFd,
+    out: &std::fs::File,
+    pending: Option<String>,
+    handed: std::os::fd::OwnedFd,
+) -> i32 {
+    // Ended with the pristine process.
+    let _ = nix::sys::prctl::set_pdeathsig(nix::sys::signal::Signal::SIGKILL);
+    let (Ok(input), Ok(mut out)) = (input.try_clone(), out.try_clone()) else {
+        return 1;
+    };
+    let mut handed = Some(std::fs::File::from(handed));
+    let input = std::io::BufReader::new(std::fs::File::from(input));
     let lines = pending.map(Ok).into_iter().chain(input.lines());
     for line in lines {
         let Ok(line) = line else {
@@ -98,8 +153,13 @@ pub fn main() -> i32 {
                 match (&declined, foreign(closure.as_ref())) {
                     (None, Some(lacked)) => {
                         slean_base::logln!("lake-worker", "restart {file} {lacked}");
-                        // Returns only when the restart failed: the build runs the module itself.
-                        (id, Err(restart(&line)))
+                        // The pristine process forks a process anew for it.
+                        if let Some(mut h) = handed.take()
+                            && h.write_all(line.as_bytes()).is_ok()
+                        {
+                            return 0;
+                        }
+                        (id, Err("the worker's pristine process is gone".to_string()))
                     }
                     _ => {
                         let answer = serve(&req);
@@ -166,33 +226,12 @@ fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
     Some((argv, std::path::PathBuf::from(cwd)))
 }
 
-/// spec 031 FR66: runs the request `line` in this worker restarted: its executable with its first
-/// arguments (`--lake-worker <MiB>`) and the request, in place of this process (`execv`: the same
-/// process, standard streams and environment, nothing else of its state). A request whose imports
-/// lack a module an earlier run imported runs there, as in a fresh `lean`. Returns why the restart
-/// failed.
-fn restart(line: &str) -> String {
-    use std::ffi::CString;
-    let exe = match std::env::current_exe() {
-        Ok(p) => p,
-        Err(e) => return format!("the worker's executable: {e}"),
-    };
-    let c = |s: &str| CString::new(s).map_err(|e| e.to_string());
-    let args: Result<Vec<CString>, String> = std::env::args()
-        .take(3)
-        .map(|a| c(&a))
-        .chain(std::iter::once(c(line)))
-        .collect();
-    let (exe, args) = match (c(&exe.to_string_lossy()), args) {
-        (Ok(exe), Ok(args)) => (exe, args),
-        (Err(e), _) | (_, Err(e)) => return format!("restarting the worker: {e}"),
-    };
-    // What the run wrote is flushed before the process image is replaced.
-    let _ = std::io::stdout().flush();
-    match nix::unistd::execv(&exe, &args) {
-        Err(e) => format!("restarting the worker: {e}"),
-        Ok(never) => match never {},
-    }
+/// The module file a request runs `lean` on (its command line's `.lean` file, in its directory).
+fn request_file(line: &str) -> Option<std::path::PathBuf> {
+    let req = serde_json::from_str::<Json>(line).ok()?;
+    let (argv, cwd) = command_line(&req)?;
+    let file = argv.iter().find(|a| a.ends_with(".lean"))?;
+    Some(cwd.join(file))
 }
 
 /// The anonymous memory the worker holds, in MiB (`RssAnon` of /proc/self/status).
