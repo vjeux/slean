@@ -1236,8 +1236,6 @@ pub fn elab_attr(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: &Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
-    // version-diff 4.36..4.37 (V4_37): a builtin command elaborator: its table entry is the C symbol, held
-    // on v4.37, so v4.37 runs its compiled original.
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::monad::TermFamily;
@@ -1280,17 +1278,28 @@ pub fn elab_attr(
     }
     let attrs = crate::elab::attributes::elab_attrs_cmd(m, &attr_insts)?;
     let to_erase = LArray::from_vec(to_erase);
-    for ident in slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 4)).iter() {
+    let idents = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 4));
+    for (k, ident) in idents.iter().enumerate() {
         let r = ident.clone();
-        let (ident, attrs, to_erase) = (
+        let (stx, ident, idents, attrs, to_erase) = (
+            lean_obj::Shared::new(stx.clone()),
             lean_obj::Shared::new(ident.clone()),
+            lean_obj::Shared::new(idents.clone()),
             lean_obj::Shared::new(attrs.clone()),
             lean_obj::Shared::new(to_erase.clone()),
         );
         let k = crate::elab::port_util::closure_monadic_fn::<TermFamily>(0, move |t, _| {
-            elab_attr_ident(t, ident.get(), attrs.get(), to_erase.get())
-                .map(|()| lean_obj::Obj::boxed(0))
-                .map_err(|e| e.into_obj())
+            elab_attr_ident(
+                t,
+                stx.get(),
+                ident.get(),
+                idents.get(),
+                k,
+                attrs.get(),
+                to_erase.get(),
+            )
+            .map(|()| lean_obj::Obj::boxed(0))
+            .map_err(|e| e.into_obj())
         });
         crate::elab::builtin_command::with_ref_cmd(m, &r, |m| {
             crate::elab::command::lift_term_elab_m(m, k.into_obj())
@@ -1299,18 +1308,26 @@ pub fn elab_attr(
     Ok(())
 }
 
-/// `elabAttr`'s per-declaration part (under `liftTermElabM`, at the identifier): the declaration
-/// resolved (a built-in simproc's name also accepted), the attributes applied and erased, and a
-/// non-local attribute on an imported declaration recorded for Shake.
+/// `elabAttr`'s per-declaration part (under `liftTermElabM`, at the `k`th identifier `ident` of
+/// `idents`): the declaration resolved (a built-in simproc's name also accepted) and its
+/// deprecation reported, the attributes applied and erased, an automation attribute on a
+/// deprecated declaration reported, and a non-local attribute on an imported declaration recorded
+/// for Shake.
 fn elab_attr_ident(
     t: &mut lean_types::monad::TermM<'_>,
+    stx: &Syntax,
     ident: &Syntax,
+    idents: &LArray<Syntax>,
+    k: usize,
     attrs: &LArray<lean_types::lean::elab::attributes::Attribute>,
     to_erase: &LArray<Name>,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_obj::Value as _;
+    use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+    use lean_types::lean::syntax::RangeApi as _;
     use lean_types::monad::TermFamily;
     // HACK (Lean's): allows `attribute` to disable built-in simprocs.
     let decl_names = match crate::elab::info_tree::main::realize_global_const_with_infos_entry(
@@ -1336,6 +1353,31 @@ fn elab_attr_ident(
         Err(ex) => return Err(ex),
     };
     let decl_name = crate::elab::log::term_ensure_non_ambiguous(t, ident.clone(), decl_names)?;
+    let mut automation_attrs = Vec::new();
+    for a in attrs.iter() {
+        let is_automation = crate::env::attributes::is_automation_attr(a.name());
+        if crate::tactic_meta::helpers::lift_io_core(t.inner().inner(), is_automation)? {
+            automation_attrs.push(a.clone());
+        }
+    }
+    // Tagging a deprecated declaration with an automation attribute is reported below instead
+    let is_deprecated = {
+        let env = {
+            use lean_types::lean::core_m::StateApi as _;
+            t.inner().inner().with_state(|s| s.env().clone())
+        };
+        let deprecated = crate::elab::options::name_of(&["deprecated"]);
+        crate::elab::linter::deprecated::is_deprecated(&env, &decl_name)
+            || attrs.iter().any(|a| *a.name() == deprecated)
+    };
+    if !(attrs.is_empty() || (is_deprecated && !automation_attrs.is_empty())) {
+        crate::elab::linter::deprecated::check_deprecated_at(
+            t.inner_mut(),
+            ident,
+            &decl_name,
+            DeprecationHint::ident(),
+        )?;
+    }
     let exporting = !crate::core::private_name::is_private_name(&decl_name)
         && attrs.iter().any(|a| a.kind() != AttributeKind::Local);
     let n = lean_obj::Shared::new(decl_name.clone());
@@ -1351,6 +1393,47 @@ fn elab_attr_ident(
             t.inner_mut().inner_mut(),
             decl_name.clone(),
             attr_name.clone(),
+        )?;
+    }
+    for attr in &automation_attrs {
+        let insts = slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(stx, 2));
+        // Removing the attribute would also remove it from the other declarations, and removing
+        // the declaration would also remove the other attributes from it
+        let removal_q = if idents.len() == 1 {
+            let range = |s: &Syntax| {
+                crate::data::vocab::syntax::get_range_q(s, false)
+                    .get()
+                    .map(|r| (r.start().byte_idx().clone(), r.stop().byte_idx().clone()))
+            };
+            let attr_range = range(attr.stx());
+            match insts
+                .iter()
+                .position(|inst| range(&arg(inst, 1)) == attr_range)
+            {
+                Some(i) => crate::elab::linter::deprecated::mk_list_removal_suggestion(
+                    t.inner_mut().inner_mut(),
+                    stx,
+                    &insts,
+                    &lean_obj::Nat::small(i),
+                )?,
+                None => None,
+            }
+        } else if insts.len() == 1 {
+            crate::elab::linter::deprecated::mk_list_removal_suggestion(
+                t.inner_mut().inner_mut(),
+                stx,
+                idents,
+                &lean_obj::Nat::small(k),
+            )?
+        } else {
+            None
+        };
+        crate::elab::linter::deprecated::check_deprecated_automation_attr(
+            t.inner_mut(),
+            attr.stx(),
+            &decl_name,
+            attr.name(),
+            removal_q,
         )?;
     }
     let env = {

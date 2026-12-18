@@ -1,14 +1,10 @@
 //! Startup code of `Lean.Linter.Deprecated` (`src/Lean/Linter/Deprecated.lean`): `builtin_initialize
 //! deprecatedAttr : ParametricAttribute DeprecationEntry ← …`, its `initFn` (the attribute's
-//! `getParam`/`afterSet`/`filterExport` lambdas are the compiled ones, as paps). Ported by kernel
-//! perf (the all-Rust finish line's init steps).
-//!
-//! v4.37 rewrote this `initFn` (v4.37.0-rc2: `findConstVal?`, its lambdas renumbered under another
-//! hygiene hash): there it and its lambdas stay compiled (ports-compat.txt `>=4.37 … = pending`), so
-//! this port and its imports of v4.36's lambdas exist only before v4.37.
+//! `getParam`/`afterSet`/`filterExport` lambdas, deprecated_attr_lams.rs's ports, as paps). Ported
+//! by kernel perf (the all-Rust finish line's init steps).
 
-// spec 036 FR4: hygiene hash 182370376 exists only on v4.36 (v4.35's is 1425340232; v4.33, v4.34 and
-// v4.37 have others).
+// Lean v4.37.0's hygiene hash of this `initFn` is 251821608 (v4.36's was 182370376); its lambdas
+// keep their numbers.
 
 use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
@@ -18,13 +14,13 @@ type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 lean_obj::import! {
     /// `initFn._lam_0`, a closure `getParam` takes.
-    pap fn lam_0_pap() -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed" / 1;
+    pap fn lam_0_pap() -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_Deprecated_251821608____hygCtx___hyg_2____boxed" / 1;
     /// `afterSet` (`initFn._lam_1`).
-    pap fn after_set_pap() -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed" / 5;
+    pap fn after_set_pap() -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_Deprecated_251821608____hygCtx___hyg_2____boxed" / 5;
     /// `filterExport` (`initFn._lam_2`, over `false`).
-    pap fn filter_export_pap(b: Obj) -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed" / 4;
+    pap fn filter_export_pap(b: Obj) -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_251821608____hygCtx___hyg_2____boxed" / 4;
     /// `getParam` (`initFn._lam_3`, over its seven captured values).
-    pap fn get_param_pap(lean: Obj, deprecated: Obj, lam_0: Obj, b: Obj, empty: Obj, default_entry: Obj, ext: Obj) -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed" / 12;
+    pap fn get_param_pap(lean: Obj, deprecated: Obj, lam_0: Obj, b: Obj, empty: Obj, default_entry: Obj, ext: Obj) -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_Deprecated_251821608____hygCtx___hyg_2____boxed" / 12;
 }
 
 /// `builtin_initialize deprecatedAttr : ParametricAttribute DeprecationEntry ← let ext ←
@@ -32,7 +28,7 @@ lean_obj::import! {
 /// registerParametricAttributeForExt (ext := ext) { name := `deprecated, descr := "mark
 /// declaration as deprecated", getParam := … }`: its `initFn`, built as the compiled one is.
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.251821608._hygCtx._hyg.2",
     io,
     boxed
 )]

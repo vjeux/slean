@@ -4596,8 +4596,6 @@ pub fn apply_attributes_core(
         lean_types::Boxed<lean_types::lean::attributes::AttributeApplicationTime>,
     >,
 ) -> TermResult<()> {
-    // Held on v4.37 (deprecated declarations and automation attributes are checked there): Rust
-    // callers reach the compiled original.
     {
         use lean_obj::closure::Closure;
         use lean_types::monad::TermFamily;
@@ -4617,6 +4615,20 @@ pub fn apply_attributes_core(
             if is_anonymous {
                 return Ok(Obj::boxed(0));
             }
+            // Like the declaration's body, its attributes may refer to deprecated constants if it
+            // is deprecated
+            let is_deprecated = {
+                use lean_types::lean::elab::attributes::AttributeApi as _;
+                let env = m.inner().inner().with_state(|s| {
+                    use lean_types::lean::core_m::StateApi as _;
+                    s.env().clone()
+                });
+                let deprecated = crate::elab::options::name_of(&["deprecated"]);
+                crate::elab::linter::deprecated::is_deprecated(&env, Name::cast_ref(&caps[0]))
+                    || LArray::<Attribute>::cast_ref(&caps[1])
+                        .iter()
+                        .any(|a| *a.name() == deprecated)
+            };
             let body =
                 Closure::from_monadic_fn_with::<TermFamily>(caps.to_vec(), 0, |m, caps, _args| {
                     (|| -> TermResult<()> {
@@ -4647,8 +4659,15 @@ pub fn apply_attributes_core(
                     .map(|()| Obj::boxed(0))
                     .map_err(|e| e.into_obj())
                 });
-            with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
+            if is_deprecated {
+                without_check_deprecated(m, |m| {
+                    with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
+                })
                 .map_err(|e| e.into_obj())
+            } else {
+                with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
+                    .map_err(|e| e.into_obj())
+            }
         });
         profileit_term(m, "attribute application", &opts, x.into_obj(), anonymous)?;
         Ok(())
@@ -4723,6 +4742,53 @@ fn apply_attribute(
     )
 }
 
+/// `applyAttributesCore`'s check after an attribute of the declaration modifiers' `@[…]` is added:
+/// an automation attribute on a deprecated declaration is reported, the hint removing it from the
+/// list (`Linter.checkDeprecatedAutomationAttr`).
+fn check_deprecated_automation_attr_of(
+    m: &mut TermM<'_>,
+    decl_name: &Name,
+    attr: &lean_types::lean::elab::attributes::Attribute,
+) -> TermResult<()> {
+    use lean_types::init::prelude::PosRawApi as _;
+    use lean_types::lean::elab::attributes::AttributeApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    let Some(attrs_stx) = attr.decl_attrs_stx_q().get().cloned() else {
+        return Ok(());
+    };
+    let is_automation = crate::env::attributes::is_automation_attr(attr.name());
+    if !crate::tactic_meta::helpers::lift_io_core(m.inner().inner(), is_automation)? {
+        return Ok(());
+    }
+    let range = |s: &Syntax| {
+        crate::data::vocab::syntax::get_range_q(s, false)
+            .get()
+            .map(|r| (r.start().byte_idx().clone(), r.stop().byte_idx().clone()))
+    };
+    let insts =
+        slean_init::core_data::init::meta::defs::syntax_get_sep_args(&stx_arg(&attrs_stx, 1));
+    let attr_range = range(attr.stx());
+    let removal_q = match insts
+        .iter()
+        .position(|inst| range(&stx_arg(inst, 1)) == attr_range)
+    {
+        Some(i) => crate::elab::linter::deprecated::mk_list_removal_suggestion(
+            m.inner_mut().inner_mut(),
+            &attrs_stx,
+            &insts,
+            &lean_obj::Nat::small(i),
+        )?,
+        None => None,
+    };
+    crate::elab::linter::deprecated::check_deprecated_automation_attr(
+        m.inner_mut(),
+        attr.stx(),
+        decl_name,
+        attr.name(),
+        removal_q,
+    )
+}
+
 /// The attribute implementation's `add`, under an info node when info trees are enabled.
 fn run_attribute(
     m: &mut TermM<'_>,
@@ -4761,6 +4827,7 @@ fn run_attribute(
     let add = attr_impl.add().clone();
     let kind = attr.kind() as usize;
     let dn = decl_name.clone();
+    let attr_run = attr.clone();
     let run = move |m: &mut TermM<'_>| -> TermResult<()> {
         lean_obj::closure::Closure::cast_ref(&add)
             .call(
@@ -4772,7 +4839,8 @@ fn run_attribute(
                 ],
             )
             .map(|_| ())
-            .map_err(Exception::from_obj)
+            .map_err(Exception::from_obj)?;
+        check_deprecated_automation_attr_of(m, &dn, &attr_run)
     };
     let elaborator = core.r#ref().clone();
     if !m.get_info_state().enabled() {

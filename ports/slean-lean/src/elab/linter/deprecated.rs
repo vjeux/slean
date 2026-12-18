@@ -305,6 +305,269 @@ fn _nat(n: usize) -> Nat {
     Nat::small(n)
 }
 
+// ----- `mkListRemovalSuggestion`, `ownerType?` and `checkDeprecatedAutomationAttr`.
+
+/// `mkListRemovalSuggestion whole elems i`: a suggestion that removes `elems[i]` from the list
+/// `elems` in the source of `whole`, with the separator after it (before it, for the last
+/// element); for the only element, one that removes `whole`. `none` when any of the syntax has no
+/// position in the current file.
+pub fn mk_list_removal_suggestion(
+    c: &mut lean_types::monad::CoreM<'_>,
+    whole: &Syntax,
+    elems: &lean_obj::LArray<Syntax>,
+    i: &Nat,
+) -> R<Option<lean_types::lean::meta::hint::Suggestion>> {
+    use lean_types::init::prelude::PosRawApi as _;
+    use lean_types::lean::syntax::RangeApi as _;
+    let source = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        use lean_types::lean::data::position::FileMapApi as _;
+        c.ctx().to_cold().file_map().source().clone()
+    };
+    // Syntax that a metaprogram parsed from a string has positions in that string, not in the file
+    let same_source =
+        match slean_init::core_data::init::meta::defs::syntax_get_substring_q(whole, true, true)
+            .get()
+        {
+            Some(ss) => {
+                use lean_types::init::prelude::SubstringRawApi as _;
+                ss.str().as_str() == source.as_str()
+            }
+            None => false,
+        };
+    if !same_source {
+        return Ok(None);
+    }
+    let Some(range) = crate::data::vocab::syntax::get_range_q(whole, true)
+        .get()
+        .cloned()
+    else {
+        return Ok(None);
+    };
+    let mut ranges = Vec::with_capacity(elems.len());
+    for e in elems.iter() {
+        match crate::data::vocab::syntax::get_range_q(e, true).get() {
+            Some(r) => ranges.push(r.clone()),
+            None => return Ok(None),
+        }
+    }
+    let Some(i) = i.to_u64().and_then(|i| usize::try_from(i).ok()) else {
+        return Ok(None);
+    };
+    let Some(elem) = ranges.get(i) else {
+        return Ok(None);
+    };
+    let suggestion = |text: LString| {
+        hint_suggestion(
+            text,
+            None,
+            None,
+            Some(whole.clone()),
+            lean_types::lean::meta::hint::DiffGranularity::Auto,
+        )
+    };
+    if ranges.len() == 1 {
+        return Ok(Some(suggestion(LString::new(""))));
+    }
+    let (cut_start, cut_stop) = match ranges.get(i + 1) {
+        Some(next) => (elem.start().clone(), next.start().clone()),
+        None => (ranges[i - 1].stop().clone(), elem.stop().clone()),
+    };
+    let before =
+        slean_rt::string::utf8_extract(&source, range.start().byte_idx(), cut_start.byte_idx());
+    let after =
+        slean_rt::string::utf8_extract(&source, cut_stop.byte_idx(), range.stop().byte_idx());
+    let text = LString::new(&format!("{}{}", before.as_str(), after.as_str()));
+    Ok(Some(suggestion(text)))
+}
+
+/// `ownerType? env declName` (private): the inductive type `declName` is a constructor,
+/// projection or parent projection of, if any.
+pub fn owner_type_q(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    decl_name: &Name,
+) -> Option<Name> {
+    use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
+    use lean_types::lean::environment::{AsyncConstantInfoApi as _, ConstantKind};
+    use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
+    use lean_types::lean::structure::{StructureInfoApi as _, StructureParentInfoApi as _};
+    let ctor_name = crate::core::proj_fns::get_projection_fn_info_q(env.clone(), decl_name.clone())
+        .get()
+        .map(|info| info.ctor_name().clone())
+        .unwrap_or_else(|| decl_name.clone());
+    // `find?` would wait for the body of a definition that is still being elaborated
+    if let Some(c) = crate::env::environment::find_async_q(env.clone(), ctor_name, false)
+        .get()
+        .cloned()
+        && matches!(c.kind(), ConstantKind::Ctor)
+        && let ConstantInfoView::CtorInfo { val } = c.const_info().get().view()
+    {
+        return Some(val.induct().clone());
+    }
+    let struct_name = crate::data::data::name::get_prefix(decl_name);
+    let info = crate::env::structure::get_structure_info_q(env.clone(), struct_name.clone())
+        .get()
+        .cloned()?;
+    if !info
+        .parent_info()
+        .iter()
+        .any(|parent| parent.proj_fn() == decl_name)
+    {
+        return None;
+    }
+    Some(struct_name)
+}
+
+/// `checkDeprecatedAutomationAttr ref declName attrName removal?`: the warning that `declName` is
+/// deprecated but tagged with the automation attribute `attrName` at `ref` (automation uses it
+/// without a deprecation warning), with `removal?` offered as the hint, unless automation only
+/// uses it on terms that mention a deprecated declaration.
+pub fn check_deprecated_automation_attr(
+    m: &mut MetaM<'_>,
+    r: &Syntax,
+    decl_name: &Name,
+    attr_name: &Name,
+    removal_q: Option<lean_types::lean::meta::hint::Suggestion>,
+) -> R<()> {
+    use lean_types::init::prelude::SourceInfoView;
+    with_ref_meta(m, r, |m| {
+        let lo = crate::core::rt::log::get_linter_options(m);
+        if !crate::elab::linter::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo)
+        {
+            return Ok(());
+        }
+        let automation_attr = name(&["linter", "deprecated", "automationAttr"]);
+        let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
+        if !crate::core::rt::options::get_bool(&opts, &automation_attr, true) {
+            return Ok(());
+        }
+        // Not `Core.shouldCheckDeprecated`, which is disabled in the declaration being deprecated
+        if !matches!(
+            slean_init::core_data::init::prelude::syntax_get_head_info(r).view(),
+            SourceInfoView::Original { .. }
+        ) {
+            return Ok(());
+        }
+        let env = m.inner().with_state(|s| {
+            use lean_types::lean::core_m::StateApi as _;
+            s.env().clone()
+        });
+        if !is_deprecated(&env, decl_name) {
+            return Ok(());
+        }
+        // If automation only uses `declName` on terms that mention a deprecated declaration, those
+        // uses go away when that declaration is removed. This holds even for instances, whose use
+        // is not reported, and for the constructors and projections of a deprecated type.
+        let p = lean_obj::closure::Closure::from_fn_with(
+            vec![lean_obj::Value::into_obj(env.clone())],
+            1,
+            |caps, args| {
+                let env =
+                    <lean_types::lean::environment::LeanEnvironment as lean_obj::Value>::cast_ref(
+                        &caps[0],
+                    );
+                let n = Name::from_obj(args.into_iter().next().expect("a name"));
+                let r = is_deprecated(env, &n)
+                    || owner_type_q(env, &n).is_some_and(|t| is_deprecated(env, &t));
+                Obj::boxed(usize::from(r))
+            },
+        );
+        let is_guarded = lean_obj::except::try_catch(
+            m,
+            |m| {
+                crate::env::attributes::is_automation_attr_guarded_by(
+                    m.inner_mut(),
+                    attr_name,
+                    lean_obj::Value::into_obj(p),
+                    decl_name.clone(),
+                    r.clone(),
+                )
+            },
+            |_, _| Ok(false),
+        )?;
+        if is_guarded {
+            return Ok(());
+        }
+        let hint = match removal_q {
+            Some(removal) => crate::meta::hint::message_data_hint(
+                m.inner_mut(),
+                s("Remove the attribute:"),
+                &lean_obj::LArray::from_vec(vec![removal]),
+                None,
+                lean_types::Option::none(),
+                false,
+            )?,
+            None => crate::lean_globals::lean::message::NIL.get().clone(),
+        };
+        let msg = MessageData::compose(
+            MessageData::compose(
+                cat(vec![
+                    s("`"),
+                    of_const_name(decl_name, true),
+                    s("` is deprecated, but the `["),
+                    crate::data::vocab::message::message_of_name(attr_name.clone()),
+                    s("]` attribute lets automation use it without a deprecation warning"),
+                ]),
+                hint,
+            ),
+            note(cat(vec![
+                s(
+                    "Removing the attribute may break proofs that rely on it. If it needs to be kept for now, this warning can be disabled with `set_option ",
+                ),
+                crate::data::vocab::message::message_of_name(automation_attr),
+                s(" false in`"),
+            ])),
+        );
+        log_warning(m, msg)
+    })
+}
+
+/// Port entries of the automation-attribute check.
+pub mod automation_entries {
+    use super::*;
+
+    /// `mkListRemovalSuggestion whole elems i`.
+    #[lean_obj::lean_export(
+        "Lean.Linter.mkListRemovalSuggestion",
+        boxed,
+        red_arg(x0, x1, x2 borrowed, x3 borrowed, void),
+        red_arg_boxed
+    )]
+    pub fn mk_list_removal_suggestion(
+        c: &mut lean_types::monad::CoreM<'_>,
+        whole: Syntax,
+        elems: lean_obj::LArray<Syntax>,
+        i: &Nat,
+    ) -> R<lean_types::Option<lean_types::lean::meta::hint::Suggestion>> {
+        super::mk_list_removal_suggestion(c, &whole, &elems, i).map(lean_types::Option::from_option)
+    }
+    /// `ownerType? env declName` (private).
+    #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.ownerType?")]
+    pub fn owner_type_q(
+        env: lean_types::lean::environment::LeanEnvironment,
+        decl_name: Name,
+    ) -> lean_types::Option<Name> {
+        lean_types::Option::from_option(super::owner_type_q(&env, &decl_name))
+    }
+    /// `checkDeprecatedAutomationAttr ref declName attrName removal?`.
+    #[lean_obj::lean_export("Lean.Linter.checkDeprecatedAutomationAttr", boxed)]
+    pub fn check_deprecated_automation_attr(
+        m: &mut MetaM<'_>,
+        r: Syntax,
+        decl_name: Name,
+        attr_name: Name,
+        removal_q: lean_types::Option<lean_types::lean::meta::hint::Suggestion>,
+    ) -> R<()> {
+        super::check_deprecated_automation_attr(
+            m,
+            &r,
+            &decl_name,
+            &attr_name,
+            removal_q.get().cloned(),
+        )
+    }
+}
+
 // ----- `currentDate`, `mkSinceHint`, `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
 
 use lean_types::init::prelude::Syntax;
