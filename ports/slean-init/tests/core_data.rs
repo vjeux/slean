@@ -1031,10 +1031,10 @@ fn name_repr_and_version_match_lean() {
         r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
         "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
     );
-    assert_eq!(d::version_string().as_str(), "4.36.0");
+    assert_eq!(d::version_string().as_str(), "4.35.0");
     assert_eq!(
         d::githash().as_str(),
-        "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+        "eb6cafb7290e8bd5f2937522d8d804f58f02bafc"
     );
 }
 
@@ -3831,7 +3831,10 @@ fn instance_lambdas_compute_as_their_instances_do() {
     );
     assert_eq!(ord::inst_ord_int_lam(&int(-1), &int(2)), 0);
     assert_eq!(ord::inst_ord_int_lam(&int(7), &int(-7)), 2);
-    assert_eq!(ord::inst_ord_ordering_lam(2).unbox(), Some(2));
+    assert_eq!(
+        ord::ordering_ctor_idx(lean_types::init::data::ord::basic::Ordering::Gt).unbox(),
+        Some(2)
+    );
     // Max/Min.
     assert_eq!(
         (b::bool_inst_max_lam(0, 1), b::bool_inst_min_lam(1, 0)),

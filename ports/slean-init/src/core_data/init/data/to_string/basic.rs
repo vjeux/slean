@@ -155,6 +155,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringNat", module = "Init.Data.ToString.Basic")] pub c_l_insttostringnat "instToStringNat" = { c_l_insttostringnat_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_insttostringnat_closed_0 "instToStringNat._closed_0" = { obj(p_l_nat_reprfast_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringPUnit", module = "Init.Data.ToString.Basic")] pub c_l_insttostringpunit "instToStringPUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instToStringUnit", module = "Init.Data.ToString.Basic")] pub c_l_insttostringunit "instToStringUnit" = { obj(p_l_insttostringpunit_lam_0_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw", module = "Init.Data.ToString.Basic")] pub c_l_insttostringraw "instToStringRaw" = { obj(p_l_substring_raw_internal_tostring_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringRaw_1", module = "Init.Data.ToString.Basic")] pub c_l_insttostringraw_1 "instToStringRaw_1" = { c_l_insttostringnat_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instToStringString", module = "Init.Data.ToString.Basic")] pub c_l_insttostringstring "instToStringString" = { obj(p_l_insttostringstring_lam_0_boxed_0()) } }

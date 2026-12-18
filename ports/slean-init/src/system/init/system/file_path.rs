@@ -324,9 +324,9 @@ pub fn inst_repr_file_path_lam(p: lean_obj::Obj, prec: &lean_obj::Obj) -> lean_o
         .into_obj()
 }
 
-/// `Option Char`'s `==` as `isAbsolute` specializes it (`instBEqOption.beq._at_.
+/// `Option Char`'s `==` as `isAbsolute` specializes it (`Option.instBEq.beq._at_.
 /// System.FilePath.isAbsolute.spec_1`): equal when both `none` or both `some` of one character.
-#[lean_obj::lean_export("instBEqOption.beq._at_.System.FilePath.isAbsolute.spec_1", boxed)]
+#[lean_obj::lean_export("Option.instBEq.beq._at_.System.FilePath.isAbsolute.spec_1", boxed)]
 pub fn option_char_beq_spec(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
     let v = |o: &lean_obj::Obj| o.ctor().map(|c| c.field(0).unbox());
     (v(x) == v(y)) as u8

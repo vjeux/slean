@@ -292,7 +292,7 @@ fn append_before_base(pre: LString, n: Name) -> Name {
 }
 
 /// `Lean.Name.appendBefore n pre`.
-#[lean_obj::lean_export("Lean.Name.appendBefore")]
+#[lean_obj::lean_export("Lean.Name.appendBefore", symbol = "lean_name_append_before")]
 pub fn name_append_before(n: Name, pre: LString) -> Name {
     modify_base(n, |n| append_before_base(pre, n))
 }

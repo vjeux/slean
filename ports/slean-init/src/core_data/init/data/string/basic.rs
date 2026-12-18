@@ -130,3 +130,11 @@ mod offset_of_pos_tests {
 pub fn string_dec_le(a: &lean_obj::LString, b: &lean_obj::LString) -> bool {
     !(b.as_bytes() < a.as_bytes())
 }
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLE", module = "Init.Data.String.Basic")] pub c_l_string_instle "String.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.instLT", module = "Init.Data.String.Basic")] pub c_l_string_instlt "String.instLT" = { boxed(0) } }
+}

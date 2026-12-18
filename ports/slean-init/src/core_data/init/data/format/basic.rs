@@ -507,14 +507,14 @@ lean_obj::import! {
     pap fn p_be(w: Obj, inst: Obj, mpf: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg" / 4;
     pap fn p_be_lam_0(fla: Obj, flb: Obj, gs: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__0___boxed" / 4;
     pap fn p_be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__1" / 6;
-    pap fn p_be_lam_2(indent: Obj, push_newline: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed" / 5;
+    pap fn p_be_lam_8(indent: Obj, push_newline: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__8___boxed" / 5;
     pap fn p_be_lam_3(f: Obj, a: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__3" / 5;
     pap fn p_be_lam_4(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__4" / 5;
     pap fn p_be_lam_5(flb: Obj, is: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5___boxed" / 8;
     pap fn p_be_lam_6(break_here: Obj, w: Obj, inst: Obj, mpf: Obj, end_tags: Obj, tags: Obj, bind: Obj, push_output: Obj, space: Obj, default: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed" / 11;
     pap fn p_be_lam_7(indent: Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7___boxed" / 6;
-    pap fn p_be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__8" / 5;
-    pap fn p_be_lam_9(s: Obj, p: Obj, stop: Obj, indent: Obj, tags: Obj, is: Obj, fla: Obj, flb: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj, gs_with: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9___boxed" / 15;
+    pap fn p_be_lam_9(mpf: Obj, tags: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9" / 5;
+    pap fn p_be_lam_2(s: Obj, p: Obj, stop: Obj, indent: Obj, tags: Obj, is: Obj, fla: Obj, flb: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj, gs_with: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed" / 15;
     pap fn p_be_lam_12(tags: Obj, f: Obj, indent: Obj, is: Obj, gs_with: Obj, w: Obj, inst: Obj, mpf: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__12___boxed" / 9;
     pap fn p_push_group_lam_0(flb: Obj, items: Obj, w: Obj, gs: Obj, pure: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_pushGroup___redArg___lam__0___boxed" / 6;
 }
@@ -758,7 +758,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                         dict::app_bind(&bind, x, k.into_obj())
                     }
                     Some(p) => {
-                        let k = p_be_lam_9(
+                        let k = p_be_lam_2(
                             a0.clone().into_obj(),
                             Nat::from_u64(p as u64).into_obj(),
                             Nat::from_u64(s.len() as u64).into_obj(),
@@ -774,7 +774,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                             bind.clone(),
                             gs_with(),
                         );
-                        let k = p_be_lam_2(
+                        let k = p_be_lam_8(
                             indent,
                             dict::proj(&mpf, PUSH_NEWLINE),
                             bind.clone(),
@@ -837,7 +837,7 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                     let x = dict::app1(&end_tags(), tags);
                     return dict::app_bind(&bind, x, then);
                 }
-                let k = p_be_lam_8(mpf.clone(), tags, bind.clone(), then);
+                let k = p_be_lam_9(mpf.clone(), tags, bind.clone(), then);
                 let k = k.into_obj();
                 let k = p_be_lam_7(indent, mpf.clone(), bind.clone(), k.clone(), k);
                 return dict::app_bind(&bind, dict::proj(&mpf, CURR_COLUMN), k.into_obj());
@@ -879,9 +879,9 @@ pub fn be_lam_1(gs_with: Obj, is: Obj, w: Obj, inst: Obj, mpf: Obj, _unit: Obj) 
     be_obj(w, inst, mpf, dict::app1(&gs_with, is))
 }
 
-/// `be`'s `_lam_2 indent pushNewline bind k _`: `pushNewline indent.toNat >>= k`.
+/// `be`'s `_lam_8 indent pushNewline bind k _`: `pushNewline indent.toNat >>= k`.
 #[lean_obj::lean_export(
-    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_2",
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_8",
     boxed
 )]
 pub fn be_lam_2(indent: &Obj, push_newline: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
@@ -971,18 +971,18 @@ pub fn be_lam_7(indent: &Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj, col: Obj) -
     }
 }
 
-/// `be`'s `_lam_8 tags bind k _`: `endTags tags >>= k`.
-#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_8")]
+/// `be`'s `_lam_9 tags bind k _`: `endTags tags >>= k`.
+#[lean_obj::lean_export("_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_9")]
 pub fn be_lam_8(mpf: Obj, tags: Obj, bind: Obj, k: Obj, _unit: Obj) -> Obj {
     let x = dict::app1(&dict::proj(&mpf, END_TAGS), tags);
     dict::app_bind(&bind, x, k)
 }
 
-/// `be`'s `_lam_9 s p stop … _`: after a text's hard line break, its rest as the next item, the
+/// `be`'s `_lam_2 s p stop … _`: after a text's hard line break, its rest as the next item, the
 /// group re-measured unless it is `disallow`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_9",
+    "_private.Init.Data.Format.Basic.0.Std.Format.be._redArg._lam_2",
     boxed
 )]
 pub fn be_lam_9(

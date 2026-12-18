@@ -813,6 +813,22 @@ pub mod lean_consts {
         pap fn p_l_std_time_year_instreproffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Year_instReprOffset___lam__0___boxed" / 2;
         pap fn p_l_std_time_year_insttostringera_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Year_instToStringEra___lam__0___boxed" / 1;
     }
+    // `instance : HAdd/HSub (unit.Offset) (unit.Offset) (unit.Offset)` of Date/Basic.lean's seven
+    // units, compiled as `Int.add`/`Int.sub`.
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset "Std.Time.instHAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset_1", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset_1 "Std.Time.instHAddOffset_1" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset_2", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset_2 "Std.Time.instHAddOffset_2" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset_3", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset_3 "Std.Time.instHAddOffset_3" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset_4", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset_4 "Std.Time.instHAddOffset_4" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset_5", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset_5 "Std.Time.instHAddOffset_5" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHAddOffset_6", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthaddoffset_6 "Std.Time.instHAddOffset_6" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset "Std.Time.instHSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset_1", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset_1 "Std.Time.instHSubOffset_1" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset_2", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset_2 "Std.Time.instHSubOffset_2" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset_3", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset_3 "Std.Time.instHSubOffset_3" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset_4", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset_4 "Std.Time.instHSubOffset_4" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset_5", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset_5 "Std.Time.instHSubOffset_5" = { obj(p_l_int_sub_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffset_6", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffset_6 "Std.Time.instHSubOffset_6" = { obj(p_l_int_sub_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes", module = "Std.Time.Date.Unit.Month")] pub c_l_private_std_time_date_unit_month_0_std_time_month_ordinal_cumulativesizes "_private.Std.Time.Date.Unit.Month.0.Std.Time.Month.Ordinal.cumulativeSizes" = {
         let v5468_x_1 = nat(334);
         let v5469_x_1 = f_lean_nat_to_int(v5468_x_1.clone());

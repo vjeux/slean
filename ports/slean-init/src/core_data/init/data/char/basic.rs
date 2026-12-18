@@ -1,6 +1,12 @@
 //! Init/Data/Char/Basic.lean (Lean 4, Apache 2.0) (spec 002 FR29).
 
 /// `Char.isWhitespace c`: `c = ' ' || c = '\t' || c = '\r' || c = '\n'`.
+/// `Char.toNat c`: `c.val.toNat`.
+#[lean_obj::lean_export("Char.toNat", boxed)]
+pub fn char_to_nat(c: u32) -> lean_obj::Nat {
+    lean_obj::Nat::from_u64(u64::from(c))
+}
+
 #[lean_obj::lean_export("Char.isWhitespace", boxed)]
 pub fn char_is_whitespace(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\r' | '\n')

@@ -65,6 +65,18 @@ mod tests {
     }
 }
 
+/// `instance : Max Float32 := maxOfLe`'s `max x y` (`_lam_0`): `y` when `x ≤ y`, else `x`.
+#[lean_obj::lean_export("instMaxFloat32._lam_0", boxed)]
+pub fn inst_max_lam_0(x: f32, y: f32) -> f32 {
+    if x <= y { y } else { x }
+}
+
+/// `instance : Min Float32 := minOfLe`'s `min x y` (`_lam_0`): `x` when `x ≤ y`, else `y`.
+#[lean_obj::lean_export("instMinFloat32._lam_0", boxed)]
+pub fn inst_min_lam_0(x: f32, y: f32) -> f32 {
+    if x <= y { x } else { y }
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -73,8 +85,8 @@ pub mod lean_consts {
         pap fn p_l_float32_add_boxed_0() -> lean_obj::closure::Closure = "l_Float32_add___boxed" / 2;
         pap fn p_l_float32_beq_boxed_0() -> lean_obj::closure::Closure = "l_Float32_beq___boxed" / 2;
         pap fn p_l_float32_div_boxed_0() -> lean_obj::closure::Closure = "l_Float32_div___boxed" / 2;
-        pap fn p_l_float32_maximum_boxed_0() -> lean_obj::closure::Closure = "l_Float32_maximum___boxed" / 2;
-        pap fn p_l_float32_minimum_boxed_0() -> lean_obj::closure::Closure = "l_Float32_minimum___boxed" / 2;
+        pap fn p_l_instmaxfloat32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxFloat32___lam__0___boxed" / 2;
+        pap fn p_l_instminfloat32_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinFloat32___lam__0___boxed" / 2;
         pap fn p_l_float32_mul_boxed_0() -> lean_obj::closure::Closure = "l_Float32_mul___boxed" / 2;
         pap fn p_l_float32_neg_boxed_0() -> lean_obj::closure::Closure = "l_Float32_neg___boxed" / 1;
         pap fn p_l_float32_pow_boxed_0() -> lean_obj::closure::Closure = "l_Float32_pow___boxed" / 2;
@@ -88,8 +100,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat32", module = "Init.Data.Float.Float32")] pub c_l_insthomogeneouspowfloat32 "instHomogeneousPowFloat32" = { obj(p_l_float32_pow_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat32", module = "Init.Data.Float.Float32")] pub c_l_instlefloat32 "instLEFloat32" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat32", module = "Init.Data.Float.Float32")] pub c_l_instltfloat32 "instLTFloat32" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat32", module = "Init.Data.Float.Float32")] pub c_l_instmaxfloat32 "instMaxFloat32" = { obj(p_l_float32_maximum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat32", module = "Init.Data.Float.Float32")] pub c_l_instminfloat32 "instMinFloat32" = { obj(p_l_float32_minimum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat32", module = "Init.Data.Float.Float32")] pub c_l_instmaxfloat32 "instMaxFloat32" = { obj(p_l_instmaxfloat32_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat32", module = "Init.Data.Float.Float32")] pub c_l_instminfloat32 "instMinFloat32" = { obj(p_l_instminfloat32_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat32", module = "Init.Data.Float.Float32")] pub c_l_instmulfloat32 "instMulFloat32" = { obj(p_l_float32_mul_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat32", module = "Init.Data.Float.Float32")] pub c_l_instnegfloat32 "instNegFloat32" = { obj(p_l_float32_neg_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat32", module = "Init.Data.Float.Float32")] pub c_l_instrepratomfloat32 "instReprAtomFloat32" = { boxed(0) } }

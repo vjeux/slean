@@ -52,6 +52,18 @@ pub fn abs(x: f64) -> f64 {
     x.abs()
 }
 
+/// `instance : Max Float := maxOfLe`'s `max x y` (`_lam_0`): `y` when `x ≤ y`, else `x`.
+#[lean_obj::lean_export("instMaxFloat._lam_0", boxed)]
+pub fn inst_max_lam_0(x: f64, y: f64) -> f64 {
+    if x <= y { y } else { x }
+}
+
+/// `instance : Min Float := minOfLe`'s `min x y` (`_lam_0`): `x` when `x ≤ y`, else `y`.
+#[lean_obj::lean_export("instMinFloat._lam_0", boxed)]
+pub fn inst_min_lam_0(x: f64, y: f64) -> f64 {
+    if x <= y { x } else { y }
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -60,8 +72,8 @@ pub mod lean_consts {
         pap fn p_l_float_add_boxed_0() -> lean_obj::closure::Closure = "l_Float_add___boxed" / 2;
         pap fn p_l_float_beq_boxed_0() -> lean_obj::closure::Closure = "l_Float_beq___boxed" / 2;
         pap fn p_l_float_div_boxed_0() -> lean_obj::closure::Closure = "l_Float_div___boxed" / 2;
-        pap fn p_l_float_maximum_boxed_0() -> lean_obj::closure::Closure = "l_Float_maximum___boxed" / 2;
-        pap fn p_l_float_minimum_boxed_0() -> lean_obj::closure::Closure = "l_Float_minimum___boxed" / 2;
+        pap fn p_l_instmaxfloat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMaxFloat___lam__0___boxed" / 2;
+        pap fn p_l_instminfloat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMinFloat___lam__0___boxed" / 2;
         pap fn p_l_float_mul_boxed_0() -> lean_obj::closure::Closure = "l_Float_mul___boxed" / 2;
         pap fn p_l_float_neg_boxed_0() -> lean_obj::closure::Closure = "l_Float_neg___boxed" / 1;
         pap fn p_l_float_pow_boxed_0() -> lean_obj::closure::Closure = "l_Float_pow___boxed" / 2;
@@ -75,8 +87,8 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("instHomogeneousPowFloat", module = "Init.Data.Float.Float")] pub c_l_insthomogeneouspowfloat "instHomogeneousPowFloat" = { obj(p_l_float_pow_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLEFloat", module = "Init.Data.Float.Float")] pub c_l_instlefloat "instLEFloat" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instLTFloat", module = "Init.Data.Float.Float")] pub c_l_instltfloat "instLTFloat" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat", module = "Init.Data.Float.Float")] pub c_l_instmaxfloat "instMaxFloat" = { obj(p_l_float_maximum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat", module = "Init.Data.Float.Float")] pub c_l_instminfloat "instMinFloat" = { obj(p_l_float_minimum_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMaxFloat", module = "Init.Data.Float.Float")] pub c_l_instmaxfloat "instMaxFloat" = { obj(p_l_instmaxfloat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("instMinFloat", module = "Init.Data.Float.Float")] pub c_l_instminfloat "instMinFloat" = { obj(p_l_instminfloat_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instMulFloat", module = "Init.Data.Float.Float")] pub c_l_instmulfloat "instMulFloat" = { obj(p_l_float_mul_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instNegFloat", module = "Init.Data.Float.Float")] pub c_l_instnegfloat "instNegFloat" = { obj(p_l_float_neg_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("instReprAtomFloat", module = "Init.Data.Float.Float")] pub c_l_instrepratomfloat "instReprAtomFloat" = { boxed(0) } }

@@ -85,6 +85,26 @@ pub fn beq(a: u32, b: u32) -> bool {
     value(a) == value(b)
 }
 
+/// `Float32.Model.le a b`: `a.unpack.le b.unpack`, IEEE 754's `compareQuietLessEqual`: false on a
+/// `NaN`, and each zero is at most the other.
+fn le(a: u32, b: u32) -> bool {
+    f32::from_bits(a) <= f32::from_bits(b)
+}
+
+/// `instance : Max Float32.Model := Max.leftLeaningOfLE _`'s `max a b` (`_lam_0`): `a` when `b ≤ a`,
+/// else `b`.
+#[lean_obj::lean_export("Float32.Model.instMax._lam_0", boxed)]
+pub fn inst_max_lam_0(a: u32, b: u32) -> u32 {
+    if le(b, a) { a } else { b }
+}
+
+/// `instance : Min Float32.Model := Min.leftLeaningOfLE _`'s `min a b` (`_lam_0`): `a` when `a ≤ b`,
+/// else `b`.
+#[lean_obj::lean_export("Float32.Model.instMin._lam_0", boxed)]
+pub fn inst_min_lam_0(a: u32, b: u32) -> u32 {
+    if le(a, b) { a } else { b }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,37 +141,27 @@ mod tests {
     /// an overflow, infinities of opposite signs, an inexact quotient and a `NaN`.
     #[test]
     fn the_model_computes_as_lean_s_model() {
-        const ROWS: [[u32; 9]; 9] = [
-            [0, 0, 0, 0, 0, 2143289344, 0, 0, 1],
+        const ROWS: [[u32; 7]; 9] = [
+            [0, 0, 0, 0, 0, 2143289344, 1],
+            [0, 2147483648, 0, 0, 2147483648, 2143289344, 1],
+            [1, 2147483649, 0, 2, 2147483648, 3212836864, 0],
             [
-                0, 2147483648, 0, 0, 2147483648, 2143289344, 0, 2147483648, 1,
+                1065353216, 864026624, 1065353216, 1065353215, 864026624, 1266679808, 0,
             ],
             [
-                1, 2147483649, 0, 2, 2147483648, 3212836864, 1, 2147483649, 0,
+                1065353216, 864026625, 1065353217, 1065353215, 864026625, 1266679806, 0,
             ],
             [
-                1065353216, 864026624, 1065353216, 1065353215, 864026624, 1266679808, 1065353216,
-                864026624, 0,
+                2139095039, 2139095039, 2139095040, 0, 2139095040, 1065353216, 1,
             ],
             [
-                1065353216, 864026625, 1065353217, 1065353215, 864026625, 1266679806, 1065353216,
-                864026625, 0,
+                2139095040, 4286578688, 2143289344, 2139095040, 4286578688, 2143289344, 0,
             ],
             [
-                2139095039, 2139095039, 2139095040, 0, 2139095040, 1065353216, 2139095039,
-                2139095039, 1,
+                1065353216, 1077936128, 1082130432, 3221225472, 1077936128, 1051372203, 0,
             ],
             [
-                2139095040, 4286578688, 2143289344, 2139095040, 4286578688, 2143289344, 2139095040,
-                4286578688, 0,
-            ],
-            [
-                1065353216, 1077936128, 1082130432, 3221225472, 1077936128, 1051372203, 1077936128,
-                1065353216, 0,
-            ],
-            [
-                2143289344, 1065353216, 2143289344, 2143289344, 2143289344, 2143289344, 2143289344,
-                2143289344, 0,
+                2143289344, 1065353216, 2143289344, 2143289344, 2143289344, 2143289344, 0,
             ],
         ];
         for r in ROWS {
@@ -172,6 +182,8 @@ pub mod lean_consts {
         fn f_l_float32_model_ofnat(a0: lean_obj::Obj) -> u32 = "l_Float32_Model_ofNat";
         fn f_l_float32_model_pack(a0: &lean_obj::Obj) -> u32 = "l_Float32_Model_pack";
         pap fn p_l_float32_model_add_boxed_0() -> lean_obj::closure::Closure = "l_Float32_Model_add___boxed" / 2;
+        pap fn p_l_float32_model_instmax_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float32_Model_instMax___lam__0___boxed" / 2;
+        pap fn p_l_float32_model_instmin_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float32_Model_instMin___lam__0___boxed" / 2;
         pap fn p_l_float32_model_beq_boxed_0() -> lean_obj::closure::Closure = "l_Float32_Model_beq___boxed" / 2;
         pap fn p_l_float32_model_div_boxed_0() -> lean_obj::closure::Closure = "l_Float32_Model_div___boxed" / 2;
         pap fn p_l_float32_model_mul_boxed_0() -> lean_obj::closure::Closure = "l_Float32_Model_mul___boxed" / 2;
@@ -199,6 +211,8 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instLE", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instle "Float32.Model.instLE" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instLT", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instlt "Float32.Model.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instMax", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instmax "Float32.Model.instMax" = { obj(p_l_float32_model_instmax_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instMin", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instmin "Float32.Model.instMin" = { obj(p_l_float32_model_instmin_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instMul", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instmul "Float32.Model.instMul" = { obj(p_l_float32_model_mul_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instNeg", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instneg "Float32.Model.instNeg" = { obj(p_l_float32_model_neg_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float32.Model.instSub", module = "Init.Data.Float.Model.Float32")] pub c_l_float32_model_instsub "Float32.Model.instSub" = { obj(p_l_float32_model_sub_boxed_0()) } }

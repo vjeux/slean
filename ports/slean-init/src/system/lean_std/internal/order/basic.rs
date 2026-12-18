@@ -71,6 +71,6 @@ pub mod lean_consts {
         let v1364_x_3 = f_l_lean_name_mkstr3(v1358_x_3.clone(), v1358_x_2.clone(), v1358_x_1.clone());
         ctor(3, [v1364_x_3.clone(), v1364_x_2.clone(), v1364_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instCompleteLatticeProp", module = "Std.Internal.Order.Basic")] pub c_l_std_internal_order_instcompletelatticeprop "Std.Internal.Order.instCompleteLatticeProp" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instPartialOrderProp", module = "Std.Internal.Order.Basic")] pub c_l_std_internal_order_instpartialorderprop "Std.Internal.Order.instPartialOrderProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instCompleteLatticeProp", module = "Std.Internal.Order.PropLattice")] pub c_l_std_internal_order_instcompletelatticeprop "Std.Internal.Order.instCompleteLatticeProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instPartialOrderProp", module = "Std.Internal.Order.PropLattice")] pub c_l_std_internal_order_instpartialorderprop "Std.Internal.Order.instPartialOrderProp" = { boxed(0) } }
 }

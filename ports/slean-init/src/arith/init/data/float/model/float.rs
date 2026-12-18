@@ -84,9 +84,49 @@ pub fn beq(a: u64, b: u64) -> bool {
     value(a) == value(b)
 }
 
+/// `Float.Model.le a b`: `a.unpack.le b.unpack`, IEEE 754's `compareQuietLessEqual`: false on a
+/// `NaN`, and each zero is at most the other.
+fn le(a: u64, b: u64) -> bool {
+    f64::from_bits(a) <= f64::from_bits(b)
+}
+
+/// `instance : Max Float.Model := Max.leftLeaningOfLE _`'s `max a b` (`_lam_0`): `a` when `b ≤ a`,
+/// else `b`.
+#[lean_obj::lean_export("Float.Model.instMax._lam_0", boxed)]
+pub fn inst_max_lam_0(a: u64, b: u64) -> u64 {
+    if le(b, a) { a } else { b }
+}
+
+/// `instance : Min Float.Model := Min.leftLeaningOfLE _`'s `min a b` (`_lam_0`): `a` when `a ≤ b`,
+/// else `b`.
+#[lean_obj::lean_export("Float.Model.instMin._lam_0", boxed)]
+pub fn inst_min_lam_0(a: u64, b: u64) -> u64 {
+    if le(a, b) { a } else { b }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 002 FR29: v4.35.0's `Max`/`Min Float.Model` are `leftLeaningOfLE`: `max a b` is `a`
+    /// when `b ≤ a`, else `b`, and `min a b` is `a` when `a ≤ b`, else `b`. With IEEE `≤`, a `NaN`
+    /// operand gives `b`, and each zero is at most the other.
+    #[test]
+    fn max_and_min_lean_left_on_ieee_le() {
+        let (one, two) = (1.0f64.to_bits(), 2.0f64.to_bits());
+        let (pz, nz) = (0.0f64.to_bits(), (-0.0f64).to_bits());
+        assert_eq!(inst_max_lam_0(one, two), two);
+        assert_eq!(inst_max_lam_0(two, one), two);
+        assert_eq!(inst_min_lam_0(one, two), one);
+        assert_eq!(inst_min_lam_0(two, one), one);
+        assert_eq!(inst_max_lam_0(NAN, one), one);
+        assert_eq!(inst_max_lam_0(one, NAN), NAN);
+        assert_eq!(inst_min_lam_0(NAN, one), one);
+        assert_eq!(inst_min_lam_0(one, NAN), NAN);
+        assert_eq!(inst_max_lam_0(pz, nz), pz);
+        assert_eq!(inst_max_lam_0(nz, pz), nz);
+        assert_eq!(inst_min_lam_0(nz, pz), nz);
+    }
     use crate::arith::init::data::float::model::unpacked::round::normalize_spec;
     use crate::arith::num::{int, nat};
     use lean_types::init::data::float::model::unpacked::sign::Sign;
@@ -155,8 +195,8 @@ mod tests {
     /// an overflow, infinities of opposite signs, an inexact quotient and a `NaN`.
     #[test]
     fn the_model_computes_as_lean_s_model() {
-        const ROWS: [[u64; 9]; 10] = [
-            [0, 0, 0, 0, 0, 9221120237041090560, 0, 0, 1],
+        const ROWS: [[u64; 7]; 10] = [
+            [0, 0, 0, 0, 0, 9221120237041090560, 1],
             [
                 0,
                 9223372036854775808,
@@ -164,8 +204,6 @@ mod tests {
                 0,
                 9223372036854775808,
                 9221120237041090560,
-                0,
-                9223372036854775808,
                 1,
             ],
             [
@@ -175,8 +213,6 @@ mod tests {
                 2,
                 9223372036854775808,
                 13830554455654793216,
-                1,
-                9223372036854775809,
                 0,
             ],
             [
@@ -186,8 +222,6 @@ mod tests {
                 4607182418800017407,
                 4368491638549381120,
                 4845873199050653696,
-                4607182418800017408,
-                4368491638549381120,
                 0,
             ],
             [
@@ -197,8 +231,6 @@ mod tests {
                 4607182418800017407,
                 4368491638549381121,
                 4845873199050653694,
-                4607182418800017408,
-                4368491638549381121,
                 0,
             ],
             [
@@ -208,8 +240,6 @@ mod tests {
                 0,
                 9218868437227405312,
                 4607182418800017408,
-                9218868437227405311,
-                9218868437227405311,
                 1,
             ],
             [
@@ -219,8 +249,6 @@ mod tests {
                 9218868437227405312,
                 18442240474082181120,
                 9221120237041090560,
-                9218868437227405312,
-                18442240474082181120,
                 0,
             ],
             [
@@ -230,15 +258,11 @@ mod tests {
                 13835058055282163712,
                 4613937818241073152,
                 4599676419421066581,
-                4613937818241073152,
-                4607182418800017408,
                 0,
             ],
             [
                 9221120237041090560,
                 4607182418800017408,
-                9221120237041090560,
-                9221120237041090560,
                 9221120237041090560,
                 9221120237041090560,
                 9221120237041090560,
@@ -252,8 +276,6 @@ mod tests {
                 9223372036854775809,
                 0,
                 4607182418800017406,
-                4503599627370496,
-                4503599627370495,
                 0,
             ],
         ];
@@ -275,6 +297,8 @@ pub mod lean_consts {
         fn f_l_float_model_ofnat(a0: lean_obj::Obj) -> u64 = "l_Float_Model_ofNat";
         fn f_l_float_model_pack(a0: &lean_obj::Obj) -> u64 = "l_Float_Model_pack";
         pap fn p_l_float_model_add_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_add___boxed" / 2;
+        pap fn p_l_float_model_instmax_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_instMax___lam__0___boxed" / 2;
+        pap fn p_l_float_model_instmin_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_instMin___lam__0___boxed" / 2;
         pap fn p_l_float_model_beq_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_beq___boxed" / 2;
         pap fn p_l_float_model_div_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_div___boxed" / 2;
         pap fn p_l_float_model_mul_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_mul___boxed" / 2;
@@ -299,6 +323,8 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLE", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instle "Float.Model.instLE" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLT", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instlt "Float.Model.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMax", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instmax "Float.Model.instMax" = { obj(p_l_float_model_instmax_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMin", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instmin "Float.Model.instMin" = { obj(p_l_float_model_instmin_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMul", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instmul "Float.Model.instMul" = { obj(p_l_float_model_mul_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instNeg", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instneg "Float.Model.instNeg" = { obj(p_l_float_model_neg_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instSub", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instsub "Float.Model.instSub" = { obj(p_l_float_model_sub_boxed_0()) } }

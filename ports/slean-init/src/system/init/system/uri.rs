@@ -54,7 +54,7 @@ fn decode(raw: &[u8]) -> Vec<u8> {
 
 /// `System.Uri.UriEscape.decodeUri uri`: `%HH` escapes decoded (a sequence of them may encode one
 /// character in UTF-8); `String.fromUTF8!` panics on bytes that are not UTF-8, giving `""`.
-#[lean_obj::lean_export("System.Uri.UriEscape.decodeUri")]
+#[lean_obj::lean_export("System.Uri.UriEscape.decodeUri", boxed)]
 pub fn decode_uri(uri: &LString) -> LString {
     match String::from_utf8(decode(uri.as_str().as_bytes())) {
         Ok(s) => LString::new(&s),
@@ -78,7 +78,7 @@ pub fn decode_uri(uri: &LString) -> LString {
 }
 
 /// `System.Uri.unescapeUri s`: `UriEscape.decodeUri s`.
-#[lean_obj::lean_export("System.Uri.unescapeUri")]
+#[lean_obj::lean_export("System.Uri.unescapeUri", boxed)]
 pub fn unescape_uri(s: &LString) -> LString {
     decode_uri(s)
 }
@@ -173,7 +173,7 @@ fn normalize_drive_expression(p: &str) -> String {
 
 /// `System.Uri.fileUriToPath? uri`: the unescaped URI without its `file://` prefix and host name
 /// (up to the first `/`); `none` for another scheme.
-#[lean_obj::lean_export("System.Uri.fileUriToPath?")]
+#[lean_obj::lean_export("System.Uri.fileUriToPath?", boxed)]
 pub fn file_uri_to_path_q(uri: &LString) -> Option<FilePath> {
     let s = unescape_uri(uri);
     let Some(p) = s.as_str().strip_prefix("file://") else {
