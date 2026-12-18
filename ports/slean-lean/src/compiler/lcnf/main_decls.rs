@@ -279,9 +279,6 @@ pub mod driver_entries {
 }
 
 lean_obj::import! {
-    /// `resumeCompilation._lam_1` (`fun s => declNames.foldl (·.erase) s`) over its exported
-    /// entry, `declNames` fixed.
-    pap fn resume_erase_closure(decl_names: lean_obj::LArray<Name>) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_resumeCompilation___lam__1___boxed" / 2;
     fn st_ref_get_c(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
 }
 
@@ -335,7 +332,10 @@ pub fn resume_compilation(
     );
     let opts =
         crate::data::data::options::set_bool(opts, name(&["compiler", "postponeCompile"]), false);
-    let erase = resume_erase_closure(decl_names.clone());
+    let erase =
+        lean_obj::closure::Closure::from_fn_with(vec![decl_names.into_obj()], 1, |caps, a| {
+            resume_compilation_lam_1(&caps[0], a[0].clone())
+        });
     let ext2 = ext.clone();
     m.modify_env(move |env| {
         crate::env::env_extension::simple_modify_state(ext2, env, erase.into_obj())
@@ -1010,9 +1010,8 @@ fn run_body(
     Ok(())
 }
 
-/// `resumeCompilation._lam_1` (src/Lean/Compiler/LCNF/Main.lean): `fun s => declNames.foldl
-/// (·.erase) s` over `postponedCompileDeclsExt`'s `NameMap` state.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation._lam_1", boxed)]
+/// `resumeCompilation`'s state updater: `fun s => declNames.foldl (·.erase) s` over
+/// `postponedCompileDeclsExt`'s `NameMap` state.
 pub fn resume_compilation_lam_1(decl_names: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_obj::Value as _;
     use slean_rt::containers::TreeMapExt as _;

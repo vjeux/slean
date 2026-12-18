@@ -211,7 +211,7 @@ impl Check {
                 cat([
                     s("LCNF parameter mismatch at `"),
                     of_name(p.binder_name()),
-                    s("`, does not match value in local context"),
+                    s("`, does not value in local context"),
                 ]),
             );
         }
@@ -420,7 +420,7 @@ impl Check {
             let msg = cat([
                 s("LCNF local function declaration mismatch at `"),
                 of_name(fd.binder_name()),
-                s("`, declaration in local context does not match"),
+                s("`, declaration in local context does match"),
             ]);
             return throw(m, msg);
         }
@@ -477,7 +477,7 @@ impl Check {
                             of_nat(val.num_fields()),
                             s(" fields, but alternative has # "),
                             of_nat(&Nat::small(params.len())),
-                            s(" parameters"),
+                            s(" alternatives"),
                         ]);
                         return throw(m, msg);
                     }

@@ -238,8 +238,30 @@ impl ToMono {
                 decl_name, args, ..
             } => {
                 let arg_at = |i: usize| args.get(i).cloned().unwrap_or_else(Arg::erased);
-                // v4.33 and v4.34: `Decidable` is `Bool` at run time.
-
+                // v4.34.1: `Decidable` is `Bool` at run time.
+                if name_is2(decl_name, "Decidable", "isTrue") {
+                    return Ok(LetValue::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("Bool")),
+                            LString::new("true"),
+                        ),
+                        List::nil(),
+                        no_args(),
+                    ));
+                }
+                if name_is2(decl_name, "Decidable", "isFalse") {
+                    return Ok(LetValue::r#const(
+                        Name::str(
+                            Name::str(Name::anonymous(), LString::new("Bool")),
+                            LString::new("false"),
+                        ),
+                        List::nil(),
+                        no_args(),
+                    ));
+                }
+                if name_is2(decl_name, "Decidable", "decide") {
+                    return Ok(arg_to_let_value(&arg_at(1)));
+                }
                 if name_is2(decl_name, "Quot", "mk") {
                     return Ok(arg_to_let_value(&arg_at(2)));
                 }
@@ -282,13 +304,53 @@ impl ToMono {
                 )?
                 .get()
                 .cloned();
-                // v4.33 and v4.34: a call of a declaration whose mono body is only
+                // v4.34.1: a call of a declaration whose mono body is only
                 // `let r := f._redArg ..; return r` calls `f._redArg` itself.
-
-                let args2 = match mono {
-                    Some(mono) => self.args_with_fn_type(args, mono.to_signature().r#type()),
-                    None => self.args(args),
-                };
+                if let Some(mono) = mono {
+                    let sig = mono.to_signature();
+                    let params = sig.params();
+                    if args.len() >= params.len()
+                        && let DeclValueView::Code { code } = mono.value().view()
+                        && let CodeView::Let { decl: ld, k } = code.view()
+                        && let LetValueView::Const {
+                            decl_name: call_name,
+                            args: call_args,
+                            ..
+                        } = ld.value().view()
+                        && let CodeView::Return { fvar_id: ret_fv } = k.view()
+                    {
+                        let red_arg_name = slean_init::core_data::init::prelude::name_append(
+                            decl_name.clone(),
+                            Name::str(Name::anonymous(), LString::new("_redArg")),
+                        );
+                        if call_name.key_eq(&red_arg_name) && ret_fv.key_eq(ld.fvar_id()) {
+                            let mut out = Vec::new();
+                            let mut arg_idx = 0usize;
+                            for red_arg in call_args.iter() {
+                                if let ArgView::Fvar { fvar_id } = red_arg.view() {
+                                    while arg_idx < params.len()
+                                        && !params[arg_idx].fvar_id().key_eq(fvar_id)
+                                    {
+                                        arg_idx += 1;
+                                    }
+                                    out.push(self.arg(&arg_at(arg_idx)));
+                                    arg_idx += 1;
+                                }
+                            }
+                            for a in args.iter().skip(params.len()) {
+                                out.push(self.arg(a));
+                            }
+                            return Ok(LetValue::r#const(
+                                red_arg_name,
+                                List::nil(),
+                                LArray::from_vec(out),
+                            ));
+                        }
+                    }
+                    let args2 = self.args_with_fn_type(args, sig.r#type());
+                    return Ok(LetValue::r#const(decl_name.clone(), List::nil(), args2));
+                }
+                let args2 = self.args(args);
                 Ok(LetValue::r#const(decl_name.clone(), List::nil(), args2))
             }
             LetValueView::Fvar { fvar_id, args } => {
@@ -692,10 +754,55 @@ impl ToMono {
         Ok(Code::r#let(decl, k))
     }
 
+    /// `decToMono c`: convert `cases` on `Decidable` to `cases` on `Bool` (v4.34.1).
+    fn cases_dec(&mut self, m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
+        let result_type = to_mono_type(m.inner_mut(), c.result_type())?;
+        let mut alts = Vec::with_capacity(c.alts().len());
+        for alt in c.alts().iter() {
+            match alt.view() {
+                AltView::Default { code } => {
+                    let k = self.code(m, code)?;
+                    alts.push(Alt::default(k));
+                }
+                AltView::Alt {
+                    ctor_name,
+                    params,
+                    code,
+                } => {
+                    crate::compiler::lcnf::compiler_m_ports::entries::erase_params(
+                        m,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
+                        params,
+                    )?;
+                    let b = if name_is2(ctor_name, "Decidable", "isTrue") {
+                        "true"
+                    } else {
+                        "false"
+                    };
+                    let ctor = Name::str(
+                        Name::str(Name::anonymous(), LString::new("Bool")),
+                        LString::new(b),
+                    );
+                    let k = self.code(m, code)?;
+                    alts.push(Alt::alt(ctor, LArray::new(), k));
+                }
+                _ => unreachable!("ToMono: impure alt"),
+            }
+        }
+        Ok(Code::cases(Cases::mk(
+            Name::str(Name::anonymous(), LString::new("Bool")),
+            result_type,
+            c.discr().clone(),
+            LArray::from_vec(alts),
+        )))
+    }
+
     /// `Code.toMono`'s `cases`.
     fn cases(&mut self, m: &mut CompilerM<'_>, code: &Code, c: &Cases) -> Res<Code> {
         let t = c.type_name();
-
+        if name_is1(t, "Decidable") {
+            return self.cases_dec(m, c);
+        }
         if name_is1(t, "Nat") {
             return self.cases_nat(m, c);
         }

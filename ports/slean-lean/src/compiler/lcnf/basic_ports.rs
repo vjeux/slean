@@ -2318,61 +2318,6 @@ pub mod entries {
             _ => false,
         }
     }
-
-    /// `CtorInfo.checkValid info` (lines 162–168): the runtime's limits on a constructor's tag,
-    /// fields and scalar bytes (`maxCtorTag`, `maxCtorFields`, `maxCtorScalarsSize`, read from
-    /// their compiled globals).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CtorInfo.checkValid", boxed)]
-    pub fn ctor_info_check_valid(
-        m: &mut lean_types::monad::CoreM<'_>,
-        info: lean_types::lean::compiler::lcnf::basic::CtorInfo,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        // A value past u64 compares past every limit, as the Nat it is.
-        let big = |n: &Nat| n.to_u64().map_or(u128::MAX, u128::from);
-        let is_ref = !info.size().is_zero() || !info.usize().is_zero() || !info.ssize().is_zero();
-        let name = || {
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                info.name().clone(),
-                true,
-            )
-            .as_str()
-            .to_string()
-        };
-        let problem = if big(info.cidx())
-            > big(crate::lean_globals::lean::runtime::MAX_CTOR_TAG.get())
-            && is_ref
-        {
-            Some(format!(
-                "tag for constructor '{}' is too big, this is a limitation of the current runtime",
-                name()
-            ))
-        } else if big(info.size()) >= big(crate::lean_globals::lean::runtime::MAX_CTOR_FIELDS.get())
-        {
-            // `!info.size < maxCtorFields`
-            Some(format!("constructor '{}' has too many fields", name()))
-        } else if big(info.ssize()).saturating_add(
-            big(info.usize())
-                .saturating_mul(big(crate::lean_globals::lean::runtime::USIZE_SIZE.get())),
-        ) >= big(crate::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get())
-        {
-            // `!info.ssize + info.usize * usizeSize < maxCtorScalarsSize`
-            Some(format!(
-                "constructor '{}' has too many scalar fields",
-                name()
-            ))
-        } else {
-            None
-        };
-        match problem {
-            None => Ok(()),
-            Some(s) => {
-                let msg = crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new(&s),
-                );
-                Err(crate::compiler::lcnf::types::throw_core_error(m, msg))
-            }
-        }
-    }
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

@@ -101,7 +101,7 @@ fn bind_go(
             if !jps.contains(&FKey(fvar_id.clone())) {
                 return throw_error(
                     m,
-                    "`Code.bind` failed, it contains an out-of-scope join point",
+                    "`Code.bind` failed, it contains a out of scope join point",
                 );
             }
             Ok(c.clone())

@@ -4,7 +4,7 @@
 //! Lean's.
 
 use crate::compiler::to_ir_type::{name_to_ir_type, to_ir_type};
-use crate::compiler_ir::compiler::ir::basic::{ir_type_is_scalar, mk_dummy_extern_decl};
+use crate::compiler_ir::compiler::ir::basic::mk_dummy_extern_decl;
 use crate::compiler_ir::compiler::ir::compiler_m::add_decl_to_env;
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat};
@@ -106,8 +106,8 @@ impl Builder {
         let v = p.view();
         let x = self.bind_var(v.fvar_id);
         let ty = to_ir_type(v.r#type);
-        // v4.35 on: a scalar parameter is never borrowed.
-        let borrow = v.borrow && !ir_type_is_scalar(&ty);
+        // v4.34.1: `borrow := p.borrow`.
+        let borrow = v.borrow;
         ir::Param::mk(x, borrow, ty)
     }
 

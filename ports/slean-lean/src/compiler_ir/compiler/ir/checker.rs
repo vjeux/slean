@@ -278,16 +278,16 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                // `!c.size < maxCtorFields`
-                if v.size >= MAX_CTOR_FIELDS.get() {
+                // v4.34.1: `c.size > maxCtorFields`
+                if v.size > MAX_CTOR_FIELDS.get() {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many fields", name()),
                     );
                 }
                 let scalars = v.ssize.add(&v.usize.mul(USIZE_SIZE.get()));
-                // `!c.ssize + c.usize * usizeSize < maxCtorScalarsSize`
-                if &scalars >= MAX_CTOR_SCALARS_SIZE.get() {
+                // v4.34.1: `c.ssize + c.usize * usizeSize > maxCtorScalarsSize`
+                if &scalars > MAX_CTOR_SCALARS_SIZE.get() {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many scalar fields", name()),
@@ -589,4 +589,31 @@ pub fn check_decls(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<Obj> {
         check_decl_in(m, &index, d)?;
     }
     Ok(Obj::boxed(0))
+}
+
+/// `Lean.IR.Checker.maxCtorFields` (v4.34.1: `getMaxCtorFields ()`).
+#[lean_obj::lean_export("Lean.IR.Checker.maxCtorFields", module = "Lean.Compiler.IR.Checker")]
+pub fn max_ctor_fields() -> Nat {
+    Nat::from_u64(slean_rt::lean::LEAN_MAX_CTOR_FIELDS as u64)
+}
+
+/// `Lean.IR.Checker.maxCtorScalarsSize` (v4.34.1: `getMaxCtorScalarsSize ()`).
+#[lean_obj::lean_export(
+    "Lean.IR.Checker.maxCtorScalarsSize",
+    module = "Lean.Compiler.IR.Checker"
+)]
+pub fn max_ctor_scalars_size() -> Nat {
+    Nat::from_u64(slean_rt::lean::LEAN_MAX_CTOR_SCALARS_SIZE as u64)
+}
+
+/// `Lean.IR.Checker.maxCtorTag` (v4.34.1: `getMaxCtorTag ()`).
+#[lean_obj::lean_export("Lean.IR.Checker.maxCtorTag", module = "Lean.Compiler.IR.Checker")]
+pub fn max_ctor_tag() -> Nat {
+    Nat::from_u64(slean_rt::lean::LeanMaxCtorTag as u64)
+}
+
+/// `Lean.IR.Checker.usizeSize` (v4.34.1: `getUSizeSize ()`).
+#[lean_obj::lean_export("Lean.IR.Checker.usizeSize", module = "Lean.Compiler.IR.Checker")]
+pub fn usize_size() -> Nat {
+    Nat::from_u64(std::mem::size_of::<usize>() as u64)
 }

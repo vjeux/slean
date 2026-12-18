@@ -178,7 +178,6 @@ struct Reduce {
     decl_name: Name,
     aux_decl_name: Name,
     param_mask: Vec<bool>,
-    all_unused: bool,
 }
 
 impl Reduce {
@@ -198,20 +197,12 @@ impl Reduce {
                         LetValueView::Const {
                             decl_name, args, ..
                         } if decl_name.key_eq(&self.decl_name) => {
-                            let args_new: LArray<Arg> = if self.all_unused {
-                                // `#[.erased] ++ args.drop mask.size`: over-application kept.
-                                std::iter::once(Arg::erased())
-                                    .chain(args.iter().skip(self.param_mask.len()).cloned())
-                                    .collect()
-                            } else {
-                                args.iter()
-                                    .enumerate()
-                                    .filter(|(i, _)| {
-                                        self.param_mask.get(*i).copied().unwrap_or(true)
-                                    })
-                                    .map(|(_, a)| a.clone())
-                                    .collect()
-                            };
+                            let args_new: LArray<Arg> = args
+                                .iter()
+                                .enumerate()
+                                .filter(|(i, _)| self.param_mask.get(*i).copied().unwrap_or(true))
+                                .map(|(_, a)| a.clone())
+                                .collect();
                             let value = LetValue::r#const(
                                 self.aux_decl_name.clone(),
                                 List::nil(),
@@ -300,17 +291,11 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
         DeclValueView::Extern { .. } => return Ok(LArray::from_vec(vec![decl])),
     };
     let sig = decl.to_signature().clone();
-    if sig.params().is_empty() {
-        return Ok(LArray::from_vec(vec![decl]));
-    }
     let used = collect_used_params(&decl);
-    // v4.33 and v4.34 also leave a declaration that uses none of its parameters alone (it would
-    // become a constant); v4.35 on gives it a dummy `void` parameter instead.
-    if used.size() == sig.params().len() || false {
+    // v4.34.1: leave a declaration alone when all or none of its params are used.
+    if used.size() == sig.params().len() || used.is_empty() {
         return Ok(LArray::from_vec(vec![decl]));
     }
-    // With every parameter unused, a dummy `void` parameter keeps the declaration a function.
-    let all_unused = used.is_empty();
     crate::core::rt::trace::trace(
         &mut CompilerTrace(m),
         &Name::str(
@@ -344,33 +329,16 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
         .collect();
     // `mkAuxDecl`.
     let aux_decl = {
-        let params: LArray<Param> = if all_unused {
-            let dummy = crate::compiler::closed!(
-                Name,
-                Name::str(Name::anonymous(), LString::new("_dummy"))
-            );
-            let p = crate::compiler::lcnf::compiler_m_ports::entries::mk_param(
-                m,
-                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                dummy,
-                crate::lean_globals::lean::compiler::lcnf::types::VOID
-                    .get()
-                    .clone(),
-                false,
-            )?;
-            LArray::from_vec(vec![p])
-        } else {
-            sig.params()
-                .iter()
-                .filter(|p| used.contains(p.fvar_id()))
-                .cloned()
-                .collect()
-        };
+        let params: LArray<Param> = sig
+            .params()
+            .iter()
+            .filter(|p| used.contains(p.fvar_id()))
+            .cloned()
+            .collect();
         let reduce = Reduce {
             decl_name: sig.name().clone(),
             aux_decl_name: aux_name.clone(),
             param_mask: mask.clone(),
-            all_unused,
         };
         let value = DeclValue::code(reduce.reduce(m, &code)?);
         let ty = crate::compiler::lcnf::infer_type::entries::code_infer_type(
@@ -402,15 +370,12 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
             .iter()
             .map(|p| i.internalize_param(p))
             .collect();
-        let args: LArray<Arg> = if all_unused {
-            LArray::from_vec(vec![Arg::erased()])
-        } else {
-            mask.iter()
-                .zip(params.iter())
-                .filter(|(used, _)| **used)
-                .map(|(_, p)| Arg::fvar(p.fvar_id().clone()))
-                .collect()
-        };
+        let args: LArray<Arg> = mask
+            .iter()
+            .zip(params.iter())
+            .filter(|(used, _)| **used)
+            .map(|(_, p)| Arg::fvar(p.fvar_id().clone()))
+            .collect();
         let x = crate::compiler::closed!(Name, Name::str(Name::anonymous(), LString::new("_x")));
         let let_decl = crate::compiler::lcnf::infer_type::entries::mk_aux_let_decl(
             m,
@@ -551,7 +516,6 @@ pub mod entries {
             decl_name: ctx.decl_name().clone(),
             aux_decl_name: ctx.aux_decl_name().clone(),
             param_mask: ctx.param_mask().iter().map(|b| b.get()).collect(),
-            all_unused: ctx.all_unused(),
         };
         r.reduce(m.inner_mut(), &code)
     }

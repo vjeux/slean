@@ -146,6 +146,14 @@ pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -
 )]
 pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>) -> Res<Arg> {
     let env = m.inner().inner().env();
+    let f = crate::compiler_ir::compiler::c_simp_attr::replace_constant_q(
+        m.inner_mut().inner_mut(),
+        env.clone(),
+        &f,
+    )?
+    .get()
+    .cloned()
+    .unwrap_or(f);
     let ExprView::Const { decl_name, us } = f.view() else {
         unreachable!("visitAppDefaultConst: not a constant");
     };
@@ -207,10 +215,7 @@ fn lc_proof_name() -> Name {
 }
 
 /// `isLCProof e` (ToLCNF.lean): `e.isAppOfArity ``lcProof 1`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.isLCProof",
-    boxed
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.isLCProof", boxed)]
 pub fn is_lc_proof(e: &Expr) -> bool {
     use slean_rt::containers::key::Key;
     match e.view() {
@@ -222,7 +227,7 @@ pub fn is_lc_proof(e: &Expr) -> bool {
 }
 
 /// `mkLcProof p`: `mkApp (mkConst ``lcProof []) p`.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkLcProof")]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkLcProof")]
 pub fn mk_lc_proof(p: Expr) -> Expr {
     Expr::app(
         crate::compiler::closed!(
@@ -235,9 +240,7 @@ pub fn mk_lc_proof(p: Expr) -> Expr {
 
 /// `etaReduceImplicit e`: an implicit lambda `fun {x} => f x`, `x` not free in `f`, becomes `f`,
 /// under any nesting of implicit lambdas. `bi.isImplicit` is `.implicit` only.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.etaReduceImplicit"
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.etaReduceImplicit")]
 pub fn eta_reduce_implicit(e: Expr) -> Expr {
     use crate::core::rt::views::ExprUpdate;
     use lean_types::lean::expr::BinderInfo;
@@ -305,10 +308,7 @@ pub fn is_type_former_type_quick(
 /// `mustEtaExpand env e`: whether `e`'s head constant is a recursor, constructor or quotient, a
 /// `casesOn`-like or `noConfusion` declaration, a projection function or `Eq.ndrec` (Lean's `||`
 /// order).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mustEtaExpand",
-    boxed
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mustEtaExpand", boxed)]
 pub fn must_eta_expand(env: lean_types::lean::environment::LeanEnvironment, e: &Expr) -> bool {
     use lean_types::lean::declaration::ConstantInfoView;
     use slean_rt::containers::key::Key;
@@ -455,7 +455,7 @@ fn apply_to_any(m: &mut ToLcnfM<'_>, ty: Expr) -> Expr {
 }
 
 /// `applyToAny type`, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.applyToAny", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.applyToAny", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn apply_to_any_entry(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<Expr> {
     Ok(apply_to_any(m, ty.clone()))
 }
@@ -489,13 +489,13 @@ fn with_new_scope<T>(m: &mut ToLcnfM<'_>, x: impl FnOnce(&mut ToLcnfM<'_>) -> Re
 }
 
 /// `withNewScope x`, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.withNewScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.withNewScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn with_new_scope_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
     with_new_scope(m, |m| run_action(m, &x))
 }
 
 /// `withExpectedType e x`, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.withExpectedType", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.withExpectedType", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_expected_type_entry(
     m: &mut ToLcnfM<'_>,
     e: lean_types::Option<Expr>,
@@ -505,14 +505,14 @@ pub fn with_expected_type_entry(
 }
 
 /// `withoutExpectedType x`, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.withoutExpectedType", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.withoutExpectedType", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_expected_type_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
     without_expected_type(m, |m| run_action(m, &x))
 }
 
 /// `liftMetaM x`: the MetaM action `x` from Lean's default Meta context with the state's local
 /// context, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.liftMetaM", erased = [0], boxed, red_arg(x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.liftMetaM", erased = [0], boxed, red_arg(x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn lift_meta_m_entry(m: &mut ToLcnfM<'_>, x: Obj) -> Res<Obj> {
     lift_meta(m, move |meta| {
         Closure::cast_ref(&x)
@@ -558,7 +558,7 @@ fn run<T>(
 }
 
 /// `ToLCNF.run expectedType x`, exported.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn run_entry(
     m: &mut lean_types::monad::CompilerM<'_>,
     expected_type: Expr,
@@ -575,7 +575,7 @@ fn mk_app_n(f: Expr, xs: &LArray<Expr>) -> Expr {
 /// `etaExpandN e n`: `e` under `n` lambdas, `fun xs => e xs`, the `xs` from
 /// `Meta.forallBoundedTelescope (← Meta.inferType e) n` (in MetaM its implementation is
 /// `forallTelescopeReducingAux type (some n) k (cleanupAnnotations := false) (whnfType := false)`).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.etaExpandN", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.etaExpandN", boxed, red_arg(x0, x1, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
     if n.is_zero() {
         return Ok(e);
@@ -613,275 +613,6 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
             false,
         )
     }))
-}
-
-/// `countProofOverApp motive maxArgs` (MetaM): under the motive's lambdas (`lambdaTelescope`, i.e.
-/// `lambdaTelescopeImp e true false true false none k`), how many of its body's leading `∀`
-/// binders (`forallTelescope`, i.e. `forallTelescopeReducingAuxAux (reducing := false) none`), at
-/// most `maxArgs`, are proofs before the first that is not.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.countProofOverApp",
-    boxed
-)]
-pub fn count_proof_over_app(
-    m: &mut lean_types::monad::MetaM<'_>,
-    motive: Expr,
-    max_args: Nat,
-) -> Res<Nat> {
-    use lean_types::monad::MetaFamily;
-    let k = Closure::from_monadic_fn_with::<MetaFamily>(
-        vec![max_args.into_obj()],
-        2,
-        |meta, caps, args| {
-            let body = Expr::from_obj(args[1].clone());
-            let inner = Closure::from_monadic_fn_with::<MetaFamily>(
-                vec![caps[0].clone()],
-                2,
-                |meta, caps, args| {
-                    let vars = LArray::<Expr>::cast_ref(&args[0]);
-                    // `min maxArgs forallVars.size`.
-                    let n = Nat::cast_ref(&caps[0])
-                        .to_u64()
-                        .map_or(vars.len(), |m| vars.len().min(m as usize));
-                    for (i, x) in vars.iter().take(n).enumerate() {
-                        let is_proof = crate::meta::infer_type::exports::is_proof(meta, x.clone())
-                            .map_err(Value::into_obj)?;
-                        if !is_proof {
-                            return Ok(Nat::from_u64(i as u64).into_obj());
-                        }
-                    }
-                    Ok(Nat::from_u64(n as u64).into_obj())
-                },
-            );
-            crate::meta::scoped::exports::forall_telescope_reducing_aux_aux(
-                meta,
-                false,
-                lean_types::Option::none(),
-                body,
-                inner.into_obj(),
-                false,
-                false,
-            )
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-        },
-    );
-    ::lean_obj::retype_result(crate::meta::scoped::exports::lambda_telescope_imp(
-        m,
-        motive,
-        true,
-        false,
-        true,
-        false,
-        &lean_types::Option::none(),
-        k.into_obj(),
-        false,
-    ))
-}
-
-lean_obj::import! {
-    /// `Lean.Compiler.isUnsafeRecName?` (Lean/Compiler/Old.lean).
-    fn is_unsafe_rec_name_q(n: &Name) -> lean_types::Option<Name> = "l_Lean_Compiler_isUnsafeRecName_x3f";
-}
-
-/// `constantReplacer.replaceUnsafeRecName fn args`: an `_unsafe_rec` constant applied, with the
-/// safe constant in its place.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.replaceUnsafeRecName", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn constant_replacer_replace_unsafe_rec_name(
-    _m: &mut ToLcnfM<'_>,
-    f: Expr,
-    args: &LArray<Expr>,
-) -> Res<lean_types::Option<Expr>> {
-    let ExprView::Const { decl_name, us } = f.view() else {
-        return Ok(lean_types::Option::none());
-    };
-    let safe = is_unsafe_rec_name_q(decl_name);
-    let Some(safe) = safe.get() else {
-        return Ok(lean_types::Option::none());
-    };
-    Ok(lean_types::Option::some(
-        crate::data::vocab::expr::mk_app_n(Expr::r#const(safe.clone(), us.clone()), args),
-    ))
-}
-
-/// `constantReplacer.macroInline fn args`: a `@[macro_inline]` constant's value, its level
-/// parameters instantiated, beta-reduced with the arguments.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.macroInline",
-    boxed
-)]
-pub fn constant_replacer_macro_inline(
-    m: &mut ToLcnfM<'_>,
-    f: Expr,
-    args: LArray<Expr>,
-) -> Res<lean_types::Option<Expr>> {
-    let ExprView::Const { decl_name, us } = f.view() else {
-        return Ok(lean_types::Option::none());
-    };
-    let env = m.inner().inner().env().clone();
-    if !crate::compiler_ir::compiler::inline_attrs::has_macro_inline_attribute(
-        env.clone(),
-        decl_name.clone(),
-    ) {
-        return Ok(lean_types::Option::none());
-    }
-    let found = crate::env::environment::find_q(env, decl_name.clone(), false);
-    let info = match found.get() {
-        Some(info) => info.clone(),
-        // `getConstInfo`'s unknown-constant error, with ToLCNF's (CompilerM's) message context
-        None => crate::core::rt::monad_env::get_const_info(
-            &mut crate::compiler::lcnf::compiler_m::CompilerTrace(m.inner_mut()),
-            decl_name.clone(),
-        )?,
-    };
-    let us = us.clone();
-    // `allowOpaque := false`, the default Lean's call takes.
-    let val = crate::env::core_m_ops::instantiate_value_level_params(
-        m.inner_mut().inner_mut(),
-        &info,
-        us,
-        false,
-    )?;
-    Ok(lean_types::Option::some(crate::data::vocab::expr2::beta(
-        val, args,
-    )))
-}
-
-/// `constantReplacer.csimp fn args`: the `@[csimp]` replacement of `fn`, applied.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer.csimp", boxed, red_arg(x0 borrowed, x1 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn constant_replacer_csimp(
-    m: &mut ToLcnfM<'_>,
-    f: &Expr,
-    args: &LArray<Expr>,
-) -> Res<lean_types::Option<Expr>> {
-    let env = m.inner().inner().env().clone();
-    let r = crate::compiler_ir::compiler::c_simp_attr::replace_constant_q(
-        m.inner_mut().inner_mut(),
-        env,
-        f,
-    )?;
-    Ok(match r.get() {
-        Some(f2) => lean_types::Option::some(crate::data::vocab::expr::mk_app_n(f2.clone(), args)),
-        None => lean_types::Option::none(),
-    })
-}
-
-/// `constantReplacer e`: the first of `replaceUnsafeRecName`, `inlineMatcher`, `csimp`
-/// and `macroInline` that applies to `e`'s head and arguments.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer",
-    boxed
-)]
-pub fn constant_replacer(m: &mut ToLcnfM<'_>, e: Expr) -> Res<lean_types::Option<Expr>> {
-    let f = e.get_app_fn().clone();
-    let args = LArray::from_vec(e.get_app_args());
-    let r = constant_replacer_replace_unsafe_rec_name(m, f.clone(), &args)?;
-    if r.get().is_some() {
-        return Ok(r);
-    }
-    let r = constant_replacer_inline_matcher(m, &e, &f, &args)?;
-    if r.get().is_some() {
-        return Ok(r);
-    }
-    let r = constant_replacer_csimp(m, &f, &args)?;
-    if r.get().is_some() {
-        return Ok(r);
-    }
-    let r = constant_replacer_macro_inline(m, f, args)?;
-    if r.get().is_some() {
-        return Ok(r);
-    }
-    Ok(lean_types::Option::none())
-}
-
-/// `Expr.getNumHeadForalls`: the leading `forallE`s, through `mdata`.
-fn get_num_head_foralls(e: &Expr) -> u64 {
-    let (mut n, mut e) = (0u64, e);
-    loop {
-        match e.view() {
-            ExprView::Mdata { expr, .. } => e = expr,
-            ExprView::ForallE { body, .. } => {
-                n += 1;
-                e = body;
-            }
-            _ => return n,
-        }
-    }
-}
-
-/// `mkProofOverApp.go type n vars`: `n` more proofs, each `lcProof` of the next binder type
-/// instantiated with the proofs so far, then `e.beta vars`; `throwFunctionExpected` when the type
-/// runs out of binders.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp.go",
-    boxed
-)]
-pub fn mk_proof_over_app_go(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-    ty: &Expr,
-    n: Nat,
-    vars: LArray<Expr>,
-) -> Res<Expr> {
-    let mut ty = ty.clone();
-    let mut n = n.to_u64().unwrap_or(u64::MAX);
-    let mut vars: Vec<Expr> = vars.iter().cloned().collect();
-    loop {
-        if n == 0 {
-            return Ok(crate::data::vocab::expr2::beta(e, LArray::from_vec(vars)));
-        }
-        let next = match ty.view() {
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                let t = slean_leanobj::instantiate::instantiate_rev(
-                    binder_type,
-                    &LArray::from_vec(vars.clone()),
-                );
-                vars.push(mk_lc_proof(t));
-                n -= 1;
-                body.clone()
-            }
-            ExprView::Mdata { expr, .. } => expr.clone(),
-            _ => {
-                return ::lean_obj::retype_result(
-                    crate::meta::infer_type::exports::throw_function_expected_obj(
-                        m,
-                        crate::data::vocab::expr2::beta(e, LArray::from_vec(vars)),
-                    ),
-                );
-            }
-        };
-        ty = next;
-    }
-}
-
-/// `mkProofOverApp e n`: `e` applied to `n` proofs. A type with fewer head foralls than `n` is
-/// first put through `forallBoundedTelescope type n mkForallFVars` (exposing foralls behind
-/// definitions).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp",
-    boxed
-)]
-pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
-    use crate::meta::basic::MetaOps as _;
-    let mut ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
-    let k = n.to_u64().unwrap_or(u64::MAX);
-    if get_num_head_foralls(&ty) < k {
-        let max = usize::try_from(k).unwrap_or(usize::MAX);
-        ty = m.forall_telescope_reducing_aux(ty, Some(max), false, false, |m, xs, body| {
-            crate::meta::binding::mk_forall_fvars(
-                m,
-                &LArray::from_vec(xs.to_vec()),
-                body,
-                false,
-                true,
-                true,
-                lean_types::lean::expr::BinderInfo::Implicit,
-            )
-        })?;
-    }
-    mk_proof_over_app_go(m, e, &ty, n, LArray::new())
 }
 
 /// `checkComputable ref` (ToLCNF.lean): nothing to report when noncomputable code is ignored, for
@@ -937,20 +668,15 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
     let unsafe_rec = Name::str(r.clone(), LString::new("_unsafe_rec"));
     if noncomputable(r.clone()) || noncomputable(unsafe_rec) {
         use crate::core::rt::message::ToMessageData;
-        let msg = if name_is(&["Erased", "out"]) {
-            "failed to compile definition: it depends on 'Erased.out', which recovers the value of an erased variable. An erased variable's value is available in specifications such as `invariant` clauses and `assert`s, but not in compiled code. Consider marking the definition as 'noncomputable'."
-                .to_message_data()
-        } else {
-            // `m!"… depends on '{.ofConstName ref}', which is 'noncomputable'"`
+        // `m!"… depends on '{.ofConstName ref}', which is 'noncomputable'"`
+        let msg = lean_types::lean::message::MessageData::compose(
             lean_types::lean::message::MessageData::compose(
-                lean_types::lean::message::MessageData::compose(
-                    "failed to compile definition, consider marking it as 'noncomputable' because it depends on '"
-                        .to_message_data(),
-                    crate::data::vocab::message_format::of_const_name_port(r.clone(), false),
-                ),
-                "', which is 'noncomputable'".to_message_data(),
-            )
-        };
+                "failed to compile definition, consider marking it as 'noncomputable' because it depends on '"
+                    .to_message_data(),
+                crate::data::vocab::message_format::of_const_name_port(r.clone(), false),
+            ),
+            "', which is 'noncomputable'".to_message_data(),
+        );
         return throw_depends_on_noncomputable(m, msg);
     }
     let kind = crate::core::original_const_kind::get_original_const_kind_q(env, r.clone());
@@ -979,7 +705,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
 
 /// `toLCNFType type`: the state's `typeCache` entry, else LCNF.toLCNFType through `liftMetaM` and
 /// `applyToAny`, cached.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNFType", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.toLCNFType", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
     use slean_rt::containers::hash_map::HashMapExt;
     if let Some(t) = m.with_state(|s| s.type_cache().get(&ty).cloned()) {
@@ -1066,18 +792,6 @@ pub fn visit_let(m: &mut ToLcnfM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Arg> {
     }
 }
 
-/// `toLCNF.visitApp`: a replaced constant is visited again, the rest by `visitAppCore`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp",
-    boxed
-)]
-pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    match constant_replacer(m, e.clone())?.get() {
-        Some(e) => crate::compiler::lcnf::to_lcnf::visit_core(m, e.clone()),
-        None => crate::compiler::lcnf::to_lcnf::visit_app_core(m, e),
-    }
-}
-
 /// A two-component name (`Quot.lift`).
 fn n2(a: &str, b: &str) -> Name {
     Name::str(
@@ -1100,15 +814,22 @@ fn visit_app_args(m: &mut ToLcnfM<'_>, args: LArray<Expr>) -> Res<LArray<Arg>> {
     Ok(LArray::from_vec(v))
 }
 
-/// `toLCNF.visitAppCore`: an application by its head: the recursors and constructs with their
-/// own translation (Lean's visitors), cases, constructors, `noConfusion`, projection functions,
-/// else a constant's application, or an application of a visited head.
+/// `toLCNF.visitApp`: an application by its head (with `CSimp.replaceConstant`, v4.34.1).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitAppCore",
+    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitApp",
     boxed
 )]
-pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
-    let f = e.get_app_fn().clone();
+pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
+    let f0 = e.get_app_fn().clone();
+    let env0 = m.inner().inner().env();
+    let f = crate::compiler_ir::compiler::c_simp_attr::replace_constant_q(
+        m.inner_mut().inner_mut(),
+        env0,
+        &f0,
+    )?
+    .get()
+    .cloned()
+    .unwrap_or(f0);
     if let ExprView::Const { decl_name, .. } = f.view() {
         let decl_name = decl_name.clone();
         check_computable(m, decl_name.clone())?;
@@ -1265,13 +986,7 @@ pub fn visit_cases(
         return crate::compiler::lcnf::to_lcnf::visit(m, e);
     }
     let args = LArray::from_vec(e.get_app_args());
-    let motive = at(&args, idx(cases_info.motive_pos()));
-    let max_args = Nat::small(args.len()).sub(&arity0);
-    let nproofs: Nat = lift_meta(m, move |meta| {
-        crate::compiler::lcnf::to_lcnf::count_proof_over_app(meta, motive.clone(), max_args.clone())
-    })?;
-    let arity = arity0.add(&nproofs);
-    let prefix = LArray::from_vec(args.iter().take(idx(&arity)).cloned().collect());
+    let prefix = LArray::from_vec(args.iter().take(idx(&arity0)).cloned().collect());
     let app = crate::data::vocab::expr::mk_app_n(e.get_app_fn().clone(), &prefix);
     let ty = infer_type(m, &app)?;
     let mut result_type = to_lcnf_type(m, ty)?;
@@ -1367,12 +1082,8 @@ pub fn visit_cases(
             return crate::compiler::lcnf::to_lcnf::visit(m, app);
         }
         return without_expected_type(m, |m| {
-            let np = nproofs.clone();
-            let app = lift_meta(m, move |meta| {
-                mk_proof_over_app(meta, app.clone(), np.clone())
-            })?;
             let result = crate::compiler::lcnf::to_lcnf::visit(m, app)?;
-            mk_over_application(m, result, &args, arity)
+            mk_over_application(m, result, &args, arity0)
         });
     }
     let discr_e = at(&args, idx(cases_info.discr_pos()));
@@ -1387,12 +1098,7 @@ pub fn visit_cases(
     let (lo, hi) = (idx(range.lower()), idx(range.upper()));
     let mut alts = Vec::new();
     for (i, alt_info) in (lo..hi).zip(cases_info.alt_num_params().iter()) {
-        let r = crate::compiler::lcnf::to_lcnf::visit_alt(
-            m,
-            alt_info.clone(),
-            at(&args, i),
-            nproofs.clone(),
-        )?;
+        let r = crate::compiler::lcnf::to_lcnf::visit_alt(m, alt_info.clone(), at(&args, i))?;
         result_type =
             crate::compiler::lcnf::types::entries::join_types(r.fst().clone(), result_type);
         alts.push(r.snd().clone());
@@ -1414,7 +1120,7 @@ pub fn visit_cases(
         lean_types::lean::compiler::lcnf::to_lcnf::Element::cases(aux.clone(), cases),
     )?;
     let result = Arg::fvar(aux.fvar_id().clone());
-    without_expected_type(m, |m| mk_over_application(m, result, &args, arity))
+    without_expected_type(m, |m| mk_over_application(m, result, &args, arity0))
 }
 
 /// `etaIfUnderApplied e arity k` with a Rust continuation: `e` eta-expanded to `arity` arguments
@@ -1643,9 +1349,17 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
     let arity = idx(arity);
     without_expected_type(m, |m| {
         eta_or(m, &e, arity, |m| {
-            let f = e.get_app_fn().clone();
+            let f0 = e.get_app_fn().clone();
             let args = LArray::from_vec(e.get_app_args());
             let env = m.inner().inner().env();
+            let f = crate::compiler_ir::compiler::c_simp_attr::replace_constant_q(
+                m.inner_mut().inner_mut(),
+                env.clone(),
+                &f0,
+            )?
+            .get()
+            .cloned()
+            .unwrap_or(f0);
             let ExprView::Const { decl_name, us } = f.view() else {
                 unreachable!("visitCtor: not a constant");
             };
@@ -1692,11 +1406,16 @@ struct CacheKeyOps;
 
 impl slean_rt::containers::key::KeyOps for CacheKeyOps {
     fn hash(&self, k: &Obj) -> u64 {
-        ::lean_types::lean::compiler::lcnf::to_lcnf::private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash::<crate::data::derive_rt::Rt>(lean_types::lean::compiler::lcnf::to_lcnf::CacheKey::cast_ref(k))
+        lean_types::derive::Hashable::<crate::data::derive_rt::Rt>::hash(
+            lean_types::lean::compiler::lcnf::to_lcnf::CacheKey::cast_ref(k),
+        )
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
         use lean_types::lean::compiler::lcnf::to_lcnf::CacheKey;
-        ::lean_types::lean::compiler::lcnf::to_lcnf::private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_beq::<crate::data::derive_rt::Rt>(CacheKey::cast_ref(a), CacheKey::cast_ref(b))
+        lean_types::derive::BEq::<crate::data::derive_rt::Rt>::beq(
+            CacheKey::cast_ref(a),
+            CacheKey::cast_ref(b),
+        )
     }
 }
 
@@ -1823,7 +1542,7 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
 
 /// `ToLCNF.cleanupBinderName`: a name with macro scopes becomes a fresh binder name for its
 /// erasure.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.cleanupBinderName", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.cleanupBinderName", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn cleanup_binder_name(
     m: &mut lean_types::monad::CompilerM<'_>,
     binder_name: Name,
@@ -1842,7 +1561,7 @@ fn hole<T: Value>() -> T {
 
 /// `ToLCNF.mkParam`: an LCNF parameter at the LCNF form of `type`, its Lean type recorded in the
 /// state's local context.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkParam", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkParam", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) -> Res<Param> {
     use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
     let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
@@ -1873,7 +1592,7 @@ pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) 
 
 /// `ToLCNF.mkLetDecl`: an LCNF let declaration binding `arg` (a free variable's value, else
 /// erased), recorded in the local context and appended to the sequence.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkLetDecl", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkLetDecl", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn mk_let_decl(
     m: &mut ToLcnfM<'_>,
     binder_name: Name,
@@ -1916,7 +1635,7 @@ pub fn mk_let_decl(
 }
 
 /// `ToLCNF.visitBoundedLambda`: up to `n` leading binders of `e` as parameters, and the body.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitBoundedLambda", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.visitBoundedLambda", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn visit_bounded_lambda(
     m: &mut ToLcnfM<'_>,
     e: Expr,
@@ -1970,10 +1689,7 @@ pub fn visit_bounded_lambda_go(
 
 /// `ToLCNF.visitLambda`: the leading binders of `e` as parameters (borrowed also when the expected
 /// type's binder is), the body, and the body's expected type.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.visitLambda",
-    boxed
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.visitLambda", boxed)]
 pub fn visit_lambda_top(
     m: &mut ToLcnfM<'_>,
     e: Expr,
@@ -2065,17 +1781,15 @@ pub fn visit_alt(
     m: &mut ToLcnfM<'_>,
     info: lean_types::lean::meta::cases_info::CasesAltInfo,
     e: Expr,
-    nproofs: Nat,
 ) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
     let scope = Closure::from_monadic_fn_with::<lean_types::monad::ToLcnfFamily>(
-        vec![info.into_obj(), e.into_obj(), nproofs.into_obj()],
+        vec![info.into_obj(), e.into_obj()],
         0,
         |m, caps, _| {
             let info =
                 <lean_types::lean::meta::cases_info::CasesAltInfo as Value>::cast_ref(&caps[0]);
             let e = <Expr as Value>::cast_ref(&caps[1]).clone();
-            let nproofs = <Nat as Value>::cast_ref(&caps[2]);
-            visit_alt_scoped(m, info, e, nproofs)
+            visit_alt_scoped(m, info, e)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         },
@@ -2091,7 +1805,6 @@ fn visit_alt_scoped(
     m: &mut ToLcnfM<'_>,
     info: &lean_types::lean::meta::cases_info::CasesAltInfo,
     e: Expr,
-    nproofs: &Nat,
 ) -> Res<lean_types::Prod<Expr, lean_types::lean::compiler::lcnf::basic::Alt>> {
     use lean_types::lean::compiler::lcnf::basic::Alt;
     use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
@@ -2099,8 +1812,12 @@ fn visit_alt_scoped(
     use slean_rt::containers::tree_set::TreeSetExt;
     match info.view() {
         CasesAltInfoView::Default { num_hyps } => {
-            let n = num_hyps.add(nproofs);
-            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
+            let n = idx(num_hyps);
+            let erased = crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR
+                .get()
+                .clone();
+            let args = LArray::from_vec(vec![erased; n]);
+            let e = crate::data::vocab::expr::mk_app_n(e, &args);
             let arg = crate::compiler::lcnf::to_lcnf::visit(m, e)?;
             let c = crate::compiler::lcnf::to_lcnf::to_code(m, arg)?;
             let alt_type = crate::compiler::lcnf::infer_type::entries::code_infer_type(
@@ -2166,8 +1883,6 @@ fn visit_alt_scoped(
                 }
                 LArray::from_vec(v)
             };
-            let n = nproofs.clone();
-            let e = lift_meta(m, move |meta| mk_proof_over_app(meta, e.clone(), n.clone()))?;
             let arg = crate::compiler::lcnf::to_lcnf::visit(m, e)?;
             let c = crate::compiler::lcnf::to_lcnf::to_code(m, arg)?;
             let alt_type = crate::compiler::lcnf::infer_type::entries::code_infer_type(
@@ -2439,10 +2154,7 @@ fn bind_go(
 
 /// `bindCases`: `cases` jumping to `jpDecl` at each exit, its `_alt.<idx>` pre join points
 /// promoted to proper join points.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.bindCases",
-    boxed
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.bindCases", boxed)]
 pub fn bind_cases(
     m: &mut lean_types::monad::CompilerM<'_>,
     jp_decl: lean_types::lean::compiler::lcnf::basic::FunDecl,
@@ -2555,10 +2267,7 @@ pub mod bind_cases_entries {
 /// `seqToCode`: the sequence's elements wrapped around `k`, last innermost. An `unreach`
 /// element discards the rest; a `cases` element whose result `k` returns becomes the code itself,
 /// one producing a function becomes a local function, any other gets a join point for `k`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.seqToCode",
-    boxed
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.seqToCode", boxed)]
 pub fn seq_to_code(
     m: &mut lean_types::monad::CompilerM<'_>,
     seq: LArray<lean_types::lean::compiler::lcnf::to_lcnf::Element>,
@@ -2699,7 +2408,7 @@ pub fn seq_to_code_go(
 
 /// `ToLCNF.pushElement`: `elem` appended to the sequence (in place: the state's reference is
 /// released first).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.pushElement", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.pushElement", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn push_element(
     m: &mut ToLcnfM<'_>,
     elem: lean_types::lean::compiler::lcnf::to_lcnf::Element,
@@ -2714,7 +2423,7 @@ pub fn push_element(
 }
 
 /// `ToLCNF.mkUnreachable`: an auxiliary parameter of type `type` marking unreachable code.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkUnreachable", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkUnreachable", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
     let p = crate::compiler::lcnf::compiler_m_ports::entries::mk_aux_param(
         m.inner_mut(),
@@ -2732,7 +2441,7 @@ pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
 
 /// `ToLCNF.mkAuxLetDecl`: a free variable for `e`: itself when `e` is one, else a fresh `let`
 /// appended to the sequence.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkAuxLetDecl", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.mkAuxLetDecl", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn mk_aux_let_decl(
     m: &mut ToLcnfM<'_>,
     e: LetValue,
@@ -2769,14 +2478,14 @@ pub fn mk_aux_let_decl(
 }
 
 /// `ToLCNF.letValueToArg`
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.letValueToArg", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.letValueToArg", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn let_value_to_arg(m: &mut ToLcnfM<'_>, e: LetValue, prefix_name: Name) -> Res<Arg> {
     Ok(Arg::fvar(mk_aux_let_decl(m, e, prefix_name)?))
 }
 
 /// `ToLCNF.toCode`: the sequence's code returning `result` (an erased result through an erased
 /// `let`).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toCode", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.toCode", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn to_code(
     m: &mut ToLcnfM<'_>,
     result: Arg,
@@ -2792,9 +2501,7 @@ pub fn to_code(
 }
 
 /// `ToLCNF.litToValue`
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.litToValue"
-)]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.ToLCNF.litToValue")]
 pub fn lit_to_value(lit: Literal) -> lean_types::lean::compiler::lcnf::basic::LitValue {
     use lean_types::lean::compiler::lcnf::basic::LitValue;
     use lean_types::lean::expr::LiteralView;
@@ -2977,189 +2684,6 @@ pub fn to_lcnf(
         let a = crate::compiler::lcnf::to_lcnf::visit(m, e)?;
         crate::compiler::lcnf::to_lcnf::to_code(m, a)
     })
-}
-
-crate::static_name! {
-    ALT_NAME = "_alt";
-    K_NAME = "_k";
-}
-
-/// `constantReplacer.inlineMatcher e fn args` (ToLCNF.lean): a matcher application inlined, its
-/// alternatives let-bound (`_alt`, each normalized to its parameter count) so that none is
-/// duplicated and the overapplied arguments applied again; an under-applied one eta-expanded; a
-/// matcher-like declaration (`match_on_same_ctor.het`) beta-reduced.
-pub fn constant_replacer_inline_matcher(
-    m: &mut ToLcnfM<'_>,
-    e: &Expr,
-    f: &Expr,
-    args: &LArray<Expr>,
-) -> Res<lean_types::Option<Expr>> {
-    use crate::meta_match::match_::matcher_info as mi;
-    let ExprView::Const { decl_name, us } = f.view() else {
-        return Ok(lean_types::Option::none());
-    };
-    let env = m.inner().inner().env().clone();
-    if let Some(info) = mi::get_matcher_info_core_q(&env, decl_name) {
-        let arity = mi::arity(&info);
-        let all: Vec<Expr> = args.iter().cloned().collect();
-        if all.len() < arity {
-            let n = Nat::from_u64((arity - all.len()) as u64);
-            return Ok(lean_types::Option::some(eta_expand_n(m, e.clone(), n)?));
-        }
-        let alt_num_params = mi::alt_num_params(&info);
-        let app = MatcherApp {
-            decl_name,
-            us,
-            first_alt: mi::get_first_alt_pos(&info),
-            alt_num_params: &alt_num_params,
-        };
-        let inlined = lift_meta(m, |meta| {
-            inline_matcher_aux(meta, &app, 0, all[..arity].to_vec(), Vec::new())
-        })?;
-        let over = LArray::from_vec(all[arity..].to_vec());
-        return Ok(lean_types::Option::some(mk_app_n(inlined, &over)));
-    }
-    if mi::is_matcher_like_core(&env, decl_name) {
-        let info = crate::core::rt::monad_env::get_const_info(
-            m.inner_mut().inner_mut(),
-            decl_name.clone(),
-        )?;
-        let value = crate::env::core_m_ops::instantiate_value_level_params(
-            m.inner_mut().inner_mut(),
-            &info,
-            us.clone(),
-            false,
-        )?;
-        return Ok(lean_types::Option::some(crate::data::vocab::expr2::beta(
-            value,
-            args.clone(),
-        )));
-    }
-    Ok(lean_types::Option::none())
-}
-
-/// What `inlineMatcher`'s `aux` keeps fixed: the matcher, its universe levels, the position of
-/// its first alternative and each alternative's parameter count.
-struct MatcherApp<'a> {
-    decl_name: &'a Name,
-    us: &'a lean_types::List<lean_types::lean::level::Level>,
-    first_alt: usize,
-    alt_num_params: &'a [usize],
-}
-
-/// `inlineMatcher.aux i args letFVars` (MetaM): alternative `i` on normalized and let-bound, the
-/// matcher's value applied to the arguments once every alternative is a let variable.
-fn inline_matcher_aux(
-    m: &mut lean_types::monad::MetaM<'_>,
-    app: &MatcherApp<'_>,
-    i: usize,
-    mut args: Vec<Expr>,
-    mut let_fvars: Vec<Expr>,
-) -> Result<Expr, Exception> {
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::expr::BinderInfo;
-    if i < app.alt_num_params.len() {
-        let alt_idx = i + app.first_alt;
-        let alt = normalize_alt(m, args[alt_idx].clone(), app.alt_num_params[i])?;
-        let n = crate::env::core_m_ops::mk_fresh_user_name(m.core_mut(), ALT_NAME.get().clone())?;
-        let ty = crate::meta::imports::infer_type(m, alt.clone())?;
-        m.with_let_decl(n, ty, alt, false, 0, |m, x| {
-            args[alt_idx] = x.clone();
-            let_fvars.push(x);
-            inline_matcher_aux(m, app, i + 1, args, let_fvars)
-        })
-    } else {
-        let info = crate::core::rt::monad_env::get_const_info(m, app.decl_name.clone())?;
-        let value = crate::env::core_m_ops::instantiate_value_level_params(
-            m.core_mut(),
-            &info,
-            app.us.clone(),
-            false,
-        )?;
-        let value = crate::data::vocab::expr2::beta(value, LArray::from_vec(args));
-        crate::meta::binding::exports::mk_let_fvars(
-            m,
-            &LArray::from_vec(let_fvars),
-            value,
-            true,
-            true,
-            BinderInfo::Implicit,
-        )
-    }
-}
-
-/// `mkLambdaFVars xs e` with Lean's defaults.
-fn lambda_fvars(
-    m: &mut lean_types::monad::MetaM<'_>,
-    xs: Vec<Expr>,
-    e: Expr,
-) -> Result<Expr, Exception> {
-    crate::meta::imports::mk_lambda_fvars(
-        m,
-        &LArray::from_vec(xs),
-        e,
-        false,
-        true,
-        false,
-        true,
-        lean_types::lean::expr::BinderInfo::Implicit,
-    )
-}
-
-/// `inlineMatcher.normalizeAlt e numParams` (MetaM): `e` with exactly `numParams` leading
-/// lambdas: the extra ones folded into a let-bound `_k`, the missing ones eta-expanded.
-fn normalize_alt(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-    num_params: usize,
-) -> Result<Expr, Exception> {
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::expr::BinderInfo;
-    let e0 = e.clone();
-    crate::meta::imports::lambda_telescope_imp(
-        m,
-        e,
-        true,
-        false,
-        true,
-        false,
-        None,
-        false,
-        |m, xs, body| {
-            if xs.len() == num_params {
-                return Ok(e0);
-            }
-            if xs.len() > num_params {
-                let body = lambda_fvars(m, xs[num_params..].to_vec(), body)?;
-                let n =
-                    crate::env::core_m_ops::mk_fresh_user_name(m.core_mut(), K_NAME.get().clone())?;
-                let ty = crate::meta::imports::infer_type(m, body.clone())?;
-                let body = m.with_let_decl(n, ty, body, false, 0, |m, x| {
-                    crate::meta::binding::exports::mk_let_fvars(
-                        m,
-                        &LArray::from_vec(vec![x.clone()]),
-                        x,
-                        true,
-                        true,
-                        BinderInfo::Implicit,
-                    )
-                })?;
-                return lambda_fvars(m, xs[..num_params].to_vec(), body);
-            }
-            let ty = crate::meta::imports::infer_type(m, e0.clone())?;
-            m.forall_telescope_reducing_aux(
-                ty,
-                Some(num_params - xs.len()),
-                false,
-                false,
-                |m, ys, _| {
-                    let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
-                    let applied = mk_app_n(e0.clone(), &LArray::from_vec(ys.to_vec()));
-                    lambda_fvars(m, all, applied)
-                },
-            )
-        },
-    )
 }
 
 /// `throwNamedError lean.dependsOnNoncomputable msg` in ToLCNF's monad: the message tagged with

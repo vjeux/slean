@@ -235,6 +235,10 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
                 )
             },
         )?;
+        let value = replace_logic_constants(mm.core_mut(), value)?;
+        let value = macro_inline(mm.core_mut(), value)?;
+        let value = inline_matchers(mm.core_mut(), value)?;
+        let value = macro_inline(mm.core_mut(), value)?;
         Ok((ty, value))
     })?;
     let code = crate::compiler::lcnf::to_lcnf::to_lcnf(m, value, ty.clone())?;
@@ -306,10 +310,254 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     Ok(decl)
 }
 
+/// `Lean.Compiler.LCNF.macroInline e` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1): inline
+/// constants tagged with `[macro_inline]` occurring in `e`.
+pub fn macro_inline(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
+    use crate::meta::transform::{Step, core_done, core_transform};
+    let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> Res<Step> {
+        let f = e.get_app_fn();
+        let ExprView::Const { decl_name, us } = f.view() else {
+            return Ok(Step::Continue(None));
+        };
+        let (decl_name, us) = (decl_name.clone(), us.clone());
+        let env = m.env().clone();
+        if !crate::compiler_ir::compiler::inline_attrs::has_macro_inline_attribute(
+            env,
+            decl_name.clone(),
+        ) {
+            return Ok(Step::Continue(None));
+        }
+        let info = crate::core::rt::monad_env::get_const_info(m, decl_name)?;
+        let val = crate::env::core_m_ops::instantiate_value_level_params(m, &info, us, false)?;
+        let args = LArray::from_vec(e.get_app_args());
+        Ok(Step::Visit(crate::data::vocab::expr2::beta(val, args)))
+    };
+    core_transform(m, &e, &mut pre, &mut core_done)
+}
+
+/// `mkLambdaFVars xs e` with Lean's defaults.
+fn lambda_fvars(m: &mut MetaM<'_>, xs: Vec<Expr>, e: Expr) -> Res<Expr> {
+    crate::meta::imports::mk_lambda_fvars(
+        m,
+        &LArray::from_vec(xs),
+        e,
+        false,
+        true,
+        false,
+        true,
+        lean_types::lean::expr::BinderInfo::Implicit,
+    )
+}
+
+/// `normalizeAlt e numParams` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1).
+fn normalize_alt(m: &mut MetaM<'_>, e: Expr, num_params: usize) -> Res<Expr> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::expr::BinderInfo;
+    let e0 = e.clone();
+    crate::meta::imports::lambda_telescope_imp(
+        m,
+        e,
+        true,
+        false,
+        true,
+        false,
+        None,
+        false,
+        |m, xs, body| {
+            if xs.len() == num_params {
+                return Ok(e0);
+            }
+            if xs.len() > num_params {
+                let body = lambda_fvars(m, xs[num_params..].to_vec(), body)?;
+                let n = crate::env::core_m_ops::mk_fresh_user_name(m.core_mut(), name(&["_k"]))?;
+                let ty = crate::meta::imports::infer_type(m, body.clone())?;
+                let body = m.with_let_decl(n, ty, body, false, 0, |m, x| {
+                    crate::meta::binding::exports::mk_let_fvars(
+                        m,
+                        &LArray::from_vec(vec![x.clone()]),
+                        x,
+                        true,
+                        true,
+                        BinderInfo::Implicit,
+                    )
+                })?;
+                return lambda_fvars(m, xs[..num_params].to_vec(), body);
+            }
+            let ty = crate::meta::imports::infer_type(m, e0.clone())?;
+            m.forall_telescope_reducing_aux(
+                ty,
+                Some(num_params - xs.len()),
+                false,
+                false,
+                |m, ys, _| {
+                    let all: Vec<Expr> = xs.iter().chain(ys.iter()).cloned().collect();
+                    let applied = crate::data::vocab::expr::mk_app_n(
+                        e0.clone(),
+                        &LArray::from_vec(ys.to_vec()),
+                    );
+                    lambda_fvars(m, all, applied)
+                },
+            )
+        },
+    )
+}
+
+/// `inlineMatchers.inlineMatcher i args letFVars`.
+fn inline_matcher_aux(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    us: &lean_types::List<lean_types::lean::level::Level>,
+    first_alt: usize,
+    alt_num_params: &[usize],
+    i: usize,
+    mut args: Vec<Expr>,
+    mut let_fvars: Vec<Expr>,
+) -> Res<Expr> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::expr::BinderInfo;
+    if i < alt_num_params.len() {
+        let alt_idx = i + first_alt;
+        let alt = normalize_alt(m, args[alt_idx].clone(), alt_num_params[i])?;
+        let n = crate::env::core_m_ops::mk_fresh_user_name(m.core_mut(), name(&["_alt"]))?;
+        let ty = crate::meta::imports::infer_type(m, alt.clone())?;
+        m.with_let_decl(n, ty, alt, false, 0, |m, x| {
+            args[alt_idx] = x.clone();
+            let_fvars.push(x);
+            inline_matcher_aux(
+                m,
+                decl_name,
+                us,
+                first_alt,
+                alt_num_params,
+                i + 1,
+                args,
+                let_fvars,
+            )
+        })
+    } else {
+        let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+        let value = crate::env::core_m_ops::instantiate_value_level_params(
+            m.core_mut(),
+            &info,
+            us.clone(),
+            false,
+        )?;
+        let value = crate::data::vocab::expr2::beta(value, LArray::from_vec(args));
+        crate::meta::binding::exports::mk_let_fvars(
+            m,
+            &LArray::from_vec(let_fvars),
+            value,
+            true,
+            true,
+            BinderInfo::Implicit,
+        )
+    }
+}
+
+/// `Lean.Compiler.LCNF.inlineMatchers e` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1).
+pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
+    use crate::meta::basic::MetaOps;
+    use crate::meta::transform::{Step, meta_done, transform};
+    use crate::meta_match::match_::matcher_info as mi;
+    run_meta(m, |mm| {
+        let mut pre = |mm: &mut MetaM<'_>, e: &Expr| -> Res<Step> {
+            let f = e.get_app_fn();
+            let ExprView::Const { decl_name, us } = f.view() else {
+                return Ok(Step::Continue(None));
+            };
+            let (decl_name, us) = (decl_name.clone(), us.clone());
+            let env = mm.core().env().clone();
+            if let Some(info) = mi::get_matcher_info_core_q(&env, &decl_name) {
+                let arity = mi::arity(&info);
+                let num_args = e.get_app_num_args();
+                if num_args > arity {
+                    return Ok(Step::Continue(None));
+                } else if num_args < arity {
+                    let ty = crate::meta::imports::infer_type(mm, e.clone())?;
+                    let e0 = e.clone();
+                    let expanded = mm.forall_telescope_reducing_aux(
+                        ty,
+                        Some(arity - num_args),
+                        false,
+                        false,
+                        |mm, xs, _| {
+                            let applied = crate::data::vocab::expr::mk_app_n(
+                                e0.clone(),
+                                &LArray::from_vec(xs.to_vec()),
+                            );
+                            lambda_fvars(mm, xs.to_vec(), applied)
+                        },
+                    )?;
+                    return Ok(Step::Visit(expanded));
+                } else {
+                    let args = e.get_app_args();
+                    let alt_num_params = mi::alt_num_params(&info);
+                    let first_alt = mi::get_first_alt_pos(&info);
+                    let inlined = inline_matcher_aux(
+                        mm,
+                        &decl_name,
+                        &us,
+                        first_alt,
+                        &alt_num_params,
+                        0,
+                        args,
+                        Vec::new(),
+                    )?;
+                    return Ok(Step::Visit(inlined));
+                }
+            }
+            if mi::is_matcher_like_core(&env, &decl_name) {
+                let info = crate::core::rt::monad_env::get_const_info(mm, decl_name)?;
+                let value = crate::env::core_m_ops::instantiate_value_level_params(
+                    mm.core_mut(),
+                    &info,
+                    us,
+                    false,
+                )?;
+                let args = LArray::from_vec(e.get_app_args());
+                return Ok(Step::Visit(crate::data::vocab::expr2::beta(value, args)));
+            }
+            Ok(Step::Continue(None))
+        };
+        transform(mm, &e, &mut pre, &mut meta_done, false, false)
+    })
+}
+
+/// `replaceLogicConstants value` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1).
+fn replace_logic_constants(m: &mut CoreM<'_>, value: Expr) -> Res<Expr> {
+    use crate::meta::transform::{Step, core_done, core_transform};
+    let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> Res<Step> {
+        let ExprView::Const { decl_name, us } = e.view() else {
+            return Ok(Step::Continue(None));
+        };
+        let e2 = match is_unsafe_rec_name_q(decl_name).get() {
+            Some(safe) => Expr::r#const(safe.clone(), us.clone()),
+            None => e.clone(),
+        };
+        let env = m.env().clone();
+        let replaced = crate::compiler_ir::compiler::c_simp_attr::replace_constant_q(m, env, &e2)?
+            .get()
+            .cloned()
+            .unwrap_or(e2);
+        Ok(Step::Done(replaced))
+    };
+    core_transform(m, &value, &mut pre, &mut core_done)
+}
+
 /// Port entries of `Lean.Compiler.LCNF.ToDecl`.
 pub mod entries {
     use super::*;
 
+    /// `macroInline`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.macroInline", boxed)]
+    pub fn macro_inline(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
+        super::macro_inline(m, e)
+    }
+    /// `inlineMatchers`.
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.inlineMatchers", boxed)]
+    pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
+        super::inline_matchers(m, e)
+    }
     /// `getDeclInfo?`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclInfo?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn get_decl_info_q(

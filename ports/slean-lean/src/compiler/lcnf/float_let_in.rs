@@ -203,20 +203,6 @@ fn initial_decisions(
     cs: &Cases,
 ) -> Res<FxHashMap<FKey, Decision>> {
     let mut map = FxHashMap::default();
-    let type_name = cs.type_name();
-    let is = |a: &str, b: &str| {
-        type_name.key_eq(&Name::str(
-            Name::str(Name::anonymous(), LString::new(a)),
-            LString::new(b),
-        ))
-    };
-    // v4.35 on: no floating into the arms of a `cases` on `ST.Out`/`EST.Out` (lean4#15086).
-    if is("EST", "Out") || is("ST", "Out") {
-        for d in decls.iter().rev() {
-            map.insert(FKey(code_decl_fvar_id(d)), Decision::Dont);
-        }
-        return Ok(map);
-    }
     let mut owned = FxHashSet::default();
     for val in decls.iter().rev() {
         if let CodeDeclView::Let { decl } = val.view()
