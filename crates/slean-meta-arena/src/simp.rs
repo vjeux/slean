@@ -244,6 +244,11 @@ pub struct Simp {
 }
 
 impl Simp {
+    /// The terms the call's `dsimp`s left as they are (`Simp.State.dsimpCache`'s entries).
+    pub fn dsimp_cached(&self) -> Vec<ExprId> {
+        self.dsimp_cache.iter().copied().collect()
+    }
+
     /// A call with `cfg`, its metavariable and index configurations, and the state's step count.
     pub fn new(cfg: SimpConfig, meta_cfg: Config, index_cfg: Config, num_steps: u64) -> Simp {
         Simp {

@@ -161,7 +161,88 @@ fn done(e: ExprId) -> Step {
     Step::Done(Res::of(e))
 }
 
-/// The simproc `n` on `e`, if the engine implements it.
+/// The simprocs [`run`] implements.
+const IMPLEMENTED: &[&str] = &[
+    "dreduceIte",
+    "dreduceDIte",
+    "reduceIte",
+    "reduceDIte",
+    "reduceCtorEq",
+    "Nat.reduceSucc",
+    "Nat.reduceLog2",
+    "Nat.reduceAdd",
+    "Nat.reduceMul",
+    "Nat.reduceSub",
+    "Nat.reduceDiv",
+    "Nat.reduceMod",
+    "Nat.reduceAnd",
+    "Nat.reduceOr",
+    "Nat.reduceXor",
+    "Nat.reduceGcd",
+    "Nat.reducePow",
+    "Nat.reduceBEq",
+    "Nat.reduceBNe",
+    "Nat.reduceLT",
+    "Nat.reduceGT",
+    "Nat.reduceEqDiff",
+    "Nat.reduceBeqDiff",
+    "Nat.reduceBneDiff",
+    "Nat.reduceLeDiff",
+    "Nat.reduceSubDiff",
+    "Nat.isValue",
+    "Int.isPosValue",
+    "Int.reduceNeg",
+    "Int.reduceAdd",
+    "Int.reduceMul",
+    "Int.reduceSub",
+    "Int.reduceDiv",
+    "Int.reduceMod",
+    "Int.reducePow",
+    "Int.reduceLT",
+    "Int.reduceLE",
+    "Int.reduceGT",
+    "Int.reduceGE",
+    "Int.reduceEq",
+    "Int.reduceNe",
+    "Int.reduceBEq",
+    "Int.reduceBNe",
+    "Lean.Meta.Grind.unfoldReducibleSimproc",
+    "Lean.Meta.Grind.pushNot",
+    "Lean.Meta.Grind.simpEq",
+    "Lean.Meta.Grind.simpOr",
+    "Lean.Meta.Grind.simpDIte",
+    "Lean.Meta.Grind.reduceCtorEqCheap",
+];
+
+/// A simproc of the context's arrays that the engine does not implement and that runs on every
+/// term (its pattern `*` alone, so that `Prop` finds it), if any: the call declines at its first
+/// term (interface fix by perf-meta: the caller declines it before decoding anything).
+pub fn unimplemented_everywhere<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &Simp,
+) -> R<Option<String>> {
+    let prop = chk.st.mk_sort(LevelId::ZERO);
+    for j in 0..C::simproc_array_count(chk) {
+        for pre in [true, false] {
+            let index_cfg = s.index_cfg;
+            let cands = with_cfg(chk, index_cfg, |chk| {
+                C::simproc_candidates(chk, j, pre, prop)
+            })?;
+            for c in cands {
+                if c.erased {
+                    continue;
+                }
+                let n = chk.st.name_to_string(c.name);
+                if !IMPLEMENTED.contains(&n.as_str()) {
+                    return Ok(Some(n));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The simproc `n` on `e`, if the engine implements it ([`IMPLEMENTED`]).
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,

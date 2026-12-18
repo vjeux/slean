@@ -1789,6 +1789,10 @@ pub fn main_core(
         with_catching_runtime_ex(sm, |sm| {
             use crate::meta::whnf_shadow::simp_native;
             if !simp_native::shadow_enabled() {
+                // The native engine answers when it runs the call to the end (spec 027 FR18).
+                if let Some(p) = simp_native::promote(sm, &e) {
+                    return simp_native::apply(sm, p);
+                }
                 return st::simp(sm, e);
             }
             let before = simp_native::Before::of(sm);
