@@ -8,6 +8,7 @@ pub mod mbtc;
 pub mod model;
 pub mod nat;
 pub mod norm;
+pub mod or_hull;
 pub mod proof;
 pub mod reorder_vars;
 pub mod search;
