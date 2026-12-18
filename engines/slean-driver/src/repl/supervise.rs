@@ -3,6 +3,12 @@
 //! reads requests as the reference does (`getLines`), forwards them as they come so that the
 //! worker can check independent ones in parallel (FR6), and copies the responses in order.
 //!
+//! Sessions of a shared server (`SLEAN_REPL_SERVER=SOCKET`, spec 011 FR32): a session goes to the
+//! server of its first header (one per header, a child of the server at SOCKET: [`lineage_server`]),
+//! whose sessions share what they import; a request importing another header moves the session to a worker process of its
+//! own, its earlier requests replayed there, as the reference REPL's one process per session holds
+//! every header the session imported and nothing of another client's.
+//!
 //! Crash isolation (FR11): a request carrying `"slean": {"isolate": true}` (or `"memoryLimitMb":
 //! m`, which implies it) runs alone in the worker; if it kills the worker (a stack overflow, an
 //! abort, a panic in ported code, the process exiting from `#eval`), or the worker's private
@@ -24,7 +30,7 @@ use std::os::unix::process::ExitStatusExt as _;
 use std::os::windows::process::ExitStatusExt as _;
 use std::process::{Child, Command, ExitStatus, Stdio};
 
-fn connect_repl(sock: &std::path::Path) -> std::io::Result<ReplStream> {
+pub(super) fn connect_repl(sock: &std::path::Path) -> std::io::Result<ReplStream> {
     #[cfg(unix)]
     {
         ReplStream::connect(sock)
@@ -82,6 +88,8 @@ enum Event {
 /// (`SLEAN_REPL_SERVER=SOCKET`, `slean repl --serve`), which tells how the session ended in a
 /// last line.
 enum Backend {
+    /// No worker yet: a shared server's session connects to the server of its first header.
+    Idle,
     Process {
         child: Arc<Mutex<Child>>,
         pid: u32,
@@ -189,9 +197,14 @@ fn read_responses(
 }
 
 impl Worker {
-    fn spawn(args: &[String], generation: u64, tx: &mpsc::Sender<Event>) -> Result<Worker, String> {
-        if let Some(sock) = server_socket() {
-            let stream = connect_or_start(&sock)?;
+    fn spawn(
+        args: &[String],
+        generation: u64,
+        tx: &mpsc::Sender<Event>,
+        server: Option<&std::path::Path>,
+    ) -> Result<Worker, String> {
+        if let Some(sock) = server {
+            let stream = connect_or_start(sock)?;
             // This process's directory, against which the server finds the files requests name.
             let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
             (&stream)
@@ -234,9 +247,18 @@ impl Worker {
         })
     }
 
+    /// A shared server's session before its first request ([`Backend::Idle`]).
+    fn idle() -> Worker {
+        Worker {
+            backend: Backend::Idle,
+            stdin: None,
+            generation: 0,
+        }
+    }
+
     /// Whether the session runs in a shared server (no process of its own to isolate in).
     fn shared(&self) -> bool {
-        matches!(self.backend, Backend::Server { .. })
+        matches!(self.backend, Backend::Server { .. } | Backend::Idle)
     }
 
     /// Ends the worker's input (a server session's write side).
@@ -269,6 +291,10 @@ impl Worker {
     fn finish(&mut self) -> Option<ExitStatus> {
         self.close_input();
         match &self.backend {
+            #[cfg(unix)]
+            Backend::Idle => Some(ExitStatus::from_raw(0)),
+            #[cfg(windows)]
+            Backend::Idle => Some(ExitStatus::from_raw(0)),
             Backend::Process { child, .. } => {
                 child.lock().unwrap_or_else(|e| e.into_inner()).wait().ok()
             }
@@ -370,6 +396,60 @@ fn isolation(text: &str) -> (bool, Option<u64>) {
     (isolate || limit.is_some(), limit)
 }
 
+/// What a request imports anew ([`new_header`]).
+enum Header {
+    /// Its header's key (`header_key`: its `module`, `import` and like lines).
+    Key(String),
+    /// A pickled environment's or proof state's, which this process cannot read.
+    Unknown,
+}
+
+/// What the request `text` imports anew: a command's or a file's header on no environment, or a
+/// pickled environment's or proof state's (unknown here); `None` for a request on an environment or
+/// a proof state the session holds.
+fn new_header(text: &str) -> Option<Header> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let on_env = v.get("env").is_some_and(|e| !e.is_null());
+    if v.get("unpickleEnvFrom").is_some() || (v.get("unpickleProofStateFrom").is_some() && !on_env)
+    {
+        return Some(Header::Unknown);
+    }
+    if on_env {
+        return None;
+    }
+    if let Some(cmd) = v.get("cmd").and_then(serde_json::Value::as_str) {
+        return Some(Header::Key(slean_db::snapshot_client::batch::header_key(
+            cmd,
+        )));
+    }
+    let path = v.get("path").and_then(serde_json::Value::as_str)?;
+    Some(match std::fs::read_to_string(path) {
+        Ok(code) => Header::Key(slean_db::snapshot_client::batch::header_key(&code)),
+        Err(_) => Header::Unknown,
+    })
+}
+
+/// spec 011 FR32: the socket of the shared server of the header `key`: the server at `base`
+/// (`SLEAN_REPL_SERVER`, started when none answers) asked for it ([`super::serve::LINEAGE`]), which
+/// starts it as a child of its own.
+fn lineage_server(base: &std::path::Path, key: &str) -> Result<std::path::PathBuf, String> {
+    use std::io::Read as _;
+    let mut stream = connect_or_start(base)?;
+    let ask = format!("{}{}{key}\n", super::serve::END_MARK, super::serve::LINEAGE);
+    stream
+        .write_all(ask.as_bytes())
+        .map_err(|e| format!("slean repl: SLEAN_REPL_SERVER: {e}"))?;
+    let mut answer = String::new();
+    stream
+        .read_to_string(&mut answer)
+        .map_err(|e| format!("slean repl: SLEAN_REPL_SERVER: {e}"))?;
+    answer
+        .strip_prefix(super::serve::END_MARK)
+        .and_then(|a| a.strip_prefix(super::serve::AT))
+        .map(|p| std::path::PathBuf::from(p.trim_end_matches('\n')))
+        .ok_or_else(|| format!("slean repl: SLEAN_REPL_SERVER: {}", answer.trim()))
+}
+
 /// Whether a request recorded nothing, so that a replay must skip it: one stopped at its time
 /// limit (a replay could finish it and record what the session never had).
 fn recorded_nothing(response: &str) -> bool {
@@ -421,6 +501,10 @@ struct Front<'a> {
     tx: mpsc::Sender<Event>,
     rx: mpsc::Receiver<Event>,
     worker: Worker,
+    /// The shared server's socket (`SLEAN_REPL_SERVER`) while the session is a shared server's.
+    server: Option<std::path::PathBuf>,
+    /// The key of the header whose shared server the session is in ([`lineage_server`]).
+    lineage: Option<String>,
     /// Requests read and not yet sent (behind one that must run alone).
     waiting: VecDeque<Query>,
     /// Requests sent and not yet answered, in order.
@@ -434,7 +518,11 @@ struct Front<'a> {
 impl<'a> Front<'a> {
     fn new(args: &'a [String]) -> Result<Front<'a>, String> {
         let (tx, rx) = mpsc::channel();
-        let worker = Worker::spawn(args, 0, &tx)?;
+        let server = server_socket();
+        let worker = match server {
+            Some(_) => Worker::idle(),
+            None => Worker::spawn(args, 0, &tx, None)?,
+        };
         let input = tx.clone();
         std::thread::spawn(move || {
             let stdin = std::io::stdin();
@@ -467,6 +555,8 @@ impl<'a> Front<'a> {
             tx,
             rx,
             worker,
+            server,
+            lineage: None,
             waiting: VecDeque::new(),
             sent: VecDeque::new(),
             log: vec![],
@@ -490,8 +580,53 @@ impl<'a> Front<'a> {
 
     fn respawn(&mut self) -> Result<(), String> {
         let generation = self.worker.generation + 1;
-        self.worker = Worker::spawn(self.args, generation, &self.tx)?;
+        let socket = match (&self.server, &self.lineage) {
+            (Some(base), Some(key)) => Some(lineage_server(base, key)?),
+            _ => None,
+        };
+        self.worker = Worker::spawn(self.args, generation, &self.tx, socket.as_deref())?;
         Ok(())
+    }
+
+    /// spec 011 FR32: readies the worker for `q`. A shared server's session connects to the server
+    /// of its first header ([`lineage_server`]); a later request importing another header (or a
+    /// pickled environment, whose header is unknown here) moves the session to a worker process of
+    /// its own, the session's earlier requests replayed there, once the requests before it are
+    /// answered. `false`: `q` waits for those answers.
+    fn route(&mut self, q: &Query) -> Result<bool, String> {
+        let Some(base) = self.server.clone() else {
+            return Ok(true);
+        };
+        let header = new_header(&q.text());
+        let key = match (&self.lineage, header) {
+            (None, Some(Header::Key(k))) => k,
+            (None, None) => slean_db::snapshot_client::batch::header_key(""),
+            (Some(l), Some(Header::Key(k))) if *l == k => return Ok(true),
+            (Some(_), None) => return Ok(true),
+            (_, Some(_)) => {
+                if !self.sent.is_empty() {
+                    return Ok(false);
+                }
+                self.server = None;
+                self.lineage = None;
+                if self.log.is_empty() && matches!(self.worker.backend, Backend::Idle) {
+                    self.respawn()?;
+                } else {
+                    let _ = self.worker.finish();
+                    self.rebuild()?;
+                }
+                return Ok(true);
+            }
+        };
+        self.lineage = Some(key.clone());
+        let generation = self.worker.generation + 1;
+        self.worker = Worker::spawn(
+            self.args,
+            generation,
+            &self.tx,
+            Some(&lineage_server(&base, &key)?),
+        )?;
+        Ok(true)
     }
 
     /// Sends `q` to the worker alone and waits for its answer or the worker's end (taking the
@@ -557,6 +692,9 @@ impl<'a> Front<'a> {
     /// answered with an error (the session rebuilt); a request without isolation that ends the
     /// worker ends the session: `Some(exit code)`.
     fn run_alone(&mut self, q: Query) -> Result<Option<i32>, String> {
+        if !self.route(&q)? {
+            return Err("slean repl: a request alone behind unanswered ones".into());
+        }
         let (isolated, limit_mb) = isolation(&q.text());
         if isolated && self.worker.shared() {
             // A shared server has no process of this session's own to isolate the request in.
@@ -605,7 +743,11 @@ impl<'a> Front<'a> {
                     }
                     continue;
                 }
-                let q = self.waiting.pop_front().expect("a request");
+                let q = self.waiting.front().expect("a request").clone();
+                if !self.route(&q)? {
+                    break;
+                }
+                self.waiting.pop_front();
                 self.worker.send(&q);
                 self.sent.push_back(q);
             }
