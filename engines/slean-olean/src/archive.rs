@@ -675,6 +675,7 @@ impl Archive {
                 e.base_addr,
                 anywhere,
             )
+            .ok()
         })?;
         // A content-addressed archive closes its file once each of its regions is mapped (the
         // mappings stay).
@@ -760,9 +761,17 @@ const AT_BASE: libc::c_int = 0;
 
 /// Maps `len` bytes of the file `fd` from `offset` (or anonymous memory, with `fd` negative)
 /// copy-on-write at the address `at` exactly, as Lean's region reader maps a region at its base
-/// address, or, `anywhere`, else where the kernel puts it (the caller relocates its pointers):
-/// `None` when neither can be had. Release with [`unmap_at`].
-pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> Option<*mut u8> {
+/// address, or, `anywhere`, else where the kernel puts it (the caller relocates its pointers).
+/// When neither can be had, the error number of the `mmap` that failed (0 when the kernel placed the
+/// mapping elsewhere and it was released, and on Windows): Lean v4.37's reader names it when the
+/// region's buffer cannot be allocated either. Release with [`unmap_at`].
+pub fn map_at(
+    fd: RawFile,
+    offset: u64,
+    len: usize,
+    at: u64,
+    anywhere: bool,
+) -> Result<*mut u8, i32> {
     #[cfg(unix)]
     {
         let (anon, offset) = if fd < 0 {
@@ -785,16 +794,22 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
                 offset,
             );
             if p != libc::MAP_FAILED && p as u64 == at {
-                return Some(p as *mut u8);
+                return Ok(p as *mut u8);
             }
-            if p != libc::MAP_FAILED {
+            let errno = if p == libc::MAP_FAILED {
+                std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+            } else {
                 libc::munmap(p, len);
-            }
+                0
+            };
             if !anywhere {
-                return None;
+                return Err(errno);
             }
             let p = libc::mmap(std::ptr::null_mut(), len, rw, flags, fd, offset);
-            (p != libc::MAP_FAILED).then_some(p as *mut u8)
+            if p == libc::MAP_FAILED {
+                return Err(std::io::Error::last_os_error().raw_os_error().unwrap_or(0));
+            }
+            Ok(p as *mut u8)
         }
     }
     #[cfg(windows)]
@@ -815,7 +830,7 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
                     PAGE_READWRITE,
                 );
                 if !p.is_null() && p as u64 == at {
-                    return Some(p as *mut u8);
+                    return Ok(p as *mut u8);
                 }
                 if !p.is_null() {
                     windows_sys::Win32::System::Memory::VirtualFree(
@@ -825,7 +840,7 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
                     );
                 }
                 if !anywhere {
-                    return None;
+                    return Err(0);
                 }
                 let p = VirtualAlloc(
                     core::ptr::null_mut(),
@@ -833,7 +848,11 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
                     MEM_RESERVE | MEM_COMMIT,
                     PAGE_READWRITE,
                 );
-                return (!p.is_null()).then_some(p as *mut u8);
+                return if p.is_null() {
+                    Err(0)
+                } else {
+                    Ok(p as *mut u8)
+                };
             }
             let hmap = CreateFileMappingW(
                 fd as _,
@@ -844,7 +863,7 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
                 core::ptr::null(),
             );
             if hmap.is_null() {
-                return None;
+                return Err(0);
             }
             let hi = (offset >> 32) as u32;
             let lo = offset as u32;
@@ -860,7 +879,11 @@ pub fn map_at(fd: RawFile, offset: u64, len: usize, at: u64, anywhere: bool) -> 
                 view = MapViewOfFileEx(hmap, FILE_MAP_COPY, hi, lo, len, core::ptr::null_mut());
             }
             CloseHandle(hmap);
-            (!view.Value.is_null()).then_some(view.Value as *mut u8)
+            if view.Value.is_null() {
+                Err(0)
+            } else {
+                Ok(view.Value as *mut u8)
+            }
         }
     }
 }
