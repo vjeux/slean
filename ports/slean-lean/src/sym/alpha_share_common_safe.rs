@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/AlphaShareCommon.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/AlphaShareCommon.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): hash-consing up to alpha-equivalence (`shareCommonAlpha`,
 //! `shareCommonAlphaInc`), with `AlphaKey`'s hash and equality on the children's pointers.
 //!

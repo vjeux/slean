@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/App.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/App.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on the arguments of an application, skipping proofs
 //! and (unless configured) instances, as `ProofInstInfo` marks them.
 //!

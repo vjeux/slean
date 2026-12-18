@@ -1,5 +1,5 @@
 //! Port of `findBRecOnLHS`, `deltaRHS?`, `mkProof` (with `goUnfold` and `go`), `mkUnfoldEq` (with
-//! its `doRealize`), `getUnfoldFor?` and `getStructuralRecArgPosImp?` from Lean v4.36.0's
+//! its `doRealize`), `getUnfoldFor?` and `getStructuralRecArgPosImp?` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/Structural/Eqns.lean` (Copyright (c) 2022 Microsoft Corporation,
 //! Apache 2.0): the unfolding lemma of a structurally recursive function, proved by rewriting
 //! with `.brecOn.eq` and splitting the `match`es.
@@ -479,7 +479,6 @@ pub fn entry_go_unfold(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> R
 
 /// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`: the equation information of
 /// `preDef` recorded in `eqnInfoExt`.
-#[allow(unreachable_code)]
 pub fn register_eqns_info(
     m: &mut lean_types::monad::CoreM<'_>,
     pre_def: &lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -487,9 +486,6 @@ pub fn register_eqns_info(
     rec_arg_pos: &Nat,
     fixed_param_perms: &lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
 ) -> Res<()> {
-    // spec 036 FR4: `registerEqnsInfo` is held on v4.37 (its source changed): Rust callers reach the
-    // compiled original.
-
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi};

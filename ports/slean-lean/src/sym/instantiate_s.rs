@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/InstantiateS.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/InstantiateS.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): instantiating loose bound variables of maximally shared terms
 //! (`instantiateS`, `instantiateRevS`, `instantiateRevRangeS`), beta-reducing as it goes
 //! (`instantiateRevBetaS`, `betaRevS`, `betaS`), keeping the results maximally shared.

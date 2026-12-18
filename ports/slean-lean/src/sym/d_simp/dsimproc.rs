@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/DSimproc.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/DSimproc.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the `DSimproc` combinators `andThen`, `orElse` and
 //! `tryCatch`, over dsimprocs given as `DSimpM` closures.
 //!

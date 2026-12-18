@@ -1,4 +1,4 @@
-//! Port of `checkCodomains` from Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Rel.lean`
+//! Port of `checkCodomains` from Lean v4.35.0's `src/Lean/Elab/PreDefinition/WF/Rel.lean`
 //! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0): the termination measures' codomains,
 //! which must not depend on the varying parameters and must agree across a mutual block.
 //! `elabWFRel` (its continuation under `withDeclName`) stays compiled.

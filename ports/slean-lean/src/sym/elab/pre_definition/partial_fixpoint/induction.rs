@@ -1,5 +1,5 @@
 //! Port of `mkAdmAnd`, `mkAdmProj`, `CCPOProdProjs`, `unfoldPredRel`, `numberNames`,
-//! `mkIsMeetProof` and `mkOptionAdm` from Lean v4.36.0's
+//! `mkIsMeetProof` and `mkOptionAdm` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Induction.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): building blocks of the fixpoint induction principles. `deriveInduction`,
 //! `derivePartialCorrectness` and the reserved-name predicates stay compiled.
@@ -7,7 +7,7 @@
 use crate::core::rt::message::{indent_expr, of_expr, of_str};
 use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::structural::b_rec_on::{
-    get_app, mk_app_n, mk_forall_fvars, mk_lambda_fvars,
+    mk_app_n, mk_forall_fvars, mk_lambda_fvars,
 };
 use crate::sym::elab::pre_definition::util::{Res, c, get_bang, throw};
 use lean_obj::{LArray, Nat};
@@ -357,12 +357,6 @@ pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
         }
         Ok(inst)
     })
-}
-
-#[allow(dead_code)]
-fn _unused(e: &Expr) -> bool {
-    let _ = get_app(e);
-    matches!(e.view(), ExprView::Lam { .. })
 }
 
 // ----- C entries (the compiled signatures' argument forms)

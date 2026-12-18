@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Variant.lean` (Copyright (c) 2026 Lean FRO, LLC,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Variant.lean` (Copyright (c) 2026 Lean FRO, LLC,
 //! Apache 2.0): named `Sym.simp` variants, read from `symSimpVariantExtension` (registered by Lean's
 //! `builtin_initialize`).
 

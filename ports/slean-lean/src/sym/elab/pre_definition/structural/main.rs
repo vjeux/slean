@@ -1,11 +1,11 @@
-//! Port of `elimMutualRecursion`, `inferRecArgPos` and `withRecFunsAsAxioms` from Lean v4.36.0's
+//! Port of `elimMutualRecursion`, `inferRecArgPos` and `withRecFunsAsAxioms` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/Structural/Main.lean` (Copyright (c) 2021 Microsoft
 //! Corporation, Apache 2.0): a structurally recursive group compiled to `.brecOn` applications.
 //! `structuralRecursion` and `reportTermMeasure` (the `TermElabM` driver, delaboration and
 //! suggestions) stay Lean's.
 
 use super::b_rec_on::{
-    caught, get_app, infer_brec_on_f_types, lambda_telescope, map_m_with, mk_app_n, mk_brec_on_app,
+    get_app, infer_brec_on_f_types, lambda_telescope, map_m_with, mk_app_n, mk_brec_on_app,
     mk_brec_on_const, mk_brec_on_f, mk_brec_on_motive, mk_lambda_fvars, throw,
 };
 use super::rec_arg_info::{get_bang, indices_and_rec_arg_pos};
@@ -19,7 +19,7 @@ use crate::sym::elab::pre_definition::util::{
 };
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
+use lean_types::lean::declaration::InductiveValApi;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
 use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
@@ -142,7 +142,6 @@ fn pre_def_bang(pre_defs: &[PreDefinition], i: usize) -> PreDefinition {
 
 /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`: the functions' new, non
 /// recursive values.
-#[allow(unreachable_code)]
 pub fn elim_mutual_recursion(
     m: &mut MetaM<'_>,
     pre_defs: &[PreDefinition],
@@ -150,9 +149,6 @@ pub fn elim_mutual_recursion(
     xs: &[Expr],
     rec_arg_infos: &[RecArgInfo],
 ) -> Res<Vec<PreDefinition>> {
-    // spec 036 FR4: `elimMutualRecursion` is held on v4.37 (its source changed): Rust callers reach
-    // the compiled original.
-
     let xs_arr = LArray::from_vec(xs.to_vec());
     let mut values = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {
@@ -694,11 +690,6 @@ pub fn infer_rec_arg_pos(
     )
 }
 
-#[allow(dead_code)]
-fn _uses(_: ConstantInfoView<'_>, _: bool) {
-    let _ = caught;
-}
-
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`.
@@ -747,24 +738,6 @@ pub fn entry_infer_rec_arg_pos(
 /// `structuralRecursion docCtx preDefs termMeasure?s`: the recursive block compiled to
 /// `.brecOn`, added with its smart unfolding definitions and equation information.
 pub fn structural_recursion(
-    m: &mut lean_types::monad::TermM<'_>,
-    doc_ctx: &lean_types::Prod<
-        lean_types::lean::local_context::LocalContext,
-        LArray<lean_types::lean::metavar_context::LocalInstance>,
-    >,
-    pre_defs: &[PreDefinition],
-    term_measure_qs: &[lean_types::Option<TerminationMeasure>],
-) -> Res<()> {
-    // spec 036 FR4: `structuralRecursion` is held on v4.37 (its smart unfolding takes every
-    // function's argument position there): Rust callers reach the compiled original.
-
-    #[allow(unreachable_code)]
-    structural_recursion_v436(m, doc_ctx, pre_defs, term_measure_qs)
-}
-
-/// `structuralRecursion` as v4.36 has it.
-#[allow(dead_code)]
-fn structural_recursion_v436(
     m: &mut lean_types::monad::TermM<'_>,
     doc_ctx: &lean_types::Prod<
         lean_types::lean::local_context::LocalContext,

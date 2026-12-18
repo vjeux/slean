@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Result.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/Result.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): operations on `dsimp` results.
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its

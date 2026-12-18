@@ -29,9 +29,6 @@ type Overrides = PersistentHashMap<Expr, Expr>;
 /// `getBuiltinInstance? type`: core's instance for `type` (`HAdd Int Int Int`, ...).
 #[lean_obj::lean_export("Lean.Meta.Sym.getBuiltinInstance?", boxed)]
 pub fn get_builtin_instance_q(ty: &Expr) -> LOption<Expr> {
-    // spec 036 FR4: v4.37 adds parametric numeral and decidability instances: its compiled
-    // original there.
-
     LOption::from_option(
         crate::lean_globals::lean::meta::sym::synth_instance::BUILTIN_INSTS
             .get()
@@ -57,12 +54,8 @@ fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
 
 /// `synthInstanceMeta? type`, under `profileitM Exception "sym typeclass inference"` (decl
 /// `type.getAppFn.constName?.getD .anonymous`) when the profiler is on.
-#[allow(unreachable_code)]
 #[lean_obj::lean_export("Lean.Meta.Sym.synthInstanceMeta?", boxed)]
 pub fn synth_instance_meta_q(m: &mut MetaM<'_>, ty: Expr) -> Res<LOption<Expr>> {
-    // spec 036 FR4: v4.37's `synthInstanceMeta?` (builtin algebraic instances of `Int`/`Nat`/
-    // `Prop`, `IsCharP`/`PowIdentity` queries) is held there: its compiled original.
-
     let opts = m.options().clone();
     if !crate::meta::imports::get_profiler(&opts) {
         return synth_instance_meta_body(m, ty).map(LOption::from_option);

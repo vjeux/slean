@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023
+//! Port of Lean v4.35.0's `src/Lean/Elab/PreDefinition/WF/GuessLex.lean` (Copyright (c) 2023
 //! Joachim Breitner, Apache 2.0): `guessLex`, the search for a lexicographic order of termination
 //! measures: the recursive calls (`withRecApps`, `collectRecCalls`), the candidate measures, the
 //! evaluation of calls by the decreasing tactic, the search (`solve`), the explanations and the

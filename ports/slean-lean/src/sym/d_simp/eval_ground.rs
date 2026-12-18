@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/EvalGround.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/EvalGround.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): `dsimp`'s evaluation of ground terms of the builtin
 //! types (`Nat`, `Int`, `Rat`, `Fin n`, `BitVec n`, the fixed-width integers, `Bool`), one
 //! operation on literal arguments at a time.

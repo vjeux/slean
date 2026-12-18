@@ -1,4 +1,4 @@
-//! Port of the `MetaM`-level parts of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Fix.lean`
+//! Port of the `MetaM`-level parts of Lean v4.35.0's `src/Lean/Elab/PreDefinition/WF/Fix.lean`
 //! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0): the rewriting of recursive calls into
 //! applications of the `WellFounded.fix` functional with fresh decreasing-proof goals
 //! (`replaceRecApps`), the merging of subsumed goals (`assignSubsumed`), their grouping by
@@ -13,7 +13,7 @@ use crate::sym::elab::pre_definition::structural::b_rec_on::{
 };
 use crate::sym::elab::pre_definition::util::{NatExt, Res, c, get_bang, throw};
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
@@ -641,10 +641,6 @@ pub fn entry_is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> Res<lean_types::Op
         None => lean_types::Option::none(),
     })
 }
-
-#[allow(dead_code)]
-fn _uses(_: Obj) {}
-use lean_obj::Obj;
 
 /// `LCtxId.isValid lctxid`: whether the declaration is still in the local context.
 pub fn lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> bool {

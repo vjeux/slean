@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Reify.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/Reify.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0), its instance checks (`isNegInst`, `isPowInst`, `isIntCastInst`,
 //! `isNatCastInst`), generic over the monad's classes as Lean's are. `reifyRing?` and
 //! `reifySemiring?` are still compiled, specialized at their callers.

@@ -1,4 +1,4 @@
-//! Port of `mkMonoPProd` from Lean v4.36.0's
+//! Port of `mkMonoPProd` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Main.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the monotonicity proof of a pair of functions. `partialFixpoint` and its
 //! helpers stay compiled.

@@ -1,4 +1,4 @@
-//! Port of `rwFixEq`, `isForallMotive` and `splitMatchOrCasesOn` from Lean v4.36.0's
+//! Port of `rwFixEq`, `isForallMotive` and `splitMatchOrCasesOn` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/WF/Unfold.lean` (Copyright (c) 2022 Microsoft Corporation, Apache
 //! 2.0): steps of the unfolding lemma of a function defined by well-founded recursion.
 

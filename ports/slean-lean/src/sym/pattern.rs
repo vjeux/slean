@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): matching and unifying patterns (`Pattern.match?`,
 //! `Pattern.unify?`), and the structural definitional equality `isDefEqS` with Miller pattern
 //! unification.

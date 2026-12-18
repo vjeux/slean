@@ -899,12 +899,8 @@ pub fn is_support(
 
 /// `Sym.canon e`: `e` canonicalized at reducible transparency (under the profiler's
 /// `sym canon` category when it is on).
-#[allow(unreachable_code)]
 #[lean_obj::lean_export("Lean.Meta.Sym.canon", boxed)]
 pub fn sym_canon(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
-    // v4.37 changed `canon`'s helpers (ports-compat.txt holds it): Rust callers reach the compiled
-    // original (spec 036 FR4).
-
     let run = |s: &mut SymM<'_>, e: &Expr| -> Res<Expr> {
         use crate::meta::basic::MetaOps;
         if meta(s).transparency() == crate::meta::basic::TRANSPARENCY_REDUCIBLE {

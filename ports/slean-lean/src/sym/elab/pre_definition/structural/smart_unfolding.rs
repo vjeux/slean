@@ -1,4 +1,4 @@
-//! Port of `addSmartUnfoldingDefAux` from Lean v4.36.0's
+//! Port of `addSmartUnfoldingDefAux` from Lean v4.35.0's
 //! `src/Lean/Elab/PreDefinition/Structural/SmartUnfolding.lean` (Copyright (c) 2021 Microsoft
 //! Corporation, Apache 2.0): the `_sunfold` copy of a structurally recursive definition, its
 //! `match`es on the recursive argument marked for smart unfolding. `addSmartUnfoldingDef` (the

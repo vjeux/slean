@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/CongrInfo.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/CongrInfo.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): how `Sym.simp` rewrites the arguments of a function
 //! (`CongrInfo`), cached by the function's address in `Sym.State.congrInfo`.
 //!

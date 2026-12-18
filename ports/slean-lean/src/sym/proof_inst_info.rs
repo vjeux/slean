@@ -43,7 +43,6 @@ fn app_of_arity<'e>(e: &'e Expr, c: &Name, n: usize) -> Option<(&'e Expr, Vec<Ex
 /// `preprocessType type zetaReduceLHSOnly zetaDelta`: the type with reducible constants
 /// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff`
 /// under the binders, when `zetaReduceLHSOnly`) and eta-reduced.
-#[allow(unreachable_code)]
 #[lean_obj::lean_export("Lean.Meta.Sym.preprocessType", boxed)]
 pub fn preprocess_type(
     m: &mut MetaM<'_>,
@@ -51,9 +50,6 @@ pub fn preprocess_type(
     zeta_reduce_lhs_only: bool,
     zeta_delta: bool,
 ) -> Res<Expr> {
-    // spec 036 FR4: v4.37's `preprocessType` (instantiateMVars first; domain `have`s kept) is held
-    // there: Rust callers reach its compiled original, `num? := none`.
-
     let ty = crate::sym::sym_m::entry_unfold_reducible(m, ty)?;
     let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
     let ty = if zeta_reduce_lhs_only {

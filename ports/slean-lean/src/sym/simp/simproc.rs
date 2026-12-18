@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Simproc.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Simproc.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the `Simproc` combinators `andThen`, `orElse` and
 //! `tryCatch`, over simprocs given as `SimpM` closures.
 //!

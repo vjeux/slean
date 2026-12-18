@@ -171,7 +171,6 @@ fn update_local_insts(
 
 /// `introCore mvarId max names hygienic` (private): introduces at most `max` leading binders,
 /// named from `names` and then after their binder names.
-#[allow(unreachable_code)]
 pub fn intro_core(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -179,9 +178,6 @@ pub fn intro_core(
     names: &LArray<Name>,
     hygienic: bool,
 ) -> Res<(Vec<FVarId>, MVarId)> {
-    // spec 036 FR4: v4.37 changed introCore (Lean/Meta/Sym/Intro.lean); it is held there and
-    // intros, introN and Grind's Goal.introN reach the compiled original.
-
     if max == 0 {
         return Ok((Vec::new(), mvar_id));
     }

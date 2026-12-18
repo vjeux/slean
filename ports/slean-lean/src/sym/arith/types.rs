@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/Types.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/Types.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the arithmetic classification state, kept in the `SymM`
 //! extension `arithExt`, and its exponent threshold.
 //!

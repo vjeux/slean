@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Eta.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Eta.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): eta-reduction of `Sym` terms (`etaReduce`, and `etaReduceAll` over
 //! every subterm, with its address-keyed cache).
 //!

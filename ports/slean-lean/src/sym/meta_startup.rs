@@ -1,4 +1,4 @@
-//! Startup code of this crate's Lean.Meta.* modules (Lean v4.36.0's sources under src/Lean/Meta,
+//! Startup code of this crate's Lean.Meta.* modules (Lean v4.35.0's sources under src/Lean/Meta,
 //! Copyright their authors, Apache 2.0): their registerTraceClass, registerInternalExceptionId,
 //! `IO.mkRef none` and registerSimpAttr `initFn`s, ported from source for the all-Rust link
 //! (tactics, compiler-ir's Meta startup slice, each module's owner agreed). Modules:

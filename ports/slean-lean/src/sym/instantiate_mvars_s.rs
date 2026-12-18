@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/InstantiateMVarsS.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/InstantiateMVarsS.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): metavariable instantiation with a maximally shared result.
 //!
 //! Safe code over lean-types handles; its C entries are

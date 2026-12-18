@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/LooseBVarsS.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/LooseBVarsS.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): lowering and lifting loose bound variables of maximally shared
 //! terms, keeping them maximally shared.
 //!
