@@ -5,9 +5,10 @@
 //! What has to be reproduced exactly:
 //! - the environment `importModules` builds: modules in `importModulesCore` order, constants
 //!   by name with `finalizeImport`'s duplicate rule;
-//! - without explicit constants, the order of `env.constants.toList`: the stage-1 `Std.HashMap`
-//!   sized for every private constant (buckets by `scrambleHash`, newest entry first in a bucket)
-//!   folded into a list by consing, i.e. buckets from last to first, oldest entry first;
+//! - without explicit constants, the order of `env.constants.toList` (`ConstMap.toList`, lean4
+//!   src/Lean/ConstMap.lean): `ConstMap.fold` consed into a list, so the fold reversed. The fold
+//!   walks `map₁`, the modules' prefix trees merged by `ImportedConsts.mergeModuleTreesLazy`
+//!   (src/Lean/ConstTrie.lean), in pre-order (see [`ConstTries`]);
 //! - the numbering: names, levels and expressions get an index when first printed, children
 //!   first, and expressions are shared up to `Expr.eqv` (binder names and binder infos are
 //!   ignored, so an expression keeps the binders of its first occurrence);
@@ -22,6 +23,8 @@ use crate::decode::{
     ConstantInfo, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
 };
 use crate::error::{Error, Result, corrupt};
+use crate::image::{Image, Ptr};
+use crate::module::ModuleData;
 use crate::ndjson::write as w;
 use crate::term::TermsSink;
 use rayon::prelude::*;
@@ -102,10 +105,156 @@ fn is_internal(t: &impl Terms, mut n: NameId) -> bool {
     }
 }
 
-/// `Std.DHashMap.Internal.scrambleHash`.
-fn scramble_hash(h: u64) -> u64 {
-    let fold = h ^ (h >> 32);
-    fold ^ (fold >> 16)
+/// A module's `constTrie? : Option (ConstTrie ConstantInfo)` (lean4 src/Lean/ConstTrie.lean,
+/// v4.37), which `writeModule` sets: node `i`'s key, whether it holds a constant, and its
+/// children, in the order stored (by key hash).
+struct ModTrie {
+    nodes: Vec<TrieNode>,
+}
+
+struct TrieNode {
+    key: NameId,
+    val: bool,
+    children: Vec<u32>,
+}
+
+impl ModTrie {
+    fn read<S: crate::decode::TermSink<Name = NameId>>(
+        img: &Image,
+        dec: &mut Decoder<'_, S>,
+        data: &ModuleData,
+    ) -> Result<ModTrie> {
+        let some = match data.const_tries {
+            Some((t, _)) if !t.is_scalar() => t,
+            _ => return Err(corrupt("a module without its constTrie?")),
+        };
+        let mut trie = ModTrie { nodes: Vec::new() };
+        trie.node(img, dec, img.obj(some)?.field(0)?)?;
+        Ok(trie)
+    }
+
+    /// Decodes the node at `p` (`leaf key val` is constructor 0, `inner key children` 1, `node key
+    /// val children` 2) and its subtree; returns its index.
+    fn node<S: crate::decode::TermSink<Name = NameId>>(
+        &mut self,
+        img: &Image,
+        dec: &mut Decoder<'_, S>,
+        p: Ptr,
+    ) -> Result<u32> {
+        let o = img.obj(p)?;
+        let (val, children) = match o.tag() {
+            0 => (true, None),
+            1 => (false, Some(o.field(1)?)),
+            2 => (true, Some(o.field(2)?)),
+            t => return Err(corrupt(format!("ConstTrie constructor {t} at {p:?}"))),
+        };
+        let key = dec.name(o.field(0)?)?;
+        let i = self.nodes.len();
+        self.nodes.push(TrieNode {
+            key,
+            val,
+            children: Vec::new(),
+        });
+        if let Some(cs) = children {
+            let mut kids = Vec::new();
+            for c in img.array(cs)? {
+                kids.push(self.node(img, dec, c)?);
+            }
+            self.nodes[i].children = kids;
+        }
+        Ok(i as u32)
+    }
+}
+
+/// The modules' prefix trees, in module order, as `finalizeImport` merges them into `map₁`
+/// (`ImportedConsts.mergeModuleTreesLazy`, lean4 src/Lean/ConstTrie.lean).
+struct ConstTries<'a> {
+    t: &'a Frozen,
+    tries: &'a [ModTrie],
+}
+
+impl ConstTries<'_> {
+    /// `map₁.foldl`'s order: `ImportedTree.foldlM` over the merged root.
+    fn fold(&self) -> Vec<NameId> {
+        let roots: Vec<(usize, u32)> = (0..self.tries.len()).map(|m| (m, 0)).collect();
+        let mut out = Vec::new();
+        self.merged(&roots, &mut out);
+        out
+    }
+
+    fn node(&self, (m, i): (usize, u32)) -> &TrieNode {
+        &self.tries[m].nodes[i as usize]
+    }
+
+    /// `ConstTrie.foldlM` over a subtree of one module (`.mod`): the node's constant, then its
+    /// children's subtrees.
+    fn module_subtree(&self, n: (usize, u32), out: &mut Vec<NameId>) {
+        let node = self.node(n);
+        if node.val {
+            out.push(node.key);
+        }
+        for &c in &node.children {
+            self.module_subtree((n.0, c), out);
+        }
+    }
+
+    /// `mergeLazy` over the nodes of several modules for one prefix (`cands`, in module order),
+    /// folded: one module's node is its own subtree; otherwise the entry (the name, if one of them
+    /// declares it: `resolve` only picks which declaration), then `foldChildGroups`' children.
+    fn merged(&self, cands: &[(usize, u32)], out: &mut Vec<NameId>) {
+        if let [one] = cands {
+            return self.module_subtree(*one, out);
+        }
+        if let Some(&n) = cands.iter().find(|&&n| self.node(n).val) {
+            out.push(self.node(n).key);
+        }
+        // Every candidate's children sorted by (key hash, module index). Lean's `qsort` is not
+        // stable, but the module index breaks every tie except two children of one module with
+        // equal key hashes.
+        let mut all: Vec<(u64, usize, u32)> = Vec::new();
+        for &(m, i) in cands {
+            for &c in &self.node((m, i)).children {
+                all.push((self.t.name(self.node((m, c)).key).hash(), m, c));
+            }
+        }
+        all.sort_by_key(|&(h, m, _)| (h, m));
+        let mut idx = 0;
+        while idx < all.len() {
+            let h = all[idx].0;
+            let end = idx + all[idx..].iter().take_while(|x| x.0 == h).count();
+            if end - idx == 1 {
+                self.module_subtree((all[idx].1, all[idx].2), out);
+            } else {
+                // `gather`: the run of equal hashes, partitioned by key (`lastPartEq` with each
+                // group's first child) in order of first appearance; `flush`es the groups in order.
+                let mut groups: Vec<Vec<(usize, u32)>> = Vec::new();
+                for &(_, m, c) in &all[idx..end] {
+                    let key = self.node((m, c)).key;
+                    match groups
+                        .iter()
+                        .position(|g| self.last_part_eq(self.node(g[0]).key, key))
+                    {
+                        Some(gi) => groups[gi].push((m, c)),
+                        None => groups.push(vec![(m, c)]),
+                    }
+                }
+                for g in &groups {
+                    self.merged(g, out);
+                }
+            }
+            idx = end;
+        }
+    }
+
+    /// `ConstTrie.lastPartEq`: the names' final components agree.
+    fn last_part_eq(&self, a: NameId, b: NameId) -> bool {
+        match (self.t.name_view(a), self.t.name_view(b)) {
+            (NameView::Str(_, s), NameView::Str(_, r)) => self.t.str(s) == self.t.str(r),
+            (NameView::Num(_, v), NameView::Num(_, w)) => v == w,
+            (NameView::Anonymous, NameView::Anonymous) => true,
+            _ => false,
+        }
+    }
 }
 
 /// Exact `Expr.eqv` classes: expressions with binder names erased and binder infos set to
@@ -212,11 +361,11 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
         .map(|m| m.image.parts()[0].header().githash.clone())
         .unwrap_or_default();
     let store = Store::new();
-    let decoded: Vec<Vec<(NameId, CI)>> = closure
+    let decoded: Vec<(Vec<(NameId, CI)>, ModTrie)> = closure
         .par_iter()
         .map_init(
             || store.builder(),
-            |b, m| -> Result<Vec<(NameId, CI)>> {
+            |b, m| -> Result<(Vec<(NameId, CI)>, ModTrie)> {
                 let mut sink = TermsSink(b);
                 let mut dec = Decoder::new(&m.image, &mut sink);
                 let mut v = Vec::with_capacity(m.data.constants.len());
@@ -225,14 +374,14 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
                     let ci = dec.constant(c).map_err(|e| e.in_file(&m.path))?;
                     v.push((name, ci));
                 }
-                Ok(v)
+                let trie =
+                    ModTrie::read(&m.image, &mut dec, &m.data).map_err(|e| e.in_file(&m.path))?;
+                Ok((v, trie))
             },
         )
         .collect::<Result<_>>()?;
     let store = store.freeze();
-    let capacity: usize = decoded.iter().map(|v| v.len()).sum();
-    let nbuckets = (capacity * 4 / 3).next_power_of_two();
-    let mut buckets: Vec<Vec<NameId>> = vec![Vec::new(); nbuckets];
+    let (decoded, tries): (Vec<_>, Vec<_>) = decoded.into_iter().unzip();
     let mut constants: FxHashMap<NameId, CI> = FxHashMap::default();
     let mut classes = Classes {
         local: store.local(),
@@ -242,8 +391,6 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
         for (name, ci) in v {
             match constants.get(&name) {
                 None => {
-                    let h = store.name(name).hash();
-                    buckets[(scramble_hash(h) as usize) & (nbuckets - 1)].push(name);
                     constants.insert(name, ci);
                 }
                 Some(prev) => {
@@ -261,7 +408,12 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
         }
     }
     drop(classes);
-    let order = buckets.into_iter().rev().flatten().collect();
+    let mut order = ConstTries {
+        t: &store,
+        tries: &tries,
+    }
+    .fold();
+    order.reverse();
     Ok(ExportEnv {
         store,
         constants,

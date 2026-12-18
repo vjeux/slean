@@ -93,6 +93,15 @@ fn whole_environment_is_leanexports() {
     assert_same(&slean_export(&["Init.Prelude"], None), &expected);
 }
 
+/// spec 017 FR2: the whole environment of several modules comes in `env.constants.toList` order,
+/// the fold of the modules' prefix trees as v4.37's `finalizeImport` merges them (prefixes such as
+/// `Nat` or `List` are shared by several modules, so their nodes are merged ones).
+#[test]
+fn several_modules_are_leanexports_in_their_merged_trees_order() {
+    let expected = leanexport(&["Init.Core"]);
+    assert_same(&slean_export(&["Init.Core"], None), &expected);
+}
+
 /// spec 017 FR2: named constants read as Lean's exporter writes them.
 #[test]
 fn named_constants_are_leanexports() {
