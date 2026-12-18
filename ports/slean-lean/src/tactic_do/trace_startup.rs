@@ -125,7 +125,10 @@ pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
             "VCGen",
             "frameProcExt",
         ]),
-        frame_proc_mk_initial(slean_rt::containers::hash_map::raw::empty(8)).into_obj(),
+        frame_proc_mk_initial(
+            crate::tactic_do::vc_gen::frame_proc::inst_inhabited_frame_procs().into_obj(),
+        )
+        .into_obj(),
         frame_proc_of_olean_entry().into_obj(),
         frame_proc_to_olean_entry().into_obj(),
         frame_proc_add_entry().into_obj(),
