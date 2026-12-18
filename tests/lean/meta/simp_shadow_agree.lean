@@ -6,8 +6,10 @@ the default methods (`rewritePre`/`rewritePost`, priorities, `Eq.trans` of the s
 through applications (`congrArg`/`congrFun` and their fusions), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
 structure projection of a constructor (`reduceProjFn?`), a definition to unfold
-(`unfoldDeclToUnfold?`: `withDefault unfoldDefinition?`, a partial application left alone), and
-a bubble sort by rewriting. (The reference prints no shadow count.)
+(`unfoldDeclToUnfold?`: `withDefault unfoldDefinition?`, a partial application left alone), a
+theorem whose instance argument its left-hand side leaves unassigned (`synthesizeArgs`'s
+`trySynthInstance` at the goal's local instances, spec 020 FR10), and a bubble sort by
+rewriting. (The reference prints no shadow count.)
 -/
 
 def dir : System.FilePath := "simp_shadow_agree_dir"
@@ -37,6 +39,15 @@ example (f : (Nat → Nat) → Nat) (h : dbl = fun n => 2 * n) : f dbl = f (fun 
   simp only [h]
 
 example (v : Fin 3 → Nat) (h : ∀ i, v i = 0) : v 0 + v 1 = 0 := by simp only [h]
+
+class Foo (α : Type) where
+  foo : α → α
+
+def bar {α : Type} (x : α) : α := x
+
+axiom bar_eq {α : Type} [Foo α] (x : α) : bar x = Foo.foo x
+
+example {α : Type} [Foo α] (x : α) : bar x = Foo.foo x := by simp only [bar_eq]
 
 namespace BubbleSort
 

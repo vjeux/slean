@@ -3378,6 +3378,7 @@ fn shadow_at(
                     )
                 }),
         ),
+        base_local_insts: None,
     }));
     let samples = samples_enabled();
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
