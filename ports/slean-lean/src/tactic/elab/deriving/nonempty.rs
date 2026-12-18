@@ -241,10 +241,7 @@ pub fn mk_nonempty_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<S
         Ok(q.node(
             &K_IN,
             vec![
-                q.node(
-                    &K_VARIABLE,
-                    vec![q.null(vec![]), q.atom("variable"), q.null(binders)],
-                ),
+                q.node(&K_VARIABLE, vec![q.atom("variable"), q.null(binders)]),
                 q.atom("in"),
                 instance,
             ],
