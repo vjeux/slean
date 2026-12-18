@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Markdown.BlockZipper")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj]))]
 #[lean(default = <BlockZipper as BlockZipperApi>::mk(<crate::lean::data::markdown::parser::children::Children as crate::lean::data::markdown::parser::children::ChildrenApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::Option<crate::lean::data::markdown::parser::children::OpenList> as crate::OptionApi<_>>::none()), lean_obj::LArray::from_vec(vec![]), <crate::Option<OpenLeaf> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
 pub struct BlockZipper {
     document: crate::lean::data::markdown::parser::children::Children,
@@ -17,7 +17,7 @@ pub struct BlockZipper {
 
 #[lean_obj::lean_enum("Lean.Markdown.OpenContainer")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited), skip(Elim))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj]), extra(Elim = [&::lean_obj::Obj]))]
 #[lean(default = <OpenContainer as OpenContainerApi>::blockquote(<lean_obj::LArray<crate::init::data::string::subslice::Subslice>>::new()))]
 pub enum OpenContainer {
     Blockquote {
@@ -31,7 +31,7 @@ pub enum OpenContainer {
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.OpenLeaf")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum OpenLeaf {
     Paragraph {
         lines: crate::lean::data::markdown::lines::Lines,
@@ -54,7 +54,7 @@ pub enum OpenLeaf {
 
 #[lean_obj::lean_struct("Lean.Markdown.ZipperFrame")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj]))]
 #[lean(default = <ZipperFrame as ZipperFrameApi>::mk(<OpenContainer as OpenContainerApi>::blockquote(<lean_obj::LArray<crate::init::data::string::subslice::Subslice>>::new()), <crate::lean::data::markdown::parser::children::Children as crate::lean::data::markdown::parser::children::ChildrenApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::Option<crate::lean::data::markdown::parser::children::OpenList> as crate::OptionApi<_>>::none())))]
 pub struct ZipperFrame {
     container: OpenContainer,

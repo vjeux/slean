@@ -706,12 +706,20 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
             .find(|(c, _)| c == "Elim")
             .map(|(_, r)| r.clone())
             .unwrap_or_default();
+        // A value parameter the eliminators borrow (`extra(Elim = [&::lean_obj::Obj])`: the
+        // Markdown types' `s : String.Slice`) gives them a boxed form.
+        let index_borrowed = o
+            .extra_tys
+            .iter()
+            .find(|(c, _)| c == "Elim")
+            .is_some_and(|(_, tys)| tys.iter().any(|t| matches!(t, syn::Type::Reference(_))));
         elims(
             &head.lean,
             enum_repr,
             is_raw(&head.lean),
             o.borrowed.iter().any(|c| c == "Elim"),
             &index,
+            index_borrowed,
             e,
             &mut out,
         )?;
@@ -909,13 +917,16 @@ fn rpc_encodable(ty: &Ident, inst: &str, borrowed: bool, out: &mut Vec<DerivedEx
 /// continuation (owned) to the constructor's fields, a nullary constructor's being `k` itself.
 /// Each is generic over the runtime, then over its arguments' types, as abi-gen's were. An
 /// inductive family's value parameters (`index`, each an enumeration's representation or an
-/// object) come first, unread: `extra(Elim = [..])`'s types (`P0`, ..).
+/// object) come first, unread: `extra(Elim = [..])`'s types (`P0`, ..), one of them borrowed when
+/// `index_borrowed` (a boxed form then).
+#[allow(clippy::too_many_arguments)]
 fn elims(
     lean: &str,
     enum_repr: Option<&'static str>,
     raw: bool,
     borrowed: bool,
     index: &[Option<String>],
+    index_borrowed: bool,
     e: &syn::ItemEnum,
     out: &mut Vec<DerivedExport>,
 ) -> syn::Result<()> {
@@ -1020,7 +1031,7 @@ fn elims(
         ExportArgs {
             lean: decl.to_string(),
             erased,
-            boxed: boxed_full || enumeration || borrowed || !reprs.is_empty(),
+            boxed: boxed_full || enumeration || borrowed || index_borrowed || !reprs.is_empty(),
             red_arg: Some(red),
             red_arg_boxed: enumeration || borrowed,
             reprs,
@@ -2069,6 +2080,27 @@ mod tests {
             pub enum Foo { Leaf, Nat(lean_obj::Nat) }
         };
         assert!(exports(&skipped).unwrap().is_empty());
+    }
+
+    /// spec 016: an inductive family's eliminators over a borrowed value parameter
+    /// (`extra(Elim = [&::lean_obj::Obj])`: the Markdown types' `s : String.Slice`) take it first,
+    /// unread, and have a boxed form, as Lean's IR has them.
+    #[test]
+    fn eliminators_over_a_borrowed_value_parameter_have_a_boxed_form() {
+        let item: syn::Item = syn::parse_quote! {
+            #[lean_obj::lean_enum("Lean.Foo")]
+            #[lean(extra(Elim = [&::lean_obj::Obj]))]
+            pub enum Foo { Leaf, Node { n: lean_obj::Nat } }
+        };
+        let e = exports(&item).unwrap();
+        assert_eq!(
+            e[1].args.render().replace(' ', ""),
+            "\"Lean.Foo.node.elim\",erased=[1,3],boxed,red_arg(x2,x4)"
+        );
+        assert_eq!(
+            e[2].args.render().replace(' ', ""),
+            "\"Lean.Foo.ctorElim\",erased=[1,4],boxed,red_arg(x3,x5)"
+        );
     }
 
     /// spec 016: an object's comparison borrows its arguments; the overrides name the

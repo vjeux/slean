@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_enum("Lean.Markdown.Block")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited), skip(Elim))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj]), extra(Elim = [&::lean_obj::Obj]))]
 #[lean(default = <Block as BlockApi>::paragraph(<lean_obj::LArray<crate::lean::data::markdown::inline::Inline>>::new()))]
 pub enum Block {
     Paragraph {
@@ -57,7 +57,7 @@ pub enum Block {
 }
 
 #[lean_obj::lean_enum("Lean.Markdown.Block.Raw")]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum Raw {
     Paragraph {
         content: crate::lean::data::markdown::inline_source::InlineSource,
@@ -110,7 +110,6 @@ pub enum Raw {
 
 #[lean_obj::lean_enum("Lean.Markdown.BulletKind")]
 #[derive(LeanBEq, LeanHashable, LeanRepr)]
-#[lean(skip(BEq), skip(Hashable), skip(Repr), skip(Elim))]
 pub enum BulletKind {
     Star,
     Hyphen,
@@ -126,7 +125,6 @@ pub struct Columns {
 
 #[lean_obj::lean_enum("Lean.Markdown.FenceChar")]
 #[derive(LeanBEq, LeanHashable, LeanRepr, LeanInhabited)]
-#[lean(skip(BEq), skip(Hashable), skip(Repr), skip(Inhabited), skip(Elim))]
 #[lean(default = crate::lean::data::markdown::block::FenceChar::Backtick)]
 pub enum FenceChar {
     Backtick,
@@ -135,7 +133,7 @@ pub enum FenceChar {
 
 #[lean_obj::lean_struct("Lean.Markdown.FenceInfo")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
+#[lean(extra(Inhabited = [&::lean_obj::Obj]))]
 #[lean(default = <FenceInfo as FenceInfoApi>::mk(<FenceChar as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), <Columns as crate::derive::Inhabited>::default_value(), <crate::Option<crate::init::data::string::subslice::Subslice> as crate::OptionApi<_>>::none()))]
 pub struct FenceInfo {
     #[lean(scalar = u8)]
@@ -148,7 +146,6 @@ pub struct FenceInfo {
 
 #[lean_obj::lean_enum("Lean.Markdown.ListKind")]
 #[derive(LeanBEq, LeanHashable, LeanRepr)]
-#[lean(skip(BEq), skip(Hashable), skip(Repr), skip(Elim))]
 pub enum ListKind {
     Bullet {
         #[lean(scalar = u8)]
@@ -163,7 +160,6 @@ pub enum ListKind {
 
 #[lean_obj::lean_enum("Lean.Markdown.OrderedDelim")]
 #[derive(LeanBEq, LeanHashable, LeanRepr)]
-#[lean(skip(BEq), skip(Hashable), skip(Repr), skip(Elim))]
 pub enum OrderedDelim {
     Dot,
     Rparen,

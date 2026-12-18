@@ -39,7 +39,7 @@ pub struct ListMarkerMatch {
 #[lean_obj::lean_enum(
     "_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ThematicBreakCheck"
 )]
-#[lean(skip(Elim))]
+#[lean(extra(Elim = [&::lean_obj::Obj]))]
 pub enum ThematicBreakCheck {
     IsBreak,
     FailsAt {
