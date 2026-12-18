@@ -169,7 +169,7 @@ fn run_context(
         Nat::small(0),
         false,
         LOption::none(),
-        lean_obj::LArray::new(),
+        LOption::none(),
     );
     ParserContext::mk(ParserContextCore::mk(c.clone(), pmctx.clone(), cc, tokens))
 }

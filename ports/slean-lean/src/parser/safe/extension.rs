@@ -1122,7 +1122,7 @@ pub fn run_parser_category(
         Nat::small(0),
         false,
         LOption::none(),
-        lean_obj::LArray::new(),
+        LOption::none(),
     );
     let c = ParserContext::mk(ParserContextCore::mk(
         ictx.clone(),

@@ -228,7 +228,7 @@ pub fn orelse_parenthesizer_with(
 }
 
 /// The parenthesizers that are their argument (`recover`, `recover'`, `atomic`, `withFn`,
-/// `withForbiddens`, `withoutInfo`).
+/// `withoutInfo`).
 pub fn id_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PResult<Obj> {
     run(m, &closure(&p))
 }

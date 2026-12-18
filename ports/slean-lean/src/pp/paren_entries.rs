@@ -1,14 +1,13 @@
 //! The port entries of `Lean.PrettyPrinter.Parenthesizer` (`# pending` in ports.txt until their batch's
 //! landing gate), with the signatures abi-verify checks against compiled Lean's IR
-//! (`ParenthesizerM` handle; borrowed parameters by reference; the erased proof of
-//! `withForbiddens.parenthesizer` not passed). One function per declaration: export! names each
-//! port's item after its function.
+//! (`ParenthesizerM` handle; borrowed parameters by reference). One function per declaration:
+//! export! names each port's item after its function.
 
 #![forbid(unsafe_code)]
 
 use crate::pp::parenthesizer as p;
 use crate::pp::parenthesizer::PResult;
-use lean_obj::{LArray, LString, Nat, Obj};
+use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::monad::ParenthesizerM;
 
@@ -57,8 +56,6 @@ entries! {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.checkPrec.parenthesizer", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed, types(ret = "()"))] check_prec_parenthesizer(prec: Nat) => |m| p::add_prec_check(m, &prec);
     /// `withFn.parenthesizer`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.withFn.parenthesizer", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed, types(ret = "()"))] with_fn_parenthesizer(f: &Obj, x: Obj) => |m| p::id_parenthesizer(m, x);
-    /// `withForbiddens.parenthesizer`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.withForbiddens.parenthesizer", erased = [2], boxed, red_arg(x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))] with_forbiddens_parenthesizer(tks: &LArray<LString>, x: Obj) => |m| p::id_parenthesizer(m, x);
     /// `leadingNode.parenthesizer`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.leadingNode.parenthesizer", boxed, types(ret = "()"))] leading_node_parenthesizer(k: Name, prec: Nat, x: Obj) => |m| p::leading_node_parenthesizer(m, k, &prec, x);
     /// `trailingNode.parenthesizer`.

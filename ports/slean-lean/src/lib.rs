@@ -2602,7 +2602,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::parser::basic::{"Lean.Parser.LeadingIdentBehavior", "Lean.Parser.OrElseOnAntiquotBehavior", "Lean.Parser.ParserCategory", "Lean.Parser.RecoveryContext"} in "Lean.Parser.Basic";
     derived ::lean_types::lean::parser::extension::{"Lean.Parser.AliasValue", "Lean.Parser.ParserExtension.Entry", "Lean.Parser.ParserExtension.OLeanEntry", "Lean.Parser.ParserExtension.State", "Lean.Parser.ParserResolution"} in "Lean.Parser.Extension";
     derived ::lean_types::lean::parser::module::{"Lean.Parser.ModuleParserState"} in "Lean.Parser.Module";
-    derived ::lean_types::lean::parser::types::{"Lean.Parser.Error", "Lean.Parser.FirstTokens"} in "Lean.Parser.Types";
+    derived ::lean_types::lean::parser::types::{"Lean.Parser.CacheableParserContext", "Lean.Parser.Error", "Lean.Parser.FirstTokens"} in "Lean.Parser.Types";
     derived ::lean_types::lean::postprocess_traces::basic::{"Lean.PostprocessTraces.TraceTree"} in "Lean.PostprocessTraces.Basic";
     derived ::lean_types::lean::postprocess_traces::stored_traces::{"Lean.PostprocessTraces.StoredTrace"} in "Lean.PostprocessTraces.StoredTraces";
     derived ::lean_types::lean::pretty_printer::delaborator::basic::{"Lean.PrettyPrinter.Delaborator.OmissionReason"} in "Lean.PrettyPrinter.Delaborator.Basic";

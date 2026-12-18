@@ -37,9 +37,8 @@ pub fn term_term_for() -> Parser {
         crate::parser::safe::entries::symbol(LString::new("for ")), crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::sep_by1(crate::lean_globals::lean::parser::r#do::DO_FOR_DECL.get().clone(),
         LString::new(", "), crate::parser::safe::entries::symbol(LString::new(", ")), false),
-        crate::parser::safe::entries::andthen(crate::grammar::extra::optional(term_do_for_invariant()),
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" do ")),
-        crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone())))))))
+        crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone()))))))
 }
 
 /// `Lean.Parser.Term.optMetaFalse`
@@ -155,9 +154,8 @@ pub fn term_do_for() -> Parser {
         crate::parser::safe::entries::symbol(LString::new("for ")), crate::parser::safe::entries::andthen(
         crate::parser::safe::entries::sep_by1(crate::lean_globals::lean::parser::r#do::DO_FOR_DECL.get().clone(),
         LString::new(", "), crate::parser::safe::entries::symbol(LString::new(", ")), false),
-        crate::parser::safe::entries::andthen(crate::grammar::extra::optional(term_do_for_invariant()),
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" do ")),
-        crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone())))))))
+        crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("do ")),
+        crate::lean_globals::lean::parser::r#do::DO_SEQ.get().clone()))))))
 }
 
 /// `Lean.Parser.Term.doLetExpr`
@@ -611,29 +609,6 @@ pub fn term_do_let_else() -> Parser {
         crate::lean_globals::lean::parser::r#do::DO_SEQ_INDENT.get().clone())))))))))))))
 }
 
-/// `assert P` states that `P` holds at this point in the program. The form `assert s => P s` binds the
-/// arguments of the assertion itself, such as the state of a state monad. `vcgen` reads the assertion
-/// from the program and proves it; at runtime the element does nothing.
-#[lean_obj::builtin_parser(
-    "doElem",
-    prio = "1010",
-    decl = "Lean.Parser.Term.doAssertion",
-    lean_src = "Lean/Parser/Do.lean:0",
-    doc, doc_end = "\n"
-)]
-#[lean_obj::lean_export("Lean.Parser.Term.doAssertion", module = "Lean.Parser.Do")]
-pub fn term_do_assertion() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doAssertion"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("doAssertion"),
-        name(&["Lean", "Parser", "Term", "doAssertion"]), true, false), crate::parser::safe::entries::leading_node(name(
-        &["Lean", "Parser", "Term", "doAssertion"]), crate::lean_globals::lean::parser::types::LEAD_PREC.get().clone(),
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::non_reserved_symbol(LString::new("assert"),
-        true), crate::parser::safe::entries::orelse(crate::parser::safe::entries::atomic(
-        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()), crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::parser::safe::entries::term_parser(
-        Nat::small(0))))))))
-}
-
 /// `unless e do s` is a nicer way to write `if !e do s`.
 #[lean_obj::builtin_parser(
     "term",
@@ -719,18 +694,6 @@ pub fn term_nested_action() -> Parser {
         crate::lean_globals::lean::parser::r#do::LEFT_ARROW.get().clone(), do_elem_parser(Nat::small(0))))))
 }
 
-/// `Lean.Parser.Term.doForInvariant`
-pub fn term_do_for_invariant() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doForInvariant"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "doForInvariant"), name(&["Lean", "Parser", "Term", "doForInvariant"]), true, false),
-        crate::parser::safe::entries::leading_node(name(&["Lean", "Parser", "Term", "doForInvariant"]), Nat::small(1024),
-        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::non_reserved_symbol(LString::new("invariant"),
-        false), crate::parser::safe::entries::with_forbidden(LString::new("do"),
-        crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()))))))
-}
-
 /// `Lean.Parser.Term.do`
 #[lean_obj::builtin_parser(
     "term",
@@ -761,8 +724,8 @@ pub fn term_do_for_decl() -> Parser {
         crate::lean_globals::lean::parser::term::IDENT.get().clone(), crate::parser::safe::entries::symbol(LString::new(
         " : "))))), crate::parser::safe::entries::andthen(crate::parser::safe::entries::term_parser(Nat::small(0)),
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" in ")),
-        crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("do"), LString::new(
-        "invariant")]), crate::parser::safe::entries::term_parser(Nat::small(0)))))))))
+        crate::parser::safe::entries::with_forbidden(LString::new("do"), crate::parser::safe::entries::term_parser(
+        Nat::small(0)))))))))
 }
 
 /// `Lean.Parser.Term.doIfLet`
