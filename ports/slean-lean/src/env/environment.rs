@@ -1340,14 +1340,8 @@ fn find_found_rest<'a>(
     n: &Name,
     skip_realize: bool,
 ) -> Option<Found<'a>> {
-    if let Some(c) = find_async_const_rest(env, n, skip_realize) {
-        return Some(c);
-    }
-    find_kernel_map2(env, n)
-}
-fn find_kernel_map2<'a>(env: &'a LeanEnvironment, n: &Name) -> Option<Found<'a>> {
-    let map2 = base_get(env).constants().local();
-    map2.find(n).map(Found::Kernel)
+    // v4.34 (`src/Lean/Environment.lean` `findAsyncCore?`): no local kernel `map₂` fallback.
+    find_async_const_rest(env, n, skip_realize)
 }
 fn find_async_core(
     env: &LeanEnvironment,

@@ -2623,24 +2623,22 @@ pub mod resolve_entries {
     }
 }
 
+lean_obj::import! {
+    pap fn eval_inside_quot_fn(
+        f: Obj,
+        decl_name: Name,
+        adapt: Obj,
+    ) -> lean_obj::closure::Closure = "l_Lean_Parser_evalInsideQuot___lam__1" / 5;
+}
+
 /// `evalInsideQuot declName p` (src/Lean/Parser/Extension.lean): `withFn` of the function that,
 /// inside a quotation and with `internal.parseQuotWithCurrentStage` set, runs the current stage's
-/// `declName`.
+/// `declName`. Must remain a C-function `pap` (not `Closure::from_fn_with`) so parser tables
+/// compact cleanly across ASLR in `--incr-save`/`--incr-load`.
 #[lean_obj::lean_export("Lean.Parser.evalInsideQuot")]
 pub fn eval_inside_quot(decl_name: Name, p: Parser) -> Parser {
     use lean_obj::Value as _;
-    let f = lean_obj::closure::Closure::from_fn_with(
-        vec![p.r#fn().clone(), decl_name.into_obj()],
-        2,
-        |caps, args| {
-            eval_inside_quot_lam_1(
-                caps[0].clone(),
-                caps[1].clone(),
-                args[0].clone(),
-                args[1].clone(),
-            )
-        },
-    );
+    let f = eval_inside_quot_fn(p.r#fn().clone(), decl_name, Obj::boxed(0));
     p.with_fn(f.into_obj())
 }
 
@@ -2998,7 +2996,8 @@ static INTERPRETER_PREFER_NATIVE: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| b::name(&["interpreter", "prefer_native"]));
 
 /// Body of `evalInsideQuot declName p`.
-pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.Parser.evalInsideQuot._lam_1")]
+pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, _adapt: Obj, c: Obj, s: Obj) -> Obj {
     use lean_types::lean::parser::types::{
         CacheableParserContextApi as _, ParserContextCoreApi as _, ParserModuleContextApi as _,
     };
