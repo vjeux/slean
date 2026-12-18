@@ -42,4 +42,50 @@ mod tests {
         };
         assert_eq!(visible_order(&tags, 4, rank), None);
     }
+
+    /// spec 011 FR32: builtin persistent extensions registered out of `initialize_Lean` order
+    /// (for example under `lake`'s deferred frontend, spec 031 FR85, where `Lean.Namespace` runs
+    /// before `Lean.DeclarationRange`) are ordered by their defining module's canonical DFS rank,
+    /// before any non-builtin imported extensions.
+    #[test]
+    fn builtin_persistent_extensions_follow_canonical_init_order() {
+        use slean_lean::env::environment::{builtin_init_rank, visible_persistent_order};
+
+        let decl_range = builtin_init_rank("Lean.DeclarationRange")
+            .expect("Lean.DeclarationRange in initialize_Lean DFS");
+        let namespace =
+            builtin_init_rank("Lean.Namespace").expect("Lean.Namespace in initialize_Lean DFS");
+        assert!(
+            decl_range < namespace,
+            "Lean.DeclarationRange ({decl_range}) must precede Lean.Namespace ({namespace})"
+        );
+
+        // Builtins registered out of order under deferral: Namespace (0), Lake builtin (1),
+        // DeclarationRange (2), plus imported module 10 (3).
+        let tags = [None, None, None, Some(10)];
+        let builtins = [
+            Some("Lean.Namespace"),
+            Some("Lake.DSL.AttributesCore"),
+            Some("Lean.DeclarationRange"),
+            None,
+        ];
+        assert_eq!(
+            visible_persistent_order(&tags, &builtins, 4, builtin_init_rank, |h| (h == 10)
+                .then_some(0)),
+            Some(vec![2, 0, 1, 3])
+        );
+        // Already in canonical order -> fast-path `None`.
+        let ordered_builtins = [
+            Some("Lean.DeclarationRange"),
+            Some("Lean.Namespace"),
+            Some("Lake.DSL.AttributesCore"),
+            None,
+        ];
+        assert_eq!(
+            visible_persistent_order(&tags, &ordered_builtins, 4, builtin_init_rank, |h| (h
+                == 10)
+                .then_some(0)),
+            None
+        );
+    }
 }
