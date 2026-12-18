@@ -116,13 +116,6 @@ fn state(env: LeanEnvironment) -> Obj {
     )
 }
 
-/// Whether `kind` is marked by `deprecated_syntax` (`(deprecatedSyntaxExt.getState env).contains
-/// kind`). Not a declaration of v4.35.0 (v4.36's `isDeprecatedSyntax`): the tactic slice's v4.36
-/// `evalTactic` still calls it, until tactic/elab/tactic/basic.rs is ported to v4.35.0.
-pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
-    crate::data::data::name_map::basic::name_map_contains(&state(env), kind)
-}
-
 /// `(deprecatedSyntaxExt.getState env).find? kind`.
 pub fn deprecation_entry(env: LeanEnvironment, kind: &Name) -> Option<SyntaxDeprecationEntry> {
     crate::data::data::name_map::basic::name_map_find_q(&state(env), kind)
