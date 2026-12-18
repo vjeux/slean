@@ -2678,8 +2678,6 @@ pub mod lean {
                 pub static STRUCT_FIELDS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structFields";
                 /// `Lean.Parser.Command.axiom`
                 pub static AXIOM: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_axiom";
-                /// `Lean.Parser.Command.requiresClause`
-                pub static REQUIRES_CLAUSE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_requiresClause";
                 /// `Lean.Parser.Command.computedFields`
                 pub static COMPUTED_FIELDS: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_computedFields";
                 /// `Lean.Parser.Command.derivingClasses`
@@ -2708,8 +2706,6 @@ pub mod lean {
                 pub static SECTION_HEADER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_sectionHeader";
                 /// `Lean.Parser.Command.definition`
                 pub static DEFINITION: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_definition";
-                /// `Lean.Parser.Command.defTypeSpec`
-                pub static DEF_TYPE_SPEC: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_defTypeSpec";
                 /// `Lean.Parser.Command.structExplicitBinder`
                 pub static STRUCT_EXPLICIT_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structExplicitBinder";
                 /// `Lean.Parser.Command.declModifiersT`
@@ -2730,8 +2726,6 @@ pub mod lean {
                 pub static COINDUCTIVE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_coinductive";
                 /// `Lean.Parser.Command.nonrec`
                 pub static NONREC: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_nonrec";
-                /// `Lean.Parser.Command.contractDeclVal`
-                pub static CONTRACT_DECL_VAL: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_contractDeclVal";
                 /// `Lean.Parser.Command.namedPrio`
                 pub static NAMED_PRIO: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_namedPrio";
                 /// `Lean.Parser.Command.declValSimple`
@@ -2754,8 +2748,6 @@ pub mod lean {
                 pub static STRUCT_SIMPLE_BINDER: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_structSimpleBinder";
                 /// `Lean.Parser.Command.example`
                 pub static EXAMPLE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_example";
-                /// `Lean.Parser.Command.ensuresClause`
-                pub static ENSURES_CLAUSE: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_ensuresClause";
                 /// `Lean.Parser.Command.optDeriving`
                 pub static OPT_DERIVING: lean_types::lean::parser::types::Parser = "l_Lean_Parser_Command_optDeriving";
                 /// `Lean.Parser.Command.structureTk`

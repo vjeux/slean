@@ -9,8 +9,8 @@
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::do_::proof_mode::m_goal::{spred_mk_pure, type_list_mk_nil};
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{
     app3_q, consume_mdata, get_app_args, get_app_fn, is_app_of, is_app_of_arity, mk_app_n,
     mk_const1,

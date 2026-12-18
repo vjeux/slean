@@ -5,24 +5,21 @@
 //! `splitWith`).
 
 use super::spec_db::spec_theorem_instantiate;
-use super::wp_app::{e_pred as wp_e_pred, inst_wp, pred, prog_ty, strip_args_n, value};
+use super::wp_app::{e_pred as wp_e_pred, inst_wp, pred, prog_ty, value};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{
-    consume_mdata, get_app_args, get_app_fn, is_app_of, is_app_of_arity, mk_app_n, mvar_id_bang,
+    consume_mdata, get_app_args, get_app_fn, is_app_of_arity, mk_app_n, mvar_id_bang,
     with_local_decl_d,
 };
 use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem;
-use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
-    FrameBackwardRule, FrameBackwardRuleApi, FrameProc, FrameProcApi,
-};
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::lean::meta::basic::{AbstractMVarsResult, AbstractMVarsResultApi};
@@ -381,42 +378,107 @@ pub fn mk_spec_backward_proof(
     crate::meta::abstract_mvars::exports::abstract_mvars(m, spec_applied, true)
 }
 
-/// `eqSpecToWp? info eqPrf eqType`: an instantiated equality spec normalized to
-/// `wp rhs Q E ⊑ wp lhs Q E`.
+/// `eqSpecToWp? info xs eqPrf eqType`: an instantiated equality spec normalized to
+/// `wp rhs Q E ⊑ wp lhs Q E`. The value type is recovered from the goal's monad, the equation's
+/// left-hand side unified with the goal's program (kept only when it unifies), leftover dictionary
+/// metavariables synthesized, and the dictionary projections of the right-hand side reduced so it
+/// exposes the actual operation.
 pub fn eq_spec_to_wp_q(
     m: &mut MetaM<'_>,
     info: &WPApp,
+    xs: &[Expr],
     eq_prf: &Expr,
     eq_type: &Expr,
 ) -> MetaResult<Option<(Expr, Expr)>> {
+    use crate::meta::transform::Step;
     let Some(args) = match_expr(eq_type, EQ.get(), 3) else {
         return throw_error(m, m!("simp spec is not an equation: ", eq_type.clone()));
     };
-    let eq_alpha = args[0].clone();
-    let p = prog_ty(info);
-    let ok = m.with_reducible(|m| {
-        crate::tactic_do::util::approx_def_eq(m, |m| {
-            calls::is_def_eq_guarded(m, eq_alpha.clone(), p.clone())
-        })
-    })?;
-    if !ok {
+    let (eq_alpha, lhs, rhs) = (args[0].clone(), args[1].clone(), args[2].clone());
+    // Recover the value type `α` and confirm the equation is in the goal's monad. `α` is typed at
+    // the monad's domain sort so the equation's element type stays well-formed.
+    let monad = super::wp_app::m(info);
+    let monad_ty = m.infer_type(monad.clone())?;
+    let alpha = crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar(
+        m,
+        crate::data::vocab::expr::binding_domain_bang(&monad_ty),
+    )?;
+    let m_alpha = crate::data::vocab::expr::mk_app(monad, alpha.clone());
+    if !calls::is_def_eq_guarded(m, eq_alpha, m_alpha)? {
         return Ok(None);
     }
-    let arrow = crate::env::core_m_ops::mk_arrow(m.inner_mut(), value(info), pred(info))?;
+    // Pin the schematic instance and state metavariables by unifying the equation's left-hand side
+    // with the goal's concrete program (`commitWhen`: kept only when it unifies).
+    let saved = crate::meta::imports::save_state(m)?;
+    match calls::is_def_eq_guarded(m, lhs.clone(), super::wp_app::prog(info)) {
+        Ok(true) => {}
+        Ok(false) => crate::meta::imports::saved_state_restore(m, saved)?,
+        Err(e) => {
+            crate::meta::imports::saved_state_restore(m, saved)?;
+            return Err(e);
+        }
+    }
+    // Synthesize leftover dictionary metavariables (e.g. for an abstract-monad lift equation,
+    // whose left-hand side does not unify with a concrete program).
+    for x in xs {
+        let ExprView::Mvar { mvar_id } = x.view() else {
+            continue;
+        };
+        let mvar_id = mvar_id.clone();
+        if crate::meta::tactic_util::is_assigned(m, &mvar_id) {
+            continue;
+        }
+        let saved = crate::meta::imports::save_state(m)?;
+        let r = (|| -> MetaResult<()> {
+            let ty = m.infer_type(x.clone())?;
+            let inst = calls::synth_instance(m, ty)?;
+            crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), inst)
+        })();
+        if r.is_err() {
+            // `try … catch _ => pure ()`
+            crate::meta::imports::saved_state_restore(m, saved)?;
+        }
+    }
+    // Reduce dictionary projections to expose the actual operation `vcgen` continues on.
+    let mut pre = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Step> {
+        if matches!(e.view(), ExprView::Proj { .. }) {
+            let r = m.with_transparency(
+                lean_types::init::meta_types::TransparencyMode::Default,
+                |m| crate::meta::whnf::reduce_proj_q(m, e),
+            )?;
+            if let Some(r) = r {
+                return Ok(Step::Done(r));
+            }
+        }
+        Ok(Step::Continue(None))
+    };
+    let rhs = crate::meta::transform::transform(
+        m,
+        &rhs,
+        &mut pre,
+        &mut crate::meta::transform::meta_done,
+        false,
+        false,
+    )?;
+    // `post`/`epost` are schematic metavariables (their VCs collapse downstream).
+    let arrow = crate::env::core_m_ops::mk_arrow(m.inner_mut(), alpha, pred(info))?;
     let post = fresh_mvar(m, arrow, Q.get())?;
     let epost = fresh_mvar(m, wp_e_pred(info), E.get())?;
-    let mut xs: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
-    xs.extend([
+    // Cast to the reduced right-hand side so the resulting `wp` rewrites onto the exposed operation.
+    let eq_ty = calls::mk_eq(m, lhs, rhs)?;
+    let eq_prf = calls::mk_expected_type_hint(m, eq_prf.clone(), eq_ty)?;
+    let mut args: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
+    args.extend([
         LOption::none(),
         LOption::none(),
-        LOption::some(eq_prf.clone()),
+        LOption::some(eq_prf),
         LOption::some(post),
         LOption::some(epost),
     ]);
     let spec_proof = crate::meta::app_builder::exports::mk_app_opt_m(
         m,
         WP_LE_WP_OF_EQ.get().clone(),
-        LArray::from_vec(xs),
+        LArray::from_vec(args),
     )?;
     let ty = m.infer_type(spec_proof.clone())?;
     let ty = m.instantiate_mvars(ty);
@@ -431,9 +493,10 @@ pub fn try_mk_backward_rule_from_spec(
     info: &WPApp,
     state_arg_names: &[Name],
 ) -> MetaResult<Option<BackwardRule>> {
-    let (_xs, _bs, spec_proof, spec_type) = spec_theorem_instantiate(m, spec_thm)?;
+    let (xs, _bs, spec_proof, spec_type) = spec_theorem_instantiate(m, spec_thm)?;
     let (spec_proof, spec_type) = if is_app_of_arity(&spec_type, EQ.get(), 3) {
-        match eq_spec_to_wp_q(m, info, &spec_proof, &spec_type)? {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        match eq_spec_to_wp_q(m, info, &xs, &spec_proof, &spec_type)? {
             Some(r) => r,
             None => return Ok(None),
         }
@@ -491,88 +554,63 @@ pub fn try_mk_backward_rule_from_spec(
     )?))
 }
 
-/// `analyzeFrameRule rule opHead numExcess`: the positions of the split VC and the schematic frame
-/// in a frame rule's goals.
-pub fn analyze_frame_rule(
-    m: &mut MetaM<'_>,
-    rule: &BackwardRule,
-    op_head: &Name,
-    num_excess: usize,
-) -> MetaResult<FrameBackwardRule> {
+/// `hoistFrameVar rule`: the frame variable moved to the front of a frame rule's subgoals. The
+/// frame is the sole subgoal another subgoal (the pre-VC and the `WP.Frames` condition) depends
+/// on, so applying the rule surfaces it first, ready to be assigned the inferred frame.
+pub fn hoist_frame_var(m: &mut MetaM<'_>, rule: &BackwardRule) -> MetaResult<BackwardRule> {
+    use lean_types::lean::expr::FVarId;
+    use lean_types::lean::meta::sym::pattern::PatternApi as _;
+    let p = rule.pattern();
+    let var_types: Vec<Expr> = p.var_types().iter().cloned().collect();
+    let hoist = crate::tactic_do::util::make_name("_frame_hoist");
+    let aux: Vec<Expr> = (0..var_types.len())
+        .map(|i| Expr::fvar(FVarId::mk(Name::num(hoist.clone(), Nat::small(i)))))
+        .collect();
     let result_pos: Vec<usize> = rule
         .result_pos()
         .iter()
         .map(|n| n.to_small().unwrap_or(usize::MAX))
         .collect();
-    let ty = m.infer_type(rule.expr().clone())?;
-    m.forall_telescope(ty, false, |m, xs, _| {
-        let mut found: Option<(usize, Expr)> = None;
-        for i in 0..result_pos.len() {
-            let x = xs
-                .get(result_pos[i])
-                .cloned()
-                .unwrap_or_else(calls::default_expr);
-            let pt = m.infer_type(x)?;
-            let Some(args) = match_expr(&pt, PARTIAL_ORDER_REL.get(), 4) else {
-                continue;
-            };
-            let op_app = strip_args_n(&args[3], num_excess);
-            if is_app_of(&op_app, op_head) {
-                found = Some((i, op_app));
-                break;
-            }
-        }
-        let Some((split_vc_idx, op_app)) = found else {
-            return throw_error(
-                m,
-                m!(
-                    "frame: could not locate the split VC in the frame rule for `",
-                    op_head.clone(),
-                    "`"
-                ),
-            );
-        };
-        // `xs.idxOf opApp.appFn!.appArg!`, then `resultPos.idxOf` of it.
-        let frame = match op_app.view() {
-            ExprView::App { r#fn, .. } => match r#fn.view() {
-                ExprView::App { arg, .. } => arg.clone(),
-                _ => calls::default_expr(),
-            },
-            _ => calls::default_expr(),
-        };
-        let xi = xs
+    let depends_on = |i: usize| -> bool {
+        result_pos.iter().any(|&j| {
+            j != i
+                && var_types.get(j).is_some_and(|t| {
+                    let t = calls::instantiate_rev_range(t, 0, j, &aux);
+                    match aux.get(i).map(|a| a.view()) {
+                        Some(ExprView::Fvar { fvar_id }) => {
+                            crate::data::vocab::expr2::contains_fvar(&t, fvar_id)
+                        }
+                        _ => false,
+                    }
+                })
+        })
+    };
+    let Some(f_idx) = result_pos.iter().copied().find(|&i| depends_on(i)) else {
+        return throw_error(
+            m,
+            m!("frame: could not locate the frame variable in the frame rule"),
+        );
+    };
+    let mut new_pos = vec![Nat::small(f_idx)];
+    new_pos.extend(
+        result_pos
             .iter()
-            .position(|x| calls::expr_eqv(x, &frame))
-            .unwrap_or(xs.len());
-        let frame_idx = result_pos
-            .iter()
-            .position(|p| *p == xi)
-            .unwrap_or(result_pos.len());
-        Ok(FrameBackwardRule::mk(
-            rule.clone(),
-            Nat::small(split_vc_idx),
-            Nat::small(frame_idx),
-        ))
-    })
+            .filter(|&&j| j != f_idx)
+            .map(|&j| Nat::small(j)),
+    );
+    Ok(rule.clone().with_result_pos(List::from_vec(new_pos)))
 }
 
-/// `mkFrameBackwardRule fp info`: the frame backward rule for `fp`'s operator, from the
-/// frame spec `WP.Frames.op_wp_upperAdjoint_le_wp` with the program type and the operator pinned:
-/// `tryMkBackwardRuleFromSpec` turns its unassigned metavariables into rule parameters.
+/// `mkFrameBackwardRule op info`: the `F`-abstract upper-adjoint frame rule for the frame operator
+/// `op`, from the frame spec `WP.Frames.op_wp_upperAdjoint_le_wp` with the monad and the operator
+/// pinned (`tryMkBackwardRuleFromSpec` turns the frame, program and postconditions into rule
+/// parameters), its subgoals led by the frame (`hoistFrameVar`).
 pub fn mk_frame_backward_rule(
     m: &mut MetaM<'_>,
-    fp: &FrameProc,
+    op: &Expr,
     info: &WPApp,
-) -> MetaResult<FrameBackwardRule> {
+) -> MetaResult<BackwardRule> {
     use lean_types::lean::core_m::ContextApi as _;
-    // `fp.mkOpAppM info`
-    let mk_op = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(
-        lean_obj::Value::into_obj(fp.mk_op_app_m().clone()),
-    );
-    let op = mk_op
-        .call(m, vec![lean_obj::Value::into_obj(info.clone())])
-        .map(Expr::from_obj)
-        .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let mut xs_opt: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
     xs_opt.extend([LOption::none(), LOption::some(op.clone()), LOption::none()]);
     let spec_proof = crate::meta::app_builder::exports::mk_app_opt_m(
@@ -592,8 +630,8 @@ pub fn mk_frame_backward_rule(
         return throw_error(
             m,
             m!(
-                "frame: could not build the frame spec for operator",
-                crate::core::rt::message::indent_expr(&op)
+                "frame: could not build the upper-adjoint frame spec for operator",
+                crate::core::rt::message::indent_expr(op)
             ),
         );
     };
@@ -602,11 +640,11 @@ pub fn mk_frame_backward_rule(
             m,
             m!(
                 "frame: could not build the frame rule for operator",
-                crate::core::rt::message::indent_expr(&op)
+                crate::core::rt::message::indent_expr(op)
             ),
         );
     };
-    analyze_frame_rule(m, &rule, fp.op_head(), info.excess_args().len())
+    hoist_frame_var(m, &rule)
 }
 
 tactic_do_name! {
@@ -968,11 +1006,13 @@ pub mod exports {
     pub fn eq_spec_to_wp_q(
         m: &mut MetaM<'_>,
         info: &WPApp,
+        xs: &LArray<Expr>,
         eq_prf: Expr,
         eq_type: Expr,
     ) -> MetaResult<LOption<lean_types::Prod<Expr, Expr>>> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
         Ok(LOption::from_option(
-            super::eq_spec_to_wp_q(m, info, &eq_prf, &eq_type)?
+            super::eq_spec_to_wp_q(m, info, &xs, &eq_prf, &eq_type)?
                 .map(|(a, b)| lean_types::Prod::new(a, b)),
         ))
     }
@@ -992,29 +1032,19 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.RuleConstruction.0.Lean.Elab.Tactic.Do.Internal.VCGen.analyzeFrameRule",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.RuleConstruction.0.Lean.Elab.Tactic.Do.Internal.VCGen.hoistFrameVar",
         boxed
     )]
-    pub fn analyze_frame_rule(
-        m: &mut MetaM<'_>,
-        rule: BackwardRule,
-        op_head: Name,
-        num_excess: Nat,
-    ) -> MetaResult<FrameBackwardRule> {
-        super::analyze_frame_rule(
-            m,
-            &rule,
-            &op_head,
-            num_excess.to_small().unwrap_or(usize::MAX),
-        )
+    pub fn hoist_frame_var(m: &mut MetaM<'_>, rule: BackwardRule) -> MetaResult<BackwardRule> {
+        super::hoist_frame_var(m, &rule)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkFrameBackwardRule", boxed)]
     pub fn mk_frame_backward_rule(
         m: &mut MetaM<'_>,
-        fp: FrameProc,
+        op: Expr,
         info: WPApp,
-    ) -> MetaResult<FrameBackwardRule> {
-        super::mk_frame_backward_rule(m, &fp, &info)
+    ) -> MetaResult<BackwardRule> {
+        super::mk_frame_backward_rule(m, &op, &info)
     }
 }

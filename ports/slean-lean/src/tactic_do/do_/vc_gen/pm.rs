@@ -12,12 +12,12 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_type, is_assigned, throw_error};
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::do_::proof_mode::frame::transfer_hyp_names;
 use crate::tactic_do::do_::proof_mode::m_goal::{
     add_hyp_info, add_local_var_info, get_fresh_hyp_name, hyp_to_expr, mgoal_to_expr,
     push_forall_context_into_hyps, spred_mk_and, spred_mk_pure, type_list_mk_cons,
 };
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{
     app_c1, app3_q, beta_rev, binder_ident_ident, consume_mdata, get_app_args, get_app_fn,
     instantiate1, mk_app_n, mk_const1,

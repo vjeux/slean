@@ -10,7 +10,7 @@ use crate::sym::sym_m::share_common;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::do_::attr::{Instantiated, spec_proof_instantiate, triple_to_wp_proof_q};
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do_name;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -89,42 +89,83 @@ pub fn spec_theorem_global_q(spec_thm: &InternalSpecAttrSpecTheorem) -> Option<N
     }
 }
 
-/// `SpecTheorems.findSpecs database e`: the specs the database holds for the program `e`, not
-/// erased, by descending priority.
+/// `Sym.isShared e`: whether `e` is already in the current `SymM` share table (so `shareCommon e`
+/// returns `e` unchanged).
+pub fn is_shared(s: &mut SymM<'_>, e: &Expr) -> bool {
+    use lean_types::lean::meta::sym::alpha_share_common::AlphaShareCommonStateApi as _;
+    let set = crate::sym::alpha_share_common_safe::Set::from_obj(s.state().share().set().clone());
+    crate::sym::alpha_share_common_safe::find(&set, e).is_some()
+}
+
+/// `SpecTheorems.findSpecs database e`: the highest-priority spec of the database (not erased)
+/// matching the program `e`, or every candidate when none matches, with the database updated: a
+/// spec is internalized (its pattern hash-consed) the first time it is tried and stored back, so
+/// later lookups find it in the share table.
 pub fn spec_theorems_find_specs(
     s: &mut SymM<'_>,
-    database: &InternalSpecAttrSpecTheorems,
+    database: InternalSpecAttrSpecTheorems,
     e: &Expr,
-) -> MetaResult<Vec<InternalSpecAttrSpecTheorem>> {
+) -> MetaResult<(
+    Result<InternalSpecAttrSpecTheorem, Vec<InternalSpecAttrSpecTheorem>>,
+    InternalSpecAttrSpecTheorems,
+)> {
     let e = meta_s(s).instantiate_mvars(e.clone());
     let e = share_common(s, e)?;
-    let mctx = meta_s(s).mctx();
     let specs: DiscrTree<Obj> = DiscrTree::from_obj(database.specs().clone().into_obj());
+    // v4.33.1's `Sym.getMatch` reads no metavariable context (an empty one here).
+    let mctx = crate::core::rt::imports::metavar_context_default();
     let candidates = crate::sym::simp::discr_tree::get_match(&mctx, &specs, &e);
     let mut candidates: Vec<InternalSpecAttrSpecTheorem> = candidates
         .iter()
         .map(|o| InternalSpecAttrSpecTheorem::from_obj(o.clone()))
         .filter(|spec| {
-            !crate::tactic_do::do_::attr::spec_theorems_is_erased(database, spec.proof())
+            !crate::tactic_do::do_::attr::spec_theorems_is_erased(&database, spec.proof())
         })
         .collect();
+    if candidates.len() == 1 {
+        return Ok((Ok(candidates.remove(0)), database));
+    }
     // `insertionSort (·.priority > ·.priority)`: stable, as `sort_by` is.
     candidates.sort_by(|a, b| b.priority().cmp(a.priority()));
-    Ok(candidates)
+    let beq = lean_types::init::prelude::BEq::<Obj>::from_obj(
+        crate::tactic_do::do_::attr::inst_beq_spec_theorem(),
+    );
+    let mut database = database;
+    for spec in &candidates {
+        // Match against the internalized pattern so its instance arguments are pointer-equal to
+        // the program's.
+        let mut spec = spec.clone();
+        if !is_shared(s, spec.pattern().pattern()) {
+            let pattern = pattern_share_common(s, spec.pattern())?;
+            spec = spec.with_pattern(pattern);
+            let d = crate::sym::simp::discr_tree::insert_pattern(
+                beq.clone(),
+                DiscrTree::<Obj>::from_obj(database.specs().clone().into_obj()),
+                spec.pattern().clone(),
+                spec.clone().into_obj(),
+            );
+            database = database.with_specs(DiscrTree::from_obj(d.into_obj()));
+        }
+        if crate::sym::pattern::pattern_match_q(s, spec.pattern(), &e, true)?.is_none() {
+            continue;
+        }
+        return Ok((Ok(spec), database));
+    }
+    Ok((Err(candidates), database))
 }
 
-/// The generated entries' signatures (their `#[lean_export]` attributes).
-/// `addSimpSpecs database simpThms`: the spec database extended with the specs a `vcgen [...]`
-/// call's simp-style arguments contribute (`simpSpecTheorems` over the simp set's post-rewrite
-/// lemmas and definitions to unfold); its erased lemmas join the database's erased proofs.
-pub fn add_simp_specs(
+/// `extendWithSimpSpecs database simpThms`: the `@[spec]` database extended with the equational
+/// lemmas registered through the `mvcgen_simp` side of `@[spec]` (simp theorem declarations, and
+/// the equation lemmas of the definitions to unfold, stored or from `getEqnsFor?`); its erased
+/// lemmas join the database's erased proofs.
+pub fn extend_with_simp_specs(
     m: &mut MetaM<'_>,
     database: InternalSpecAttrSpecTheorems,
     simp_thms: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
 ) -> MetaResult<InternalSpecAttrSpecTheorems> {
     use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
     use lean_types::lean::meta::tactic::simp::simp_theorems::{
-        Origin, SimpEntry, SimpEntryApi, SimpTheorem, SimpTheoremApi, SimpTheoremsApi,
+        Origin, OriginView, SimpTheorem, SimpTheoremApi, SimpTheoremsApi,
     };
     use slean_rt::containers::phash_set::PersistentHashSetExt;
     let mut specs = database.specs().clone();
@@ -141,68 +182,136 @@ pub fn add_simp_specs(
                 None => acc,
             },
         );
-    // Only post-rewrite simp lemmas become specs, so a `↓`-marked (pre-rewrite) argument is dropped.
-    let pre = crate::meta::discr_tree_util::values(&DiscrTree::<Obj>::from_obj(
-        simp_thms.pre().clone().into_obj(),
-    ));
-    for v in pre.iter() {
-        let simp_thm = SimpTheorem::from_obj(v.clone());
-        crate::core::rt::log::log_warning(
-            m,
-            m!(
-                "`vcgen` uses only post-rewrite simp lemmas as specs; ignoring the pre-rewrite lemma `",
-                crate::simp::simp_theorems::exports::origin_key(simp_thm.origin()),
-                "`."
-            ),
-        )?;
-    }
-    // `mkSimpContext` splits a bracketed definition into its equations (in `post`) and a `toUnfold`
-    // entry; both go back to `simpSpecTheorems` as the `SimpEntry`s the definition would produce.
+    let beq = lean_types::init::prelude::BEq::<Obj>::from_obj(
+        crate::tactic_do::do_::attr::inst_beq_spec_theorem(),
+    );
+    let insert = |specs: &mut lean_types::lean::meta::discr_tree::types::DiscrTree<_>,
+                  new_spec: InternalSpecAttrSpecTheorem| {
+        let d = crate::sym::simp::discr_tree::insert_pattern(
+            beq.clone(),
+            DiscrTree::<Obj>::from_obj(specs.clone().into_obj()),
+            new_spec.pattern().clone(),
+            new_spec.into_obj(),
+        );
+        *specs = DiscrTree::from_obj(d.into_obj());
+    };
+    // Add simp spec theorems (equational lemmas registered via `@[spec]`).
     let post = crate::meta::discr_tree_util::values(&DiscrTree::<Obj>::from_obj(
         simp_thms.post().clone().into_obj(),
     ));
-    let mut entries: Vec<SimpEntry> = post
-        .iter()
-        .map(|v| SimpEntry::thm(SimpTheorem::from_obj(v.clone())))
-        .collect();
-    // `toUnfold.toList`: the set's fold consing each name, so the reverse of the fold order.
+    for v in post.iter() {
+        let simp_thm = SimpTheorem::from_obj(v.clone());
+        let OriginView::Decl { decl_name, .. } = simp_thm.origin().view() else {
+            continue;
+        };
+        let decl_name = decl_name.clone();
+        match crate::tactic_do::do_::attr::mk_spec_theorem_from_simp_decl_q(
+            m,
+            &decl_name,
+            simp_thm.priority(),
+        ) {
+            Ok(Some(new_spec)) => insert(&mut specs, new_spec),
+            Ok(None) => {}
+            Err(e) => {
+                if crate::env::exception::is_interrupt(&e)
+                    || crate::env::core_m::is_runtime(e.clone())
+                {
+                    return Err(e);
+                }
+                crate::core::rt::trace::trace(m, TRACE_VCGEN_DB.get(), || {
+                    m!(
+                        "Failed to add simp spec ",
+                        decl_name.clone(),
+                        ": ",
+                        crate::env::exception::to_message_data(e.clone())
+                    )
+                })?;
+            }
+        }
+    }
+    // Add definitions to unfold (registered via `attribute [spec] foo`).
     let to_unfold = PersistentHashSet::<Name>::from_obj(simp_thms.to_unfold().clone());
     let mut names: Vec<Name> = to_unfold.fold(Vec::new(), |mut acc, n| {
         acc.push(n.clone());
         acc
     });
+    // `toList`: the set's fold consing each name, so the reverse of the fold order.
     names.reverse();
-    entries.extend(names.into_iter().map(SimpEntry::to_unfold));
-    let beq = lean_types::init::prelude::BEq::<Obj>::from_obj(
-        crate::tactic_do::do_::attr::inst_beq_spec_theorem(),
-    );
-    for new_spec in crate::tactic_do::do_::attr::simp_spec_theorems(
-        m,
-        &entries,
-        &crate::tactic_do::do_::attr::unfold_spec_prio(),
-    )? {
-        let d = crate::sym::simp::discr_tree::insert_pattern(
-            beq.clone(),
-            DiscrTree::<Obj>::from_obj(specs.into_obj()),
-            new_spec.pattern().clone(),
-            new_spec.clone().into_obj(),
-        );
-        specs = DiscrTree::from_obj(d.into_obj());
+    for decl_name in names {
+        let stored = {
+            use slean_rt::containers::phash_map::PersistentHashMapExt as _;
+            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, LArray<Name>>::from_obj(
+                simp_thms.to_unfold_thms().clone(),
+            )
+            .find(&decl_name)
+            .map(|a| a.iter().cloned().collect::<Vec<Name>>())
+        };
+        let eq_thms: Vec<Name> = match stored {
+            Some(eq_thms) => eq_thms,
+            None => {
+                // No explicit equational theorems stored; generate them via `getEqnsFor?`.
+                let Some(eq_thms) = crate::meta::eqns::get_eqns_for_q(m, &decl_name)? else {
+                    continue;
+                };
+                eq_thms
+            }
+        };
+        for eq_thm in eq_thms {
+            match crate::tactic_do::do_::attr::mk_spec_theorem_from_simp_decl_q(
+                m,
+                &eq_thm,
+                &Nat::small(1000),
+            ) {
+                Ok(Some(new_spec)) => insert(&mut specs, new_spec),
+                Ok(None) => {}
+                Err(e) => {
+                    if crate::env::exception::is_interrupt(&e)
+                        || crate::env::core_m::is_runtime(e.clone())
+                    {
+                        return Err(e);
+                    }
+                    crate::core::rt::trace::trace(m, TRACE_VCGEN_DB.get(), || {
+                        m!(
+                            "Failed to add unfold spec ",
+                            decl_name.clone(),
+                            "/",
+                            eq_thm.clone(),
+                            ": ",
+                            crate::env::exception::to_message_data(e.clone())
+                        )
+                    })?;
+                }
+            }
+        }
     }
     Ok(InternalSpecAttrSpecTheorems::mk(specs, erased.into_obj()))
+}
+
+tactic_do_name! {
+    TRACE_VCGEN_DB = "Elab.Tactic.Do.vcgen",
 }
 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.addSimpSpecs", boxed)]
-    pub fn add_simp_specs(
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.extendWithSimpSpecs", boxed)]
+    pub fn extend_with_simp_specs(
         m: &mut MetaM<'_>,
         database: InternalSpecAttrSpecTheorems,
         simp_thms: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
     ) -> MetaResult<InternalSpecAttrSpecTheorems> {
         crate::tactic_do::util::init();
-        super::add_simp_specs(m, database, simp_thms)
+        super::extend_with_simp_specs(m, database, simp_thms)
+    }
+
+    #[lean_obj::lean_export(
+        "Lean.Meta.Sym.isShared",
+        boxed,
+        red_arg(x0 borrowed, x2 borrowed, void),
+        red_arg_boxed
+    )]
+    pub fn is_shared(s: &mut SymM<'_>, e: &Expr) -> MetaResult<bool> {
+        Ok(super::is_shared(s, e))
     }
     use lean_types::{Boxed, Option as LOption, Prod};
 
@@ -240,12 +349,24 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorems.findSpecs", boxed)]
     pub fn spec_theorems_find_specs(
         s: &mut SymM<'_>,
-        database: &InternalSpecAttrSpecTheorems,
+        database: InternalSpecAttrSpecTheorems,
         e: Expr,
-    ) -> MetaResult<LArray<InternalSpecAttrSpecTheorem>> {
-        Ok(LArray::from_vec(super::spec_theorems_find_specs(
-            s, database, &e,
-        )?))
+    ) -> MetaResult<
+        Prod<
+            lean_types::init::prelude::Except<
+                LArray<InternalSpecAttrSpecTheorem>,
+                InternalSpecAttrSpecTheorem,
+            >,
+            InternalSpecAttrSpecTheorems,
+        >,
+    > {
+        use lean_types::init::prelude::{Except, ExceptApi as _};
+        let (r, database) = super::spec_theorems_find_specs(s, database, &e)?;
+        let r = match r {
+            Ok(thm) => Except::ok(thm),
+            Err(thms) => Except::error(LArray::from_vec(thms)),
+        };
+        Ok(Prod::new(r, database))
     }
 
     #[allow(dead_code)]

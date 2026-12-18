@@ -96,10 +96,6 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
     let mut worklist: Vec<(Goal, Scope)> =
         vec![(goal.clone().with_mvar_id(mvar_id), scope.clone())];
     while let Some((g, s)) = worklist.pop() {
-        if crate::tactic::meta::tactic::util::is_assigned(meta_v(v), g.mvar_id()) {
-            continue;
-        }
-        let g = process_hypotheses(v, g)?;
         if g.to_goal_state().inconsistent() {
             continue;
         }
@@ -112,6 +108,11 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
                 let subgoals: Vec<MVarId> = subgoals.iter().cloned().collect();
                 let others = handle_invariant_subgoals(v, &subgoals)?;
                 let scope = scope.clone();
+                let g = if others.len() > 1 {
+                    process_hypotheses(v, g)?
+                } else {
+                    g
+                };
                 for mv in others.iter().rev() {
                     worklist.push((g.clone().with_mvar_id(mv.clone()), scope.clone()));
                 }

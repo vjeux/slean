@@ -6,7 +6,7 @@
 
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{const_levels, mk_app_n};
 use crate::tactic_do::util::{consume_mdata, get_app_args, get_app_fn, is_app_of, is_const_of};
 use crate::tactic_do_name;

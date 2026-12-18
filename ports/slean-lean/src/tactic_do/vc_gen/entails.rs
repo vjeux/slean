@@ -194,8 +194,8 @@ pub fn refold_himp_upper_adjoint_q(
     Ok(Some((g, rhs2)))
 }
 
-/// `splitLatticeOp? goal rhs`: the lattice operator heading `rhs` decomposed by its split
-/// (`latticeOps`): saturated with the split's rewrites and closed by its terminal through the cached
+/// `splitLatticeOp? goal rhs`: the lattice operator heading `rhs` decomposed by its split (the
+/// context's `latticeOps`, built-in connectives and registered frame operators): saturated with the split's rewrites and closed by its terminal through the cached
 /// backward rule; `none` when no split applies.
 pub fn split_lattice_op_q(
     v: &mut VCGenM<'_>,
@@ -212,29 +212,12 @@ pub fn split_lattice_op_q(
     else {
         return Ok(None);
     };
-    let ops = super::lattice_op::lattice_ops();
-    let Some(op) = ops.get(&head_name).cloned() else {
+    // A split applies only for a built-in connective or a registered frame operator.
+    let Some(op) = v.ctx().lattice_ops().get(&head_name).cloned() else {
         return Ok(None);
     };
     let rule = super::rule_cache::mk_lattice_op_rule_cached(v, &rhs, &op)?;
     let r = backward_rule_apply_checked(v, &rule, &goal, None)?;
-    match r.view() {
-        ApplyResultView::Goals { mvar_ids } => Ok(Some(mvar_ids.clone())),
-        _ => Ok(None),
-    }
-}
-
-/// `splitForallLe? goal rhs`: a `∀` on the right decomposed via `le_forall`.
-pub fn split_forall_le_q(
-    v: &mut VCGenM<'_>,
-    goal: &MVarId,
-    rhs: &Expr,
-) -> MetaResult<Option<List<MVarId>>> {
-    if !matches!(rhs.view(), ExprView::ForallE { .. }) {
-        return Ok(None);
-    }
-    let rule = v.ctx().backward_rules().forall_intro().clone();
-    let r = backward_rule_apply_checked(v, &rule, goal, None)?;
     match r.view() {
         ApplyResultView::Goals { mvar_ids } => Ok(Some(mvar_ids.clone())),
         _ => Ok(None),
@@ -495,18 +478,6 @@ pub mod exports {
         Ok(LOption::from_option(
             super::refold_himp_upper_adjoint_q(v, &goal, &rhs)?.map(|(g, e)| Prod::new(g, e)),
         ))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.splitForallLe?", boxed)]
-    pub fn split_forall_le_q(
-        v: &mut VCGenM<'_>,
-        goal: MVarId,
-        rhs: &Expr,
-    ) -> MetaResult<LOption<List<MVarId>>> {
-        crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::split_forall_le_q(
-            v, &goal, rhs,
-        )?))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceTopAppliedPre?", boxed)]

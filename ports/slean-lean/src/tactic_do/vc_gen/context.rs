@@ -24,18 +24,15 @@ crate::tactic_do_name! {
     TRIPLE_INTRO = "Std.Internal.Do.Triple.intro",
     LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
     LE_OF_IMP_TOP_LE = "Lean.Order.le_of_imp_top_le",
-    I_SUP_LE = "Lean.Order.iSup_le",
     TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
     TOP_LE_PROP = "Lean.Order.top_le_prop",
     AND_INTRO = "And.intro",
     REL_REFL = "Lean.Order.PartialOrder.rel_refl",
     MEET_TOP_LE_OF_LE = "Std.Internal.Do.CompleteLattice.meet_top_le_of_le",
-    LE_FORALL = "Lean.Order.le_forall",
 }
 
 crate::tactic_do_name! {
     OF_PROP_LE = "Lean.Order.ofProp_le",
-    OF_PROP_MEET_LE = "Lean.Order.ofProp_meet_le",
 }
 
 /// `mkBackwardRules`: the backward rules `solve` uses, built from their lemmas.
@@ -50,27 +47,21 @@ pub fn mk_backward_rules(
     let state_arg_intro = r(m, LE_OF_FORALL_LE.get())?;
     let prop_pre_intro = r(m, LE_OF_IMP_TOP_LE.get())?;
     let of_prop_pre_intro = r(m, OF_PROP_LE.get())?;
-    let of_prop_meet_pre_intro = r(m, OF_PROP_MEET_LE.get())?;
-    let i_sup_pre_intro = r(m, I_SUP_LE.get())?;
     let true_pre_intro = r(m, TRUE_LE_OF_TOP_LE.get())?;
     let elim_pre = r(m, TOP_LE_PROP.get())?;
     let and_intro = r(m, AND_INTRO.get())?;
     let refl = r(m, REL_REFL.get())?;
     let meet_top = r(m, MEET_TOP_LE_OF_LE.get())?;
-    let forall_intro = r(m, LE_FORALL.get())?;
     Ok(BackwardRules::mk(
         triple_intro,
         state_arg_intro,
         prop_pre_intro,
         of_prop_pre_intro,
-        of_prop_meet_pre_intro,
-        i_sup_pre_intro,
         true_pre_intro,
         elim_pre,
         and_intro,
         refl,
         meet_top,
-        forall_intro,
     ))
 }
 

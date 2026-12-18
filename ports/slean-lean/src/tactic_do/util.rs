@@ -10,6 +10,26 @@ use lean_types::lean::level::Level;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
+/// `match_expr e with | c a₁ … aₙ => …`: the `n` arguments of an application of the constant `c`,
+/// annotations cleaned up at each step (`cleanupAnnotations`, `appFnCleanup`).
+pub fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
+    let mut e = crate::data::vocab::expr2::cleanup_annotations(e.clone());
+    let mut args = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (f, a) = match e.view() {
+            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
+            _ => return None,
+        };
+        args.push(a);
+        e = crate::data::vocab::expr2::cleanup_annotations(f);
+    }
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+        return None;
+    }
+    args.reverse();
+    Some(args)
+}
+
 /// The name with these dot-separated string components (`Name.mkStr` of each).
 pub fn make_name(s: &str) -> Name {
     // `Name.anonymous` is the scalar 0.

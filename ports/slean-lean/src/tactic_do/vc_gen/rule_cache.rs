@@ -14,9 +14,6 @@ use lean_types::lean::elab::tactic::r#do::attr::{
     InternalSpecAttrSpecTheorem, InternalSpecAttrSpecTheoremApi,
 };
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::StateApi;
-use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
-    FrameBackwardRule, FrameBackwardRuleApi, FrameProc,
-};
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{LatticeOp, LatticeOpApi};
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoView};
@@ -129,7 +126,7 @@ pub fn mk_lattice_op_rule_cached(
     if let Some(rule) = v.with_state(|s| s.lattice_backward_rule_cache().get(&key).cloned()) {
         return Ok(rule);
     }
-    let rule = super::lattice_op::mk_lattice_op_rule(sym_v(v), rhs, op)?;
+    let rule = super::lattice_op::mk_lattice_op_rule(meta_v(v), rhs, op)?;
     let rule = backward_rule_share_common(sym_v(v), &rule)?;
     let r2 = rule.clone();
     v.state().update(|st| {
@@ -144,20 +141,20 @@ pub fn mk_lattice_op_rule_cached(
     Ok(rule)
 }
 
-/// `mkFrameBackwardRuleCached fp info`: `mkFrameBackwardRule`, its rule shared and cached under
-/// `(instWP, excessArgs.size)` (the operator is determined by the monad).
+/// `mkFrameBackwardRuleCached op info`: the `F`-abstract upper-adjoint frame rule
+/// (`mkFrameBackwardRule`), shared and cached under `(instWP, excessArgs.size)` (the operator is
+/// determined by the monad).
 pub fn mk_frame_backward_rule_cached(
     v: &mut VCGenM<'_>,
-    fp: &FrameProc,
+    op: &Expr,
     info: &WPApp,
-) -> MetaResult<FrameBackwardRule> {
+) -> MetaResult<BackwardRule> {
     let key = wp_key(info);
     if let Some(rule) = v.with_state(|s| s.frame_backward_rule_cache().get(&key).cloned()) {
         return Ok(rule);
     }
-    let frule = super::rule_construction::mk_frame_backward_rule(meta_v(v), fp, info)?;
-    let shared = backward_rule_share_common(sym_v(v), frule.rule())?;
-    let frule = frule.with_rule(shared);
+    let rule = super::rule_construction::mk_frame_backward_rule(meta_v(v), op, info)?;
+    let frule = backward_rule_share_common(sym_v(v), &rule)?;
     let r2 = frule.clone();
     v.state().update(|st| {
         // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
@@ -210,13 +207,13 @@ pub mod exports {
         super::mk_lattice_op_rule_cached(v, &rhs, &op)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkFrameBackwardRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkFrameBackwardRuleCached", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_frame_backward_rule_cached(
         v: &mut VCGenM<'_>,
-        fp: FrameProc,
-        info: WPApp,
-    ) -> MetaResult<FrameBackwardRule> {
+        op: Expr,
+        info: &WPApp,
+    ) -> MetaResult<BackwardRule> {
         crate::tactic_do::util::init();
-        super::mk_frame_backward_rule_cached(v, &fp, &info)
+        super::mk_frame_backward_rule_cached(v, &op, info)
     }
 }
