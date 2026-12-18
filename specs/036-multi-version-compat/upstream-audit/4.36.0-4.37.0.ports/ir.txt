@@ -3,5 +3,47 @@
 # sorted by declaration: re-ported (name the commit), or checked to compute as before (say why).
 # Each lane keeps its own file here (`<lane>.txt`); `cargo xtask port-drift --strict` fails on a
 # declaration two files list.
+Lean.CollectFVars.State  # re-ported in 457285ea5 (pointer-compared visited set, State.ofFVarSet)
+Lean.CollectFVars.instInhabitedState  # re-ported in 457285ea5 (`⟨{}⟩` through the EmptyCollection instance)
+Lean.CollectFVars.main  # re-ported in 457285ea5 (equal free variables that are different objects collected once)
+Lean.CollectFVars.visit  # re-ported in 457285ea5 (visited by pointer)
+Lean.CollectMVars.State  # re-ported in 28a71fae1 (pointer-compared visited set, mvarSet)
+Lean.CollectMVars.main  # re-ported in 28a71fae1 (equal metavariables that are different objects collected once)
+Lean.CollectMVars.visit  # re-ported in 28a71fae1 (visited by pointer)
+Lean.Compiler.CSimp.add  # re-ported in e0b1b1f73 (lintComputable, linter.csimpNoncomputable)
+Lean.Compiler.LCNF.Decl.toMono  # computes as v4.37: its changed helper (USize joins casesUIntToMono) re-ported in e0b1b1f73
+Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders  # re-ported in ca7f38afc (Nat.shiftLeft through foldNatShiftLeft)
+Lean.Compiler.LCNF.emitCForDecls  # computes as v4.37: EmitC's one code change (lean_uint64_to_nat for literals below 2^64) re-ported in e0b1b1f73; the rest is a doc comment
+Lean.Compiler.LCNF.explicitBoxing  # computes as v4.37: its changed helper (a literal is tagged unless Nat.isPossibleRef) re-ported in e0b1b1f73
+Lean.Compiler.LCNF.toLCNFType  # re-ported in e0b1b1f73 (ST.Internal.Void.nonemptyType)
+Lean.Compiler.LCNF.toMono  # computes as v4.37: its changed helper (USize joins casesUIntToMono) re-ported in e0b1b1f73
+Lean.Expr  # re-ported in f2e741cab (Expr.data's v4.37 hashes: toUInt32, mixHash32 with seeds 19/23/29/31/37/41)
+Lean.Expr.Data.hash  # re-ported in 28a71fae1 (UInt32)
+Lean.Expr.cleanupAnnotations  # re-ported in 120bb10af (structural, no per-step Expr.eqv)
+Lean.Expr.consumeTypeAnnotations  # re-ported in 120bb10af (structural, no per-step Expr.eqv)
+Lean.Expr.hash  # computes as before: `e.data.hash.toUInt64` is the UInt32 hash zero-extended, as `c.toUInt32.toUInt64` was
+Lean.Expr.instantiateLevelParams  # computes as before: instantiateLevelParamsImpl (lean_expr_instantiate_level_params) is instantiateLevelParamsCore over getParamSubst, natively
+Lean.JsonNumber.toString  # re-ported in ab78e34ce
+Lean.Json.Parser.any  # re-ported in ab78e34ce
+Lean.Json.Parser.anyCore  # re-ported in ab78e34ce
+Lean.Json.Parser.arrayCore  # re-ported in ab78e34ce
+Lean.Json.Parser.objectCore  # re-ported in ab78e34ce
+Lean.checkExponent  # re-ported in ab78e34ce
+Lean.isPrivateName  # re-ported in ab78e34ce (private iff a num component closes a private prefix)
+Lean.isPrivatePrefix  # computes as before: only its doc comment and `@[inline]` changed
+Lean.mkPrivateNameCore  # re-ported in ab78e34ce (appendCore)
+Lean.privatePrefix?  # re-ported in ab78e34ce
+Lean.privateToUserName  # re-ported in ab78e34ce
+Lean.privateToUserName?  # re-ported in ab78e34ce
+Lean.runInitAttrsForModules  # re-ported in d82be5102 (runInitAttrForMod's result discarded)
 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod  # re-ported in d82be5102 (noNative, IO Bool)
 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs  # re-ported in d82be5102 (builds noNative)
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2  # computes as v4.37: the pass's changed helper (Nat.isPossibleRef) re-ported in e0b1b1f73
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run  # computes as v4.37: its changed helper (Nat.isPossibleRef) re-ported in e0b1b1f73
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer  # re-ported in e0b1b1f73 (a literal that may be a reference owns its result)
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround  # computes as before: `!Nat.isPossibleRef v` is `v < 2^31`
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType  # re-ported in e0b1b1f73 (tobject iff Nat.isPossibleRef)
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType  # re-ported in e0b1b1f73 (ST.Internal.Void.nonemptyType)
+_private.Lean.Compiler.LCNF.ToMono.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToMono.1770774466._hygCtx._hyg.2  # computes as v4.37: the pass's changed helper (USize joins casesUIntToMono) re-ported in e0b1b1f73
+_private.Lean.Data.Json.Printer.0.Lean.Json.escapeTable  # computes as v4.37: bytes 0x80 and up need no escaping, as the Rust table already had
+_private.Lean.PrivateName.0.Lean.privateToUserNameAux  # re-ported in ab78e34ce
