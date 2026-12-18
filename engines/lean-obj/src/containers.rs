@@ -613,6 +613,15 @@ impl<T: Value> Clone for LThunk<T> {
 }
 
 impl<T: Value> LThunk<T> {
+    /// `Thunk.mk f` (lean.h `lean_mk_thunk`): a thunk whose value `f ()` computes on first access
+    /// ([`LThunk::get`]).
+    pub fn mk(f: crate::closure::Closure) -> Self {
+        // SAFETY: lean_mk_thunk consumes the closure and returns an owned thunk object.
+        Self::from_obj(unsafe {
+            Obj::from_raw(slean_rt::lean::lean_mk_thunk(f.into_obj().into_raw()))
+        })
+    }
+
     /// `Thunk.pure v`: a thunk already holding its value.
     pub fn pure(v: T) -> Self {
         // SAFETY: lean_thunk_pure consumes the value and returns an owned thunk object.
