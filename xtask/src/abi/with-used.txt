@@ -222,7 +222,6 @@ with_children
 with_choice_resolutions
 with_choice_stack
 with_class_inst_deps
-with_class_inst_deps_v437
 with_clause
 with_clean
 with_clean_lctx_for

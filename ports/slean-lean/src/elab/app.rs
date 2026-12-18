@@ -5568,7 +5568,7 @@ mod tuple_hint_paps {
 /// `Nat.toOrdinal n` (Lean/Elab/ErrorUtils.lean, public in v4.37, which compiles no symbol for
 /// it): "zeroth" to "tenth", then `n` with `th` for 11-19 modulo 100, `nd` or `rd` for a last digit
 /// 2 or 3, and `th` otherwise (`1` included, as Lean has it).
-fn nat_to_ordinal_v437(n: &Nat) -> LString {
+fn nat_to_ordinal(n: &Nat) -> LString {
     const SMALL: [&str; 11] = [
         "zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth",
         "ninth", "tenth",
@@ -5644,7 +5644,7 @@ fn mk_tuple_hint_core(
         LOption::none(),
         DiffGranularity::Auto,
     );
-    let ordinal = nat_to_ordinal_v437(&idx);
+    let ordinal = nat_to_ordinal(&idx);
     let msg = [
         text("n-tuples in Lean are actually nested pairs. To access the "),
         crate::data::vocab::message_format::string_to_message_data_port(ordinal),

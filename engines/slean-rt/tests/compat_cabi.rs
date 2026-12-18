@@ -43,7 +43,7 @@ fn checker_limits_match_lean_h() {
 }
 
 #[test]
-fn c_abi_string_shims_match_v4_36() {
+fn c_abi_string_shims_match_lean() {
     lean_obj::import! {
         fn to_utf8_owned(s: LString) -> LByteArray = "lean_string_to_utf8";
     }
@@ -53,7 +53,7 @@ fn c_abi_string_shims_match_v4_36() {
 }
 
 #[test]
-fn monad_options_adapter_matches_v4_36_layout() {
+fn monad_options_adapter_matches_leans_layout() {
     use lean_obj::Value as _;
     let a = LString::new("restricted").into_obj();
     let b = LString::new("unrestricted").into_obj();
