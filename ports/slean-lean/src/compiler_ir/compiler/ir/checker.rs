@@ -278,21 +278,19 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                let max_ctor_objs: Nat = crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
-                    .get()
-                    .clone();
+                let max_ctor_objs: Nat = Nat::small(256);
                 // `c.size > maxCtorFields` (v4.33, v4.34), `!c.size < maxCtorFields` (v4.35), `c.size >
                 // maxCtorNumObjs` (v4.36 on).
-                let too_many_objs = v.size > &max_ctor_objs;
+                let too_many_objs = v.size >= &max_ctor_objs;
                 if too_many_objs {
                     return self.throw_checker_error(
                         m,
-                        &format!("constructor '{}' has too many object fields", name()),
+                        &format!("constructor '{}' has too many fields", name()),
                     );
                 }
                 let scalars = v.ssize.add(&v.usize.mul(USIZE_SIZE.get()));
                 // `>` (v4.33, v4.34, v4.36 on), `!(… < maxCtorScalarsSize)` (v4.35).
-                let too_many_scalars = &scalars > MAX_CTOR_SCALARS_SIZE.get();
+                let too_many_scalars = &scalars >= MAX_CTOR_SCALARS_SIZE.get();
                 if too_many_scalars {
                     return self.throw_checker_error(
                         m,

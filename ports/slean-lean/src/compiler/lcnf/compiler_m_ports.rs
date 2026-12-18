@@ -1455,9 +1455,6 @@ pub mod m_entries {
             eio_pure_pap(e(), e(), cache_empty()).into_obj(),
             lean_types::Option::some(replay.into_obj()),
             AsyncMode::sync(),
-            CACHE_EXTENSION_REGISTER.get().clone(),
-            false,
-            false,
         )?;
         Ok(CacheExtension::from_obj(ext.into_obj()))
     }
@@ -1555,7 +1552,6 @@ pub mod m_entries {
                 f,
                 &ext.async_mode().clone(),
                 Name::anonymous(),
-                true,
             )
         });
         Ok(())
@@ -1594,7 +1590,6 @@ pub mod m_entries {
             m.env(),
             &ext.async_mode().clone(),
             Name::anonymous(),
-            false,
         );
         Ok(crate::data::data::persistent_hash_map::find_q(
             beq,

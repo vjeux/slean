@@ -77,7 +77,6 @@ pub fn init_fn() -> Result<TagAttribute, IoError> {
         LEAN_NEVER_EXTRACT_ATTR.get().clone(),
         AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
-        false,
     )
 }
 

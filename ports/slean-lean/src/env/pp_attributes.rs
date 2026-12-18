@@ -50,7 +50,6 @@ fn register_pp_tag_attribute(
         crate::core::rt::names::name(decl),
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
-        false,
     )
 }
 

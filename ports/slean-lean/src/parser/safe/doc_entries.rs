@@ -897,19 +897,6 @@ pub fn recover_unindent(
 
 // Part 8.
 
-use lean_types::lean::doc_string::parser::ListStyle;
-
-/// `listItemFn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.listItemFn")]
-pub fn list_item_fn(
-    ctxt: BlockCtxt,
-    style: ListStyle,
-    c: ParserContext,
-    s: ParserState,
-) -> ParserState {
-    d::list_item_fn(&ctxt, &style, &c, s)
-}
-
 macro_rules! block_entries {
     ($( $(#[$doc:meta])* $name:ident => $target:path; )*) => {
         $( $(#[$doc])* pub fn $name(ctxt: BlockCtxt, c: ParserContext, s: ParserState) -> ParserState { $target(&ctxt, &c, s) } )*

@@ -65,13 +65,14 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    // reducibilityExtraExt (3383261721)
-    pap fn rxe_entry_decl_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 1;
+    // reducibilityExtraExt (v4.35: no `entryDecl?`, so `_lam_0` is exportEntry and `_lam_1` is addEntry)
     pap fn rxe_export_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2____boxed" / 2;
     pap fn rxe_add_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_" / 2;
+        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3557922905____hygCtx___hyg_2_" / 2;
+}
+fn rxe_entry_decl_pap() -> Closure {
+    Closure::from_fn(1, |args| rxe_entry_decl_l(&args[0]))
 }
 
 // ----- reducibilityCoreExt -----
@@ -105,11 +106,9 @@ pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
         shared(rce_stats_pap()).into_obj(),
         // v4.36 keeps the state on the main environment; up to v4.35 on the asynchronous one.
         shared(AsyncMode::r#async(
-            lean_types::lean::environment::AsyncBranch::MainEnv,
+            lean_types::lean::environment::AsyncBranch::AsyncEnv,
         )),
         lean_types::Option::some(shared(rce_replay_pap()).into_obj()),
-        false,
-        true,
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -250,9 +249,6 @@ pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
         shared(SMap::<Name, Obj>::empty().into_obj()),
         shared(rxe_switch_pap()).into_obj(),
         shared(rxe_export_entry_pap()).into_obj(),
-        false,
-        true,
-        lean_types::Option::some(shared(rxe_entry_decl_pap()).into_obj()),
     );
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(shared(descr))
 }

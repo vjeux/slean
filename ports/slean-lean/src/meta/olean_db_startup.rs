@@ -43,7 +43,6 @@ fn register(name: Obj, descr: &str, validate: Closure, r: Obj) -> Result<TagAttr
         lean_types::init::prelude::Name::from_obj(r),
         AttributeApplicationTime::AfterTypeChecking,
         Shared::new(AsyncMode::r#async(AsyncBranch::MainEnv)).into_inner(),
-        false,
     )
 }
 

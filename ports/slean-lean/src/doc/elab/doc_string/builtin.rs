@@ -2940,7 +2940,6 @@ pub fn output(
         env,
         &async_mode,
         Name::anonymous(),
-        false,
     );
     let name_id = slean_init::core_data::init::prelude::syntax_get_id(name.raw());
     let Some(outs) = ds::name_map_get(&all_out, &name_id) else {
@@ -3730,8 +3729,6 @@ pub fn lean(
                 f.into_obj(),
                 &am,
                 Name::anonymous(),
-                true,
-                lean_types::compat::write_log_missing(),
             );
             ds::set_env(m, env);
         }

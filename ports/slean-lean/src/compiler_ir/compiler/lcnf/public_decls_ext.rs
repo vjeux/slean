@@ -70,9 +70,6 @@ pub fn mk_ordered_decl_set_ext() -> Result<
         mk_initial.into_obj(),
         lean_types::Option::some(replay.into_obj()),
         AsyncMode::sync(),
-        MK_ORDERED_DECL_SET_EXT.get().clone(),
-        false,
-        false,
     )
     .map(|e| EnvExtension::from_obj(e.into_obj()))
 }
@@ -123,7 +120,6 @@ pub fn decl_set_contains(env: &LeanEnvironment, e: &EnvExtension<Obj>, n: &Name)
         env.clone(),
         e.async_mode(),
         Name::anonymous(),
-        false,
     );
     let set = st.ctor().unwrap().field(1).clone();
     name_set_contains(&set, n)
@@ -137,18 +133,13 @@ pub fn env_ext_modify_state(
     e: &EnvExtension<Obj>,
     f: Closure,
 ) -> LeanEnvironment {
-    let env = if lean_types::compat::env_ext_log_writes(e) {
-        crate::env::environment::panic_unlogged_write(e.clone(), &env)
-    } else {
-        env
-    };
+    let env = env;
     crate::env::environment::modify_state_core(
         e.clone(),
         env,
         f.into_obj(),
         e.async_mode(),
         Name::anonymous(),
-        true,
     )
 }
 

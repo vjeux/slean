@@ -1070,7 +1070,7 @@ pub(crate) fn persistent_state_snd(
         .clone()
         .into_obj();
     let default = Prod::<Obj, Obj>::new(Obj::boxed(0), snd_default).into_obj();
-    let st = persistent_get_state(default, ext, env, &mode, Obj::boxed(0), 0);
+    let st = persistent_get_state(default, ext, env, &mode, Obj::boxed(0));
     Prod::<Obj, Obj>::from_obj(st).snd().clone()
 }
 
@@ -1156,6 +1156,5 @@ pub fn add_handler(
         lean_obj::Value::into_obj(entry),
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }

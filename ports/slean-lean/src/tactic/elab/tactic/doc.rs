@@ -48,7 +48,6 @@ fn add_entry<A: Value, B: Value, S: Value>(
             b,
             &mode,
             crate::tactic::names::anonymous(),
-            lean_types::compat::write_log_missing(),
         ))
     });
 }
@@ -215,7 +214,6 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
         env.clone(),
         &mode,
         crate::tactic::names::anonymous(),
-        false,
     );
     let mut all: Vec<LArray<A>> = st.imported_entries().iter().cloned().collect();
     let s = crate::core::rt::compat::persistent_ext_get_state(
@@ -224,7 +222,6 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
         env.clone(),
         &mode,
         crate::tactic::names::anonymous(),
-        false,
     );
     let r = lean_obj::closure::Closure::from_obj(ext.export_entries_fn().clone())
         .apply(vec![env.clone().into_obj(), s.into_obj()]);
@@ -249,7 +246,7 @@ fn tactic_category(env: &LeanEnvironment) -> Option<ParserCategory> {
             .clone()
             .into_obj(),
     );
-    let st = crate::core::rt::compat::scoped_ext_get_state(&dflt, ext, env.clone(), &mode, false);
+    let st = crate::core::rt::compat::scoped_ext_get_state(&dflt, ext, env.clone(), &mode);
     let tactic = slean_init::core_data::init::prelude::name_mk_str1(LString::new("tactic"));
     st.categories().find(&tactic).cloned()
 }

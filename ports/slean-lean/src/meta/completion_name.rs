@@ -92,7 +92,7 @@ fn is_no_confusion(env: &Environment, n: &Name) -> bool {
         .to_env_extension()
         .async_mode()
         .clone();
-    crate::env::env_extension::map_contains_ref(ext, env, n, &mode)
+    crate::env::env_extension::map_contains_ref(ext, env, n)
 }
 
 /// `isRecCore env declName := env.findAsync? declName matches some { kind := .recursor, .. }`

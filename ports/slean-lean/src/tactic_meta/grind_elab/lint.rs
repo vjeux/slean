@@ -106,7 +106,6 @@ pub(crate) fn ext_get_state(o: &Obj, env: LeanEnvironment) -> NameSet {
             env,
             &mode,
             Name::anonymous(),
-            false,
         ),
     );
     st.snd().clone()
@@ -131,7 +130,6 @@ pub(crate) fn ext_add_entry_pub(o: &Obj, env: LeanEnvironment, n: Name) -> LeanE
             ::lean_obj::retype(n),
             &mode,
             Name::anonymous(),
-            lean_types::lean::environment::WriteLog::missing(),
         )
     }
 }

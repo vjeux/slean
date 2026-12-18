@@ -1546,6 +1546,8 @@ pub mod alias_lam_entries {
 /// closing delimiter (its trailing whitespace in the source, else one space), then a line break.
 #[lean_obj::lean_export("Lean.Parser.Command.commentBody.formatter", boxed, types(ret = "()"))]
 pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
+    return visit_atom(m, Name::anonymous());
+
     let k = ["Lean", "Parser", "Command", "commentBody"]
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));

@@ -7355,7 +7355,6 @@ fn get_suggestions(
         env.clone(),
         &mode,
         <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        false,
     );
     let local: NameSet = st
         .state()

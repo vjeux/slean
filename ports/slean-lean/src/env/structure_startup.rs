@@ -81,8 +81,6 @@ pub fn init_fn_structure_ext() -> Result<Obj, IoError> {
         shared(se_stats_pap()).into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        true,
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -178,12 +176,6 @@ pub fn init_fn_structure_resolution_ext() -> Result<Obj, IoError> {
         shared(sre_mk_initial_pap(init)).into_obj(),
         lean_types::Option::none(),
         AsyncMode::local(),
-        shared(crate::core::rt::names::name(&[
-            "Lean",
-            "structureResolutionExt",
-        ])),
-        false,
-        true,
     )
     .map(|e| e.into_obj())
 }

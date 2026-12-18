@@ -127,7 +127,6 @@ pub fn record_lints(
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
             );
         }
     }
@@ -152,15 +151,8 @@ pub fn log_code_quality_entry(
         let ext =
             PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(CODE_QUALITY_LOG_EXT.get()).clone();
         let mode = ext.to_env_extension().async_mode().clone();
-        crate::env::environment::add_entry(
-            ext,
-            env,
-            caps[0].clone(),
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
-        .into_obj()
+        crate::env::environment::add_entry(ext, env, caps[0].clone(), &mode, Name::anonymous())
+            .into_obj()
     });
     lean_obj::closure::Closure::cast_ref(inst.modify_env()).apply1(f.into_obj())
 }
@@ -251,8 +243,6 @@ fn log_ext_descr(
         stats.into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     // `exportEntriesFn := fun _ => #[]` (its default when `exportEntriesFnEx` is given)
     let export = Closure::from_fn(1, move |_| empty());

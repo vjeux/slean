@@ -453,7 +453,6 @@ pub mod entries {
                     entry,
                     &async_mode,
                     Name::anonymous(),
-                    lean_types::compat::write_log_missing(),
                 )
             });
         }

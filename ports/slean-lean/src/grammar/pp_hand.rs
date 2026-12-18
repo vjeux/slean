@@ -188,10 +188,15 @@ pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Excep
             }
         } else {
             {
-                let doc = lean_types::init::prelude::TSyntax::from_obj(markup.clone().into_obj());
-                let blocks = crate::parser::safe::doc_constants::get_verso_blocks(&doc);
-                let blocks: Vec<_> = blocks.iter().cloned().collect();
-                crate::parser::safe::doc_printer::verso_document_to_string(&blocks)
+                lean_obj::import! {
+                    fn reprint(
+                        stx: lean_types::init::prelude::Syntax,
+                    ) -> lean_types::Option<LString> = "l_Lean_Syntax_reprint";
+                }
+                reprint(markup.clone())
+                    .get()
+                    .map(|s| s.as_str().to_string())
+                    .unwrap_or_default()
             }
         };
         // `trimAsciiEnd`: `Char.isWhitespace` (space, tab, CR, LF)

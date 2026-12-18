@@ -37,7 +37,6 @@ pub(crate) fn ext_state(
         &ext,
         env,
         &async_mode,
-        false,
     )
 }
 

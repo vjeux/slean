@@ -40,7 +40,6 @@ pub fn add_projection_fn_info(
         env,
         proj_name,
         info,
-        false,
     )
 }
 
@@ -73,13 +72,7 @@ pub fn is_projection_fn(env: LeanEnvironment, decl_name: Name) -> bool {
         crate::lean_globals::lean::proj_fns::INST_INHABITED_PROJECTION_FUNCTION_INFO_DEFAULT
             .get()
             .clone();
-    crate::core::rt::compat::map_ext_contains(
-        Inhabited::mk(default),
-        ext,
-        env,
-        decl_name,
-        default_async_mode(ext),
-    )
+    crate::core::rt::compat::map_ext_contains(Inhabited::mk(default), ext, env, decl_name)
 }
 
 /// `Environment.getProjectionStructureName? env projName`: the structure of a projection
@@ -113,7 +106,6 @@ pub fn add_aux_parent_projection_info(
         env,
         proj_name,
         info,
-        false,
     )
 }
 

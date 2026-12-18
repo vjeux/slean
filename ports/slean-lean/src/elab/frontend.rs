@@ -834,8 +834,6 @@ pub fn run_frontend(
             f.into_obj(),
             &async_mode,
             Name::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
         );
     }
     // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.

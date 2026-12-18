@@ -90,8 +90,6 @@ pub fn init_fn_deferred_check_ext() -> Result<
         deferred_check_ext_stats().into_obj(),
         AsyncMode::sync(),
         LOption::none(),
-        false,
-        false,
     );
     let descr = PersistentEnvExtensionDescr::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::mk(
         core,

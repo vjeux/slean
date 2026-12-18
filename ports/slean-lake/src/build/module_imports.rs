@@ -1135,7 +1135,7 @@ pub fn module_compute_export_info(
     log: Obj,
 ) -> Obj {
     let (job, log) = match parts(build_info_fetch(
-        infos::module_elab_arts(m.clone()),
+        infos::module_lean_arts(m.clone()),
         fetch.clone(),
         pkg,
         stack,
@@ -1206,7 +1206,7 @@ pub fn module_compute_meta_export_info(
     log: Obj,
 ) -> Obj {
     let (ir_job, log) = match parts(build_info_fetch(
-        infos::module_ir_arts(m.clone()),
+        infos::module_lean_arts(m.clone()),
         fetch.clone(),
         pkg,
         stack,
@@ -2762,15 +2762,8 @@ lean_obj::import! {
 )]
 pub fn presetup_postpone_compile(p: Obj) -> bool {
     {
-        let opts =
-            slean_lean::data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
-        let opt = crate::config::module::POSTPONE_COMPILE.get().as_obj();
-        let o = opt.ctor().expect("a Lean.Option");
-        slean_lean::data::data::options::get_bool(
-            &opts,
-            Name::cast_ref(o.field(0)),
-            o.field(1).unbox() == Some(1),
-        )
+        let _ = p;
+        false
     }
 }
 
@@ -3864,7 +3857,7 @@ pub fn module_rec_build_ltar(
         log,
         |log| {
             let (job, log) = match parts(build_info_fetch(
-                infos::module_ir_arts(m.clone()),
+                infos::module_lean_arts(m.clone()),
                 fetch.clone(),
                 &cur,
                 stack,

@@ -357,8 +357,6 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
         stats.into_obj(),
         AsyncMode::main_only(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-        false,
-        false,
     );
     let export = Closure::from_fn(1, |mut args| {
         export_entries(&args.pop().expect("one argument")).into_obj()

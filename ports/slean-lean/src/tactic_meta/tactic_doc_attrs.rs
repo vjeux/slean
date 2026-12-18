@@ -92,14 +92,7 @@ fn add_entry(c: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
     let mode = ext.to_env_extension().async_mode().clone();
     c.modify_env(|env| {
-        crate::env::environment::add_entry(
-            ext,
-            env,
-            entry,
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
+        crate::env::environment::add_entry(ext, env, entry, &mode, Name::anonymous())
     });
 }
 

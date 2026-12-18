@@ -109,6 +109,18 @@ fn fold_stage2<A>(
     slean_rt::containers::phash_map::raw::foldl(m2, init, f)
 }
 
+/// `looksLikeOldCodegenName` (v4.35 Lean/Environment.lean): a name whose last component an old code
+/// generator's auxiliary constant starts with.
+fn looks_like_old_codegen_name(n: &Name) -> bool {
+    match n.view() {
+        lean_types::init::prelude::NameView::Str { str, .. } => {
+            let s = str.as_str();
+            s.starts_with("_cstage") || s.starts_with("_spec_") || s.starts_with("_elambda")
+        }
+        _ => false,
+    }
+}
+
 /// `mkModuleData env level extEntries?`.
 #[lean_obj::lean_export("Lean.mkModuleData", io, boxed, repr(x1 = u8))]
 pub fn mk_module_data(
@@ -151,8 +163,15 @@ pub fn mk_module_data(
                 // Up to v4.35 an old code generator's auxiliary constant (`_cstage`, `_spec_`,
                 // `_elambda`) the exporting view hides is taken from the kernel environment.
                 {
-                    let _ = n;
-                    found
+                    found.or_else(|| {
+                        looks_like_old_codegen_name(&n)
+                            .then(|| {
+                                crate::env::environment::kernel_find_q(kenv.clone(), n)
+                                    .get()
+                                    .cloned()
+                            })
+                            .flatten()
+                    })
                 }
             })
             .collect();
@@ -2127,7 +2146,6 @@ fn assemble_import(
             imports.clone(),
             regions,
             LArray::from_vec(effective.clone()),
-            LArray::from_vec(module_names.clone()),
             name2idx.clone(),
             LArray::from_vec(import_all.clone()),
             md_arr.clone(),
@@ -2413,7 +2431,7 @@ use lean_types::lean::environment::{EnvExtension, PersistentEnvExtensionState};
 fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
     let sync = AsyncMode::sync();
     let anonymous = Name::anonymous();
-    match crate::env::environment::get_state_port(e, env, &sync, &anonymous, false) {
+    match crate::env::environment::get_state_port(e, env, &sync, &anonymous) {
         Some(s) => s,
         None => {
             // `Inhabited (PersistentEnvExtensionState EnvExtensionEntry EnvExtensionState)`
@@ -2424,7 +2442,7 @@ fn fpe_get_state(e: &EnvExtension<Obj>, env: &LeanEnvironment) -> Obj {
                 )
                 .into_obj(),
             );
-            crate::env::environment::state_panic(&inst, e, env, false)
+            crate::env::environment::state_panic(&inst, e, env)
         }
     }
 }
@@ -2583,7 +2601,6 @@ fn finalize_loop(
             env,
             slot,
             &AsyncMode::sync(),
-            lean_types::compat::write_log_unlogged(),
         );
         if descr.name() == &init_attr {
             // `[init]` attributes run once `regularInitAttr`'s entries are set, before later

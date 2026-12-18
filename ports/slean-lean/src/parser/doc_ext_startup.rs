@@ -42,7 +42,6 @@ fn map_ext(
     crate::env::env_extension::mk_map_declaration_extension(
         sh(name),
         AsyncMode::r#async(branch),
-        false,
         sh(export.into_obj()),
     )
     .map(lean_obj::Value::into_obj)
@@ -149,7 +148,6 @@ fn module_doc_ext(
         lean_types::Option::some(sh(export.into_obj())),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
     crate::env::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))

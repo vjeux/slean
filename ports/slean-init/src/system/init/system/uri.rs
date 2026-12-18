@@ -55,7 +55,7 @@ fn decode(raw: &[u8]) -> Vec<u8> {
 /// `System.Uri.UriEscape.decodeUri uri`: `%HH` escapes decoded (a sequence of them may encode one
 /// character in UTF-8); `String.fromUTF8!` panics on bytes that are not UTF-8, giving `""`.
 #[lean_obj::lean_export("System.Uri.UriEscape.decodeUri")]
-pub fn decode_uri(uri: LString) -> LString {
+pub fn decode_uri(uri: &LString) -> LString {
     match String::from_utf8(decode(uri.as_str().as_bytes())) {
         Ok(s) => LString::new(&s),
         Err(_) => {
@@ -79,7 +79,7 @@ pub fn decode_uri(uri: LString) -> LString {
 
 /// `System.Uri.unescapeUri s`: `UriEscape.decodeUri s`.
 #[lean_obj::lean_export("System.Uri.unescapeUri")]
-pub fn unescape_uri(s: LString) -> LString {
+pub fn unescape_uri(s: &LString) -> LString {
     decode_uri(s)
 }
 
@@ -174,7 +174,7 @@ fn normalize_drive_expression(p: &str) -> String {
 /// `System.Uri.fileUriToPath? uri`: the unescaped URI without its `file://` prefix and host name
 /// (up to the first `/`); `none` for another scheme.
 #[lean_obj::lean_export("System.Uri.fileUriToPath?")]
-pub fn file_uri_to_path_q(uri: LString) -> Option<FilePath> {
+pub fn file_uri_to_path_q(uri: &LString) -> Option<FilePath> {
     let s = unescape_uri(uri);
     let Some(p) = s.as_str().strip_prefix("file://") else {
         return Option::none();
@@ -189,42 +189,6 @@ pub fn file_uri_to_path_q(uri: LString) -> Option<FilePath> {
         p.to_string()
     };
     Option::some(FilePath::mk(LString::new(&path)))
-}
-
-/// `<= v4.35` borrowed-`uri` adapter for `System.Uri.UriEscape.decodeUri` (spec 036 FR2).
-pub fn decode_uri_v435(uri: &LString) -> LString {
-    decode_uri(uri.clone())
-}
-
-/// `<= v4.35` borrowed-`s` adapter for `System.Uri.unescapeUri` (spec 036 FR2).
-pub fn unescape_uri_v435(s: &LString) -> LString {
-    unescape_uri(s.clone())
-}
-
-/// `<= v4.35` borrowed-`uri` adapter for `System.Uri.fileUriToPath?` (spec 036 FR2).
-pub fn file_uri_to_path_q_v435(uri: &LString) -> Option<FilePath> {
-    file_uri_to_path_q(uri.clone())
-}
-
-/// spec 036 FR2: `System.Uri.UriEscape.decodeUri` for Lean 4.35 and earlier, whose compiled code
-/// passes the string borrowed (`@&`); ports-compat.txt maps it there.
-pub fn decode_uri_borrowed(uri: &LString) -> LString {
-    decode_uri(uri.clone())
-}
-
-/// spec 036 FR2: `System.Uri.unescapeUri` for Lean 4.35 and earlier (the string borrowed).
-pub fn unescape_uri_borrowed(s: &LString) -> LString {
-    unescape_uri(s.clone())
-}
-
-/// spec 036 FR2: `System.Uri.escapeUri` for Lean 4.34 and earlier, where the string is owned.
-pub fn escape_uri_owned(uri: LString) -> LString {
-    escape_uri(&uri)
-}
-
-/// spec 036 FR2: `System.Uri.fileUriToPath?` for Lean 4.35 and earlier (the string borrowed).
-pub fn file_uri_to_path_q_borrowed(uri: &LString) -> Option<FilePath> {
-    file_uri_to_path_q(uri.clone())
 }
 
 #[cfg(test)]

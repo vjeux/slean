@@ -225,8 +225,6 @@ pub fn init_fn_linter_sets_ext() -> Result<
         linter_sets_stats_pap().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -300,7 +298,6 @@ pub fn init_fn_env_linter_snapshot_ext()
     crate::env::env_extension::mk_map_declaration_extension(
         lean_obj::Shared::new(crate::core::rt::names::name(&["envLinterSnapshotExt"])).into_inner(),
         lean_obj::Shared::new(AsyncMode::sync()).into_inner(),
-        false,
         lean_obj::Shared::new(env_linter_snapshot_export_pap().into_obj()).into_inner(),
     )
 }

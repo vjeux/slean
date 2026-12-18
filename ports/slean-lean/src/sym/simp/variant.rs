@@ -28,6 +28,6 @@ pub fn get_sym_simp_variant_q(
     );
     let inh = lean_types::init::prelude::Inhabited::mk(VariantMap::empty());
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    let map = crate::core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode, false);
+    let map = crate::core::rt::compat::scoped_ext_get_state(&inh, &ext, env, &mode);
     lean_types::Option::from_option(map.get(name).cloned())
 }

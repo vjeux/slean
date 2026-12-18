@@ -276,7 +276,6 @@ pub mod generic {
             env,
             &AsyncMode::main_only(),
             Name::anonymous(),
-            false,
         );
         let find = find_q_pap(st);
         let act = collect_and_get_pap(find.into_obj(), c);
@@ -357,8 +356,6 @@ pub fn init_fn_exported_axioms_ext() -> Result<
         eae_stats_pap().into_obj(),
         AsyncMode::main_only(),
         LOption::none(),
-        false,
-        false,
     );
     let descr =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, eae_export_entries_pap().into_obj());

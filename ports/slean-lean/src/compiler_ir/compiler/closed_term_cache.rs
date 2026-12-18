@@ -35,7 +35,6 @@ fn state(env: LeanEnvironment) -> ClosedTermCache {
         env,
         &e.async_mode().clone(),
         Name::anonymous(),
-        false,
     );
     ClosedTermCache::from_obj(s)
 }
@@ -44,11 +43,7 @@ fn state(env: LeanEnvironment) -> ClosedTermCache {
 #[lean_obj::lean_export("Lean.cacheClosedTermName")]
 pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnvironment {
     let x = ext();
-    let env = if x.log_writes() {
-        crate::env::environment::panic_unlogged_write(x.clone(), &env)
-    } else {
-        env
-    };
+    let env = env;
     let f = cache_closed_term_name_modify(e.into_obj(), n.into_obj());
     crate::env::environment::modify_state_core(
         x.clone(),
@@ -56,7 +51,6 @@ pub fn cache_closed_term_name(env: LeanEnvironment, e: Expr, n: Name) -> LeanEnv
         f.into_obj(),
         &x.async_mode().clone(),
         Name::anonymous(),
-        true,
     )
 }
 
@@ -112,9 +106,6 @@ pub fn init_fn() -> Result<EnvExtension<ClosedTermCache>, lean_types::init::syst
         crate::compiler_ir::shared(init_fn_mk_initial(empty.into_obj()).into_obj()),
         crate::compiler_ir::shared(LOption::some(init_fn_replay().into_obj())),
         AsyncMode::sync(),
-        LEAN_CLOSED_TERM_CACHE_EXT.get().clone(),
-        false,
-        false,
     )
     .map(|e| EnvExtension::from_obj(e.into_obj()))
 }

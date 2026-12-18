@@ -77,7 +77,6 @@ pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
         lean_types::Option::some(export_entries_fn().into_obj()),
         AsyncMode::sync(),
         lean_types::Option::some(replay.into_obj()),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         Shared::new(slean_rt::containers::tree_map::raw::empty()).into_inner(),

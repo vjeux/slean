@@ -63,7 +63,6 @@ fn state(env: &LeanEnvironment) -> SimpleGroundExtState {
         env.clone(),
         &e.async_mode().clone(),
         Name::anonymous(),
-        false,
     );
     SimpleGroundExtState::from_obj(s)
 }
@@ -92,11 +91,7 @@ pub fn add_simple_ground_decl(
     expr: SimpleGroundExpr,
 ) -> LeanEnvironment {
     let x = ext();
-    let env = if x.log_writes() {
-        crate::env::environment::panic_unlogged_write(x.clone(), &env)
-    } else {
-        env
-    };
+    let env = env;
     let f = add_simple_ground_decl_modify(decl_name.into_obj(), expr.into_obj());
     crate::env::environment::modify_state_core(
         x.clone(),
@@ -104,7 +99,6 @@ pub fn add_simple_ground_decl(
         f.into_obj(),
         &x.async_mode().clone(),
         Name::anonymous(),
-        true,
     )
 }
 
@@ -904,9 +898,6 @@ pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         crate::compiler_ir::shared(simple_ground_decl_ext_mk_initial(empty.into_obj()).into_obj()),
         crate::compiler_ir::shared(LOption::some(simple_ground_decl_ext_replay().into_obj())),
         AsyncMode::sync(),
-        crate::compiler_ir::shared(private_name()),
-        false,
-        false,
     )
     .map(Value::into_obj)
 }

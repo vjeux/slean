@@ -17,8 +17,12 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    fn lean_elab_environment_update_base_after_kernel_add(env: Obj, kenv: Obj) -> Obj =
-        "lean_elab_environment_update_base_after_kernel_add";
+    // In Lean <= v4.35, `updateBaseAfterKernelAdd` takes an owned 3rd argument (`decl : Declaration`).
+    fn lean_elab_environment_update_base_after_kernel_add_v435(
+        env: Obj,
+        kenv: Obj,
+        decl: Obj,
+    ) -> Obj = "lean_elab_environment_update_base_after_kernel_add";
 }
 
 lean_obj::export! {
@@ -76,9 +80,10 @@ fn elab_add(
             crate::nbe_bridge::add_unchecked(&k, Declaration::cast_ref(d))?
         }
     };
-    Ok(lean_elab_environment_update_base_after_kernel_add(
+    Ok(lean_elab_environment_update_base_after_kernel_add_v435(
         elab_env.clone(),
         kenv.obj().clone(),
+        d.clone(),
     ))
 }
 

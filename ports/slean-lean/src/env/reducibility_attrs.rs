@@ -114,7 +114,7 @@ pub fn statuses_from_imports_only(env: &LeanEnvironment) -> bool {
     let extra = extra_ext();
     let mode = extra.ext().to_env_extension().async_mode().clone();
     let inst = Inhabited::mk(EXTRA_DEFAULT.get().clone());
-    let m = scoped::state_ref(&inst, extra, env, &mode, false);
+    let m = scoped::state_ref(&inst, extra, env, &mode);
     let s = SMap::<Name, Obj>::cast_ref(&m);
     !SMapExt::stage1(s) && PersistentHashMap::<Name, Obj>::cast_ref(s.map2()).is_empty()
 }
@@ -129,7 +129,7 @@ pub fn imported_extra_statuses(env: &LeanEnvironment) -> Vec<(Name, Reducibility
     let extra = extra_ext();
     let mode = extra.ext().to_env_extension().async_mode().clone();
     let inst = Inhabited::mk(EXTRA_DEFAULT.get().clone());
-    let m = scoped::state_ref(&inst, extra, env, &mode, false);
+    let m = scoped::state_ref(&inst, extra, env, &mode);
     let s = SMap::<Name, Obj>::cast_ref(&m);
     s.map1().fold(Vec::new(), |mut v, k, st| {
         v.push((k.clone(), status_of(st)));
@@ -155,7 +155,7 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
     let extra = extra_ext();
     let mode = extra.ext().to_env_extension().async_mode().clone();
     let inst = Inhabited::mk(EXTRA_DEFAULT.get().clone());
-    let m = scoped::state_ref(&inst, extra, env, &mode, false);
+    let m = scoped::state_ref(&inst, extra, env, &mode);
     if let Some(s) = SMap::<Name, Obj>::cast_ref(&m).find(n) {
         return status_of(s);
     }
@@ -182,7 +182,6 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
                     env,
                     &cmode,
                     n,
-                    false,
                 )
             });
             TreeMap::<Name, Obj>::cast_ref(&s)
@@ -216,14 +215,7 @@ fn set_status_global(env: LeanEnvironment, n: Name, s: ReducibilityStatus) -> Le
     } else {
         let core = core_ext();
         let mode = core.to_env_extension().async_mode().clone();
-        add_entry(
-            core.clone(),
-            env,
-            entry,
-            &mode,
-            n.clone(),
-            lean_types::compat::write_log_decl(n),
-        )
+        add_entry(core.clone(), env, entry, &mode, n)
     }
 }
 

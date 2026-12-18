@@ -1578,7 +1578,6 @@ pub fn complete_namespaces(
         env.clone(),
         &mode,
         Name::anonymous(),
-        false,
     );
     let mut names: Vec<Name> =
         slean_rt::containers::hash_map::raw::fold(st.map1().as_obj(), Vec::new(), |mut v, k, _| {

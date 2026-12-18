@@ -238,7 +238,6 @@ pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
         lean_obj::Shared::new(name(&["Lean", "Elab", "Term", "elabAsElim"])).into_inner(),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(1),
         AsyncMode::main_only(),
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -487,14 +486,7 @@ pub fn deprecated_arg_add(
                     .clone(),
             );
         let mode = ext.to_env_extension().async_mode().clone();
-        crate::core::rt::compat::persistent_ext_add_entry(
-            ext,
-            env,
-            entry,
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
+        crate::core::rt::compat::persistent_ext_add_entry(ext, env, entry, &mode, Name::anonymous())
     });
     Ok(Obj::boxed(0))
 }

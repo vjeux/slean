@@ -27,12 +27,12 @@ pub fn of_nat(n: Nat) -> u64 {
     bits(&of_nat_spec(&Spec::binary64(), &n))
 }
 
-// The arithmetic of the model (`Float.Model.add` ... `Float.Model.minimum`): each unpacks its
+// The arithmetic of the model (`Float.Model.add` ... `Float.Model.beq`): each unpacks its
 // operands, computes on `UnpackedFloat` and packs the result rounded to nearest, ties to even
 // (src/Init/Data/Float/Model/Unpacked/Operations/*.lean). That is IEEE 754's `binary64`
 // arithmetic, which the model specifies and the hardware computes; the model holds one `NaN`, the
 // canonical one (`UnpackedFloat.packedNaN`: positive, the quiet bit alone), so a `NaN` result is
-// that one. Stock Lean v4.36.0's compiled model gives these results on 4,784 operand pairs and 28
+// that one. Stock Lean v4.36.0's compiled model (whose arithmetic v4.35.0's shares) gives these results on 4,784 operand pairs and 28
 // negations per format (special values, subnormals, signed zeros, ties, random patterns).
 
 /// The canonical `NaN` of `binary64`, the only `NaN` a `Float.Model` holds.
@@ -84,37 +84,6 @@ pub fn beq(a: u64, b: u64) -> bool {
     value(a) == value(b)
 }
 
-/// `Float.Model.maximum a b`: `pack (a.unpack.maximum b.unpack)`, IEEE 754-2019's `maximum`:
-/// `NaN` if either is, `-0` below `+0`.
-#[lean_obj::lean_export("Float.Model.maximum", boxed)]
-pub fn maximum(a: u64, b: u64) -> u64 {
-    let (x, y) = (value(a), value(b));
-    if x.is_nan() || y.is_nan() {
-        NAN
-    } else if x == y {
-        if x.is_sign_negative() { b } else { a }
-    } else if x > y {
-        a
-    } else {
-        b
-    }
-}
-
-/// `Float.Model.minimum a b`: `pack (a.unpack.minimum b.unpack)`, IEEE 754-2019's `minimum`:
-/// `NaN` if either is, `-0` below `+0`.
-#[lean_obj::lean_export("Float.Model.minimum", boxed)]
-pub fn minimum(a: u64, b: u64) -> u64 {
-    let (x, y) = (value(a), value(b));
-    if x.is_nan() || y.is_nan() {
-        NAN
-    } else if x == y {
-        if x.is_sign_negative() { a } else { b }
-    } else if x < y {
-        a
-    } else {
-        b
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,8 +150,8 @@ mod tests {
     }
 
     /// spec 002 FR29: the model's arithmetic is IEEE `binary64`'s with its one `NaN`, as stock Lean
-    /// v4.36.0's compiled model computes it: `(a, b, a + b, a - b, a * b, a / b, maximum,
-    /// minimum, a == b)` for zeros of both signs, subnormals, a tie to even and the value past it,
+    /// v4.36.0's compiled model computes it: `(a, b, a + b, a - b, a * b, a / b,
+    /// a == b)` for zeros of both signs, subnormals, a tie to even and the value past it,
     /// an overflow, infinities of opposite signs, an inexact quotient and a `NaN`.
     #[test]
     fn the_model_computes_as_lean_s_model() {
@@ -290,15 +259,7 @@ mod tests {
         ];
         for r in ROWS {
             let (a, b) = (r[0], r[1]);
-            let got = [
-                add(a, b),
-                sub(a, b),
-                mul(a, b),
-                div(a, b),
-                maximum(a, b),
-                minimum(a, b),
-                beq(a, b) as u64,
-            ];
+            let got = [add(a, b), sub(a, b), mul(a, b), div(a, b), beq(a, b) as u64];
             assert_eq!(&got[..], &r[2..], "{a:#x} {b:#x}");
         }
         assert_eq!(neg(0), 9223372036854775808);
@@ -316,8 +277,6 @@ pub mod lean_consts {
         pap fn p_l_float_model_add_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_add___boxed" / 2;
         pap fn p_l_float_model_beq_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_beq___boxed" / 2;
         pap fn p_l_float_model_div_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_div___boxed" / 2;
-        pap fn p_l_float_model_maximum_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_maximum___boxed" / 2;
-        pap fn p_l_float_model_minimum_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_minimum___boxed" / 2;
         pap fn p_l_float_model_mul_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_mul___boxed" / 2;
         pap fn p_l_float_model_neg_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_neg___boxed" / 1;
         pap fn p_l_float_model_sub_boxed_0() -> lean_obj::closure::Closure = "l_Float_Model_sub___boxed" / 2;
@@ -340,8 +299,6 @@ pub mod lean_consts {
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLE", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instle "Float.Model.instLE" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instLT", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instlt "Float.Model.instLT" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMax", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instmax "Float.Model.instMax" = { obj(p_l_float_model_maximum_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMin", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instmin "Float.Model.instMin" = { obj(p_l_float_model_minimum_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instMul", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instmul "Float.Model.instMul" = { obj(p_l_float_model_mul_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instNeg", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instneg "Float.Model.instNeg" = { obj(p_l_float_model_neg_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Float.Model.instSub", module = "Init.Data.Float.Model.Float")] pub c_l_float_model_instsub "Float.Model.instSub" = { obj(p_l_float_model_sub_boxed_0()) } }

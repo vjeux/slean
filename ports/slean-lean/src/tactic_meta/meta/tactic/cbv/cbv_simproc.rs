@@ -187,7 +187,6 @@ fn decl_ext_state(env: lean_types::lean::environment::LeanEnvironment) -> CbvSim
         env,
         &mode,
         crate::tactic_meta::ext::anonymous(),
-        false,
     )
 }
 
@@ -284,8 +283,6 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
             f.into_obj(),
             &mode,
             crate::tactic_meta::ext::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())

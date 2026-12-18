@@ -44,7 +44,6 @@ fn name_set_ext(name: &str) -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty);
     crate::env::env_extension::register_simple_persistent_env_extension(
@@ -139,7 +138,6 @@ pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::sync(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
     crate::env::env_extension::register_simple_persistent_env_extension(

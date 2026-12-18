@@ -486,7 +486,6 @@ fn symbol_prio_state(
         &ext,
         crate::core::rt::core_m::CoreOps::env(m),
         &async_mode,
-        false,
     )
 }
 
@@ -786,7 +785,6 @@ pub fn extension_get_e_match_theorems_for_namespace(
             crate::core::rt::core_m::CoreOps::env(m),
             &async_mode,
             Name::anonymous(),
-            false,
         );
     let Some(entries) = stack.scoped_entries().map().find(namespace_name).cloned() else {
         return Ok(lean_obj::LArray::new());

@@ -119,7 +119,6 @@ pub fn register_simple_scoped_env_extension(
         initial,
         fin.into_obj(),
         export.into_obj(),
-        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
     );
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(lean_obj::retype(
         lean_obj::Shared::new(descr).into_inner(),

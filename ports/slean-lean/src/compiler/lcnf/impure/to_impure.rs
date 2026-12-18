@@ -232,21 +232,6 @@ fn lower_proj(
         CtorFieldInfoView::Object { i, r#type } => {
             (LetValue::oproj(i.clone(), base.clone()), r#type.clone())
         }
-        CtorFieldInfoView::Spilled { depth, i, r#type } => {
-            let at = depth.to_u64().unwrap_or(0).saturating_sub(1) as usize;
-            let f = match spills.get(at) {
-                Some(d) => d.fvar_id().clone(),
-                None => crate::compiler_ir::array_get_bang_out_of_bounds(LetDecl::mk(
-                    FVarId::mk(Name::anonymous()),
-                    Name::anonymous(),
-                    ty(ERASED_N.get()),
-                    LetValue::erased(),
-                ))
-                .fvar_id()
-                .clone(),
-            };
-            (LetValue::oproj(i.clone(), f), r#type.clone())
-        }
         CtorFieldInfoView::Usize { i } => {
             (LetValue::uproj(i.clone(), base.clone()), ty(USIZE_N.get()))
         }
@@ -511,11 +496,8 @@ fn lower_let(
                         }
                         let mut obj_args = Vec::new();
                         for (i, f) in fields.iter().enumerate() {
-                            let is_obj_or_spilled = matches!(
-                                f.view(),
-                                CtorFieldInfoView::Object { .. }
-                                    | CtorFieldInfoView::Spilled { .. }
-                            );
+                            let is_obj_or_spilled =
+                                matches!(f.view(), CtorFieldInfoView::Object { .. });
                             if is_obj_or_spilled {
                                 obj_args.push(ir_args.get(i).cloned().unwrap_or_else(|| {
                                     crate::compiler_ir::array_get_bang_out_of_bounds(Arg::erased())
@@ -1049,7 +1031,6 @@ pub fn init_fn_tagged_return_attr()
         crate::compiler_ir::shared(tagged_return_attr_name()),
         AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
-        false,
     )
 }
 

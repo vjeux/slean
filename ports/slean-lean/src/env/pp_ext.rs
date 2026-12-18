@@ -86,7 +86,6 @@ fn pp_fns(ctx: &PPContext) -> PPFns {
         ctx.env(),
         &mode,
         &Name::anonymous(),
-        false,
     );
     PPFns::from_obj(s)
 }

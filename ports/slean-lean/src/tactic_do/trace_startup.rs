@@ -124,9 +124,6 @@ pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
         frame_proc_add_entry().into_obj(),
         frame_proc_finalize_import().into_obj(),
         frame_proc_export_entry().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     crate::env::scoped_env_extension::register_scoped_env_extension_unsafe(
         lean_obj::Shared::new(descr).into_inner(),

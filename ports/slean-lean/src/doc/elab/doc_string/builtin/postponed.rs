@@ -124,7 +124,6 @@ pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, Defer
             env,
             &async_mode,
             Name::anonymous(),
-            false,
         );
         out.extend(state.iter().map(|c| Prod::new(m.clone(), c.clone())));
     }

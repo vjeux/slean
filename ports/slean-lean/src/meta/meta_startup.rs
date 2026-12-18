@@ -769,7 +769,6 @@ pub fn init_fn_coe_decl_attr() -> Result<lean_obj::Obj, lean_types::init::system
         .into_inner(),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -1242,7 +1241,6 @@ pub fn init_fn_default_instance_extension()
         lean_types::Option::some(export_fn.into_obj()),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     crate::env::env_extension::register_simple_persistent_env_extension(
         &lean_types::init::prelude::Inhabited::mk(empty().into_obj()),
@@ -1600,7 +1598,6 @@ fn realize_congr_theorem(
                     env,
                     name,
                     kinds,
-                    false,
                 )
             });
             Ok(lean_obj::Obj::boxed(0))

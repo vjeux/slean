@@ -544,7 +544,6 @@ pub fn register_combinator_attribute(
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let ext = crate::env::env_extension::register_simple_persistent_env_extension(
         &lean_obj::retype(Inhabited::mk(empty)),
@@ -616,7 +615,6 @@ pub fn combinator_attribute_set_decl_for(
         Prod::<Name, Name>::new(parser_decl, decl).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -803,14 +801,7 @@ pub fn register_combinator_attribute_lam_4(
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let async_mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::<Name, Name>::new(parser_decl_name, decl).into_obj();
-    let env = crate::env::environment::add_entry(
-        ext,
-        env,
-        entry,
-        &async_mode,
-        Name::anonymous(),
-        lean_types::compat::write_log_missing(),
-    );
+    let env = crate::env::environment::add_entry(ext, env, entry, &async_mode, Name::anonymous());
     m.modify_env(|_| env);
     Ok(Obj::boxed(0))
 }

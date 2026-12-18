@@ -713,7 +713,6 @@ pub fn process_param(
                         ::lean_obj::retype_ref(&sext),
                         env,
                         &async_mode,
-                        false,
                     ))
                 ;
                 let exts = params.extensions().clone().push(st);

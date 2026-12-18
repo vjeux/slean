@@ -30,31 +30,20 @@ fn private_lean_name(module: &str, last: &str) -> Name {
     Name::str(n, LString::new(last))
 }
 
-/// `mkTagDeclarationExtension name asyncMode logWrites`, its name shared (spec 002 FR26: an
-/// `initFn` stores what it registers in global tables).
-fn tag_ext(name: Name, async_mode: AsyncMode, log_writes: bool) -> Result<Obj, IoError> {
-    let _ = log_writes;
-
+/// `mkTagDeclarationExtension name asyncMode`, its name shared (spec 002 FR26: an `initFn`
+/// stores what it registers in global tables).
+fn tag_ext(name: Name, async_mode: AsyncMode) -> Result<Obj, IoError> {
     ::lean_obj::retype_result(crate::env::env_extension::mk_tag_declaration_extension(
         Shared::new(name).into_inner(),
         Shared::new(async_mode).into_inner(),
-        log_writes,
     ))
 }
 
-/// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`.
-fn map_ext(
-    name: Name,
-    async_mode: AsyncMode,
-    log_writes: bool,
-    export_entries_fn: Closure,
-) -> Result<Obj, IoError> {
-    let _ = log_writes;
-
+/// `mkMapDeclarationExtension name asyncMode exportEntriesFn`.
+fn map_ext(name: Name, async_mode: AsyncMode, export_entries_fn: Closure) -> Result<Obj, IoError> {
     crate::env::env_extension::mk_map_declaration_extension(
         Shared::new(name).into_inner(),
         Shared::new(async_mode).into_inner(),
-        log_writes,
         Shared::new(export_entries_fn.into_obj()).into_inner(),
     )
     .map(lean_obj::Value::into_obj)
@@ -79,15 +68,10 @@ pub fn default_export(env: LeanEnvironment, s: &Obj) -> Obj {
         .collect();
 
     {
-        let exporting = crate::env::environment::set_exporting(env, true);
-        let exported: Vec<Obj> = all
-            .iter()
-            .filter(|p| crate::env::environment::contains(exporting.clone(), pair_name(p), false))
-            .cloned()
-            .collect();
-        let exported = LArray::from_iter(exported);
-        OLeanEntries::<LArray<Obj>>::mk(exported.clone(), exported, LArray::from_iter(all))
-            .into_obj()
+        // spec 036 FR4: before v4.36 the default exports every entry at every level
+        // (`.uniform all`), private declarations' included.
+        let all = LArray::from_iter(all);
+        OLeanEntries::<LArray<Obj>>::mk(all.clone(), all.clone(), all).into_obj()
     }
 }
 
@@ -112,7 +96,7 @@ lean_obj::import! {
     boxed
 )]
 pub fn init_fn_protected_ext() -> Result<Obj, IoError> {
-    tag_ext(lean_name("protectedExt"), AsyncMode::main_only(), false)
+    tag_ext(lean_name("protectedExt"), AsyncMode::main_only())
 }
 
 /// `builtin_initialize auxRecExt : TagDeclarationExtension ← mkTagDeclarationExtension (asyncMode
@@ -128,7 +112,6 @@ pub fn init_fn_aux_rec_ext() -> Result<Obj, IoError> {
     tag_ext(
         lean_name("auxRecExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        true,
     )
 }
 
@@ -145,7 +128,6 @@ pub fn init_fn_sparse_cases_on_ext() -> Result<Obj, IoError> {
     tag_ext(
         private_lean_name("AuxRecursor", "sparseCasesOnExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        true,
     )
 }
 
@@ -162,7 +144,6 @@ pub fn init_fn_no_confusion_ext() -> Result<Obj, IoError> {
     map_ext(
         lean_name("noConfusionExt"),
         AsyncMode::main_only(),
-        true,
         no_confusion_ext_export_pap(),
     )
 }
@@ -188,7 +169,6 @@ pub fn init_fn_private_const_kinds_ext() -> Result<Obj, IoError> {
     map_ext(
         private_lean_name("OriginalConstKind", "privateConstKindsExt"),
         AsyncMode::sync(),
-        false,
         private_const_kinds_ext_export_pap(Obj::boxed(0)),
     )
 }
@@ -217,7 +197,6 @@ pub fn init_fn_projection_fn_info_ext() -> Result<Obj, IoError> {
     map_ext(
         lean_name("projectionFnInfoExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        true,
         projection_fn_info_ext_export_pap(),
     )
 }
@@ -244,7 +223,6 @@ pub fn init_fn_aux_parent_proj_info_ext() -> Result<Obj, IoError> {
     map_ext(
         lean_name("auxParentProjInfoExt"),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        true,
         aux_parent_proj_info_ext_export_pap(),
     )
 }

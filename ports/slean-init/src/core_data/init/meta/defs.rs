@@ -38,6 +38,7 @@ static HOLE_KIND: LeanLazy<Name> = LeanLazy::new(|| {
         .iter()
         .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
 });
+#[cfg(test)]
 static COMMENT_BODY_KIND: LeanLazy<Name> = LeanLazy::new(|| {
     ["Lean", "Parser", "Command", "commentBody"]
         .iter()
@@ -1270,12 +1271,13 @@ pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
 pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
     let body = syntax_get_arg(stx.raw(), &Nat::small(1));
     {
-        if let SyntaxView::Node { kind, args, .. } = body.view()
-            && *kind == *COMMENT_BODY_KIND.get()
-            && args.len() == 2
-            && let SyntaxView::Atom { val, .. } = args.as_slice()[0].view()
-        {
-            return val.clone();
+        if let SyntaxView::Atom { val, .. } = body.view() {
+            let s = val.as_str();
+            let mut cut = s.len().saturating_sub(2);
+            while cut > 0 && !s.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            return LString::new(&s[..cut]);
         }
         S_EMPTY.get().clone()
     }
@@ -1665,8 +1667,8 @@ pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
 // ----- Versions, `Repr Name`, `Quote Name` -----
 
 static GITHASH: LeanLazy<LString> =
-    LeanLazy::new(|| LString::new("611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"));
-static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| LString::new("4.36.0"));
+    LeanLazy::new(|| LString::new("eb6cafb7290e8bd5f2937522d8d804f58f02bafc"));
+static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| LString::new("4.35.0"));
 
 /// `Lean.githash`: the commit of the Lean release.
 #[lean_obj::lean_export("Lean.githash", module = "Init.Meta.Defs")]
@@ -2225,8 +2227,8 @@ mod tests {
         ));
 
         {
-            assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "hello ");
-            assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "");
+            assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "hello ");
+            assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "");
         };
     }
 }

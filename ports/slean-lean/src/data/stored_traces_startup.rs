@@ -42,9 +42,6 @@ pub fn init_fn_stored_traces_ext() -> Result<Obj, IoError> {
         mk_initial,
         lean_types::Option::none(),
         AsyncMode::main_only(),
-        Shared::new(n).into_inner(),
-        false,
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }

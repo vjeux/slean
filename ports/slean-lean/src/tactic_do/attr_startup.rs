@@ -153,7 +153,6 @@ pub fn init_fn_spec_invariant_attr() -> Result<Obj, IoError> {
         ]),
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking as u8,
         lean_types::lean::environment::AsyncMode::main_only(),
-        false,
     )
     .map(|a| a.into_obj())
 }

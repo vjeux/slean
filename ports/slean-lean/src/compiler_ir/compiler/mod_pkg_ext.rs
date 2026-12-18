@@ -66,7 +66,6 @@ pub fn environment_get_module_package_q(env: LeanEnvironment) -> LOption<LString
         env,
         &mode,
         Name::anonymous(),
-        false,
     );
     LOption::from_obj(s)
 }
@@ -113,8 +112,6 @@ pub fn register_module_env_extension_red_arg(
         module_ext_stats().into_obj(),
         AsyncMode::main_only(),
         LOption::none(),
-        false,
-        false,
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -240,12 +237,7 @@ pub fn environment_set_module_package(
     pkg_q: LOption<LString>,
     env: LeanEnvironment,
 ) -> LeanEnvironment {
-    crate::env::environment::persistent_set_state(
-        ext().clone(),
-        env,
-        pkg_q.into_obj(),
-        lean_types::compat::write_log_missing(),
-    )
+    crate::env::environment::persistent_set_state(ext().clone(), env, pkg_q.into_obj())
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

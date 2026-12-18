@@ -9,7 +9,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::compat::{env_ext_name, write_log_decl, write_log_missing};
+use lean_types::compat::env_ext_name;
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::env_extension::MapDeclarationExtension;
 use lean_types::lean::environment::{
@@ -75,7 +75,6 @@ fn get_state_unrecorded<A: Value, B: Value, S: Value>(
             environment,
             mode,
             decl,
-            false,
         )
     }))
 }
@@ -192,7 +191,6 @@ pub fn simple_get_entries(
             environment,
             mode,
             Name::anonymous(),
-            false,
         ));
     s.fst().clone()
 }
@@ -240,7 +238,6 @@ pub(crate) fn simple_state_ref(
         environment,
         mode,
         decl,
-        false,
     );
     Prod::<Obj, Obj>::cast_ref(&s).snd().clone()
 }
@@ -259,8 +256,6 @@ fn modify_pair(ext: Obj, environment: LeanEnvironment, f: Obj) -> LeanEnvironmen
         f,
         &mode,
         Name::anonymous(),
-        true,
-        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -321,28 +316,15 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         return panic_env(
             environment,
             "Lean.TagDeclarationExtension.tag",
-            120,
+            115,
             4,
-            "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
+            "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    ",
         );
     }
     let pext = Simple::from_obj(ext);
     read_key(&pext, &decl);
     // v4.36: a declaration tagged already on this branch is not tagged again; up to v4.35 its entry
     // is added again (and exported twice).
-
-    let s = get_state_unrecorded(
-        tag_default,
-        &pext,
-        &environment,
-        &AsyncMode::local(),
-        &Name::anonymous(),
-    );
-    let present = TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl);
-    drop(s);
-    if present {
-        return environment;
-    }
 
     // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env declName`
     write_key(&pext, &decl, decl.obj());
@@ -354,7 +336,6 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
             decl.clone().into_obj(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_decl(decl),
         )
     })
 }
@@ -395,14 +376,13 @@ pub fn is_tagged_ref(
     }
 }
 
-/// `MapDeclarationExtension.insert ext env declName val allowOverwrite`.
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.insert", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed)]
+/// `MapDeclarationExtension.insert ext env declName val`.
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.insert", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn map_insert(
     ext: MapDeclarationExtension<Obj>,
     environment: LeanEnvironment,
     decl: Name,
     val: Obj,
-    allow_overwrite: bool,
 ) -> LeanEnvironment {
     let pext: MapExt = ext.to_persistent_env_extension().clone();
     drop(ext);
@@ -425,31 +405,7 @@ pub fn map_insert(
             &msg,
         );
     }
-    if !allow_overwrite {
-        read_key(&pext, &decl);
-        let s = get_state_unrecorded(
-            || TreeMap::<Name, Obj>::empty().into_obj(),
-            &pext,
-            &environment,
-            &AsyncMode::local(),
-            &Name::anonymous(),
-        );
-        if TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, &decl) {
-            let msg = format!(
-                "cannot insert `{}` into `{}`, it is already present; declaration-keyed extension entries are write-once (pass `allowOverwrite := true` if this update is intended)",
-                name_str(&decl),
-                name_str(pext.name())
-            );
-            return panic_env(
-                environment,
-                "Lean.MapDeclarationExtension.insert",
-                186,
-                4,
-                &msg,
-            );
-        }
-    }
-    // `ext.addEntry (asyncDecl := declName) (log := .decl declName) env (declName, val)`
+    // `ext.addEntry (asyncDecl := declName) env (declName, val)`
     write_key(&pext, &decl, &val);
     let mode = pext.to_env_extension().async_mode().clone();
     let entry = Prod::new(decl.clone(), val);
@@ -457,10 +413,9 @@ pub fn map_insert(
         crate::env::environment::add_entry(
             ::lean_obj::retype(pext),
             environment,
-            ::lean_obj::retype(entry),
+            entry.into_obj(),
             &mode,
-            decl.clone(),
-            write_log_decl(decl),
+            decl,
         )
     })
 }
@@ -545,17 +500,16 @@ pub fn map_find_with<R>(
     }
 }
 
-/// `MapDeclarationExtension.contains ext env declName asyncMode`.
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
+/// `MapDeclarationExtension.contains ext env declName`.
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn map_contains(
     inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,
     environment: LeanEnvironment,
     decl: Name,
-    mode: &AsyncMode,
 ) -> bool {
     drop(inst);
-    map_contains_ref(ext, &environment, &decl, mode)
+    map_contains_ref(ext, &environment, &decl)
 }
 
 /// [`map_contains`] for Rust callers, the environment and the name borrowed: no reference count
@@ -564,17 +518,18 @@ pub fn map_contains_ref(
     ext: &MapDeclarationExtension<Obj>,
     environment: &LeanEnvironment,
     decl: &Name,
-    mode: &AsyncMode,
 ) -> bool {
     let pext = ext.to_persistent_env_extension();
     match crate::env::environment::module_idx_for(environment, decl) {
         None => {
             read_key(pext, decl);
+            // `ext.getState (asyncDecl := declName) env`: the extension's own async mode
+            let mode = pext.to_env_extension().async_mode().clone();
             let s = get_state_unrecorded(
                 || TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
                 environment,
-                mode,
+                &mode,
                 decl,
             );
             TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, decl)
@@ -747,7 +702,6 @@ pub fn register_simple_persistent_env_extension(
         None => lean_types::Option::none(),
         Some(r) => lean_types::Option::some(rspe_replay_lam_pap(r.clone()).into_obj()),
     };
-    let log_writes = descr.log_writes();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         descr.name().clone(),
         mk_initial.into_obj(),
@@ -761,8 +715,6 @@ pub fn register_simple_persistent_env_extension(
         rspe_stats_lam_pap().into_obj(),
         descr.async_mode().clone(),
         replay_q,
-        false,
-        log_writes,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -816,13 +768,12 @@ lean_obj::import! {
         "l_Lean_SimplePersistentEnvExtension_replayOfFilter___boxed" / 7;
 }
 
-/// `mkTagDeclarationExtension name asyncMode logWrites`: a simple persistent extension of the
+/// `mkTagDeclarationExtension name asyncMode`: a simple persistent extension of the
 /// tagged declarations' names.
 #[lean_obj::lean_export("Lean.mkTagDeclarationExtension", io, boxed)]
 pub fn mk_tag_declaration_extension(
     name: Name,
     async_mode: lean_types::lean::environment::AsyncMode,
-    log_writes: bool,
 ) -> Result<
     lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     lean_types::init::system::io_error::Error,
@@ -844,7 +795,6 @@ pub fn mk_tag_declaration_extension(
         lean_types::Option::none(),
         async_mode,
         lean_types::Option::some(replay.into_obj()),
-        log_writes,
     );
     register_simple_persistent_env_extension(&Inhabited::mk(Obj::boxed(0)), descr)
 }
@@ -936,13 +886,12 @@ lean_obj::import! {
         "l_Lean_TagDeclarationExtension_instInhabited___aux__1___lam__3___boxed" / 1;
 }
 
-/// `mkMapDeclarationExtension name asyncMode logWrites exportEntriesFn`: a persistent extension
+/// `mkMapDeclarationExtension name asyncMode exportEntriesFn`: a persistent extension
 /// of a value per declaration.
-#[lean_obj::lean_export("Lean.mkMapDeclarationExtension", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.mkMapDeclarationExtension", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn mk_map_declaration_extension(
     name: Name,
     async_mode: lean_types::lean::environment::AsyncMode,
-    log_writes: bool,
     export_entries_fn: Obj,
 ) -> Result<
     lean_types::lean::env_extension::MapDeclarationExtension<Obj>,
@@ -963,8 +912,6 @@ pub fn mk_map_declaration_extension(
         mmde_stats_pap().into_obj(),
         async_mode,
         lean_types::Option::some(mmde_replay_lam_pap().into_obj()),
-        false,
-        log_writes,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,

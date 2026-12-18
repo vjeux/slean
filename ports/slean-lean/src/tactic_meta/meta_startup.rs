@@ -654,8 +654,6 @@ pub fn init_fn_cbv_simproc_decl_ext()
         stats.into_obj(),
         AsyncMode::main_only(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
-        false,
-        false,
     );
     let export = Closure::from_fn(1, |mut args| {
         export_entries(&args.pop().expect("one argument")).into_obj()
@@ -755,9 +753,6 @@ pub fn init_fn_cbv_simproc_extension()
             add_entry.into_obj(),
             finalize.into_obj(),
             export.into_obj(),
-            false,
-            false,
-            <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         );
     crate::env::scoped_env_extension::register_scoped_env_extension_unsafe(lean_obj::retype(
         lean_obj::Shared::new(descr).into_inner(),

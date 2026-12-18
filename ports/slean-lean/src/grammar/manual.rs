@@ -26,12 +26,15 @@ mod paps {
     }
 
     pub fn comment_body_fn() -> lean_obj::closure::Closure {
-        {
-            lean_obj::import! {
-                pap fn p() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
-            }
-            p()
-        }
+        lean_obj::closure::Closure::from_fn(2, |args| {
+            use lean_obj::Value as _;
+            use lean_types::lean::parser::types::{ParserContext, ParserState};
+            crate::parser::safe::term_comments::comment_body_fn(
+                ParserContext::cast_ref(&args[0]),
+                ParserState::from_obj(args[1].clone()),
+            )
+            .into_obj()
+        })
     }
 }
 
@@ -191,10 +194,29 @@ fn default_info() -> ParserInfo {
 /// on >= v4.36; in <= v4.35 (`Lean/Parser/Term.lean`), bare `{ fn := rawFn (finishCommentBlock true 1) true }`.
 #[lean_obj::lean_export("Lean.Parser.Command.commentBody", module = "Lean.Parser.Term")]
 pub fn command_comment_body() -> Parser {
-    crate::parser::safe::entries::node(
-        name(&["Lean", "Parser", "Command", "commentBody"]),
-        Parser::mk(default_info(), paps::comment_body_fn().into_obj()),
-    )
+    {
+        let f = lean_obj::closure::Closure::from_fn(2, |args| {
+            use lean_obj::Value as _;
+            use lean_types::lean::parser::types::{ParserContext, ParserState};
+            let inner = lean_obj::closure::Closure::from_fn(2, |ia| {
+                crate::parser::safe::basic::finish_comment_block(
+                    true,
+                    1,
+                    ParserContext::cast_ref(&ia[0]),
+                    ParserState::from_obj(ia[1].clone()),
+                )
+                .into_obj()
+            });
+            crate::parser::safe::basic::raw_fn(
+                &inner,
+                true,
+                ParserContext::cast_ref(&args[0]),
+                ParserState::from_obj(args[1].clone()),
+            )
+            .into_obj()
+        });
+        Parser::mk(default_info(), f.into_obj())
+    }
 }
 
 /// `Lean.Parser.Command.versoCommentBody`: `node `Lean.Parser.Command.versoCommentBody { info, fn :=
@@ -202,9 +224,7 @@ pub fn command_comment_body() -> Parser {
 /// `Doc.parseFailureKind` too (compiled Lean's lambda over documentInfo's collectKinds).
 #[lean_obj::lean_export("Lean.Parser.Command.versoCommentBody", module = "Lean.Parser.Term")]
 pub fn command_verso_comment_body() -> Parser {
-    let doc = crate::lean_globals::lean::doc_string::parser::DOCUMENT_INFO
-        .get()
-        .clone();
+    let doc = crate::parser::safe::doc_parser_rest::document_info();
     let info = ParserInfo::mk(
         doc.collect_tokens().clone(),
         paps::verso_comment_body_lam_0(doc.collect_kinds().clone()).into_obj(),
@@ -266,9 +286,7 @@ pub mod aux_lams {
     ) -> lean_obj::Obj {
         use lean_obj::Value as _;
         let s = lean_obj::closure::Closure::from_obj(collect_kinds).apply1(x);
-        let parse_failure = crate::lean_globals::lean::doc_string::syntax::PARSE_FAILURE_KIND
-            .get()
-            .clone();
+        let parse_failure = crate::core::rt::names::name(&["Lean", "Doc", "parseFailure"]);
         crate::parser::safe::entries::syntax_node_kind_set_insert(
             lean_obj::Value::from_obj(s),
             parse_failure,
@@ -290,86 +308,77 @@ pub fn skip_until(pred: Obj) -> Parser {
     crate::parser::safe::basic::parser_of(f)
 }
 
-/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
-/// use, and kept persistent. With Lean.Parser.Do's, Term's and Command's and
-/// Lean.PrettyPrinter.Delaborator.DeclWithSig's that grammar-gen's generated files cannot hold.
-pub mod lean_consts {
-    use lean_obj::cst::{boxed, ctor, nat, s};
+/// `<= v4.35` `Lean.Parser.Command.docComment.parenthesizer`: delegate to v4.35's compiled
+/// parenthesizer (bare-Atom `commentBody`, spec 036 FR4).
+pub fn command_doc_comment_parenthesizer_v435(
+    m: &mut lean_types::monad::ParenthesizerM<'_>,
+) -> Result<(), lean_types::lean::exception::Exception> {
     lean_obj::import! {
-        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
-        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
-        fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
-        fn f_l_lean_parser_andthen(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_andthen";
-        fn f_l_lean_parser_leadingnode(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_leadingNode";
-        fn f_l_lean_parser_mkantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8) -> lean_obj::Obj = "l_Lean_Parser_mkAntiquot";
-        fn f_l_lean_parser_termparser(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_termParser";
-        fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
-        fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+        fn f(
+            m: &mut lean_types::monad::ParenthesizerM<'_>,
+        ) -> Result<Obj, lean_types::lean::exception::Exception> =
+            "slean_lean_l_Lean_Parser_Command_docComment_parenthesizer"(m..4);
     }
-    lean_obj::global! {
-        pub static G_L_LEAN_PARSER_COMMAND_DECLSIG: lean_obj::Obj = "l_Lean_Parser_Command_declSig";
-        pub static G_L_LEAN_PARSER_MAXPREC: lean_obj::Obj = "l_Lean_Parser_maxPrec";
+    f(m).map(drop)
+}
+
+/// `<= v4.35` `Lean.Parser.Command.docComment.formatter`: delegate to v4.35's compiled
+/// formatter (bare-Atom `commentBody`, spec 036 FR4).
+pub fn command_doc_comment_formatter_v435(
+    m: &mut lean_types::monad::FormatterM<'_>,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    lean_obj::import! {
+        fn f(
+            m: &mut lean_types::monad::FormatterM<'_>,
+        ) -> Result<Obj, lean_types::lean::exception::Exception> =
+            "slean_lean_l_Lean_Parser_Command_docComment_formatter"(m..4);
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.InternalSyntax.doSkip", module = "Lean.Parser.Do")] pub c_l_lean_parser_term_internalsyntax_doskip "Lean.Parser.Term.InternalSyntax.doSkip" = {
-        let v1493_x_1 = s("skip");
-        let v1494_x_1 = ctor(5, [v1493_x_1.clone()], 0).finish();
-        let v1494_x_2 = nat(1024);
-        let v1491_x_1 = s("doSkip");
-        let v1491_x_2 = s("InternalSyntax");
-        let v1491_x_3 = s("Term");
-        let v1491_x_4 = s("Parser");
-        let v1491_x_5 = s("Lean");
-        let v1494_x_3 = f_l_lean_name_mkstr5(v1491_x_5.clone(), v1491_x_4.clone(), v1491_x_3.clone(), v1491_x_2.clone(), v1491_x_1.clone());
-        ctor(3, [v1494_x_3.clone(), v1494_x_2.clone(), v1494_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Term.doubleQuotedName.formatter._closed_3._boxed_const_1", module = "Lean.Parser.Term")] pub c_l_lean_parser_term_doublequotedname_formatter_closed_3_boxed_const_1 "Lean.Parser.Term.doubleQuotedName.formatter._closed_3._boxed_const_1" = {
-        let x_1 = 96u32;
-        boxed(x_1 as usize)
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1", module = "Lean.Parser.Command")] pub c_l_lean_parser_command_declid_lam_0_closed_0_boxed_const_1 "Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1" = { let x_1 = 125u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.declId._lam_0._closed_1._boxed_const_1", module = "Lean.Parser.Command")] pub c_l_lean_parser_command_declid_lam_0_closed_1_boxed_const_1 "Lean.Parser.Command.declId._lam_0._closed_1._boxed_const_1" = { let x_1 = 44u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Command.InternalSyntax.end_local_scope", module = "Lean.Parser.Command")] pub c_l_lean_parser_command_internalsyntax_end_local_scope "Lean.Parser.Command.InternalSyntax.end_local_scope" = {
-        let v1310_x_1 = s("num");
-        let v1311_x_1 = f_l_lean_name_mkstr1(v1310_x_1.clone());
-        let v1312_x_1 = ctor(0, [v1311_x_1.clone()], 0).finish();
-        let v1308_x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1();
-        let v1312_x_2 = ctor(5, [v1308_x_1.clone()], 0).finish();
-        let v1307_x_1 = s("andthen");
-        let v1312_x_3 = f_l_lean_name_mkstr1(v1307_x_1.clone());
-        let v1304_x_1 = ctor(2, [v1312_x_3.clone(), v1312_x_2.clone(), v1312_x_1.clone()], 0).finish();
-        let v1304_x_2 = nat(1022);
-        let v1305_x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1();
-        let v1305_x_2 = s("InternalSyntax");
-        let v1305_x_3 = s("Command");
-        let v1305_x_4 = s("Parser");
-        let v1305_x_5 = s("Lean");
-        let v1304_x_3 = f_l_lean_name_mkstr5(v1305_x_5.clone(), v1305_x_4.clone(), v1305_x_3.clone(), v1305_x_2.clone(), v1305_x_1.clone());
-        ctor(3, [v1304_x_3.clone(), v1304_x_2.clone(), v1304_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1 "Lean.Parser.Command.InternalSyntax.end_local_scope._closed_1" = { s("end_local_scope") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.declSigWithId", module = "Lean.PrettyPrinter.Delaborator.DeclWithSig")] pub c_l_lean_prettyprinter_delaborator_declsigwithid "Lean.PrettyPrinter.Delaborator.declSigWithId" = {
-        let v1626_x_1 = G_L_LEAN_PARSER_COMMAND_DECLSIG.get().clone();
-        let v1625_x_1 = G_L_LEAN_PARSER_MAXPREC.get().clone();
-        let v1626_x_2 = f_l_lean_parser_termparser(v1625_x_1.clone());
-        let v1627_x_1 = f_l_lean_parser_andthen(v1626_x_2.clone(), v1626_x_1.clone());
-        let v1627_x_2 = nat(1024);
-        let v1627_x_3 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_4();
-        let v1628_x_1 = f_l_lean_parser_leadingnode(v1627_x_3.clone(), v1627_x_2.clone(), v1627_x_1.clone());
-        let v1624_x_1 = 0u8;
-        let v1624_x_2 = 1u8;
-        let v1624_x_3 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_4();
-        let v1624_x_4 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_3();
-        let v1628_x_2 = f_l_lean_parser_mkantiquot(v1624_x_4.clone(), v1624_x_3.clone(), v1624_x_2, v1624_x_1);
-        let v1629_x_1 = f_l_lean_parser_withantiquot(v1628_x_2.clone(), v1628_x_1.clone());
-        let v1629_x_2 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_4();
-        f_l_lean_parser_withcache(v1629_x_2.clone(), v1629_x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_3 "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter._closed_3" = { s("declSigWithId") } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_4 "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter._closed_4" = {
-        let x_1 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_3();
-        let x_2 = s("Delaborator");
-        let x_3 = s("PrettyPrinter");
-        let x_4 = s("Lean");
-        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
-    } }
+    f(m).map(drop)
+}
+
+/// `<= v4.35` `Lean.Parser.Command.contractDeclVal`: in v4.35 (`Lean/Parser/Command.lean:210`),
+/// `optional givenClause >> optional requiresClause >> optional ensuresClause >> withoutInfo declVal`
+/// (without v4.36's `throwsClause`, which does not exist in v4.35; spec 036 FR4).
+pub fn command_contract_decl_val_v435() -> Parser {
+    crate::parser::safe::entries::with_cache(
+        name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("contractDeclVal"),
+                name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                name(&["Lean", "Parser", "Command", "contractDeclVal"]),
+                Nat::small(1024),
+                crate::parser::safe::entries::andthen(
+                    crate::grammar::extra::optional(
+                        crate::lean_globals::lean::parser::command::GIVEN_CLAUSE
+                            .get()
+                            .clone(),
+                    ),
+                    crate::parser::safe::entries::andthen(
+                        crate::grammar::extra::optional(
+                            crate::lean_globals::lean::parser::command::REQUIRES_CLAUSE
+                                .get()
+                                .clone(),
+                        ),
+                        crate::parser::safe::entries::andthen(
+                            crate::grammar::extra::optional(
+                                crate::lean_globals::lean::parser::command::ENSURES_CLAUSE
+                                    .get()
+                                    .clone(),
+                            ),
+                            crate::parser::safe::entries::without_info(
+                                crate::lean_globals::lean::parser::command::DECL_VAL
+                                    .get()
+                                    .clone(),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
 }

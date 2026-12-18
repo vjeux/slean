@@ -906,7 +906,6 @@ pub mod basic_startup {
             lean_types::Option::none(),
             AsyncMode::main_only(),
             lean_types::Option::none(),
-            false,
         );
         // `Inhabited (NameMap Name)`: `{}`.
         crate::env::env_extension::register_simple_persistent_env_extension(
@@ -1174,14 +1173,7 @@ pub mod builtin_env_linter_attr {
         let entry = lean_types::Prod::<Name, Name>::new(opt_name, decl).into_obj();
         use crate::core::rt::core_m::CoreOps as _;
         c.modify_env(|env| {
-            crate::env::environment::add_entry(
-                ext,
-                env,
-                entry,
-                &mode,
-                Name::anonymous(),
-                lean_types::compat::write_log_missing(),
-            )
+            crate::env::environment::add_entry(ext, env, entry, &mode, Name::anonymous())
         });
         Ok(())
     }

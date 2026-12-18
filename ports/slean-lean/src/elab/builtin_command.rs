@@ -2065,7 +2065,6 @@ pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResu
             entry.into_obj(),
             &am,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         );
         s.with_env(env)
     });
@@ -2194,7 +2193,6 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
             env.clone(),
             &am,
             Name::anonymous(),
-            false,
         ));
     if let Some(entry) = st.get() {
         let main = crate::env::environment::main_module(&env);
@@ -2265,7 +2263,6 @@ pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResul
         env,
         &am,
         Name::anonymous(),
-        false,
     ));
     if st.get().is_some() {
         crate::elab::log::log_warning(m, str_coe("module is already marked as deprecated"))?;
@@ -2472,7 +2469,6 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
         crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get(),
         env.clone(),
         decl_name.clone(),
-        &local,
     ) || crate::env::env_extension::map_contains(
         Inhabited::mk(::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
             crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_DOC_STRING_DEFAULT
@@ -2484,7 +2480,6 @@ pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> Comman
         )),
         env,
         decl_name.clone(),
-        &local,
     );
     if has {
         let msg = compose(

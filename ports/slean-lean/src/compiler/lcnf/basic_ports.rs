@@ -1891,7 +1891,6 @@ pub mod entries {
             env,
             &async_mode,
             Name::anonymous(),
-            false,
         );
         call(&find_in_state, st)
     }
@@ -2341,7 +2340,7 @@ pub mod entries {
             .as_str()
             .to_string()
         };
-        let max_objs = big(crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get());
+        let max_objs = 255u128;
         let problem = if big(info.cidx())
             > big(crate::lean_globals::lean::runtime::MAX_CTOR_TAG.get())
             && is_ref
@@ -2351,10 +2350,7 @@ pub mod entries {
                 name()
             ))
         } else if big(info.size()) > max_objs {
-            Some(format!(
-                "constructor '{}' has too many object fields",
-                name()
-            ))
+            Some(format!("constructor '{}' has too many fields", name()))
         } else if big(info.ssize()).saturating_add(
             big(info.usize())
                 .saturating_mul(big(crate::lean_globals::lean::runtime::USIZE_SIZE.get())),

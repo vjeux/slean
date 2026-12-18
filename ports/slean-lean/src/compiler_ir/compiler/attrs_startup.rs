@@ -92,7 +92,6 @@ fn tag_attribute(attr: &str, descr: &str, decl: &str) -> Result<TagAttribute, Io
         name(&["Lean", "Compiler", decl]),
         AttributeApplicationTime::AfterTypeChecking,
         AsyncMode::main_only(),
-        false,
     )
 }
 

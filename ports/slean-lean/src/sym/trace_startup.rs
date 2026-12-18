@@ -222,7 +222,6 @@ fn eqn_info_ext(name: &[&str], export: lean_obj::closure::Closure) -> Result<Obj
     crate::core::rt::compat::mk_map_declaration_extension::<Obj>(
         lean_obj::Shared::new(crate::core::rt::names::name(name)).into_inner(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        true,
         lean_obj::Shared::new(export.into_obj()).into_inner(),
     )
     .map(lean_obj::Value::into_obj)

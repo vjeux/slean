@@ -70,7 +70,6 @@ pub fn init_fn_module_registry() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
     crate::env::env_extension::register_simple_persistent_env_extension(
@@ -149,9 +148,6 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
         Obj::boxed(1),
         panel_widgets_finalize_import().into_obj(),
         panel_widgets_export_entry().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(
         lean_obj::Shared::new(descr).into_inner(),
@@ -514,7 +510,6 @@ pub fn init_fn_user_rpc_procedures() -> Result<Obj, IoError> {
         ]))
         .into_inner(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        false,
         lean_obj::Shared::new(user_rpc_procedures_export().into_obj()).into_inner(),
     )
     .map(lean_obj::Value::into_obj)
@@ -1445,7 +1440,6 @@ pub fn widget_module_add_body(
             entry,
             &async_mode,
             lean_types::init::prelude::Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         );
         crate::meta::imports::meta_modify_env(m, |_| env);
     }

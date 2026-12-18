@@ -273,7 +273,6 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
             env.clone(),
             &async_mode(ext),
             Name::anonymous(),
-            false,
         );
         let e = Closure::cast_ref(ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
         let e = OLeanEntries::<LArray<Obj>>::from_obj(e);
@@ -322,7 +321,6 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
             env.clone(),
             &async_mode(dext),
             Name::anonymous(),
-            false,
         )
     });
     let s = Prod::<List<Decl>, PersistentHashMap<Name, Decl>>::cast_ref(&s);
@@ -484,7 +482,6 @@ pub fn add_decl_to_env(env: LeanEnvironment, decl: Decl) -> LeanEnvironment {
         decl.into_obj(),
         &async_mode(dext),
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -624,7 +621,6 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         LOption::some(decl_map_ext_lam_0().into_obj()),
         AsyncMode::sync(),
         LOption::some(replay.into_obj()),
-        false,
     );
     let empty = PersistentHashMap::<Name, Decl>::empty().into_obj();
     crate::env::env_extension::register_simple_persistent_env_extension(

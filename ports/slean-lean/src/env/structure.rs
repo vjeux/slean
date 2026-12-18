@@ -123,7 +123,6 @@ fn structure_info(env: &LeanEnvironment, n: &Name) -> Option<StructureInfo> {
                 env,
                 &mode,
                 &Name::anonymous(),
-                false,
             );
             InfoMap::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd())
                 .find(n)
@@ -494,14 +493,7 @@ pub fn get_structure_resolution_order_q(
     );
     let mode = ext.async_mode().clone();
     let inst = Inhabited::mk(PersistentHashMap::<Name, LArray<Name>>::empty().into_obj());
-    let st = crate::env::environment::get_state_unsafe(
-        &inst,
-        &ext,
-        env,
-        &mode,
-        Name::anonymous(),
-        false,
-    );
+    let st = crate::env::environment::get_state_unsafe(&inst, &ext, env, &mode, Name::anonymous());
     let res = StructureResolutionState::cast_ref(&st).resolutions();
     LOption::from_option(
         PersistentHashMap::<Name, LArray<Name>>::cast_ref(res)
@@ -524,30 +516,6 @@ pub fn register_structure(
     let mode = ext.to_env_extension().async_mode().clone();
     // v4.36 registers a structure once (up to v4.35 its entry is added again).
 
-    let s = crate::env::environment::persistent_state_ref(
-        || STATE_DEFAULT.get().clone(),
-        ext,
-        &env,
-        &mode,
-        &Name::anonymous(),
-        false,
-    );
-    if InfoMap::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd()).contains(&name) {
-        // The source's `panic!` (Lean/Structure.lean:116), whose `default` is `env` itself.
-        let msg = format!(
-            "structure `{}` is already registered",
-            crate::data::panic::name_str(&name)
-        );
-        return crate::data::panic::panic_with_pos(
-            env,
-            "Lean.Structure",
-            "Lean.registerStructure",
-            116,
-            4,
-            &msg,
-        );
-    }
-
     let fields: Vec<StructureFieldInfo> = e.fields().iter().cloned().collect();
     let field_names: Vec<Name> = fields.iter().map(|f| f.field_name().clone()).collect();
     let mut sorted = fields;
@@ -567,14 +535,7 @@ pub fn register_structure(
         LArray::from_vec(sorted),
         LArray::new(),
     );
-    crate::env::environment::add_entry(
-        ext.clone(),
-        env,
-        info.into_obj(),
-        &mode,
-        Name::anonymous(),
-        lean_types::compat::write_log_decl(name),
-    )
+    crate::env::environment::add_entry(ext.clone(), env, info.into_obj(), &mode, Name::anonymous())
 }
 
 /// The compiled entries of the private helpers above (Lean/Structure.lean).
@@ -835,7 +796,6 @@ pub mod generic {
                 f,
                 &mode,
                 Name::anonymous(),
-                true,
             )
             .into_obj()
         }
@@ -926,7 +886,7 @@ pub mod set_parents {
         let env_ext = pext.to_env_extension().clone();
         let add_entry = pext.add_entry_fn().clone();
         let mode = env_ext.async_mode().clone();
-        let log = env_ext.log_writes();
+        let log = false;
         let env = h.trace_core().with_state(|s| s.env().clone());
         let st = crate::env::environment::persistent_get_state(
             Inhabited::<Obj>::from_obj(INH_STATE.get().clone()),
@@ -934,7 +894,6 @@ pub mod set_parents {
             env,
             &mode,
             Name::anonymous(),
-            false,
         );
         let st = Prod::<Obj, Obj>::from_obj(st);
         let map = PersistentHashMap::<Name, StructureInfo>::cast_ref(st.snd());
@@ -959,7 +918,6 @@ pub mod set_parents {
                 f.into_obj(),
                 &mode,
                 Name::anonymous(),
-                true,
             )
         });
         Ok(())
@@ -1013,7 +971,6 @@ pub mod set_parents {
                 LeanEnvironment::from_obj(env),
                 &mode,
                 Name::anonymous(),
-                false,
             );
             let st = Prod::<Obj, Obj>::from_obj(st);
             let map = PersistentHashMap::<Name, StructureInfo>::cast_ref(st.snd());
@@ -1073,7 +1030,6 @@ pub mod set_parents {
                 f.into_obj(),
                 AsyncMode::cast_ref(mode),
                 Name::from_obj(decl),
-                true,
             )
             .into_obj()
         }

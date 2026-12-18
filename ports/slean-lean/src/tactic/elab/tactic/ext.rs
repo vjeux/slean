@@ -1452,7 +1452,6 @@ pub fn ext_attr_erase(
         &ext,
         env,
         &async_mode,
-        false,
     );
     if !crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_contains(&s, decl.clone()) {
         return crate::core::rt::monad_env::throw_error(

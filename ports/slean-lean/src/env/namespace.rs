@@ -50,7 +50,6 @@ fn with_state<R>(env: &LeanEnvironment, f: impl FnOnce(&State) -> R) -> R {
         env,
         &mode,
         &Name::anonymous(),
-        false,
     );
     f(State::cast_ref(&s))
 }
@@ -86,12 +85,5 @@ pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
         crate::lean_globals::lean::namespace::NAMESPACES_EXT.get();
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()).clone();
     let mode = ext.to_env_extension().async_mode().clone();
-    crate::env::environment::add_entry(
-        ext,
-        env,
-        n.into_obj(),
-        &mode,
-        Name::anonymous(),
-        lean_types::compat::write_log_missing(),
-    )
+    crate::env::environment::add_entry(ext, env, n.into_obj(), &mode, Name::anonymous())
 }

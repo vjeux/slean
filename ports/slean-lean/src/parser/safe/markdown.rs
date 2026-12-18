@@ -656,17 +656,7 @@ pub mod render {
             false,
             false,
         );
-        let recorded_deps = lean_types::compat::recorded_deps_mk(
-            LArray::new(),
-            crate::lean_globals::lean::data::options::EMPTY
-                .get()
-                .clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        )
-        .into_obj();
+        let recorded_deps = Obj::boxed(0);
         let s = lean_types::compat::core_state_mk(
             env,
             slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1066,7 +1056,6 @@ pub mod render {
             env.clone(),
             &am,
             Name::anonymous(),
-            false,
         );
         let find = |map: &Obj| {
             TreeMap::<Name, Name>::cast_ref(map)
@@ -1711,8 +1700,6 @@ pub mod startup {
             stats().into_obj(),
             AsyncMode::main_only(),
             LOption::none(),
-            false,
-            false,
         );
         let descr =
             PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries().into_obj());

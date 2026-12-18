@@ -107,16 +107,24 @@ pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
     let (as_, am, ae) = normalize_parts(&a);
     let (bs, bm, be) = normalize_parts(&b);
     {
-        if as_ != bs {
-            return as_ < bs;
+        // v4.35: only opposite signs (-1, 1) decide alone; otherwise (zeros too) the exponents decide,
+        // then the mantissas aligned, the two swapped when both are negative.
+        if as_ == int(-1) && bs == int(1) {
+            return true;
         }
-        if as_ == int(0) {
+        if as_ == int(1) && bs == int(-1) {
             return false;
         }
-        let ((am, ae), (bm, be)) = if as_ == int(-1) {
+        let ((am, ae), (bm, be)) = if as_ == int(-1) && bs == int(-1) {
             ((bm, be), (am, ae))
         } else {
             ((am, ae), (bm, be))
+        };
+        let (ad, bd) = (count_digits(&am), count_digits(&bm));
+        let (am, bm) = if ad < bd {
+            (am.mul(&pow10(&bd.sub(&ad))), bm)
+        } else {
+            (am, bm.mul(&pow10(&ad.sub(&bd))))
         };
         if ae < be {
             return true;
@@ -124,12 +132,6 @@ pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
         if ae > be {
             return false;
         }
-        let (ad, bd) = (count_digits(&am), count_digits(&bm));
-        let (am, bm) = if ad < bd {
-            (am.mul(&pow10(&bd.sub(&ad))), bm)
-        } else {
-            (am, bm.mul(&pow10(&ad.sub(&bd))))
-        };
         am < bm
     }
 }

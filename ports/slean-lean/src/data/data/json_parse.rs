@@ -250,8 +250,8 @@ impl P<'_> {
             let (n, _) = self.digits();
             // v4.36 bounds the exponent at 100000; v4.35 at `USize.size` (2^64), with its message.
 
-            if n > Nat::small(100_000) {
-                return fail("exponent too large");
+            if n > Nat::from_u64(u64::MAX).add(&Nat::small(1)) {
+                return fail("exp too large");
             };
             Ok(shiftl(value, &n))
         }
@@ -305,10 +305,7 @@ impl P<'_> {
         self.pos += 1;
         let k = LString::new(&self.str()?);
         self.ws();
-        if kvs.contains(cmp, &k) {
-            let q = slean_init::core_data::init::data::repr::string_quote(k);
-            return fail(&format!("duplicate object key {}", q.as_str()));
-        }
+        // a key given twice: the later value replaces the earlier
         self.lookahead(|c| c == ':', ":")?;
         self.pos += 1;
         self.ws();
@@ -791,6 +788,7 @@ pub fn any(it: It) -> PR<Json> {
 }
 
 const MAX_DEPTH: usize = 10000;
+/// The nesting a top-level value may have: no limit.
 const TOP_DEPTH: usize = usize::MAX;
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

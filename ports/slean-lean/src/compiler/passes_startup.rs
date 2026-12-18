@@ -72,8 +72,6 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
         stats_fn().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let descr =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_fn().into_obj());

@@ -160,9 +160,6 @@ pub fn init_fn_impure_ext() -> Result<Obj, IoError> {
         initial.into_obj(),
         lean_types::Option::some(replay.into_obj()),
         AsyncMode::sync(),
-        IMPURE_EXT.get().clone(),
-        false,
-        false,
     )
     .map(|e| e.into_obj())
 }
@@ -372,8 +369,6 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
         stats.into_obj(),
         AsyncMode::sync(),
         lean_types::Option::some(replay.into_obj()),
-        false,
-        false,
     );
     // `exportEntriesFn := fun _ => #[]` (`_lam_1`).
     let export = Closure::from_fn(1, |_| LArray::<Obj>::from_vec(Vec::new()).into_obj());

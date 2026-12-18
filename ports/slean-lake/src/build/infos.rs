@@ -64,11 +64,11 @@ lean_obj::global! {
 }
 
 lean_obj::global! {
-    pub static LEAN_LIB_ELAB_ARTS: Name = "l_Lake_LeanLib_elabArtsFacet";
-    pub static LEAN_LIB_IR_ARTS: Name = "l_Lake_LeanLib_irArtsFacet";
-    pub static MODULE_ELAB_ARTS: Name = "l_Lake_Module_elabArtsFacet";
-    pub static MODULE_IR_ARTS: Name = "l_Lake_Module_irArtsFacet";
-    pub static MODULE_META_EXPORT_INFO: Name = "l_Lake_Module_metaExportInfoFacet";
+    pub static LEAN_LIB_ELAB_ARTS: Name = "l_Lake_LeanLib_leanArtsFacet";
+    pub static LEAN_LIB_IR_ARTS: Name = "l_Lake_LeanLib_leanArtsFacet";
+    pub static MODULE_ELAB_ARTS: Name = "l_Lake_Module_leanArtsFacet";
+    pub static MODULE_IR_ARTS: Name = "l_Lake_Module_leanArtsFacet";
+    pub static MODULE_META_EXPORT_INFO: Name = "l_Lake_Module_exportInfoFacet";
 }
 
 lean_obj::global! {

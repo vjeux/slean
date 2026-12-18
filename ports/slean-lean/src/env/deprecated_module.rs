@@ -109,7 +109,5 @@ pub fn set_deprecated_module(
         sdm_lam_0_pap(entry.into_obj()).into_obj(),
         &mode,
         lean_types::init::prelude::Name::anonymous(),
-        true,
-        lean_types::compat::write_log_missing(),
     )
 }

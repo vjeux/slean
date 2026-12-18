@@ -45,14 +45,7 @@ fn add_linter_set_entry(
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(LINTER_SETS_EXT.get()).clone();
     let mode = ext.to_env_extension().async_mode().clone();
     let entry = lean_types::Prod::new(set_name, linter_names).into_obj();
-    crate::env::environment::add_entry(
-        ext,
-        env,
-        entry,
-        &mode,
-        Name::anonymous(),
-        lean_types::compat::write_log_missing(),
-    )
+    crate::env::environment::add_entry(ext, env, entry, &mode, Name::anonymous())
 }
 
 /// `insertLinterSet setName linterNames` at a monad with `MonadEnv`: its `modifyEnv` applied to

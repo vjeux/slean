@@ -84,12 +84,13 @@ lean_obj::import! {
 
 /// The format of a `Unit` output (the library's).
 fn lib_format_unit() -> Closure {
-    {
-        lean_obj::import! {
-            pap fn p() -> Closure = "l_Lake_LeanLib_elabArtsFacetConfig___lam__0___boxed" / 2;
-        }
-        p()
-    }
+    Closure::from_fn(2, |args| {
+        super::facet_lambdas::lean_lib_unit_format_lam_0(
+            args[0].unbox().unwrap_or(0) as u8,
+            args[1].clone(),
+        )
+        .into_obj()
+    })
 }
 
 fn g(x: &'static lean_obj::ffi::Global<Obj>) -> Obj {
@@ -123,37 +124,23 @@ static LIB_MODULES_CONFIG: LeanLazy<Obj> = LeanLazy::new(|| {
 
 // spec 036 FR4: `LeanLib.{elabArts,irArts}` facets were added in v4.36.
 
-lean_obj::global! {
-    /// `Lake.LeanLib.elabArtsFacet`.
-    pub static LIB_ELAB_ARTS: Obj = "l_Lake_LeanLib_elabArtsFacet";
-    /// `Lake.LeanLib.irArtsFacet`.
-    pub static LIB_IR_ARTS: Obj = "l_Lake_LeanLib_irArtsFacet";
-}
-lean_obj::import! {
-    pap fn lib_rec_build_elab_arts() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildElabArts___boxed" / 8;
-    pap fn lib_rec_build_ir_arts() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildIRArts___boxed" / 8;
-}
-configs! {
-    /// `Lake.LeanLib.elabArtsFacetConfig`: `mkFacetJobConfig recBuildElabArts`.
-    #[lean_obj::lean_export("Lake.LeanLib.elabArtsFacetConfig", module = "Lake.Build.Library")] lean_lib_elab_arts_facet_config / LIB_ELAB_ARTS_CONFIG =
-        facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_elab_arts()), g(&DATA_KIND_UNIT), c(lib_format_unit()), true, true);
-    /// `Lake.LeanLib.irArtsFacetConfig`: `mkFacetJobConfig recBuildIRArts`.
-    #[lean_obj::lean_export("Lake.LeanLib.irArtsFacetConfig", module = "Lake.Build.Library")] lean_lib_ir_arts_facet_config / LIB_IR_ARTS_CONFIG =
-        facet_config(g(&LEAN_LIB_KEYWORD), c(lib_rec_build_ir_arts()), g(&DATA_KIND_UNIT), c(lib_format_unit()), true, true);
-}
-
 configs! {
     /// `Lake.LeanLib.leanArtsFacetConfig` (not memoized on >= v4.36; memoized `recBuildLean` on <= v4.35).
     #[lean_obj::lean_export("Lake.LeanLib.leanArtsFacetConfig", module = "Lake.Build.Library")] lean_lib_lean_arts_facet_config / LIB_LEAN_ARTS_CONFIG =
         facet_config(
             g(&LEAN_LIB_KEYWORD),
 
-                c(lib_lean_arts_fetch())
+                {
+                    lean_obj::import! {
+                        pap fn lib_rec_build_lean() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildLean___boxed" / 8;
+                    }
+                    c(lib_rec_build_lean())
+                }
             ,
             g(&DATA_KIND_UNIT),
             c(lib_format_unit()),
             true,
-             false ,
+             true ,
         );
     /// `Lake.LeanLib.staticFacetConfig`.
     #[lean_obj::lean_export("Lake.LeanLib.staticFacetConfig", module = "Lake.Build.Library")] lean_lib_static_facet_config / LIB_STATIC_CONFIG =
@@ -216,13 +203,6 @@ static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         (&LIB_STATIC_EXPORT, &LIB_STATIC_EXPORT_CONFIG),
         (&LIB_SHARED, &LIB_SHARED_CONFIG),
         (&LIB_EXTRA_DEP, &LIB_EXTRA_DEP_CONFIG),
-    ] {
-        m = lib_insert(g(k), v.get().clone(), m);
-    }
-
-    for (k, v) in [
-        (&LIB_ELAB_ARTS, &LIB_ELAB_ARTS_CONFIG),
-        (&LIB_IR_ARTS, &LIB_IR_ARTS_CONFIG),
     ] {
         m = lib_insert(g(k), v.get().clone(), m);
     }

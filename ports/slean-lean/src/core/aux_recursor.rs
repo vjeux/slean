@@ -222,7 +222,6 @@ pub fn mark_no_confusion(env: LeanEnvironment, n: Name, info: NoConfusionInfo) -
         env,
         n,
         info,
-        false,
     )
 }
 
@@ -239,7 +238,6 @@ pub fn is_no_confusion(env: LeanEnvironment, n: Name) -> bool {
         ext,
         env,
         n,
-        no_confusion_async_mode(ext),
     )
 }
 

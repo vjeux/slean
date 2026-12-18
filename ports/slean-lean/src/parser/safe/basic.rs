@@ -1387,6 +1387,8 @@ pub fn str_lit_fn_aux(
             if has_error(&s) {
                 return s;
             }
+            // the recursion after an escape drops the flag (to its default, true)
+            include_whitespace = true;
         }
     }
 }
@@ -2904,7 +2906,6 @@ pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) ->
         env,
         ext.async_mode(),
         Name::anonymous(),
-        false,
     );
     let f = Closure::from_obj(f);
     ParserState::from_obj(f.apply3(

@@ -66,7 +66,6 @@ pub fn init_fn_code_action_provider_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(NameSet::empty().into_obj());
     crate::env::env_extension::register_simple_persistent_env_extension(&inh, shared(descr))
@@ -248,14 +247,8 @@ pub fn provider_attr_add_l(
         );
         let mode = ext.to_env_extension().async_mode().clone();
         let env = m.with_state(|s| s.env().clone());
-        let env = crate::env::environment::add_entry(
-            ext,
-            env,
-            decl.into_obj(),
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        );
+        let env =
+            crate::env::environment::add_entry(ext, env, decl.into_obj(), &mode, Name::anonymous());
         crate::core::rt::core_m::CoreOps::modify_env(m, |_| env);
     }
     Ok(Obj::boxed(0))

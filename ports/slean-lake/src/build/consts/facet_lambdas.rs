@@ -118,11 +118,7 @@ pub fn module_import_arts_map_lam_0(r: Obj) -> Obj {
 /// directly on <= v4.35).
 #[lean_obj::lean_export("Lake.Module.importAllArtsFacetConfig._lam_0")]
 pub fn module_import_all_arts_map_lam_0(r: Obj) -> Obj {
-    map_ok(
-        r,
-        |i| field(&field(i, 0), 1),
-        |s, i| with_trace(s, field(i, 4)),
-    )
+    map_ok(r, |i| field(i, 1), |s, i| with_trace(s, field(i, 5)))
 }
 
 // ----- Facet fetches: `mkFacetJobConfig fun mod => return (← mod.<facet>.fetch).map f`.
@@ -192,9 +188,8 @@ fetch_mapped_lambdas! {
     /// `Lake.Module.importArtsFacetConfig._lam_1`: the export info's artifacts.
     #[lean_obj::lean_export("Lake.Module.importArtsFacetConfig._lam_1", world, boxed)] module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
     /// `Lake.Module.importAllArtsFacetConfig._lam_1`: the meta export info's artifacts.
-    #[lean_obj::lean_export("Lake.Module.importAllArtsFacetConfig._lam_1", world, boxed)] module_import_all_arts_fetch_lam_1 =
-        crate::build::infos::MODULE_META_EXPORT_INFO.get()
-    ;
+    module_import_all_arts_fetch_lam_1 =
+        crate::build::infos::MODULE_EXPORT_INFO.get()
 }
 
 // ----- Artifact facets: `fetchOLeanCore`, `fetchIRArtCore` and the `ilean`, `c`, `bc` facets.
@@ -317,13 +312,15 @@ fn ir(a: &Obj) -> Option<Obj> {
     opt(arts_field(5)(a))
 }
 fn c_file(a: &Obj) -> Option<Obj> {
-    opt(arts_field(6)(a))
+    Some(arts_field(6)(a))
 }
 fn bc_file(a: &Obj) -> Option<Obj> {
     opt(arts_field(7)(a))
 }
 
-use crate::build::infos::{MODULE_ELAB_ARTS, MODULE_IR_ARTS};
+use crate::build::infos::{
+    MODULE_LEAN_ARTS as MODULE_ELAB_ARTS, MODULE_LEAN_ARTS as MODULE_IR_ARTS,
+};
 
 /// `Lake.Module.oleanFacetConfig._lam_1`: `fetchOLeanCore "olean" (·.olean) "No olean
 /// generated. This is likely an error in Lean or Lake."`.

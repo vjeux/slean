@@ -510,7 +510,7 @@ pub fn register_eqns_info(
         .get()
         .clone();
     let n = pre_def.decl_name().clone();
-    m.modify_env(move |env| crate::core::rt::compat::map_ext_insert(ext, env, n, info, false));
+    m.modify_env(move |env| crate::core::rt::compat::map_ext_insert(ext, env, n, info));
     Ok(())
 }
 

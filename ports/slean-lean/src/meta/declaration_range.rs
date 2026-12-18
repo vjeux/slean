@@ -117,16 +117,10 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
             .clone()
             .into_obj(),
     );
-    if crate::core::rt::compat::map_ext_contains(
-        default,
-        ext,
-        env.clone(),
-        decl_name.clone(),
-        &lean_types::lean::environment::AsyncMode::local(),
-    ) {
+    if crate::core::rt::compat::map_ext_contains(default, ext, env.clone(), decl_name.clone()) {
         return;
     }
-    let env = crate::core::rt::compat::map_ext_insert(ext.clone(), env, decl_name, ranges, false);
+    let env = crate::core::rt::compat::map_ext_insert(ext.clone(), env, decl_name, ranges);
     m.decl_range_set_env(env);
 }
 

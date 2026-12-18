@@ -79,13 +79,6 @@ pub fn init_fn_def_height_override_ext() -> Result<Obj, IoError> {
             .into_obj(),
         lean_types::Option::none(),
         AsyncMode::local(),
-        lean_obj::Shared::new(crate::core::rt::names::name(&[
-            "Lean",
-            "defHeightOverrideExt",
-        ]))
-        .into_inner(),
-        false,
-        true,
     )
     .map(|e| e.into_obj())
 }
@@ -111,7 +104,6 @@ pub fn kernel_environment_header_default() -> lean_types::lean::environment::Env
         0,
         lean_types::init::prelude::Name::anonymous(),
         false,
-        LArray::new(),
         LArray::new(),
         LArray::new(),
         LArray::new(),

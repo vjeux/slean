@@ -331,15 +331,10 @@ fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
     ok && slean_sat::lrat::parse(bytes, &mut prob).is_ok() && crate::lrat::check_charged(&prob)
 }
 
-/// `verifyBVExpr` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
-/// <= v4.35 (spec 036 FR4).
-type CertArg<'a> = LString;
-
 /// `Reflect.verifyBVExpr bv cert`: `verifyCert (AIG.toCNF bv.bitblast.relabelNat) cert`.
 /// `relabelNat` only renames the atoms, which `toCNF` never reads (its variables are node
 /// indices), so the flat AIG's CNF is the one `verifyCert` gets.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyBVExpr", boxed)]
-pub fn verify_bv_expr(bv: BVLogicalExpr, cert: CertArg<'_>) -> bool {
-    let cert_ref: &LString = &cert;
-    verify_flat(&bv, cert_ref)
+pub fn verify_bv_expr(bv: BVLogicalExpr, cert: &LString) -> bool {
+    verify_flat(&bv, cert)
 }

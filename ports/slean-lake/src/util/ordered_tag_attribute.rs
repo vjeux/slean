@@ -72,7 +72,7 @@ pub fn has_tag(
         None => {
             let to_ext = field(&ext, 0);
             let async_mode = field(&to_ext, 2);
-            let s = persistent_get_state(empty, &ext, env, &async_mode, Obj::boxed(0), 0);
+            let s = persistent_get_state(empty, &ext, env, &async_mode, Obj::boxed(0));
             use lean_types::init::prelude::Name;
             names(s).iter().any(|n| {
                 lean_types::externs::init::prelude::name_beq(
@@ -100,7 +100,7 @@ pub fn get_all_entries(
     let to_ext = field(&ext, 0);
     let async_mode = field(&to_ext, 2);
     let inst = inst_inhabited_persistent_state(LArray::<Obj>::from_vec(Vec::new()).into_obj());
-    let s = env_ext_get_state_unsafe(&inst, &to_ext, env, &async_mode, Obj::boxed(0), 0);
+    let s = env_ext_get_state_unsafe(&inst, &to_ext, env, &async_mode, Obj::boxed(0));
     let mut out: Vec<Obj> = Vec::new();
     for mod_entries in names(field(&s, 0)) {
         out.extend(names(mod_entries));
@@ -149,8 +149,6 @@ pub fn register_ordered_tag_attribute(
         rota_lam_1_pap().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, rota_lam_0_pap().into_obj());
     let ext = slean_lean::env::environment::register_persistent_env_extension_unsafe(
@@ -291,18 +289,13 @@ pub fn rota_lam_8(
     let ee = EnvExtension::<Obj>::from_obj(field(&ext, 0));
     let f = rota_lam_7_pap(ext, decl).into_obj();
     m.modify_env(|env| {
-        let env = if ee.log_writes() {
-            slean_lean::env::environment::panic_unlogged_write(ee.clone(), &env)
-        } else {
-            env
-        };
+        let env = env;
         slean_lean::env::environment::modify_state_core(
             ee.clone(),
             env,
             f,
             &ee.async_mode().clone(),
             Name::anonymous(),
-            true,
         )
     });
     Ok(Obj::boxed(0))

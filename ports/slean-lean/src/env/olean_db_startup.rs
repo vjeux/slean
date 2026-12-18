@@ -63,7 +63,6 @@ pub fn init_fn_decl_range_ext() -> Result<Obj, IoError> {
     crate::env::env_extension::mk_map_declaration_extension(
         Shared::new(lean_name("declRangeExt")).into_inner(),
         Shared::new(AsyncMode::r#async(AsyncBranch::MainEnv)).into_inner(),
-        false,
         Shared::new(decl_range_ext_export_pap().into_obj()).into_inner(),
     )
     .map(lean_obj::Value::into_obj)
@@ -111,7 +110,6 @@ pub fn init_fn_error_explanation_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         slean_rt::containers::tree_map::raw::empty(),
@@ -208,7 +206,6 @@ fn simple_descr(
         lean_types::Option::from_option(export_ex.map(|c| c.into_obj())),
         AsyncMode::sync(),
         lean_types::Option::from_option(replay),
-        false,
     )
     .into_obj()
 }
@@ -532,8 +529,6 @@ pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
         namespaces_ext_stats_pap().into_obj(),
         AsyncMode::local(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -677,7 +672,6 @@ pub fn init_fn_class_extension() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        true,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         ::lean_types::lean::class::lean_inst_inhabited_class_state_default::<
@@ -726,9 +720,9 @@ lean_obj::import! {
     /// The `erase` both attributes share (`init._lam_1`, `AttributeImpl`'s default, given the
     /// attribute's name).
     pap fn class_attr_erase_pap(attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_init___lam__1___boxed" / 5;
-    /// `@[univ_out_params]`'s `add` (`initFn._lam_1`, given `modifyState`'s `asyncDecl :=
+    /// `@[univ_out_params]`'s `add` (`initFn._lam_0`, given `modifyState`'s `asyncDecl :=
     /// .anonymous`, the loop's `0` and the attribute's name).
-    pap fn univ_out_params_add_pap(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed" / 9;
+    pap fn univ_out_params_add_pap(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__0_00___x40_Lean_Class_1274053790____hygCtx___hyg_2____boxed" / 9;
 }
 
 crate::static_name! {
@@ -990,7 +984,6 @@ pub fn univ_out_params_add(
             entry.into_obj(),
             &mode,
             Name::from_obj(async_decl),
-            lean_types::compat::write_log_decl(decl),
         )
     });
     Ok(Obj::boxed(0))

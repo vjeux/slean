@@ -36,7 +36,7 @@ fn state(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment) -> ExtensionStat
     let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(attr.ext());
     let mode = ext.ext().to_env_extension().async_mode().clone();
     let inst = Inhabited::mk(STATE_DEFAULT.get().clone());
-    ExtensionState::from_obj(scoped::state_ref(&inst, ext, &env, &mode, false))
+    ExtensionState::from_obj(scoped::state_ref(&inst, ext, &env, &mode))
 }
 fn entries(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &Name) -> List<Entry> {
     let s = state(attr, env);
@@ -455,13 +455,7 @@ pub fn kda_erase_lam(
     let ext_t = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let env = m.with_state(|s| s.env().clone());
     let mode = ext_t.ext().to_env_extension().async_mode().clone();
-    let s = scoped::get_state(
-        &Inhabited::mk(inh.clone()),
-        &ext_t,
-        env,
-        &mode,
-        gen_recorded != 0,
-    );
+    let s = scoped::get_state(&Inhabited::mk(inh.clone()), &ext_t, env, &mode);
     let s = extension_state_erase(
         m,
         ExtensionState::from_obj(s),
@@ -643,9 +637,6 @@ pub fn init(
         kda_insert_pap().into_obj(),
         kda_finalize_lam_pap().into_obj(),
         kda_export_entry_lam_pap().into_obj(),
-        false,
-        false,
-        LOption::none(),
     );
     let ext = scoped::register_scoped_env_extension_unsafe(d)?.into_obj();
     KEYED

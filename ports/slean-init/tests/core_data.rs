@@ -2210,12 +2210,12 @@ fn small_init_functions_match_lean() {
 }
 
 /// spec 002 FR29: Init.Core's `flip` and `BEq (α × β)`'s lambda, and Init.Data.String's
-/// `List.asString`, `String.toSlice`, `String.decLE` and the `min`/`max` lambdas.
+/// `List.asString`, `String.toSlice` and `String.decLE`.
 #[test]
 fn core_and_string_functions_match_lean() {
     use lean_types::init::data::string::defs::SliceApi;
     use slean_init::core_data::init::core as c;
-    use slean_init::core_data::init::data::string::{bootstrap, compare, defs};
+    use slean_init::core_data::init::data::string::{basic, bootstrap, defs};
     let n = |x: u64| Nat::from_u64(x).into_obj();
     let sub = Closure::from_fn(2, |a| {
         Nat::from_u64(nat_of(&a[0]) - nat_of(&a[1])).into_obj()
@@ -2238,17 +2238,8 @@ fn core_and_string_functions_match_lean() {
         (sl.str().as_str(), nat_of(sl.end_exclusive().as_obj())),
         ("héllo", 6)
     );
-    assert!(compare::string_dec_le(&s("ab"), &s("b")));
-    assert!(!compare::string_dec_le(&s("b"), &s("ab")));
-    let (b, ab) = (s("b").into_obj(), s("ab").into_obj());
-    assert_eq!(
-        LString::from_obj(compare::string_min_lam(&b, &ab)).as_str(),
-        "ab"
-    );
-    assert_eq!(
-        LString::from_obj(compare::string_max_lam(&b, &ab)).as_str(),
-        "b"
-    );
+    assert!(basic::string_dec_le(&s("ab"), &s("b")));
+    assert!(!basic::string_dec_le(&s("b"), &s("ab")));
 }
 
 /// spec 002 FR29: Init.Data.List.Control's `forM`, `anyM` (stopping at the first `true`) and
@@ -3146,7 +3137,7 @@ fn array_qsort_sorts_as_lean_does() {
 /// spec 002 FR29: `Array.compareLex` orders arrays lexicographically, a prefix first.
 #[test]
 fn array_compare_lex_orders_as_lean_does() {
-    use slean_init::core_data::init::data::ord::array::array_compare_lex_go_red_arg as go;
+    use slean_init::core_data::init::data::ord::array::array_compare_lex;
     let cmp = || {
         lean_obj::closure::Closure::from_fn(2, |a| {
             let (x, y) = (a[0].unbox().unwrap(), a[1].unbox().unwrap());
@@ -3154,7 +3145,7 @@ fn array_compare_lex_orders_as_lean_does() {
         })
         .into_obj()
     };
-    let c = |a: &[usize], b: &[usize]| go(cmp(), &nats(a), &nats(b), lean_obj::Obj::boxed(0));
+    let c = |a: &[usize], b: &[usize]| array_compare_lex(cmp(), &nats(a), &nats(b));
     // `Ordering`: lt 0, eq 1, gt 2.
     assert_eq!(c(&[1, 2, 3], &[1, 2, 4]), 0);
     assert_eq!(c(&[1, 2], &[1, 2, 0]), 0);
@@ -4280,15 +4271,15 @@ fn notation_prelude_and_grind_lambdas_compute_as_their_instances_do() {
 
 /// spec 002 FR28: the functions and compiled lambdas of the Init modules elaborator core swapped
 /// whole compute as their Lean sources do: Dyadic arithmetic (Init/Data/Dyadic/Basic.lean),
-/// `Char.succ?`/`succMany?` skipping the surrogates, character range sizes, `ByteArray`'s
-/// lexicographic order, `String.Pos.Raw`'s min/max, the unsigned `Ord`s, `instOrdOfDecidableLE`.
+/// `Char.succ?`/`succMany?` skipping the surrogates, character range sizes, `String.Pos.Raw`'s
+/// min/max, the unsigned `Ord`s, `instOrdOfDecidableLE`.
 #[test]
 fn swapped_init_modules_functions_compute_as_their_sources_do() {
     use dyadic::basic as dy;
     use lean_obj::closure::Closure;
     use lean_obj::{Int, Obj};
     use lean_types::init::data::dyadic::basic::{Dyadic, DyadicView};
-    use slean_init::core_data::init::data::{byte_array, char, dyadic, ord, order, range, string};
+    use slean_init::core_data::init::data::{char, dyadic, ord, order, range, string};
     let parts = |d: &Dyadic| match d.view() {
         DyadicView::Zero => None,
         DyadicView::OfOdd { n, k } => Some((n.to_i64().unwrap(), k.to_i64().unwrap())),
@@ -4354,17 +4345,6 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
     assert_eq!(n(rc::char_has_size_lam(0xd7ff, 0xe000)), 2);
     assert_eq!(n(rc::char_has_size_1_lam(0x61, 0x63)), 2);
     assert_eq!(n(rc::char_has_size_2_lam(0x10ffff)), 1);
-    // ByteArray's lexicographic order.
-    let ba = |b: &[u8]| lean_types::ByteArray::from_obj(LByteArray::from_slice(b).into_obj());
-    use byte_array::lex as bl;
-    assert!(bl::byte_array_inst_decidable_lt(&ba(&[1, 2]), &ba(&[1, 3])));
-    assert!(bl::byte_array_inst_decidable_lt(&ba(&[1]), &ba(&[1, 0])));
-    assert!(bl::byte_array_inst_decidable_le(&ba(&[2]), &ba(&[2])));
-    assert!(!bl::byte_array_inst_decidable_le(&ba(&[3]), &ba(&[2, 9])));
-    let (x, y) = (ba(&[1]).into_obj(), ba(&[0, 5]).into_obj());
-    let bytes = |o: Obj| LByteArray::cast_ref(&o).as_slice().to_vec();
-    assert_eq!(bytes(bl::byte_array_linear_order_min_lam(&x, &y)), [0, 5]);
-    assert_eq!(bytes(bl::byte_array_linear_order_max_lam(&x, &y)), [1]);
     // String.Pos.Raw and the unsigned orders.
     use string::order_instances as so;
     assert_eq!(

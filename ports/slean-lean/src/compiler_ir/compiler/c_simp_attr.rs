@@ -34,7 +34,6 @@ fn state(env: LeanEnvironment) -> State {
         ext,
         env,
         &mode,
-        false,
     );
     State::from_obj(s)
 }
@@ -166,9 +165,8 @@ pub fn init_fn_lam_0(
     // v4.37's `CSimp.add` also runs `lintComputable` (the `linter.csimpNoncomputable` warning on
     // a replaced definition that is not `noncomputable`); it is held there, so the attribute
     // calls the compiled original.
-    {
-        add(m, decl, kind)?;
-    }
+
+    add(m, decl, kind)?;
     Ok(Obj::boxed(0))
 }
 
@@ -294,9 +292,6 @@ pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
         initial,
         ext_finalize_import().into_obj(),
         ext_export_entry().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     let descr = lean_obj::Shared::new(descr).into_inner();
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)

@@ -190,7 +190,6 @@ fn find_entry_native<T: Value>(
         env.clone(),
         &async_mode,
         Name::anonymous(),
-        false,
     );
     LOption::from_option(State::from_obj(st).find(n).cloned().map(T::from_obj))
 }
@@ -298,7 +297,6 @@ fn local_state(env: &LeanEnvironment, ext: Option<&Obj>) -> DeclExtState {
                 env.clone(),
                 &async_mode,
                 Name::anonymous(),
-                false,
             )
         }
         None => {
@@ -314,7 +312,6 @@ fn local_state(env: &LeanEnvironment, ext: Option<&Obj>) -> DeclExtState {
                 env.clone(),
                 e.async_mode(),
                 Name::anonymous(),
-                false,
             )
         }
     });
@@ -483,14 +480,7 @@ fn add_entry(ext: &Obj, env: LeanEnvironment, entry: Obj) -> LeanEnvironment {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let pext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone());
     let async_mode = pext.to_env_extension().async_mode().clone();
-    crate::env::environment::add_entry(
-        pext,
-        env,
-        entry,
-        &async_mode,
-        Name::anonymous(),
-        lean_types::compat::write_log_missing(),
-    )
+    crate::env::environment::add_entry(pext, env, entry, &async_mode, Name::anonymous())
 }
 
 /// `saveBaseDeclCore`, `saveMonoDeclCore` or `saveImpureDeclCore` by `phase`, unrecorded (the
@@ -541,8 +531,6 @@ fn save_core(phase: Phase, env: LeanEnvironment, decl: Decl) -> LeanEnvironment 
                 insert.into_obj(),
                 &async_mode,
                 Name::anonymous(),
-                true,
-                lean_types::compat::write_log_missing(),
             );
             add_entry(
                 crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
@@ -777,7 +765,6 @@ pub fn get_impure_decl_indices(
         env,
         ext.async_mode(),
         Name::anonymous(),
-        false,
     );
     let st = st.ctor().expect("declOrderExt's state is a pair");
     let names = lean_types::List::<Name>::cast_ref(st.field(0));
@@ -890,7 +877,6 @@ pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<
         m.env(),
         e.async_mode(),
         Name::anonymous(),
-        false,
     );
     let names = DeclExtState::from_obj(st).foldl(Vec::new(), |mut acc, k, _| {
         acc.push(k.clone());

@@ -158,7 +158,6 @@ pub fn add_assert_exists_entry(
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         );
         s.with_env(env)
     });

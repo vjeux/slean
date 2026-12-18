@@ -34,7 +34,6 @@ fn get_state(inst: &Obj, ext: &Obj, env: &Environment) -> Obj {
         env.clone(),
         &mode,
         Name::anonymous(),
-        false,
     )
 }
 
@@ -48,7 +47,6 @@ fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
         f,
         &AsyncMode::sync(),
         Name::anonymous(),
-        true,
     )
 }
 
@@ -173,7 +171,6 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
             d.clone().into_obj(),
             &mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         );
     }
     for d in &decls {

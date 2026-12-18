@@ -867,7 +867,6 @@ pub fn run(
             env.clone(),
             &mode,
             Name::anonymous(),
-            false,
         );
         match state.ctor() {
             Some(c) => c.field(0).clone(),

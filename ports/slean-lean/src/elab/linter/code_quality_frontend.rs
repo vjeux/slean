@@ -245,7 +245,6 @@ pub fn init_fn_package_check_ext()
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     // `Inhabited (Array Name)`: `#[]`.
     ::lean_obj::retype_result(
@@ -350,14 +349,7 @@ pub mod package_code_quality_check_attr {
         let mode = ext.to_env_extension().async_mode().clone();
         use crate::core::rt::core_m::CoreOps as _;
         c.modify_env(|env| {
-            crate::env::environment::add_entry(
-                ext,
-                env,
-                decl.into_obj(),
-                &mode,
-                Name::anonymous(),
-                lean_types::compat::write_log_missing(),
-            )
+            crate::env::environment::add_entry(ext, env, decl.into_obj(), &mode, Name::anonymous())
         });
         Ok(())
     }

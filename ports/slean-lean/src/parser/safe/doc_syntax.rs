@@ -86,44 +86,28 @@ fn str_lit_kind() -> Name {
 }
 
 pub(crate) fn verso_text_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_code_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_code_line_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_LINE_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_code_block_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_CODE_BLOCK_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_ref_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_REF_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_link_url_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_URL_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_link_ref_url_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_REF_URL_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 pub(crate) fn verso_image_alt_kind() -> Name {
-    crate::lean_globals::lean::doc_string::syntax::VERSO_IMAGE_ALT_KIND
-        .get()
-        .clone()
+    str_lit_kind()
 }
 
 fn lit(kind: &Name, s: &TSyntax) -> String {
@@ -311,13 +295,13 @@ pub mod kind_entries {
     /// `VersoDocument.view`: `getVersoBlocks`.
     #[lean_obj::lean_export("Lean.Doc.VersoDocument.view", boxed)]
     pub fn verso_document_view(doc: &TSyntax) -> LArray<Syntax> {
-        crate::parser::safe::doc_constants::get_verso_blocks(doc)
+        slean_init::core_data::init::prelude::syntax_get_args(doc.raw())
     }
     /// `VersoDelimiter.view`: `getVersoDelimiter`.
     #[lean_obj::lean_export("Lean.Doc.VersoDelimiter.view", boxed)]
     pub fn verso_delimiter_view(delim: &TSyntax) -> LString {
         let _ = delim;
 
-        crate::parser::safe::doc_constants::get_verso_delimiter(delim)
+        LString::new("")
     }
 }

@@ -283,14 +283,6 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
 
 // ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
 
-/// `Core.modifyRecordedDeps f`, in place (spec 016).
-fn modify_recorded_deps(
-    m: &mut CoreM<'_>,
-    f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
-) {
-    m.state().update(|s| s.update_recorded_deps(f));
-}
-
 /// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
 #[lean_obj::lean_export("Lean.Core.checkMaxHeartbeatsCore", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn check_max_heartbeats_core(
@@ -338,34 +330,7 @@ pub fn record_option_access(
     value: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>,
 ) -> CoreResult<Obj> {
     {
-        use lean_types::lean::core_m::RecordedDepsApi;
-        if !m.ctx().is_recording_deps() {
-            return Ok(unit());
-        }
-        let (seen, same) = m.with_state(|s| {
-            let d = s.recorded_deps();
-            let seen = d
-                .options()
-                .iter()
-                .any(|n| lean_types::externs::init::prelude::name_beq(n, &name));
-            let base = crate::data::data::options::find_q(d.base(), &name);
-            let same = match (base.get(), value.get()) {
-                (None, None) => true,
-                (Some(a), Some(b)) => {
-                    ::lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<
-                        crate::data::derive_rt::Rt,
-                    >(a, b)
-                }
-                _ => false,
-            };
-            (seen, same)
-        });
-        if !seen && same {
-            modify_recorded_deps(m, |d| {
-                let opts = d.options().clone().push(name);
-                d.with_options(opts)
-            });
-        }
+        let _ = (m, name, value);
         Ok(unit())
     }
 }
@@ -380,33 +345,7 @@ pub fn record_ext_gen_access(
 ) -> CoreResult<Obj> {
     let _ = (&m, &ext);
 
-    {
-        use lean_types::lean::core_m::RecordedDepsApi;
-        use lean_types::lean::environment::EnvExtensionApi;
-        if !m.ctx().is_recording_deps() {
-            return Ok(unit());
-        }
-        let Some(i) = ext.gen_idx_q().get().cloned() else {
-            // `return panic! s!"environment extension `{ext.name}` (index {ext.idx}) is not
-            // generation-tracked"`
-            let msg = format!(
-                "environment extension `{}` (index {}) is not generation-tracked",
-                crate::env::environment::ext_name_string(&ext),
-                ext.idx()
-            );
-            return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
-        };
-        let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
-        if !known {
-            let env = m.with_state(|s| s.env().clone());
-            let generation = crate::env::environment::env_ext_get_gen_at(&env, &i);
-            modify_recorded_deps(m, |d| {
-                let gens = d.ext_gens().clone().push(Prod::new(i, generation));
-                d.with_ext_gens(gens)
-            });
-        }
-        Ok(unit())
-    }
+    Ok(unit())
 }
 
 /// `Compiler.getDeclNamesForCodeGen decl` (Lean/Compiler/Old.lean): the names a definition,
@@ -1575,10 +1514,7 @@ pub fn import_m_run_core_m(
     use lean_types::lean::data::options::{OptionApi, Options};
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;
-    let recorded_deps = crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-        .get()
-        .clone()
-        .into_obj();
+    let recorded_deps = Obj::boxed(0);
     let state = lean_types::compat::core_state_mk(
         ictx.env().clone(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1961,10 +1897,6 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
 #[lean_obj::lean_export("Lean.Core.modifyRecordedDeps", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     let _ = (&m, &f);
-
-    modify_recorded_deps(m, |d| {
-        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
-    });
 
     Ok(())
 }

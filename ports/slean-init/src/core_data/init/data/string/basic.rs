@@ -124,3 +124,9 @@ mod offset_of_pos_tests {
         }
     }
 }
+
+/// `String.decLE a b`: `¬ b < a` (strings ordered by characters, which UTF-8's byte order keeps).
+#[lean_obj::lean_export("String.decLE", boxed)]
+pub fn string_dec_le(a: &lean_obj::LString, b: &lean_obj::LString) -> bool {
+    !(b.as_bytes() < a.as_bytes())
+}

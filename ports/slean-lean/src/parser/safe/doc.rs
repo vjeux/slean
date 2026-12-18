@@ -1265,18 +1265,17 @@ pub fn with_current_stack_size(p: &Closure, c: &ParserContext, s: ParserState) -
     ParserState::from_obj(p.apply3(n.into_obj(), c.clone().into_obj(), s.into_obj()))
 }
 
-/// `skipChFn ch`: `expectFn (· == ch) s!"'{ch}'"` (v4.35 and earlier: `satisfyFn (· == ch) ch.toString`,
-/// which expects nothing and reports the character itself as unexpected).
+/// `skipChFn ch`: `satisfyFn (· == ch) ch.toString`, which expects nothing and reports the
+/// character itself as unexpected.
 pub fn skip_ch_fn(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
-    let expected = LString::new(&format!("'{}'", char::from_u32(ch).unwrap_or('\u{fffd}')));
     let i = state_pos(&s);
     if at_end(c, i) {
-        mk_eoi_error(s, List::from_vec(vec![expected]))
+        mk_eoi_error(s, List::nil())
     } else if get(c, i) == ch {
         next(s, input(c), i)
     } else {
-        let msg = format!("unexpected {}", describe_char(get(c, i)).as_str());
-        mk_unexpected_error(s, LString::new(&msg), List::from_vec(vec![expected]), true)
+        let msg = char::from_u32(ch).unwrap_or('\u{fffd}').to_string();
+        mk_unexpected_error(s, LString::new(&msg), List::nil(), true)
     }
 }
 
@@ -1900,7 +1899,11 @@ pub fn newline_or_unexpected(msg: &LString, c: &ParserContext, s: ParserState) -
     } else if get(c, i) == '\n' as u32 {
         next(s, input(c), i)
     } else {
-        let m = format!("unexpected {}", describe_char(get(c, i)).as_str());
+        // the character itself, quoted
+        let m = format!(
+            "unexpected '{}'",
+            char::from_u32(get(c, i)).unwrap_or('\u{fffd}')
+        );
         mk_unexpected_error(s, LString::new(&m), List::from_vec(vec![msg.clone()]), true)
     }
 }
@@ -2165,7 +2168,7 @@ pub fn linebreak_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> Par
 /// `notInLink ctxt`.
 pub fn not_in_link(ctxt: &InlineCtxt, s: ParserState) -> ParserState {
     if ctxt.in_link() {
-        mk_unexpected_error(s, ls("a link inside a link"), List::nil(), true)
+        mk_error(s, "Already in a link")
     } else {
         s
     }
@@ -2174,13 +2177,12 @@ pub fn not_in_link(ctxt: &InlineCtxt, s: ParserState) -> ParserState {
 /// `InlineCtxt.inner ctxt`: no trailing whitespace parser.
 pub fn inline_ctxt_inner(ctxt: &InlineCtxt) -> InlineCtxt {
     ctxt.clone()
-        .with_tail(super::imports::doc_skip_fn_pap().into_obj())
 }
 
 fn tail_of(ctxt: &InlineCtxt) -> Closure {
     let _ = ctxt;
 
-    Closure::from_obj(ctxt.tail().clone())
+    super::imports::doc_skip_fn_pap()
 }
 
 /// Which depth `emphLike` tracks.
@@ -2465,7 +2467,7 @@ fn code_line(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let base_col = ctxt.base_column().clone();
+    let base_col = ctxt.min_indent().clone();
     let body = rs(move |c, s| {
         let sz = state_stack_size(&s);
         let base_col = base_col.clone();
@@ -3025,7 +3027,7 @@ pub fn text_line_fn(
     let allow = ctxt.allow_newlines();
     let tail = rs(move |c, s| block_tail_ws(allow, c, s));
     let _ = &tail;
-    let ctxt = ctxt.clone().with_tail(tail.into_obj());
+    let ctxt = ctxt.clone();
     let ini_sz = state_stack_size(&s);
     let mut s = s;
     let mut first = true;
@@ -3106,7 +3108,7 @@ fn nat_us(n: &Nat) -> usize {
 
 fn block_record_trailing(ctxt: &BlockCtxt) -> bool {
     let _ = ctxt;
-    ctxt.record_trailing()
+    false
 }
 
 /// `blockTrailingWs ctxt`.
@@ -3186,9 +3188,9 @@ pub fn block_ctxt_for_doc_string(
     let position = to_position(text, start);
     let mk = |doc_start: Position| {
         BlockCtxt::mk(
-            true,
-            false,
+            Nat::small(base),
             lean_types::Option::none(),
+            lean_types::List::nil(),
             doc_start,
             Nat::small(base),
         )
@@ -3497,7 +3499,11 @@ pub fn set_start_leading(start: &PosRaw, stx: Syntax) -> Syntax {
 // ---------------------------------------------------------------------------------------------
 // Part 8: the block parsers (lines 1540-2240)
 
-use lean_types::lean::doc_string::parser::{ListStyle, ListStyleView};
+#[derive(Clone, Copy)]
+pub enum ListStyle {
+    Ordered(lean_types::lean::doc_string::parser::OrderedListType),
+    Unordered(lean_types::lean::doc_string::parser::UnorderedListType),
+}
 
 fn block_name(k: &str) -> Name {
     doc_name(&["Block", k])
@@ -3507,16 +3513,15 @@ fn block_name(k: &str) -> Name {
 fn inline_ctxt(allow_newlines: bool, base_column: &Nat) -> InlineCtxt {
     InlineCtxt::mk(
         allow_newlines,
+        base_column.clone(),
         lean_types::Option::none(),
         lean_types::Option::none(),
         false,
-        super::imports::doc_skip_fn_pap().into_obj(),
-        base_column.clone(),
     )
 }
 
 fn not_top(ctxt: &BlockCtxt) -> BlockCtxt {
-    ctxt.clone().with_top_level(false)
+    ctxt.clone()
 }
 
 /// `afterMarker marker ws contents`.
@@ -3555,11 +3560,9 @@ pub fn list_item_fn(
         let s = ok_then(s, |s| {
             let skip = rs(skip_fn);
 
-            match style.view() {
-                ListStyleView::Ordered { r#type } => ordered_list_marker(r#type as u8, &skip, c, s),
-                ListStyleView::Unordered { r#type } => {
-                    unordered_list_marker(r#type as u8, &skip, c, s)
-                }
+            match style {
+                ListStyle::Ordered(r#type) => ordered_list_marker(r#type as u8, &skip, c, s),
+                ListStyle::Unordered(r#type) => unordered_list_marker(r#type as u8, &skip, c, s),
             }
         });
         ok_then(s, |s| lookahead_space_or_newline(c, s))
@@ -3670,10 +3673,7 @@ pub fn unordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
         };
         let c = ParserContext::from_obj(args[1].clone());
         let s = ParserState::from_obj(args[2].clone());
-        let style = {
-            use lean_types::lean::doc_string::parser::ListStyleApi as _;
-            ListStyle::unordered(ty)
-        };
+        let style = ListStyle::Unordered(ty);
         run(&list_items(inner.clone(), style), &c, s).into_obj()
     });
     let s = lookahead_unordered_list_marker(&p, c, s);
@@ -3693,10 +3693,7 @@ pub fn ordered_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
         };
         let c = ParserContext::from_obj(args[2].clone());
         let s = ParserState::from_obj(args[3].clone());
-        let style = {
-            use lean_types::lean::doc_string::parser::ListStyleApi as _;
-            ListStyle::ordered(ty)
-        };
+        let style = ListStyle::Ordered(ty);
         run(&list_items(inner.clone(), style), &c, s).into_obj()
     });
     let s = lookahead_ordered_list_marker(&p, c, s);
@@ -4822,7 +4819,7 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 }
 
 fn record_trailing(ctxt: &BlockCtxt) -> BlockCtxt {
-    ctxt.clone().with_record_trailing(true)
+    ctxt.clone()
 }
 
 /// `blocksFn c`: blocks, possibly none.
@@ -4964,7 +4961,8 @@ pub fn if_verso_module_docs_fn(
 
 /// `ifVerso ifVerso ifNotVerso`.
 pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
-    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
+    // the default (empty) info
+    let info: ParserInfo = b::info_default();
     b::mk_parser(
         info,
         super::imports::if_verso_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),
@@ -4973,7 +4971,8 @@ pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
 
 /// `ifVersoModuleDocs ifVerso ifNotVerso`.
 pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
-    let info: ParserInfo = b::orelse_info(a.info(), b2.info());
+    // the default (empty) info
+    let info: ParserInfo = b::info_default();
     b::mk_parser(
         info,
         super::imports::if_verso_module_docs_fn_pap(a.r#fn().clone(), b2.r#fn().clone()),

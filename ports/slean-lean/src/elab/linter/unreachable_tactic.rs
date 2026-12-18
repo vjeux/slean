@@ -144,7 +144,6 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
             ext,
             env,
             async_mode,
-            false,
         );
     let cats = state.categories();
     let Some(tactics) = cats.find(&name(&["tactic"])).map(|c| c.kinds().clone()) else {

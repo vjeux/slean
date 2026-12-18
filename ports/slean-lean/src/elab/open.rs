@@ -344,7 +344,6 @@ fn get_linter_options<M: OpenDeclM>(m: &mut M) -> lean_types::lean::linter::init
         env,
         &async_mode,
         Name::anonymous(),
-        false,
     );
     LinterOptions::mk(opts, Value::from_obj(state.merged().clone()))
 }

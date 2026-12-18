@@ -150,7 +150,6 @@ pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
         s("Lean.Elab.Tactic.noFallbackAttr"),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }

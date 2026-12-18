@@ -250,13 +250,5 @@ pub fn init_fn_category_parser_fn_extension() -> Result<
         lean_obj::Shared::new(category_parser_fn_ext_mk_initial(r).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         AsyncMode::main_only(),
-        lean_obj::Shared::new(crate::core::rt::names::name(&[
-            "Lean",
-            "Parser",
-            "categoryParserFnExtension",
-        ]))
-        .into_inner(),
-        false,
-        false,
     )
 }

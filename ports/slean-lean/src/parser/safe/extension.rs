@@ -335,7 +335,7 @@ pub fn ext_state(env: &LeanEnvironment) -> State {
     let ext = crate::lean_globals::lean::parser::extension::PARSER_EXTENSION.get();
     let inh = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE.get();
     let async_mode = ext.ext().to_env_extension().async_mode();
-    crate::core::rt::compat::scoped_ext_get_state(inh, ext, env.clone(), async_mode, false)
+    crate::core::rt::compat::scoped_ext_get_state(inh, ext, env.clone(), async_mode)
 }
 
 /// `getTokenTable env`.
@@ -773,7 +773,6 @@ pub fn resolve_parser_name_core(
         env.clone(),
         ext.async_mode(),
         Name::anonymous(),
-        false,
     );
     let found: LOption<Obj> =
         crate::data::data::name_map::basic::name_map_find_q(&aliases, &erased);

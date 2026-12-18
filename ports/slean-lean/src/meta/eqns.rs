@@ -439,7 +439,6 @@ fn eqns_ext_state(env: &Environment) -> EqnsExtState {
         env.clone(),
         ext.async_mode(),
         Name::anonymous(),
-        false,
     )
 }
 
@@ -620,7 +619,7 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
     let name = decl_name.clone();
     let values = LArray::from_vec(non_defaults);
     crate::meta::imports::meta_modify_env(m, |env| {
-        crate::core::rt::compat::map_ext_insert(ext, env, name, values, false)
+        crate::core::rt::compat::map_ext_insert(ext, env, name, values)
     });
     Ok(())
 }

@@ -123,7 +123,6 @@ pub fn record_original_const_kind(
         env,
         decl_name,
         Obj::boxed(kind as usize),
-        false,
     )
 }
 
@@ -196,14 +195,8 @@ pub fn snapshot_env_linter_options(
                 .clone()
                 .into_obj(),
         );
-        let state = crate::env::environment::persistent_get_state(
-            inst,
-            ext,
-            env,
-            &mode,
-            Name::anonymous(),
-            false,
-        );
+        let state =
+            crate::env::environment::persistent_get_state(inst, ext, env, &mode, Name::anonymous());
         let sets = state.ctor().expect("a LinterSetsState").field(0).clone();
         LinterOptions::mk(options, sets)
     };
@@ -229,7 +222,6 @@ pub fn snapshot_env_linter_options(
             env,
             decl_name,
             snapshot.into_obj(),
-            false,
         )
     });
     Ok(Obj::boxed(0))
@@ -680,7 +672,7 @@ fn add_decl_core_body(
             let mext = mext.clone();
             let (n, k) = (name.clone(), kind);
             crate::env::core_m_ops::core_modify_env(m, |env| {
-                crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize), false)
+                crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize))
             });
         }
     } else {

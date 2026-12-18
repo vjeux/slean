@@ -76,8 +76,6 @@ pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
         stats_pap().into_obj(),
         AsyncMode::from_obj(Obj::boxed(2)),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_pap().into_obj());
     crate::env::environment::register_persistent_env_extension_unsafe(

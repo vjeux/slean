@@ -146,7 +146,6 @@ fn ext_state_or_none(ext: &Obj, env: lean_types::lean::environment::LeanEnvironm
         env,
         lean_types::lean::environment::AsyncMode::cast_ref(&mode),
         Name::anonymous(),
-        false,
     )
 }
 

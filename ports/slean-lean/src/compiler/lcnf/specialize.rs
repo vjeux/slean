@@ -863,7 +863,6 @@ impl Spec {
                                 entry,
                                 &async_mode,
                                 Name::anonymous(),
-                                lean_types::compat::write_log_missing(),
                             )
                         });
                     }
@@ -1091,14 +1090,7 @@ pub fn cache_spec(
     let mode = ext.to_env_extension().async_mode().clone();
     let entry = CacheEntry::mk(key, decl_name).into_obj();
     c.modify_env(|env| {
-        crate::env::environment::add_entry(
-            ext,
-            env,
-            entry,
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
+        crate::env::environment::add_entry(ext, env, entry, &mode, Name::anonymous())
     });
 }
 
@@ -1346,7 +1338,6 @@ pub mod spec_cache_ext_startup {
             lean_types::Option::some(export_ex.into_obj()),
             AsyncMode::sync(),
             lean_types::Option::some(replay.into_obj()),
-            false,
         );
         // `Inhabited Cache`: `{}`.
         ::lean_obj::retype_result(

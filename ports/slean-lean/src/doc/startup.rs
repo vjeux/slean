@@ -128,9 +128,6 @@ fn register(name: &str, add_entry: Closure, initial: Obj, export: Closure) -> Re
         initial,
         finalize_import_id_pap().into_obj(),
         export.into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     let descr = lean_obj::Shared::new(descr).into_inner();
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)

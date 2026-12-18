@@ -44,7 +44,6 @@ fn state(env: &lean_types::lean::environment::LeanEnvironment) -> AuxLemmas {
         env.clone(),
         &ext.async_mode().clone(),
         Name::anonymous(),
-        false,
     ))
 }
 
@@ -187,8 +186,6 @@ pub fn mk_aux_lemma(
             f.into_obj(),
             &async_mode,
             Name::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
         )
     });
     m.state().update(|ms| {

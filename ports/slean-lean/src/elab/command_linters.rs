@@ -256,7 +256,6 @@ fn code_quality_entries(
         env.clone(),
         &mode,
         Name::anonymous(),
-        false,
     )
 }
 

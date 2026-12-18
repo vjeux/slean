@@ -512,8 +512,6 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
         ext_stats_fn().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let descr =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, ext_export_entries_fn().into_obj());
@@ -803,7 +801,6 @@ pub fn attr_add(
             entry.into_obj(),
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         )
     });
     Ok(Obj::boxed(0))

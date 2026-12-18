@@ -872,7 +872,6 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
         &ext,
         crate::core::rt::core_m::CoreOps::env(m),
         &async_mode,
-        false,
     )
 }
 

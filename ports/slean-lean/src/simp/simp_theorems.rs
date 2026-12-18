@@ -1601,7 +1601,6 @@ pub fn simp_extension_state(
         ext,
         env,
         &async_mode,
-        false,
     )
 }
 
@@ -1748,9 +1747,6 @@ pub mod exports {
                     initial,
                     finalize_import_pap().into_obj(),
                     export_entry_pap().into_obj(),
-                    false,
-                    false,
-                    lean_types::Option::none(),
                 );
             crate::env::scoped_env_extension::register_simple_scoped_env_extension(
                 ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),

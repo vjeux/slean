@@ -50,7 +50,6 @@ pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
         env.clone(),
         &mode,
         decl_name.clone(),
-        false,
     );
     let eqns: PersistentHashSet<Name> = Value::from_obj(s.eqns().clone());
     crate::data::data::persistent_hash_set::contains(

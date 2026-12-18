@@ -33,13 +33,6 @@ pub fn init_fn_alias_extension() -> Result<Obj, IoError> {
         .into_obj()),
         lean_types::Option::none(),
         AsyncMode::main_only(),
-        sh(crate::core::rt::names::name(&[
-            "Lean",
-            "Parser",
-            "aliasExtension",
-        ])),
-        false,
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -80,9 +73,6 @@ pub fn init_fn_parser_extension() -> Result<Obj, IoError> {
         sh(parser_extension_add_entry().into_obj()),
         sh(parser_extension_finalize_import().into_obj()),
         sh(parser_extension_export_entry().into_obj()),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     crate::env::scoped_env_extension::register_scoped_env_extension_unsafe(sh(descr))
         .map(lean_obj::Value::into_obj)

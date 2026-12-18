@@ -1866,7 +1866,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let async_mode =
         lean_types::lean::environment::AsyncMode::from_obj(field(env_ext.as_obj(), 2).clone());
     // `EnvExtension.logWrites`: a scalar byte from v4.36 (v4.35's extension has no scalars).
-    let unlogged = byte(env_ext.as_obj(), 0) != 0;
+    let unlogged = false;
     // `default`: `([], {})`, the state of a simple persistent extension
     let empty_map =
         lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj();
@@ -1881,7 +1881,6 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         env.clone(),
         &async_mode,
         Name::anonymous(),
-        false,
     );
     let imported = field(&is, 0).clone();
     // `addImportedFn is.importedEntries { env, opts := {} }` (ImportM)
@@ -1909,9 +1908,8 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
     let new_state = rc.field(0).clone();
     let full = lean_obj::Shared::new(Obj::new_ctor(0, [imported, new_state.clone()], 0).finish());
     let f = lean_obj::closure::Closure::from_fn(1, move |_| full.get().clone());
-    let env = if unlogged {
-        slean_lean::env::environment::panic_unlogged_write(env_ext.clone(), &env)
-    } else {
+    let env = {
+        let _ = unlogged;
         env
     };
     // `AsyncMode.sync`
@@ -1922,7 +1920,6 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         f.into_obj(),
         &sync,
         Name::anonymous(),
-        true,
     );
     // `getState`: the simple extension's state is its second component
     Ok((env, field(&new_state, 1).clone()))

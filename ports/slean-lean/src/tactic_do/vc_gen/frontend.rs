@@ -2051,6 +2051,5 @@ fn get_frame_procs(
         &ext,
         env,
         &async_mode,
-        false,
     )
 }

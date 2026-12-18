@@ -872,7 +872,6 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
             m.env().clone(),
             &mode,
             splitter_name,
-            false,
         );
         let map: lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, MatchEqns> =
             Value::from_obj(s.map().clone());

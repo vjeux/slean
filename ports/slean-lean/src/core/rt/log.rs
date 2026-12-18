@@ -397,7 +397,6 @@ pub fn to_linter_options<'a, H: LogM<'a>>(
         h.log_env(),
         ext.to_env_extension().async_mode(),
         Name::anonymous(),
-        false,
     );
     // `.merged`, the state's first field
     let merged = state

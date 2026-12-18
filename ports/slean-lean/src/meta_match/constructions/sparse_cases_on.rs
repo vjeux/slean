@@ -49,7 +49,6 @@ fn cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> Cache {
         env.clone(),
         ext.async_mode(),
         crate::meta_match::names::anonymous(),
-        false,
     );
     Cache::from_obj(s)
 }
@@ -246,7 +245,6 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
             env,
             dn,
             info,
-            false,
         )
     });
     enable_realizations_for_const(m, &decl_name)?;

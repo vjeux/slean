@@ -131,8 +131,6 @@ fn register_ext(
         stats.into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries.into_obj());
     // The state's `Inhabited` instance is unused by the registration.
@@ -459,14 +457,7 @@ fn add_entry(m: &mut CoreM<'_>, ext: &Obj, entry: Obj) {
     let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext).clone();
     let mode = ext.to_env_extension().async_mode().clone();
     crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
-        crate::env::environment::add_entry(
-            ext,
-            env,
-            entry,
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
+        crate::env::environment::add_entry(ext, env, entry, &mode, Name::anonymous())
     });
 }
 

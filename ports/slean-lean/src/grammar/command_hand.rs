@@ -159,22 +159,28 @@ pub fn drop_parens(stx: Syntax) -> Syntax {
 }
 
 fn doc_comment_open_ws() -> lean_obj::closure::Closure {
-    {
-        lean_obj::import! {
-            pap fn p() -> lean_obj::closure::Closure =
-                "l_Lean_Parser_Command_docCommentOpen___lam__0___boxed" / 1;
-        }
-        p()
-    }
+    lean_obj::closure::Closure::from_fn(1, |args| {
+        lean_obj::Obj::boxed(
+            doc_comment_open_entries::ws(args[0].unbox().unwrap_or(0) as u32) as usize,
+        )
+    })
 }
 
 fn doc_comment_open_fn(sym: LString, ws: lean_obj::closure::Closure) -> lean_obj::closure::Closure {
     {
-        lean_obj::import! {
-            pap fn p(sym: LString, ws: lean_obj::closure::Closure) -> lean_obj::closure::Closure =
-                "l_Lean_Parser_Command_docCommentOpen___lam__1" / 4;
-        }
-        p(sym, ws)
+        use lean_obj::Value as _;
+        lean_obj::closure::Closure::from_fn_with(
+            vec![sym.into_obj(), ws.into_obj()],
+            2,
+            |caps, args| {
+                doc_comment_open_entries::run(
+                    caps[0].clone(),
+                    caps[1].clone(),
+                    args[0].clone(),
+                    args[1].clone(),
+                )
+            },
+        )
     }
 }
 

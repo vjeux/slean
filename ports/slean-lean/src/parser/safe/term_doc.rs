@@ -133,7 +133,6 @@ pub fn add_recommended_spelling(
         rec.clone(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     );
     let ext = crate::lean_globals::lean::parser::term::doc::RECOMMENDED_SPELLING_BY_NAME_EXT
         .get()
@@ -145,6 +144,5 @@ pub fn add_recommended_spelling(
         lean_types::Prod::new(rec, names),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }

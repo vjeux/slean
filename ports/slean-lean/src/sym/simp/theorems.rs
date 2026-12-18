@@ -474,7 +474,7 @@ pub fn sym_simp_extension_get_theorems(
     let mode = ext.ext().to_env_extension().async_mode().clone();
     let env = m.env();
     Ok(crate::core::rt::compat::scoped_ext_get_state(
-        &inh, &ext, env, &mode, false,
+        &inh, &ext, env, &mode,
     ))
 }
 
@@ -591,9 +591,6 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
             initial.into_obj(),
             finalize_import_pap().into_obj(),
             export_entry_pap().into_obj(),
-            false,
-            false,
-            lean_types::Option::none(),
         );
         crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
     }

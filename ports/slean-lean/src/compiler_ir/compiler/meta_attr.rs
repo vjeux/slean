@@ -107,7 +107,6 @@ pub fn set_decl_meta(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
         decl_name.into_obj(),
         &async_mode_of(ext_obj),
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -190,7 +189,6 @@ pub fn init_fn_meta_ext() -> Result<Obj, lean_types::init::system::io_error::Err
     crate::env::env_extension::mk_tag_declaration_extension(
         PRIVATE_META_EXT.get().clone(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -228,7 +226,6 @@ pub fn init_fn_decl_meta_ext() -> Result<Obj, lean_types::init::system::io_error
         LOption::some(decl_meta_ext_lam_3(Obj::boxed(0)).into_obj()),
         AsyncMode::sync(),
         LOption::some(replay.into_obj()),
-        false,
     );
     crate::env::env_extension::register_simple_persistent_env_extension(
         &crate::compiler_ir::shared(name_set_inhabited()),

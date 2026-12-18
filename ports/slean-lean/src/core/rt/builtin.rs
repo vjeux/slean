@@ -32,12 +32,8 @@ fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
         BuiltinTable::TermElab => {
             crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get()
         }
-        BuiltinTable::Tactic => {
-            crate::lean_globals::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get()
-        }
-        BuiltinTable::CommandElab => {
-            crate::lean_globals::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get()
-        }
+        BuiltinTable::Tactic => crate::lean_globals::lean::elab::tactic::basic::TACTIC_ELAB_ATTRIBUTE.get(),
+        BuiltinTable::CommandElab => crate::lean_globals::lean::elab::command::COMMAND_ELAB_ATTRIBUTE.get(),
         BuiltinTable::GrindTactic => {
             crate::lean_globals::lean::elab::tactic::grind::basic::GRIND_TAC_ELAB_ATTRIBUTE.get()
         }
@@ -294,52 +290,6 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 "Lean.Server.addBuiltinCodeActionProvider" => {
                     crate::server::server::code_actions::basic::add_builtin_code_action_provider(
                         n(0),
-                        lean_obj::Value::from_obj(value()),
-                    )
-                    .map(drop)
-                }
-                "Lean.Doc.addBuiltinCodeSuggester" => {
-                    crate::doc::elab::doc_string::add_builtin_code_suggester(
-                        n(0),
-                        lean_obj::Value::from_obj(value()),
-                    )
-                    .map(drop)
-                }
-                "Lean.Doc.addBuiltinCodeBlockSuggester" => {
-                    crate::doc::elab::doc_string::add_builtin_code_block_suggester(
-                        n(0),
-                        lean_obj::Value::from_obj(value()),
-                    )
-                    .map(drop)
-                }
-                "Lean.Doc.addBuiltinRoleExpander" => {
-                    crate::doc::elab::doc_string::add_builtin_role_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
-                    .map(drop)
-                }
-                "Lean.Doc.addBuiltinCodeBlockExpander" => {
-                    crate::doc::elab::doc_string::add_builtin_code_block_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
-                    .map(drop)
-                }
-                "Lean.Doc.addBuiltinDirectiveExpander" => {
-                    crate::doc::elab::doc_string::add_builtin_directive_expander(
-                        n(0),
-                        n(1),
-                        lean_obj::Value::from_obj(value()),
-                    )
-                    .map(drop)
-                }
-                "Lean.Doc.addBuiltinCommandExpander" => {
-                    crate::doc::elab::doc_string::add_builtin_command_expander(
-                        n(0),
-                        n(1),
                         lean_obj::Value::from_obj(value()),
                     )
                     .map(drop)

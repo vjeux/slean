@@ -126,12 +126,10 @@ pub fn simple_persistent_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Val
     export_entries_fn_ex_q: crate::Option<Obj>,
     async_mode: crate::lean::environment::AsyncMode,
     replay_q: crate::Option<Obj>,
-    log_writes: bool,
 ) -> crate::lean::env_extension::SimplePersistentEnvExtensionDescr<T0, T1> {
     use crate::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
-    let _ = log_writes;
 
     SimplePersistentEnvExtensionDescr::mk(
         name,
@@ -144,8 +142,7 @@ pub fn simple_persistent_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Val
     )
 }
 
-/// Construct `Lean.PersistentEnvExtensionDescrCore` (drops `track_gen` and `log_writes` in <= v4.35;
-/// spec 036 FR4).
+/// Construct `Lean.PersistentEnvExtensionDescrCore`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub fn persistent_env_ext_descr_core_mk<
@@ -161,13 +158,10 @@ pub fn persistent_env_ext_descr_core_mk<
     stats_fn: Obj,
     async_mode: crate::lean::environment::AsyncMode,
     replay_q: crate::Option<Obj>,
-    track_gen: bool,
-    log_writes: bool,
 ) -> crate::lean::environment::PersistentEnvExtensionDescrCore<T0, T1, T2> {
     use crate::lean::environment::{
         PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
     };
-    let _ = (track_gen, log_writes);
 
     PersistentEnvExtensionDescrCore::mk(
         name,
@@ -181,24 +175,19 @@ pub fn persistent_env_ext_descr_core_mk<
     )
 }
 
-/// Construct `Lean.ScopedEnvExtension.State` (drops `scope_changed` and `scope_changed_decls` in
-/// <= v4.35; spec 036 FR4).
+/// Construct `Lean.ScopedEnvExtension.State`.
 #[inline]
 pub fn scoped_state_mk<T0: lean_obj::Value>(
     state: T0,
     active_scopes: crate::lean_std::data::tree_set::basic::TreeSet<Name>,
     delimits_local: bool,
-    scope_changed: bool,
-    scope_changed_decls: LArray<Name>,
 ) -> crate::lean::scoped_env_extension::State<T0> {
     use crate::lean::scoped_env_extension::{State, StateApi as _};
-    let _ = (scope_changed, &scope_changed_decls);
 
     State::mk(state, active_scopes, delimits_local)
 }
 
-/// Construct `Lean.SimpleScopedEnvExtension.Descr` (drops `track_gen`, `log_writes`, `entry_decl_q`
-/// in <= v4.35; spec 036 FR4).
+/// Construct `Lean.SimpleScopedEnvExtension.Descr`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
@@ -207,14 +196,10 @@ pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
     initial: T1,
     finalize_import: Obj,
     export_entry_q: Obj,
-    track_gen: bool,
-    log_writes: bool,
-    entry_decl_q: crate::Option<Obj>,
 ) -> crate::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<T0, T1> {
     use crate::lean::scoped_env_extension::{
         SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
     };
-    let _ = (track_gen, log_writes, &entry_decl_q);
 
     SimpleScopedEnvExtensionDescr::mk(name, add_entry, initial, finalize_import, export_entry_q)
 }
@@ -258,53 +243,7 @@ fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entr
     }
 }
 
-/// Construct `Lean.Environment` (drops v4.36 dep-recording fields in <= v4.35; spec 036 FR4).
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn lean_env_mk(
-    base: crate::lean::environment::VisibilityMap<crate::lean::environment::KernelEnvironment>,
-    server_base_exts: LArray<Obj>,
-    checked: crate::Task<crate::lean::environment::KernelEnvironment>,
-    async_consts_map: crate::lean::environment::VisibilityMap<
-        crate::lean::environment::AsyncConsts,
-    >,
-    async_ctx_q: crate::Option<crate::lean::environment::AsyncContext>,
-    import_realization_ctx_q: crate::Option<crate::lean::environment::RealizationContext>,
-    local_realization_ctx_map: Obj,
-    all_realizations: crate::Task<Obj>,
-    is_exporting: bool,
-    is_recording_deps: bool,
-    synth_cache_raw_q: crate::Option<crate::init::core::NonScalar>,
-    decl_change_log: Obj,
-    recording_const_gen: lean_obj::Nat,
-    const_added_gens: Obj,
-    const_gen: lean_obj::Nat,
-) -> crate::lean::environment::LeanEnvironment {
-    use crate::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
-    let _ = (
-        is_recording_deps,
-        &synth_cache_raw_q,
-        &decl_change_log,
-        &recording_const_gen,
-        &const_added_gens,
-        &const_gen,
-    );
-
-    LeanEnvironment::mk(
-        base,
-        server_base_exts,
-        checked,
-        async_consts_map,
-        async_ctx_q,
-        import_realization_ctx_q,
-        local_realization_ctx_map,
-        all_realizations,
-        is_exporting,
-    )
-}
-
-/// Construct `Lean.ScopedEnvExtension.Descr` (drops `track_gen`, `log_writes`, `entry_decl_q` in
-/// <= v4.35; spec 036 FR4).
+/// Construct `Lean.ScopedEnvExtension.Descr`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub fn scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value, T2: lean_obj::Value>(
@@ -315,14 +254,10 @@ pub fn scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value, T2: lea
     add_entry: Obj,
     finalize_import: Obj,
     export_entry_q: Obj,
-    track_gen: bool,
-    log_writes: bool,
-    entry_decl_q: crate::Option<Obj>,
 ) -> crate::lean::scoped_env_extension::ScopedEnvExtensionDescr<T0, T1, T2> {
     use crate::lean::scoped_env_extension::{
         ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
     };
-    let _ = (track_gen, log_writes, &entry_decl_q);
 
     ScopedEnvExtensionDescr::mk(
         name,
@@ -335,25 +270,7 @@ pub fn scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value, T2: lea
     )
 }
 
-/// Construct `Lean.EnvExtension` (drops `name`, `gen_idx_q`, `log_writes` in <= v4.35; spec 036 FR4).
-#[allow(clippy::too_many_arguments)]
-#[inline]
-pub fn env_ext_mk<T0: lean_obj::Value>(
-    idx: lean_obj::Nat,
-    mk_initial: Obj,
-    async_mode: crate::lean::environment::AsyncMode,
-    replay_q: crate::Option<Obj>,
-    name: Name,
-    gen_idx_q: crate::Option<lean_obj::Nat>,
-    log_writes: bool,
-) -> crate::lean::environment::EnvExtension<T0> {
-    use crate::lean::environment::{EnvExtension, EnvExtensionApi as _};
-    let _ = (&name, &gen_idx_q, log_writes);
-
-    EnvExtension::mk(idx, mk_initial, async_mode, replay_q)
-}
-
-/// Construct `Lean.EnvironmentHeader` (drops `module_names` in <= v4.35; spec 036 FR4).
+/// Construct `Lean.EnvironmentHeader`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub fn env_header_mk(
@@ -363,13 +280,10 @@ pub fn env_header_mk(
     imports: LArray<crate::lean::setup::Import>,
     regions: LArray<crate::lean::compacted_region::CompactedRegion>,
     modules: LArray<crate::lean::environment::EffectiveImport>,
-    module_names: LArray<Name>,
     module_name2_idx: crate::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat>,
     import_all_modules: LArray<crate::lean::environment::EffectiveImport>,
     module_data: LArray<crate::lean::environment::ModuleData>,
 ) -> EnvironmentHeader {
-    let _ = &module_names;
-
     EnvironmentHeader::mk(
         trust_level,
         main_module,
@@ -495,30 +409,6 @@ pub fn core_ctx_is_recording_deps(ctx: &CoreContext) -> bool {
     let _ = ctx;
 
     false
-}
-
-/// Version-neutral `Lean.EnvExtension.WriteLog`: real `WriteLog` on >= v4.36, zero-sized `()` on
-/// <= v4.35 (spec 036 FR4).
-pub type CompatWriteLog = ();
-
-/// `WriteLog.missing` (>= v4.36) or `()` (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn write_log_missing() -> CompatWriteLog {
-    ()
-}
-
-/// `WriteLog.decl declName` (>= v4.36) or `()` (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn write_log_decl(decl_name: Name) -> CompatWriteLog {
-    let _ = &decl_name;
-
-    ()
-}
-
-/// `WriteLog.unlogged` (>= v4.36) or `()` (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn write_log_unlogged() -> CompatWriteLog {
-    ()
 }
 
 /// Construct `Lean.Core.Context` (`option_flags` + `is_recording_deps` on >= v4.36, `diag` on

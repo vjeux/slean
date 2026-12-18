@@ -84,8 +84,6 @@ pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
         stats_fn().into_obj(),
         AsyncMode::sync(),
         lean_types::Option::some(replay_fn().into_obj()),
-        false,
-        false,
     );
     let descr =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_fn().into_obj());

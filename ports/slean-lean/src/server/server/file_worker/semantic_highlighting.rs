@@ -75,9 +75,6 @@ pub fn compute_absolute_lsp_semantic_tokens(
         {
             continue;
         }
-        if !(byte(&pos) < byte(&tail_pos)) {
-            continue;
-        }
         let lsp_pos = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
         let lsp_tail_pos =
             crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
@@ -478,8 +475,6 @@ pub fn collect_syntax_based_semantic_tokens(
     text: FileMap,
     stx: Syntax,
 ) -> LArray<LeanSemanticToken> {
-    // spec 036 FR4: held on <= v4.35 (Verso docstring highlighting predates Lean.DocString.View).
-
     let arg = |s: &Syntax, i: usize| {
         slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
     };
@@ -514,13 +509,10 @@ pub fn collect_syntax_based_semantic_tokens(
         .iter()
         .any(|k| *k == kind)
     {
-        // Docs are only highlighted in Verso format.
+        // Docs are only highlighted in Verso format, in which case `stx[1]` is a node.
         let body = arg(&stx, 1);
-        if slean_init::core_data::init::prelude::syntax_is_of_kind(
-            body.clone(),
-            &support::name(&["Lean", "Parser", "Command", "versoCommentBody"]),
-        ) {
-            let text_for_v35 = text.clone();
+        if !matches!(body.view(), SyntaxView::Atom { .. }) {
+            let text_for_verso = text.clone();
             let text = Shared::new(text);
             let get_tokens = crate::server::support::closure_fn(1, move |a| {
                 collect_syntax_based_semantic_tokens(
@@ -529,13 +521,20 @@ pub fn collect_syntax_based_semantic_tokens(
                 )
                 .into_obj()
             });
-            let _ = &text_for_v35;
-            return
-                crate::server::server::file_worker::semantic_highlighting::verso::collect_verso_tokens_entry(
-                    body,
-                    get_tokens.into_obj(),
-                )
-            ;
+            return {
+                // TODO(lean-4.35.0 port): v4.35.0's `collectVersoTokens text stx getTokens` (over
+                // its Verso syntax, which v4.36.0 rewrote) is not ported yet; the call is its
+                // compiled code's.
+                lean_obj::import! {
+                    fn collect_verso_tokens(
+                        text: FileMap,
+                        stx: Syntax,
+                        get_tokens: Obj,
+                    ) -> LArray<LeanSemanticToken> =
+                        "l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens";
+                }
+                collect_verso_tokens(text_for_verso, body, get_tokens.into_obj())
+            };
         }
         return LArray::new();
     }
@@ -706,8 +705,6 @@ pub mod verso {
 
     pub(crate) use lean_types::lean::data::lsp::language_features::SemanticTokenType as Stt;
 
-    pub(crate) use lean_types::lean::doc_string::view as dv;
-
     pub(crate) use lean_types::lean::server::file_worker::semantic_highlighting::{
         LeanSemanticToken, LeanSemanticTokenApi,
     };
@@ -758,287 +755,7 @@ pub mod verso {
         ))
     }
 
-    /// `collectVersoTokens.goArg arg`.
-    pub(crate) fn verso_go_arg(st: &mut VersoTokens, arg: &Syntax) {
-        use dv::ArgViewView;
-        let Some(v) = crate::parser::safe::view::entries::arg_view_of(TSyntax::from_obj(
-            arg.clone().into_obj(),
-        ))
-        .get()
-        .cloned() else {
-            return;
-        };
-        match v.view() {
-            ArgViewView::Named {
-                parens,
-                name,
-                assign,
-                val,
-                ..
-            } => {
-                if let Some(p) = parens.get() {
-                    verso_tok(st, p.fst(), Stt::Keyword);
-                }
-                verso_tok(st, name.raw(), Stt::Property);
-                verso_tok(st, assign, Stt::Keyword);
-                verso_tok(st, val.raw(), Stt::Parameter);
-                if let Some(p) = parens.get() {
-                    verso_tok(st, p.snd(), Stt::Keyword);
-                }
-            }
-            ArgViewView::Flag { sign, name, .. } => {
-                verso_tok(st, sign, Stt::Keyword);
-                verso_tok(st, name.raw(), Stt::Property);
-            }
-            ArgViewView::Anon { val, .. } => verso_tok(st, val.raw(), Stt::Parameter),
-            _ => unreachable!(),
-        }
-    }
-
-    /// `collectVersoTokens.goTarget tgt`.
-    pub(crate) fn verso_go_target(st: &mut VersoTokens, tgt: &dv::LinkTargetView) {
-        use dv::LinkTargetViewView;
-        match tgt.view() {
-            LinkTargetViewView::Ref {
-                opener,
-                name,
-                closer,
-                ..
-            } => {
-                verso_tok(st, opener, Stt::Keyword);
-                verso_tok(st, name.raw(), Stt::Property);
-                verso_tok(st, closer, Stt::Keyword);
-            }
-            LinkTargetViewView::Url {
-                opener,
-                url,
-                closer,
-                ..
-            } => {
-                verso_tok(st, opener, Stt::Keyword);
-                verso_tok(st, url.raw(), Stt::String);
-                verso_tok(st, closer, Stt::Keyword);
-            }
-            _ => unreachable!(),
-        }
-    }
-
-    /// `collectVersoTokens.goCode code`.
-    pub(crate) fn verso_go_code(st: &mut VersoTokens, code: &dv::CodeView) {
-        use dv::CodeViewApi;
-        verso_tok(st, code.opener().raw(), Stt::Keyword);
-        let lines: LArray<TSyntax> = Value::from_obj(
-            crate::parser::safe::doc_syntax::entries::get_verso_code_lines(code.content()),
-        );
-        for line in lines.iter() {
-            let value = crate::parser::safe::doc_syntax::entries::get_verso_code_line(line);
-            if let Some(region) = verso_code_line(line.raw(), &value) {
-                verso_tok(st, &region, Stt::String);
-            }
-        }
-        verso_tok(st, code.closer().raw(), Stt::Keyword);
-    }
-
-    /// The syntax of a `TSyntaxArray`.
-    pub(crate) fn ts_array(a: &Obj) -> LArray<Syntax> {
-        Value::from_obj(a.clone())
-    }
-
-    /// `collectVersoTokens.goItem marker contents`.
-    pub(crate) fn verso_go_item(st: &mut VersoTokens, marker: &Syntax, contents: &Obj) {
-        verso_tok(st, marker, Stt::Keyword);
-        for b in ts_array(contents).iter() {
-            verso_go(st, b);
-        }
-    }
-
-    /// `collectVersoTokens.goDelimited opener closer content`.
-    pub(crate) fn verso_go_delimited(
-        st: &mut VersoTokens,
-        opener: &Syntax,
-        closer: &Syntax,
-        content: &Obj,
-    ) {
-        verso_tok(st, opener, Stt::Keyword);
-        for i in ts_array(content).iter() {
-            verso_go(st, i);
-        }
-        verso_tok(st, closer, Stt::Keyword);
-    }
-
-    /// `collectVersoTokens.goDesc item`.
-    pub(crate) fn verso_go_desc(st: &mut VersoTokens, item: &dv::DescItemView) {
-        use dv::DescItemViewApi;
-        verso_tok(st, item.marker(), Stt::Keyword);
-        for i in ts_array(item.term()).iter() {
-            verso_go(st, i);
-        }
-        for b in ts_array(item.desc()).iter() {
-            verso_go(st, b);
-        }
-    }
-
-    /// `collectVersoTokens.go stx`: an inline, a block, or (for anything else) its children.
-    pub(crate) fn verso_go(st: &mut VersoTokens, stx: &Syntax) {
-        use dv::*;
-        let ts = TSyntax::from_obj(stx.clone().into_obj());
-        if let Some(v) = crate::parser::safe::view::entries::inline_view_of(ts.clone())
-            .get()
-            .cloned()
-        {
-            match v.view() {
-                InlineViewView::Text { .. } | InlineViewView::Linebreak { .. } => {}
-                InlineViewView::Bold { view_: v } => {
-                    verso_go_delimited(st, v.opener().raw(), v.closer().raw(), v.content())
-                }
-                InlineViewView::Emph { view_: v } => {
-                    verso_go_delimited(st, v.opener().raw(), v.closer().raw(), v.content())
-                }
-                InlineViewView::Link { view_: v } => {
-                    verso_go_delimited(st, v.opener(), v.closer(), v.content());
-                    verso_go_target(st, v.target());
-                }
-                InlineViewView::Image { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.alt().raw(), Stt::String);
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                    verso_go_target(st, v.target());
-                }
-                InlineViewView::Footnote { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Property);
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                }
-                InlineViewView::Code { view_: v } => verso_go_code(st, v),
-                InlineViewView::Role { view_: v } => {
-                    verso_tok(st, v.brace_open(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Function);
-                    for a in ts_array(v.args()).iter() {
-                        verso_go_arg(st, a);
-                    }
-                    verso_tok(st, v.brace_close(), Stt::Keyword);
-                    if let Some(b) = v.brackets().get() {
-                        verso_tok(st, b.fst(), Stt::Keyword);
-                    }
-                    for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
-                    }
-                    if let Some(b) = v.brackets().get() {
-                        verso_tok(st, b.snd(), Stt::Keyword);
-                    }
-                }
-                InlineViewView::Math { view_: v } => {
-                    verso_tok(st, v.marker().raw(), Stt::Keyword);
-                    verso_go_code(st, v.code());
-                }
-                _ => unreachable!(),
-            }
-        } else if let Some(v) = crate::parser::safe::view::entries::block_view_of(ts)
-            .get()
-            .cloned()
-        {
-            match v.view() {
-                BlockViewView::Para { view_: v } => {
-                    for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
-                    }
-                }
-                BlockViewView::Codeblock { view_: v } => {
-                    verso_tok(st, v.open_fence().raw(), Stt::Keyword);
-                    if let Some(x) = v.name_q().get() {
-                        verso_tok(st, x.raw(), Stt::Function);
-                        for a in ts_array(v.args()).iter() {
-                            verso_go_arg(st, a);
-                        }
-                    }
-                    let lines: LArray<TSyntax> = Value::from_obj(
-                        crate::parser::safe::doc_syntax::entries::get_verso_code_block_lines(
-                            v.content(),
-                        ),
-                    );
-                    for line in lines.iter() {
-                        let value =
-                            crate::parser::safe::doc_syntax::entries::get_verso_code_line(line);
-                        if let Some(region) = verso_code_line(line.raw(), &value) {
-                            verso_tok(st, &region, Stt::String);
-                        }
-                    }
-                    verso_tok(st, v.close_fence().raw(), Stt::Keyword);
-                }
-                BlockViewView::Directive { view_: v } => {
-                    verso_tok(st, v.opener().raw(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Function);
-                    for a in ts_array(v.args()).iter() {
-                        verso_go_arg(st, a);
-                    }
-                    for b in ts_array(v.content()).iter() {
-                        verso_go(st, b);
-                    }
-                    verso_tok(st, v.closer().raw(), Stt::Keyword);
-                }
-                BlockViewView::Command { view_: v } => {
-                    verso_tok(st, v.brace_open(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Function);
-                    for a in ts_array(v.args()).iter() {
-                        verso_go_arg(st, a);
-                    }
-                    verso_tok(st, v.brace_close(), Stt::Keyword);
-                }
-                BlockViewView::Metadata { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    let more = (st.get_tokens)(v.contents().raw());
-                    st.toks.extend(more.iter().cloned());
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                }
-                BlockViewView::LinkRef { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Property);
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                    verso_tok(st, v.url().raw(), Stt::String);
-                }
-                BlockViewView::FootnoteRef { view_: v } => {
-                    verso_tok(st, v.opener(), Stt::Keyword);
-                    verso_tok(st, v.name().raw(), Stt::Property);
-                    verso_tok(st, v.closer(), Stt::Keyword);
-                    for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
-                    }
-                }
-                BlockViewView::Header { view_: v } => {
-                    verso_tok(st, v.marker().raw(), Stt::Keyword);
-                    for i in ts_array(v.content()).iter() {
-                        verso_go(st, i);
-                    }
-                }
-                BlockViewView::Ul { view_: v } => {
-                    for item in v.items().iter() {
-                        verso_go_item(st, item.marker().raw(), item.contents());
-                    }
-                }
-                BlockViewView::Ol { view_: v } => {
-                    for item in v.items().iter() {
-                        verso_go_item(st, item.marker().raw(), item.contents());
-                    }
-                }
-                BlockViewView::Dl { view_: v } => {
-                    for item in v.items().iter() {
-                        verso_go_desc(st, item);
-                    }
-                }
-                BlockViewView::Blockquote { view_: v } => {
-                    verso_tok(st, v.marker(), Stt::Keyword);
-                    for b in ts_array(v.content()).iter() {
-                        verso_go(st, b);
-                    }
-                }
-                _ => unreachable!(),
-            }
-        } else {
-            for a in slean_init::core_data::init::prelude::syntax_get_args(stx).iter() {
-                verso_go(st, a);
-            }
-        }
-    }
+    pub(crate) fn verso_go(_st: &mut VersoTokens, _stx: &Syntax) {}
 
     // The compiled entries of `collectVersoTokens` and its helpers (`StateM (Array LeanSemanticToken)`).
 
@@ -1104,74 +821,6 @@ pub mod verso {
             Some(s) => LOption::some(s),
             None => LOption::none(),
         }
-    }
-
-    /// `collectVersoTokens.goArg arg`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goArg"
-    )]
-    pub fn go_arg(arg: TSyntax, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_go_arg(st, arg.raw()))
-    }
-
-    /// `collectVersoTokens.goTarget tgt`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goTarget"
-    )]
-    pub fn go_target(tgt: dv::LinkTargetView, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_go_target(st, &tgt))
-    }
-
-    /// `collectVersoTokens.goCode code`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goCode"
-    )]
-    pub fn go_code(code: dv::CodeView, s: LArray<LeanSemanticToken>) -> Obj {
-        verso_entry(None, s, |st| verso_go_code(st, &code))
-    }
-
-    /// `collectVersoTokens.goItem marker contents`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goItem",
-        boxed
-    )]
-    pub fn go_item(
-        get_tokens: Obj,
-        marker: Syntax,
-        contents: &Obj,
-        s: LArray<LeanSemanticToken>,
-    ) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| {
-            verso_go_item(st, &marker, contents)
-        })
-    }
-
-    /// `collectVersoTokens.goDelimited opener closer content`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDelimited",
-        boxed
-    )]
-    pub fn go_delimited(
-        get_tokens: Obj,
-        opener: Syntax,
-        closer: Syntax,
-        content: &Obj,
-        s: LArray<LeanSemanticToken>,
-    ) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| {
-            verso_go_delimited(st, &opener, &closer, content)
-        })
-    }
-
-    /// `collectVersoTokens.goDesc item`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc"
-    )]
-    pub fn go_desc(get_tokens: Obj, item: dv::DescItemView, s: LArray<LeanSemanticToken>) -> Obj {
-        let get_tokens = Closure::from_obj(get_tokens);
-        verso_entry(Some(&get_tokens), s, |st| verso_go_desc(st, &item))
     }
 }
 

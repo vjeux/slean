@@ -2030,7 +2030,6 @@ fn matcher_cache_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
         env.clone(),
         ext.async_mode(),
         crate::meta_match::names::anonymous(),
-        false,
     );
     MatcherCache::from_obj(s)
 }

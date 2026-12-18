@@ -71,7 +71,6 @@ pub(crate) fn name_ext_state_of(
         env,
         lean_types::lean::environment::AsyncMode::cast_ref(&mode),
         Name::anonymous(),
-        false,
     );
     let c = st.ctor().expect("a pair");
     (c.field(0).clone(), Name::cast_ref(c.field(1)).clone())

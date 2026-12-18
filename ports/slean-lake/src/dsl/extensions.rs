@@ -29,9 +29,6 @@ fn register(mk_initial: Closure, name: &str) -> Result<Obj, IoError> {
         Shared::new(mk_initial.into_obj()).into_inner(),
         lean_types::Option::none(),
         AsyncMode::main_only(),
-        Shared::new(lake_name(name)).into_inner(),
-        false,
-        false,
     )
     .map(Value::into_obj)
 }

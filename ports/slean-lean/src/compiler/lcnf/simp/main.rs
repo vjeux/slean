@@ -707,6 +707,52 @@ impl Simp {
 
     /// `addDefaultAlt`: the alternatives equivalent to a root one merged into a default.
     fn add_default_alt(&mut self, m: &mut CompilerM<'_>, alts: LArray<Alt>) -> Res<LArray<Alt>> {
+        if alts.len() <= 1
+            || alts
+                .iter()
+                .any(|a| matches!(a.view(), AltView::Default { .. }))
+        {
+            return Ok(alts);
+        }
+        let alts_vec: Vec<Alt> = alts.iter().cloned().collect();
+        let mut max_idx = 0usize;
+        let mut max_occs = 0usize;
+        for i in 0..alts_vec.len() {
+            let mut n = 1usize;
+            for j in (i + 1)..alts_vec.len() {
+                if crate::compiler::lcnf::alpha_eqv::code_alpha_eqv(
+                    alt_code(&alts_vec[j]),
+                    alt_code(&alts_vec[i]),
+                ) {
+                    n += 1;
+                }
+            }
+            if i == 0 || n > max_occs {
+                max_idx = i;
+                max_occs = n;
+            }
+        }
+        if max_occs == 1 {
+            return Ok(alts);
+        }
+        self.mark_simplified();
+        let max_code = alt_code(&alts_vec[max_idx]).clone();
+        let mut alts_new = Vec::new();
+        let mut first = true;
+        for alt in &alts_vec {
+            if crate::compiler::lcnf::alpha_eqv::code_alpha_eqv(alt_code(alt), &max_code) {
+                compiler_m::erase_params(m, Purity::Pure, &alt_params(alt))?;
+                if !first {
+                    compiler_m::erase_code(m, Purity::Pure, alt_code(alt))?;
+                }
+                first = false;
+            } else {
+                alts_new.push(alt.clone());
+            }
+        }
+        alts_new.push(Alt::default(max_code));
+        return Ok(LArray::from_vec(alts_new));
+
         if alts.len() <= 1 {
             return Ok(alts);
         }

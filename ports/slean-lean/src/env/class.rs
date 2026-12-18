@@ -243,6 +243,5 @@ pub fn add_class(
         entry.into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_decl(cls_name),
     ))
 }

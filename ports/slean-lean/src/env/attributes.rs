@@ -60,11 +60,11 @@ fn ext_obj<T: Value>(e: &T) -> &Ext {
 /// declaration (`(asyncDecl := decl)`).
 fn local_state(inst: Inhabited<Obj>, ext: &Ext, env: &LeanEnvironment, decl: &Name) -> Obj {
     let mode = ext.to_env_extension().async_mode().clone();
-    persistent_get_state(inst, ext, env.clone(), &mode, decl.clone(), false)
+    persistent_get_state(inst, ext, env.clone(), &mode, decl.clone())
 }
 fn local_state_anon(inst: Inhabited<Obj>, ext: &Ext, env: &LeanEnvironment) -> Obj {
     let mode = ext.to_env_extension().async_mode().clone();
-    persistent_get_state(inst, ext, env.clone(), &mode, Name::anonymous(), false)
+    persistent_get_state(inst, ext, env.clone(), &mode, Name::anonymous())
 }
 fn prod_fst(o: &Obj) -> &Name {
     Prod::<Name, Obj>::cast_ref(o).fst()
@@ -269,7 +269,6 @@ fn attribute_map(env: &LeanEnvironment) -> AttrMap {
         env,
         &mode,
         &Name::anonymous(),
-        false,
     );
     AttributeExtensionState::cast_ref(&s).map().clone()
 }
@@ -593,7 +592,6 @@ pub fn update_env_attributes_impl(
         &env,
         &mode,
         &Name::anonymous(),
-        false,
     ));
     let s = map.fold(s, |s, name, imp| {
         if s.map().contains(name) || !ATTRIBUTE_TAGS.visible(&env, name) {
@@ -607,7 +605,6 @@ pub fn update_env_attributes_impl(
         ext.clone(),
         env,
         s.into_obj(),
-        lean_types::compat::write_log_missing(),
     ))
 }
 
@@ -717,14 +714,7 @@ pub fn enum_set_value(
         return LExcept::error(lean_obj::LString::new(&msg));
     }
     let entry = Prod::<Name, Obj>::new(decl.clone(), val).into_obj();
-    let env = crate::env::environment::add_entry(
-        ext,
-        env,
-        entry,
-        &mode,
-        decl,
-        lean_types::compat::write_log_missing(),
-    );
+    let env = crate::env::environment::add_entry(ext, env, entry, &mode, decl);
     LExcept::ok(env)
 }
 
@@ -763,14 +753,7 @@ pub fn set_param_from_ext(
     }
     let mode = e.to_env_extension().async_mode().clone();
     let entry = Prod::<Name, Obj>::new(decl, param).into_obj();
-    let env = crate::env::environment::add_entry(
-        e,
-        env,
-        entry,
-        &mode,
-        Name::anonymous(),
-        lean_types::compat::write_log_missing(),
-    );
+    let env = crate::env::environment::add_entry(e, env, entry, &mode, Name::anonymous());
     LExcept::ok(env)
 }
 
@@ -1010,14 +993,7 @@ pub fn tag_attribute_set_tag_entry(
         attr.ext().clone().into_obj(),
     );
     let mode = ext.to_env_extension().async_mode().clone();
-    crate::env::environment::add_entry(
-        ext,
-        env,
-        decl.clone().into_obj(),
-        &mode,
-        decl.clone(),
-        lean_types::compat::write_log_decl(decl.clone()),
-    )
+    crate::env::environment::add_entry(ext, env, decl.clone().into_obj(), &mode, decl.clone())
 }
 
 /// The default `erase` of an attribute: ``throwError "Attribute `[{name}]` cannot be erased"``.
@@ -1172,7 +1148,6 @@ pub fn rta_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_decl(decl.clone()),
         );
         s.with_env(env).with_cache(Cache::mk(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1202,7 +1177,7 @@ lean_obj::import! {
     pap fn rta_name_set_insert_pap() -> lean_obj::closure::Closure = "l_Lean_NameSet_insert" / 2;
 }
 
-/// `registerTagAttribute name descr validate ref applicationTime asyncMode logWrites`: a
+/// `registerTagAttribute name descr validate ref applicationTime asyncMode`: a
 /// persistent extension of the tagged names and its builtin attribute.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.registerTagAttribute", io, boxed, repr(x4 = u8))]
@@ -1213,7 +1188,6 @@ pub fn register_tag_attribute(
     r#ref: Name,
     application_time: lean_types::lean::attributes::AttributeApplicationTime,
     async_mode: lean_types::lean::environment::AsyncMode,
-    log_writes: bool,
 ) -> Result<lean_types::lean::attributes::TagAttribute, lean_types::init::system::io_error::Error> {
     use lean_types::lean::attributes::{
         AttributeImpl, AttributeImplApi, AttributeImplCore, AttributeImplCoreApi, TagAttribute,
@@ -1233,8 +1207,6 @@ pub fn register_tag_attribute(
         rta_stats_lam_pap().into_obj(),
         async_mode,
         LOption::some(rta_replay_lam_pap().into_obj()),
-        false,
-        log_writes,
     );
     let d =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, rta_no_entries_lam_pap().into_obj());
@@ -1383,13 +1355,12 @@ lean_obj::import! {
         "l_Lean_registerParametricAttributeExt___redArg___lam__5___boxed" / 4;
 }
 
-/// `registerParametricAttributeExt ref preserveOrder filterExport logWrites`.
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
+/// `registerParametricAttributeExt ref preserveOrder filterExport`.
+#[lean_obj::lean_export("Lean.registerParametricAttributeExt", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
 pub fn register_parametric_attribute_ext(
     r#ref: Name,
     preserve_order: bool,
     filter_export: Obj,
-    log_writes: bool,
 ) -> Result<ParamExt, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
@@ -1405,8 +1376,6 @@ pub fn register_parametric_attribute_ext(
         rpae_stats_lam_pap().into_obj(),
         AsyncMode::from_obj(Obj::boxed(2)),
         LOption::none(),
-        false,
-        log_writes,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
         core,
@@ -1472,7 +1441,6 @@ pub fn rpafe_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_decl(decl.clone()),
         );
         s.with_env(e).with_cache(empty_cache())
     });
@@ -1565,7 +1533,6 @@ pub fn register_parametric_attribute(
         imp.to_attribute_impl_core().r#ref().clone(),
         imp.preserve_order(),
         imp.filter_export().clone(),
-        false,
     )?;
     register_parametric_attribute_for_ext(imp, ext)
 }
@@ -1717,7 +1684,6 @@ pub fn rea_add_lam(
             entry.clone(),
             &mode,
             decl.clone(),
-            lean_types::compat::write_log_missing(),
         );
         s.with_env(e).with_cache(Cache::mk(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
@@ -1776,8 +1742,6 @@ pub fn register_enum_attributes(
         rea_stats_lam_pap().into_obj(),
         AsyncMode::from_obj(REA_ASYNC_MAIN_ENV.get().clone()),
         LOption::some(rea_replay_lam_pap().into_obj()),
-        false,
-        false,
     );
     let d =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, rea_no_entries_lam_pap().into_obj());
@@ -1962,7 +1926,6 @@ pub fn register_attribute_of_builder(
         lean_types::Prod::<Obj, Obj>::new(entry.into_obj(), attr.into_obj()).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     ))
 }
 

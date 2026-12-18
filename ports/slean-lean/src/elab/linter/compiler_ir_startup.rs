@@ -78,8 +78,6 @@ pub fn init_fn_missing_docs_ext() -> Result<Obj, IoError> {
         md_stats().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let descr =
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, md_export_entries().into_obj());

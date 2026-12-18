@@ -1294,12 +1294,7 @@ pub fn help(cmd: &LString) -> LString {
         "serve" => &HELP_SERVE,
         "env" => &HELP_ENV,
         "exe" | "exec" => &HELP_EXE,
-        "samply" => {
-            lean_obj::global! {
-                pub static HELP_SAMPLY: LString = "l___private_Lake_CLI_Help_0__Lake_helpSamply";
-            }
-            &HELP_SAMPLY
-        }
+        "samply" => &USAGE,
         "lean" => &HELP_LEAN,
         "translate-config" => &HELP_TRANSLATE_CONFIG,
         _ => &USAGE,

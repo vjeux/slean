@@ -80,7 +80,6 @@ fn register_simple(
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(inhabited);
     ::lean_obj::retype_result(
@@ -188,7 +187,6 @@ pub fn init_fn_library_suggestions_attr() -> Result<Obj, IoError> {
         name(&["Lean", "LibrarySuggestions", "librarySuggestionsAttr"]),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
-        false,
     )
     .map(Value::into_obj)
 }
@@ -344,7 +342,6 @@ fn add_entry(
         decl_name.clone().into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }
 

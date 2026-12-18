@@ -44,7 +44,6 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
     crate::env::env_extension::mk_tag_declaration_extension(
         LEAN_NONCOMPUTABLE_EXT.get().clone(),
         AsyncMode::sync(),
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }

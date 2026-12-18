@@ -268,7 +268,6 @@ pub fn set_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Obj> {
                 env,
                 name,
                 t.into_obj(),
-                false,
             )
         });
     }
@@ -397,10 +396,7 @@ pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
 pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
     let _ = f;
 
-    match f.view() {
-        CtorFieldInfoView::Spilled { depth, .. } => depth.clone(),
-        _ => Nat::small(0),
-    }
+    Nat::small(0)
 }
 
 /// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
@@ -409,9 +405,7 @@ pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
     module = "Lean.Compiler.LCNF.ToImpureType"
 )]
 pub fn spill_link_idx() -> Nat {
-    crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS
-        .get()
-        .sub(&Nat::small(1))
+    Nat::small(255)
 }
 
 /// `Lean.Compiler.LCNF.numSpillObjs`.
@@ -419,11 +413,7 @@ pub fn spill_link_idx() -> Nat {
 pub fn num_spill_objs(num_objs: &Nat) -> Nat {
     let _ = num_objs;
 
-    if num_objs <= crate::lean_globals::lean::runtime::MAX_CTOR_NUM_OBJS.get() {
-        Nat::small(0)
-    } else {
-        num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
-    }
+    Nat::small(0)
 }
 
 /// `Lean.Compiler.LCNF.spillCtorInfo`.
@@ -527,7 +517,6 @@ fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_
     crate::env::env_extension::mk_map_declaration_extension(
         crate::compiler_ir::shared(private_ext_name(n)),
         AsyncMode::sync(),
-        false,
         crate::compiler_ir::shared(export),
     )
     .map(lean_obj::Value::into_obj)
@@ -745,7 +734,6 @@ pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
             env,
             ctor_name,
             layout.into_obj(),
-            false,
         )
     });
     Ok(())
@@ -857,25 +845,6 @@ fn fill_cache_layout(
         fields.push(f);
     }
 
-    if num_spill_objs(&Nat::small(next_idx)).to_small() != Some(0) {
-        let link = spill_link_idx()
-            .to_small()
-            .expect("maxCtorNumObjs - 1 is small");
-        for f in fields.iter_mut() {
-            if let CtorFieldInfoView::Object { i, r#type } = f.view() {
-                let i = i.to_small().expect("an object field's index is small");
-                if i / link != 0 {
-                    *f = CtorFieldInfo::spilled(
-                        Nat::small(i / link),
-                        Nat::small(i % link),
-                        r#type.clone(),
-                    );
-                }
-            }
-        }
-        next_idx = link + 1;
-    }
-
     let num_objs = next_idx;
     for f in fields.iter_mut() {
         if let CtorFieldInfoView::Usize { .. } = f.view() {
@@ -935,16 +904,11 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
         let ConstantInfoView::InductInfo { val } = ci.view() else {
             return unreachable_at("Lean.Compiler.LCNF.compileInductives", 338, 49);
         };
-        let ty = val.to_constant_val().r#type().clone();
         let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
-        let is_pred = run_meta(m, |mm| {
-            crate::meta::infer_type::exports::is_prop_former_type(mm, ty)
-        })?;
+        // every constructor has a layout, a predicate's too
         for c in ctors {
             crate::compiler::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;
-            if !is_pred {
-                set_ctor_layout(m, c)?;
-            }
+            set_ctor_layout(m, c)?;
         }
     }
     Ok(())

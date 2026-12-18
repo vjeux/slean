@@ -442,7 +442,6 @@ pub fn register_rpc_procedure(
         ext,
         env,
         method.clone(),
-        &mode,
     ) {
         return throw(
             m,
@@ -565,9 +564,7 @@ pub fn register_rpc_procedure(
     let ext = crate::lean_globals::lean::server::rpc::request_handling::USER_RPC_PROCEDURES
         .get()
         .clone();
-    m.modify_env(|env| {
-        crate::core::rt::compat::map_ext_insert(ext, env, method, wrapped_name, false)
-    });
+    m.modify_env(|env| crate::core::rt::compat::map_ext_insert(ext, env, method, wrapped_name));
     Ok(Obj::boxed(0))
 }
 

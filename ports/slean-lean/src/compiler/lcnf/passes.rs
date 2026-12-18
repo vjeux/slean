@@ -403,7 +403,6 @@ fn pass_manager_state(m: &CoreM<'_>) -> Obj {
         m.env(),
         &async_mode,
         Name::anonymous(),
-        false,
     )
 }
 
@@ -478,7 +477,6 @@ pub fn add_pass(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
             entry.into_obj(),
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())

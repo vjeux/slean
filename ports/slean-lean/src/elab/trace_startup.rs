@@ -441,7 +441,6 @@ pub fn register_tag_attribute(
         s(r),
         lean_types::lean::attributes::AttributeApplicationTime::from_repr(0),
         AsyncMode::main_only(),
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -595,7 +594,6 @@ pub fn init_fn_deprecated_arg_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty);
     crate::env::env_extension::register_simple_persistent_env_extension(
@@ -948,7 +946,6 @@ pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let empty: AssertExistsSet = slean_rt::containers::HashSetExt::empty();
     let inhabited =

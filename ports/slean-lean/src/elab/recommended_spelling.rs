@@ -150,7 +150,6 @@ pub fn all_recommended_spellings(
         env.clone(),
         &mode,
         <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        false,
     );
     let s = crate::core::rt::compat::persistent_ext_get_state(
         dflt(),
@@ -158,7 +157,6 @@ pub fn all_recommended_spellings(
         env.clone(),
         &mode,
         <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        false,
     );
     let exported = lean_types::lean::environment::OLeanEntries::<Arr>::from_obj(
         Closure::from_obj(ext.export_entries_fn().clone())

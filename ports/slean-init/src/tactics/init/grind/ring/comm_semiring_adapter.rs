@@ -22,7 +22,7 @@ fn go(e: &Expr) -> Poly {
         ExprView::Mul { a, b } => cs::poly_mul_nc(go(a), go(b)),
         ExprView::Pow { a, k } => {
             // v4.36 added the `k = 0` case (before it, `x ^ 0` normalized to the monomial `x ^ 0`).
-            if k.is_zero() {
+            if false {
                 return Poly::num(Int::from_i64(1));
             }
             match a.view() {

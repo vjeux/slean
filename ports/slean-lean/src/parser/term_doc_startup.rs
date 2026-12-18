@@ -36,8 +36,6 @@ fn register(
         stats.into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries.into_obj());
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(default);

@@ -54,7 +54,6 @@ fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
         env,
         &mode,
         &Name::anonymous(),
-        false,
     )
 }
 pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
@@ -710,7 +709,6 @@ pub fn add_alias(env: LeanEnvironment, a: Name, e: Name) -> LeanEnvironment {
         lean_types::Prod::new(a, e).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     )
 }
 
@@ -2323,7 +2321,6 @@ pub mod local_name {
 
     /// `resolveLocalName n`.
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.resolveLocalName", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7, x8))]
     pub fn resolve_local_name(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2354,7 +2351,6 @@ pub mod local_name {
 
     /// `resolveLocalName.loop n projs globalDeclFound`.
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.ResolveName.0.Lean.resolveLocalName.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11), red_arg_boxed)]
     pub fn resolve_local_name_loop(
         inst_monad: Monad<Obj>,
         inst_res: MonadResolveName<Obj>,
@@ -2428,7 +2424,6 @@ pub mod local_name {
         use super::*;
 
         /// `matchLocalDecl?`: the declaration when its user name is the given one.
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_0", boxed)]
         pub fn rln_lam_0(d: Obj, given: &Obj) -> Obj {
             let decl = LocalDecl::from_obj(d);
             if ld::user_name(&decl) == *Name::cast_ref(given) {
@@ -2440,7 +2435,6 @@ pub mod local_name {
         /// `findLocalDecl?`'s first-pass match (`matchAuxRecDecl?` for auxiliary declarations with
         /// a full name).
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_1", boxed)]
         pub fn rln_lam_1(
             c1: Obj,
             given_name: Obj,
@@ -2503,7 +2497,6 @@ pub mod local_name {
             }
         }
         /// `findLocalDecl?`'s second pass: auxiliary declarations matched exactly.
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_2", boxed)]
         pub fn rln_lam_2(none_: &Obj, c1: Obj, given_name: Obj, ld_opt: Obj) -> Obj {
             let Some(d) = lean_types::Option::<LocalDecl>::cast_ref(&ld_opt)
                 .get()
@@ -2518,7 +2511,6 @@ pub mod local_name {
             }
         }
         /// `findLocalDecl? givenNameView skipAuxDecl`.
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_3", boxed)]
         pub fn rln_lam_3(
             lctx: Obj,
             c1: Obj,
@@ -2562,7 +2554,6 @@ pub mod local_name {
         }
         /// After `getCurrNamespace`: `loop view.name [] false`.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_4")]
         pub fn rln_lam_4(
             n: Obj,
             lctx: Obj,
@@ -2597,7 +2588,6 @@ pub mod local_name {
         }
         /// After the second `getLCtx`: `getCurrNamespace`, with its `auxDeclToFullName`.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_5")]
         pub fn rln_lam_5(
             mrn: Obj,
             n: Obj,
@@ -2621,7 +2611,6 @@ pub mod local_name {
         }
         /// After the first `getLCtx`: the second one.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.resolveLocalName._redArg._lam_6")]
         pub fn rln_lam_6(
             mrn: Obj,
             n: Obj,
@@ -2652,10 +2641,6 @@ pub mod local_name {
             bind(&bind_, get_lctx, k.into_obj())
         }
         /// After `resolveGlobalName`: whether it found a field-less global.
-        #[lean_obj::lean_export(
-            "_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_0",
-            boxed
-        )]
         pub fn rln_loop_lam_0(filter: Obj, k: Obj, t: u8, gdf: u8, r: Obj) -> Obj {
             let found = list_filter(filter, r, List::<Obj>::nil().into_obj());
             let found = List::<Obj>::cast_ref(&found).iter().next().is_some();
@@ -2664,10 +2649,6 @@ pub mod local_name {
         }
         /// `loop pre (s :: projs) globalDeclFoundNext`.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export(
-            "_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_1",
-            boxed
-        )]
         pub fn rln_loop_lam_1(
             s: Obj,
             projs: Obj,
@@ -3190,7 +3171,6 @@ pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_err
         LOption::none(),
         AsyncMode::main_only(),
         LOption::none(),
-        false,
     );
     let inh = lean_types::init::prelude::Inhabited::<Obj>::mk(ALIAS_DEFAULT.get().clone());
     crate::env::env_extension::register_simple_persistent_env_extension(

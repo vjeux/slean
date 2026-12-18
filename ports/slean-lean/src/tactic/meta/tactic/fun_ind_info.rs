@@ -151,7 +151,7 @@ pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
             .clone()
             .into_obj(),
     );
-    if crate::env::env_extension::map_contains(inhabited, &ext, env, name.clone(), &mode) {
+    if crate::env::env_extension::map_contains(inhabited, &ext, env, name.clone()) {
         let text = "PANIC at Lean.Meta.setFunIndInfo Lean.Meta.Tactic.FunIndInfo:79:2: assertion violation: !(funIndInfoExt.contains ( __do_lift._@.Lean.Meta.Tactic.FunIndInfo.992483078._hygCtx._hyg.9.0 ) funIndInfo.funIndName)\n  ";
         let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
@@ -171,7 +171,6 @@ pub fn set_fun_ind_info(c: &mut CoreM<'_>, info: FunIndInfo) -> MetaResult<()> {
             env,
             name.clone(),
             info.clone().into_obj(),
-            false,
         )
     });
     Ok(())

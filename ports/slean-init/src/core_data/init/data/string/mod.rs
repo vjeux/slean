@@ -2,7 +2,6 @@
 
 pub mod basic;
 pub mod bootstrap;
-pub mod compare;
 pub mod defs;
 pub mod extra;
 pub mod find_pos;

@@ -64,12 +64,7 @@ pub fn is_extra_rev_mod_use(env: &LeanEnvironment, mod_idx: &Nat) -> bool {
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::environment::{
-    AsyncMode,
-    AsyncModeApi,
-    EffectiveImportApi,
-    EnvironmentHeaderApi,
-    LeanEnvironmentApi,
-    // WriteLog omitted on <= v4.35; callers use lean_types::compat::write_log_missing().
+    AsyncMode, AsyncModeApi, EffectiveImportApi, EnvironmentHeaderApi, LeanEnvironmentApi,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi};
@@ -234,7 +229,6 @@ pub fn record_extra_mod_use_core_in(
                 entry.clone().into_obj(),
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
             )
         };
         if key.is_some() {
@@ -372,15 +366,8 @@ fn modify_env_add_entry(c: &[Obj], ext: Obj, entry: Obj) -> Obj {
         let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(caps[0].clone());
         let mode = pext.to_env_extension().async_mode().clone();
         let env = LeanEnvironment::from_obj(args.into_iter().next().expect("an environment"));
-        crate::env::environment::add_entry(
-            pext,
-            env,
-            caps[1].clone(),
-            &mode,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
-        .into_obj()
+        crate::env::environment::add_entry(pext, env, caps[1].clone(), &mode, Name::anonymous())
+            .into_obj()
     });
     Closure::cast_ref(MonadEnv::<Obj>::cast_ref(&c[I_ENV]).modify_env()).apply1(f.into_obj())
 }
@@ -740,7 +727,6 @@ pub fn copy_extra_mod_uses(src: LeanEnvironment, dest: LeanEnvironment) -> LeanE
                 entry.clone(),
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
             );
         }
     }

@@ -104,33 +104,18 @@ pub(crate) fn core_state(env: Obj) -> Obj {
         Value::from_obj(parray_empty()),
     );
 
-    {
-        use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
-        let nat0 = || Nat::from_u64(0);
-        let recorded_deps = RecordedDeps::mk(
-            LArray::new(),
-            slean_lean::lean_globals::lean::data::options::EMPTY
-                .get()
-                .clone(),
-            LArray::new(),
-            nat0(),
-            nat0(),
-            nat0(),
-        );
-        State::mk(
-            Value::from_obj(env),
-            next_macro_scope,
-            ngen,
-            aux_ngen,
-            Value::from_obj(trace_state),
-            cache,
-            recorded_deps,
-            messages,
-            info_state,
-            LArray::new(),
-        )
-        .into_obj()
-    }
+    State::mk(
+        Value::from_obj(env),
+        next_macro_scope,
+        ngen,
+        aux_ngen,
+        Value::from_obj(trace_state),
+        cache,
+        messages,
+        info_state,
+        LArray::new(),
+    )
+    .into_obj()
 }
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
@@ -181,11 +166,10 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
             Nat::from_u64(0).into_obj(),
             quote_missing().into_obj(),
         ],
-        4,
+        2,
     )
-    .u16(0, flags)
-    .u8(2, 0)
-    .u8(3, 0)
+    .u8(0, ((flags & 512) != 0) as u8)
+    .u8(1, 0)
     .finish()
 }
 

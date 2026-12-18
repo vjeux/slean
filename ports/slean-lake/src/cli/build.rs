@@ -175,7 +175,7 @@ fn module_target(ws: &Obj, module: Obj, facet: Obj) -> Cli<Obj> {
                 key,
                 kind,
                 module,
-                crate::build::facet_names::module_ir_arts_facet(),
+                crate::build::facet_names::module_lean_arts_facet(),
             ],
             0,
         )

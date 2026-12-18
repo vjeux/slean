@@ -825,10 +825,6 @@ struct DiscrSaved {
 impl Discr {
     /// `findCtor?`.
     fn find_ctor(&self, m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<CtorInfo>> {
-        if let Some(info) = self.discr_ctor_map.get(&FKey(f.clone())) {
-            return Ok(Some(info.clone()));
-        }
-
         if let Some(decl) = find_let_decl(m, f)? {
             match decl.value().view() {
                 LetValueView::Lit { value } => match value.view() {
@@ -849,7 +845,7 @@ impl Discr {
             }
         }
 
-        Ok(None)
+        Ok(self.discr_ctor_map.get(&FKey(f.clone())).cloned())
     }
 
     /// `withDiscrCtor`'s `updateCtx`: the maps knowing `discr = ctorName fields`, until `exit`.

@@ -4144,7 +4144,6 @@ fn add_mod_use(core: &mut lean_types::monad::CoreM<'_>, module: &Name, exported:
         ExtraModUse::mk(module.clone(), exported, meta).into_obj(),
         &mode,
         Name::anonymous(),
-        lean_types::compat::write_log_missing(),
     );
     core.modify_env(|_| env);
 }
@@ -4215,7 +4214,6 @@ fn aux_lemmas(env: &lean_types::lean::environment::LeanEnvironment) -> Option<Ob
         env.clone(),
         &mode,
         Name::anonymous(),
-        false,
     ))
 }
 
@@ -4334,8 +4332,6 @@ fn replay_thm_side(
             f.into_obj(),
             &mode,
             Name::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
         );
         core.modify_env(|_| env);
     }

@@ -1235,7 +1235,7 @@ pub fn scoped_state(ext: &Obj, env: lean_types::lean::environment::LeanEnvironme
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         slean_rt::containers::tree_map::raw::empty(),
     );
-    crate::core::rt::compat::scoped_ext_get_state(&inh, ext, env, async_mode, false)
+    crate::core::rt::compat::scoped_ext_get_state(&inh, ext, env, async_mode)
 }
 
 /// A builtin `IO.Ref` global's value.
@@ -3067,10 +3067,7 @@ pub fn gen_wrapper(
                 let prev_view = arg_spec.iter().find_map(|s| {
                     let _ = s;
 
-                    match s.view() {
-                        ArgSpecView::View { name, .. } => Some(name.clone()),
-                        _ => None,
-                    }
+                    None
                 });
                 if let Some(prev) = prev_view {
                     let msg = if as_view.is_some() {
@@ -3143,8 +3140,6 @@ pub fn gen_wrapper(
                 };
                 if let Some((view_ty, get)) = as_view {
                     let _ = (&view_ty, &get);
-
-                    arg_spec.push(ArgSpec::view_(name, view_ty, get));
                 } else if arity(OPT_PARAM.get(), 2) {
                     let n2 = Nat::small(2);
                     let ty0 = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
@@ -3390,14 +3385,7 @@ pub fn gen_wrapper_build(
                     Expr::r#const(BOOL_NAME.get().clone(), List::nil()),
                 )
             }
-            _ => match arg_spec[i].view() {
-                ArgSpecView::View { name, r#type, get } => (
-                    Expr::r#const(get.clone(), List::nil()),
-                    name.clone(),
-                    r#type.clone(),
-                ),
-                _ => unreachable!(),
-            },
+            _ => unreachable!(),
         };
         let k = m.with_local_decl(name, BinderInfo::Default, ty, |m, v| {
             let mut args2 = args.clone();

@@ -89,7 +89,7 @@ lean_obj::import! {
     /// `Lean.Environment.setMainModule`
     fn set_main_module(env: Obj, name: Obj) -> Obj = "l_Lean_Environment_setMainModule";
     /// `Lean.EnvExtension.setState`
-    fn env_ext_set_state(erased: Obj, ext: Obj, env: Obj, s: Obj, async_mode: &Obj, write_log: Obj) -> Obj = "l_Lean_EnvExtension_setState";
+    fn env_ext_set_state(erased: Obj, ext: Obj, env: Obj, s: Obj, async_mode: &Obj) -> Obj = "l_Lean_EnvExtension_setState";
     /// `Lean.Elab.Command.mkState`
     fn mk_command_state(env: Obj, messages: Obj, opts: Obj) -> Obj = "l_Lean_Elab_Command_mkState";
     /// `Lean.Elab.IO.processCommands`
@@ -107,7 +107,7 @@ lean_obj::import! {
     /// `Lean.NameSet.contains`
     fn name_set_contains(s: &Obj, n: &Obj) -> u8 = "l_Lean_NameSet_contains";
     /// `Lean.PersistentEnvExtension.addEntry`
-    fn persistent_add_entry(a: Obj, b: Obj, c: Obj, ext: Obj, env: Obj, entry: Obj, async_mode: &Obj, async_decl: Obj, write_log: Obj) -> Obj = "l_Lean_PersistentEnvExtension_addEntry";
+    fn persistent_add_entry(a: Obj, b: Obj, c: Obj, ext: Obj, env: Obj, entry: Obj, async_mode: &Obj, async_decl: Obj) -> Obj = "l_Lean_PersistentEnvExtension_addEntry";
     /// `Lean.writeModule`
     fn write_module(env: Obj, path: FilePath, write_ir: u8) -> Result<Obj, IoError> = "l_Lean_writeModule";
 }
@@ -210,17 +210,10 @@ fn elab_config_file(
         messages,
     ))?;
     let env = set_main_module(env, CONFIG_MODULE_NAME.get().clone());
-    // `ext.setState env s`, with the extension's own asynchronous mode and no write log.
+    // `ext.setState env s`, with the extension's own asynchronous mode.
     let set_state = |ext: &Obj, env: Obj, s: Obj| {
         let async_mode = field(ext, 2).clone();
-        env_ext_set_state(
-            Obj::boxed(0),
-            ext.clone(),
-            env,
-            s,
-            &async_mode,
-            Obj::boxed(0),
-        )
+        env_ext_set_state(Obj::boxed(0), ext.clone(), env, s, &async_mode)
     };
     let some = |o: Obj| lean_types::Option::some(o).into_obj();
     let env = set_state(
@@ -285,7 +278,6 @@ fn import_config_file_core(olean: &FilePath, lean_opts: Obj) -> Result<Obj, IoEr
                 env,
                 entry.clone(),
                 &Obj::boxed(0),
-                Obj::boxed(0),
                 Obj::boxed(0),
             );
         }

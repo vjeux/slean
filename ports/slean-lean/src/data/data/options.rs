@@ -580,12 +580,12 @@ pub mod to_string_inst {
     }
 
     fn data_value_str_pap() -> Closure {
-        {
-            lean_obj::import! {
-                pap fn p() -> Closure = "l_Lean_DataValue_str" / 1;
-            }
-            p()
-        }
+        Closure::from_fn(1, |args| {
+            crate::data::data::kv_map::data_value_str(
+                lean_types::lean::data::kv_map::DataValue::from_obj(args[0].clone()),
+            )
+            .into_obj()
+        })
     }
 
     static INST: LeanLazy<Obj> =

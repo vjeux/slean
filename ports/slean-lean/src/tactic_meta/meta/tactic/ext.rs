@@ -36,7 +36,6 @@ fn ext_state(env: lean_types::lean::environment::LeanEnvironment) -> ExtTheorems
         &ext,
         env,
         &async_mode,
-        false,
     )
 }
 

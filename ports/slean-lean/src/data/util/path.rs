@@ -462,15 +462,6 @@ fn search_path_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
     .expect("searchPathRef: an IO.Ref")
 }
 
-fn olean_root_cache_ref() -> lean_obj::monad::LeanRef<lean_obj::Obj> {
-    lean_obj::monad::LeanRef::new(
-        crate::lean_globals::lean::util::path::OLEAN_ROOT_CACHE_REF
-            .get()
-            .clone(),
-    )
-    .expect("oleanRootCacheRef: an IO.Ref")
-}
-
 /// `getLibDir leanSysroot`: `<sysroot>/lib/lean` (`<sysroot>/../stage1/lib/lean` for a stage0
 /// executable).
 #[lean_obj::lean_export("Lean.getLibDir", io, boxed)]
@@ -533,28 +524,8 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     let slean = || find_root(&sp, "slean", &m);
 
     {
-        use lean_types::{Prod, ProdApi};
-        type Cache = List<Prod<Name, FilePath>>;
-        let pkg = get_root(&m);
-        let cached = Prod::<List<FilePath>, Cache>::from_obj(olean_root_cache_ref().get());
-        let cache: Cache = if search_path_eq(cached.fst(), &sp) {
-            cached.snd().clone()
-        } else {
-            List::nil()
-        };
-        if let Some(e) = cache
-            .iter()
-            .find(|e| lean_types::externs::init::prelude::name_beq(e.fst(), &pkg))
-        {
-            return Ok(mod_to_file_path(e.snd(), m, &ext));
-        }
         match find_root(&sp, "olean", &m).or_else(slean) {
-            Some(root) => {
-                let entry = Prod::new(heap_root(&pkg), root.clone());
-                let cache = List::cons(entry, cache);
-                olean_root_cache_ref().set(Prod::new(sp, cache).into_obj());
-                Ok(mod_to_file_path(&root, m, &ext))
-            }
+            Some(root) => Ok(mod_to_file_path(&root, m, &ext)),
             None => {
                 let pkg = root_string(&m);
                 let entries: Vec<String> = sp

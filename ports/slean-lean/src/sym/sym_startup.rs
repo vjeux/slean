@@ -163,9 +163,6 @@ fn variant_extension_descr(name: Name, add_entry: Obj, finalize: Obj, export: Ob
         slean_rt::containers::hash_map::raw::empty(8),
         finalize,
         export,
-        false,
-        false,
-        lean_types::Option::none(),
     )
     .into_obj()
 }

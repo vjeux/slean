@@ -731,7 +731,6 @@ fn run_body(
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
             )
         });
     };

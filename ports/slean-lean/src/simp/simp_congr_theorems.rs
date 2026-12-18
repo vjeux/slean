@@ -292,7 +292,6 @@ pub mod exports {
             ext,
             m.env(),
             &async_mode,
-            false,
         ))
     }
     use super::*;

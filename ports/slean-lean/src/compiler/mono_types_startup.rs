@@ -73,7 +73,6 @@ fn sync_map_declaration_extension(name: Name, export: Obj) -> Result<Obj, IoErro
     crate::env::env_extension::mk_map_declaration_extension(
         Shared::new(name).into_inner(),
         AsyncMode::sync(),
-        false,
         Shared::new(export).into_inner(),
     )
     .map(lean_obj::Value::into_obj)

@@ -40,7 +40,6 @@ pub fn init_fn_deprecated_attr() -> IoResult<Obj> {
         attr_decl.clone(),
         false,
         filter_export.clone(),
-        false,
     )?;
     let default_entry = ::lean_types::lean::linter::deprecated::lean_linter_inst_inhabited_deprecation_entry_default::<crate::data::derive_rt::Rt>();
     // `NameMap.empty`, a tree map's leaf.

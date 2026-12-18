@@ -203,13 +203,8 @@ fn same_scopes(
 /// past its `constGen`).
 fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
     {
-        let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
-        gens.foldl(Vec::new(), |mut acc, n, g| {
-            if g > base_gen {
-                acc.push(n.clone());
-            }
-            acc
-        })
+        let _ = (env, base_gen);
+        Vec::new()
     }
 }
 
@@ -274,7 +269,7 @@ pub fn changes(
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
-    let base_gen = before.env().const_gen().clone();
+    let base_gen = Nat::small(0);
     let old_names = added_after(oenv, &base_gen);
     let new_names = added_after(nenv, &base_gen);
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();

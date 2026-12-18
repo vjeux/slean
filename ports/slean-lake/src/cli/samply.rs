@@ -144,7 +144,7 @@ pub fn shell_quote(s: LString) -> LString {
 /// (`http://127.0.0.1:{port}/{token}/...`, percent-encoded).
 #[lean_obj::lean_export("_private.Lake.CLI.Samply.0.Lake.Samply.extractToken")]
 pub fn extract_token(output: LString, port: Nat) -> LOption<LString> {
-    let decoded = slean_init::system::init::system::uri::unescape_uri(output);
+    let decoded = slean_init::system::init::system::uri::unescape_uri(&output);
     let server_url = format!("http://127.0.0.1:{port}/");
     let Some(i) = decoded.as_str().find(&server_url) else {
         return LOption::none();

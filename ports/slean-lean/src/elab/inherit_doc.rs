@@ -212,7 +212,6 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
                 e,
                 decl_name.clone(),
                 target.clone(),
-                false,
             )
         })
     };
@@ -234,7 +233,6 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
                         e,
                         decl_name.clone(),
                         md,
-                        false,
                     )
                 });
             }
@@ -248,7 +246,6 @@ fn add_inherited_doc_string(m: &mut CoreM<'_>, decl_name: Name, target: Name) ->
                         e,
                         decl_name.clone(),
                         verso,
-                        false,
                     )
                 });
             }

@@ -582,7 +582,6 @@ fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
         lean_types::lean::scoped_env_extension::ScopedEnvExtension::cast_ref(&ext),
         lean_types::lean::environment::LeanEnvironment::from_obj(env),
         lean_types::lean::environment::AsyncMode::cast_ref(&async_mode),
-        false,
     )
 }
 

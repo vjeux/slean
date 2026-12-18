@@ -324,7 +324,7 @@ pub fn set_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     let base = super::base_types::get_other_decl_base_type(m, &decl_name, List::nil())?;
     let ty = to_mono_type(m, &base)?;
     m.modify_env(|env| {
-        crate::core::rt::compat::map_ext_insert(mono_type_ext(), env, decl_name, ty, false)
+        crate::core::rt::compat::map_ext_insert(mono_type_ext(), env, decl_name, ty)
     });
     Ok(())
 }

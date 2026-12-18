@@ -30,12 +30,6 @@ pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
         sh(lean_output_ext_mk_initial(Obj::boxed(1)).into_obj()),
         lean_types::Option::none(),
         AsyncMode::local(),
-        sh(crate::data::data::options::private_name(
-            "Lean.Elab.DocString.Builtin",
-            "Lean.Doc.leanOutputExt",
-        )),
-        false,
-        false,
     )
     .map(lean_obj::Value::into_obj)
 }
@@ -82,7 +76,6 @@ pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
         lean_types::Option::none(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
     crate::env::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))
@@ -253,7 +246,6 @@ pub fn deferred_doc_check_attr_add(
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         )
     });
     Ok(Obj::boxed(0))

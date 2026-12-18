@@ -368,6 +368,8 @@ pub(crate) fn run<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -
     // spec 036 FR4: on <= v4.35 held LCNF passes (e.g. ToImpure) run compiled Lean that reads
     // `CompilerM.State.lctx` directly and would hit the placeholder.
 
+    return f(m);
+
     let cell = m.state_addr();
     if has_store(cell) {
         return f(m);

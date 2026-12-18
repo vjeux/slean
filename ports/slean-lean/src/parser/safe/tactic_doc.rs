@@ -167,7 +167,6 @@ pub fn alternative_of_tactic(env: LeanEnvironment, tac: Name) -> lean_types::Opt
                 env,
                 &mode,
                 Name::anonymous(),
-                false,
             );
             match st.get(quick_cmp, &tac) {
                 Some(v) => lean_types::Option::some(v.clone()),
@@ -207,7 +206,6 @@ pub(crate) fn name_map_ext_state(
         env,
         &mode,
         Name::anonymous(),
-        false,
     );
     (st.imported_entries().clone(), st.state().clone())
 }
@@ -326,7 +324,6 @@ fn name_map_ext_find(
                 env,
                 &mode,
                 Name::anonymous(),
-                false,
             );
             st.get(quick_cmp, key).cloned()
         }
@@ -616,8 +613,6 @@ pub mod startup {
             stats.into_obj(),
             AsyncMode::main_only(),
             lean_types::Option::none(),
-            false,
-            false,
         );
         let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_fn.into_obj());
         crate::env::environment::register_persistent_env_extension_unsafe(

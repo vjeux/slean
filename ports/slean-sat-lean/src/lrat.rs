@@ -114,14 +114,10 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
 }
 
 /// `Reflect.verifyCert cnf cert`: `match LRAT.parseLRATProof cert.toUTF8 with | .ok p =>
-/// `verifyCert` certificate parameter: owned `LString` in >= v4.36, borrowed `&LString` in
-/// <= v4.35 (spec 036 FR4).
-type CertArg<'a> = LString;
-
 /// LRAT.check p cnf | .error _ => false`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyCert", boxed)]
-pub fn verify_cert(cnf: CNF<LNat>, cert: CertArg<'_>) -> bool {
-    let cert_ref: &LString = &cert;
+pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
+    let cert_ref = cert;
     let bytes = cert_ref.as_str().as_bytes();
     // The text certificate takes about 3 bytes per word.
     let mut p = Problem::with_capacity(4 * cnf.clauses().len() + bytes.len() / 3);

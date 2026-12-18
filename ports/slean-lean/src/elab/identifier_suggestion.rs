@@ -175,8 +175,6 @@ fn register(ext_name: Name, add_entry: Closure) -> Result<Ext, IoError> {
         stats_pap().into_obj(),
         AsyncMode::main_only(),
         lean_types::Option::none(),
-        false,
-        false,
     );
     let d = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_pap().into_obj());
     crate::env::environment::register_persistent_env_extension_unsafe(
@@ -402,7 +400,6 @@ pub fn add(
                 entry,
                 &mode,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
             )
         });
     }
@@ -428,7 +425,6 @@ fn lookup(env: &LeanEnvironment, ext: &Obj, key: &Name) -> NameSet {
         env.clone(),
         &mode,
         Name::anonymous(),
-        false,
     );
     let local: NameSet = st
         .state()

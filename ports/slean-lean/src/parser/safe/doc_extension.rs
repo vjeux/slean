@@ -149,7 +149,10 @@ pub mod rest {
     /// `addBuiltinDocString declName docString`.
     #[lean_obj::lean_export("Lean.addBuiltinDocString", io, boxed)]
     pub fn add_builtin_doc_string(decl_name: Name, doc_string: LString) -> Result<(), IoError> {
-        let doc_string = doc_string;
+        let doc_string =
+            slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(
+                doc_string,
+            );
         io_ref(crate::lean_globals::lean::doc_string::extension::BUILTIN_DOC_STRINGS.get()).modify(
             |m| {
                 slean_rt::containers::tree_map::raw::insert(
@@ -483,14 +486,7 @@ pub mod rest {
     ) -> LeanEnvironment {
         let ext = module_doc_ext();
         let am = async_mode_of(&ext);
-        crate::env::environment::add_entry(
-            ext,
-            env,
-            doc.into_obj(),
-            &am,
-            Name::anonymous(),
-            lean_types::compat::write_log_missing(),
-        )
+        crate::env::environment::add_entry(ext, env, doc.into_obj(), &am, Name::anonymous())
     }
 
     /// `getMainModuleDoc env`.
@@ -695,7 +691,6 @@ pub mod rest {
                 snippet.into_obj(),
                 &am,
                 Name::anonymous(),
-                lean_types::compat::write_log_missing(),
             ))
         } else {
             let n = super::terminal_nesting(&docs)
@@ -749,14 +744,33 @@ pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     use lean_types::init::prelude::SyntaxView;
     let body = slean_init::core_data::init::prelude::syntax_get_arg(raw, &Nat::from_u64(1));
 
-    if let SyntaxView::Node { kind, args, .. } = body.view()
-        && is_comment_body(kind)
-        && args.len() == 2
-        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
-    {
-        Some(val.clone())
-    } else {
-        None
+    match body.view() {
+        SyntaxView::Atom { val, .. } => {
+            let s = val.as_str();
+            let end = s.len().saturating_sub(2);
+            Some(LString::new(s.get(..end).unwrap_or(s)))
+        }
+        SyntaxView::Node { kind, args, .. } if is_verso_comment_body(kind) => {
+            if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
+                let s = val.as_str();
+                let end = s.len().saturating_sub(2);
+                Some(LString::new(s.get(..end).unwrap_or(s)))
+            } else {
+                None
+            }
+        }
+        SyntaxView::Node { kind, args, .. }
+            if is_comment_body(kind)
+                && args.len() == 2
+                && matches!(args.get(0).map(|a| a.view()), Some(SyntaxView::Atom { .. })) =>
+        {
+            if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
+                Some(val.clone())
+            } else {
+                None
+            }
+        }
+        _ => None,
     }
 }
 
@@ -859,7 +873,6 @@ pub mod writers {
             LeanEnvironment::from_obj(env),
             decl.clone(),
             val,
-            allow_overwrite,
         )
         .into_obj()
     }
@@ -876,7 +889,6 @@ pub mod writers {
             MapDeclarationExtension::<Obj>::cast_ref(ext.as_obj()),
             env.clone(),
             decl.clone(),
-            &AsyncMode::local(),
         )
     }
 
@@ -900,8 +912,6 @@ pub mod writers {
             erase.into_obj(),
             &AsyncMode::main_only(),
             Name::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
         )
     }
 

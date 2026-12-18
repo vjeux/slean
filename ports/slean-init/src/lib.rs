@@ -110,15 +110,12 @@ lean_obj::lean_ports! {
     module "Std.Time.Zoned.Database.PosixTz";
     module "Std.Time.Zoned.Database.TzIf";
     module "Std.Internal.Order.Lemmas";
-    module "Std.Internal.Order.Product";
     module "Std.Time.DateTime.PlainDateTime";
     module "Std.Time.Time.Unit.Basic";
     module "Std.Time.Zoned.Database.TZdb";
-    module "Std.Internal.Order.Prop";
     module "Init.Data.String.Length";
     module "Init.Notation";
     module "Init.GrindInstances.Ring.Int";
-    module "Std.WP.Tactic";
     module "Init.NotationExtra";
     module "Init.Data.BitVec.Bootstrap";
     module "Init.Data.Float";
@@ -197,7 +194,6 @@ lean_obj::lean_ports! {
     module "Init.Grind.Ring.Basic";
     module "Init.Grind.Ring.Envelope";
     module "Init.Grind.Ring.Field";
-    module "Init.Grind.Ring.IntSolver";
     module "Init.Grind.Ring.OfScientific";
     module "Init.Grind.Tactics";
     module "Init.Grind.ToInt";
@@ -215,7 +211,6 @@ lean_obj::lean_ports! {
     module "Std";
     owns "Init.Data.String.Hashable";
     owns "Init.GrindInstances.Ring.Int";
-    owns "Std.WP.Tactic";
     owns "Init.Data.Float.Float";
     owns "Init.Data.Float.Float32";
     owns "Init.Conv";
@@ -238,7 +233,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::init::grind::config::{"Lean.Grind.Config"} in "Init.Grind.Config";
     derived ::lean_types::init::grind::ordered::linarith::{"Lean.Grind.Linarith.Expr", "Lean.Grind.Linarith.Poly"} in "Init.Grind.Ordered.Linarith";
     derived ::lean_types::init::grind::ring::comm_solver::{"Lean.Grind.CommRing.Expr", "Lean.Grind.CommRing.Mon", "Lean.Grind.CommRing.Poly", "Lean.Grind.CommRing.Power"} in "Init.Grind.Ring.CommSolver";
-    derived ::lean_types::init::grind::ring::field_solver::{"Lean.Grind.CommRing.PolyQ"} in "Init.Grind.Ring.FieldSolver";
     derived ::lean_types::init::meta_types::{"Lean.Meta.DSimp.Config", "Lean.Meta.EtaStructMode", "Lean.Meta.Occurrences", "Lean.Meta.Simp.Config", "Lean.Meta.TransparencyMode", "Lean.NameGenerator"} in "Init.MetaTypes";
     derived ::lean_types::init::omega::constraint::{"Lean.Omega.Constraint"} in "Init.Omega.Constraint";
     derived ::lean_types::init::omega::linear_combo::{"Lean.Omega.LinearCombo"} in "Init.Omega.LinearCombo";

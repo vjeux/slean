@@ -400,7 +400,6 @@ fn scoped_state(
         ext,
         env,
         &async_mode,
-        false,
     )
 }
 
@@ -445,7 +444,6 @@ pub fn is_builtin_simproc(
         env,
         &async_mode,
         Name::anonymous(),
-        false,
     );
     st.builtin().contains(decl_name)
 }
@@ -797,7 +795,6 @@ fn simproc_decl_state(
         env.clone(),
         &ext.to_env_extension().async_mode().clone(),
         Name::anonymous(),
-        false,
     ))
 }
 
@@ -938,15 +935,7 @@ pub fn register_simproc(
     let ext = simproc_decl_ext().clone();
     let mode = ext.to_env_extension().async_mode().clone();
     crate::core::rt::core_m::CoreOps::modify_env(c, |env| {
-        crate::env::environment::persistent_modify_state(
-            ext,
-            env,
-            f,
-            &mode,
-            Name::anonymous(),
-            true,
-            lean_types::compat::write_log_missing(),
-        )
+        crate::env::environment::persistent_modify_state(ext, env, f, &mode, Name::anonymous())
     });
     Ok(())
 }
@@ -1216,7 +1205,6 @@ fn ext_state(
         e,
         env.clone(),
         &mode,
-        false,
     ))
 }
 
@@ -1473,9 +1461,6 @@ pub fn mk_simproc_ext(name: Name, ref_q: lean_types::Option<Obj>) -> IoRes<Simpr
         mk_simproc_ext_lam_1_pap().into_obj(),
         mk_simproc_ext_lam_5_pap().into_obj(),
         mk_simproc_ext_lam_0_pap().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     let ext = crate::env::scoped_env_extension::register_scoped_env_extension_unsafe(descr)?;
     Ok(Value::from_obj(ext.into_obj()))

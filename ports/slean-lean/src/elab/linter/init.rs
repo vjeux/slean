@@ -289,7 +289,6 @@ pub fn linter_sets_of(env: lean_types::lean::environment::LeanEnvironment) -> le
         env,
         &mode,
         Name::anonymous(),
-        false,
     );
     dict_field(&state, 0)
 }

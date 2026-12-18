@@ -55,7 +55,6 @@ pub fn init_fn() -> Result<lean_types::lean::attributes::TagAttribute, IoError> 
         LEAN_IR_UNBOX_RESULT_UNBOX_ATTR.get().clone(),
         lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
         lean_types::lean::environment::AsyncMode::main_only(),
-        false,
     )
 }
 

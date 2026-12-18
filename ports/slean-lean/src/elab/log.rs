@@ -316,12 +316,10 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
         ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(ext)),
         env,
         decl_name.clone(),
-        &lean_types::lean::environment::AsyncMode::local(),
     ) {
         return;
     }
-    let env =
-        crate::core::rt::compat::map_ext_insert(ext.clone(), m.env(), decl_name, ranges, false);
+    let env = crate::core::rt::compat::map_ext_insert(ext.clone(), m.env(), decl_name, ranges);
     m.set_env(env);
 }
 
@@ -870,7 +868,6 @@ pub fn term_record_indirect_mod_use(
             entry,
             &async_mode,
             Name::anonymous(),
-            lean_types::compat::write_log_missing(),
         )
     });
     Ok(())
@@ -1104,7 +1101,6 @@ pub fn linter_options_of(
         env,
         &async_mode,
         Name::anonymous(),
-        false,
     );
     // `.merged`, the state's first field.
     let merged = st

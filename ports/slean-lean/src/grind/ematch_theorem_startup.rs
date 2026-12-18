@@ -60,9 +60,6 @@ pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
         initial.into_obj(),
         finalize_id_pap().into_obj(),
         export_entry_pap().into_obj(),
-        false,
-        false,
-        lean_types::Option::none(),
     );
     let descr = lean_obj::Shared::new(descr).into_inner();
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
