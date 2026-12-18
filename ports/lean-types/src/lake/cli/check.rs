@@ -4,7 +4,6 @@
 
 #[lean_obj::lean_struct("Lake.Check.CheckReport")]
 #[derive(LeanToJson, LeanFromJson)]
-#[lean(skip(ToJson), skip(FromJson))]
 pub struct CheckReport {
     #[lean("resolve_dependencies")]
     resolve_dependencies: StepReport,
@@ -18,7 +17,6 @@ pub struct CheckReport {
 
 #[lean_obj::lean_struct("Lake.Check.CompareReport")]
 #[derive(LeanToJson, LeanFromJson)]
-#[lean(skip(ToJson), skip(FromJson))]
 pub struct CompareReport {
     #[lean("resolve_dependencies")]
     resolve_dependencies: StepReport,
@@ -65,7 +63,6 @@ pub struct Config {
 
 #[lean_obj::lean_enum("Lake.Check.Judgement")]
 #[derive(LeanToJson, LeanFromJson, LeanRepr)]
-#[lean(skip(Repr), skip(ToJson), skip(FromJson), skip(Elim))]
 pub enum Judgement {
     Accepted,
     Failure,
@@ -73,13 +70,6 @@ pub enum Judgement {
 
 #[lean_obj::lean_enum("Lake.Check.Output")]
 #[derive(LeanToJson, LeanFromJson, LeanRepr, LeanDecidableEq)]
-#[lean(
-    skip(Repr),
-    skip(ToJson),
-    skip(FromJson),
-    skip(DecidableEq),
-    skip(Elim)
-)]
 pub enum Output {
     Str {
         string: lean_obj::LString,
@@ -92,7 +82,6 @@ pub enum Output {
 
 #[lean_obj::lean_struct("Lake.Check.Report")]
 #[derive(LeanToJson)]
-#[lean(skip(ToJson))]
 pub struct Report<T0> {
     version: crate::lake::util::version::StdVer,
     #[lean(scalar = u8)]
@@ -103,7 +92,6 @@ pub struct Report<T0> {
 
 #[lean_obj::lean_enum("Lake.Check.StepJudgement")]
 #[derive(LeanToJson, LeanFromJson, LeanRepr)]
-#[lean(skip(Repr), skip(ToJson), skip(FromJson), skip(Elim))]
 pub enum StepJudgement {
     Success,
     Failure,
@@ -112,7 +100,6 @@ pub enum StepJudgement {
 
 #[lean_obj::lean_struct("Lake.Check.StepReport")]
 #[derive(LeanToJson, LeanFromJson, LeanRepr)]
-#[lean(skip(Repr), skip(ToJson), skip(FromJson))]
 pub struct StepReport {
     #[lean(scalar = u8)]
     judgement: StepJudgement,
@@ -129,7 +116,6 @@ pub enum ModuleKind {
 
 #[lean_obj::lean_enum("_private.Lake.CLI.Check.0.Lake.Check.Step")]
 #[derive(LeanHashable)]
-#[lean(skip(Hashable), skip(Elim))]
 pub enum Step {
     ResolveDependencies,
     BuildModule {
