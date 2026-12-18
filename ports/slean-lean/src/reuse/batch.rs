@@ -102,16 +102,17 @@ fn recordings(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<(u64, Recor
     Some(out)
 }
 
-/// Whether this run may save its snapshot (`--incr-save`): not after splicing later commands
-/// whose positions the edit moved. Their snapshots are the loaded run's, positions included (the
-/// parser's, the syntax's), and a snapshot holding them would mislead the next run's reuse, which
-/// finds commands by position; the snapshot already on disk, consistent with its own text, then
-/// stays for the next run.
+/// Whether this run may save its snapshot (`--incr-save`): not after splicing later commands.
+/// Only the final state is patched (FR3): each spliced command's own state is the loaded run's,
+/// with the edited commands' old constants and the old positions, and a later run that reused
+/// the commands up to one of them and elaborated from there would end with those. The snapshot
+/// already on disk, consistent with its own text, stays for the next run, which computes its edit
+/// against that text.
 pub fn save_allowed() -> bool {
     let armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
     match armed.as_ref() {
-        Some(a) if a.spliced && a.old_len != a.new_len => {
-            log("not saving: the spliced commands' positions are the loaded run's");
+        Some(a) if a.spliced => {
+            log("not saving: the spliced commands' own states are the loaded run's");
             false
         }
         _ => true,
@@ -180,13 +181,15 @@ struct Armed {
     decided: bool,
     /// Whether it spliced the later commands.
     spliced: bool,
+    /// Whether the run writes a `.ilean` (`-i`).
+    ilean: bool,
 }
 
 static ARMED: Mutex<Option<Armed>> = Mutex::new(None);
 
 /// spec 043 FR1: arms the cut-off of a run loading the snapshot `incr_file` (`old_snap`, mapped
 /// in) to process `new_text`, when its recordings are there and the edit has later commands.
-pub fn arm(incr_file: &str, old_snap: &HeaderParsedSnapshot, new_text: &str) {
+pub fn arm(incr_file: &str, old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
     let Some((old_text, recs)) = load(incr_file) else {
         log("no recordings beside the snapshot: no cut-off");
         return;
@@ -225,6 +228,7 @@ pub fn arm(incr_file: &str, old_snap: &HeaderParsedSnapshot, new_text: &str) {
         cut,
         decided: false,
         spliced: false,
+        ilean,
     });
 }
 
@@ -290,6 +294,11 @@ fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, Stri
             })
             .collect()
     };
+    // The `.ilean`'s references come from the later commands' info trees, whose syntax holds the
+    // loaded text's positions, read with the new text's file map.
+    if a.ilean && a.old_len != a.new_len {
+        return Err("the edit moved the later commands' bytes and a .ilean is written".into());
+    }
     // `recordLints` gives a later command's linter message the position of the command's syntax,
     // read with the new text's file map: the loaded syntax's positions, moved by the edit's bytes,
     // would give it another.

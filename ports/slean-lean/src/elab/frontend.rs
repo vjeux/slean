@@ -775,7 +775,12 @@ pub fn run_frontend(
                 run_frontend_unsafe_7();
             }
             // spec 043 FR1: the cut-off after the edit, with the recordings beside the snapshot.
-            crate::reuse::batch::arm(incr_file.to_string().as_str(), &snap, &input_text);
+            crate::reuse::batch::arm(
+                incr_file.to_string().as_str(),
+                &snap,
+                &input_text,
+                ilean_file_name_q.get().is_some(),
+            );
             LOption::some(snap)
         }
         None => LOption::none(),
