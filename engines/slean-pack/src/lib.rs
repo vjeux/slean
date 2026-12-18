@@ -14,6 +14,7 @@ pub mod adapter;
 pub mod compact;
 pub mod format;
 pub mod index;
+pub mod install;
 pub mod merge;
 pub mod raw;
 pub mod tables;

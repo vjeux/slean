@@ -1441,6 +1441,7 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "rustc-hash",
+ "slean-base",
  "slean-olean",
  "slean-term",
  "zstd",
