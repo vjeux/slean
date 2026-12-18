@@ -8,12 +8,12 @@
 //! definitions are private, so only `cli` and `LakeOptions.mkLoadConfig` are entries; the rest
 //! are Rust functions in the module's order.
 //!
-//! Layouts (`cargo xtask abi-gen --stats`): a `LakeOptions` holds 26 objects ([`lo`]) and 22 bytes ([`lob`]); a `LoadConfig` 16 objects (`lakeEnv`, `lakeArgs?`, `wsDir`, `pkgIdx`,
+//! Layouts (`cargo xtask abi-gen --stats`): a `LakeOptions` holds 22 objects ([`lo`]) and 17 bytes ([`lob`]); a `LoadConfig` 16 objects (`lakeEnv`, `lakeArgs?`, `wsDir`, `pkgIdx`,
 //! `pkgName`, `relPkgDir`, `pkgDir`, `relConfigFile`, `configFile`, `configLang?`,
 //! `relManifestFile`, `packageOverrides`, `lakeOpts`, `leanOpts`, `scope`, `remoteUrl`) and the
 //! bytes `reconfigure`, `updateDeps`, `updateToolchain`; a `BuildConfig` `toLogConfig`,
-//! `outputsFile?`, `outputsIdx`, `leanOptOverrides`, `macosxDeploymentTarget?` and the bytes
-//! `oldMode`, `trustHash`, `noBuild`, `failFast`, `verbosity`, `showSuccess`; a `LogConfig` `out`
+//! `outputsFile?`, `leanOptOverrides`, `macosxDeploymentTarget?` and the bytes `oldMode`,
+//! `trustHash`, `noBuild`, `verbosity`, `showSuccess`; a `LogConfig` `out`
 //! and the bytes `failLv`, `outLv`, `ansiMode`. `OutStream`: 0 `stdout`, 1 `stderr`; `LogLevel`:
 //! 0 `trace` … 3 `error`; `Verbosity`: 0 `quiet`, 1 `normal`, 2 `verbose`; `AnsiMode`: 0 `auto`,
 //! 1 `ansi`, 2 `noAnsi`; `OutFormat`: 0 `text`, 1 `json`; `BuiltinLint.Mode`: 0 `report`,
@@ -54,11 +54,7 @@ mod lo {
     pub const REV: usize = 18;
     pub const MAX_REVS: usize = 19;
     pub const SHAKE: usize = 20;
-    pub const COMPARATOR_CONFIG: usize = 21;
-    pub const CHECK_FROM_EXPORT: usize = 22;
-    pub const CHALLENGE_FROM_EXPORT: usize = 23;
-    pub const SOLUTION_FROM_EXPORT: usize = 24;
-    pub const BUILTIN_LINT: usize = 25;
+    pub const BUILTIN_LINT: usize = 21;
 }
 
 /// The byte fields of a `LakeOptions`.
@@ -73,20 +69,17 @@ mod lob {
     pub const TRUST_HASH: usize = 6;
     pub const ALLOW_EMPTY: usize = 7;
     pub const NO_BUILD: usize = 8;
-    pub const FAIL_FAST: usize = 9;
-    pub const FAIL_LV: usize = 10;
-    pub const ANSI_MODE: usize = 11;
-    pub const OUT_FORMAT: usize = 12;
-    pub const OFFLINE: usize = 13;
-    pub const FORCE_DOWNLOAD: usize = 14;
-    pub const MAPPINGS_ONLY: usize = 15;
-    pub const PARANOID: usize = 16;
-    pub const INADVISABLY_NO_SANDBOX: usize = 17;
-    pub const RUN_BUILTIN_LINT: usize = 18;
-    pub const BUILTIN_ONLY: usize = 19;
+    pub const FAIL_LV: usize = 9;
+    pub const ANSI_MODE: usize = 10;
+    pub const OUT_FORMAT: usize = 11;
+    pub const OFFLINE: usize = 12;
+    pub const FORCE_DOWNLOAD: usize = 13;
+    pub const MAPPINGS_ONLY: usize = 14;
+    pub const RUN_BUILTIN_LINT: usize = 15;
+    pub const BUILTIN_ONLY: usize = 16;
 }
 
-const LAKE_OPTIONS_BYTES: usize = 20;
+const LAKE_OPTIONS_BYTES: usize = 17;
 
 /// `Shake.Args`: `mods`, `onlyMods` and nine bytes (`keepImplied`, `keepPrefix`, `keepPublic`,
 /// `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`).
@@ -104,14 +97,13 @@ mod shake {
     pub const FIX: usize = 8;
 }
 
-/// `BuiltinLint.Args`: `linterOverrides`, `mods`, `checks`, `srcSearchPath` and the bytes
-/// `lintOnly`, `mode`.
+/// `BuiltinLint.Args`: `linterOverrides`, `mods`, `srcSearchPath` and the bytes `lintOnly`,
+/// `mode`.
 #[allow(dead_code)]
 mod blint {
     pub const LINTER_OVERRIDES: usize = 0;
     pub const MODS: usize = 1;
-    pub const CHECKS: usize = 2;
-    pub const SRC_SEARCH_PATH: usize = 3;
+    pub const SRC_SEARCH_PATH: usize = 2;
     pub const LINT_ONLY: usize = 0;
     pub const MODE: usize = 1;
 }
@@ -576,7 +568,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
         "--json" => c.set_byte(lob::OUT_FORMAT, 1),
         "--allow-empty" => c.set_byte(lob::ALLOW_EMPTY, 1),
         "--no-build" => c.set_byte(lob::NO_BUILD, 1),
-        "--fail-fast" => c.set_byte(lob::FAIL_FAST, 1),
         "--no-cache" => c.set_field(lo::NO_CACHE, some(Obj::boxed(1))),
         "--try-cache" => c.set_field(lo::NO_CACHE, some(Obj::boxed(0))),
         "--rehash" => c.set_byte(lob::TRUST_HASH, 0),
@@ -706,27 +697,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
             let spec = take_opt_arg(c, "--lint-only", "comma-separated linter spec")?;
             parse_linters_spec(c, spec.as_str());
         }
-        "--checks" => {
-            let spec = take_opt_arg(c, "--checks", "comma-separated module names")?;
-            let checks: Vec<Obj> = spec
-                .as_str()
-                .split(',')
-                .map(trim_ascii)
-                .filter(|s| !s.is_empty())
-                .map(|s| to_name(s).into_obj())
-                .collect();
-            c.set_byte(lob::RUN_BUILTIN_LINT, 1);
-            c.set_byte(lob::BUILTIN_ONLY, 1);
-            c.modify_sub(lo::BUILTIN_LINT, |a| {
-                let mut v: Vec<Obj> = LArray::<Obj>::cast_ref(field(&a, blint::CHECKS))
-                    .iter()
-                    .cloned()
-                    .collect();
-                v.extend(checks);
-                let a = with_field(a, blint::CHECKS, LArray::from_vec(v).into_obj());
-                with_byte(a, blint::MODE, 2)
-            });
-        }
         "--force" => shake_flag(c, shake::FORCE),
         "--keep-implied" => shake_flag(c, shake::KEEP_IMPLIED),
         "--keep-prefix" => shake_flag(c, shake::KEEP_PREFIX),
@@ -746,24 +716,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
                 with_field(s, shake::ONLY_MODS, mods.into_obj())
             });
         }
-        "--config" => {
-            let f = take_opt_arg(c, "--config", "path")?;
-            c.set_field(lo::COMPARATOR_CONFIG, some(FilePath::mk(f).into_obj()));
-        }
-        "--from-export" => {
-            let f = take_opt_arg(c, "--from-export", "path")?;
-            c.set_field(lo::CHECK_FROM_EXPORT, some(FilePath::mk(f).into_obj()));
-        }
-        "--challenge-from-export" => {
-            let f = take_opt_arg(c, "--challenge-from-export", "path")?;
-            c.set_field(lo::CHALLENGE_FROM_EXPORT, some(FilePath::mk(f).into_obj()));
-        }
-        "--solution-from-export" => {
-            let f = take_opt_arg(c, "--solution-from-export", "path")?;
-            c.set_field(lo::SOLUTION_FROM_EXPORT, some(FilePath::mk(f).into_obj()));
-        }
-        "--paranoid" => c.set_byte(lob::PARANOID, 1),
-        "--inadvisably-no-sandbox" => c.set_byte(lob::INADVISABLY_NO_SANDBOX, 1),
         // `unknownLongOption opt` (constructor 6).
         o => return Err(Halt::Cli(cli_error_1(6, o))),
     }
@@ -1078,42 +1030,30 @@ pub fn lake_options_mk_load_config(opts: Obj) -> Result<Obj, Obj> {
     }
 }
 
-/// `Lake.LakeOptions.mkBuildConfig opts out showSuccess outputsPackage?` (private).
-fn mk_build_config(opts: &Obj, out: u8, show_success: bool, outputs_pkg: Option<&Obj>) -> Obj {
+/// `Lake.LakeOptions.mkBuildConfig opts out showSuccess` (private).
+fn mk_build_config(opts: &Obj, out: u8, show_success: bool) -> Obj {
     let log_cfg = Obj::new_ctor(0, [Obj::boxed(usize::from(out))], 3)
         .u8(0, byte(opts, lob::FAIL_LV))
         .u8(1, out_lv(opts))
         .u8(2, byte(opts, lob::ANSI_MODE))
         .finish();
-    let outputs_file = match (opt(field(opts, lo::OUTPUTS_FILE)), outputs_pkg) {
-        (Some(f), Some(_)) => some(f.clone()),
-        _ => none(),
-    };
-    let outputs_idx = match outputs_pkg {
-        Some(p) => field(p, 0).clone(),
-        None => Nat::from_u64(0).into_obj(),
-    };
+    let outputs_file = field(opts, lo::OUTPUTS_FILE).clone();
     let overrides = {
         use slean_rt::containers::TreeMapExt;
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj()
     };
-    Obj::new_ctor(
-        0,
-        [log_cfg, outputs_file, outputs_idx, overrides, none()],
-        6,
-    )
-    .u8(0, byte(opts, lob::OLD_MODE))
-    .u8(1, byte(opts, lob::TRUST_HASH))
-    .u8(2, byte(opts, lob::NO_BUILD))
-    .u8(3, byte(opts, lob::FAIL_FAST))
-    .u8(4, byte(opts, lob::VERBOSITY))
-    .u8(5, u8::from(show_success))
-    .finish()
+    Obj::new_ctor(0, [log_cfg, outputs_file, overrides, none()], 5)
+        .u8(0, byte(opts, lob::OLD_MODE))
+        .u8(1, byte(opts, lob::TRUST_HASH))
+        .u8(2, byte(opts, lob::NO_BUILD))
+        .u8(3, byte(opts, lob::VERBOSITY))
+        .u8(4, u8::from(show_success))
+        .finish()
 }
 
-/// `mkBuildConfig opts` with its defaults: standard error, no success line, no outputs.
+/// `mkBuildConfig opts` with its defaults: standard error, no success line.
 fn build_config(opts: &Obj) -> Obj {
-    mk_build_config(opts, 1, false, None)
+    mk_build_config(opts, 1, false)
 }
 
 lean_obj::import! {
@@ -1315,19 +1255,7 @@ fn lake_build_loaded(c: &mut Cli, opts: &Obj, ws: &Obj) -> R<()> {
             return Err(Halt::Cli(Obj::new_ctor(18, [key.into_obj()], 0).finish()));
         }
     }
-    let outputs_pkg = match (
-        opt(field(&opts, lo::OUTPUTS_FILE)),
-        opt(field(&opts, lo::PACKAGE)),
-    ) {
-        (Some(_), Some(pkg)) => Some(cli_ex(parse_package_spec(
-            &ws,
-            LString::cast_ref(pkg).clone(),
-        ))?),
-        (Some(_), None) => Some(crate::config::workspace::root(&ws)),
-        (None, Some(_)) => return error("`--package` requires `-o`"),
-        (None, None) => None,
-    };
-    let cfg = mk_build_config(&opts, 0, true, outputs_pkg.as_ref());
+    let cfg = mk_build_config(&opts, 0, true);
     // The region files this build writes are the ones modified since it started. (A file system
     // keeping whole seconds may date a write of the build's first second before it: that
     // directory's archive then waits for the next build that writes it, and its stale entries are
@@ -1647,58 +1575,6 @@ fn lake_shake_cmd(c: &mut Cli) -> R<()> {
     Ok(())
 }
 
-/// `Lake.lake.comparator` (private): a solution judged against a challenge (the workspace is
-/// not loaded: its configuration runs code, which the sandbox contains).
-fn lake_comparator_cmd(c: &mut Cli) -> R<()> {
-    process_options(c)?;
-    let opts = c.opts().clone();
-    no_args_rem(c, |_| {
-        let (lean, lake) = get_install(&opts)?;
-        let cfg = mk_load_config_in(&opts)?;
-        let ws_dir = FilePath::cast_ref(field(&cfg, 2)).clone();
-        let rc = io(check_run_comparator(
-            field(&opts, lo::COMPARATOR_CONFIG),
-            field(&opts, lo::CHALLENGE_FROM_EXPORT).clone(),
-            field(&opts, lo::SOLUTION_FROM_EXPORT).clone(),
-            byte(&opts, lob::PARANOID) != 0,
-            byte(&opts, lob::INADVISABLY_NO_SANDBOX) != 0,
-            byte(&opts, lob::OUT_FORMAT) == 1,
-            lean,
-            &lake,
-            ws_dir,
-        ))?;
-        exit(rc)
-    })
-}
-
-/// `Lake.lake.check` (private): the project checked against external checkers (its export half
-/// inside the sandbox, selected by `LAKE_CHECK_EXPORT`).
-fn lake_check_cmd(c: &mut Cli) -> R<()> {
-    process_options(c)?;
-    let opts = c.opts().clone();
-    if lean_types::externs::init::system::io::get_env(&LString::new("LAKE_CHECK_EXPORT"))
-        .get()
-        .is_some()
-    {
-        return lake_check_export_cmd(c);
-    }
-    no_args_rem(c, |_| {
-        let (lean, lake) = get_install(&opts)?;
-        let cfg = mk_load_config_in(&opts)?;
-        let ws_dir = FilePath::cast_ref(field(&cfg, 2)).clone();
-        let rc = io(check_run_check(
-            field(&opts, lo::CHECK_FROM_EXPORT).clone(),
-            byte(&opts, lob::PARANOID) != 0,
-            byte(&opts, lob::INADVISABLY_NO_SANDBOX) != 0,
-            byte(&opts, lob::OUT_FORMAT) == 1,
-            lean,
-            &lake,
-            ws_dir,
-        ))?;
-        exit(rc)
-    })
-}
-
 /// `Lake.lake.script` (private).
 fn lake_script_cmd(c: &mut Cli) -> R<()> {
     let Some(cmd) = c.take_arg_q() else {
@@ -1891,8 +1767,6 @@ fn lake_cli(c: &mut Cli, cmd: &str) -> R<()> {
         "check-lint" => lake_check_lint_cmd(c),
         "clean" => lake_clean_cmd(c),
         "shake" => lake_shake_cmd(c),
-        "comparator" => lake_comparator_cmd(c),
-        "check" => lake_check_cmd(c),
         "script" => lake_script_cmd(c),
         "scripts" => lake_script_list_cmd(c),
         "run" => lake_script_run_cmd(c),
@@ -1946,12 +1820,7 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
     let shake_args = Obj::new_ctor(0, [empty_arr(), empty_arr()], 9).finish();
     let lint_args = Obj::new_ctor(
         0,
-        [
-            empty_arr(),
-            empty_arr(),
-            empty_arr(),
-            List::<FilePath>::nil().into_obj(),
-        ],
+        [empty_arr(), empty_arr(), List::<FilePath>::nil().into_obj()],
         2,
     )
     .finish();
@@ -1977,10 +1846,6 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
         none(),
         Nat::from_u64(100).into_obj(),
         shake_args,
-        none(),
-        none(),
-        none(),
-        none(),
         lint_args,
     ];
     Obj::new_ctor(0, objs, LAKE_OPTIONS_BYTES)
@@ -2340,7 +2205,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
     })
 }
 
-/// `PackageConfig`'s scalar bytes (after its 28 object fields).
+/// `PackageConfig`'s scalar bytes (after its 27 object fields).
 mod pcb {
     /// `reservoir`
     pub const RESERVOIR: usize = 3;
@@ -2392,94 +2257,6 @@ fn lake_cache_clean_cmd(c: &mut Cli) -> R<()> {
     })
 }
 
-// ----- `lake check` (export)
-
-lean_obj::import! {
-    /// `Lean.importModules imports opts trustLevel plugins leakEnv loadExts level arts`
-    fn import_modules_raw(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
-    /// `Lean.initSearchPath leanSysroot sp`
-    fn init_search_path(sysroot: Obj, sp: Obj) -> Result<Obj, IoError> = "l_Lean_initSearchPath";
-}
-
-lean_obj::global! {
-    pub static PACKAGE_DEFAULT_MODULES_FACET: Obj = "l_Lake_Package_defaultModulesFacet";
-    pub static PACKAGE_KEYWORD: Obj = "l_Lake_Package_keyword";
-}
-
-/// `info.fetch` as a `FetchM` action: the recursive fetch applied to `info`.
-fn build_info_fetch(info: Obj) -> Closure {
-    let info = lean_obj::Shared::new(info);
-    // `FetchM`: the fetch function, three contexts, the job state reference's context, the
-    // state, and the world.
-    Closure::from_fn(7, move |mut args| {
-        let fetch = args.remove(0);
-        let mut all = vec![info.get().clone()];
-        all.extend(args);
-        Closure::cast_ref(&fetch).apply(all)
-    })
-}
-
-/// `Lake.lake.checkExport` (private): build the default targets, then export the root
-/// package's default modules' environment.
-fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
-    let opts = c.opts().clone();
-    let cfg = c.load_config()?;
-    let ws = c.load_workspace(cfg)?;
-    let build_cfg = mk_build_config(&opts, 1, false, None);
-    let specs = parse_target_specs(&ws, &str_list(&[])).map_err(Halt::Cli)?;
-    run_build(&ws, build_specs_pap(specs), build_cfg.clone())?;
-    // `ws.root.defaultModules.fetch`
-    let root = crate::config::workspace::root(&ws);
-    let key = Obj::new_ctor(1, [field(&root, 2).clone()], 0).finish();
-    let info = Obj::new_ctor(
-        1,
-        [
-            key,
-            PACKAGE_KEYWORD.get().clone(),
-            root.clone(),
-            PACKAGE_DEFAULT_MODULES_FACET.get().clone(),
-        ],
-        0,
-    )
-    .finish();
-    let mods = run_build(&ws, build_info_fetch(info), build_cfg)?;
-    // `ws.lakeEnv.lean.sysroot`
-    let sysroot = field(field(field(&ws, 0), 1), 0).clone();
-    io(init_search_path(sysroot, ws_augmented_lean_path(&ws)))?;
-    // `{module := mod.name}` for each module
-    let imports: Vec<Obj> = LArray::<Obj>::cast_ref(&mods)
-        .iter()
-        .map(|m| {
-            Obj::new_ctor(0, [field(m, 1).clone()], 3)
-                .u8(0, 0)
-                .u8(1, 1)
-                .u8(2, 0)
-                .finish()
-        })
-        .collect();
-    let env = io(import_modules_raw(
-        LArray::from_vec(imports).into_obj(),
-        slean_lean::lean_globals::lean::data::options::EMPTY
-            .get()
-            .clone()
-            .into_obj(),
-        0,
-        LArray::<Obj>::new().into_obj(),
-        0,
-        0,
-        2,
-        Obj::boxed(1),
-    ))?;
-    // slean-leanexport's port by its Rust path (by its C symbol, the reference resolved only
-    // where another call happened to link the crate)
-    io(slean_leanexport::env::dump_env(
-        lean_types::lean::environment::LeanEnvironment::from_obj(env),
-        lean_types::Option::none(),
-        lean_types::List::nil(),
-    ))
-    .map(drop)
-}
-
 // ----- `lake lint`
 
 /// `toString n` of a name (escaped).
@@ -2489,8 +2266,8 @@ fn name_string(n: &Name) -> String {
         .to_string()
 }
 
-/// `Lake.lake.runBuiltinLint opts ws specifiedMods` (private): build the modules to lint (and
-/// the checks modules) with the linters' options, then run the builtin linter.
+/// `Lake.lake.runBuiltinLint opts ws specifiedMods` (private): build the modules to lint with the
+/// linters' options, then run the builtin linter.
 fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
     let root = crate::config::workspace::root(ws);
     let mods: Vec<Name> = if specified.is_empty() {
@@ -2504,48 +2281,24 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
     if mods.is_empty() {
         return error("no modules specified and there are no applicable default targets");
     }
+    // `{opts.builtinLint with mods, srcSearchPath := ws.augmentedLeanSrcPath}`
     let args = field(opts, lo::BUILTIN_LINT);
-    // `(ws.root.config.checks ++ args.checks)` without duplicates
-    let mut checks: Vec<Name> = Vec::new();
-    let all = LArray::<Name>::cast_ref(field(field(&root, 6), 27))
-        .iter()
-        .chain(LArray::<Name>::cast_ref(field(args, blint::CHECKS)).iter());
-    for c in all {
-        if !checks.contains(c) {
-            checks.push(c.clone());
-        }
-    }
-    for c in &checks {
-        if crate::config::config_target::workspace_find_target_module_q(c.clone(), ws)
-            .get()
-            .is_none()
-        {
-            return error(&format!(
-                "unknown checks module `{}`; it must be a module of a package in the workspace",
-                name_string(c)
-            ));
-        }
-    }
     let args = Obj::new_ctor(
         0,
         [
             field(args, blint::LINTER_OVERRIDES).clone(),
             LArray::from_vec(mods.clone()).into_obj(),
-            LArray::from_vec(checks.clone()).into_obj(),
             ws_augmented_lean_src_path(ws),
         ],
         2,
     )
-    .u8(0, byte(args, 0))
-    .u8(1, byte(args, 1))
+    .u8(blint::LINT_ONLY, byte(args, blint::LINT_ONLY))
+    .u8(blint::MODE, byte(args, blint::MODE))
     .finish();
-    // The checks modules are imported alongside each lint target: built as well.
-    let build_mods: Vec<String> = mods
+    let build_mods: Vec<LString> = mods
         .iter()
-        .chain(checks.iter().filter(|c| !mods.contains(c)))
-        .map(|m| format!("+{}", name_string(m)))
+        .map(|m| LString::new(&format!("+{}", name_string(m))))
         .collect();
-    let build_mods: Vec<LString> = build_mods.iter().map(|s| LString::new(s)).collect();
     let specs = parse_target_specs(ws, &str_list(&build_mods)).map_err(Halt::Cli)?;
     let lint_opts = crate::cli::builtin_lint::lean_opt_overrides(&args);
     // `lintOpts.values` (`LeanOptions` is a trivial structure): empty is a leaf.
@@ -2561,14 +2314,15 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
             }
         }
     }
-    // `{ mkBuildConfig opts with outLv := .error, leanOptOverrides := overrides }`
+    // `{ mkBuildConfig opts with outLv := .error, leanOptOverrides := overrides }`: the
+    // `LogConfig` (object 0) and `leanOptOverrides` (object 2).
     let mut cfg = build_config(opts);
     {
         let mut c = cfg.make_mut().expect("a BuildConfig");
         let mut log = c.take(0);
         log.make_mut().expect("a LogConfig").set_u8(1, ERROR);
         c.set(0, log);
-        c.set(3, overrides);
+        c.set(2, overrides);
     }
     run_build(ws, build_specs_pap(specs), cfg)?;
     drop(st_ref_put(
@@ -2714,7 +2468,7 @@ lean_obj::import! {
     /// `Lake.CacheService.uploadArtifacts service descrs paths scope` (LoggerIO)
     fn cache_upload_artifacts(n: Nat, descrs: &Obj, paths: &Obj, service: Obj, scope: Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_uploadArtifacts";
     /// `Lake.CacheService.uploadRevisionOutputs service rev outputs scope platform toolchain` (LoggerIO)
-    fn cache_upload_revision_outputs(rev: &Obj, outputs: Obj, service: Obj, scope: Obj, platform: &Obj, toolchain: &Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_uploadRevisionOutputs";
+    fn cache_upload_revision_outputs(rev: &Obj, outputs: Obj, service: Obj, scope: Obj, platform: Obj, toolchain: &Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_uploadRevisionOutputs";
 }
 
 /// A `LogIO` result lifted to `LoggerIO`: its entries replayed to the logger, its failure a
@@ -2826,7 +2580,7 @@ fn put_core(
     art_dir: &FilePath,
     service: Obj,
     scope: Obj,
-    platform: &Obj,
+    platform: Obj,
     toolchain: &Obj,
     lg: &Obj,
 ) -> Result<Obj, Obj> {
@@ -2913,6 +2667,9 @@ fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
     let Some(scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
         return error("the `--scope` or `--repo` option must be set");
     };
+    if opt(field(&opts, lo::PACKAGE)).is_some() {
+        return error("the `--package` option is not supported for `cache put`");
+    }
     if opt(field(&opts, lo::REV)).is_some() {
         return error(
             "the `--rev` option is not supported for `cache put`; to upload artifacts for different revisions, use the staging workflow, e.g., `lake cache stage` and `lake cache put-staged`",
@@ -2920,28 +2677,26 @@ fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
     }
     no_args_rem(c, |c| {
         let cfg = c.load_config()?;
-        let ws = c.load_workspace(cfg)?;
-        let pkg = match opt(field(&opts, lo::PACKAGE)) {
-            Some(p) => cli_ex(parse_package_spec(&ws, LString::cast_ref(p).clone()))?,
-            None => crate::config::workspace::root(&ws),
-        };
+        let lake_env = field(&cfg, 0).clone();
+        let pkg = c.load_package(cfg)?;
+        let lake_cfg = c.log_io(|log| load_lake_config(lake_env.clone(), log))?;
+        let lake_cache = crate::config::workspace::compute_lake_cache(pkg.clone(), &lake_env);
         let platform = opt(field(&opts, lo::PLATFORM))
             .cloned()
             .unwrap_or_else(|| CACHE_PLATFORM_SYSTEM.get().clone());
         let platform = cache_platform(&pkg, platform);
-        // `ws.lakeEnv.cacheToolchain` (field 19)
+        // `lakeEnv.cacheToolchain` (field 19)
         let toolchain = opt(field(&opts, lo::TOOLCHAIN))
             .cloned()
-            .unwrap_or_else(|| field(field(&ws, 0), 19).clone());
+            .unwrap_or_else(|| field(&lake_env, 19).clone());
         let toolchain = cache_toolchain(&pkg, toolchain);
-        let service =
-            compute_upload_service(opt(field(&opts, lo::SERVICE)), field(&ws, 0), field(&ws, 1))?;
+        let service = compute_upload_service(opt(field(&opts, lo::SERVICE)), &lake_env, &lake_cfg)?;
         let rev = compute_package_rev(c, FilePath::cast_ref(field(&pkg, 4)))?;
-        let art_dir = crate::config::cache::artifact_dir(field(&ws, 2).clone());
+        let art_dir = crate::config::cache::artifact_dir(lake_cache);
         let outputs = path(file.as_str());
         c.logger_io(|lg| {
             put_core(
-                &rev, &outputs, &art_dir, service, scope, &platform, &toolchain, lg,
+                &rev, &outputs, &art_dir, service, scope, platform, &toolchain, lg,
             )
         })
         .map(drop)
@@ -3116,14 +2871,11 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
 }
 
 /// `Lake.lake.cache.putStaged` (private): a staging directory's artifacts and mappings uploaded
-/// for a revision.
+/// for a revision (`--rev`, else the workspace directory's HEAD revision).
 fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
     let staging_dir = path(take_arg(c, "staging directory")?.as_str());
-    let Some(rev) = opt(field(&opts, lo::REV)).cloned() else {
-        return error("the `--rev` option must be set");
-    };
     let Some(scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
         return error("the `--scope` or `--repo` option must be set");
     };
@@ -3141,11 +2893,15 @@ fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
             .cloned()
             .unwrap_or_else(|| CACHE_TOOLCHAIN_NONE.get().clone());
         let service = compute_upload_service(opt(field(&opts, lo::SERVICE)), &lake_env, &lake_cfg)?;
+        // `opts.rev?.getDM (computePackageRev cfg.wsDir)` (`wsDir`: field 2)
+        let rev = match opt(field(&opts, lo::REV)) {
+            Some(rev) => LString::cast_ref(rev).clone(),
+            None => compute_package_rev(c, FilePath::cast_ref(field(&cfg, 2)))?,
+        };
         let outputs = crate::util::file_path::join_relative_port(
             staging_dir.clone(),
             path(STAGING_OUTPUTS_FILE),
         );
-        let rev = LString::cast_ref(&rev).clone();
         c.logger_io(|lg| {
             put_core(
                 &rev,
@@ -3153,7 +2909,7 @@ fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
                 &staging_dir,
                 service,
                 scope,
-                &platform,
+                platform,
                 &toolchain,
                 lg,
             )
@@ -3181,7 +2937,7 @@ lean_obj::import! {
     fn cache_download_artifacts(descrs: &Obj, cache: Obj, service: Obj, scope: Obj, force: bool, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadArtifacts";
     /// `Lake.CacheService.downloadRevisionOutputs? rev cache service localScope remoteScope
     /// platform toolchain force` (LoggerIO)
-    fn cache_download_revision_outputs_q(rev: LString, cache: Obj, service: Obj, local_scope: LString, remote_scope: Obj, platform: &Obj, toolchain: &Obj, force: bool, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadRevisionOutputs_x3f";
+    fn cache_download_revision_outputs_q(rev: LString, cache: Obj, service: Obj, local_scope: LString, remote_scope: Obj, platform: Obj, toolchain: Obj, force: bool, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadRevisionOutputs_x3f";
     /// `Lake.GitRepo.resolveRevision rev repo` (LogIO)
     fn git_repo_resolve_revision(rev: LString, repo: Obj, log: Obj) -> Obj = "l_Lake_GitRepo_resolveRevision";
     /// `Lake.GitRepo.getHeadRevisions repo n` (LogIO)
@@ -3242,8 +2998,8 @@ fn fetch_outputs(
             service.clone(),
             crate::config::package::cache_scope(pkg.clone()),
             remote_scope.clone(),
-            &platform,
-            &toolchain,
+            platform.clone(),
+            toolchain.clone(),
             force,
             lg,
         )
@@ -3719,57 +3475,13 @@ fn repr_lake_install(x: Obj) -> Obj {
     repr_lake_install_prec(x, &Nat::from_u64(0))
 }
 
-// Compiled Lake functions whose v4.37 versions take one more argument: `runComparator` and
-// `runCheck` a `json` flag (`opts.outFormat matches .json`), the cache services
-// `hasPackageScopes` (default `true`). The wrappers keep the call sites version-neutral.
-
 lean_obj::import! {
-    /// `Lake.Check.runComparator` (IO UInt32)
-    fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
-    /// `Lake.Check.runCheck` (IO UInt32)
-    fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
     /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
-    fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
+    fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
     /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
-    fn cache_download_service_c(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
+    fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
     /// `Lake.CacheService.downloadArtsService artifactEndpoint service?`
-    fn cache_download_arts_service_c(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
-}
-#[allow(clippy::too_many_arguments)]
-fn check_run_comparator(
-    config: &Obj,
-    challenge: Obj,
-    solution: Obj,
-    paranoid: bool,
-    no_sandbox: bool,
-    _json: bool,
-    lean: Obj,
-    lake: &Obj,
-    ws_dir: FilePath,
-) -> Result<u32, IoError> {
-    check_run_comparator_c(
-        config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir,
-    )
-}
-fn check_run_check(
-    from_export: Obj,
-    paranoid: bool,
-    no_sandbox: bool,
-    _json: bool,
-    lean: Obj,
-    lake: &Obj,
-    ws_dir: FilePath,
-) -> Result<u32, IoError> {
-    check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
-}
-fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-    cache_upload_service_c(key, art, rev)
-}
-fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
-    cache_download_service_c(art, rev, service)
-}
-fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
-    cache_download_arts_service_c(art, service)
+    fn cache_download_arts_service(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

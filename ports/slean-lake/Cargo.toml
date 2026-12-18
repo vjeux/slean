@@ -41,8 +41,6 @@ lean-types = { path = "../lean-types", features = ["lake"] }
 # The interpreter: `init!`'s constant evaluator, registered at startup (spec 002 FR5), and for
 # `memcheck`, the interpreter's own reference counting checks.
 slean-ir = { path = "../../engines/slean-ir" }
-# LeanExport's ports: `lake` links LeanExport's modules (libLake_shared), whose ported originals are renamed.
-slean-leanexport = { path = "../slean-leanexport" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.

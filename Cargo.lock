@@ -1301,7 +1301,6 @@ dependencies = [
  "slean-init",
  "slean-ir",
  "slean-lean",
- "slean-leanexport",
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
