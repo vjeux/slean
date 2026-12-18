@@ -144,8 +144,7 @@ pub fn is_root(pkg: &Obj) -> bool {
 // `fixedToolchain`. Its `LeanConfig` holds `leanOptions`, `moreLeanArgs`, `weakLeanArgs`,
 // `moreLeancArgs`, `moreServerOptions`, `weakLeancArgs`, `moreLinkObjs`, `moreLinkLibs`,
 // `moreLinkArgs`, `weakLinkArgs`, `platformIndependent`, `dynlibs` and `plugins` (0–12), then
-// the bytes `buildType`, `backend`, `precompileImports`, `requiresModuleSystem` and
-// `allowNonModules`.
+// the bytes `buildType`, `backend`, `requiresModuleSystem` and `allowNonModules`.
 
 use lean_obj::LArray;
 use lean_types::containers::{BoxedApi, OptionApi};
@@ -160,7 +159,7 @@ lean_obj::import! {
     fn lean_options_append_array(self0: LeanOptions, opts1: &LArray<Obj>) -> LeanOptions = "l_Lean_LeanOptions_appendArray";
 }
 
-const PKG_OBJECTS: usize = 28;
+const PKG_OBJECTS: usize = 27;
 const LEAN_OBJECTS: usize = 13;
 
 fn cfg(pkg: &Obj) -> &Obj {
@@ -276,12 +275,10 @@ cfg_flags! {
     #[lean_obj::lean_export("Lake.Package.allowImportAll", boxed)] allow_import_all = cfg_byte(5);
     /// `Lake.Package.fixedToolchain`.
     #[lean_obj::lean_export("Lake.Package.fixedToolchain", boxed)] fixed_toolchain = cfg_byte(6);
-    /// `Lake.Package.precompileImports`.
-    #[lean_obj::lean_export("Lake.Package.precompileImports", boxed)] precompile_imports = lean_byte(2);
     /// `Lake.Package.requiresModuleSystem`.
-    #[lean_obj::lean_export("Lake.Package.requiresModuleSystem", boxed)] requires_module_system = lean_byte(3);
+    #[lean_obj::lean_export("Lake.Package.requiresModuleSystem", boxed)] requires_module_system = lean_byte(2);
     /// `Lake.Package.allowNonModules`.
-    #[lean_obj::lean_export("Lake.Package.allowNonModules", boxed)] allow_non_modules = lean_byte(4);
+    #[lean_obj::lean_export("Lake.Package.allowNonModules", boxed)] allow_non_modules = lean_byte(3);
 }
 
 /// `Lake.Package.buildType` (`BuildType`'s index).
@@ -407,12 +404,6 @@ pub fn build_archive_file(pkg: Obj) -> FilePath {
 #[lean_obj::lean_export("Lake.Package.barrelFile")]
 pub fn barrel_file(pkg: Obj) -> FilePath {
     under(lake_dir(pkg), "build.barrel")
-}
-
-/// `Lake.Package.bootstrapIncludeDir`: `include` in the build directory.
-#[lean_obj::lean_export("Lake.Package.bootstrapIncludeDir")]
-pub fn bootstrap_include_dir(pkg: Obj) -> FilePath {
-    under(build_dir(pkg), "include")
 }
 
 /// The native library directory (`nativeLibDir`) in the build directory.

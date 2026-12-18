@@ -2323,18 +2323,18 @@ pub fn build_o(
     map_file_job(src_job, body, fetch, pkg, stack, store, ctx, trace)
 }
 
-/// `Lake.Internal.buildLeanO oFile srcJob weakArgs traceArgs leanIncludeDir?`: after the source
-/// job, Lean's trace (and the include directory override's), `traceArgs` and the platform added,
-/// the object file compiled with the toolchain's C compiler (`-I <include>`, its flags, the
+/// `Lake.buildLeanO oFile srcJob weakArgs traceArgs leanIncludeDir?`: after the source job,
+/// Lean's trace, `traceArgs` and the platform added, the object file compiled with the
+/// toolchain's C compiler (`-I <include>` (the override, else the toolchain's), its flags, the
 /// arguments).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lake.Internal.buildLeanO", world, boxed)]
-pub fn internal_build_lean_o(
+#[lean_obj::lean_export("Lake.buildLeanO", world, boxed)]
+pub fn build_lean_o(
     o_file: FilePath,
     src_job: Obj,
     weak_args: LArray<LString>,
     trace_args: LArray<LString>,
-    lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
+    lean_include_dir_q: LOption<FilePath>,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2348,10 +2348,6 @@ pub fn internal_build_lean_o(
     let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
         let lt = m.lean_trace();
         m.add_trace(lt);
-        let inc = include.get().ctor().map(|c| c.field(0).clone());
-        if let Some(pair) = &inc {
-            m.add_trace(field(pair, 1).clone());
-        }
         add_pure_strings_trace(m, &tr, "traceArgs");
         m.add_trace(platform_trace());
         let src = lean_obj::Shared::new(FilePath::from_obj(src));
@@ -2361,7 +2357,7 @@ pub fn internal_build_lean_o(
             let lean = lean_install(m);
             let l = lean.ctor().expect("a LeanInstall");
             let include_dir = match include2.get().ctor() {
-                Some(c) => FilePath::cast_ref(field(c.field(0), 0)).clone(),
+                Some(c) => FilePath::cast_ref(c.field(0)).clone(),
                 None => FilePath::cast_ref(l.field(4)).clone(),
             };
             let mut args = vec!["-I".to_string(), path_string(&include_dir)];
@@ -2385,36 +2381,6 @@ pub fn internal_build_lean_o(
         Ok(field(&art, 1).clone())
     };
     map_file_job(src_job, body, fetch, pkg, stack, store, ctx, trace)
-}
-
-/// `Lake.buildLeanO oFile srcJob weakArgs traceArgs`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lake.buildLeanO", world, boxed)]
-pub fn build_lean_o(
-    o_file: FilePath,
-    src_job: Obj,
-    weak_args: LArray<LString>,
-    trace_args: LArray<LString>,
-    fetch: Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    trace: &Obj,
-) -> Obj {
-    internal_build_lean_o(
-        o_file,
-        src_job,
-        weak_args,
-        trace_args,
-        LOption::none(),
-        fetch,
-        pkg,
-        stack,
-        store,
-        ctx,
-        trace,
-    )
 }
 
 /// `Lake.buildStaticLib libFile oFileJobs thin`: once the object files (`collectArray` "objs")

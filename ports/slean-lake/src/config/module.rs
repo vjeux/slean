@@ -361,8 +361,6 @@ from_lib_ref! {
     #[lean_obj::lean_export("Lake.Module.leancArgs", boxed)] module_leanc_args -> LArray<LString> = leanc_args;
     /// `Lake.Module.platformIndependent`.
     #[lean_obj::lean_export("Lake.Module.platformIndependent", boxed)] module_platform_independent -> lean_types::Option<lean_types::Boxed<bool>> = platform_independent;
-    /// `Lake.Module.shouldPrecompileImports`.
-    #[lean_obj::lean_export("Lake.Module.shouldPrecompileImports", boxed)] module_should_precompile_imports -> bool = precompile_imports;
     /// `Lake.Module.shouldPrecompile`.
     #[lean_obj::lean_export("Lake.Module.shouldPrecompile", boxed)] module_should_precompile -> bool = precompile_modules;
 }
@@ -388,13 +386,17 @@ pub fn module_native_facets(m: Obj, should_export: bool) -> LArray<Obj> {
     lib_cfg::native_facets(m_lib(&m).clone(), should_export)
 }
 
-/// `Lake.Module.leanIncludeDir?`: the package's bootstrap include directory, when bootstrapped.
+/// `Lake.Module.leanIncludeDir?`: `include` in the package's build directory, when the package
+/// is bootstrapped.
 #[lean_obj::lean_export("Lake.Module.leanIncludeDir?")]
 pub fn module_lean_include_dir_q(m: Obj) -> lean_types::Option<FilePath> {
     use lean_types::containers::OptionApi;
     let pkg = m_pkg(&m).clone();
     if pkg_cfg::bootstrap(&pkg) {
-        lean_types::Option::some(pkg_cfg::bootstrap_include_dir(pkg))
+        lean_types::Option::some(join_relative_port(
+            pkg_cfg::build_dir(pkg),
+            FilePath::mk(LString::new("include")),
+        ))
     } else {
         lean_types::Option::none()
     }

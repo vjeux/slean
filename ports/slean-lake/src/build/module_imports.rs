@@ -332,15 +332,14 @@ fn rec_compute_imports(
                 log,
             )?;
             let f = |imp: &Obj, log: Obj| -> Result<(bool, Obj, Obj), Obj> {
-                let (include_self, info) = if precompile {
-                    let lib = field(imp, 0);
-                    (
-                        crate::config::lean_lib::should_precompile(lib),
-                        infos::precompile_imports(imp.clone()),
-                    )
-                } else {
-                    (true, infos::trans_imports(imp.clone()))
-                };
+                // `computePrecompileImportsAux`: a precompiled import brings its transitive
+                // imports, any other its precompiled ones.
+                let (include_self, info) =
+                    if precompile && !crate::config::module::module_should_precompile(imp) {
+                        (false, infos::precompile_imports(imp.clone()))
+                    } else {
+                        (true, infos::trans_imports(imp.clone()))
+                    };
                 let (job, log) = parts(build_info_fetch(
                     info,
                     fetch.clone(),
@@ -409,13 +408,6 @@ fn lib_name(m: &Obj) -> Name {
     Name::cast_ref(field(lib_of(m), 1)).clone()
 }
 
-/// `Module.fetchImportLibs self imps precompileModules precompileImports`: for each other
-/// library imported, once, its shared library when it (or every import) precompiles; for
-/// modules of the module's own library, their dynlibs when its modules precompile. A library of
-/// a package whose build directory came from a downloaded archive contributes none (spec 031
-/// FR18: its IR runs in the interpreter and JIT; the archive's generated C is never compiled
-/// into a library slean loads).
-#[allow(clippy::too_many_arguments)]
 /// spec 031 FR18: the job an importer gets for an import library of a package whose build directory
 /// came from a downloaded archive: the library as Lake's job gives it (`Dynlib` of its path and
 /// name) with the trace of its recorded hash (the `.hash` file Lake wrote beside it, which
@@ -507,16 +499,17 @@ pub(crate) fn imports_archived(imps: &LArray<Obj>) -> bool {
         .any(|imp| crate::build::package::from_archive(&crate::config::module::module_pkg(imp)))
 }
 
-/// `Module.fetchImportLibs`: the import libraries of `this`'s imports. With `trace_archived`, an
-/// import library of a package whose build directory came from a downloaded archive is the job
-/// [`archived_lib_job`] (its recorded trace, nothing built or loaded: spec 031 FR18), else it is
-/// left out (a module's own library, linked with them).
+/// `Module.fetchImportLibs self imps compileSelf`: for each library imported, once (by name), the
+/// dynlib of each import of the module's own library when `compileSelf`, else the library's
+/// shared library when `compileSelf` or the import is precompiled (`Module.shouldPrecompile`).
+/// With `trace_archived`, an import library of a package whose build directory came from a
+/// downloaded archive is the job [`archived_lib_job`] (its recorded trace, nothing built or
+/// loaded: spec 031 FR18), else it is left out (a module's own library, linked with them).
 #[allow(clippy::too_many_arguments)]
 pub fn module_fetch_import_libs_traced(
     this: &Obj,
     imps: &LArray<Obj>,
-    precompile_modules: bool,
-    precompile_imports: bool,
+    compile_self: bool,
     trace_archived: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
@@ -534,22 +527,19 @@ pub fn module_fetch_import_libs_traced(
         if libs.contains(&ModKey(n.clone())) {
             continue;
         }
+        let own_dynlib = compile_self && lean_types::externs::init::prelude::name_beq(&own, &n);
+        let shared =
+            !own_dynlib && (compile_self || crate::config::module::module_should_precompile(imp));
         if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
             if trace_archived {
-                let job = if lean_types::externs::init::prelude::name_beq(&own, &n) {
-                    precompile_modules
-                        .then(|| {
-                            archived_lib_job(
-                                DATA_KIND_DYNLIB_M.get().clone(),
-                                crate::config::module::module_dynlib_name(imp.clone()),
-                                crate::config::module::module_dynlib_file(imp.clone()),
-                                true,
-                            )
-                        })
-                        .flatten()
-                } else if precompile_imports
-                    || crate::config::lean_lib::should_precompile(lib_of(imp))
-                {
+                let job = if own_dynlib {
+                    archived_lib_job(
+                        DATA_KIND_DYNLIB_M.get().clone(),
+                        crate::config::module::module_dynlib_name(imp.clone()),
+                        crate::config::module::module_dynlib_file(imp.clone()),
+                        true,
+                    )
+                } else if shared {
                     let lib = lib_of(imp).clone();
                     archived_lib_job(
                         DATA_KIND_DYNLIB_M.get().clone(),
@@ -562,15 +552,15 @@ pub fn module_fetch_import_libs_traced(
                 };
                 jobs.extend(job);
             }
-            if !lean_types::externs::init::prelude::name_beq(&own, &n) {
+            if shared {
                 libs.insert(ModKey(n));
             }
             continue;
         }
-        if lean_types::externs::init::prelude::name_beq(&own, &n) {
+        if own_dynlib {
             // spec 015 FR21: a pure-Lean library's modules run on slean's JIT/AOT, their dynlibs
             // never built or loaded (their recorded traces when Lake built them).
-            if precompile_modules && crate::build::native_precompile::native_lib(lib_of(imp)) {
+            if crate::build::native_precompile::native_lib(lib_of(imp)) {
                 let file = crate::config::module::module_dynlib_file(imp.clone());
                 crate::build::native_precompile::note_never_loaded(file.to_string().as_str());
                 if trace_archived {
@@ -581,7 +571,7 @@ pub fn module_fetch_import_libs_traced(
                         true,
                     ));
                 }
-            } else if precompile_modules {
+            } else {
                 match parts(build_info_fetch(
                     infos::module_dynlib(imp.clone()),
                     fetch.clone(),
@@ -598,7 +588,7 @@ pub fn module_fetch_import_libs_traced(
                     Err(r) => return r,
                 }
             }
-        } else if precompile_imports || crate::config::lean_lib::should_precompile(lib_of(imp)) {
+        } else if shared {
             if crate::build::native_precompile::native_lib(lib_of(imp)) {
                 // spec 015 FR21: the library's shared library is never built or loaded.
                 let lib = lib_of(imp).clone();
@@ -647,8 +637,7 @@ pub fn module_fetch_import_libs_traced(
 pub fn module_fetch_import_libs(
     this: &Obj,
     imps: &LArray<Obj>,
-    precompile_modules: bool,
-    precompile_imports: bool,
+    compile_self: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -659,8 +648,7 @@ pub fn module_fetch_import_libs(
     module_fetch_import_libs_traced(
         this,
         imps,
-        precompile_modules,
-        precompile_imports,
+        compile_self,
         false,
         fetch,
         pkg,
@@ -695,7 +683,7 @@ pub fn fetch_import_libs(
             continue;
         }
         if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
-            if crate::config::lean_lib::should_precompile(lib_of(imp)) {
+            if crate::config::module::module_should_precompile(imp) {
                 let lib = lib_of(imp).clone();
                 jobs.extend(archived_lib_job(
                     DATA_KIND_DYNLIB_M.get().clone(),
@@ -707,7 +695,7 @@ pub fn fetch_import_libs(
             libs.insert(ModKey(n));
             continue;
         }
-        if crate::config::lean_lib::should_precompile(lib_of(imp)) {
+        if crate::config::module::module_should_precompile(imp) {
             if crate::build::native_precompile::native_lib(lib_of(imp)) {
                 // spec 015 FR21: the library's shared library is never built or loaded.
                 let lib = lib_of(imp).clone();
@@ -1364,27 +1352,23 @@ pub fn module_rec_fetch_pre_setup(
             let (_, log) = parts(crate::build::job_monad::job_await(extra_job.clone(), log))?;
             let (input_job, log) = fetch_j(infos::input(m.clone()), log)?;
             let (info_job, log) = fetch_j(infos::module_import_info(m.clone()), log)?;
-            let spi = crate::config::module::module_should_precompile_imports(&m);
-            let pi_info = if spi {
+            let sp = crate::config::module::module_should_precompile(&m);
+            let pi_info = if sp {
                 infos::trans_imports(m.clone())
             } else {
                 infos::precompile_imports(m.clone())
             };
             let (pi_job, log) = fetch_j(pi_info, log)?;
             let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
-            let sp = crate::config::module::module_should_precompile(&m);
             // spec 015 FR21: the imports whose native initializers Lake would load from their
-            // libraries' shared libraries, for the libraries that run natively: `lean` runs them.
-            let own = lib_name(&m);
+            // libraries' shared libraries (or, for the module's own library, their dynlibs), as
+            // `fetchImportLibs` picks them, for the libraries that run natively: `lean` runs them.
             let natives: Vec<String> = LArray::<Obj>::cast_ref(&pre_imps)
                 .iter()
                 .filter(|imp| {
-                    let wanted =
-                        if lean_types::externs::init::prelude::name_beq(&own, &lib_name(imp)) {
-                            sp
-                        } else {
-                            spi || crate::config::lean_lib::should_precompile(lib_of(imp))
-                        };
+                    // `compileSelf || imp.shouldPrecompile`: with `compileSelf` the own
+                    // library's dynlibs too.
+                    let wanted = sp || crate::config::module::module_should_precompile(imp);
                     wanted
                         && !crate::build::package::from_archive(&crate::config::module::module_pkg(
                             imp,
@@ -1403,7 +1387,6 @@ pub fn module_rec_fetch_pre_setup(
                 &m,
                 LArray::<Obj>::cast_ref(&pre_imps),
                 sp,
-                spi,
                 true,
                 fetch.clone(),
                 pkg,
@@ -1418,7 +1401,7 @@ pub fn module_rec_fetch_pre_setup(
                 LString::new("import dynlibs"),
             );
             let mut ext_jobs = Vec::new();
-            if spi {
+            if sp {
                 for el in crate::config::config_target::extern_libs(p.clone()).iter() {
                     let (j, l) = fetch_j(infos::extern_lib_dynlib(el.clone()), log)?;
                     ext_jobs.push(j);
@@ -3691,34 +3674,14 @@ lean_obj::import! {
 
 // ----- Object files of a module (`c.o`, `bc.o`).
 
-/// `pkg.getLeanIncludeDir?` within `FetchM`: for a bootstrap package, the build's include
-/// directory of the package (`BuildContext.leanIncludeDirs`, field 3), else nothing.
-fn lean_include_dir(ctx: &Obj, p: &Obj, log: Obj) -> Result<(Obj, Obj), Obj> {
-    if !crate::config::package::bootstrap(p) {
-        return Ok((Obj::boxed(0), log));
-    }
-    let dirs = LArray::<Obj>::cast_ref(field(ctx, 3));
-    let idx = Nat::cast_ref(field(p, 0)).to_u64().unwrap_or(u64::MAX) as usize;
-    match dirs
-        .get(idx)
-        .and_then(|o| LOption::<Obj>::cast_ref(o).get().cloned())
-    {
-        Some(d) => Ok((LOption::some(d).into_obj(), log)),
-        None => {
-            let mut l = crate::util::elog::Log::of(log);
-            let f = l.error("failed to fetch trace of the Lean include directory");
-            Err(l.finish(Err(f)))
-        }
-    }
-}
-
 fn is_verbose_ctx(ctx: &Obj) -> bool {
     field(ctx, 0).ctor().expect("a BuildConfig").u8(3) == 2
 }
 
 /// `recBuildLeanCToOExport` / `recBuildLeanCToONoExport`: in the module's package, its C file
-/// compiled by the toolchain's cc (`Internal.buildLeanO`, `-DLEAN_EXPORTING` added for exports),
-/// registered as `<mod>:c.o` (with `(with exports)` or `(without exports)` when verbose).
+/// compiled by the toolchain's cc (`buildLeanO` with the module's `leanIncludeDir?`,
+/// `-DLEAN_EXPORTING` added for exports), registered as `<mod>:c.o` (with `(with exports)` or
+/// `(without exports)` when verbose).
 #[allow(clippy::too_many_arguments)]
 fn rec_build_c_to_o(
     m: Obj,
@@ -3750,7 +3713,6 @@ fn rec_build_c_to_o(
                 if export {
                     leanc.push(LString::new("-DLEAN_EXPORTING"));
                 }
-                let (inc, log) = lean_include_dir(ctx, &p, log)?;
                 let (cj, log) = parts(build_info_fetch(
                     infos::module_c(m.clone()),
                     fetch.clone(),
@@ -3765,12 +3727,12 @@ fn rec_build_c_to_o(
                 } else {
                     md::module_co_no_export_file(m.clone())
                 };
-                let job = crate::build::common::internal_build_lean_o(
+                let job = crate::build::common::build_lean_o(
                     file,
                     cj,
                     md::module_weak_leanc_args(m.clone()),
                     LArray::from_vec(leanc),
-                    LOption::from_obj(inc),
+                    md::module_lean_include_dir_q(m.clone()),
                     fetch.clone(),
                     &cur,
                     stack,
@@ -3867,6 +3829,7 @@ pub fn module_rec_build_lean_bc_to_o(
                 bj,
                 md::module_weak_leanc_args(m.clone()),
                 md::module_leanc_args(&m),
+                LOption::none(),
                 fetch.clone(),
                 &cur,
                 stack,
@@ -4181,7 +4144,6 @@ pub fn module_rec_build_dynlib(
                 let r = module_fetch_import_libs(
                     &m,
                     LArray::<Obj>::cast_ref(&imps),
-                    true,
                     true,
                     fetch.clone(),
                     &cur,
@@ -4559,11 +4521,11 @@ pub fn setup_edited_module(
             log,
         );
         let (info_job, log) = parts(r)?;
-        let spi = md::module_should_precompile_imports(&m);
+        let sp = md::module_should_precompile(&m);
         let (pj, log) = compute_imports_aux(
             file.as_str(),
             &local,
-            !spi,
+            !sp,
             &fetch,
             pkg,
             stack,
@@ -4575,8 +4537,7 @@ pub fn setup_edited_module(
         let r = module_fetch_import_libs_traced(
             &m,
             LArray::<Obj>::cast_ref(&pre),
-            md::module_should_precompile(&m),
-            spi,
+            sp,
             true,
             fetch.clone(),
             pkg,
@@ -4591,7 +4552,7 @@ pub fn setup_edited_module(
             LString::new("import dynlibs"),
         );
         let mut ext = Vec::new();
-        if spi {
+        if sp {
             for el in crate::config::config_target::extern_libs(p.clone()).iter() {
                 let (j, l) = fetch_j(infos::extern_lib_dynlib(el.clone()), log)?;
                 ext.push(j);
@@ -4845,14 +4806,14 @@ fn compute_imports_aux(
     log: Obj,
 ) -> Result<(Obj, Obj), Obj> {
     let f = |imp: &Obj, log: Obj| -> Result<(bool, Obj, Obj), Obj> {
-        let (include_self, info) = if precompile {
-            (
-                crate::config::lean_lib::should_precompile(field(imp, 0)),
-                infos::precompile_imports(imp.clone()),
-            )
-        } else {
-            (true, infos::trans_imports(imp.clone()))
-        };
+        // `computePrecompileImportsAux`: a precompiled import brings its transitive imports, any
+        // other its precompiled ones.
+        let (include_self, info) =
+            if precompile && !crate::config::module::module_should_precompile(imp) {
+                (false, infos::precompile_imports(imp.clone()))
+            } else {
+                (true, infos::trans_imports(imp.clone()))
+            };
         let (job, log) = parts(build_info_fetch(
             info,
             fetch.clone(),

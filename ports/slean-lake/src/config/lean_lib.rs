@@ -81,9 +81,8 @@ pub fn is_plugin(lib: Obj) -> bool {
 // A `LeanLib` (a `ConfigTarget`) holds its package (0), name (1) and `LeanLibConfig` (2); the
 // config holds `toLeanConfig` (0), `srcDir` (1), `roots` (2), `globs` (3), `libName` (4),
 // `needs` (5), `extraDepTargets` (6), `defaultFacets` (7) and `nativeFacets` (8, a function of
-// `shouldExport`), then the bytes `libPrefixOnWindows`, `precompileLibrary`,
-// `precompileModules` and `allowImportAll`. Its `LeanConfig` is laid out as the package's (see
-// config::package).
+// `shouldExport`), then the bytes `libPrefixOnWindows`, `precompileModules` and
+// `allowImportAll`. Its `LeanConfig` is laid out as the package's (see config::package).
 
 use crate::config::package as pkg_cfg;
 use lean_obj::closure::Closure;
@@ -214,21 +213,7 @@ pub fn lib_prefix_on_windows(lib: &Obj) -> bool {
 /// `Lake.LeanLib.precompileModules`: the package's or the library's.
 #[lean_obj::lean_export("Lake.LeanLib.precompileModules", boxed)]
 pub fn precompile_modules(lib: &Obj) -> bool {
-    pkg_cfg::precompile_modules(lib_pkg(lib)) || lib_byte(lib, 2)
-}
-
-/// `Lake.LeanLib.precompileImports`.
-#[lean_obj::lean_export("Lake.LeanLib.precompileImports", boxed)]
-pub fn precompile_imports(lib: &Obj) -> bool {
-    precompile_modules(lib)
-        || pkg_cfg::precompile_imports(lib_pkg(lib))
-        || lean_byte_of(lib_lean_cfg(lib), 2) != 0
-}
-
-/// `Lake.LeanLib.shouldPrecompile`: modules precompiled, or the library.
-#[lean_obj::lean_export("Lake.LeanLib.shouldPrecompile", boxed)]
-pub fn should_precompile(lib: &Obj) -> bool {
-    precompile_modules(lib) || lib_byte(lib, 1)
+    pkg_cfg::precompile_modules(lib_pkg(lib)) || lib_byte(lib, 1)
 }
 
 /// `Lake.LeanLib.platformIndependent`: the library's, else the package's.
@@ -261,19 +246,19 @@ pub fn backend(lib: &Obj) -> u8 {
 /// `Lake.LeanLib.allowImportAll`.
 #[lean_obj::lean_export("Lake.LeanLib.allowImportAll", boxed)]
 pub fn allow_import_all(lib: &Obj) -> bool {
-    lib_byte(lib, 3) || pkg_cfg::allow_import_all(lib_pkg(lib))
+    lib_byte(lib, 2) || pkg_cfg::allow_import_all(lib_pkg(lib))
 }
 
 /// `Lake.LeanLib.requiresModuleSystem`.
 #[lean_obj::lean_export("Lake.LeanLib.requiresModuleSystem", boxed)]
 pub fn requires_module_system(lib: &Obj) -> bool {
-    lean_byte_of(lib_lean_cfg(lib), 3) != 0 || pkg_cfg::requires_module_system(lib_pkg(lib))
+    lean_byte_of(lib_lean_cfg(lib), 2) != 0 || pkg_cfg::requires_module_system(lib_pkg(lib))
 }
 
 /// `Lake.LeanLib.allowNonModules`.
 #[lean_obj::lean_export("Lake.LeanLib.allowNonModules", boxed)]
 pub fn allow_non_modules(lib: &Obj) -> bool {
-    lean_byte_of(lib_lean_cfg(lib), 4) != 0 || pkg_cfg::allow_non_modules(lib_pkg(lib))
+    lean_byte_of(lib_lean_cfg(lib), 3) != 0 || pkg_cfg::allow_non_modules(lib_pkg(lib))
 }
 
 /// `Lake.LeanLib.leanOptions`: the build type's, the package's, then the library's.
