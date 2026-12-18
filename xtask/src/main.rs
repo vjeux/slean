@@ -15,6 +15,7 @@ mod core_modules;
 mod core_selftest;
 mod corpus;
 mod dead_code;
+mod descr_diff;
 mod edit_replay;
 mod elab_prof;
 mod env_check;
@@ -155,6 +156,7 @@ fn usage() -> String {
         core_selftest::USAGE,
         core_selftest::ABI_USAGE,
         core_selftest::TACTIC_USAGE,
+        descr_diff::USAGE,
         core_selftest::ELAB_DECL_USAGE,
         ir::USAGE,
         elab_prof::USAGE,
@@ -241,6 +243,7 @@ fn main() {
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),
+        Some("descr-diff") => descr_diff::run(args),
         Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
