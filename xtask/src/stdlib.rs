@@ -774,13 +774,7 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let lean = root.join("target/slean-pgo-gen-toolchain/bin/lean");
-    // Lean's elaboration tests are lean4's tests/elab from v4.35.0, tests/lean/run before it
-    // (v4.34.1's checkout).
-    let tests = ["target/lean4/tests/elab", "target/lean4/tests/lean/run"]
-        .iter()
-        .map(|d| root.join(d))
-        .find(|d| d.is_dir())
-        .unwrap_or_else(|| root.join("target/lean4/tests/elab"));
+    let tests = pgo_tests_dir(&root, crate::release::LEAN_VERSION);
     let mut files = pgo_training_files(&tests)?;
     // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
     let import_lean = dir.join("ImportLean.lean");
@@ -860,6 +854,28 @@ fn prune_pgo_gen_dirs(root: &Path, raw_dir: &Path) {
             let _ = std::fs::remove_dir_all(&p);
         }
     }
+}
+
+/// The PGO training directory under `root`: `target/lean4/tests/elab` when present, else
+/// `target/lean4-<major>.<minor>/tests/elab` (for workflows that clone non-default versions there),
+/// else `tests/lean/run` under either checkout (older Lean layouts; spec 035 FR1, spec 036 FR5).
+fn pgo_tests_dir(root: &Path, lean_version: &str) -> PathBuf {
+    let minor = lean_version
+        .rsplit_once('.')
+        .map(|(m, _)| m)
+        .unwrap_or(lean_version);
+    let versioned = format!("target/lean4-{minor}");
+    let candidates = [
+        root.join("target/lean4/tests/elab"),
+        root.join(&versioned).join("tests/elab"),
+        root.join("target/lean4/tests/lean/run"),
+        root.join(&versioned).join("tests/lean/run"),
+    ];
+    candidates
+        .iter()
+        .find(|p| p.is_dir())
+        .cloned()
+        .unwrap_or_else(|| root.join("target/lean4/tests/elab"))
 }
 
 /// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's `tests/elab`) by
@@ -1808,6 +1824,21 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR1, spec 036 FR5: PGO training locates Lean's `tests/elab` under `target/lean4`
+    /// first, falling back to `target/lean4-<minor>/tests/elab` and `tests/lean/run`.
+    #[test]
+    fn pgo_tests_dir_finds_target_lean4_and_versioned_fallback() {
+        let base = std::env::temp_dir().join(format!("slean-pgo-tests-dir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let versioned = base.join("target/lean4-4.34/tests/elab");
+        std::fs::create_dir_all(&versioned).unwrap();
+        assert_eq!(super::pgo_tests_dir(&base, "4.34.1"), versioned);
+        let primary = base.join("target/lean4/tests/elab");
+        std::fs::create_dir_all(&primary).unwrap();
+        assert_eq!(super::pgo_tests_dir(&base, "4.34.1"), primary);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     /// spec 035 FR1: the toolchain's libraries are distinct workspace packages: listed twice,
     /// `slean-frontend` failed the Windows release build's check that every one is a workspace
     /// member (a count of roots against the members found, Dec 18).
