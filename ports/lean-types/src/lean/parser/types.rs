@@ -3,13 +3,15 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Lean.Parser.CacheableParserContext")]
+#[derive(LeanBEq)]
 pub struct CacheableParserContext {
     prec: lean_obj::Nat,
     quot_depth: lean_obj::Nat,
     suppress_inside_quot: bool,
     #[lean("savedPos?")]
     saved_pos_q: crate::Option<crate::init::prelude::PosRaw>,
-    forbidden_tks: lean_obj::LArray<lean_obj::LString>,
+    #[lean("forbiddenTk?")]
+    forbidden_tk_q: crate::Option<lean_obj::LString>,
 }
 
 #[lean_obj::lean_struct("Lean.Parser.Error")]
