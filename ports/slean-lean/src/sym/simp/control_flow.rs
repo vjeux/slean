@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/ControlFlow.lean` (Copyright Amazon.com,
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Simp/ControlFlow.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): simprocs for `ite`, `dite`, `cond` and `match`
 //! (conditions and discriminants simplified, branches taken when decided).
 //!
@@ -31,16 +31,16 @@ name! {
     COND = "cond",
     ITE_TRUE = "ite_true",
     ITE_FALSE = "ite_false",
-    ITE_EQ_LEFT_OF_EQ_TRUE = "ite_eq_left_of_eq_true",
-    ITE_EQ_RIGHT_OF_EQ_FALSE = "ite_eq_right_of_eq_false",
+    ITE_COND_EQ_TRUE = "ite_cond_eq_true",
+    ITE_COND_EQ_FALSE = "ite_cond_eq_false",
     DECIDABLE = "Decidable",
     SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr",
     DITE_TRUE = "dite_true",
     DITE_FALSE = "dite_false",
     TRUE_INTRO = "True.intro",
     NOT_FALSE = "not_false",
-    DITE_EQ_LEFT_OF_EQ_TRUE = "dite_eq_left_of_eq_true",
-    DITE_EQ_RIGHT_OF_EQ_FALSE = "dite_eq_right_of_eq_false",
+    DITE_COND_EQ_TRUE = "dite_cond_eq_true",
+    DITE_COND_EQ_FALSE = "dite_cond_eq_false",
     EQ_MPR_PROP = "Eq.mpr_prop",
     EQ_MPR_NOT = "Eq.mpr_not",
     SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr",
@@ -95,10 +95,10 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     }
     propagate_over_applied(d, &e, num_args - 5, &mut |d, e| {
         let (f, args) = spine(e);
-        let Some([alpha, c, inst, a, b]) = app_of(&f, &args, ITE.get(), 5) else {
+        let Some([alpha, c, _, a, b]) = app_of(&f, &args, ITE.get(), 5) else {
             return Ok(rfl());
         };
-        let (alpha, c, inst, a, b) = (alpha.clone(), c.clone(), inst.clone(), a.clone(), b.clone());
+        let (alpha, c, a, b) = (alpha.clone(), c.clone(), a.clone(), b.clone());
         let r = simp(d, c.clone())?;
         match r.view() {
             ResultView::Rfl {
@@ -108,13 +108,13 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 if is_true_expr(sym(d), &c)? {
                     let h = mk_app_n(
                         mk_const(ITE_TRUE.get(), const_levels(&f)),
-                        vec![alpha, inst, a.clone(), b],
+                        vec![alpha, a.clone(), b],
                     );
                     Ok(SResult::step(a, h, false, cd))
                 } else if is_false_expr(sym(d), &c)? {
                     let h = mk_app_n(
                         mk_const(ITE_FALSE.get(), const_levels(&f)),
-                        vec![alpha, inst, a, b.clone()],
+                        vec![alpha, a, b.clone()],
                     );
                     Ok(SResult::step(b, h, false, cd))
                 } else {
@@ -132,7 +132,7 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let p = Expr::app(
                         crate::data::vocab::expr3::replace_fn(
                             e.clone(),
-                            ITE_EQ_LEFT_OF_EQ_TRUE.get().clone(),
+                            ITE_COND_EQ_TRUE.get().clone(),
                         ),
                         h,
                     );
@@ -141,7 +141,7 @@ pub fn simp_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let p = Expr::app(
                         crate::data::vocab::expr3::replace_fn(
                             e.clone(),
-                            ITE_EQ_RIGHT_OF_EQ_FALSE.get().clone(),
+                            ITE_COND_EQ_FALSE.get().clone(),
                         ),
                         h,
                     );
@@ -186,10 +186,10 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     }
     propagate_over_applied(d, &e, num_args - 5, &mut |d, e| {
         let (f, args) = spine(e);
-        let Some([alpha, c, inst, a, b]) = app_of(&f, &args, DITE.get(), 5) else {
+        let Some([alpha, c, _, a, b]) = app_of(&f, &args, DITE.get(), 5) else {
             return Ok(rfl());
         };
-        let (alpha, c, inst, a, b) = (alpha.clone(), c.clone(), inst.clone(), a.clone(), b.clone());
+        let (alpha, c, a, b) = (alpha.clone(), c.clone(), a.clone(), b.clone());
         let r = simp(d, c.clone())?;
         match r.view() {
             ResultView::Rfl {
@@ -200,14 +200,14 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let a2 = share(sym(d), beta_rev1(&a, mk_const(TRUE_INTRO.get(), vec![])))?;
                     let h = mk_app_n(
                         mk_const(DITE_TRUE.get(), const_levels(&f)),
-                        vec![alpha, inst, a, b],
+                        vec![alpha, a, b],
                     );
                     Ok(SResult::step(a2, h, false, cd))
                 } else if is_false_expr(sym(d), &c)? {
                     let b2 = share(sym(d), beta_rev1(&b, mk_const(NOT_FALSE.get(), vec![])))?;
                     let h = mk_app_n(
                         mk_const(DITE_FALSE.get(), const_levels(&f)),
-                        vec![alpha, inst, a, b],
+                        vec![alpha, a, b],
                     );
                     Ok(SResult::step(b2, h, false, cd))
                 } else {
@@ -231,7 +231,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let p = Expr::app(
                         crate::data::vocab::expr3::replace_fn(
                             e.clone(),
-                            DITE_EQ_LEFT_OF_EQ_TRUE.get().clone(),
+                            DITE_COND_EQ_TRUE.get().clone(),
                         ),
                         h,
                     );
@@ -246,7 +246,7 @@ pub fn simp_dite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                     let p = Expr::app(
                         crate::data::vocab::expr3::replace_fn(
                             e.clone(),
-                            DITE_EQ_RIGHT_OF_EQ_FALSE.get().clone(),
+                            DITE_COND_EQ_FALSE.get().clone(),
                         ),
                         h,
                     );

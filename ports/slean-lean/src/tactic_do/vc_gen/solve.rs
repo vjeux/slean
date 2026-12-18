@@ -1121,10 +1121,7 @@ pub fn match_frame_q(
     };
     let db = v.state().frame_db().clone();
     let prog = super::wp_app::prog(info);
-    // v4.33.1's `Sym.getMatch` reads no metavariable context (an empty one here).
-    let mctx = crate::core::rt::imports::metavar_context_default();
     let idxs = lean_obj::retype::<_, LArray<Nat>>(crate::sym::simp::discr_tree::get_match(
-        &mctx,
         lean_obj::retype_ref(db.tree()),
         &prog,
     ));

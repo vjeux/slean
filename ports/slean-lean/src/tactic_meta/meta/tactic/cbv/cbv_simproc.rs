@@ -10,8 +10,7 @@
 
 use crate::core::rt::core_m::{CoreOps, CoreResult};
 use crate::m;
-use crate::meta::basic::MetaOps;
-use crate::sym::simp::simp_m::{Res, meta};
+use crate::sym::simp::simp_m::Res;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -427,9 +426,7 @@ pub fn cbv_simproc_dispatch(
     erased: &PersistentHashSet<Name>,
     e: &Expr,
 ) -> Res<SResult> {
-    let mctx = meta(d).mctx();
     let candidates = crate::sym::simp::discr_tree::get_match_with_extra(
-        &mctx,
         DiscrTree::<Obj>::cast_ref(tree.as_obj()),
         e,
     );

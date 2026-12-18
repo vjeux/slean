@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/App.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Simp/App.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): simplifying the arguments of an application and building its
 //! congruence proof, by the function's `CongrInfo` (a fixed prefix, interlaced rewritable
 //! arguments, or a congruence theorem), without inferring the type of any proof.
@@ -247,10 +247,9 @@ pub fn simp_over_applied(
         if i == 0 {
             return simp_fn(d, e);
         }
+        let i = i - 1;
         match e.view() {
-            ExprView::Mdata { expr: b, .. } => visit(d, b, i, simp_fn),
             ExprView::App { r#fn: f, arg: a } => {
-                let i = i - 1;
                 let fr = visit(d, f, i, simp_fn)?;
                 let ft = infer_type(sym(d), f.clone())?;
                 let w = crate::meta::imports::whnf_d(meta(d), ft)?;

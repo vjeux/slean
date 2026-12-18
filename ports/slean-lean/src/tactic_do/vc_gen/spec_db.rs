@@ -112,9 +112,7 @@ pub fn spec_theorems_find_specs(
     let e = meta_s(s).instantiate_mvars(e.clone());
     let e = share_common(s, e)?;
     let specs: DiscrTree<Obj> = DiscrTree::from_obj(database.specs().clone().into_obj());
-    // v4.33.1's `Sym.getMatch` reads no metavariable context (an empty one here).
-    let mctx = crate::core::rt::imports::metavar_context_default();
-    let candidates = crate::sym::simp::discr_tree::get_match(&mctx, &specs, &e);
+    let candidates = crate::sym::simp::discr_tree::get_match(&specs, &e);
     let mut candidates: Vec<InternalSpecAttrSpecTheorem> = candidates
         .iter()
         .map(|o| InternalSpecAttrSpecTheorem::from_obj(o.clone()))

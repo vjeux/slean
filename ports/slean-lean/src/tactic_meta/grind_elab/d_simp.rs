@@ -149,7 +149,7 @@ pub fn elab_d_simp_variant(
         lean_types::init::prelude::NameView::Anonymous
     ) {
         let methods = mk_d_simp_default_methods(args);
-        return Ok((methods, DConfig::mk(lean_obj::Nat::small(100_000), false)));
+        return Ok((methods, DConfig::mk(lean_obj::Nat::small(100_000))));
     }
     let env = core(t).env();
     let Some(v) = crate::sym::d_simp::variant::get_sym_d_simp_variant_q(env, &variant_name)

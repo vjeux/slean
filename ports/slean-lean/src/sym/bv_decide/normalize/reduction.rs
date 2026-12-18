@@ -64,7 +64,7 @@ const PRE: [DSimproc; 4] = [
 /// `reductionPass.run'`.
 pub fn reduction_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     let cfg = m.ctx().config().clone();
-    let config = Config::mk(cfg.max_steps().clone(), true);
+    let config = Config::mk(cfg.max_steps().clone());
     let pre = Closure::from_monadic_fn::<DSimpFamily>(1, |d, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         and_then(d, &PRE, e)

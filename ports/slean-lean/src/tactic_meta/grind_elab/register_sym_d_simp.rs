@@ -100,7 +100,7 @@ pub fn elab_register_sym_d_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     validate_option_d_simproc_syntax(c, pre.clone())?;
     validate_option_d_simproc_syntax(c, post.clone())?;
     // `{ maxSteps := maxSteps?.getD 100_000 }` (`instances := false`)
-    let config = Config::mk(max_steps.unwrap_or_else(|| Nat::small(100_000)), false);
+    let config = Config::mk(max_steps.unwrap_or_else(|| Nat::small(100_000)));
     let variant = SymDSimpVariant::mk(
         lean_types::Option::from_option(pre),
         lean_types::Option::from_option(post),

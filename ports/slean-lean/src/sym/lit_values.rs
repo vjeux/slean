@@ -1,11 +1,11 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/LitValues.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/LitValues.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the values of literals in canonical form, with no reduction.
 //!
 //! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
 
 use crate::name;
-use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, LString, Nat, Obj};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::Fin;
@@ -26,8 +26,6 @@ name! {
     BITVEC = "BitVec",
     FIN = "Fin",
     CHAR_OF_NAT = "Char.ofNat",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
 }
 
 /// `.lit (.natVal n)`: `n`.
@@ -196,23 +194,6 @@ pub fn get_string_value(e: &Expr) -> Option<LString> {
     }
 }
 
-/// `getBoolValue? e`: `Bool.true` or `Bool.false` with no universe levels.
-pub fn get_bool_value(e: &Expr) -> Option<bool> {
-    let ExprView::Const { us, .. } = e.view() else {
-        return None;
-    };
-    if !us.obj().is_scalar() {
-        return None;
-    }
-    if is_const_of(e, BOOL_TRUE.get()) {
-        Some(true)
-    } else if is_const_of(e, BOOL_FALSE.get()) {
-        Some(false)
-    } else {
-        None
-    }
-}
-
 fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
     LOption::from_option(v.map(Boxed::new)).into_obj()
 }
@@ -293,9 +274,4 @@ pub fn entry_get_char_value(e: Expr) -> Obj {
 #[lean_obj::lean_export("Lean.Meta.Sym.getStringValue?")]
 pub fn entry_get_string_value(e: Expr) -> LOption<LString> {
     LOption::from_option(get_string_value(&e))
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.getBoolValue?", boxed)]
-pub fn entry_get_bool_value(e: &Expr) -> Obj {
-    boxed(get_bool_value(e))
 }

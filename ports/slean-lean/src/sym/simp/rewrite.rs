@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Rewrite.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Simp/Rewrite.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewriting with simp theorems in `Sym.simp`, each candidate
 //! matched by its pattern, the hypotheses it leaves discharged by the discharger.
 //!
@@ -14,9 +14,9 @@ use crate::sym::pattern::pattern_match_q;
 use crate::sym::simp::simp_m::{
     Res, meta, mk_rfl_result_cd, result_is_context_dependent, result_with_context_dependent, sym,
 };
-use crate::sym::sym_m::{share, share_common};
+use crate::sym::sym_m::share;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -92,7 +92,6 @@ fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<boo
 /// answer was.
 pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) -> Res<SResult> {
     with_new_mctx_depth(d, |d| {
-        let mvar_counter_saved = meta(d).mctx().mvar_counter().clone();
         let Some(result) = pattern_match_q(sym(d), thm.pattern(), e, true)? else {
             return Ok(SResult::rfl(false, false));
         };
@@ -112,44 +111,25 @@ pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) ->
                     args[i] = instantiate_mvars_s(sym(d), arg.clone())?;
                 } else {
                     let decl = crate::meta::imports::mvar_id_get_decl(meta(d), mvar_id.clone())?;
-                    // Metavariables `match?` created stand for hypotheses and instances the
-                    // pattern does not cover; those of `e` itself are atoms.
-                    if *decl.index() >= mvar_counter_saved {
-                        match discharge(d, dis, decl.r#type().clone())?.view() {
-                            DischargeResultView::Failed { context_dependent } => {
-                                is_cd = is_cd || context_dependent;
-                                return Ok(mk_rfl_result_cd(is_cd));
-                            }
-                            DischargeResultView::Solved {
-                                proof,
-                                context_dependent,
-                            } => {
-                                is_cd = is_cd || context_dependent;
-                                let proof = proof.clone();
-                                // `Theorem.rhsVarMask` exists from v4.34 (Sym.Simp is held on
-                                // v4.33, spec 036).
-                                let mask_v433 = Nat::small(0);
-                                let _ = &mask_v433;
-                                let mask = thm.rhs_var_mask();
-                                let val = meta(d).instantiate_mvars(proof);
-                                let val =
-                                    if slean_init::arith::init::data::nat::bitwise::basic::test_bit(
-                                        mask,
-                                        &Nat::from_u64(i as u64),
-                                    ) {
-                                        share_common(sym(d), val)?
-                                    } else {
-                                        val
-                                    };
-                                crate::meta::imports::mvar_id_assign(
-                                    meta(d),
-                                    mvar_id.clone(),
-                                    val.clone(),
-                                )?;
-                                args[i] = val;
-                            }
-                            DischargeResultView::_Phantom(..) => unreachable!(),
+                    match discharge(d, dis, decl.r#type().clone())?.view() {
+                        DischargeResultView::Failed { context_dependent } => {
+                            is_cd = is_cd || context_dependent;
+                            return Ok(mk_rfl_result_cd(is_cd));
                         }
+                        DischargeResultView::Solved {
+                            proof,
+                            context_dependent,
+                        } => {
+                            is_cd = is_cd || context_dependent;
+                            let val = instantiate_mvars_s(sym(d), proof.clone())?;
+                            crate::meta::imports::mvar_id_assign(
+                                meta(d),
+                                mvar_id.clone(),
+                                val.clone(),
+                            )?;
+                            args[i] = val;
+                        }
+                        DischargeResultView::_Phantom(..) => unreachable!(),
                     }
                 }
             } else if arg.has_mvar() {
@@ -192,8 +172,7 @@ fn is_rfl(r: &SResult) -> bool {
 /// succeed with a higher priority and produce a different result).
 pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr) -> Res<SResult> {
     let mut any_cd = false;
-    let mctx = meta(d).mctx();
-    let candidates = crate::sym::simp::theorems::theorems_get_match_with_extra(thms, &mctx, e);
+    let candidates = crate::sym::simp::theorems::theorems_get_match_with_extra(thms, e);
     for c in candidates.iter() {
         let thm = c.fst().clone();
         let num_extra = c.snd().to_u64().map_or(usize::MAX, |v| v as usize);
