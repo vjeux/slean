@@ -695,6 +695,7 @@ pub fn bv_and_try_it(not_side: Expr, other: &Expr) -> bool {
 /// `fun _ => return none`: the `MetaM (Option Simp.Step)` alternative the compiled code shares.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_add._redArg._lam_0",
+    via = "Lean.Meta.MetaM",
     boxed
 )]
 pub fn return_none(_m: &mut MetaM<'_>, _u: Obj) -> R<lean_types::Option<Step>> {
