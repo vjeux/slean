@@ -9475,6 +9475,12 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Inv" {
         imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.RingM"];
     }
+    "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing" {
+        imports ["Lean.Meta.Sym.Arith.MonadCanon", "Lean.Meta.Tactic.Grind.Arith.CommRing.Types"];
+    }
+    "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadSemiring" {
+        imports ["Lean.Meta.Sym.Arith.MonadCanon", "Lean.Meta.Tactic.Grind.Arith.CommRing.Types"];
+    }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM" {
         imports ["Lean.Meta.Tactic.Grind.Arith.CommRing.RingM"];
         steps [exported l_Lean_Meta_Grind_Arith_CommRing_instMonadRingNonCommRingM];
