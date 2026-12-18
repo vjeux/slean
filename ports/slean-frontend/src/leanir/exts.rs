@@ -281,22 +281,10 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         ),
     );
     let cache = slean_lean::core::rt::imports::core_cache_default();
-    let deps = Obj::new_ctor(
-        0,
-        [
-            LArray::<Obj>::from_vec(Vec::new()).into_obj(),
-            slean_lean::lean_globals::lean::data::options::EMPTY
-                .get()
-                .clone()
-                .into_obj(),
-            LArray::<Obj>::from_vec(Vec::new()).into_obj(),
-            Nat::from_u64(0).into_obj(),
-            Nat::from_u64(0).into_obj(),
-            Nat::from_u64(0).into_obj(),
-        ],
-        0,
-    )
-    .finish();
+    // `RecordedDeps`' default (`{}`), through lean-types' derived default: v4.37 added
+    // `localInstClasses` and `instClassChanges` to v4.36's six fields.
+    let deps =
+        <lean_types::lean::core_m::RecordedDeps as lean_types::derive::Inhabited>::default_value();
     let messages = Obj::new_ctor(
         0,
         [
@@ -329,7 +317,7 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         aux,
         trace,
         cache,
-        lean_types::lean::core_m::RecordedDeps::from_obj(deps),
+        deps,
         lean_types::lean::message::MessageLog::from_obj(messages),
         lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
         LArray::from_vec(Vec::new()),
@@ -360,4 +348,22 @@ pub(crate) fn set_ir_phases_runtime(
 
 fn mk_empty_entries_array() -> Obj {
     slean_lean::data::data::persistent_hash_map::mk_empty_entries_array().into_obj()
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 016 FR2: `{ env }`'s recorded dependencies are v4.37's `RecordedDeps`: eight object
+    /// fields, `localInstClasses` and `instClassChanges` included, the shape its view checks. The
+    /// state's environment is stored and never read here.
+    #[test]
+    fn core_state_of_env_records_v4_37_s_deps() {
+        use lean_types::lean::core_m::{RecordedDepsApi as _, StateApi as _};
+        let s = super::core_state_of_env(<super::Environment as lean_obj::Value>::from_obj(
+            lean_obj::Obj::boxed(0),
+        ));
+        let deps = s.recorded_deps();
+        let c = lean_obj::Value::as_obj(deps).ctor().expect("RecordedDeps");
+        assert!(c.has_shape(8, 0), "RecordedDeps: {} objects", c.num_objs());
+        assert!(deps.local_inst_classes().is_empty() && deps.inst_class_changes().is_empty());
+    }
 }

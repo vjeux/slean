@@ -48,6 +48,10 @@ rustc-hash = { workspace = true }
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+# The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which slean-init's ports
+# import and the unit-test binary links, as slean-lean's tests do (spec 004 FR37: not a dependency
+# of this crate's library).
+slean-cadical = { path = "../../engines/slean-cadical" }
 
 [features]
 # slean-rt as the runtime: the frontend is linked into the pure-Rust binary (spec 002 FR28/FR29).

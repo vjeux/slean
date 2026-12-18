@@ -1142,6 +1142,7 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "slean-base",
+ "slean-cadical",
  "slean-db",
  "slean-image",
  "slean-init",
