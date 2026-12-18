@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Pattern.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): matching and unifying patterns (`Pattern.match?`,
 //! `Pattern.unify?`), and the structural definitional equality `isDefEqS` with Miller pattern
 //! unification.
@@ -8,10 +8,6 @@
 //! escapes), patterns built from declarations and proofs (`mkPatternFrom*`). Safe code over
 //! lean-types handles; its C entries are generated
 //! (by its `#[lean_export]` attributes).
-
-// v4.37 routes the unifier's entry points to their compiled originals (spec 036 FR4), which leaves
-// the Rust unifier unused in v4.37 builds.
-#![allow(dead_code)]
 
 use crate::core::rt::views::{ExprExt, LevelExt};
 use crate::meta::basic::MetaOps;
@@ -162,6 +158,8 @@ struct Unify<'p> {
     u_pending: Vec<(Level, Level)>,
     i_pending: Vec<(Expr, Expr)>,
     t_pending: Vec<usize>,
+    /// `max` level constraints delayed until the end of phase 1 (see `processLevel`).
+    u_delayed: Vec<(Level, Level)>,
     us: Vec<Level>,
     args: Vec<Expr>,
 }
@@ -244,6 +242,24 @@ fn has_assigned_uvars(assignment: &[Option<Level>], u: &Level) -> bool {
         }
         LevelView::Param { a0 } => match is_uvar_q(a0) {
             Some(uidx) if uidx < assignment.len() => assignment[uidx].is_some(),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// `hasUnassignedUVars assignment u`: `u` has unassigned uvars.
+fn has_unassigned_uvars(assignment: &[Option<Level>], u: &Level) -> bool {
+    if !u.has_param() {
+        return false;
+    }
+    match u.view() {
+        LevelView::Succ { a0 } => has_unassigned_uvars(assignment, a0),
+        LevelView::Max { a0, a1 } | LevelView::Imax { a0, a1 } => {
+            has_unassigned_uvars(assignment, a0) || has_unassigned_uvars(assignment, a1)
+        }
+        LevelView::Param { a0 } => match is_uvar_q(a0) {
+            Some(uidx) if uidx < assignment.len() => assignment[uidx].is_none(),
             _ => false,
         },
         _ => false,
@@ -340,10 +356,43 @@ fn try_postpone_max_cnstr(u: &mut Unify<'_>, l: &Level, v: &Level) -> bool {
     }
 }
 
-/// `processLevel u v`.
-fn process_level(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
+/// `processLevelCore u v`: solves `u =?= v`, `v` normalized. The uvars of `u` already assigned are
+/// substituted first: `processLevels [_uvar.0, max _uvar.0 _uvar.1] [0, u_1]` assigns `_uvar.0`
+/// before it reaches `max _uvar.0 _uvar.1`.
+fn process_level_core(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
     let l = subst_assigned_uvars_and_normalize(u, l);
-    process_level_go(s, u, &l, &crate::data::vocab::level::normalize(v))
+    process_level_go(s, u, &l, v)
+}
+
+/// `processLevel u v`. A `max` constraint with unassigned uvars is underdetermined
+/// (`max (_uvar.0+1) (_uvar.1+1) =?= max (max (u+1) (v+1)) (w+1)` is satisfied by
+/// `_uvar.0 := max u v`, but a later `Prod.{_uvar.0, _uvar.1} =?= Prod.{u, max v w}` requires
+/// `_uvar.0 := u`): it is delayed until the end of phase 1 (`processDelayedLevels`).
+fn process_level(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -> Res<bool> {
+    let v = crate::data::vocab::level::normalize(v);
+    if matches!(l.view(), LevelView::Max { .. })
+        && matches!(v.view(), LevelView::Max { .. })
+        && has_unassigned_uvars(&u.u_assignment, l)
+    {
+        u.u_delayed.push((l.clone(), v));
+        return Ok(true);
+    }
+    process_level_core(s, u, l, &v)
+}
+
+/// `processDelayedLevels`: solves the `max` constraints delayed by `processLevel`; one whose uvars
+/// are still unassigned is postponed to phase 2 (see `processLevelCore`).
+fn process_delayed_levels(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<bool> {
+    if u.u_delayed.is_empty() {
+        return Ok(true);
+    }
+    let delayed = u.u_delayed.clone();
+    for (l, v) in &delayed {
+        if !process_level_core(s, u, l, v)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// `processLevel.go u v`.
@@ -363,6 +412,12 @@ fn process_level_go(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, v: &Level) -
         (LevelView::Zero, LevelView::Imax { a1: v2, .. }) => process_level_go(s, u, &zero(), v2),
         (LevelView::Imax { a1: l2, .. }, LevelView::Zero) => process_level_go(s, u, l2, &zero()),
         (LevelView::Max { a0: l1, a1: l2 }, LevelView::Max { a0: v1, a1: v2 }) => {
+            // Decomposing guesses the values of unassigned uvars: the constraint is postponed until
+            // the types of the pattern variables have been checked at `mkPreResult`, which may
+            // assign them.
+            if try_postpone_max_cnstr(u, l, v) {
+                return Ok(true);
+            }
             if slean_leanobj::level::level_eq(l2, v1) {
                 process_level_go(s, u, l1, v2)
             } else if slean_leanobj::level::level_eq(l1, v2) {
@@ -459,6 +514,60 @@ fn is_quasi_offset_cnstr(p: &Expr, e: &Expr) -> bool {
     }
 }
 
+/// `instantiateLetsS e`: the `let` telescope `e` zeta-reduced in one pass
+/// (`let x₁ := v₁; …; let xₙ := vₙ; b` becomes `b[v₁, …, vₙ]`), `e` maximally shared and the
+/// result too.
+fn instantiate_lets_s(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
+    let mut subst: Vec<Expr> = Vec::new();
+    let mut e = e.clone();
+    loop {
+        let next = match e.view() {
+            ExprView::LetE { value, body, .. } => {
+                let v = instantiate_rev_beta_s(s, value, &LArray::from_vec(subst.clone()))?;
+                subst.push(v);
+                body.clone()
+            }
+            _ => return instantiate_rev_beta_s(s, &e, &LArray::from_vec(subst)),
+        };
+        e = next;
+    }
+}
+
+/// `instantiateLets e`: like `instantiateLetsS`, but `e` need not be maximally shared; the result
+/// is when `e` is.
+fn instantiate_lets(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
+    if crate::sym::sym_m::is_max_shared(s, e) {
+        return instantiate_lets_s(s, e);
+    }
+    let mut subst: Vec<Expr> = Vec::new();
+    let mut e = e.clone();
+    loop {
+        let next = match e.view() {
+            ExprView::LetE { value, body, .. } => {
+                let args = LArray::from_vec(subst.clone());
+                let v = crate::meta::infer_type::instantiate_beta_rev_range(
+                    value,
+                    0,
+                    subst.len(),
+                    &args,
+                );
+                subst.push(v);
+                body.clone()
+            }
+            _ => {
+                let args = LArray::from_vec(subst.clone());
+                return Ok(crate::meta::infer_type::instantiate_beta_rev_range(
+                    &e,
+                    0,
+                    subst.len(),
+                    &args,
+                ));
+            }
+        };
+        e = next;
+    }
+}
+
 /// `process p e`: phase 1, structural matching of the pattern subterm `p` against `e`.
 fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
     if crate::sym::expr_ptr::is_same_expr(p, e) {
@@ -472,11 +581,13 @@ fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool>
         ExprView::Bvar { de_bruijn_index } => Ok(assign_expr(u, bvar_idx(de_bruijn_index), e)),
         ExprView::Mdata { expr: p2, .. } => process(s, u, p2, e),
         ExprView::Const { decl_name, us } => Ok(process_const(s, u, decl_name, us, e)?
+            || check_let(s, u, p, e)?
             || check_let_var(s, u, p, e)?
             || check_mvar(s, u, p, e)?),
-        ExprView::Sort { u: l } => {
-            Ok(process_sort(s, u, l, e)? || check_let_var(s, u, p, e)? || check_mvar(s, u, p, e)?)
-        }
+        ExprView::Sort { u: l } => Ok(process_sort(s, u, l, e)?
+            || check_let(s, u, p, e)?
+            || check_let_var(s, u, p, e)?
+            || check_mvar(s, u, p, e)?),
         ExprView::App { .. } => Ok(process_app(s, u, p, e)? || check_mvar(s, u, p, e)?),
         ExprView::ForallE { .. } | ExprView::Lam { .. } | ExprView::Fvar { .. } => {
             u.e_pending.push((p.clone(), e.clone()));
@@ -491,6 +602,7 @@ fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool>
             throw_error(s, msg)
         }
         ExprView::Mvar { .. } | ExprView::Lit { .. } => Ok(slean_leanobj::expr_eq::expr_eqv(p, e)
+            || check_let(s, u, p, e)?
             || check_let_var(s, u, p, e)?
             || check_mvar(s, u, p, e)?),
         ExprView::LetE { .. } => crate::sym::sym_m::panic_default(
@@ -514,20 +626,6 @@ fn check_mvar(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bo
     }
 }
 
-/// `fvarId.getValue?` (the value of a `let`, not of a `have`).
-fn fvar_get_value(m: &mut MetaM<'_>, id: &FVarId) -> Res<Option<Expr>> {
-    let decl = crate::meta::imports::fvar_id_get_decl(m, id.clone())?;
-    Ok(decl_value(&decl))
-}
-
-/// `decl.value?` (`allowNondep := false`).
-fn decl_value(decl: &LocalDecl) -> Option<Expr> {
-    match decl.view() {
-        LocalDeclView::Ldecl { value, nondep, .. } if !nondep => Some(value.clone()),
-        _ => None,
-    }
-}
-
 /// `decl.index`.
 fn decl_index(decl: &LocalDecl) -> Nat {
     match decl.view() {
@@ -541,6 +639,16 @@ fn decl_is_let(decl: &LocalDecl) -> bool {
     matches!(decl.view(), LocalDeclView::Ldecl { nondep: false, .. })
 }
 
+/// `process.checkLet p e`: `e` a `let` telescope, zeta-reduced and matched.
+fn check_let(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
+    let e = consume_m_data(e);
+    if !matches!(e.view(), ExprView::LetE { .. }) {
+        return Ok(false);
+    }
+    let e2 = instantiate_lets_s(s, &e)?;
+    process(s, u, p, &e2)
+}
+
 /// `process.checkLetVar p e`.
 fn check_let_var(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool> {
     if !u.zeta_delta {
@@ -549,7 +657,7 @@ fn check_let_var(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res
     let ExprView::Fvar { fvar_id } = e.view() else {
         return Ok(false);
     };
-    let Some(value) = fvar_get_value(meta(s), fvar_id)? else {
+    let Some(value) = crate::sym::sym_m::get_let_value_s_q(s, fvar_id)? else {
         return Ok(false);
     };
     process(s, u, p, &value)
@@ -708,7 +816,7 @@ fn process_app_with_info(
     };
     let e2 = consume_m_data(e);
     let ExprView::App { r#fn: fe, arg: ae } = e2.view() else {
-        return check_let_var(s, u, p, e);
+        return Ok(check_let(s, u, p, e)? || check_let_var(s, u, p, e)?);
     };
     if !process_app_with_info(s, u, fp, fe, i.saturating_sub(1), info)? {
         return Ok(false);
@@ -746,7 +854,7 @@ fn process_app_default(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) 
     };
     let e2 = consume_m_data(e);
     let ExprView::App { r#fn: fe, arg: ae } = e2.view() else {
-        return check_let_var(s, u, p, e);
+        return Ok(check_let(s, u, p, e)? || check_let_var(s, u, p, e)?);
     };
     if !process_app_default(s, u, fp, fe)? {
         return Ok(false);
@@ -785,12 +893,19 @@ fn process_sort(s: &mut SymM<'_>, u: &mut Unify<'_>, l: &Level, e: &Expr) -> Res
 
 // ----- Structural level definitional equality (`MetaM`)
 
-/// `tryAssignLevelMVar u v`.
+/// `tryAssignLevelMVar u v`: assigns `u := v` when `u` is an assignable, unassigned level
+/// metavariable that does not occur in `v`.
 fn try_assign_level_mvar(m: &mut MetaM<'_>, u: &Level, v: &Level) -> bool {
     let LevelView::Mvar { a0: id } = u.view() else {
         return false;
     };
     if !is_level_mvar_assignable(m, id) {
+        return false;
+    }
+    if level_mvar_is_assigned(m, id) {
+        return false;
+    }
+    if v.has_mvar() && crate::data::vocab::level::occurs(u, v) {
         return false;
     }
     crate::meta::imports::assign_level_mvar(m, id.clone(), v.clone());
@@ -818,9 +933,12 @@ pub fn is_level_def_eq_s(m: &mut MetaM<'_>, u: &Level, v: &Level) -> Res<bool> {
         }
     };
     let zero = Level::zero;
+    if slean_leanobj::level::level_eq(u, v) {
+        return Ok(true);
+    }
     match (u.view(), v.view()) {
-        (LevelView::Param { a0: a }, LevelView::Param { a0: b }) => Ok(a == b),
-        (LevelView::Zero, LevelView::Zero) => Ok(true),
+        (LevelView::Param { .. }, LevelView::Param { .. }) => Ok(false),
+        (LevelView::Zero, LevelView::Zero) => unreachable!("equal levels returned above"),
         (LevelView::Succ { a0: a }, LevelView::Succ { a0: b }) => is_level_def_eq_s(m, a, b),
         (LevelView::Zero, LevelView::Succ { .. }) | (LevelView::Succ { .. }, LevelView::Zero) => {
             Ok(false)
@@ -852,7 +970,21 @@ pub fn is_level_def_eq_s(m: &mut MetaM<'_>, u: &Level, v: &Level) -> Res<bool> {
             if try_assign_level_mvar(m, u, v) || try_assign_level_mvar(m, v, u) {
                 Ok(true)
             } else {
-                try_normalize_first(m, &|_| Ok(false))
+                // `?u+1 =?= max (a+1) (b+1)` arises from `max` constraints postponed by
+                // `processLevelCore`.
+                try_normalize_first(m, &|m| {
+                    if let LevelView::Succ { a0: u1 } = u.view()
+                        && let Some(v1) = dec_level_q(v)
+                    {
+                        return is_level_def_eq_s(m, u1, &v1);
+                    }
+                    if let LevelView::Succ { a0: v1 } = v.view()
+                        && let Some(u1) = dec_level_q(u)
+                    {
+                        return is_level_def_eq_s(m, &u1, v1);
+                    }
+                    Ok(false)
+                })
             }
         }
     }
@@ -1101,6 +1233,9 @@ fn try_assign_miller_pattern(
     if !may_assign(s, t_fn, &v)? {
         return Ok(LBool::Undef);
     }
+    if !def_eq_occurs_check(s, d, mvar_id, &v)? {
+        return Ok(LBool::Undef);
+    }
     if d.mvars_to_check_type.iter().any(|m| m == mvar_id) {
         let decl = crate::meta::imports::mvar_id_get_decl(meta(s), mvar_id.clone())?;
         let ty = decl.r#type().clone();
@@ -1111,6 +1246,17 @@ fn try_assign_miller_pattern(
     }
     crate::meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), v)?;
     Ok(LBool::True)
+}
+
+/// `DefEqM.occursCheck mvarId s`: assigning `mvarId := s` does not create a cyclic assignment
+/// (`mvarId` does not occur in `s`, through assigned metavariables): `?n =?= ?n * ?n` must not
+/// assign `?n`. Skipped when matching, where the assignable metavariables are newer than the
+/// target's terms (see `DefEqM.Context.mvarsNew`).
+fn def_eq_occurs_check(s: &mut SymM<'_>, d: &DefEq, mvar_id: &MVarId, v: &Expr) -> Res<bool> {
+    if !d.unify {
+        return Ok(true);
+    }
+    crate::sym::occurs_check::occurs_check(s, mvar_id, v)
 }
 
 /// `isDefEqAppDefault t s`.
@@ -1144,6 +1290,9 @@ fn try_assign_unassigned(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res
             return Ok(false);
         }
         if !may_assign(s, t, v)? {
+            return Ok(false);
+        }
+        if !def_eq_occurs_check(s, d, mvar_id, v)? {
             return Ok(false);
         }
         crate::meta::imports::mvar_id_assign(meta(s), mvar_id.clone(), v.clone())?;
@@ -1314,12 +1463,12 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
                 if !decl_is_let(&decl1) && !decl_is_let(&decl2) {
                     Ok(false)
                 } else if decl_index(&decl1) < decl_index(&decl2) {
-                    let Some(val2) = decl_value(&decl2) else {
+                    let Some(val2) = crate::sym::sym_m::get_let_value_s_q(s, id2)? else {
                         return Ok(false);
                     };
                     is_def_eq_main(s, d, t, &val2)
                 } else {
-                    let Some(val1) = decl_value(&decl1) else {
+                    let Some(val1) = crate::sym::sym_m::get_let_value_s_q(s, id1)? else {
                         return Ok(false);
                     };
                     is_def_eq_main(s, d, &val1, v)
@@ -1360,16 +1509,6 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
             );
             throw_error(s, msg)
         }
-        (ExprView::LetE { .. }, _) | (_, ExprView::LetE { .. }) => {
-            let msg = crate::m!(
-                "unexpected let-declaration term during structural definitional equality",
-                crate::core::rt::message::indent_expr(t),
-                "\nand",
-                crate::core::rt::message::indent_expr(v),
-                "\npre-process and zeta-reduce them"
-            );
-            throw_error(s, msg)
-        }
         _ => {
             let t_fn = t.get_app_fn().clone();
             let s_fn = v.get_app_fn().clone();
@@ -1392,6 +1531,16 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
                 LBool::False => return Ok(false),
                 LBool::Undef => {}
             }
+            // Zeta-reduce only after the assignments above, so that `?m =?= let x := v; b`
+            // assigns the `let`.
+            if matches!(t.view(), ExprView::LetE { .. }) {
+                let t2 = instantiate_lets(s, t)?;
+                return is_def_eq_main(s, d, &t2, v);
+            }
+            if matches!(v.view(), ExprView::LetE { .. }) {
+                let v2 = instantiate_lets(s, v)?;
+                return is_def_eq_main(s, d, t, &v2);
+            }
             match is_def_eq_offset(s, d, t, v)? {
                 LBool::True => return Ok(true),
                 LBool::False => return Ok(false),
@@ -1401,7 +1550,7 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
                 if !d.zeta_delta {
                     return Ok(false);
                 }
-                let Some(val1) = fvar_get_value(meta(s), fvar_id)? else {
+                let Some(val1) = crate::sym::sym_m::get_let_value_s_q(s, fvar_id)? else {
                     return Ok(false);
                 };
                 is_def_eq_main(s, d, &val1, v)
@@ -1409,7 +1558,7 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
                 if !d.zeta_delta {
                     return Ok(false);
                 }
-                let Some(val2) = fvar_get_value(meta(s), fvar_id)? else {
+                let Some(val2) = crate::sym::sym_m::get_let_value_s_q(s, fvar_id)? else {
                     return Ok(false);
                 };
                 is_def_eq_main(s, d, t, &val2)
@@ -1502,12 +1651,14 @@ fn to_list<T: Value + Clone>(v: &[T]) -> lean_types::List<T> {
     l
 }
 
-/// `MkPreResultResult` (private).
+/// `MkPreResultResult` (private). `new_mvars` are all the metavariables created for unassigned
+/// pattern variables, `inst_mvars` included.
 enum PreResult {
     Failed,
     Success {
         mvars_to_check_type: Vec<MVarId>,
         inst_mvars: Vec<MVarId>,
+        new_mvars: Vec<MVarId>,
     },
 }
 
@@ -1530,6 +1681,7 @@ fn mk_pre_result(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<PreResult> {
     let mut args: Vec<Expr> = Vec::new();
     let mut mvars_to_check_type = Vec::new();
     let mut inst_mvars = Vec::new();
+    let mut new_mvars = Vec::new();
     let var_type = |i: usize| match var_types.get(i) {
         Some(t) => t.clone(),
         None => {
@@ -1571,6 +1723,7 @@ fn mk_pre_result(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<PreResult> {
             )?;
             let mvar = share_common(s, mvar)?;
             let id = mvar_id_bang(&mvar);
+            new_mvars.push(id.clone());
             if pattern_is_instance(pattern, i) {
                 inst_mvars.push(id.clone());
             }
@@ -1594,7 +1747,29 @@ fn mk_pre_result(s: &mut SymM<'_>, u: &mut Unify<'_>) -> Res<PreResult> {
     Ok(PreResult::Success {
         mvars_to_check_type,
         inst_mvars,
+        new_mvars,
     })
+}
+
+/// `instantiateNewMVarTypes newMVars`: the types of the metavariables `mkPreResult` created that are
+/// still unassigned (e.g., the new goals of `BackwardRule.apply`) instantiated. `mkPreResult`
+/// builds their types before the pending constraints are processed, which may assign the
+/// metavariables these types mention: `le_forall`'s pattern `p ⊑ ∀ x : β, q x` creates the goal
+/// `?h : ∀ x : ?β, p ⊑ ?q x` before `?β` and `?q` are assigned.
+fn instantiate_new_mvar_types(s: &mut SymM<'_>, new_mvars: &[MVarId]) -> Res<()> {
+    for id in new_mvars {
+        if mvar_is_assigned(meta(s), id) {
+            continue;
+        }
+        let ty = crate::meta::imports::mvar_id_get_decl(meta(s), id.clone())?
+            .r#type()
+            .clone();
+        let ty2 = instantiate_mvars_s(s, ty.clone())?;
+        if !crate::sym::expr_ptr::is_same_expr(&ty, &ty2) {
+            crate::meta::meta_basic::exports::mvar_id_set_type(meta(s), id.clone(), ty2)?;
+        }
+    }
+    Ok(())
 }
 
 /// `processPendingLevel`.
@@ -1710,10 +1885,11 @@ fn main(
         u_pending: Vec::new(),
         i_pending: Vec::new(),
         t_pending: Vec::new(),
+        u_delayed: Vec::new(),
         us: Vec::new(),
         args: Vec::new(),
     };
-    if !process(s, &mut u, p.pattern(), e)? {
+    if !(process(s, &mut u, p.pattern(), e)? && process_delayed_levels(s, &mut u)?) {
         return Ok(None);
     }
     match mk_pre_result(s, &mut u)? {
@@ -1721,14 +1897,19 @@ fn main(
         PreResult::Success {
             mvars_to_check_type,
             inst_mvars,
+            new_mvars,
         } => {
             if !process_pending(s, &mut u, &mvars_to_check_type)? {
                 return Ok(None);
             }
+            // An instance may still be assigned while processing pending constraints; only those
+            // that remain unresolved are reported, so that the caller decides whether that is
+            // fatal.
             let unresolved: Vec<MVarId> = inst_mvars
                 .into_iter()
                 .filter(|m| !mvar_is_assigned(meta(s), m))
                 .collect();
+            instantiate_new_mvar_types(s, &new_mvars)?;
             Ok(Some(MatchUnifyResult::mk(
                 to_list(&u.us),
                 LArray::from_vec(u.args),
@@ -1863,12 +2044,14 @@ fn list_of<T: Value + Clone>(v: Vec<T>) -> lean_types::List<T> {
     l
 }
 
-/// `preprocessDeclPattern declName zetaReduceLHSOnly`: the theorem's type with its universe
-/// parameters renamed `_uvar.i`, preprocessed and its levels normalized.
+/// `preprocessDeclPattern declName zetaReduceLHSOnly num?`: the theorem's type with its universe
+/// parameters renamed `_uvar.i`, preprocessed (`num?` binders the pattern variables) and its
+/// levels normalized.
 pub fn preprocess_decl_pattern(
     m: &mut MetaM<'_>,
     decl_name: &Name,
     zeta_reduce_lhs_only: bool,
+    num: Option<usize>,
 ) -> Res<(Vec<Name>, Expr)> {
     let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let cv = crate::data::vocab::declaration::to_constant_val(&info);
@@ -1881,17 +2064,18 @@ pub fn preprocess_decl_pattern(
             .collect(),
     );
     let ty = crate::meta::imports::instantiate_type_level_params(m, cv, us)?;
-    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
+    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false, num)?;
     let ty = crate::sym::util::entry_normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
 
-/// `preprocessExprPattern e levelParams₀ zetaReduceLHSOnly`.
+/// `preprocessExprPattern e levelParams₀ zetaReduceLHSOnly num?`.
 pub fn preprocess_expr_pattern(
     m: &mut MetaM<'_>,
     e: &Expr,
     level_params0: &lean_types::List<Name>,
     zeta_reduce_lhs_only: bool,
+    num: Option<usize>,
 ) -> Res<(Vec<Name>, Expr)> {
     let ty = crate::meta::imports::infer_type(m, e.clone())?;
     let n = level_params0.iter().count();
@@ -1903,7 +2087,7 @@ pub fn preprocess_expr_pattern(
             .collect(),
     );
     let ty = crate::meta::imports::expr_instantiate_level_params(&ty, level_params0, &us);
-    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false)?;
+    let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only, false, num)?;
     let ty = crate::sym::util::entry_normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
@@ -2078,23 +2262,18 @@ pub fn mk_pattern_from_decl(
     decl_name: &Name,
     num: Option<usize>,
 ) -> Res<Pattern> {
-    // spec 036 FR4: v4.37 passes `num?` on to `preprocessType`; held there.
-
-    let (level_params, ty) = preprocess_decl_pattern(m, decl_name, false)?;
+    let (level_params, ty) = preprocess_decl_pattern(m, decl_name, false, num)?;
     mk_pattern_from_type(m, &level_params, &ty, num)
 }
 
 /// `mkPatternFromExpr e levelParams num?`.
-#[allow(unreachable_code)]
 pub fn mk_pattern_from_expr(
     m: &mut MetaM<'_>,
     e: &Expr,
     level_params: &lean_types::List<Name>,
     num: Option<usize>,
 ) -> Res<Pattern> {
-    // spec 036 FR4: v4.37 passes `num?` on to `preprocessType`; held there.
-
-    let (level_params, ty) = preprocess_expr_pattern(m, e, level_params, false)?;
+    let (level_params, ty) = preprocess_expr_pattern(m, e, level_params, false, num)?;
     mk_pattern_from_type(m, &level_params, &ty, num)
 }
 
@@ -2188,7 +2367,7 @@ pub fn mk_pattern_from_decl_with_key<A>(
     select_key: impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, A)>,
     zeta_reduce_lhs_only: bool,
 ) -> Res<(Pattern, A)> {
-    let (level_params, ty) = preprocess_decl_pattern(m, decl_name, zeta_reduce_lhs_only)?;
+    let (level_params, ty) = preprocess_decl_pattern(m, decl_name, zeta_reduce_lhs_only, None)?;
     mk_pattern_from_type_with_key(m, &level_params, &ty, select_key)
 }
 
@@ -2200,7 +2379,8 @@ pub fn mk_pattern_from_expr_with_key<A>(
     select_key: impl FnOnce(&mut MetaM<'_>, &Expr) -> Res<(Expr, A)>,
     zeta_reduce_lhs_only: bool,
 ) -> Res<(Pattern, A)> {
-    let (level_params, ty) = preprocess_expr_pattern(m, e, level_params, zeta_reduce_lhs_only)?;
+    let (level_params, ty) =
+        preprocess_expr_pattern(m, e, level_params, zeta_reduce_lhs_only, None)?;
     mk_pattern_from_type_with_key(m, &level_params, &ty, select_key)
 }
 
@@ -2232,7 +2412,7 @@ pub fn mk_eq_pattern_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<(Patt
 pub fn entry_mk_pattern_from_decl(
     m: &mut MetaM<'_>,
     decl_name: Name,
-    num: &LOption<Nat>,
+    num: LOption<Nat>,
 ) -> Res<Pattern> {
     let num = num
         .get()
@@ -2245,13 +2425,13 @@ pub fn entry_mk_pattern_from_decl(
 pub fn entry_mk_pattern_from_expr(
     m: &mut MetaM<'_>,
     e: Expr,
-    level_params: lean_types::List<Name>,
-    num: &LOption<Nat>,
+    level_params: &lean_types::List<Name>,
+    num: LOption<Nat>,
 ) -> Res<Pattern> {
     let num = num
         .get()
         .map(|n| n.to_u64().map_or(usize::MAX, |v| v as usize));
-    mk_pattern_from_expr(m, &e, &level_params, num)
+    mk_pattern_from_expr(m, &e, level_params, num)
 }
 
 /// `mkEqPatternFromDecl declName` (the compiled signature's argument forms).
@@ -2273,8 +2453,12 @@ pub fn entry_preprocess_decl_pattern(
     m: &mut MetaM<'_>,
     decl_name: Name,
     zeta_reduce_lhs_only: bool,
+    num: LOption<Nat>,
 ) -> Res<lean_types::Prod<lean_types::List<Name>, Expr>> {
-    let (ps, ty) = preprocess_decl_pattern(m, &decl_name, zeta_reduce_lhs_only)?;
+    let num = num
+        .get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
+    let (ps, ty) = preprocess_decl_pattern(m, &decl_name, zeta_reduce_lhs_only, num)?;
     Ok(lean_types::Prod::new(list_of(ps), ty))
 }
 
@@ -2288,8 +2472,12 @@ pub fn entry_preprocess_expr_pattern(
     e: Expr,
     level_params0: lean_types::List<Name>,
     zeta_reduce_lhs_only: bool,
+    num: LOption<Nat>,
 ) -> Res<lean_types::Prod<lean_types::List<Name>, Expr>> {
-    let (ps, ty) = preprocess_expr_pattern(m, &e, &level_params0, zeta_reduce_lhs_only)?;
+    let num = num
+        .get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
+    let (ps, ty) = preprocess_expr_pattern(m, &e, &level_params0, zeta_reduce_lhs_only, num)?;
     Ok(lean_types::Prod::new(list_of(ps), ty))
 }
 

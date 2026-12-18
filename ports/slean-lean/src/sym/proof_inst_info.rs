@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): which arguments of a function are proofs or instances
 //! (`ProofInstInfo`), for constants and local declarations, cached in `Sym.State`, and the
 //! preprocessing of types for pattern matching (`preprocessType`).
@@ -40,20 +40,98 @@ fn app_of_arity<'e>(e: &'e Expr, c: &Name, n: usize) -> Option<(&'e Expr, Vec<Ex
     }
 }
 
-/// `preprocessType type zetaReduceLHSOnly zetaDelta`: the type with reducible constants
-/// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff`
-/// under the binders, when `zetaReduceLHSOnly`) and eta-reduced.
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Sym.preprocessType", boxed)]
+/// `zetaReduceExceptDomainHaves type num? zetaDelta` (private): `type` zeta-reduced, but for the
+/// `have`s of the domains of its first `num?` binders (all when `none`), which become the
+/// hypotheses of the pattern variables: a `let` there is turned into a `have` and kept.
+fn zeta_reduce_except_domain_haves(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    num: Option<usize>,
+    zeta_delta: bool,
+) -> Res<Expr> {
+    zeta_reduce_except_domain_haves_go(m, ty, num, Vec::new(), Vec::new(), zeta_delta)
+}
+
+/// `zetaReduceExceptDomainHaves.go type num? subst xs`: `subst` instantiates the loose bound
+/// variables of `type`; `xs` are the binders among them.
+fn zeta_reduce_except_domain_haves_go(
+    m: &mut MetaM<'_>,
+    ty: &Expr,
+    num: Option<usize>,
+    mut subst: Vec<Expr>,
+    xs: Vec<Expr>,
+    zeta_delta: bool,
+) -> Res<Expr> {
+    if num != Some(0) {
+        match ty.view() {
+            ExprView::ForallE {
+                binder_name,
+                binder_type,
+                body,
+                binder_info,
+            } => {
+                let d = slean_leanobj::instantiate::instantiate_rev(
+                    binder_type,
+                    &LArray::from_vec(subst.clone()),
+                );
+                let d = crate::meta::let_to_have::let_to_have(m, &d)?;
+                let d =
+                    crate::meta::transform::exports::zeta_reduce(m, d, zeta_delta, false, true)?;
+                let (body, bi) = (body.clone(), binder_info);
+                return m.with_local_decl(binder_name.clone(), bi, d, move |m, x| {
+                    let mut subst = subst;
+                    let mut xs = xs;
+                    subst.push(x.clone());
+                    xs.push(x);
+                    zeta_reduce_except_domain_haves_go(
+                        m,
+                        &body,
+                        num.map(|n| n.saturating_sub(1)),
+                        subst,
+                        xs,
+                        zeta_delta,
+                    )
+                });
+            }
+            ExprView::LetE { value, body, .. } => {
+                let v = slean_leanobj::instantiate::instantiate_rev(
+                    value,
+                    &LArray::from_vec(subst.clone()),
+                );
+                subst.push(v);
+                return zeta_reduce_except_domain_haves_go(m, body, num, subst, xs, zeta_delta);
+            }
+            _ => {}
+        }
+    }
+    let e = slean_leanobj::instantiate::instantiate_rev(ty, &LArray::from_vec(subst));
+    let e = crate::meta::transform::exports::zeta_reduce(m, e, zeta_delta, true, true)?;
+    // `mkForallFVars xs e` (usedOnly false; usedLetOnly and generalizeNondepLet true;
+    // binderInfoForMVars `.implicit`).
+    crate::meta::binding::exports::mk_forall_fvars(
+        m,
+        &LArray::from_vec(xs),
+        e,
+        false,
+        true,
+        true,
+        lean_types::lean::expr::BinderInfo::from_repr(1),
+    )
+}
+
+/// `preprocessType type zetaReduceLHSOnly zetaDelta num?`: the type, its assigned metavariables
+/// instantiated first (a metavariable in a pattern is an opaque constant), with reducible constants
+/// unfolded, beta-reduced, zeta-reduced (only the left-hand side of an equation or `Iff` under the
+/// binders, when `zetaReduceLHSOnly`; otherwise but for the `have`s of the domains of its first
+/// `num?` binders, the pattern variables) and eta-reduced.
 pub fn preprocess_type(
     m: &mut MetaM<'_>,
     ty: Expr,
     zeta_reduce_lhs_only: bool,
     zeta_delta: bool,
+    num: Option<usize>,
 ) -> Res<Expr> {
-    // spec 036 FR4: v4.37's `preprocessType` (instantiateMVars first; domain `have`s kept) is held
-    // there: Rust callers reach its compiled original, `num? := none`.
-
+    let ty = m.instantiate_mvars(ty);
     let ty = crate::sym::sym_m::entry_unfold_reducible(m, ty)?;
     let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
     let ty = if zeta_reduce_lhs_only {
@@ -107,9 +185,24 @@ pub fn preprocess_type(
             crate::meta::transform::exports::zeta_reduce(m, outer, zeta_delta, true, true)
         })?
     } else {
-        crate::meta::transform::exports::zeta_reduce(m, ty, zeta_delta, true, true)?
+        zeta_reduce_except_domain_haves(m, &ty, num, zeta_delta)?
     };
     eta_reduce_all(m.inner_mut(), ty)
+}
+
+/// The export of `preprocessType type zetaReduceLHSOnly zetaDelta num?`.
+#[lean_obj::lean_export("Lean.Meta.Sym.preprocessType", boxed)]
+pub fn entry_preprocess_type(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+    zeta_reduce_lhs_only: bool,
+    zeta_delta: bool,
+    num: LOption<lean_obj::Nat>,
+) -> Res<Expr> {
+    let num = num
+        .get()
+        .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
+    preprocess_type(m, ty, zeta_reduce_lhs_only, zeta_delta, num)
 }
 
 /// `e.cleanupAnnotations` (`match_expr`'s discriminant): `mdata` and `optParam`-like
@@ -152,6 +245,7 @@ pub fn mk_proof_inst_info_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<LOption<P
         crate::data::vocab::declaration::ci_type(&info),
         false,
         false,
+        None,
     )?;
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))
 }

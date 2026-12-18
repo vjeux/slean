@@ -6,15 +6,12 @@
 //! Safe code over lean-types handles, calling slean-meta;
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
-use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
 use crate::sym::alpha_share_builder::mk_fvar_s;
 use crate::sym::instantiate_s::instantiate_rev_s;
-use crate::sym::is_class::is_class;
 use crate::sym::sym_m::fvar_id_bang;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalContext;
@@ -156,17 +153,17 @@ fn mk_value_and_assign(
     Ok(())
 }
 
-/// `introCore.updateLocalInsts localInsts fvar type`.
+/// `introCore.updateLocalInsts localInsts fvar type` (`isClass?` is monadic since v4.37).
 fn update_local_insts(
-    env: &LeanEnvironment,
+    s: &mut SymM<'_>,
     mut local_insts: Vec<LocalInstance>,
     fvar: &Expr,
     ty: &Expr,
-) -> Vec<LocalInstance> {
-    if let Some(class_name) = is_class(env.clone(), ty).get() {
+) -> Res<Vec<LocalInstance>> {
+    if let Some(class_name) = crate::sym::is_class::is_class_m(s.inner_mut(), ty)?.get() {
         local_insts.push(LocalInstance::mk(class_name.clone(), fvar.clone()));
     }
-    local_insts
+    Ok(local_insts)
 }
 
 /// `introCore mvarId max names hygienic` (private): introduces at most `max` leading binders,
@@ -185,7 +182,6 @@ pub fn intro_core(
     if max == 0 {
         return Ok((Vec::new(), mvar_id));
     }
-    let env = s.inner().inner().env();
     let mvar_decl =
         crate::meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
     let mut lctx = mvar_decl.lctx().clone();
@@ -221,7 +217,7 @@ pub fn intro_core(
                 );
                 let fvar = mk_fvar_s(s, fvar_id)?;
                 fvars.push(fvar.clone());
-                local_insts = update_local_insts(&env, local_insts, &fvar, &t);
+                local_insts = update_local_insts(s, local_insts, &fvar, &t)?;
                 ty = body;
                 i += 1;
             }
@@ -255,7 +251,7 @@ pub fn intro_core(
                 );
                 let fvar = mk_fvar_s(s, fvar_id)?;
                 fvars.push(fvar.clone());
-                local_insts = update_local_insts(&env, local_insts, &fvar, &t);
+                local_insts = update_local_insts(s, local_insts, &fvar, &t)?;
                 ty = body;
                 i += 1;
             }

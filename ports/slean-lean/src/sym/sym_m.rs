@@ -23,7 +23,7 @@ use lean_types::ProdApi;
 use lean_types::init::prelude::{Name, Result as EResult, ResultView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -395,6 +395,67 @@ pub fn share_common_inc(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
         Ok(r) => Ok(r),
         Err(_) => repair_and_share(s, e, Cache::empty()),
     }
+}
+
+/// `isMaxShared e` (Lean v4.37.0's `src/Lean/Meta/Sym/SymM.lean`): `e` is in the table of
+/// maximally shared terms. Only the root is looked up: a term enters the table only after its
+/// subterms.
+pub fn is_max_shared(s: &mut SymM<'_>, e: &Expr) -> bool {
+    use crate::sym::alpha_share_common_safe::{Set, find};
+    s.with_state(|st| {
+        find(Set::cast_ref(st.share().set()), e)
+            .is_some_and(|prev| crate::sym::expr_ptr::is_same_expr(&prev, e))
+    })
+}
+
+/// The export of `isMaxShared e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isMaxShared", boxed)]
+pub fn entry_is_max_shared(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
+    Ok(is_max_shared(s, e))
+}
+
+/// `getLetValueS? fvarId` (Lean v4.37.0's `src/Lean/Meta/Sym/SymM.lean`): the value of the
+/// let-variable `fvarId`, maximally shared. A local context that `SymM` did not preprocess, e.g.,
+/// the one of a `grind` goal, may contain values that are not: they are shared once and cached in
+/// the state's `letValue`.
+pub fn get_let_value_s_q(s: &mut SymM<'_>, fvar_id: &FVarId) -> Res<Option<Expr>> {
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let Some(v) = crate::meta::meta_basic::exports::fvar_id_get_value_q(
+        s.inner_mut(),
+        fvar_id.clone(),
+        false,
+    )?
+    .get()
+    .cloned() else {
+        return Ok(None);
+    };
+    if is_max_shared(s, &v) {
+        return Ok(Some(v));
+    }
+    let cached = s.with_state(|st| {
+        PersistentHashMap::<FVarId, Expr>::cast_ref(st.let_value())
+            .find(fvar_id)
+            .cloned()
+    });
+    if let Some(v) = cached {
+        return Ok(Some(v));
+    }
+    let v = share_common(s, v)?;
+    let (k, v2) = (fvar_id.clone(), v.clone());
+    s.state().update(|st| {
+        let m = PersistentHashMap::<FVarId, Expr>::from_obj(st.let_value().clone()).insert(k, v2);
+        st.with_let_value(m.into_obj())
+    });
+    Ok(Some(v))
+}
+
+/// The export of `getLetValueS? fvarId`.
+#[lean_obj::lean_export("Lean.Meta.Sym.getLetValueS?", boxed)]
+pub fn entry_get_let_value_s_q(s: &mut SymM<'_>, fvar_id: FVarId) -> Res<lean_types::Option<Expr>> {
+    Ok(lean_types::Option::from_option(get_let_value_s_q(
+        s, &fvar_id,
+    )?))
 }
 
 /// `share e` (`shareCommonInc`).

@@ -1,5 +1,6 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/IsClass.lean` (Copyright Amazon.com, Inc. or its
-//! affiliates, Apache 2.0): `isClass?` without reduction or metavariable instantiation.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/IsClass.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0): `isClass?` without reduction, instantiating metavariables only when the
+//! head of the conclusion is an assigned one.
 //!
 //! Safe code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
@@ -10,29 +11,7 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 
-/// `isClass? env type`: the class at the head of `type`, under binders, `let`s and annotations.
-#[lean_obj::lean_export("Lean.Meta.Sym.isClass?", boxed)]
-pub fn is_class(env: LeanEnvironment, ty: &Expr) -> LOption<Name> {
-    let mut e = ty;
-    loop {
-        match e.view() {
-            ExprView::LetE { body, .. } => e = body,
-            ExprView::ForallE { body, .. } => e = body,
-            ExprView::Mdata { expr, .. } => e = expr,
-            ExprView::App { r#fn, .. } => e = r#fn,
-            ExprView::Const { decl_name, .. } => {
-                return if crate::env::class::is_class(env, decl_name) {
-                    LOption::some(decl_name.clone())
-                } else {
-                    LOption::none()
-                };
-            }
-            _ => return LOption::none(),
-        }
-    }
-}
-
-/// `getConclusionHead e` (v4.37): the head of the conclusion of `e`, under binders, `let`s,
+/// `getConclusionHead e`: the head of the conclusion of `e`, under binders, `let`s,
 /// annotations and applications, without reduction.
 fn conclusion_head(e: &Expr) -> Expr {
     let mut e = e;
@@ -46,7 +25,7 @@ fn conclusion_head(e: &Expr) -> Expr {
     }
 }
 
-/// `isClassHead? env head` (v4.37).
+/// `isClassHead? env head`.
 fn is_class_head(env: LeanEnvironment, head: &Expr) -> LOption<Name> {
     match head.view() {
         ExprView::Const { decl_name, .. } if crate::env::class::is_class(env, decl_name) => {
@@ -56,9 +35,8 @@ fn is_class_head(env: LeanEnvironment, head: &Expr) -> LOption<Name> {
     }
 }
 
-/// `isClass? type` at `MetaM` (v4.37's form, spec 036 FR4): the class at the head of the
-/// conclusion of `type`, instantiating `type`'s metavariables only when that head is an assigned
-/// (or delayed-assigned) one. On v4.36 it is [`is_class`] (no instantiation).
+/// `isClass? type`: the class at the head of the conclusion of `type`, instantiating `type`'s
+/// metavariables only when that head is an assigned (or delayed-assigned) one.
 pub fn is_class_m(
     m: &mut lean_types::monad::MetaM<'_>,
     ty: &Expr,
@@ -84,7 +62,8 @@ pub fn is_class_m(
     }
 }
 
-/// `isClass? type`'s v4.37 entry (`MetaM`).
+/// The export of `isClass? type`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isClass?", boxed)]
 pub fn entry_is_class_m(
     m: &mut lean_types::monad::MetaM<'_>,
     ty: Expr,
