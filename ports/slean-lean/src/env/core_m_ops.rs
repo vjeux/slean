@@ -2100,6 +2100,61 @@ pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()
     Ok(())
 }
 
+/// `Core.shouldCheckDeprecated ref`: whether deprecated constants and syntax are reported at `ref`
+/// (`Context.checkDeprecated`: always, only at syntax written by the user, or never).
+pub fn should_check_deprecated(m: &CoreM<'_>, r: &lean_types::init::prelude::Syntax) -> bool {
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::core_m::DeprecationCheck;
+    match m.ctx().check_deprecated() {
+        DeprecationCheck::All => true,
+        DeprecationCheck::UserWritten => matches!(
+            slean_init::core_data::init::prelude::syntax_get_head_info(r).view(),
+            SourceInfoView::Original { .. }
+        ),
+        DeprecationCheck::None => false,
+    }
+}
+
+/// The export of `Core.shouldCheckDeprecated`.
+#[lean_obj::lean_export("Lean.Core.shouldCheckDeprecated", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
+pub fn entry_should_check_deprecated(
+    m: &mut CoreM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+) -> CoreResult<bool> {
+    Ok(should_check_deprecated(m, r))
+}
+
+/// `Core.checkDeprecatedAt ref declName`: `checkDeprecatedAtRef`'s function (`Linter.Deprecated`'s
+/// `checkDeprecatedAt`, once it is initialized) on `ref` and `declName`.
+pub fn check_deprecated_at(
+    m: &mut CoreM<'_>,
+    r: &lean_types::init::prelude::Syntax,
+    decl_name: &Name,
+) -> CoreResult<()> {
+    use lean_obj::Value as _;
+    let f = lean_obj::monad::LeanRef::<Obj>::new(
+        crate::env::core_m_startup::CHECK_DEPRECATED_AT_REF
+            .get()
+            .clone(),
+    )
+    .expect("checkDeprecatedAtRef: an IO.Ref")
+    .get();
+    lean_obj::closure::Closure::from_obj(f)
+        .call(m, vec![r.clone().into_obj(), decl_name.clone().into_obj()])
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
+/// The export of `Core.checkDeprecatedAt`.
+#[lean_obj::lean_export("Lean.Core.checkDeprecatedAt", boxed)]
+pub fn entry_check_deprecated_at(
+    m: &mut CoreM<'_>,
+    r: lean_types::init::prelude::Syntax,
+    decl_name: Name,
+) -> CoreResult<()> {
+    check_deprecated_at(m, &r, &decl_name)
+}
+
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "core_m_ops/derived.rs"]
 pub mod derived;

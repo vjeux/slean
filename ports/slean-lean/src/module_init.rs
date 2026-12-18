@@ -1351,6 +1351,7 @@ lean_obj::lean_module_init! {
             l_Lean_Elab_inServer,
             l_Lean_internal_cmdlineSnapshots,
             l_Lean_Core_debug_moduleNameAtTimeout,
+            l_Lean_Core_checkDeprecatedAtRef,
             l_Lean_Core_stderrAsMessages,
             l_Lean_compileDeclsRef,
         ];
@@ -1373,6 +1374,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Core_instMonadCoreM,
             exported l_Lean_Core_instAddMessageContextCoreM,
             init l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_2405441116____hygCtx___hyg_4_ -> l_Lean_Core_debug_moduleNameAtTimeout,
+            init l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_671519807____hygCtx___hyg_2_ -> l_Lean_Core_checkDeprecatedAtRef,
             init l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_768847207____hygCtx___hyg_4_ -> l_Lean_Core_stderrAsMessages,
             init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2_ -> l_Lean_compileDeclsRef,
             init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_660971656____hygCtx___hyg_2_,

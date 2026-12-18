@@ -1,6 +1,6 @@
 //! Startup code of `Lean.CoreM` (src/Lean/CoreM.lean): its `register_builtin_option`s, its
-//! `registerTraceClass` initializers and `compileDeclsRef`'s. Ported by compiler-ir (elab-do's
-//! init steps, the coordinator's finish-line split).
+//! `registerTraceClass` initializers, `compileDeclsRef`'s and `checkDeprecatedAtRef`'s. Ported by
+//! compiler-ir (elab-do's init steps, the coordinator's finish-line split).
 
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
@@ -115,4 +115,42 @@ pub fn init_fn_compile_decls_uninit(
             "call to compileDecls with uninitialized compileDeclsRef",
         )),
     )
+}
+
+lean_obj::import! {
+    /// `checkDeprecatedAtRef`'s initial value (`Core.initFn._lam_0`) as a closure.
+    pap fn check_deprecated_at_noop_pap() -> lean_obj::closure::Closure =
+        "l___private_Lean_CoreM_0__Lean_Core_initFn___lam__0_00___x40_Lean_CoreM_671519807____hygCtx___hyg_2____boxed" / 5;
+}
+
+lean_obj::global! {
+    /// `Core.checkDeprecatedAtRef : IO.Ref (Syntax → Name → CoreM Unit)`.
+    pub static CHECK_DEPRECATED_AT_REF: Obj = "l_Lean_Core_checkDeprecatedAtRef";
+}
+
+/// `builtin_initialize checkDeprecatedAtRef : IO.Ref (Syntax → Name → CoreM Unit) ← IO.mkRef
+/// fun _ _ => pure ()` (`Lean.Linter.Deprecated` sets the ref at its own initialization, which
+/// breaks the import cycle: the modules it imports can report deprecated constants).
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.671519807._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_check_deprecated_at_ref() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    Ok(st_mk_ref(check_deprecated_at_noop_pap().into_obj()))
+}
+
+/// `checkDeprecatedAtRef`'s initial value (`Core.initFn._lam_0`): `fun _ _ => pure ()`.
+#[lean_obj::lean_export(
+    "_private.Lean.CoreM.0.Lean.Core.initFn._lam_0._@.Lean.CoreM.671519807._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+pub fn init_fn_check_deprecated_at_noop(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    _ref: &Obj,
+    _decl_name: &Obj,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    Ok(())
 }
