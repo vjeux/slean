@@ -850,3 +850,10 @@ pub mod lean_consts {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "basic/derived.rs"]
 pub mod derived;
+
+/// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.elabConfig.evalConfigItem", module = "Lean.Elab.Tactic.Do.VCGen.Basic")] pub c_l_vcgen_evalconfigitem "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.elabConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::lean_std::tactic::r#do::syntax::Config as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+}

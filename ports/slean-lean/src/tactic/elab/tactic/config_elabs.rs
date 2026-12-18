@@ -129,3 +129,28 @@ pub mod exports {
         elab_lift_lets_config, elab_norm_cast_config, elab_omega_config, elab_rewrite_config,
     };
 }
+
+/// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.elabRewriteConfig.evalConfigItem", module = "Lean.Elab.Tactic.Rewrite")] pub c_l_rewrite_evalconfigitem "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.elabRewriteConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::meta::defs::Config as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.elabLiftLetsConfig.evalConfigItem", module = "Lean.Elab.Tactic.Lets")] pub c_l_liftlets_evalconfigitem "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.elabLiftLetsConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::meta_types::LiftLetsConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.elabExtractLetsConfig.evalConfigItem", module = "Lean.Elab.Tactic.Lets")] pub c_l_extractlets_evalconfigitem "_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.elabExtractLetsConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::meta_types::ExtractLetsConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabLibrarySearchConfig.evalConfigItem", module = "Lean.Elab.Tactic.LibrarySearch")] pub c_l_librarysearch_evalconfigitem "_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.elabLibrarySearchConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::tactics::LibrarySearchConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.elabOmegaConfig.evalConfigItem", module = "Lean.Elab.Tactic.Omega.Frontend")] pub c_l_omega_evalconfigitem "_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.elabOmegaConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::meta::defs::OmegaConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabNormCastConfig.evalConfigItem", module = "Lean.Elab.Tactic.NormCast")] pub c_l_normcast_evalconfigitem "_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.elabNormCastConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::meta_types::NormCastConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.elabConstructorConfig.evalConfigItem", module = "Lean.Elab.Tactic.ElabTerm")] pub c_l_constructor_evalconfigitem "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.elabConstructorConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::tactics::ConstructorConfigCfg as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+}

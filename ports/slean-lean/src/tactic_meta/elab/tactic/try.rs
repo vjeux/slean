@@ -4783,3 +4783,10 @@ pub mod lean_consts {
         ctor(0, [v2101_x_2.clone(), v2101_x_1.clone()], 0).finish()
     } }
 }
+
+/// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.elabTryConfig.evalConfigItem", module = "Lean.Elab.Tactic.Try")] pub c_l_try_evalconfigitem "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.elabTryConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::r#try::Config as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+}

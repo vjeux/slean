@@ -146,13 +146,16 @@ fn config_elab(
     log: bool,
 ) -> TacticResult<Obj> {
     let log = log && t.recover();
-    // `where omit proc, suspend, discharge`.
-    let view = crate::elab::config_eval::engine::View {
+    let c = t.inner_mut().inner_mut().inner_mut();
+    crate::elab::config_eval::engine::elab_config(c, ty, &view(), cfg, init, log)
+}
+
+/// The elaborators' `where omit proc, suspend, discharge`.
+fn view() -> crate::elab::config_eval::engine::View {
+    crate::elab::config_eval::engine::View {
         omit: vec!["proc", "suspend", "discharge"],
         handlers: Vec::new(),
-    };
-    let c = t.inner_mut().inner_mut().inner_mut();
-    crate::elab::config_eval::engine::elab_config(c, ty, &view, cfg, init, log)
+    }
 }
 
 /// `elabConfig cfg init logExceptions` (`declare_config_elab elabConfig SolveByElimConfig`).
@@ -487,4 +490,14 @@ pub mod exports {
     fn _obj(o: Obj) -> Obj {
         o
     }
+}
+
+/// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.elabConfig.evalConfigItem", module = "Lean.Elab.Tactic.SolveByElim")] pub c_l_solvebyelim_evalconfigitem "_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.elabConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<super::SolveByElimConfig as lean_types::derive_config::LeanConfigTy>::TY, &super::view())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig.evalConfigItem", module = "Lean.Elab.Tactic.SolveByElim")] pub c_l_applyrules_evalconfigitem "_private.Lean.Elab.Tactic.SolveByElim.0.Lean.Elab.Tactic.SolveByElim.elabApplyRulesConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<super::ApplyRulesConfig as lean_types::derive_config::LeanConfigTy>::TY, &super::view())
+    } }
 }

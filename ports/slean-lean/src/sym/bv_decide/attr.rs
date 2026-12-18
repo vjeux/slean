@@ -278,3 +278,13 @@ pub fn entry_sym_int_to_bit_vec_name() -> Name {
 pub fn entry_meta_int_to_bit_vec_name() -> Name {
     meta_int_to_bit_vec_name()
 }
+
+/// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.elabBVDecideConfig.evalConfigItem", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_bvdecide_evalconfigitem "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.elabBVDecideConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.elabEprConfig.evalConfigItem", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_epr_evalconfigitem "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.elabEprConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::lean_std::tactic::bv_decide::syntax::EprConfig as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+}

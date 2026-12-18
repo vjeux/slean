@@ -299,3 +299,10 @@ pub mod lean_consts {
         ctor(0, [v2022_x_2.clone(), v2022_x_1.clone()], 0).finish()
     } }
 }
+
+/// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.elabImpossibleConfig.evalConfigItem", module = "Lean.Elab.Tactic.Impossible")] pub c_l_impossible_evalconfigitem "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.elabImpossibleConfig.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::init::tactics::ImpossibleConfigCfg as lean_types::derive_config::LeanConfigTy>::TY, &crate::elab::config_eval::engine::View::default())
+    } }
+}

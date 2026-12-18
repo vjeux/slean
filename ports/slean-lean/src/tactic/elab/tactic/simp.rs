@@ -2631,12 +2631,28 @@ pub fn elab_d_simp_config_core(
     init: lean_types::lean::elab::tactic::simp::DSimpConfigWithOptions,
     log: bool,
 ) -> TacticResult<lean_types::lean::elab::tactic::simp::DSimpConfigWithOptions> {
+    use lean_types::lean::elab::tactic::simp::DSimpConfigWithOptions;
+    let log = log && t.recover();
+    let c = t.inner_mut().inner_mut().inner_mut();
+    crate::elab::config_eval::engine::elab_config(
+        c,
+        &<DSimpConfigWithOptions as lean_types::derive_config::LeanConfigTy>::TY,
+        &d_simp_config_view(),
+        cfg,
+        init.into_obj(),
+        log,
+    )
+    .map(DSimpConfigWithOptions::from_obj)
+}
+
+/// `elabDSimpConfigCore`'s `where` clause: `config` evaluated as a `DSimp.Config`, the user
+/// options through their handlers, `userConfig` omitted.
+fn d_simp_config_view() -> crate::elab::config_eval::engine::View {
     use crate::elab::config_eval::engine::{Handler, View};
     use lean_types::lean::elab::tactic::simp::{
         DSimpConfigWithOptions, DSimpConfigWithOptionsApi as _,
     };
     use std::sync::Arc;
-    let log = log && t.recover();
     let mut handlers = vec![Handler {
         key: "config",
         wildcard: false,
@@ -2661,20 +2677,10 @@ pub fn elab_d_simp_config_core(
                 .into_obj()
         },
     ));
-    let view = View {
+    View {
         omit: vec!["userConfig"],
         handlers,
-    };
-    let c = t.inner_mut().inner_mut().inner_mut();
-    crate::elab::config_eval::engine::elab_config(
-        c,
-        &<DSimpConfigWithOptions as lean_types::derive_config::LeanConfigTy>::TY,
-        &view,
-        cfg,
-        init.into_obj(),
-        log,
-    )
-    .map(DSimpConfigWithOptions::from_obj)
+    }
 }
 
 /// `Meta.withTrackingZetaDeltaSet s x` at `TacticM` (through `mapMetaM`): with an empty `s`,
@@ -2805,3 +2811,11 @@ pub mod lean_consts {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "simp/derived.rs"]
 pub mod derived;
+
+/// The `evalConfigItem` constant (`def_eval_config_item`, private) of `elabDSimpConfigCore`: the
+/// `EvalConfigItem` its body uses, as compiled code reads it (spec 035 FR10).
+pub mod eval_config_items {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDSimpConfigCore.evalConfigItem", module = "Lean.Elab.Tactic.Simp")] pub c_l_dsimp_evalconfigitem "_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDSimpConfigCore.evalConfigItem" = {
+        crate::elab::config_eval::engine::eval_config_item(&<lean_types::lean::elab::tactic::simp::DSimpConfigWithOptions as lean_types::derive_config::LeanConfigTy>::TY, &super::d_simp_config_view())
+    } }
+}
