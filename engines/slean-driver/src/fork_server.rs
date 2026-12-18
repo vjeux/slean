@@ -76,7 +76,20 @@ fn socket_path() -> Option<PathBuf> {
         .collect();
     env.sort();
     env.hash(&mut h);
-    Some(dir.join(format!("fork-{:016x}.sock", h.finish())))
+    let name = format!("fork-{:016x}.sock", h.finish());
+    // A socket's path holds at most 107 bytes, and an import parent's and a run's sockets are
+    // named longer beside it: a runtime directory too deep for them falls back to `/tmp`'s.
+    if dir.join(&name).as_os_str().len() > 90 {
+        let uid = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").ok()?);
+        let tmp = PathBuf::from(format!("/tmp/slean-{uid}"));
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&tmp)
+            .ok()?;
+        return Some(tmp.join(name));
+    }
+    Some(dir.join(name))
 }
 
 /// Starts the fork server of `sock` (unless another process just did), detached in a process

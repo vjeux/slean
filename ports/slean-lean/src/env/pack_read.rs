@@ -58,13 +58,13 @@ pub struct PackMat {
 /// reaches persistent, `markPersistent`; [`freeze`] marks them all).
 #[derive(Default)]
 struct Memo {
-    strs: Vec<Option<LString>>,
-    nats: Vec<Option<Nat>>,
-    names: Vec<Option<Name>>,
-    levels: Vec<Option<Level>>,
-    exprs: Vec<Option<Expr>>,
-    values: Vec<Option<Obj>>,
-    consts: Vec<Option<ConstantInfo>>,
+    strs: Lazy<LString>,
+    nats: Lazy<Nat>,
+    names: Lazy<Name>,
+    levels: Lazy<Level>,
+    exprs: Lazy<Expr>,
+    values: Lazy<Obj>,
+    consts: Lazy<ConstantInfo>,
     level_lists: HashMap<u32, List<Level>>,
     mdatas: HashMap<u32, KVMap>,
     syntax: HashMap<u32, Syntax>,
@@ -73,16 +73,89 @@ struct Memo {
 impl Memo {
     /// Lets go of every reference the memo holds without releasing it, its tables freed.
     fn forget(self) {
-        self.strs.into_iter().flatten().for_each(std::mem::forget);
-        self.nats.into_iter().flatten().for_each(std::mem::forget);
-        self.names.into_iter().flatten().for_each(std::mem::forget);
-        self.levels.into_iter().flatten().for_each(std::mem::forget);
-        self.exprs.into_iter().flatten().for_each(std::mem::forget);
-        self.values.into_iter().flatten().for_each(std::mem::forget);
-        self.consts.into_iter().flatten().for_each(std::mem::forget);
+        self.strs.into_values().for_each(std::mem::forget);
+        self.nats.into_values().for_each(std::mem::forget);
+        self.names.into_values().for_each(std::mem::forget);
+        self.levels.into_values().for_each(std::mem::forget);
+        self.exprs.into_values().for_each(std::mem::forget);
+        self.values.into_values().for_each(std::mem::forget);
+        self.consts.into_values().for_each(std::mem::forget);
         self.level_lists.into_values().for_each(std::mem::forget);
         self.mdatas.into_values().for_each(std::mem::forget);
         self.syntax.into_values().for_each(std::mem::forget);
+    }
+}
+
+/// A memo table of a pack's table of `len` rows, in chunks of [`CHUNK`] slots made when a slot of
+/// theirs is first written: a memo holds what the rows its imports reach need, not a slot of
+/// every row of the pack (Mathlib's package pack has over 100 million expressions, and the
+/// zygote's build threads each open it).
+struct Lazy<T> {
+    len: usize,
+    chunks: Vec<Option<Box<[Option<T>]>>>,
+    /// The slot of a row no chunk holds yet.
+    empty: Option<T>,
+}
+
+/// The slots of a [`Lazy`] chunk.
+const CHUNK: usize = 4096;
+
+impl<T> Default for Lazy<T> {
+    fn default() -> Self {
+        Lazy::new(0)
+    }
+}
+
+impl<T> Lazy<T> {
+    fn new(len: usize) -> Lazy<T> {
+        Lazy {
+            len,
+            chunks: std::iter::repeat_with(|| None)
+                .take(len.div_ceil(CHUNK))
+                .collect(),
+            empty: None,
+        }
+    }
+
+    fn get(&self, i: usize) -> Option<&Option<T>> {
+        if i >= self.len {
+            return None;
+        }
+        Some(match &self.chunks[i / CHUNK] {
+            Some(c) => &c[i % CHUNK],
+            None => &self.empty,
+        })
+    }
+
+    fn get_mut(&mut self, i: usize) -> Option<&mut Option<T>> {
+        if i >= self.len {
+            return None;
+        }
+        let c = self.chunks[i / CHUNK]
+            .get_or_insert_with(|| std::iter::repeat_with(|| None).take(CHUNK).collect());
+        Some(&mut c[i % CHUNK])
+    }
+
+    /// The objects it holds.
+    fn into_values(self) -> impl Iterator<Item = T> {
+        self.chunks
+            .into_iter()
+            .flatten()
+            .flat_map(|c| c.into_vec())
+            .flatten()
+    }
+}
+
+impl<T> std::ops::Index<usize> for Lazy<T> {
+    type Output = Option<T>;
+    fn index(&self, i: usize) -> &Option<T> {
+        self.get(i).expect("a row of the pack's table")
+    }
+}
+
+impl<T> std::ops::IndexMut<usize> for Lazy<T> {
+    fn index_mut(&mut self, i: usize) -> &mut Option<T> {
+        self.get_mut(i).expect("a row of the pack's table")
     }
 }
 
@@ -139,13 +212,13 @@ impl PackMat {
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
         let n_consts = pack.consts().map_err(|e| fail(path, &e))?.len();
         let memo = Memo {
-            strs: vec![None; n_strs as usize],
-            nats: vec![None; n_nats as usize],
-            names: vec![None; tt.n_names as usize],
-            levels: vec![None; tt.n_levels as usize],
-            exprs: vec![None; tt.n_exprs as usize],
-            values: vec![None; n_values as usize],
-            consts: vec![None; n_consts as usize],
+            strs: Lazy::new(n_strs as usize),
+            nats: Lazy::new(n_nats as usize),
+            names: Lazy::new(tt.n_names as usize),
+            levels: Lazy::new(tt.n_levels as usize),
+            exprs: Lazy::new(tt.n_exprs as usize),
+            values: Lazy::new(n_values as usize),
+            consts: Lazy::new(n_consts as usize),
             ..Default::default()
         };
         Ok(PackMat {
@@ -1226,9 +1299,25 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
             jobs.push((walked.path, walked.row));
         }
     }
-    // The packs the closure was read from, let go of: the build threads open their own.
-    release_open();
     let n = jobs.len();
+    // A few modules (a request adding a header's own after an earlier one's) are built here,
+    // from the packs this thread keeps open across requests: their rows shared with the modules
+    // built before are built once, and no thread is started for them.
+    if n <= ON_THIS_THREAD {
+        for (path, row) in &jobs {
+            let held = PackMat::open(path)?;
+            for ir in [false, true] {
+                let parts = held
+                    .parts_of(*row, ir, usize::MAX)
+                    .map_err(|e| fail(path, &e))?;
+                keep_parts(path, held.pack.content_id, *row, ir, &parts);
+            }
+        }
+        DONE.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(done_key);
+        return Ok(n);
+    }
     let before = task_count();
     // At most 8: each thread's memo of a package pack builds again the rows its modules share
     // with another thread's modules (more threads, more copies of the shared rows).
@@ -1301,6 +1390,10 @@ pub fn header_key(file: &Path) -> Option<Vec<String>> {
     key.sort();
     Some(key)
 }
+
+/// The most modules [`preload_file`] builds on its own thread; more are built on threads of their
+/// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
+const ON_THIS_THREAD: usize = 512;
 
 /// What a walk of [`preload_file`] learned of a module held by a pack: the pack, its content id
 /// then, the module's row and the modules it imports.

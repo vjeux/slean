@@ -80,6 +80,12 @@ struct Zygote {
     /// spec 042 FR4: in a fork server's pristine zygote, the import parent of each header (its
     /// imports' names) and its socket. The pristine zygote imports nothing itself.
     parents: Option<std::collections::HashMap<Vec<String>, PathBuf>>,
+    /// In an import parent, the pristine zygote's socket: where a run goes back to when the
+    /// import parent can fork no more runs.
+    pristine: Option<PathBuf>,
+    /// An import parent that can fork no more runs: its socket removed, it ends once its runs
+    /// did.
+    retired: bool,
 }
 
 /// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
@@ -108,6 +114,8 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         sigchld,
         workers: Vec::new(),
         parents: idle.map(|_| std::collections::HashMap::new()),
+        pristine: None,
+        retired: false,
     };
     {
         let mut out = std::io::stdout().lock();
@@ -132,7 +140,7 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
             }
             let done = match idle {
                 None => nix::unistd::getppid() != parent,
-                Some(idle) => z.workers.is_empty() && active.elapsed() > idle,
+                Some(idle) => z.workers.is_empty() && (z.retired || active.elapsed() > idle),
             };
             if done {
                 // Its own socket (an import parent's is not the one it was started with), and
@@ -269,6 +277,19 @@ impl Zygote {
         }
         match slean_rt::task::fork_runtime() {
             Err(e) => {
+                // spec 042 FR4: an import parent whose import left threads behind (a cold
+                // import's decode pools) can fork no run: it sends the run back to the pristine
+                // zygote, which forks a fresh import parent (the import warm by then), and
+                // retires.
+                if let Some(pristine) = &self.pristine {
+                    answer(
+                        &conn,
+                        serde_json::json!({ "redirect": pristine.to_string_lossy() }),
+                    );
+                    let _ = std::fs::remove_file(&self.socket);
+                    self.retired = true;
+                    return None;
+                }
                 answer(&conn, serde_json::json!({ "declined": e }));
                 None
             }
@@ -340,7 +361,7 @@ impl Zygote {
                 std::mem::forget(conn);
                 let old = std::mem::replace(&mut self.listener, listener);
                 std::mem::forget(old);
-                self.socket = sock;
+                self.pristine = Some(std::mem::replace(&mut self.socket, sock));
                 self.parents = None;
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
                 None
@@ -475,8 +496,12 @@ pub fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
     let mut line = String::new();
     control.read_line(&mut line).ok()?;
     let mut first: serde_json::Value = serde_json::from_str(&line).ok()?;
-    // spec 042 FR4: a fork server's pristine zygote sends the run to its header's import parent.
-    if let Some(to) = first.get("redirect").and_then(|v| v.as_str()) {
+    // spec 042 FR4: a fork server's pristine zygote sends the run to its header's import parent,
+    // and an import parent that can fork no more runs sends it back (a few hops at most).
+    for _ in 0..4 {
+        let Some(to) = first.get("redirect").and_then(|v| v.as_str()) else {
+            break;
+        };
         let mut c = UnixStream::connect(to).ok()?;
         writeln!(c, "{req}").ok()?;
         control = BufReader::new(c);
