@@ -483,28 +483,6 @@ fn derives_lake_config(attrs: &[syn::Attribute]) -> bool {
         })
 }
 
-/// Whether a macro of items compiles its body on the default Lean version: a version gate
-/// (`slean_version::if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`) that includes it, or any other
-/// macro (`lean_items!`); `if_else_ge_*` (two branches) is not read.
-fn on_default_version(path: &syn::Path) -> bool {
-    let Some(name) = path.segments.last().map(|s| s.ident.to_string()) else {
-        return true;
-    };
-    let default = slean_base::lean_release::MINOR;
-    let n = |p: &str| name.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
-    if name.starts_with("if_else_") {
-        false
-    } else if let Some(v) = n("if_ge_4_") {
-        default >= v
-    } else if let Some(v) = n("if_lt_4_") {
-        default < v
-    } else if let Some(v) = n("if_4_") {
-        default == v
-    } else {
-        true
-    }
-}
-
 fn collect_renames(items: &[syn::Item], out: &mut HashMap<String, String>) {
     fn tree(t: &syn::UseTree, out: &mut HashMap<String, String>) {
         match t {
@@ -1074,17 +1052,6 @@ fn walk(
                         .map_err(|e| format!("{}: {e}", file.display()))?;
                 } else if m.ident.is_some() {
                     // A `macro_rules!` definition (collected before the walk).
-                } else if let Some(branch) = version_branch(&m.mac) {
-                    // `if_else_ge_4_36!({ … } else { … })`: the default version's branch.
-                    if let Ok(f) = syn::parse2::<syn::File>(branch) {
-                        walk(&f.items, module, cx, out)?;
-                    }
-                } else if is_version_gate(&m.mac.path) {
-                    if on_default_version(&m.mac.path)
-                        && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
-                    {
-                        walk(&f.items, module, cx, out)?;
-                    }
                 } else if let Some(def) = macro_named(&m.mac.path, cx) {
                     // An invocation of a crate's own macro (this file's, this crate's, or another
                     // workspace crate's exported one): the items it writes, as rustc would expand
@@ -1150,42 +1117,6 @@ fn unread_invocation(file: &Path, m: &syn::ItemMacro, why: &str) -> String {
     )
 }
 
-/// Whether a macro is one of slean-version's gates (`if_ge_4_35!`, `if_lt_4_37!`, `if_4_36!`,
-/// `if_else_ge_4_36!`).
-fn is_version_gate(path: &syn::Path) -> bool {
-    path.segments.last().is_some_and(|s| {
-        let n = s.ident.to_string();
-        ["if_ge_4_", "if_lt_4_", "if_4_", "if_else_"]
-            .iter()
-            .any(|p| n.starts_with(p))
-    })
-}
-
-/// The branch the default version compiles of `if_else_ge_4_N!({ then } else { els })` (also
-/// `if_else_lt_4_N!`, `if_else_4_N!`).
-fn version_branch(mac: &syn::Macro) -> Option<proc_macro2::TokenStream> {
-    let name = mac.path.segments.last()?.ident.to_string();
-    let rest = name.strip_prefix("if_else_")?;
-    let default = slean_base::lean_release::MINOR;
-    let v = |p: &str| rest.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
-    let then = if let Some(n) = v("ge_4_") {
-        default >= n
-    } else if let Some(n) = v("lt_4_") {
-        default < n
-    } else {
-        default == v("4_")?
-    };
-    let toks: Vec<proc_macro2::TokenTree> = mac.tokens.clone().into_iter().collect();
-    match toks.as_slice() {
-        [
-            proc_macro2::TokenTree::Group(a),
-            proc_macro2::TokenTree::Ident(e),
-            proc_macro2::TokenTree::Group(b),
-        ] if e == "else" => Some(if then { a.stream() } else { b.stream() }),
-        _ => None,
-    }
-}
-
 thread_local! {
     /// Every crate's own `macro_rules!`, by crate directory, read once (`macro_named`).
     static CRATE_MACROS: std::cell::RefCell<
@@ -1197,7 +1128,7 @@ thread_local! {
 fn crate_macros(dir: &Path) -> std::rc::Rc<Macros> {
     let read = || {
         let mut out = HashMap::new();
-        for f in default_files(&dir.join("src")) {
+        for f in source_files(&dir.join("src")) {
             if let Ok(text) = std::fs::read_to_string(&f)
                 && text.contains("macro_rules!")
                 && let Ok(parsed) = syn::parse_file(&text)
@@ -1251,65 +1182,17 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
     }
 }
 
-/// The source files of a crate that only another Lean version compiles: a module declared inside a
-/// version gate that excludes the default version (`slean_version::if_ge_4_37! { pub mod v437; }`),
-/// with every file under it (`v437.rs`, `v437/`).
-fn gated_out(files: &[PathBuf]) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    for f in files {
-        let Ok(text) = std::fs::read_to_string(f) else {
-            continue;
-        };
-        if !text.contains("if_") {
-            continue;
-        }
-        let Ok(parsed) = syn::parse_file(&text) else {
-            continue;
-        };
-        // Where this file's `mod x;` items live.
-        let dir = match f.file_name().and_then(|n| n.to_str()) {
-            Some("lib.rs" | "main.rs" | "mod.rs") => f.parent().map(Path::to_path_buf),
-            _ => Some(f.with_extension("")),
-        };
-        let Some(dir) = dir else {
-            continue;
-        };
-        for item in &parsed.items {
-            let syn::Item::Macro(m) = item else {
-                continue;
-            };
-            if on_default_version(&m.mac.path) {
-                continue;
-            }
-            let Ok(body) = syn::parse2::<syn::File>(m.mac.tokens.clone()) else {
-                continue;
-            };
-            for i in &body.items {
-                if let syn::Item::Mod(md) = i
-                    && md.content.is_none()
-                {
-                    out.push(dir.join(format!("{}.rs", md.ident)));
-                    out.push(dir.join(md.ident.to_string()));
-                }
-            }
-        }
-    }
-    out
-}
-
-/// A crate's source files the default Lean version compiles, sorted.
-fn default_files(src: &Path) -> Vec<PathBuf> {
+/// A crate's source files, sorted.
+fn source_files(src: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     rs_files(src, &mut files);
-    let gated = gated_out(&files);
-    files.retain(|f| !gated.iter().any(|g| f == g || f.starts_with(g)));
     files
 }
 
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     let src = dir.join("src");
-    let files = default_files(&src);
+    let files = source_files(&src);
     let path_mods = path_attr_modules(&src, &files);
     let mut out = CrateSource::default();
     for f in files {
@@ -2393,8 +2276,7 @@ fn import_sites_of(
     }
 }
 
-/// The `import!` items (`out`) and `global!` statics (`globals`) of `items` that the default
-/// version compiles.
+/// The `import!` items (`out`) and `global!` statics (`globals`) of `items`.
 fn walk_imports(
     items: &[syn::Item],
     file: &Path,
@@ -2411,10 +2293,8 @@ fn walk_imports(
                 global_sites_of(m.mac.tokens.clone(), file, globals)
             }
             syn::Item::Macro(m) => {
-                // A macro of items (`if_ge_4_35! { … }`), when the default version compiles it.
-                if on_default_version(&m.mac.path)
-                    && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
-                {
+                // A macro of items (`lean_items! { … }`).
+                if let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone()) {
                     walk_imports(&f.items, file, out, globals, errors);
                 }
             }
@@ -2471,7 +2351,7 @@ pub(crate) fn check_imports(
         .collect();
     crates.sort();
     for c in crates {
-        for f in default_files(&c.join("src")) {
+        for f in source_files(&c.join("src")) {
             let Ok(text) = std::fs::read_to_string(&f) else {
                 continue;
             };
@@ -2619,15 +2499,12 @@ mod tests {
     use super::*;
 
     /// spec 016: the symbols abi-verify checks against the IR's declarations: every `import!`
-    /// item's (a `pap` too) and every `global!` static's, inside a module or a function, and
-    /// not those of a version gate the default version compiles out.
+    /// item's (a `pap` too) and every `global!` static's, inside a module, a function or an item
+    /// macro.
     #[test]
     fn imports_and_globals_name_their_symbols() {
-        let src = format!(
-            "mod m {{\n    lean_obj::import! {{\n        fn f(a: Obj) -> Obj = \"l_A_f\";\n        pap fn g() -> Closure = \"l_A_g___boxed\" / 2;\n    }}\n    lean_obj::global! {{\n        pub static X: lean_obj::Obj = \"l_A_x\";\n    }}\n}}\nfn h() {{\n    lean_obj::global! {{ static Y: lean_obj::Obj = \"l_A_y\"; }}\n}}\nslean_version::if_ge_4_{}! {{\n    lean_obj::global! {{ static Z: lean_obj::Obj = \"l_A_z\"; }}\n}}\n",
-            slean_base::lean_release::MINOR + 1
-        );
-        let parsed = syn::parse_file(&src).unwrap();
+        let src = "mod m {\n    lean_obj::import! {\n        fn f(a: Obj) -> Obj = \"l_A_f\";\n        pap fn g() -> Closure = \"l_A_g___boxed\" / 2;\n    }\n    lean_obj::global! {\n        pub static X: lean_obj::Obj = \"l_A_x\";\n    }\n}\nfn h() {\n    lean_obj::global! { static Y: lean_obj::Obj = \"l_A_y\"; }\n}\nlean_items! {\n    lean_obj::global! { static Z: lean_obj::Obj = \"l_A_z\"; }\n}\n";
+        let parsed = syn::parse_file(src).unwrap();
         let (mut sites, mut globals, mut errors) = (Vec::new(), Vec::new(), Vec::new());
         walk_imports(
             &parsed.items,
@@ -2644,7 +2521,7 @@ mod tests {
         assert_eq!(imports, [("l_A_f", false), ("l_A_g___boxed", true)]);
         let globals: Vec<(usize, &str)> =
             globals.iter().map(|(_, l, s)| (*l, s.as_str())).collect();
-        assert_eq!(globals, [(7, "l_A_x"), (11, "l_A_y")]);
+        assert_eq!(globals, [(7, "l_A_x"), (11, "l_A_y"), (14, "l_A_z")]);
     }
 
     /// spec 016: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its

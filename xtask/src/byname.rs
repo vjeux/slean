@@ -1211,109 +1211,6 @@ fn delegations(code: &str, body_at: usize, body: &str) -> Vec<(usize, String, St
     out
 }
 
-/// Blanks out the `slean_version::if_*!` arms that Lean version 4.`default_minor` compiles out,
-/// preserving newlines so reported line numbers stay exact (spec 036 FR4, spec 040): a
-/// single-arm gate (`if_ge_4_N!`, `if_lt_4_N!`, `if_4_N!`) whose condition fails, and the arm of a
-/// two-arm one (`if_else_ge_4_N!({ then } else { els })`, also `if_else_lt_4_N!`,
-/// `if_else_4_N!`) not taken. A port that forwards to another version's compiled original in such
-/// an arm does not recurse in the default all-Rust binary (and is held on that version).
-fn blank_non_default_version_arms(code: &str, default_minor: usize) -> String {
-    let mut out = code.as_bytes().to_vec();
-    let blank_span = |buf: &mut [u8], start: usize, end: usize| {
-        for c in &mut buf[start..end] {
-            if *c != b'\n' {
-                *c = b' ';
-            }
-        }
-    };
-    let matching_close = |buf: &[u8], open: usize| -> Option<usize> {
-        let (o, c) = match buf.get(open).copied()? {
-            b'{' => (b'{', b'}'),
-            b'(' => (b'(', b')'),
-            b'[' => (b'[', b']'),
-            _ => return None,
-        };
-        let mut depth = 0usize;
-        for (idx, &ch) in buf.iter().enumerate().skip(open) {
-            if ch == o {
-                depth += 1;
-            } else if ch == c {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(idx + 1);
-                }
-            }
-        }
-        None
-    };
-    let skip_ws = |buf: &[u8], mut i: usize| -> usize {
-        while i < buf.len() && buf[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        i
-    };
-    let mut pos = 0;
-    while let Some(k) = std::str::from_utf8(&out[pos..])
-        .ok()
-        .and_then(|s| s.find("if_"))
-    {
-        let at = pos + k;
-        pos = at + 3;
-        if at > 0 && is_ident(out[at - 1]) {
-            continue;
-        }
-        // The gate's name up to its `!`: `if_[else_](ge_4_|lt_4_|4_)<minor>`.
-        let name_end = (at..out.len())
-            .find(|&i| !is_ident(out[i]))
-            .unwrap_or(out.len());
-        if out.get(name_end) != Some(&b'!') {
-            continue;
-        }
-        let name = String::from_utf8_lossy(&out[at + 3..name_end]).to_string();
-        let (two_arm, cond) = match name.strip_prefix("else_") {
-            Some(c) => (true, c.to_string()),
-            None => (false, name),
-        };
-        let minor = |p: &str| cond.strip_prefix(p).and_then(|n| n.parse::<usize>().ok());
-        let compiled = if let Some(n) = minor("ge_4_") {
-            default_minor >= n
-        } else if let Some(n) = minor("lt_4_") {
-            default_minor < n
-        } else if let Some(n) = minor("4_") {
-            default_minor == n
-        } else {
-            continue;
-        };
-        let open = skip_ws(&out, name_end + 1);
-        let Some(end) = matching_close(&out, open) else {
-            continue;
-        };
-        if !two_arm {
-            if !compiled {
-                blank_span(&mut out, open + 1, end - 1);
-            }
-        } else {
-            let then_open = skip_ws(&out, open + 1);
-            let Some(then_end) = matching_close(&out, then_open) else {
-                continue;
-            };
-            if !compiled {
-                blank_span(&mut out, then_open + 1, then_end - 1);
-            } else {
-                let after_then = skip_ws(&out, then_end);
-                if out.get(after_then..after_then + 4) == Some(b"else") {
-                    let else_open = skip_ws(&out, after_then + 4);
-                    if let Some(else_end) = matching_close(&out, else_open) {
-                        blank_span(&mut out, else_open + 1, else_end - 1);
-                    }
-                }
-            }
-        }
-        pos = name_end;
-    }
-    String::from_utf8(out).unwrap_or_default()
-}
-
 /// The finish tree's self-recursive delegations (spec 040).
 pub fn recursions(root: &Path) -> Vec<Recursion> {
     let provs = providers(root);
@@ -1339,12 +1236,7 @@ pub fn recursions(root: &Path) -> Vec<Recursion> {
             .entry(file.clone())
             .or_insert_with(|| {
                 std::fs::read_to_string(&file)
-                    .map(|t| {
-                        blank_non_default_version_arms(
-                            &blank_comments(&t),
-                            slean_base::lean_release::MINOR,
-                        )
-                    })
+                    .map(|t| blank_comments(&t))
                     .unwrap_or_default()
             })
             .clone();
@@ -1470,48 +1362,5 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
                 symbol: name.to_string(),
             });
         }
-    }
-}
-
-#[cfg(test)]
-mod version_arm_tests {
-    use super::blank_non_default_version_arms;
-
-    /// spec 036 FR4, spec 040: version-gated branches the default version compiles out are blanked
-    /// for the self-recursion check while preserving line numbers and that version's own calls;
-    /// the default is the branch's release, so v4.37 keeps what v4.36 blanks.
-    #[test]
-    fn non_default_version_arms_are_blanked_for_recursion_check() {
-        let src = "\
-fn f() {
-    slean_version::if_ge_4_37! {
-        return v437_orig();
-    }
-    slean_version::if_else_ge_4_37!({
-        v437_held()
-    } else {
-        v436_port()
-    });
-    slean_version::if_else_ge_4_36!({
-        v436_kept()
-    } else {
-        v435_held()
-    });
-}
-";
-        let out = blank_non_default_version_arms(src, 36);
-        assert_eq!(out.lines().count(), src.lines().count());
-        assert!(!out.contains("v437_orig"));
-        assert!(!out.contains("v437_held"));
-        assert!(!out.contains("v435_held"));
-        assert!(out.contains("v436_port"));
-        assert!(out.contains("v436_kept"));
-        let out = blank_non_default_version_arms(src, 37);
-        assert_eq!(out.lines().count(), src.lines().count());
-        assert!(out.contains("v437_orig"));
-        assert!(out.contains("v437_held"));
-        assert!(out.contains("v436_kept"));
-        assert!(!out.contains("v436_port"));
-        assert!(!out.contains("v435_held"));
     }
 }

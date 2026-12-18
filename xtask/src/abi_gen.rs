@@ -2982,68 +2982,20 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
-        // Only what the default Lean version compiles: a `slean_version` gate's other versions
-        // name symbols no default build needs (v4.37's `resolveLocalName` specialization named
-        // 24 compiler-made functions, spec 016).
         let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() else {
             continue;
         };
-        default_version_symbols(tokens, &mut out);
+        symbol_literals(tokens, &mut out);
     }
     out
 }
 
-/// The `"l_…"` symbol literals of `tokens` that the default Lean version compiles: a
-/// `slean_version` gate (`if_ge_4_m!`, `if_lt_4_m!`, `if_else_ge_4_m!({ … } else { … })`) keeps
-/// the default version's code only.
-fn default_version_symbols(
-    tokens: proc_macro2::TokenStream,
-    out: &mut std::collections::BTreeSet<String>,
-) {
+/// The `"l_…"` symbol literals of `tokens`, in every group.
+fn symbol_literals(tokens: proc_macro2::TokenStream, out: &mut std::collections::BTreeSet<String>) {
     use proc_macro2::TokenTree;
-    let default_minor = slean_base::lean_release::MINOR as u32;
-    let toks: Vec<TokenTree> = tokens.into_iter().collect();
-    let mut i = 0;
-    while i < toks.len() {
-        if let TokenTree::Ident(id) = &toks[i]
-            && let Some(TokenTree::Punct(bang)) = toks.get(i + 1)
-            && bang.as_char() == '!'
-            && let Some(TokenTree::Group(g)) = toks.get(i + 2)
-        {
-            let name = id.to_string();
-            let minor = |p: &str| name.strip_prefix(p).and_then(|m| m.parse::<u32>().ok());
-            if let Some(m) = minor("if_else_ge_4_") {
-                // `({ first } else { second })`: the first block from 4.m, the second before.
-                let blocks: Vec<proc_macro2::Group> = g
-                    .stream()
-                    .into_iter()
-                    .filter_map(|t| match t {
-                        TokenTree::Group(b) if b.delimiter() == proc_macro2::Delimiter::Brace => {
-                            Some(b)
-                        }
-                        _ => None,
-                    })
-                    .collect();
-                let pick = if default_minor >= m { 0 } else { 1 };
-                if let Some(b) = blocks.get(pick) {
-                    default_version_symbols(b.stream(), out);
-                }
-                i += 3;
-                continue;
-            }
-            let gate = minor("if_ge_4_")
-                .map(|m| default_minor >= m)
-                .or_else(|| minor("if_lt_4_").map(|m| default_minor < m));
-            if let Some(compiled) = gate {
-                if compiled {
-                    default_version_symbols(g.stream(), out);
-                }
-                i += 3;
-                continue;
-            }
-        }
-        match &toks[i] {
-            TokenTree::Group(g) => default_version_symbols(g.stream(), out),
+    for t in tokens {
+        match t {
+            TokenTree::Group(g) => symbol_literals(g.stream(), out),
             TokenTree::Literal(l) => {
                 let lit = l.to_string();
                 if let Some(sym) = lit.strip_prefix('"').and_then(|l| l.strip_suffix('"'))
@@ -3055,7 +3007,6 @@ fn default_version_symbols(
             }
             _ => {}
         }
-        i += 1;
     }
 }
 
