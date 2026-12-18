@@ -15,7 +15,6 @@ pub mod lean_consts {
     lean_obj::global! {
         pub static G_L_LEAN_BINDERIDENT: lean_obj::Obj = "l_Lean_binderIdent";
         pub static G_L_LEAN_PARSER_ATTR_GRINDMOD: lean_obj::Obj = "l_Lean_Parser_Attr_grindMod";
-        pub static G_L_LEAN_PARSER_TACTIC_BVTYPES: lean_obj::Obj = "l_Lean_Parser_Tactic_bvTypes";
         pub static G_L_LEAN_PARSER_TACTIC_CASEARG: lean_obj::Obj = "l_Lean_Parser_Tactic_caseArg";
         pub static G_L_LEAN_PARSER_TACTIC_CONFIGITEM: lean_obj::Obj = "l_Lean_Parser_Tactic_configItem";
         pub static G_L_LEAN_PARSER_TACTIC_OPTCONFIG: lean_obj::Obj = "l_Lean_Parser_Tactic_optConfig";
