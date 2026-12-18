@@ -2191,7 +2191,7 @@ fn named(r: &str) -> Option<LString> {
 pub fn named_character_reference_q(r: LString) -> LOption<LString> {
     LOption::from_option(named(r.as_str()))
 }
-/// `characterReference?.digit? c`.
+/// `numericCharacterReference?.digit?`'s value of the decimal or hexadecimal digit `c`.
 fn digit(c: char) -> Option<u32> {
     match c {
         '0'..='9' => Some(c as u32 - '0' as u32),
@@ -2200,21 +2200,77 @@ fn digit(c: char) -> Option<u32> {
         _ => None,
     }
 }
-/// `characterReference?.numeric radix ref i`.
-fn numeric(radix: u32, digits: &str) -> Option<LString> {
-    let mut n: u32 = 0;
-    for c in digits.chars() {
-        let d = digit(c)?;
+/// `numericCharacterReference?.digit? c` (private, src/Lean/Data/Html/CharRef.lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.CharRef.0.Lean.Html.numericCharacterReference?.digit?",
+    boxed
+)]
+fn numeric_character_reference_q_digit_q(c: char) -> LOption<lean_obj::Nat> {
+    LOption::from_option(digit(c).map(|d| lean_obj::Nat::small(d as usize)))
+}
+/// `numericCharacterReference?.numeric radix ref i`: the number that the digits of `ref` (bytes
+/// `b`) from byte `i` on denote in base `radix`, capped at 0x110000 (one past the largest code
+/// point); `none` when there are no digits or one is not a digit of the base. Characters are read
+/// as `String.Pos.Raw.get'` and `next'` read them.
+fn numeric(radix: u64, b: &[u8], mut i: usize) -> Option<u64> {
+    use slean_rt::string as rt;
+    if i >= b.len() {
+        return None;
+    }
+    let mut n: u64 = 0;
+    while i < b.len() {
+        let c = rt::decode_at(b, i).map_or(rt::CHAR_DEFAULT, |(c, _)| c);
+        let d = u64::from(digit(char::from_u32(c)?)?);
         if d >= radix {
             return None;
         }
-        n = n * radix + d;
-        if n > 0x10FFFF {
-            return None;
-        }
+        n = n.saturating_mul(radix).saturating_add(d).min(0x110000);
+        i += rt::utf8_width(b[i]);
+    }
+    Some(n)
+}
+/// `numericCharacterReference?.numeric radix ref i` (private, src/Lean/Data/Html/CharRef.lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.CharRef.0.Lean.Html.numericCharacterReference?.numeric",
+    boxed
+)]
+fn numeric_character_reference_q_numeric(
+    radix: &lean_obj::Nat,
+    r: &LString,
+    i: lean_types::init::prelude::PosRaw,
+) -> LOption<lean_obj::Nat> {
+    let radix = radix.to_u64().unwrap_or(u64::MAX);
+    let i = i.byte_idx().to_small().unwrap_or(usize::MAX);
+    LOption::from_option(numeric(radix, r.as_bytes(), i).map(lean_obj::Nat::from_u64))
+}
+/// `numericCharacterReference? ref`'s number: `#` and decimal digits, or `#x` or `#X` and
+/// hexadecimal digits.
+fn numeric_ref(b: &[u8]) -> Option<u64> {
+    if b.first() != Some(&b'#') {
+        return None;
+    }
+    match b.get(1)? {
+        b'x' | b'X' => numeric(16, b, 2),
+        _ => numeric(10, b, 1),
+    }
+}
+/// `numericCharacterReference? ref`: the number that the body `ref` of a numeric character
+/// reference `&ref;` denotes, in decimal (`&#123;`) or hexadecimal (`&#x7B;`) notation, not
+/// checked to be a Unicode scalar value (a number above U+10FFFF is 0x110000); `none` when `ref`
+/// is not `#` or `#x` followed by one or more digits.
+#[lean_obj::lean_export("Lean.Html.numericCharacterReference?", boxed)]
+pub fn numeric_character_reference_q(r: &LString) -> LOption<lean_obj::Nat> {
+    LOption::from_option(numeric_ref(r.as_bytes()).map(lean_obj::Nat::from_u64))
+}
+/// `characterReference?.scalar? n`: the character `n` denotes, as a string, unless `n` is above
+/// U+10FFFF or the character is U+0000, U+000D, a noncharacter, or a control other than ASCII
+/// whitespace.
+fn scalar(n: u64) -> Option<LString> {
+    if n > 0x10FFFF {
+        return None;
     }
     // `Char.ofNat n`: a surrogate is `'\0'`.
-    let c = char::from_u32(n).map_or(0, |c| c as u32);
+    let c = char::from_u32(n as u32).map_or(0, |c| c as u32);
     if c == 0
         || c == 0x0D
         || is_non_character_u(c)
@@ -2222,20 +2278,22 @@ fn numeric(radix: u32, digits: &str) -> Option<LString> {
     {
         return None;
     }
-    char::from_u32(c).map(|c| LString::new(&c.to_string()))
+    char::from_u32(c).map(|c| LString::new(c.encode_utf8(&mut [0; 4])))
 }
-/// `characterReference? ref`: `#` and decimal or `#x`/`#X` and hexadecimal digits, or a name.
+/// `characterReference?.scalar? n` (private, src/Lean/Data/Html/CharRef.lean).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Html.CharRef.0.Lean.Html.characterReference?.scalar?",
+    boxed
+)]
+fn character_reference_q_scalar_q(n: &lean_obj::Nat) -> LOption<LString> {
+    LOption::from_option(n.to_u64().and_then(scalar))
+}
+/// `characterReference? ref`: a numeric reference's character (`scalar?`), else a named one's.
 #[lean_obj::lean_export("Lean.Html.characterReference?")]
 pub fn character_reference_q(r: LString) -> LOption<LString> {
-    let s = r.as_str();
-    LOption::from_option(match s.strip_prefix('#') {
-        None if s.is_empty() => None,
-        None => named(s),
-        Some("") => None,
-        Some(rest) => match rest.strip_prefix(['x', 'X']) {
-            Some(hex) => numeric(16, hex),
-            None => numeric(10, rest),
-        },
+    LOption::from_option(match numeric_ref(r.as_bytes()) {
+        Some(n) => scalar(n),
+        None => named(r.as_str()),
     })
 }
 
