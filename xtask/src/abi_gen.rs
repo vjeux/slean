@@ -927,7 +927,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     // With `--module-init` too: the tables are written for every port the IR backs.
     let keep_going = args.iter().any(|a| a == "--keep-going");
     if keep_going {
-        *crate::lean_export::DEFERRED_FAILURES.lock().unwrap() = Some(Vec::new());
+        crate::lean_export::defer_failures();
     }
     // `--keep-going`'s failures so far, reported together at the end.
     let mut failures: Vec<String> = Vec::new();
@@ -1657,12 +1657,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             fail(e)?;
         }
         // The crate's ports the IR cannot back (`--keep-going` only).
-        let derived = crate::lean_export::DEFERRED_FAILURES
-            .lock()
-            .unwrap()
-            .as_mut()
-            .map(std::mem::take)
-            .unwrap_or_default();
+        let derived = crate::lean_export::take_deferred();
         if !derived.is_empty() {
             fail(format!(
                 "{mode}: {}: {} port(s) the IR cannot back:\n  {}",
