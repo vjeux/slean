@@ -17,7 +17,7 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 pub const USAGE: &str =
-    "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,7] [--configs stock,...]
+    "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,9] [--configs stock,...]
       [--slean-release A]
       spec 017 DEC-9: the slean pack's benchmark of every use case (vjeux, Dec 17): scenarios
       (2) warm `import Lean` / `import Mathlib`, (3) a one-file `lean -o` (write cost, size,
@@ -31,7 +31,10 @@ pub const USAGE: &str =
       its unpack (with --slean-release, slean's core is that release archive's `.store.slean`);
       (5) five of Mathlib's files elaborated again; (6) the language server with five
       `import Mathlib` files open (ready time, Pss and Rss of its processes); (4) eight `lean` at
-      once on Mathlib files (a parallel build's workers).
+      once on Mathlib files (a parallel build's workers; 4, 5 and 9 with slean's proof-term
+      cache off); (8) a no-op `lake build`, then one
+      after a 1-file edit, in a project requiring Mathlib (its packages copied from DIR, with
+      DIR's workspace's lake-manifest.json); (9) 100 proof checks in one `lean`.
 ";
 
 /// One measured run.
@@ -547,6 +550,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if want("6") {
         table.push_str(&scenario_6(&configs));
     }
+    if want("8") {
+        table.push_str(&scenario_8(&work, &configs, &row, &packages, runs)?);
+    }
+    if want("9") {
+        table.push_str(&scenario_9(&work, &row, runs)?);
+    }
     if want("7") {
         // Foreign `.olean` files read cold: a fresh cache directory, so slean walks every region
         // (spec 017 FR22) on its first import.
@@ -866,7 +875,7 @@ fn scenario_5(
         median_of(runs, &|| {
             let mut total = Run::default();
             for f in &files {
-                let r = measure(c, &d, std::slice::from_ref(f), &[])?;
+                let r = measure(c, &d, std::slice::from_ref(f), NO_PROOF_CACHE)?;
                 total.wall_s += r.wall_s;
                 total.instr_u += r.instr_u;
                 total.instr_k += r.instr_k;
@@ -969,7 +978,7 @@ fn eight_at_once(c: &Config, d: &Path, files: &[String]) -> Result<Run, String> 
     let runs: Vec<Result<Run, String>> = std::thread::scope(|s| {
         let hs: Vec<_> = files
             .iter()
-            .map(|f| s.spawn(|| measure(c, d, std::slice::from_ref(f), &[])))
+            .map(|f| s.spawn(|| measure(c, d, std::slice::from_ref(f), NO_PROOF_CACHE)))
             .collect();
         hs.into_iter()
             .map(|h| {
@@ -990,3 +999,145 @@ fn eight_at_once(c: &Config, d: &Path, files: &[String]) -> Result<Run, String> 
     }
     Ok(total)
 }
+
+/// Scenario 9 (perf-db): one process checking many proofs: a file with `import Mathlib` and 100
+/// short theorems (`repl bench`'s, spec 034 FR6, each under 100 / 60 names), elaborated by one
+/// `lean`: what a prover harness's batch costs (the import once, then the checks); warm, the
+/// median of the rounds after a warm-up.
+fn scenario_9(
+    work: &Path,
+    row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
+    runs: usize,
+) -> Result<String, String> {
+    let d = work.join("s9");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let mut text = String::from("import Mathlib\n\n");
+    let theorems = crate::repl_bench::THEOREMS;
+    for i in 0..100 {
+        let t = theorems[i % theorems.len()];
+        // `theorem tNN ...` under a name of its own
+        let named = t.replacen("theorem ", &format!("theorem c{i}_"), 1);
+        text.push_str(&named);
+        text.push_str("\n\n");
+    }
+    std::fs::write(d.join("Checks.lean"), text).map_err(|e| e.to_string())?;
+    Ok(row(
+        "9. 100 proof checks in one `lean` (`import Mathlib` once)",
+        &|c| {
+            median_of(runs, &|| {
+                measure(c, &d, &["Checks.lean".into()], NO_PROOF_CACHE)
+            })
+        },
+    ))
+}
+
+/// The Lake binary of a configuration: its `lean`'s.
+fn lake_of(c: &Config) -> PathBuf {
+    c.lean.with_file_name("lake")
+}
+
+/// Scenario 8 (perf-db): an incremental `lake build` in a project that requires Mathlib: one
+/// library whose module imports Mathlib, its packages a copy (reflinked) of the benchmark's own,
+/// built once; then a no-op `lake build` (every module's trace checked), and a rebuild after an
+/// edit of the one module (its import and its elaboration again). One project per
+/// configuration, so that no configuration's traces are another's.
+fn scenario_8(
+    work: &Path,
+    configs: &[Config],
+    row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
+    packages: &Path,
+    runs: usize,
+) -> Result<String, String> {
+    let manifest = packages
+        .parent()
+        .and_then(|lake| lake.parent())
+        .map(|p| p.join("lake-manifest.json"))
+        .filter(|m| m.is_file())
+        .ok_or_else(|| format!("{}: no lake-manifest.json beside it", packages.display()))?;
+    let project = |c: &Config| -> Result<PathBuf, String> {
+        let p = work
+            .join("s8")
+            .join(c.name.replace([' ', '(', ')', ','], "_"));
+        // Built once: its module's `.olean` (Lean's, `SLEAN_OLEAN=1`) or `.slean` (slean's native
+        // build).
+        let lib = p.join(".lake/build/lib/lean/Bench");
+        if lib.join("Basic.olean").is_file() || lib.join("Basic.slean").is_file() {
+            return Ok(p);
+        }
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(p.join(".lake")).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(p.join("Bench")).map_err(|e| e.to_string())?;
+        let st = Command::new("cp")
+            .args(["-a", "--reflink=auto"])
+            .arg(packages)
+            .arg(p.join(".lake/packages"))
+            .status()
+            .map_err(|e| format!("cp: {e}"))?;
+        if !st.success() {
+            return Err(format!("copying {}: {st}", packages.display()));
+        }
+        // The workspace's manifest, its root package renamed (the packages' entries as they are).
+        let text = std::fs::read_to_string(&manifest).map_err(|e| e.to_string())?;
+        let mut m: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+        m["name"] = serde_json::Value::String("bench".into());
+        std::fs::write(
+            p.join("lake-manifest.json"),
+            serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        std::fs::write(
+            p.join("lakefile.lean"),
+            "import Lake\nopen Lake DSL\n\nrequire mathlib from git\n  \"https://github.com/leanprover-community/mathlib4.git\" @ \"v4.36.0\"\n\npackage bench\n\n@[default_target] lean_lib Bench\n",
+        )
+        .map_err(|e| e.to_string())?;
+        std::fs::write(p.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")
+            .map_err(|e| e.to_string())?;
+        std::fs::write(p.join("Bench.lean"), "import Bench.Basic\n").map_err(|e| e.to_string())?;
+        std::fs::write(p.join("Bench/Basic.lean"), basic(0)).map_err(|e| e.to_string())?;
+        // The one module built once (Mathlib's modules are up to date), within the time limit:
+        // a toolchain that would rebuild the packages cannot run this scenario.
+        measure_program(c.name, &lake_of(c), &p, &["build".into()], &c.env).map_err(|e| {
+            println!("8. {}'s first build failed:\n{e}", c.name);
+            format!("its first build: {}", e.lines().next().unwrap_or_default())
+        })?;
+        Ok(p)
+    };
+    fn basic(edit: usize) -> String {
+        format!(
+            "import Mathlib\n\ntheorem bench_edit_{edit} (a b : ℕ) : a + b = b + a := by omega\n"
+        )
+    }
+    let no_op = row(
+        "8. no-op `lake build` (a project requiring Mathlib)",
+        &|c| {
+            if c.name.starts_with("pack") {
+                return Err("Lake reads no module packs yet".into());
+            }
+            let p = project(c)?;
+            median_of(runs, &|| {
+                measure_program(c.name, &lake_of(c), &p, &["build".into()], &c.env)
+            })
+        },
+    );
+    let edit = row("8. `lake build` after a 1-file edit", &|c| {
+        if c.name.starts_with("pack") {
+            return Err("Lake reads no module packs yet".into());
+        }
+        let p = project(c)?;
+        let k = std::cell::Cell::new(0usize);
+        let r = median_of(runs, &|| {
+            k.set(k.get() + 1);
+            std::fs::write(p.join("Bench/Basic.lean"), basic(k.get()))
+                .map_err(|e| e.to_string())?;
+            measure_program(c.name, &lake_of(c), &p, &["build".into()], &c.env)
+        });
+        let _ = std::fs::write(p.join("Bench/Basic.lean"), basic(0));
+        r
+    });
+    Ok(format!("{no_op}{edit}"))
+}
+
+/// What an elaboration row runs under: slean's proof-term cache off (spec 017 FR48: on by default
+/// in batch elaboration), so that a warm round checks its proofs again rather than finding them
+/// cached; stock Lean has no such cache and ignores it.
+const NO_PROOF_CACHE: &[(&str, &str)] = &[("SLEAN_PROOF_CACHE", "0")];
