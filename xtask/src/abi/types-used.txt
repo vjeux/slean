@@ -59,7 +59,6 @@ Lake.CacheConfig
 Lake.CacheOutput
 Lake.CacheServiceConfig
 Lake.CacheServiceKind
-Lake.Check.Config
 Lake.CliError
 Lake.ComparatorOp
 Lake.ConfigLang
@@ -1909,7 +1908,6 @@ _private.Init.Data.Format.Basic.0.Std.Format.WorkGroup
 _private.Init.Data.Format.Basic.0.Std.Format.WorkItem
 _private.Lake.Build.Module.0.Lake.ModuleDeps
 _private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord
-_private.Lake.CLI.Check.0.Lake.Check.ModuleKind
 _private.Lake.CLI.Shake.0.Lake.Shake.Bitset
 _private.Lake.CLI.Shake.0.Lake.Shake.Needs
 _private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind

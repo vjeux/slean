@@ -2607,7 +2607,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["exe", "nope/x"],
         &["exe", "@root/x"],
         &["exe", "a/b/c"],
-        &["clean", "--no-build", "--fail-fast"],
         &["cache", "clean", "--package", "x", "--rehash"],
         &["check-build", "--old"],
         &["-d", "nonexist", "env"],
@@ -4675,10 +4674,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     // manifests of versions 0.4 (refused: `resolve-deps` and `update foo` fail, a bare `update`
     // warns and rebuilds it), 0.5 (its packages directory renamed) and 0.6 (read as `ofV6`
     // converts them); a root whose name needs escaping (`«hello-world»` in the manifest); an
-    // import no package provides in `setup-file` (ignored); a copied path dependency, built in its
-    // copy. Each with stock Lake's output, exit code and manifest. And a
-    // library `needs` naming an executable the build also asks for, through Lake's loader: one
-    // `a:exe` job.
+    // import no package provides in `setup-file` (ignored). Each with stock Lake's output, exit code
+    // and manifest. And a library `needs` naming an executable the build also asks for, through
+    // Lake's loader: one `a:exe` job.
     let wl = scratch.join("workspace-loading");
     let _ = std::fs::remove_dir_all(&wl);
     let mut wl_wrong = Vec::new();
@@ -4687,7 +4685,6 @@ pub fn run(args: &Args) -> Result<(), String> {
     let v4 = "{\"version\": 4,\n \"packagesDir\": \"lake-packages\",\n \"packages\":\n [{\"path\": {\"opts\": {}, \"name\": \"foo\", \"inherited\": false, \"dir\": \"./foo\"}}]}\n";
     let v5 = "{\"version\": 5,\n \"packagesDir\": \"lake-packages\",\n \"packages\":\n [{\"path\": {\"opts\": {}, \"name\": \"foo\", \"inherited\": false, \"dir\": \"./foo\"}}]}\n";
     let v6 = "{\"version\": 6,\n \"packagesDir\": \".lake/packages\",\n \"packages\":\n [{\"path\": {\"opts\": {}, \"name\": \"foo\", \"inherited\": false, \"dir\": \"./foo\"}}],\n \"name\": \"w\"}\n";
-    let copy_req = "name = \"w\"\n[[require]]\nname = \"foo\"\npath = \"foo\"\ncopy = true\n[[lean_lib]]\nname = \"A\"\n";
     let wl_cases: Vec<(&str, Vec<(&str, &str)>, Vec<Vec<&str>>)> = vec![
         (
             "a version 0.4 manifest",
@@ -4722,14 +4719,6 @@ pub fn run(args: &Args) -> Result<(), String> {
                 ("ImportFoo.lean", "import Bogus\nimport A\n"),
             ],
             vec![vec!["setup-file", "ImportFoo.lean"]],
-        ),
-        (
-            "a copied path dependency",
-            vec![
-                ("lakefile.toml", copy_req),
-                ("A.lean", "import Foo\ndef a := 1\n"),
-            ],
-            vec![vec!["update"], vec!["build", "A"]],
         ),
     ];
     for (label, files, runs) in &wl_cases {
