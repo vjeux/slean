@@ -605,13 +605,14 @@ fn blame_draft(
                     callees.push(h.as_str());
                 }
                 for callee in callees {
+                    // A C entry often shares its port's name (`exports::f` calls `super::f`): the
+                    // definitions not yet followed, when exactly one is left.
                     let mut defs = lines
                         .iter()
                         .enumerate()
-                        .filter(|(_, l)| fn_def_name(l) == Some(callee))
+                        .filter(|(k, l)| fn_def_name(l) == Some(callee) && !seen.contains(k))
                         .map(|(k, _)| k);
                     if let (Some(start), None) = (defs.next(), defs.next())
-                        && !seen.contains(&start)
                         && let Some((_, cend)) = item_extent(&lines, start)
                     {
                         seen.push(start);
