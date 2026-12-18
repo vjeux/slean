@@ -15,6 +15,7 @@ pub struct ToIntThms {
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.SymbolicBound")]
+#[derive(lean_obj::LeanInhabited)]
 pub struct SymbolicBound {
     val: crate::lean::expr::Expr,
     #[lean("ival?")]
@@ -22,6 +23,7 @@ pub struct SymbolicBound {
 }
 
 #[lean_obj::lean_enum("Lean.Meta.Grind.Arith.Cutsat.SymbolicIntInterval")]
+#[derive(lean_obj::LeanInhabited)]
 pub enum SymbolicIntInterval {
     Co {
         lo: crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicBound,
@@ -37,6 +39,7 @@ pub enum SymbolicIntInterval {
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.ToIntInfo")]
+#[derive(lean_obj::LeanInhabited)]
 pub struct ToIntInfo {
     id: lean_obj::Nat,
     r#type: crate::lean::expr::Expr,

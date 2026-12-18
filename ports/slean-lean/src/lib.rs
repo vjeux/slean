@@ -94,7 +94,6 @@ lean_obj::lean_ports! {
     module "Lean.Elab.Tactic.Do";
     module "Lean.Elab.Tactic.Do.Internal";
     module "Lean.Elab.Tactic.Do.Internal.VCGen";
-    module "Lean.Meta.Tactic.Grind.Arith.Cutsat.ToIntInfo";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadSemiring";
@@ -2561,6 +2560,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::grind::arith::cutsat::reorder_vars::{"Lean.Meta.Grind.Arith.Cutsat.VarInfo"} in "Lean.Meta.Tactic.Grind.Arith.Cutsat.ReorderVars";
     derived ::lean_types::lean::meta::tactic::grind::arith::cutsat::search::{"Lean.Meta.Grind.Arith.Cutsat.FindIntValResult"} in "Lean.Meta.Tactic.Grind.Arith.Cutsat.Search";
     derived ::lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{"Lean.Meta.Grind.Arith.Cutsat.Case", "Lean.Meta.Grind.Arith.Cutsat.CaseKind", "Lean.Meta.Grind.Arith.Cutsat.Search.Kind"} in "Lean.Meta.Tactic.Grind.Arith.Cutsat.SearchM";
+    derived ::lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::{"Lean.Meta.Grind.Arith.Cutsat.SymbolicBound", "Lean.Meta.Grind.Arith.Cutsat.SymbolicIntInterval", "Lean.Meta.Grind.Arith.Cutsat.ToIntInfo"} in "Lean.Meta.Tactic.Grind.Arith.Cutsat.ToIntInfo";
     derived ::lean_types::lean::meta::tactic::grind::arith::cutsat::types::{"Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof", "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof", "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof", "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof", "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof", "Lean.Meta.Grind.Arith.Cutsat.State", "Lean.Meta.Grind.Arith.Cutsat.UnsatProof"} in "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types";
     derived ::lean_types::lean::meta::tactic::grind::arith::linear::search_m::{"Lean.Meta.Grind.Arith.Linear.Case"} in "Lean.Meta.Tactic.Grind.Arith.Linear.SearchM";
     derived ::lean_types::lean::meta::tactic::grind::arith::linear::types::{"Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof", "Lean.Meta.Grind.Arith.Linear.EqCnstrProof", "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof", "Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof", "Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof", "Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof", "Lean.Meta.Grind.Arith.Linear.State", "Lean.Meta.Grind.Arith.Linear.Struct", "Lean.Meta.Grind.Arith.Linear.UnsatProof"} in "Lean.Meta.Tactic.Grind.Arith.Linear.Types";
