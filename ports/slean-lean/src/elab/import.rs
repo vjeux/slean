@@ -1647,7 +1647,12 @@ fn module_files(env: &LeanEnvironment) -> Vec<(Box<[u8]>, Option<slean_olean::ar
         .iter()
         .map(|r| {
             let p: Box<[u8]> = r.file_path().to_string().as_str().as_bytes().into();
-            let id = ids.get(&p).copied();
+            // A part built from a pack's rows (spec 017 FR54) has a region named after the pack,
+            // which no region read recorded: the pack's identity now, just after it was read.
+            let id = ids
+                .get(&p)
+                .copied()
+                .or_else(|| slean_olean::archive::FileId::of_path(&p));
             (p, id)
         })
         .collect()

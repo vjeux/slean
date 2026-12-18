@@ -254,13 +254,7 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
         .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
     // spec 017 FR54: a package pack of the directory holding the module, its objects built from
     // the pack's rows.
-    if let Some(parts) = crate::env::pack_read::read_package(
-        Path::new(dir),
-        m,
-        &Path::new(olean.as_str()).with_extension(""),
-        ir,
-        usize::MAX,
-    ) {
+    if let Some(parts) = crate::env::pack_read::read_package(Path::new(dir), m, ir, usize::MAX) {
         return Some(parts);
     }
     let held = slean_db::native::find_in_store(Path::new(dir), &name, &search)?;
@@ -311,12 +305,7 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoErro
     }
     note_held(&own);
     slean_olean::archive::note_input(own.as_os_str().as_encoded_bytes());
-    Some(crate::env::pack_read::read_parts(
-        &own,
-        &olean.with_extension(""),
-        ir,
-        usize::MAX,
-    ))
+    Some(crate::env::pack_read::read_parts(&own, ir, usize::MAX))
 }
 
 /// spec 017 FR44: the parts of module `m` from its own `.slean` beside `m_file` ((b) above), which

@@ -45,6 +45,9 @@ type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 
 /// A pack open in this process and what was built of it: its rows' objects, persistent, by id.
 pub struct PackMat {
+    /// Its file: what its parts' regions are named after (spec 042 FR2's frozen imports check
+    /// that it is the file they were built from).
+    path: PathBuf,
     pack: Pack,
     memo: std::cell::RefCell<Memo>,
     /// Its part rows, read once ([`PackMat::parts_of`] reads a module's).
@@ -146,6 +149,7 @@ impl PackMat {
             ..Default::default()
         };
         Ok(PackMat {
+            path: path.to_path_buf(),
             pack,
             memo: std::cell::RefCell::new(memo),
             parts: std::cell::OnceCell::new(),
@@ -164,15 +168,8 @@ impl PackMat {
     }
 
     /// The parts of module `module` of the pack (its data parts, or with `ir` its IR parts, the
-    /// first `limit`), named as the module's files beside `stem` (its `.olean` path without
-    /// extension) would be.
-    pub fn parts_of(
-        &self,
-        module: u32,
-        stem: &Path,
-        ir: bool,
-        limit: usize,
-    ) -> Result<Parts, Error> {
+    /// first `limit`), each region named after the pack's file.
+    pub fn parts_of(&self, module: u32, ir: bool, limit: usize) -> Result<Parts, Error> {
         if self.parts.get().is_none() {
             let infos =
                 slean_pack::adapter::part_infos(&self.pack).map_err(|e| bad(e.to_string()))?;
@@ -212,11 +209,10 @@ impl PackMat {
                     LArray::from_vec(extra),
                     LArray::from_obj(entries),
                 );
-                let suffix = slean_pack::adapter::part_suffix(p.level).unwrap_or(".olean");
-                let file =
-                    FilePath::mk(LString::new(&format!("{}{suffix}", stem.to_string_lossy())));
-                // A region of no bytes: nothing mapped, nothing to free (slean-olean-abi's
-                // `CompactedRegion.free` leaves one alone).
+                // Named after the pack: the file it was built from, whose identity a frozen import
+                // checks (spec 042 FR2). A region of no bytes: nothing mapped, nothing to free
+                // (slean-olean-abi's `CompactedRegion.free` leaves one alone).
+                let file = FilePath::mk(LString::new(&self.path.to_string_lossy()));
                 let region = CompactedRegion::mk(
                     file,
                     0,
@@ -362,12 +358,10 @@ impl PackMat {
 }
 
 /// spec 017 FR54: the parts of module `m` (its data parts, or with `ir` its IR parts) from a
-/// package pack of the search-path directory `dir` that holds it, named as its files beside
-/// `stem` would be; `None` when none holds it.
+/// package pack of the search-path directory `dir` that holds it; `None` when none holds it.
 pub fn read_package(
     dir: &Path,
     m: &Name,
-    stem: &Path,
     ir: bool,
     limit: usize,
 ) -> Option<Result<Parts, IoError>> {
@@ -381,7 +375,7 @@ pub fn read_package(
                 if let Some(p) = preloaded_parts(&path, row, ir, limit) {
                     return Some(Ok(p));
                 }
-                let parts = match pack.parts_of(row, stem, ir, usize::MAX) {
+                let parts = match pack.parts_of(row, ir, usize::MAX) {
                     Ok(p) => p,
                     Err(e) => return Some(Err(fail(&path, &e))),
                 };
@@ -397,15 +391,13 @@ pub fn read_package(
 
 /// The parts of the module pack at `path` ([`PackMat::parts_of`] of its one module), the pack
 /// unmapped afterwards (a module pack shares nothing with another).
-pub fn read_parts(path: &Path, stem: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
+pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
     if let Some(p) = preloaded_parts(path, 0, ir, limit) {
         return Ok(p);
     }
     let p = PackMat::load(path)?;
     let p_id = p.pack.content_id;
-    let parts = p
-        .parts_of(0, stem, ir, usize::MAX)
-        .map_err(|e| fail(path, &e));
+    let parts = p.parts_of(0, ir, usize::MAX).map_err(|e| fail(path, &e));
     // Every object built is the parts' (only the rows they reach were built), kept persistent:
     // the memo's references are let go of without releasing each (its tables themselves freed).
     p.memo.into_inner().forget();
@@ -1086,10 +1078,27 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
         .iter()
         .map(|i| i.module().clone())
         .collect();
+    // A header whose imports were built ahead already in this process (with the same search
+    // path) needs no walk again: the parts are kept by pack content id, so a pack replaced since
+    // is read by the worker itself.
+    let mut done_key: Vec<String> = todo
+        .iter()
+        .filter_map(crate::env::native_slean::dotted)
+        .collect();
+    done_key.sort();
+    done_key.extend(crate::data::util::path::search_path_dirs());
+    static DONE: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
+    if DONE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&done_key)
+    {
+        return Ok(0);
+    }
     todo.push(c::name_str(c::name_anonymous(), LString::new("Init")));
     let mut seen = std::collections::HashSet::new();
-    // (pack, module row, stem) of each module a pack holds, not built yet.
-    let mut jobs: Vec<(PathBuf, u32, PathBuf)> = Vec::new();
+    // (pack, module row) of each module a pack holds, not built yet.
+    let mut jobs: Vec<(PathBuf, u32)> = Vec::new();
     while let Some(m) = todo.pop() {
         let Some(key) = crate::env::native_slean::dotted(&m) else {
             continue;
@@ -1109,7 +1118,7 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
         let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
         todo.extend(imports);
         if preloaded_parts(&path, row, false, 0).is_none() {
-            jobs.push((path, row, olean.with_extension("")));
+            jobs.push((path, row));
         }
     }
     // The packs the closure was read from, let go of: the build threads open their own.
@@ -1128,7 +1137,7 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
             scope.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((path, row, stem)) = jobs.get(i) else {
+                    let Some((path, row)) = jobs.get(i) else {
                         break;
                     };
                     let built = (|| -> Result<(), Error> {
@@ -1136,7 +1145,7 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
                         // pack's memo goes with it.
                         let held = PackMat::open(path).map_err(|e| bad(format!("{e:?}")))?;
                         for ir in [false, true] {
-                            let parts = held.parts_of(*row, stem, ir, usize::MAX)?;
+                            let parts = held.parts_of(*row, ir, usize::MAX)?;
                             keep_parts(path, held.pack.content_id, *row, ir, &parts);
                         }
                         Ok(())
@@ -1163,6 +1172,9 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
     if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
         return Err(crate::env::module_data::user_error(&e));
     }
+    DONE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(done_key);
     Ok(n)
 }
 
