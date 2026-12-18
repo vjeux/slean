@@ -148,26 +148,44 @@ pub mod entries {
     }
 
     /// `default` (`instInhabitedBudgetedCache.default`): the empty cache.
-    #[lean_obj::lean_export("Lean.instInhabitedBudgetedCache.default", erased = [0, 1])]
+    #[lean_obj::lean_export(
+        "Lean.instInhabitedBudgetedCache.default",
+        erased = [0, 1],
+        boxed,
+        red_arg(void),
+        red_arg_boxed
+    )]
     pub fn inst_inhabited_default(_inst: &Obj) -> BudgetedCache<Obj, Obj> {
         empty()
     }
 
     /// `instance : Inhabited (BudgetedCache α β)`: `⟨default⟩`, a one-field class compiled as its
     /// value.
-    #[lean_obj::lean_export("Lean.instInhabitedBudgetedCache", erased = [0, 1])]
+    #[lean_obj::lean_export(
+        "Lean.instInhabitedBudgetedCache",
+        erased = [0, 1],
+        boxed,
+        red_arg(void),
+        red_arg_boxed
+    )]
     pub fn inst_inhabited(_inst: &Obj) -> BudgetedCache<Obj, Obj> {
         empty()
     }
 
     /// `instance : EmptyCollection (BudgetedCache α β) := ⟨default⟩`, compiled as its value.
-    #[lean_obj::lean_export("Lean.BudgetedCache.instEmptyCollection", erased = [0, 1])]
+    #[lean_obj::lean_export(
+        "Lean.BudgetedCache.instEmptyCollection",
+        erased = [0, 1],
+        boxed,
+        red_arg(void),
+        red_arg_boxed
+    )]
     pub fn inst_empty_collection(_inst: &Obj) -> BudgetedCache<Obj, Obj> {
         empty()
     }
 
     /// `BudgetedCache.insert c key value`, hashing through the `Hashable` instance.
-    #[lean_obj::lean_export("Lean.BudgetedCache.insert", erased = [0, 1])]
+    #[lean_obj::lean_export("Lean.BudgetedCache.insert", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn insert(
         inst: Obj,
         c: BudgetedCache<Obj, Obj>,
@@ -187,7 +205,13 @@ pub mod entries {
     /// `.true` the value, on `.false` none, on `.undef` `onEvict` of the cache without the
     /// candidate, then none.
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.BudgetedCache.find?", erased = [0, 2, 4], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.BudgetedCache.find?",
+        erased = [0, 2, 4],
+        boxed,
+        red_arg(x1, x3, x5, x6, x7, x8, x9, x10),
+        red_arg_boxed
+    )]
     pub fn find(
         inst_hashable: Obj,
         inst_beq: Obj,

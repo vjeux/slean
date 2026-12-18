@@ -20,7 +20,7 @@ crate::static_name! {
 #[lean_obj::lean_export("Lean.IR.compile", boxed)]
 pub fn compile(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Result<LArray<Decl>, Exception> {
     log_decls(m, INIT.get().clone(), decls.clone())?;
-    check_decls(m, decls.clone())?;
+    check_decls(m, &decls)?;
     let decls = update_sorry_dep(m, decls)?;
     log_decls(m, RESULT.get().clone(), decls.clone())?;
     add_decls(m, &decls)?;

@@ -1430,7 +1430,14 @@ pub fn inst_singleton_fvar_id_fvar_id_set_lam_0(id: lean_obj::Obj) -> lean_obj::
 }
 
 /// `Expr.appFnCleanup e h`: the function of an application, without annotations.
-#[lean_obj::lean_export("Lean.Expr.appFnCleanup", erased = [1], red_arg(x0), types(x0 = "lean_types::lean::expr::Expr"))]
+#[lean_obj::lean_export(
+    "Lean.Expr.appFnCleanup",
+    erased = [1],
+    boxed,
+    red_arg(x0 borrowed),
+    red_arg_boxed,
+    types(x0 = "&lean_types::lean::expr::Expr")
+)]
 pub fn app_fn_cleanup(e: impl std::borrow::Borrow<Expr>) -> Expr {
     // `h : e.isApp`: an application (tag 5), its function in field 0
     let o = e.borrow().as_obj();

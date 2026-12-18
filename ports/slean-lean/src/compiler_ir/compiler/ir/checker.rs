@@ -582,16 +582,16 @@ fn check_decl_in(m: &mut CoreM<'_>, decls: &DeclIndex<'_>, decl: &Decl) -> Res<O
     Ok(Obj::boxed(0))
 }
 
-/// `Lean.IR.checkDecl` (owned arguments).
+/// `Lean.IR.checkDecl` (the declarations borrowed, the declaration owned).
 #[lean_obj::lean_export("Lean.IR.checkDecl", boxed, types(ret = "()"))]
-pub fn check_decl_entry(m: &mut CoreM<'_>, decls: LArray<Decl>, decl: Decl) -> Res<Obj> {
-    check_decl(m, &decls, &decl)
+pub fn check_decl_entry(m: &mut CoreM<'_>, decls: &LArray<Decl>, decl: Decl) -> Res<Obj> {
+    check_decl(m, decls, &decl)
 }
 
 /// `Lean.IR.checkDecls`: one name index for all of them.
 #[lean_obj::lean_export("Lean.IR.checkDecls", boxed, types(ret = "()"))]
-pub fn check_decls(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Res<Obj> {
-    let index = DeclIndex::new(&decls);
+pub fn check_decls(m: &mut CoreM<'_>, decls: &LArray<Decl>) -> Res<Obj> {
+    let index = DeclIndex::new(decls);
     for d in decls.iter() {
         check_decl_in(m, &index, d)?;
     }

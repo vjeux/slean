@@ -753,25 +753,28 @@ fn depth_of(depth: &Nat) -> usize {
         .unwrap_or(usize::MAX)
 }
 /// `Json.Parser.arrayCore depth acc`.
-#[lean_obj::lean_export("Lean.Json.Parser.arrayCore")]
-pub fn array_core(depth: Nat, acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
+#[lean_obj::lean_export("Lean.Json.Parser.arrayCore", boxed)]
+pub fn array_core(depth: &Nat, acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
+    let depth = depth_of(depth);
     run_at(it, move |p| {
-        let elems = p.array_core(depth_of(&depth))?;
+        let elems = p.array_core(depth)?;
         Ok(elems.into_iter().fold(acc, |acc, e| acc.push(e)))
     })
 }
 /// `Json.Parser.objectCore depth kvs`.
-#[lean_obj::lean_export("Lean.Json.Parser.objectCore")]
-pub fn object_core(depth: Nat, kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
+#[lean_obj::lean_export("Lean.Json.Parser.objectCore", boxed)]
+pub fn object_core(depth: &Nat, kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
+    let depth = depth_of(depth);
     run_at(it, move |p| {
-        let m = p.object_core_from(Map::from_obj(kvs.into_obj()), depth_of(&depth))?;
+        let m = p.object_core_from(Map::from_obj(kvs.into_obj()), depth)?;
         Ok(Raw::from_obj(m.into_obj()))
     })
 }
 /// `Json.Parser.anyCore depth`.
-#[lean_obj::lean_export("Lean.Json.Parser.anyCore")]
-pub fn any_core(depth: Nat, it: It) -> PR<Json> {
-    run_at(it, move |p| p.any_core(depth_of(&depth)))
+#[lean_obj::lean_export("Lean.Json.Parser.anyCore", boxed)]
+pub fn any_core(depth: &Nat, it: It) -> PR<Json> {
+    let depth = depth_of(depth);
+    run_at(it, move |p| p.any_core(depth))
 }
 /// `Json.Parser.any`: whitespace, a value, then the end of the input.
 #[lean_obj::lean_export("Lean.Json.Parser.any")]

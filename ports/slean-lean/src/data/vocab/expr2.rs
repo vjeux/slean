@@ -548,18 +548,23 @@ fn cleanup_annotations_u(e: &Expr) -> Expr {
 /// Borrowed from v4.37 (`&Expr`), owned up to v4.36 (`Expr`), spec 036 FR4.
 #[lean_obj::lean_export(
     "Lean.Expr.cleanupAnnotations",
-    types(x0 = "lean_types::lean::expr::Expr")
+    boxed,
+    types(x0 = "&lean_types::lean::expr::Expr")
 )]
 pub fn cleanup_annotations(e: impl std::borrow::Borrow<Expr>) -> Expr {
     cleanup_annotations_ref(e.borrow()).clone()
 }
 /// `Expr.isFalse e`.
-#[lean_obj::lean_export("Lean.Expr.isFalse", boxed, types(x0 = "lean_types::lean::expr::Expr"))]
+#[lean_obj::lean_export(
+    "Lean.Expr.isFalse",
+    boxed,
+    types(x0 = "&lean_types::lean::expr::Expr")
+)]
 pub fn is_false(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::FALSE)
 }
 /// `Expr.isTrue e`.
-#[lean_obj::lean_export("Lean.Expr.isTrue", boxed, types(x0 = "lean_types::lean::expr::Expr"))]
+#[lean_obj::lean_export("Lean.Expr.isTrue", boxed, types(x0 = "&lean_types::lean::expr::Expr"))]
 pub fn is_true(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::TRUE)
 }
@@ -567,7 +572,7 @@ pub fn is_true(e: impl std::borrow::Borrow<Expr>) -> bool {
 #[lean_obj::lean_export(
     "Lean.Expr.isBoolFalse",
     boxed,
-    types(x0 = "lean_types::lean::expr::Expr")
+    types(x0 = "&lean_types::lean::expr::Expr")
 )]
 pub fn is_bool_false(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::BOOL_FALSE)
@@ -576,7 +581,7 @@ pub fn is_bool_false(e: impl std::borrow::Borrow<Expr>) -> bool {
 #[lean_obj::lean_export(
     "Lean.Expr.isBoolTrue",
     boxed,
-    types(x0 = "lean_types::lean::expr::Expr")
+    types(x0 = "&lean_types::lean::expr::Expr")
 )]
 pub fn is_bool_true(e: impl std::borrow::Borrow<Expr>) -> bool {
     is_const_of(cleanup_annotations_ref(e.borrow()), &closed::BOOL_TRUE)
@@ -650,12 +655,12 @@ fn nat_u(e: &Expr) -> Option<Nat> {
     }
 }
 /// `Expr.nat? e`: `OfNat.ofNat _ (lit n) _`.
-#[lean_obj::lean_export("Lean.Expr.nat?", types(x0 = "lean_types::lean::expr::Expr"))]
+#[lean_obj::lean_export("Lean.Expr.nat?", boxed, types(x0 = "&lean_types::lean::expr::Expr"))]
 pub fn nat_q(e: impl std::borrow::Borrow<Expr>) -> LOption<Nat> {
     LOption::from_option(nat_u(e.borrow()))
 }
 /// `Expr.int? e`: a natural numeral, or `Neg.neg _ _ a` of a positive one.
-#[lean_obj::lean_export("Lean.Expr.int?", types(x0 = "lean_types::lean::expr::Expr"))]
+#[lean_obj::lean_export("Lean.Expr.int?", boxed, types(x0 = "&lean_types::lean::expr::Expr"))]
 pub fn int_q(e: impl std::borrow::Borrow<Expr>) -> LOption<Int> {
     let e = e.borrow();
     LOption::from_option(match let_expr(e, &closed::NEG_NEG, 3) {

@@ -82,8 +82,12 @@ pub fn is_private_prefix_go(n: &Name) -> bool {
     }
 }
 
-/// `privateToUserNameAux` (private in Lean).
-#[lean_obj::lean_export("_private.Lean.PrivateName.0.Lean.privateToUserNameAux")]
+/// `privateToUserNameAux n h` (private in Lean; `h`, v4.37's proof that `n` is private, erased).
+#[lean_obj::lean_export(
+    "_private.Lean.PrivateName.0.Lean.privateToUserNameAux",
+    erased = [1],
+    red_arg(x0)
+)]
 pub fn private_to_user_name_aux(n: Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => Name::str(private_to_user_name_aux(pre.clone()), str.clone()),
@@ -120,9 +124,9 @@ pub fn private_to_user_name(n: Name) -> Name {
 
 /// `privatePrefix? n`: the first private prefix met walking up from `n`, so that
 /// `pfx.appendCore (privateToUserName n) = n`.
-#[lean_obj::lean_export("Lean.privatePrefix?", boxed)]
-pub fn private_prefix_q(n: &Name) -> LOption<Name> {
-    let mut m = n;
+#[lean_obj::lean_export("Lean.privatePrefix?", types(x0 = "lean_types::init::prelude::Name"))]
+pub fn private_prefix_q(n: impl std::borrow::Borrow<Name>) -> LOption<Name> {
+    let mut m = n.borrow();
     loop {
         match m.view() {
             NameView::Str { pre, .. } => m = pre,

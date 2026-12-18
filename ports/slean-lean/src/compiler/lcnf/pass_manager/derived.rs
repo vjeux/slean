@@ -14,7 +14,7 @@ lean_types::lean_items! {
     world,
     boxed
 )]
-pub fn lean_compiler_lcnf_inst_inhabited_pass_installer_default_lam_0(x_1: lean_obj::Obj, _x_2: &lean_obj::Obj,
+pub fn lean_compiler_lcnf_inst_inhabited_pass_installer_default_lam_0(x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj,
         _x_3: &lean_obj::Obj) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
     x_5
