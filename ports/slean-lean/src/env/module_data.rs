@@ -211,8 +211,8 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 }
 
 /// `writeModule env fname writeIR`. spec 017 FR44: a `.slean` file name (`lean -o M.slean`) writes the
-/// module's parts as one one-module value store instead ([`write_module_slean`]); `SLEAN_OLEAN=1`
-/// writes the `.olean` files beside it as before.
+/// module's parts as one module pack instead ([`write_module_slean`]); `SLEAN_OLEAN=1` writes the
+/// `.olean` files beside it as before.
 #[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
@@ -231,11 +231,10 @@ pub fn olean_forced() -> bool {
     std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1")
 }
 
-/// spec 017 FR44: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`,
-/// `.ir`) as one one-module value store at `target` (spec 017 FR40) under the local profile: its
-/// sections raw and packed (a module's parts take ~5x less room, encoded in ~35 ms for a 1.5 MB
-/// Mathlib module), written under a temporary name and renamed into place. The parts are saved to
-/// memory (slean-olean-abi's `capture_saves`), never to the disk.
+/// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,
+/// `.ir.sig`, `.ir`) as one module pack at `target` (spec 017 DEC-9), written under a temporary
+/// name and renamed into place. The parts are saved to memory (slean-olean-abi's
+/// `capture_saves`), never to the disk.
 fn write_module_slean(
     env: LeanEnvironment,
     target: &std::path::Path,
@@ -262,11 +261,7 @@ fn write_module_slean(
         .into_iter()
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
-    let bytes = if slean_base::tune::<String>("slean-writer").as_deref() == Some("pack") {
-        pack_bytes(&main_name, &main, &stem, &parts, &at)?
-    } else {
-        value_store_bytes(&main_name, &main, &olean, &parts, &at)?
-    };
+    let bytes = pack_bytes(&main_name, &main, &stem, &parts, &at)?;
     let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
     std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
     std::fs::rename(&tmp, target).map_err(|e| {
@@ -276,8 +271,7 @@ fn write_module_slean(
     Ok(Obj::boxed(0))
 }
 
-/// spec 017 DEC-9: the parts as one module pack (`SLEAN_TUNE=slean-writer=pack`): slean-pack's
-/// stock adapter, the regions cached as the value store's are.
+/// spec 017 DEC-9: the parts as one module pack: slean-pack's stock adapter, the regions cached.
 fn pack_bytes(
     main_name: &Name,
     main: &str,
@@ -328,38 +322,6 @@ fn pack_bytes(
         slean_db::native::cache_module(&id, parts);
     }
     Ok(bytes)
-}
-
-/// spec 017 FR40, FR44: the parts as one one-module value store under the local profile.
-fn value_store_bytes(
-    main_name: &Name,
-    main: &str,
-    olean: &std::path::Path,
-    parts: &[(String, Vec<u8>)],
-    at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
-) -> Result<Vec<u8>, IoError> {
-    let mut enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
-        // spec 017 FR44: the name's components unescaped, as readers look modules up
-        // (`native_slean::dotted`): `Foo.«3d»` is recorded as `Foo.3d` (formal-conjectures'
-        // `FormalConjecturesForMathlib.Geometry.«3d»` was not found in its own `.slean`).
-        name: crate::env::native_slean::components(main_name)
-            .unwrap_or_else(|| main.split('.').map(str::to_owned).collect()),
-        path: olean.to_path_buf(),
-        parts: parts.to_vec(),
-    }])
-    .map_err(|e| at(&e))?;
-    // spec 017 FR49: its regions in the region cache now, as they are, so that the modules importing
-    // it map them with nothing decoded.
-    if let Some(m) = slean_db::values::modules(&enc)
-        .ok()
-        .and_then(|ms| ms.into_iter().next())
-    {
-        slean_db::native::cache_module(&m.id, parts);
-    }
-    // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
-    enc.proof_cache =
-        slean_db::values::proof_cache_section(crate::env::native_slean::take_proof_entries(main));
-    slean_db::values::to_file_with(enc, slean_db::values::Profile::Local).map_err(|e| at(&e))
 }
 
 /// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each

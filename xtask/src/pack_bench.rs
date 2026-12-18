@@ -620,24 +620,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                 "BenchMod.slean"
             }
         };
-        let tune = |c: &Config| {
-            if c.name.starts_with("pack") {
-                "slean-writer=pack"
-            } else {
-                ""
-            }
-        };
         table.push_str(&row("3. `lean -o` Mathlib.Order.Basic", &|c| {
-            let env: Vec<(&str, &str)> = if tune(c).is_empty() {
-                vec![]
-            } else {
-                vec![("SLEAN_TUNE", tune(c))]
-            };
             measure(
                 c,
                 &d,
                 &["-o".into(), out(c).into(), "BenchMod.lean".into()],
-                &env,
+                &[],
             )
         }));
         let mut sizes = String::new();
@@ -645,16 +633,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             if c.missing.is_some() {
                 continue;
             }
-            let env: Vec<(&str, &str)> = if tune(c).is_empty() {
-                vec![]
-            } else {
-                vec![("SLEAN_TUNE", tune(c))]
-            };
             let r = measure(
                 c,
                 &d,
                 &["-o".into(), out(c).into(), "BenchMod.lean".into()],
-                &env,
+                &[],
             );
             let size: u64 = std::fs::read_dir(&d)
                 .map(|rd| {

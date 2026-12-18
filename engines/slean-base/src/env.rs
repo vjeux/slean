@@ -433,10 +433,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 017 FR49).",
     ),
     e(
-        "slean-writer",
-        "`pack`: `lean -o M.slean` writes a module pack (spec 017 DEC-9) instead of a one-module value store, until the benchmark of every use case (vjeux, Dec 17) picks one; then the other writer and this key go (spec 006 FR11).",
-    ),
-    e(
         "region-archives",
         "`build`: builds archive their directories' regions too, not only the region cache (spec 017 DEC-7).",
     ),
