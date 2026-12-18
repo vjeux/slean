@@ -138,12 +138,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let x = self.env_get(env, i)?;
             subst.push(self.term_of(x, rb)?);
         }
-        let mut t = crate::expr::instantiate_rev(&mut self.st, e, &subst);
+        // The substitution is the body's alone: the environment's terms name universe parameters of
+        // their own, which may have the same names.
+        let mut body = e;
         if sub != Sub::ID {
             let (ps, vs) = self.sub_args[sub.0 as usize].clone();
-            t = crate::expr::instantiate_lparams(&mut self.st, t, &ps, &vs);
+            body = crate::expr::instantiate_lparams(&mut self.st, body, &ps, &vs);
         }
-        Ok(t)
+        Ok(crate::expr::instantiate_rev(&mut self.st, body, &subst))
     }
 
     /// The type of a lambda ([`Tag::PiTyped`]): its binder, then the type of its body under a local

@@ -1688,4 +1688,59 @@ mod tests {
         let r = w.params_differ(&src, a, bad, 1, true, &[], BlockVis::Before);
         assert_eq!(r.expect("no failure"), Some(Some(0)));
     }
+
+    /// spec 014 FR29: a term read back from a closure gives the closure's universe substitution to
+    /// the closure's body alone: `whnf` of `f.{succ u} (Sort u)`, with `f.{u} (α : Sort u) := α → α`,
+    /// is `Sort u → Sort u`, the argument's `u` left as it is.
+    #[test]
+    fn a_closure_s_universe_substitution_is_its_body_s() {
+        let store = slean_term::Store::new();
+        let (f, decl, query, want) = {
+            let mut b = store.builder();
+            let u = b.mk_name_str(NameId::ANONYMOUS, "u");
+            let alpha = b.mk_name_str(NameId::ANONYMOUS, "α");
+            let f = b.mk_name_str(NameId::ANONYMOUS, "f");
+            let pu = b.mk_param(u);
+            let sort_u = b.mk_sort(pu);
+            // `fun (α : Sort u) => α → α` and its type `Sort u → Sort u`.
+            let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+            let arrow = b.mk_pi(alpha, v0, v1, BinderInfo::Default);
+            let value = b.mk_lam(alpha, sort_u, arrow, BinderInfo::Default);
+            let ty = b.mk_pi(alpha, sort_u, sort_u, BinderInfo::Default);
+            let decl = ConstantInfo::Defn(DefinitionVal {
+                cval: ConstantVal {
+                    name: f,
+                    level_params: vec![u],
+                    ty,
+                },
+                value,
+                hints: ReducibilityHints::Abbrev,
+                safety: DefinitionSafety::Safe,
+                all: vec![f],
+            });
+            let su = b.mk_succ(pu);
+            let ls = b.intern_levels(&[su]);
+            let fc = b.mk_const(f, ls);
+            let query = b.mk_app(fc, sort_u);
+            let want = b.mk_pi(alpha, sort_u, sort_u, BinderInfo::Default);
+            (f, decl, query, want)
+        };
+        let _ = f;
+        let store = store.freeze();
+        let decls = vec![ExportDecl::Constant(decl)];
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+        let mut w: Worker<'_, true> =
+            Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+        let answer = w
+            .query(super::super::Query::Whnf, |_| super::super::QueryTerms {
+                args: vec![query],
+                ..Default::default()
+            })
+            .expect("an answer");
+        let super::super::QueryAnswer::Term(t) = answer else {
+            panic!("a term");
+        };
+        assert!(crate::expr::expr_eqv(w.terms(), t, want));
+    }
 }
