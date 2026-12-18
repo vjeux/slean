@@ -6,7 +6,7 @@ Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck  # re-ported in cd5f5fe18 (bv_decide's
 Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck  # re-ported in cd5f5fe18 (bv_decide's non-EPR paths at v4.37)
 Lean.Meta.Sym.DSimp.DSimpM.run  # re-ported in 28a71fae1 (the v4.37 side of the version macros)
 Lean.Meta.Sym.DSimp.Decls.add  # re-ported in db46f54ca (Decls.Entry, addEntry, mkEntries)
-Lean.Meta.Sym.DSimp.dsimpAppArgs  # re-ported in 52c6fac53 (an assigned metavariable head instantiated first)
+Lean.Meta.Sym.DSimp.dsimpAppArgs  # re-ported in 6c623b983 (an assigned metavariable head instantiated first)
 Lean.Meta.Sym.DSimp.evalGround  # re-ported in bfc4aff63 (EvalStepConfig.maxShiftLeft passed to evalShift and evalBitVecShiftLeft)
 Lean.Meta.Sym.DSimp.rewriteWith  # computes as before: `if thm.perm then unless (← acLt e' e) do return .rfl` is the old `thm.perm && !(← acLt e' e)`, acLt still evaluated only for perm theorems
 Lean.Meta.Sym.Simp.cacheResult  # re-ported in 28a71fae1 (the v4.37 side of the version macros)
