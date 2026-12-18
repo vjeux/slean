@@ -317,10 +317,10 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Lean's `OLEAN_VERSION` check: v4.36.0 writes and reads version 2 (plain data) and version 3
-/// (`allowClosures`). Region files and archived regions alike.
+/// Lean's `OLEAN_VERSION` check: v4.37 writes and reads only version 4 (length-prefixed, its `Expr`
+/// hashes). Region files and archived regions alike.
 fn known_version(version: u8) -> bool {
-    version == 2 || version == 3
+    version == 4
 }
 
 /// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):

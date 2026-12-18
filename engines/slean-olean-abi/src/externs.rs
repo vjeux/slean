@@ -117,14 +117,14 @@ fn githash() -> String {
 }
 
 /// Lay out the next part of `st`'s chain for `data` and return the file's bytes (the body of
-/// `lean_compacted_region_save`).
+/// `lean_compacted_region_save`), in format 4, the only one Lean v4.37 writes, closures or not.
 pub unsafe fn save_part(
     st: &mut SaveState,
     data: b_lean_obj_arg,
     allow_closures: bool,
 ) -> Result<Vec<u8>, String> {
     // SAFETY: as this function's contract.
-    unsafe { save_part_as(st, data, allow_closures, false) }
+    unsafe { save_part_as(st, data, allow_closures, true) }
 }
 
 /// [`save_part`] in format 4 (v4.37's, `v4`) or in format 3 or 2 (v4.36's, by `allow_closures`).
