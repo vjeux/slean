@@ -6,9 +6,9 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use crate::error::{R, reject};
 use crate::expr::expr_eqv;
 use crate::inductive::{IndCtor, IndDecl, IndTc, IndType, check_name};
-use crate::tc::{R, reject};
 
 /// `check_eq_type` of `quot.cpp`.
 fn check_eq_type(tc: &mut dyn IndTc<'_>) -> R<()> {

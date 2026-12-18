@@ -10,7 +10,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::tc::{Detail, Failure, KernelError, R, reject, reject_as};
+use crate::error::{Detail, Failure, KernelError, R, reject, reject_as};
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Options of [`check_export_nbe`] (the same as the reference checker's).
@@ -70,7 +70,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 Ok(None) => {}
                 Err(m) => {
-                    return crate::tc::decline(format!(
+                    return crate::error::decline(format!(
                         "constant '{}' could not be loaded: {m}",
                         self.name_str(cv.name)
                     ));
@@ -1042,7 +1042,7 @@ fn check_nbe_impl<
             let (current, started, checked) = (&current[i], &started[i], &checked);
             let h = std::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
-                .stack_size(crate::tc::STACK_SIZE)
+                .stack_size(crate::limits::STACK_SIZE)
                 .spawn_scoped(s, move || {
                     // Sessions sized to this worker's share (spec 014 FR17); a loader of its own
                     // (when the environment does not hold every constant), which holds what its
@@ -1052,7 +1052,7 @@ fn check_nbe_impl<
                     let mut w =
                         Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
                     w.set_theorem_values(opts.theorem_values.clone());
-                    w.set_stack_room(crate::tc::STACK_SIZE);
+                    w.set_stack_room(crate::limits::STACK_SIZE);
                     w.vk.set_heavy_gate(gate);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
                     // The latest declaration (in file order) this worker checked since it last

@@ -8,7 +8,7 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::tc::{R, reject};
+use crate::error::{R, reject};
 
 enum Status {
     Continue,
@@ -867,13 +867,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// limits can refuse in an operation: a `Nat.pow` count from `LEAN_NAT_MAX_SIZE` / 8 (its result
     /// too large) or 2^32, or one of more than half `LEAN_NAT_MAX_SIZE` bytes (a product too large).
     fn holds_big_nat(&self, v: V, depth: u32) -> bool {
-        let max = crate::tc::nat_max_size();
+        let max = crate::limits::nat_max_size();
         match self.tag(v) {
             // A literal from 2^64 on is past every count.
             Tag::NatBig => true,
             Tag::Nat => {
                 let count = (max / 8).min(1 << 32) as u64;
-                self.nat_small(v).is_some_and(|x| x >= count) || crate::tc::WORD_NAT_BYTES > max / 2
+                self.nat_small(v).is_some_and(|x| x >= count)
+                    || crate::limits::WORD_NAT_BYTES > max / 2
             }
             Tag::App if depth > 0 => {
                 let (_, k) = self.head(v);

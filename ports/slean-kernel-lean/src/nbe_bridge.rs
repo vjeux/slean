@@ -1691,11 +1691,12 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
     // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
     // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
     // needs more stack than is left declines.
-    let room = crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+    let room =
+        crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
-                    if room < slean_kernel::tc::STACK_MARGIN {
+                    if room < slean_kernel::limits::STACK_MARGIN {
                         return (
-                            slean_kernel::tc::decline(slean_kernel::nbe::OUT_OF_STACK),
+                            slean_kernel::error::decline(slean_kernel::nbe::OUT_OF_STACK),
                             Some(buffers),
                             None,
                         );
@@ -2571,7 +2572,7 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         let mut chk = slean_kernel::Checker::with_ctx(frozen, &known.env, ctx);
         chk.set_loader(&loading);
         let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         chk.set_stack_room(room);
         f(&mut chk)
     })
@@ -2758,7 +2759,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             }
             let st = w.block_terms();
             let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
-                slean_kernel::tc::decline(why)
+                slean_kernel::error::decline(why)
             } else {
                 r
             };
@@ -2918,10 +2919,10 @@ pub(crate) fn kernel_query(
             b
         });
         let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         let env_ref = &known.env;
         let run = || -> (Result<Result<Obj, Box<crate::exception::KernelError>>, String>, Option<slean_kernel::nbe::Buffers>) {
-            if room < slean_kernel::tc::STACK_MARGIN {
+            if room < slean_kernel::limits::STACK_MARGIN {
                 return (Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion))), Some(buffers));
             }
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
@@ -3131,7 +3132,7 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
 
 /// [`limit_exception`] of a checker's error: of a decline only.
 fn stopped_at_limit(
-    e: &slean_kernel::tc::KernelError,
+    e: &slean_kernel::error::KernelError,
 ) -> Option<Box<crate::exception::KernelError>> {
     (e.failure == slean_kernel::Failure::Decline)
         .then(|| limit_exception(&e.msg))
@@ -3154,7 +3155,7 @@ fn encode_rejection<T: Terms>(
     d: Option<&LDecl>,
     t: &T,
     msg: &str,
-    rej: &slean_kernel::tc::Rejection,
+    rej: &slean_kernel::error::Rejection,
     (by_id, kvs, kvt): (
         FxHashMap<ExprId, Expr>,
         Vec<Obj>,
@@ -3163,7 +3164,7 @@ fn encode_rejection<T: Terms>(
     base: Option<(&Obj, FxHashMap<u32, Expr>)>,
 ) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    use slean_kernel::tc::Detail as D;
+    use slean_kernel::error::Detail as D;
     let mut enc = Enc::new(t);
     enc.exprs = by_id;
     enc.mdatas = kvs;
@@ -3288,24 +3289,24 @@ mod tests {
         let e = |r: slean_kernel::R<()>| r.expect_err("an error");
         let stop = |r| stopped_at_limit(&e(r)).map(|b| *b);
         assert!(matches!(
-            stop(slean_kernel::tc::decline(OUT_OF_STEPS)),
+            stop(slean_kernel::error::decline(OUT_OF_STEPS)),
             Some(K::DeterministicTimeout)
         ));
         assert!(matches!(
-            stop(slean_kernel::tc::decline(CANCELLED)),
+            stop(slean_kernel::error::decline(CANCELLED)),
             Some(K::Interrupted)
         ));
         assert!(matches!(
-            stop(slean_kernel::tc::decline(OUT_OF_STACK)),
+            stop(slean_kernel::error::decline(OUT_OF_STACK)),
             Some(K::DeepRecursion)
         ));
         assert!(matches!(
-            stop(slean_kernel::tc::decline(TOO_DEEP)),
+            stop(slean_kernel::error::decline(TOO_DEEP)),
             Some(K::DeepRecursion)
         ));
-        assert!(stop(slean_kernel::tc::decline("unsupported")).is_none());
-        assert!(stop(slean_kernel::tc::reject(OUT_OF_STACK)).is_none());
-        assert!(PORT_STACK_MARGIN < slean_kernel::tc::STACK_MARGIN);
+        assert!(stop(slean_kernel::error::decline("unsupported")).is_none());
+        assert!(stop(slean_kernel::error::reject(OUT_OF_STACK)).is_none());
+        assert!(PORT_STACK_MARGIN < slean_kernel::limits::STACK_MARGIN);
     }
 
     /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs.

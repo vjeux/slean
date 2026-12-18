@@ -18,7 +18,7 @@ use slean_term::*;
 use super::terms::ReadBack;
 use super::value::{EnvId, Sub, V};
 use super::{R, Vk};
-use crate::tc::{Detail, Failure, KernelError, LocalDecl, Rejection};
+use crate::error::{Detail, Failure, KernelError, LocalDecl, Rejection};
 
 /// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
 /// the block's terms; the constants it declares are held by `loading` (spec 014 FR9).

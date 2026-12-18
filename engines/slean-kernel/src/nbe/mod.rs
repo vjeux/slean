@@ -65,8 +65,8 @@ use slean_term::*;
 use smallvec::SmallVec;
 
 use crate::env::Env;
+use crate::error::{R, decline, reject};
 use crate::names::Names;
-use crate::tc::{R, decline, reject};
 use idtable::IdTable;
 use memomap::MemoMap;
 use value::*;
