@@ -215,11 +215,36 @@ fn derived_module_file(root: &Path, path: &str) -> Result<PathBuf, String> {
         })
 }
 
-/// `abi-verify --keep-going`: a port the IR cannot back (a derived line's item that instantiates
-/// nothing, a declaration with no compiled code) is recorded here, and its crate checked on
-/// without it, instead of failing the check.
-pub(crate) static DEFERRED_FAILURES: std::sync::Mutex<Option<Vec<String>>> =
-    std::sync::Mutex::new(None);
+thread_local! {
+    /// `abi-verify --keep-going`: a port the IR cannot back (a derived line's item that
+    /// instantiates nothing, a declaration with no compiled code, a signature the check refuses)
+    /// is recorded here, and its crate checked on without it, instead of failing the check. Per
+    /// thread: the check runs on one, and tests of it run side by side.
+    static DEFERRED_FAILURES: std::cell::RefCell<Option<Vec<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `abi-verify --keep-going`: from now on, [`defer`] records the ports the check refuses.
+pub(crate) fn defer_failures() {
+    DEFERRED_FAILURES.with_borrow_mut(|f| *f = Some(Vec::new()));
+}
+
+/// `abi-verify --keep-going`: records `e` among the deferred failures (`Ok`, the caller then skips
+/// the port); without `--keep-going` ([`defer_failures`] not called), `Err(e)`.
+pub(crate) fn defer(e: String) -> Result<(), String> {
+    DEFERRED_FAILURES.with_borrow_mut(|f| match f.as_mut() {
+        Some(failures) => {
+            failures.push(e);
+            Ok(())
+        }
+        None => Err(e),
+    })
+}
+
+/// The failures [`defer`] recorded since the last call, taken.
+pub(crate) fn take_deferred() -> Vec<String> {
+    DEFERRED_FAILURES.with_borrow_mut(|f| f.as_mut().map(std::mem::take).unwrap_or_default())
+}
 
 /// spec 016: the functions a `derived ::lean_types::m::{"Lean.T", ..}` line's items'
 /// instantiation macros write where the table sits (the crate root): each item's
@@ -266,14 +291,9 @@ fn instantiated_items(
                     Err(e) => err(e.to_string()),
                     _ => err("the item derives no function".into()),
                 };
-                match DEFERRED_FAILURES.lock().unwrap().as_mut() {
-                    Some(failures) => {
-                        failures.push(e);
-                        found.push(lean);
-                        continue;
-                    }
-                    None => return Err(e),
-                }
+                defer(e)?;
+                found.push(lean);
+                continue;
             }
         };
         let mac: syn::ItemMacro = syn::parse2(mac).map_err(|e| err(e.to_string()))?;
@@ -301,10 +321,7 @@ fn instantiated_items(
             "derived {path}: no #[lean_struct]/#[lean_enum] item \"{missing}\" in {}",
             file.display()
         );
-        match DEFERRED_FAILURES.lock().unwrap().as_mut() {
-            Some(failures) => failures.push(e),
-            None => return Err(e),
-        }
+        defer(e)?;
     }
     Ok(out.fns)
 }

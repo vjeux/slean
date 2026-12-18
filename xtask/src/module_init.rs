@@ -235,14 +235,7 @@ pub(crate) fn from_exports(
             Ok(Some(e)) => out.push(e),
             Ok(None) => {}
             // `--keep-going`: the module is left out of the table and reported.
-            Err(e) => match crate::lean_export::DEFERRED_FAILURES
-                .lock()
-                .unwrap()
-                .as_mut()
-            {
-                Some(failures) => failures.push(e),
-                None => return Err(e),
-            },
+            Err(e) => crate::lean_export::defer(e)?,
         }
     }
     Ok(out)

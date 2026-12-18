@@ -191,3 +191,72 @@ fn export_names_box_under_the_mangled_name() {
         items.code
     );
 }
+
+/// spec 016 FR15 (`abi-verify --keep-going`): a port refused before any of its items is written (here a
+/// lambda whose `(via …)` monad has more handle slots than its IR arguments) is recorded and
+/// skipped, and the module's other ports still get their entries; without `--keep-going` the
+/// refusal is the check's error. Before, the refusal ended the crate's whole check, hiding every
+/// other attribute result (multi-version bug log row 117).
+#[test]
+fn a_refused_port_is_deferred_under_keep_going() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the branch's Lean toolchain");
+    let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )
+    .expect("the environment opens");
+    let ir = crate::abi::calls::module_ir(&search, "Lean.Environment").expect("its IR loads");
+    // a lambda with one (void) parameter: no room for `CommandElabM`'s handle slots
+    let lam = ir
+        .decls
+        .iter()
+        .map(|d| d.name().to_string())
+        .find(|n| {
+            n.starts_with("Lean.instInhabitedEnvExtension.default.") && n.ends_with("._lam_0")
+        })
+        .expect("instInhabitedEnvExtension.default's lambda");
+    let port = |lean: &str, rust: &str, via: Option<&str>| Port {
+        lean: lean.into(),
+        rust: rust.into(),
+        unchecked: false,
+        value_only: false,
+        via: via.map(Into::into),
+        ir: false,
+        pending: false,
+    };
+    let ports = [
+        port(
+            &lam,
+            "env::default_lam",
+            Some("Lean.Elab.Command.CommandElabM"),
+        ),
+        port(
+            "Lean.updateEnvAttributes",
+            "env::update_env_attributes",
+            None,
+        ),
+    ];
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    // without `--keep-going`: the check's error, naming the lambda
+    let Err(err) = port_items(&tdb, &env, &mut st, "Lean.Environment", &ir.decls, &ports) else {
+        panic!("a lambda with fewer arguments than its monad's slots is refused");
+    };
+    assert!(err.contains(&lam) && err.contains("slots"), "{err}");
+    // with it: recorded, and the other port's entry written
+    crate::lean_export::defer_failures();
+    let items = port_items(&tdb, &env, &mut st, "Lean.Environment", &ir.decls, &ports)
+        .expect("the refused port is deferred");
+    let deferred = crate::lean_export::take_deferred();
+    assert_eq!(deferred.len(), 1, "{deferred:?}");
+    assert!(deferred[0].contains(&lam), "{deferred:?}");
+    assert!(
+        items.natives.contains("lean_update_env_attributes"),
+        "{}",
+        items.natives
+    );
+    assert!(!items.code.contains(&lam), "{}", items.code);
+}
