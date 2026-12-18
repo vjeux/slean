@@ -57,10 +57,8 @@ pub fn ref_info_add_ref(i: RefInfo, r: Reference) -> RefInfo {
     match (i.definition().get().is_some(), r.is_binder()) {
         (false, true) => i.with_definition(LOption::some(r)),
         (true, true) => i,
-        (_, false) => {
-            let usages = i.usages().clone().push(r);
-            i.with_usages(usages)
-        }
+        // The usages taken out of `i`, so the push reuses the array when nothing else holds it.
+        (_, false) => i.update_usages(|usages| usages.push(r)),
     }
 }
 

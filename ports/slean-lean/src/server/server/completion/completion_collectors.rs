@@ -539,8 +539,13 @@ pub fn add_item(
         lean_types::Option::some(data),
         item.tags_q().clone(),
     );
-    m.state()
-        .update(|s: MState| MState::mk(s.items().clone().push(item)));
+    // `State` is represented by its only field: the items, taken by value so that the push
+    // reuses the array (exclusive) instead of copying it, which made completing over many
+    // declarations quadratic.
+    m.state().update(|s: MState| {
+        let items: LArray<ResolvableCompletionItem> = lean_obj::retype(s);
+        MState::mk(items.push(item))
+    });
     Ok(Except::ok(unit()))
 }
 
