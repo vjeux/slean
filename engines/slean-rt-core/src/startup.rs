@@ -82,9 +82,11 @@ unsafe fn consume_io_result(r: lean_obj_arg) {
             return;
         }
         let msg = io_error_message(r);
+        // as stock Lean's C++ runtime, libc++ on every platform, reports an uncaught exception
+        // (`std::terminate`'s libc++abi message, as `object::llvm_unavailable`'s)
         crate::object::raw_stderr(
             format!(
-                "terminate called after throwing an instance of 'lean::exception'\n  what():  {msg}\n"
+                "libc++abi: terminating due to uncaught exception of type lean::exception: {msg}\n"
             )
             .as_bytes(),
         );

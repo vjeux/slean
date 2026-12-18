@@ -216,8 +216,9 @@ pub mod cxx {
             ErrorKind::Throwable => "lean::throwable",
         };
         let Some(abi) = abi() else {
-            // As libstdc++'s `std::terminate` reports an uncaught exception.
-            eprintln!("terminate called after throwing an instance of '{class}'\n  what():  {msg}");
+            // spec 015 FR29: as stock Lean's C++ runtime, libc++ on every platform, reports an
+            // uncaught exception (`std::terminate`'s libc++abi message).
+            eprintln!("libc++abi: terminating due to uncaught exception of type {class}: {msg}");
             std::process::abort()
         };
         let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
