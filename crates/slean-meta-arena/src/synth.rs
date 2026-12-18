@@ -1917,7 +1917,7 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);
     }
-    let ty = d.ty;
+    let (ty, scope) = (d.ty, d.scope.clone());
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
@@ -1940,8 +1940,19 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     cfg.config_univ_approx = false;
     cfg.in_type_class_resolution = true;
     cfg.synth_pending_depth += 1;
+    // `mvarId.withContext`: the metavariable's local instances, the ones of the context's whose
+    // variables its local context has (in order).
+    let saved = C::local_instances(chk).clone();
+    let own: Vec<(NameId, ExprId)> = saved
+        .iter()
+        .filter(|&&(_, x)| crate::assign::lctx_code(chk, x).is_some_and(|k| scope.contains(&k)))
+        .copied()
+        .collect();
+    *C::local_instances(chk) = own;
     // `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
-    let r = match C::with_config(chk, cfg, |chk| synth_instance(chk, ty)) {
+    let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
+    *C::local_instances(chk) = saved;
+    let r = match r {
         Ok(r) => r,
         Err(e) if crate::is_stuck(&e) => None,
         Err(e) => return Err(e),
