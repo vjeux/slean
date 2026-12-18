@@ -1,6 +1,5 @@
-//! spec 042 FR4: the per-user fork server of `lean FILE.lean` runs (under
-//! `SLEAN_TUNE=fork-server=on`, until the benchmark of every use case picks; then the key goes,
-//! spec 006 FR11).
+//! spec 042 FR4: the per-user fork server of `lean FILE.lean` runs (on Linux with slean's
+//! runtime; a platform without `fork` runs every `lean` by itself).
 //!
 //! A `lean` whose command line runs a file (one of its arguments a `.lean` file, no option that
 //! changes the process: `worker_decline`'s) asks the fork server of its environment for a process
@@ -24,11 +23,70 @@ use std::path::{Path, PathBuf};
 /// Seconds a fork server is kept without a run.
 pub const IDLE_S: u64 = 1800;
 
+/// The most fork servers a user's runtime directory keeps at once (each holds the packs' parts
+/// its runs import, gigabytes for Mathlib's): a run of another environment ends the one used
+/// longest ago, once it ran nothing for [`EVICT_IDLE`]; with none such, the run runs by itself.
+/// A test suite whose runs each have their environment (the oracle's) keeps at most these.
+pub const MAX_SERVERS: usize = 2;
+
+/// How long a fork server was sent no run before another one's start may end it.
+pub const EVICT_IDLE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Asks the fork server (or import parent) of `sock` to end once its runs did.
+pub fn shut_down(sock: &Path) {
+    use std::io::Write;
+    if let Ok(mut c) = UnixStream::connect(sock) {
+        let _ = writeln!(c, "{}", serde_json::json!({ "shutdown": true }));
+        let mut line = String::new();
+        let _ = BufReader::new(c).read_line(&mut line);
+    }
+}
+
+/// The live fork servers of `dir` (its pristine zygotes' sockets), the stale sockets removed.
+pub fn live_servers(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        let Some(hex) = name
+            .strip_prefix("fork-")
+            .and_then(|n| n.strip_suffix(".sock"))
+        else {
+            continue;
+        };
+        if hex.len() != 16 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            continue;
+        }
+        let path = e.path();
+        if UnixStream::connect(&path).is_ok() {
+            out.push(path);
+        } else {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    out
+}
+
+/// When the fork server of `sock` was last asked for a run (its `.used` file's time).
+fn last_used(sock: &Path) -> std::time::SystemTime {
+    std::fs::metadata(sock.with_extension("used"))
+        .and_then(|m| m.modified())
+        .unwrap_or(std::time::UNIX_EPOCH)
+}
+
+/// The variable that makes a `lean` run by itself what it would ask the fork server for: set
+/// for a run an import parent sent back fresh (spec 011 FR32), and by `xtask pack-bench` for the
+/// path of a platform without `fork`.
+pub const OFF: &str = "SLEAN_INTERNAL_NO_FORK_SERVER";
+
 /// `Some(exit code)` once a run of `args` (without the program's name) forked from the fork
-/// server ended; `None` when this process runs it itself (no server asked for, not a file's run,
-/// or no server could take it: nothing was read from standard input yet).
+/// server ended; `None` when this process runs it itself (not a file's run, [`OFF`] set, or no
+/// server could take it: nothing was read from standard input yet).
 pub fn client(args: &[String]) -> Option<i32> {
-    if slean_base::env::tune::<String>("fork-server").as_deref() != Some("on") {
+    if std::env::var_os(OFF).is_some() {
         return None;
     }
     // A file's run: Lake's module runs name the file before their output options.
@@ -42,6 +100,10 @@ pub fn client(args: &[String]) -> Option<i32> {
     let sock = socket_path()?;
     if UnixStream::connect(&sock).is_err() {
         start(&sock)?;
+    }
+    // When it was last used, for the cap of `MAX_SERVERS`.
+    if let Ok(f) = std::fs::File::create(sock.with_extension("used")) {
+        let _ = f.set_modified(std::time::SystemTime::now());
     }
     crate::worker_zygote::shim_with(&sock, args)
 }
@@ -101,6 +163,19 @@ fn start(sock: &Path) -> Option<()> {
     let _held = nix::fcntl::Flock::lock(lock, nix::fcntl::FlockArg::LockExclusive).ok()?;
     if UnixStream::connect(sock).is_ok() {
         return Some(());
+    }
+    // At most `MAX_SERVERS` servers in the directory, its starts one at a time.
+    let dir = sock.parent()?;
+    let all = std::fs::File::create(dir.join("servers.lock")).ok()?;
+    let _all = nix::fcntl::Flock::lock(all, nix::fcntl::FlockArg::LockExclusive).ok()?;
+    let live = live_servers(dir);
+    if live.len() >= MAX_SERVERS {
+        let oldest = live.iter().min_by_key(|s| last_used(s))?;
+        let idle = last_used(oldest).elapsed().unwrap_or_default();
+        if idle < EVICT_IDLE {
+            return None;
+        }
+        shut_down(oldest);
     }
     let mut server = Command::new(std::env::current_exe().ok()?)
         .arg(crate::worker_zygote::FLAG)
