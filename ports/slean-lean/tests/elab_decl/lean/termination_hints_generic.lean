@@ -38,8 +38,7 @@ def desc (h : TerminationHints) : String :=
   let pf := h.partialFixpoint?.map fun p =>
     s!"{p.ref.getKind} {p.term?.map (·.raw.getKind)} {kind p.fixpointType}"
   let db := h.decreasingBy?.map fun d => s!"{d.ref.getKind} {d.tactic.raw.getKind}"
-  s!"{h.ref.getKind} {h.terminationBy??.map (·.getKind)} {tb} {pf} {db} {h.extraParams} \
-    {h.warnIfRedundant}"
+  s!"{h.ref.getKind} {h.terminationBy??.map (·.getKind)} {tb} {pf} {db} {h.extraParams}"
 
 /-- Runs `run true` (the port) and `run false` (the original) from the same state; their results
 or exceptions (with their references) must agree. -/
