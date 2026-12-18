@@ -214,7 +214,7 @@ use lean_types::lean::data::union_find::{UnionFindIter, UnionFindIterApi};
 /// pending.
 #[lean_obj::lean_export("Lean.UnionFind.iterClassM", erased = [2], red_arg(x0, x1))]
 pub fn iter_class_m(uf: UnionFind, eqc: Nat) -> UnionFindIter {
-    UnionFindIter::mk(uf, eqc.clone(), eqc, true)
+    UnionFindIter::mk(uf_struct(uf), eqc.clone(), eqc, true)
 }
 
 /// `iterClass uf eqc`: `(uf.iterClassM eqc Id).toIter`.
@@ -225,22 +225,33 @@ pub fn iter_class(uf: UnionFind, eqc: Nat) -> UnionFindIter {
 
 /// The iterator's step (`instIteratorUnionFindIterNatOfPure`'s `step`, its `IterStep`): the
 /// current member and the iterator past it, or `done` once the walk is back at `start`.
+/// The lean-types structure of a union-find (the same object: a structure of one field).
+fn uf_struct(uf: UnionFind) -> lean_types::lean::data::union_find::UnionFind {
+    lean_types::lean::data::union_find::UnionFind::from_obj(uf.into_obj())
+}
+
 fn iter_step(it: &UnionFindIter) -> lean_obj::Obj {
-    let (uf, start, current) = (it.uf(), it.start(), it.current());
+    let uf = UnionFind::cast_ref(it.uf().as_obj());
+    let (start, current) = (it.start(), it.current());
     let yield_ = |next: UnionFindIter| -> lean_obj::Obj {
         lean_obj::Obj::new_ctor(0, [next.into_obj(), current.clone().into_obj()], 0).finish()
     };
     let next = || Nat::from_u64(next(uf, idx(current)) as u64);
     if current != start {
         return yield_(UnionFindIter::mk(
-            uf.clone(),
+            uf_struct(uf.clone()),
             start.clone(),
             next(),
             it.first(),
         ));
     }
     if it.first() {
-        return yield_(UnionFindIter::mk(uf.clone(), start.clone(), next(), false));
+        return yield_(UnionFindIter::mk(
+            uf_struct(uf.clone()),
+            start.clone(),
+            next(),
+            false,
+        ));
     }
     // `.done`
     lean_obj::Obj::boxed(2)

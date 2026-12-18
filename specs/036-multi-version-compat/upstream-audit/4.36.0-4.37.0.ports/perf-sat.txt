@@ -10,6 +10,7 @@ Lean.Meta.Sym.DSimp.dsimpAppArgs  # re-ported in 6c623b983 (an assigned metavari
 Lean.Meta.Sym.DSimp.evalGround  # re-ported in bfc4aff63 (EvalStepConfig.maxShiftLeft passed to evalShift and evalBitVecShiftLeft)
 Lean.Meta.Sym.DSimp.rewriteWith  # computes as before: `if thm.perm then unless (← acLt e' e) do return .rfl` is the old `thm.perm && !(← acLt e' e)`, acLt still evaluated only for perm theorems
 Lean.Meta.Sym.Simp.cacheResult  # re-ported in 28a71fae1 (the v4.37 side of the version macros)
+Lean.Meta.Sym.Simp.mkForallCongrFor  # re-ported in 9169a4088 (public in v4.37: the export is renamed from its private name; its body is unchanged)
 Lean.Meta.Sym.Simp.simpAppArgs  # re-ported in 20b83d464 (an assigned metavariable head instantiated first)
 Lean.Meta.Sym.Simp.simpArith  # re-ported in f187164cb (maxChar? passed to Arith.normalize?)
 Lean.Meta.Sym.Simp.simpCond  # re-ported in da39c7cc5 (cond_true/cond_false renamed Bool.cond_true/Bool.cond_false)
