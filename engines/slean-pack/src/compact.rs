@@ -247,7 +247,16 @@ fn parallel<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
 
 // ---- Streams -----------------------------------------------------------------------------
 
-/// One stream compressed at `level`, or kept as it is when zstd does not make it smaller.
+/// The largest chunk of a stream compressed on its own: a stream past it is cut into chunks of
+/// it, each its own zstd frame, so that one stream's chunks compress and decompress on many
+/// threads (a chunk is one window: cutting at it loses only the matches across a cut).
+const CHUNK: usize = 1 << WINDOW_LOG;
+
+/// A stream cut into chunks ([`CHUNK`]): the chunk count (u32), then per chunk its length, its
+/// stored length (u32 each) and how it is stored, then the chunks' stored bytes in order.
+const CHUNKS: u8 = 2;
+
+/// One chunk compressed at `level`, or kept as it is when zstd does not make it smaller.
 fn compress_one(s: &[u8], level: i32) -> Result<(u8, Vec<u8>)> {
     if s.is_empty() {
         return Ok((AS_IS, Vec::new()));
@@ -263,18 +272,28 @@ fn compress_one(s: &[u8], level: i32) -> Result<(u8, Vec<u8>)> {
     })
 }
 
-/// Every section's streams compressed in one pool of threads, then each section's bytes: the
-/// stream count (u32), then per stream its length, its stored length (u64 each) and how it is
-/// stored, then the streams' stored bytes in order.
+/// Every section's streams compressed in one pool of threads (a stream past [`CHUNK`] as its
+/// chunks), then each section's bytes: the stream count (u32), then per stream its length, its
+/// stored length (u64 each) and how it is stored, then the streams' stored bytes in order.
 fn pack_sections(sections: &[Vec<Vec<u8>>], level: i32) -> Result<Vec<Vec<u8>>> {
-    let jobs: Vec<(usize, usize)> = sections
-        .iter()
-        .enumerate()
-        .flat_map(|(i, s)| (0..s.len()).map(move |j| (i, j)))
-        .collect();
+    // (section, stream, chunk range)
+    let mut jobs: Vec<(usize, usize, std::ops::Range<usize>)> = Vec::new();
+    for (i, streams) in sections.iter().enumerate() {
+        for (j, s) in streams.iter().enumerate() {
+            if s.len() <= CHUNK {
+                jobs.push((i, j, 0..s.len()));
+            } else {
+                jobs.extend(
+                    (0..s.len())
+                        .step_by(CHUNK)
+                        .map(|a| (i, j, a..(a + CHUNK).min(s.len()))),
+                );
+            }
+        }
+    }
     let mut done = parallel(jobs.len(), |k| {
-        let (i, j) = jobs[k];
-        compress_one(&sections[i][j], level)
+        let (i, j, ref r) = jobs[k];
+        compress_one(&sections[i][j][r.clone()], level)
     })
     .into_iter();
     let mut out = Vec::with_capacity(sections.len());
@@ -283,11 +302,30 @@ fn pack_sections(sections: &[Vec<Vec<u8>>], level: i32) -> Result<Vec<Vec<u8>>> 
         b.extend_from_slice(&(streams.len() as u32).to_le_bytes());
         let mut bodies = Vec::with_capacity(streams.len());
         for s in streams {
-            let (how, z) = done.next().expect("a job per stream")?;
+            let (how, body) = if s.len() <= CHUNK {
+                done.next().expect("a job per chunk")?
+            } else {
+                let n = s.len().div_ceil(CHUNK);
+                let mut table = Vec::with_capacity(4 + 9 * n);
+                table.extend_from_slice(&(n as u32).to_le_bytes());
+                let mut frames = Vec::new();
+                for c in 0..n {
+                    let (how, z) = done.next().expect("a job per chunk")?;
+                    let raw = (s.len() - c * CHUNK).min(CHUNK) as u32;
+                    table.extend_from_slice(&raw.to_le_bytes());
+                    table.extend_from_slice(&(z.len() as u32).to_le_bytes());
+                    table.push(how);
+                    frames.push(z);
+                }
+                for z in frames {
+                    table.extend_from_slice(&z);
+                }
+                (CHUNKS, table)
+            };
             b.extend_from_slice(&(s.len() as u64).to_le_bytes());
-            b.extend_from_slice(&(z.len() as u64).to_le_bytes());
+            b.extend_from_slice(&(body.len() as u64).to_le_bytes());
             b.push(how);
-            bodies.push(z);
+            bodies.push(body);
         }
         for z in bodies {
             b.extend_from_slice(&z);
@@ -344,61 +382,116 @@ fn stream_table(
     Ok(entries)
 }
 
-/// One stream's bytes, `len` of them once decompressed.
-fn decompress_one(how: u8, s: &[u8], len: usize) -> Result<Vec<u8>> {
+/// A stream's chunks: how each is stored, where its stored bytes are (`at` is where the stream's
+/// stored bytes start in the pack) and its length; one chunk unless it is stored as [`CHUNKS`].
+fn chunks_of(
+    how: u8,
+    s: &[u8],
+    at: usize,
+    len: usize,
+) -> Result<Vec<(u8, std::ops::Range<usize>, usize)>> {
+    if how != CHUNKS {
+        return Ok(vec![(how, at..at + s.len(), len)]);
+    }
+    let bad = || corrupt("a stream's chunk table");
+    if s.len() < 4 {
+        return Err(bad());
+    }
+    let n = u32_at(s, 0) as usize;
+    let table_end = n
+        .checked_mul(9)
+        .and_then(|t| t.checked_add(4))
+        .filter(|&e| e <= s.len())
+        .ok_or_else(bad)?;
+    let mut out = Vec::with_capacity(n);
+    let (mut from, mut total) = (table_end, 0usize);
+    for c in 0..n {
+        let e = 4 + 9 * c;
+        let (raw, stored, how) = (u32_at(s, e) as usize, u32_at(s, e + 4) as usize, s[e + 8]);
+        if raw > CHUNK || !matches!(how, AS_IS | ZSTD) {
+            return Err(bad());
+        }
+        let end = from
+            .checked_add(stored)
+            .filter(|&x| x <= s.len())
+            .ok_or_else(bad)?;
+        out.push((how, at + from..at + end, raw));
+        from = end;
+        total += raw;
+    }
+    if from != s.len() || total != len {
+        return Err(bad());
+    }
+    Ok(out)
+}
+
+/// One chunk's bytes, written into `dst` (exactly its length once decompressed).
+fn decompress_into(how: u8, s: &[u8], dst: &mut [u8]) -> Result<()> {
     match how {
-        AS_IS if s.len() == len => Ok(s.to_vec()),
+        AS_IS if s.len() == dst.len() => {
+            dst.copy_from_slice(s);
+            Ok(())
+        }
         ZSTD => {
             let mut d = zstd::bulk::Decompressor::new().map_err(|e| Error::Zstd(e.to_string()))?;
             d.set_parameter(zstd::zstd_safe::DParameter::WindowLogMax(WINDOW_LOG))
                 .map_err(|e| Error::Zstd(e.to_string()))?;
-            let out = d
-                .decompress(s, len)
+            let n = d
+                .decompress_to_buffer(s, dst)
                 .map_err(|e| Error::Zstd(e.to_string()))?;
-            if out.len() != len {
+            if n != dst.len() {
                 return Err(corrupt("a stream shorter than its length"));
             }
-            Ok(out)
+            Ok(())
         }
         _ => Err(corrupt("a stream stored in an unknown way")),
     }
 }
 
-/// Every section's streams of `pack`, decompressed in one pool of threads. A stream is at most
-/// four times its raw section (planes and varints of its rows), so a crafted length cannot
-/// exhaust memory.
+/// Every section's streams of `pack`, decompressed in one pool of threads, chunk by chunk. A
+/// stream is at most four times its raw section (planes and varints of its rows), so a crafted
+/// length cannot exhaust memory.
 fn unpack_sections(pack: &Pack) -> Result<Vec<Vec<Vec<u8>>>> {
     let bytes = pack.bytes();
+    // Per section, per stream: its length and its chunks.
     let mut tables = Vec::with_capacity(pack.sections.len());
     for s in &pack.sections {
         let cap = s.logical.saturating_mul(4).max(1 << 16);
         let b = &bytes[s.range.clone()];
-        let t = stream_table(b, stream_count(s.kind), cap)?;
-        tables.push(
-            t.into_iter()
-                .map(|(len, how, r)| (len, how, s.range.start + r.start..s.range.start + r.end))
-                .collect::<Vec<_>>(),
-        );
-    }
-    let jobs: Vec<(usize, usize)> = tables
-        .iter()
-        .enumerate()
-        .flat_map(|(i, t)| (0..t.len()).map(move |j| (i, j)))
-        .collect();
-    let mut done = parallel(jobs.len(), |k| {
-        let (i, j) = jobs[k];
-        let (len, how, ref r) = tables[i][j];
-        decompress_one(how, &bytes[r.clone()], len)
-    })
-    .into_iter();
-    let mut out = Vec::with_capacity(tables.len());
-    for t in &tables {
-        let mut streams = Vec::with_capacity(t.len());
-        for _ in t {
-            streams.push(done.next().expect("a job per stream")?);
+        let mut streams = Vec::new();
+        for (len, how, r) in stream_table(b, stream_count(s.kind), cap)? {
+            let at = s.range.start + r.start;
+            streams.push((len, chunks_of(how, &b[r], at, len)?));
         }
-        out.push(streams);
+        tables.push(streams);
     }
+    let mut out: Vec<Vec<Vec<u8>>> = tables
+        .iter()
+        .map(|t| t.iter().map(|(len, _)| vec![0u8; *len]).collect())
+        .collect();
+    // Every chunk's destination, a disjoint piece of its stream.
+    let mut jobs: Vec<(
+        u8,
+        std::ops::Range<usize>,
+        std::sync::Mutex<Option<&mut [u8]>>,
+    )> = Vec::new();
+    for (t, streams) in tables.iter().zip(out.iter_mut()) {
+        for ((_, chunks), buf) in t.iter().zip(streams.iter_mut()) {
+            let mut rest: &mut [u8] = buf;
+            for (how, src, raw) in chunks {
+                let (dst, tail) = std::mem::take(&mut rest).split_at_mut(*raw);
+                rest = tail;
+                jobs.push((*how, src.clone(), std::sync::Mutex::new(Some(dst))));
+            }
+        }
+    }
+    let done = parallel(jobs.len(), |k| {
+        let (how, ref src, ref dst) = jobs[k];
+        let dst = dst.lock().expect("a job").take().expect("each job once");
+        decompress_into(how, &bytes[src.clone()], dst)
+    });
+    done.into_iter().collect::<Result<Vec<()>>>()?;
+    drop(jobs);
     Ok(out)
 }
 
@@ -1916,6 +2009,46 @@ mod tests {
         assert_eq!(decode(&c).unwrap(), raw);
         // The same pack encodes to the same bytes.
         assert_eq!(encode(&pack, 3).unwrap(), c);
+    }
+
+    /// spec 017 FR52: a stream past a chunk ([`CHUNK`]) is cut into chunks, each compressed and
+    /// decompressed on its own (on many threads), and still gives back its pack byte for byte; a
+    /// chunk table cut or changed is an error, or the pack itself.
+    #[test]
+    fn a_stream_past_a_chunk_is_cut_into_chunks() {
+        let mut v = ValueTable::default();
+        // 2.5 chunks of scalars: a compressible half and an incompressible one.
+        let mut scalars = vec![0u8; CHUNK * 5 / 4];
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        for b in scalars.iter_mut() {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            *b = x as u8;
+        }
+        scalars.extend(std::iter::repeat_n(7u8, CHUNK * 5 / 4));
+        v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1)], &scalars);
+        let sections: Vec<write::Section> = write::value_sections(&v).into_iter().collect();
+        let raw = write::to_bytes(Profile::Module, "test", &sections).0;
+        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 1).unwrap();
+        let cp = Pack::open_compact(Arc::new(c.clone())).unwrap();
+        let s = cp
+            .sections
+            .iter()
+            .find(|s| s.kind == SectionKind::ValueScalars)
+            .unwrap();
+        // Its one stream is stored as chunks.
+        assert_eq!(c[s.range.start + 4 + 16], CHUNKS);
+        assert_eq!(decode(&c).unwrap(), raw);
+        // The chunk table (count, then length, stored length and how of each of three chunks).
+        let table = s.range.start + 4 + 17;
+        for at in table..table + 4 + 3 * 9 {
+            let mut bad = c.clone();
+            bad[at] ^= 0x5a;
+            if let Ok(back) = decode(&bad) {
+                assert_eq!(back, raw, "byte {at}");
+            }
+        }
     }
 
     /// spec 017 FR52: a corrupt compact pack is an error, never a panic, a read out of bounds or
