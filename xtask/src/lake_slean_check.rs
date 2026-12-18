@@ -24,8 +24,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       version-tags, reservoir-config) and their errors, Reservoir requirements,
       `LAKE_PKG_URL_MAP`, `LAKE_OVERRIDE_LEAN`, `--old`, setup-file, imports several packages
       provide, the root's configuration options, workspace loading, missing module sources,
-      built-in facets, postponed code generation, and Lean's frontend initialized only when a
-      lakefile.lean needs it (spec 031 FR85). BIN is a slean toolchain's lake (default
+      built-in facets, postponed code generation, Lean's frontend initialized only when a
+      lakefile.lean needs it (spec 031 FR85), and `lean --lake-worker`'s runs (FR66): the
+      initializers an earlier import skipped, and no earlier run's package state. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake).
 ";
 
@@ -5370,11 +5371,192 @@ pub fn run(args: &Args) -> Result<(), String> {
             mf.as_ref().map_or(0, Vec::len)
         ),
     );
+    // 82. A worker's later run sees a package's process-wide state as a fresh `lean` does (spec
+    // 031 FR66): `Use` imports only `Base`, whose `initialize` makes `ref`; after the same
+    // `lean --lake-worker` ran `M`, which imports `Decl` (its `initialize` pushes to `ref`), `Use`
+    // still finds `ref` empty. Driven request by request, in this order, so Lake's scheduling
+    // plays no part. Red first: "leaked: #[1]" (Mathlib's `declare_aesop_rule_sets [SetLike]`
+    // left `aesop_SetLike` among Aesop's default rule sets for modules that do not import it).
+    let ws = scratch.join("worker-state");
+    let _ = std::fs::remove_dir_all(&ws);
+    self::write(
+        &ws.join("lakefile.toml"),
+        "name = \"w\"\n[[lean_lib]]\nname = \"Base\"\n[[lean_lib]]\nname = \"Decl\"\n\
+         [[lean_lib]]\nname = \"M\"\n[[lean_lib]]\nname = \"Use\"\n",
+    )?;
+    self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &ws.join("Base.lean"),
+        "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n",
+    )?;
+    self::write(
+        &ws.join("Decl.lean"),
+        "import Base\n\ninitialize ref.modify (·.push 1)\n",
+    )?;
+    self::write(&ws.join("M.lean"), "import Decl\n\n#eval (1 : Nat)\n")?;
+    self::write(
+        &ws.join("Use.lean"),
+        "import Base\n\n#eval show IO Unit from do\n  let xs ← ref.get\n  \
+         unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n",
+    )?;
+    let mut ws_wrong = Vec::new();
+    let mut setups = Vec::new();
+    for m in ["M", "Use"] {
+        let o = run_in(
+            &ws,
+            &lake,
+            &["setup-file", &format!("{m}.lean")],
+            &native_env,
+        )?;
+        let setup = ws.join(format!("{m}.setup.json"));
+        if o.code != 0 {
+            ws_wrong.push(format!("lake setup-file {m}.lean: {}{}", o.out, o.err));
+        }
+        self::write(&setup, &o.out)?;
+        setups.push(setup);
+    }
+    let lean = Path::new(&sysroot).join("bin").join("lean");
+    let argv = |m: &str| -> Vec<String> {
+        vec![
+            "--setup".into(),
+            format!("{m}.setup.json"),
+            format!("{m}.lean"),
+        ]
+    };
+    if ws_wrong.is_empty() {
+        // The control: `Use` in a `lean` of its own.
+        let mut own = vec!["env".to_string(), lean.to_string_lossy().into_owned()];
+        own.extend(argv("Use"));
+        let own: Vec<&str> = own.iter().map(String::as_str).collect();
+        let alone = run_in(&ws, &lake, &own, &native_env)?;
+        if alone.code != 0 {
+            ws_wrong.push(format!("Use in its own lean: {}{}", alone.out, alone.err));
+        }
+        match lake_worker_session(&lake, &lean, &ws, &native_env, &[argv("M"), argv("Use")]) {
+            Ok(answers) => {
+                if answers.len() != 2 {
+                    ws_wrong.push(format!("{} answers to 2 requests", answers.len()));
+                }
+                for (m, a) in ["M", "Use"].iter().zip(&answers) {
+                    match a {
+                        WorkerAnswer::Ran { exit: 0, .. } => {}
+                        WorkerAnswer::Ran {
+                            exit,
+                            stdout,
+                            stderr,
+                        } => ws_wrong
+                            .push(format!("{m} in the worker: exit {exit}\n{stdout}{stderr}")),
+                        WorkerAnswer::Declined(why) => {
+                            ws_wrong.push(format!("{m} declined by the worker: {why}"))
+                        }
+                    }
+                }
+            }
+            Err(e) => ws_wrong.push(e),
+        }
+    }
+    step(
+        82,
+        "a worker's run keeps no earlier run's package state (FR66)",
+        ws_wrong.is_empty(),
+        ws_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// What `lean --lake-worker` answered one request (spec 031 FR66's protocol).
+enum WorkerAnswer {
+    Ran {
+        exit: i64,
+        stdout: String,
+        stderr: String,
+    },
+    Declined(String),
+}
+
+/// Runs the requests `argvs` (each a `lean` command line, run in `dir`) one after the other in one
+/// `lean --lake-worker` (the toolchain's `lean`, under `lake env` in `dir`), and returns its answers.
+fn lake_worker_session(
+    lake: &Path,
+    lean: &Path,
+    dir: &Path,
+    env: &[(&str, &str)],
+    argvs: &[Vec<String>],
+) -> Result<Vec<WorkerAnswer>, String> {
+    use std::io::{BufRead, Read, Write};
+    let mut child = Command::new(lake)
+        .args(["env"])
+        .arg(lean)
+        .args(["--lake-worker", "4096"])
+        .current_dir(dir)
+        .env("SLEAN_CDN", "0")
+        .env("SLEAN_PROOF_CACHE", "0")
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_OFF")
+        .envs(env.iter().copied())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("lake env lean --lake-worker: {e}"))?;
+    let mut input = child.stdin.take().ok_or("the worker's input")?;
+    let mut output = std::io::BufReader::new(child.stdout.take().ok_or("the worker's output")?);
+    let mut line = String::new();
+    let mut answers = Vec::new();
+    let result = (|| -> Result<(), String> {
+        output.read_line(&mut line).map_err(|e| e.to_string())?;
+        if line.trim() != "ready" {
+            return Err(format!("the worker did not say ready: {line:?}"));
+        }
+        for (id, argv) in argvs.iter().enumerate() {
+            let request = serde_json::json!({
+                "id": id, "argv": argv, "cwd": dir.to_string_lossy(), "env": []
+            });
+            writeln!(input, "{request}").map_err(|e| e.to_string())?;
+            input.flush().map_err(|e| e.to_string())?;
+            line.clear();
+            output.read_line(&mut line).map_err(|e| e.to_string())?;
+            let a: serde_json::Value =
+                serde_json::from_str(&line).map_err(|e| format!("not an answer: {line:?}: {e}"))?;
+            if let Some(why) = a.get("declined") {
+                answers.push(WorkerAnswer::Declined(why.to_string()));
+                continue;
+            }
+            let mut take = |k: &str| -> Result<String, String> {
+                let n = a
+                    .get(k)
+                    .and_then(serde_json::Value::as_u64)
+                    .ok_or(k.to_string())?;
+                let mut bytes = vec![0; n as usize];
+                output.read_exact(&mut bytes).map_err(|e| e.to_string())?;
+                Ok(String::from_utf8_lossy(&bytes).into_owned())
+            };
+            let stdout = take("stdout")?;
+            let stderr = take("stderr")?;
+            let exit = a
+                .get("exit")
+                .and_then(serde_json::Value::as_i64)
+                .ok_or("exit")?;
+            answers.push(WorkerAnswer::Ran {
+                exit,
+                stdout,
+                stderr,
+            });
+        }
+        Ok(())
+    })();
+    drop(input);
+    let mut err = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut err);
+    }
+    let _ = child.wait();
+    result.map_err(|e| format!("{e}\nthe worker's standard error:\n{err}"))?;
+    Ok(answers)
 }
 
 /// `git <args>` in `dir`.
