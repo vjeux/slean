@@ -135,30 +135,25 @@ pub(crate) fn core_state(env: Obj) -> Obj {
     }
 }
 
-/// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
-pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+/// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default
+/// (Lean/CoreM.lean's `Context.Cold` and `Context`): `maxRecDepth := 1000`, `maxHeartbeats :=
+/// getMaxHeartbeats options`, an empty `inheritedTraceOptions`, `currRecDepth := 0`, `ref :=
+/// .missing`, `optionFlags := .ofOptions options`, no suppressed errors, `checkDeprecated := .all`.
+pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+    use slean_rt::containers::hash_set::HashSetExt;
     let options = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    // `maxRecDepth.get {}`: the option's default value.
-    let max_rec_depth = field(
-        slean_lean::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH
-            .get()
-            .as_obj(),
-        1,
-    )
-    .clone();
     let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(&options);
     let flags = slean_lean::env::core_m::option_flags_of_options(&options);
-    let inherited =
-        ref_get(slean_lean::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    let inherited: lean_types::lean_std::data::hash_set::basic::HashSet<Name> = HashSetExt::empty();
     let cold = Obj::new_ctor(
         0,
         [
             file_name,
             file_map,
             options.into_obj(),
-            max_rec_depth,
+            Nat::from_u64(1000).into_obj(),
             Name::anonymous().into_obj(),
             List::<Obj>::nil().into_obj(),
             Nat::from_u64(0).into_obj(),
@@ -169,7 +164,7 @@ pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
                 .clone()
                 .into_obj(),
             Obj::boxed(0),
-            inherited,
+            inherited.into_obj(),
         ],
         0,
     )
