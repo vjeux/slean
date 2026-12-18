@@ -74,16 +74,38 @@ static POOL: Mutex<Pool> = Mutex::new(Pool {
 });
 static IDLE: Condvar = Condvar::new();
 
-/// The memory (MiB) past which a worker retires after its run (`lean --lake-worker <MiB>`): half
-/// of the memory available now shared by `workers`, between 1.5 and 6 GiB (a Mathlib module's
-/// run peaks at 1.1 GiB at the median, 2.8 GiB at most, Dec 17).
-pub fn budget_mib(workers: usize) -> u64 {
+/// The least memory (MiB) a worker retires past: a Mathlib module's run leaves about 1.2 GiB in a
+/// worker (Dec 18, the full run), so a smaller budget retires it after about one module and the
+/// reuse it exists for disappears (that run's workers had 1.5 GiB on a box with 67 GB free, and the
+/// 8,713 modules took as long as in processes of their own).
+const MIN_BUDGET_MIB: u64 = 3072;
+
+/// The most memory (MiB) a worker grows to before it retires.
+const MAX_BUDGET_MIB: u64 = 6144;
+
+/// spec 040 FR86: how many workers run (at most `jobs`) and the memory (MiB) past which each
+/// retires after its run (`lean --lake-worker <MiB>`): half of the memory available now, shared,
+/// each worker getting at least [`MIN_BUDGET_MIB`] (fewer workers than `jobs` when it cannot) and
+/// at most [`MAX_BUDGET_MIB`].
+pub fn plan(jobs: usize) -> (usize, u64) {
     let avail = std::fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|t| meminfo_kib(&t, "MemAvailable:"))
-        .map_or(u64::MAX, |k| k / 1024);
-    (avail / 2 / workers.max(1) as u64).clamp(1536, 6144)
+        .map_or(u64::MAX / 4, |k| k / 1024);
+    plan_for(jobs, avail)
 }
+
+/// [`plan`] for `avail_mib` of available memory.
+pub fn plan_for(jobs: usize, avail_mib: u64) -> (usize, u64) {
+    let jobs = jobs.max(1) as u64;
+    let half = avail_mib / 2;
+    let each = (half / jobs).clamp(MIN_BUDGET_MIB, MAX_BUDGET_MIB);
+    let workers = (half / each).clamp(1, jobs);
+    (workers as usize, each)
+}
+
+/// The plan of this process's workers, made once (the first module's run).
+static PLAN: std::sync::OnceLock<(usize, u64)> = std::sync::OnceLock::new();
 
 /// A `/proc/meminfo` field, in KiB.
 fn meminfo_kib(text: &str, field: &str) -> Option<u64> {
@@ -96,7 +118,7 @@ fn meminfo_kib(text: &str, field: &str) -> Option<u64> {
         .ok()
 }
 
-/// Runs `spec` in a worker (at most `limit` of them, retiring past `budget_mib`), its standard
+/// Runs `spec` in a worker (as many and as large as [`plan`] gives for `jobs`), its standard
 /// output written to `out` and its error to `err`, as [`crate::process::run_split`] would; `None`
 /// when no worker ran it (declined, broken, timed out, or a spec a worker cannot run: `perf`, a
 /// stack limit, a private `/etc/hosts`): the caller runs it in a process of its own. The worker's
@@ -105,10 +127,10 @@ pub fn run(
     spec: &Spec,
     out: &Path,
     err: &Path,
-    limit: usize,
-    budget_mib: u64,
+    jobs: usize,
     log: &Path,
 ) -> Option<Result<Outcome, String>> {
+    let (limit, budget_mib) = *PLAN.get_or_init(|| plan(jobs));
     if spec.perf || spec.stack_limit.is_some() || spec.hosts_file.is_some() {
         return None;
     }
@@ -544,5 +566,21 @@ mod tests {
             ),
             Some(2048)
         );
+    }
+
+    /// spec 040 FR86: workers get half the available memory, each at least 3 GiB (fewer workers
+    /// than jobs when it cannot: a smaller budget retires a worker after about one Mathlib module)
+    /// and at most 6 GiB; at least one worker even on a box with almost nothing free.
+    #[test]
+    fn workers_are_planned_to_stay_warm() {
+        // 161 GiB free, 24 jobs: 24 workers of 3.4 GiB.
+        assert_eq!(plan_for(24, 161 * 1024), (24, 3434));
+        // 67 GiB free (Dec 18's full run): 11 workers of 3 GiB, not 24 of 1.4 GiB.
+        assert_eq!(plan_for(24, 67 * 1024), (11, 3072));
+        // Plenty free: capped at 6 GiB each, `jobs` workers.
+        assert_eq!(plan_for(8, 1024 * 1024), (8, 6144));
+        // Almost nothing: one worker.
+        assert_eq!(plan_for(24, 1024), (1, 3072));
+        assert_eq!(plan_for(0, 64 * 1024), (1, 6144));
     }
 }

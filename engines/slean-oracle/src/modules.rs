@@ -250,7 +250,6 @@ fn compile_with(
                 &out,
                 &err,
                 ctx.jobs,
-                crate::workers::budget_mib(ctx.jobs),
                 &ctx.logs.join("lake-workers.log"),
             )
         })
