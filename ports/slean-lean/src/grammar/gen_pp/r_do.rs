@@ -324,6 +324,7 @@ pub fn term_do_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doForInvariant.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Term.doForInvariant", decl = "Lean.Parser.Term.doForInvariant.formatter",
         lean_src = "Lean/Parser/Do.lean:180")]
+#[lean_obj::lean_export("Lean.Parser.Term.doForInvariant.formatter", boxed)]
 pub fn term_do_for_invariant_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N19.get().clone(),
         PP_C115.get().clone()).map(drop) }
@@ -709,6 +710,7 @@ pub fn term_left_arrow_formatter(m: &mut FormatterM<'_>) -> Result<(),
 /// `Lean.Parser.Term.doForInvariant.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Term.doForInvariant",
         decl = "Lean.Parser.Term.doForInvariant.parenthesizer", lean_src = "Lean/Parser/Do.lean:180")]
+#[lean_obj::lean_export("Lean.Parser.Term.doForInvariant.parenthesizer", boxed)]
 pub fn term_do_for_invariant_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N19.get().clone(),
         PP_C326.get().clone()).map(drop) }
