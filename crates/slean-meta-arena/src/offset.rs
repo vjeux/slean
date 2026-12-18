@@ -260,11 +260,12 @@ fn matches_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: ExprId, inst_e: Ex
     // The same check again in the question: the answer is the same (no metavariable, the same
     // environment), and so are the names Meta's would take, those of its binders and telescopes;
     // the computations it made on misses of Meta's caches hit there now, taking none. Its
-    // `isDefEq` empties `defEqPerm` (`resetDefEqPermCaches`), the replay too.
+    // `isDefEq` empties `defEqPerm` (`resetDefEqPermCaches`) and leaves there what its run cached,
+    // the same pairs again: the replay leaves them too.
     let key = (i, inst_e, cfg.lean_key());
-    if let Some(&(r, names)) = chk.ctx.mctx().match_memo.get(&key) {
+    if let Some((r, names, perm)) = chk.ctx.mctx().match_memo.get(&key).cloned() {
         let m = chk.ctx.mctx_mut();
-        m.def_eq_perm.clear();
+        m.def_eq_perm = (*perm).clone();
         for _ in 0..names {
             m.skip_name();
         }
@@ -277,7 +278,8 @@ fn matches_instance<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: ExprId, inst_e: Ex
     // a miss of Meta's caches (whose names the replay would count twice).
     if m.miss_depth == 0 && m.silent == 0 {
         let names = (m.ngen.idx - idx) - (m.miss_names - miss);
-        m.match_memo.insert(key, (r, names));
+        let perm = std::rc::Rc::new(m.def_eq_perm.clone());
+        m.match_memo.insert(key, (r, names, perm));
     }
     Ok(r)
 }
