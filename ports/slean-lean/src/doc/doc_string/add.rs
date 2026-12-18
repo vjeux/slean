@@ -559,21 +559,14 @@ pub fn add_verso_doc_string(
     binders: Syntax,
     doc_comment: &TSyntax,
 ) -> R<()> {
-    // spec 036 FR2: Lean <= v4.35 parses Verso docstrings into `Lean.Doc.Syntax.*` instead of
-    // v4.36's `Lean.Doc.Parser.*` + `Lean.DocString.View`, and `slean-doc` exports 0 modules on
-    // <= v4.35; delegate direct Rust calls (e.g. `slean-elab-decl`) to the version's compiled
-    // `Lean.addVersoDocString`.
-
-    {
-        check_not_imported(t, &decl_name)?;
-        let r = verso_doc_string(t, decl_name.clone(), binders, doc_comment)?;
-        add_verso_doc_string_core_term(
-            t,
-            decl_name,
-            r.to_verso_doc_string().clone(),
-            r.deferred_checks().clone(),
-        )
-    }
+    check_not_imported(t, &decl_name)?;
+    let r = verso_doc_string(t, decl_name.clone(), binders, doc_comment)?;
+    add_verso_doc_string_core_term(
+        t,
+        decl_name,
+        r.to_verso_doc_string().clone(),
+        r.deferred_checks().clone(),
+    )
 }
 
 /// `addVersoDocStringFromString declName docComment`.
@@ -583,16 +576,14 @@ pub fn add_verso_doc_string_from_string(
     decl_name: lean_types::init::prelude::Name,
     doc_comment: LString,
 ) -> R<()> {
-    {
-        check_not_imported(t, &decl_name)?;
-        let r = verso_doc_string_from_string(t, decl_name.clone(), doc_comment)?;
-        add_verso_doc_string_core_term(
-            t,
-            decl_name,
-            r.to_verso_doc_string().clone(),
-            r.deferred_checks().clone(),
-        )
-    }
+    check_not_imported(t, &decl_name)?;
+    let r = verso_doc_string_from_string(t, decl_name.clone(), doc_comment)?;
+    add_verso_doc_string_core_term(
+        t,
+        decl_name,
+        r.to_verso_doc_string().clone(),
+        r.deferred_checks().clone(),
+    )
 }
 
 /// `addDocStringOf isVerso declName binders docComment`.

@@ -421,9 +421,6 @@ fn map_entries<V: Value>(
 /// `delayLink name`: `.custom (.mk (ElabLink.mk name))`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.delayLink")]
 pub fn delay_link(name: TSyntax) -> ElabInline {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabLink, ElabLinkApi};
     let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_LINK.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabLink::mk(name).into_obj()))
@@ -432,9 +429,6 @@ pub fn delay_link(name: TSyntax) -> ElabInline {
 /// `delayImage alt name`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.delayImage")]
 pub fn delay_image(alt: LString, name: TSyntax) -> ElabInline {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabImage, ElabImageApi};
     let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_IMAGE.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabImage::mk(alt, name).into_obj()))
@@ -443,9 +437,6 @@ pub fn delay_image(alt: LString, name: TSyntax) -> ElabInline {
 /// `delayFootnote name`.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.delayFootnote")]
 pub fn delay_footnote(name: TSyntax) -> ElabInline {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabFootnote, ElabFootnoteApi};
     let inst = crate::lean_globals::lean::elab::doc_string::INST_TYPE_NAME_ELAB_FOOTNOTE.get();
     ElabInline::custom(dynamic_mk(inst.data(), ElabFootnote::mk(name).into_obj()))
@@ -729,9 +720,6 @@ pub fn exec_for_module_entry(
     act: Obj,
     mode: SuggestionMode,
 ) -> R<Prod<Obj, LArray<DeferredCheck>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     doc_m_exec_for_module(t, mode, |m| {
         Closure::from_obj(act)
             .call(m, Vec::new())
@@ -801,9 +789,6 @@ pub fn exec_entry(
     act: Obj,
     mode: SuggestionMode,
 ) -> R<Prod<Obj, LArray<DeferredCheck>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     doc_m_exec(t, decl_name, &binders, mode, |m| {
         Closure::from_obj(act)
             .call(m, Vec::new())
@@ -1059,9 +1044,6 @@ pub fn doc_arg_of_syntax(
     t: &mut TermM<'_>,
     stx: TSyntax,
 ) -> R<lean_types::lean::elab::doc_string::DocArg> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{DocArg, DocArgApi};
     match crate::parser::safe::view::arg_val_view_of(stx.raw())
         .as_ref()
@@ -1330,9 +1312,6 @@ pub fn resolve_builtin_doc_name(t: &mut TermM<'_>, builtins: &Obj, x: Name) -> R
 /// `mkArgVal arg`: the argument value as a term.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.mkArgVal", boxed)]
 pub fn mk_arg_val(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     match crate::parser::safe::view::arg_val_view_of(arg.raw())
         .as_ref()
         .map(|v| v.view())
@@ -1353,9 +1332,6 @@ pub fn mk_arg_val(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
 /// scope, resolved to `Bool.true` and `Bool.false`).
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.mkArg", boxed)]
 pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::ColdApi;
     use lean_types::lean::doc_string::view::ArgViewView;
@@ -1423,9 +1399,6 @@ pub fn mk_arg(m: &mut DocM<'_>, arg: TSyntax) -> R<TSyntax> {
 /// `mkAppStx name args`: `name args...` as a term application.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.mkAppStx", boxed)]
 pub fn mk_app_stx(m: &mut DocM<'_>, name: TSyntax, args: Obj) -> R<TSyntax> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     names! {
         APP = "Lean.Parser.Term.app";
     }
@@ -1753,9 +1726,6 @@ fn run_expanders(
 /// `elabInline stx`: the syntax of an inline element elaborated to an inline element.
 #[lean_obj::lean_export("Lean.Doc.elabInline", boxed)]
 pub fn elab_inline(m: &mut DocM<'_>, stx: TSyntax) -> R<Inl> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let info = Info::of_doc_info(DocInfo::mk(ElabInfo::mk(
         ELAB_INLINE.get().clone(),
         stx.raw().clone(),
@@ -1968,9 +1938,6 @@ fn elab_title(m: &mut DocM<'_>, stx: &Syntax, xs: &Obj) -> R<LArray<Inl>> {
 /// `elabBlock stx`: the syntax of a block element elaborated to a block element.
 #[lean_obj::lean_export("Lean.Doc.elabBlock", boxed)]
 pub fn elab_block(m: &mut DocM<'_>, stx: TSyntax) -> R<Blk> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let info = Info::of_doc_info(DocInfo::mk(ElabInfo::mk(
         ELAB_BLOCK.get().clone(),
         stx.raw().clone(),
@@ -2308,9 +2275,6 @@ pub fn elab_mod_snippet_prime(
     level: Nat,
     blocks: &Obj,
 ) -> R<Snippet> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let blocks = LArray::<TSyntax>::cast_ref(blocks);
     use lean_types::lean::doc_string::view::BlockViewView;
     let mut snippet = Snippet::mk(LArray::new(), LArray::new(), range);
@@ -2371,9 +2335,6 @@ pub fn elab_mod_snippet_prime(
 /// references, which are marked seen.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.fixupInline", boxed)]
 pub fn fixup_inline(m: &mut DocM<'_>, inl: Inl) -> R<Inl> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     use lean_types::lean::elab::doc_string::{ElabFootnote, ElabImage, ElabLink};
     use lean_types::lean::elab::doc_string::{ElabFootnoteApi, ElabImageApi, ElabLinkApi};
     match inl.view() {
@@ -2626,9 +2587,6 @@ pub fn without_exporting<T>(m: &mut DocM<'_>, x: impl FnOnce(&mut DocM<'_>) -> R
 /// warned about.
 #[lean_obj::lean_export("Lean.Doc.elabBlocks", boxed)]
 pub fn elab_blocks(m: &mut DocM<'_>, blocks: Obj) -> R<Prod<LArray<Blk>, LArray<Prt>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     without_exporting(m, |m| {
         let mut st: Vec<TSyntax> = stx_array(&blocks);
         let (bs, ps) = elab_blocks_prime(m, 0, &mut st)?;
@@ -2646,9 +2604,6 @@ pub fn elab_mod_snippet(
     blocks: &Obj,
     nesting_level: Nat,
 ) -> R<Snippet> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let s = elab_mod_snippet_prime(m, range, nesting_level, blocks)?;
     let s = fixup_snippet(m, s)?;
     warn_unused_refs(m)?;
@@ -3444,9 +3399,6 @@ pub fn gen_wrapper_build_entry(
     args: LArray<lean_types::lean::expr::Expr>,
     body: LOption<lean_types::lean::expr::Expr>,
 ) -> R<lean_types::lean::expr::Expr> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let specs: Vec<_> = arg_spec.iter().cloned().collect();
     let i = i.to_small().map(|n| n as usize).unwrap_or(usize::MAX);
     gen_wrapper_build(
@@ -4093,9 +4045,6 @@ fn builtin_values(r: &Obj) -> LArray<Obj> {
 /// builtin ones.
 #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.codeSuggestionsUnsafe", boxed)]
 pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let names = name_set_to_array(&scoped_state(
         crate::lean_globals::lean::elab::doc_string::CODE_SUGGESTION_EXT.get(),
         term_env(t),
@@ -4114,9 +4063,6 @@ pub fn code_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
     boxed
 )]
 pub fn code_block_suggestions_unsafe(t: &mut TermM<'_>) -> R<LArray<Obj>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let names = name_set_to_array(&scoped_state(
         crate::lean_globals::lean::elab::doc_string::CODE_BLOCK_SUGGESTION_EXT.get(),
         term_env(t),
@@ -4209,9 +4155,6 @@ pub fn role_expanders_for_unsafe(
     t: &mut TermM<'_>,
     role_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     expanders_for(
         t,
         &role_name,
@@ -4230,9 +4173,6 @@ pub fn code_block_expanders_for_unsafe(
     t: &mut TermM<'_>,
     code_block_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     expanders_for(
         t,
         &code_block_name,
@@ -4251,9 +4191,6 @@ pub fn directive_expanders_for_unsafe(
     t: &mut TermM<'_>,
     directive_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     expanders_for(
         t,
         &directive_name,
@@ -4273,9 +4210,6 @@ pub fn command_expanders_for_unsafe(
     t: &mut TermM<'_>,
     command_name: TSyntax,
 ) -> R<LArray<Prod<Name, Obj>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     if let Some(x) = try_realize(t, &command_name)? {
         check_deprecated_expander(t, &command_name, &x)?;
         let names: LArray<Name> = name_map_get_or_empty(
@@ -4330,9 +4264,6 @@ pub fn elab_blocks_prime_entry(
     level: &Nat,
     blocks: Obj,
 ) -> R<Prod<Prod<LArray<Blk>, LArray<Prt>>, LArray<TSyntax>>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let blocks = LArray::<TSyntax>::from_obj(blocks);
     let mut st: Vec<TSyntax> = blocks.iter().cloned().collect();
     // A header's level is a small number; a level past `usize` is deeper than any header.
@@ -4765,9 +4696,6 @@ pub mod constants {
     /// `instMonadLiftTermElabMDocM`: its `monadLift` (the ported method) as a closure.
     #[lean_obj::lean_export("Lean.Doc.instMonadLiftTermElabMDocM", module = "Lean.Elab.DocString")]
     pub fn inst_monad_lift_term_elab_m_doc_m() -> lean_obj::Obj {
-        // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-        // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-        // through the ports-compat trampolines (DIFFERENCES.md).
         use lean_obj::Value as _;
         monad_lift_paps::monad_lift().into_obj()
     }
@@ -5043,8 +4971,7 @@ pub(crate) fn mvar_id_assign_term(
     crate::meta::imports::mvar_id_assign(t.inner_mut(), mvar_id, val)
 }
 
-/// `consts.find? n` of the environment's constant map (`map₂` first: v4.36's `SMap.find?` in stage 2,
-/// v4.37's `ConstMap.find?`).
+/// `consts.find? n` of the environment's constant map (`ConstMap.find?`).
 pub(crate) fn smap_find_const(
     consts: &Obj,
     n: &Name,
@@ -5055,7 +4982,7 @@ pub(crate) fn smap_find_const(
 }
 
 /// `consts.toList` of the environment's constant map (its `fold`, each entry consed onto the list:
-/// v4.36's `SMap.toList`, v4.37's `ConstMap.toList`, imported constants first in their tries' order).
+/// `ConstMap.toList`, imported constants first in their tries' order).
 pub(crate) fn smap_const_list(
     consts: &Obj,
 ) -> lean_types::List<lean_types::Prod<Name, lean_types::lean::declaration::ConstantInfo>> {
