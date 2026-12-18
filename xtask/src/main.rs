@@ -52,6 +52,7 @@ mod module_init;
 mod nightly;
 mod oracle;
 mod owners;
+mod pack;
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
@@ -111,6 +112,7 @@ fn usage() -> String {
         merge_lines::USAGE,
         release::USAGE,
         cdn::USAGE,
+        pack::USAGE,
         slean_format::USAGE,
         slean_native::USAGE,
         slean_native_corpus::USAGE,
@@ -250,6 +252,7 @@ fn main() {
         Some("regions-archive") => rt::regions_archive(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
+        Some("pack-convert") => pack::convert(args),
         Some("slean-format-check") => slean_format::run(args),
         Some("slean-native-check") => slean_native::run(args),
         Some("slean-native-corpus") => slean_native_corpus::run(args),

@@ -901,3 +901,126 @@ mod tests {
         assert_eq!(std::mem::size_of::<NameNode>(), 24);
     }
 }
+
+// ---------------------------------------------------------------------------------------
+// Rows (spec 017 DEC-9): a node as its 24 little-endian bytes, the layout a slean pack stores
+// and the arena maps. `from_le_bytes` refuses an unknown kind; every other field is checked by
+// whoever follows its ids.
+// ---------------------------------------------------------------------------------------
+
+fn put32(b: &mut [u8; 24], o: usize, v: u32) {
+    b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+}
+fn put64(b: &mut [u8; 24], o: usize, v: u64) {
+    b[o..o + 8].copy_from_slice(&v.to_le_bytes());
+}
+fn get32(b: &[u8; 24], o: usize) -> u32 {
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
+}
+fn get64(b: &[u8; 24], o: usize) -> u64 {
+    let mut w = [0u8; 8];
+    w.copy_from_slice(&b[o..o + 8]);
+    u64::from_le_bytes(w)
+}
+
+impl NameNode {
+    /// `{kind u8, 0 [3], prefix u32, payload u64, hash u64}`.
+    pub fn to_le_bytes(&self) -> [u8; 24] {
+        let mut b = [0u8; 24];
+        b[0] = self.kind;
+        put32(&mut b, 4, self.prefix);
+        put64(&mut b, 8, self.payload);
+        put64(&mut b, 16, self.hash);
+        b
+    }
+
+    /// The node [`NameNode::to_le_bytes`] wrote; `None` for a kind other than `anonymous`,
+    /// `str` or `num`.
+    pub fn from_le_bytes(b: &[u8; 24]) -> Option<NameNode> {
+        matches!(b[0], NAME_ANON | NAME_STR | NAME_NUM).then(|| NameNode {
+            kind: b[0],
+            prefix: get32(b, 4),
+            payload: get64(b, 8),
+            hash: get64(b, 16),
+        })
+    }
+}
+
+impl LevelNode {
+    /// `{kind u8, flags u8, 0 [2], a u32, b u32, 0 [4], hash u64}`.
+    pub fn to_le_bytes(&self) -> [u8; 24] {
+        let mut b = [0u8; 24];
+        b[0] = self.kind as u8;
+        b[1] = self.flags;
+        put32(&mut b, 4, self.a);
+        put32(&mut b, 8, self.b);
+        put64(&mut b, 16, self.hash);
+        b
+    }
+
+    /// The node [`LevelNode::to_le_bytes`] wrote; `None` for an unknown kind or a hole.
+    pub fn from_le_bytes(b: &[u8; 24]) -> Option<LevelNode> {
+        let kind = match b[0] {
+            1 => LevelKind::Zero,
+            2 => LevelKind::Succ,
+            3 => LevelKind::Max,
+            4 => LevelKind::IMax,
+            5 => LevelKind::Param,
+            6 => LevelKind::MVar,
+            _ => return None,
+        };
+        Some(LevelNode {
+            kind,
+            flags: b[1],
+            a: get32(b, 4),
+            b: get32(b, 8),
+            hash: get64(b, 16),
+        })
+    }
+}
+
+impl ExprNode {
+    /// `{kind u8, bits u8, lbr u16, a u32, b u32, c u32, d u32, hf u32}`.
+    pub fn to_le_bytes(&self) -> [u8; 24] {
+        let mut b = [0u8; 24];
+        b[0] = self.kind as u8;
+        b[1] = self.bits;
+        b[2..4].copy_from_slice(&self.lbr.to_le_bytes());
+        put32(&mut b, 4, self.a);
+        put32(&mut b, 8, self.b);
+        put32(&mut b, 12, self.c);
+        put32(&mut b, 16, self.d);
+        put32(&mut b, 20, self.hf);
+        b
+    }
+
+    /// The node [`ExprNode::to_le_bytes`] wrote; `None` for an unknown kind or a hole.
+    pub fn from_le_bytes(b: &[u8; 24]) -> Option<ExprNode> {
+        let kind = match b[0] {
+            1 => ExprKind::BVar,
+            2 => ExprKind::FVar,
+            3 => ExprKind::MVar,
+            4 => ExprKind::Sort,
+            5 => ExprKind::Const,
+            6 => ExprKind::App,
+            7 => ExprKind::Lam,
+            8 => ExprKind::Pi,
+            9 => ExprKind::Let,
+            10 => ExprKind::NatLit,
+            11 => ExprKind::StrLit,
+            12 => ExprKind::MData,
+            13 => ExprKind::Proj,
+            _ => return None,
+        };
+        Some(ExprNode {
+            kind,
+            bits: b[1],
+            lbr: u16::from_le_bytes([b[2], b[3]]),
+            a: get32(b, 4),
+            b: get32(b, 8),
+            c: get32(b, 12),
+            d: get32(b, 16),
+            hf: get32(b, 20),
+        })
+    }
+}

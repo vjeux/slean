@@ -8,8 +8,9 @@ use std::process::Command;
 
 pub const USAGE: &str = "  slean-format-check [--lean PATH]
       spec 017 FR44: compiles a `module` file and a plain one with `lean -o M.olean` and with
-      `lean -o M.slean`, and checks that each `.slean` is a one-module value store whose files,
-      rebuilt, are the `.olean` files byte for byte, and that `SLEAN_OLEAN=1` writes `.olean`
+      `lean -o M.slean`, and checks that each `.slean` (a one-module value store, or a module pack
+      under `SLEAN_TUNE=slean-writer=pack`: spec 017 DEC-9) gives back the `.olean` files byte
+      for byte, and that `SLEAN_OLEAN=1` writes `.olean`
       files for `-o M.slean`; spec 017 FR46: `leanchecker` replays each module from its own
       `.slean` alone and from a directory's `.store.slean`. PATH defaults to
       target/slean-toolchain/bin/lean.
@@ -46,18 +47,35 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("slean-format-check-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let result = check(&lean, &dir);
+    // Both writers of a module's own `.slean`: the value store, and the module pack (spec 017
+    // DEC-9) until the benchmark of every use case picks one.
+    let packs = dir.join("pack");
+    let result = check(&lean, &dir, None).and_then(|()| {
+        std::fs::create_dir_all(&packs).map_err(|e| format!("{}: {e}", packs.display()))?;
+        check(&lean, &packs, Some("slean-writer=pack"))
+    });
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
 
-fn compile(lean: &Path, dir: &Path, src: &str, out: &str, olean: bool) -> Result<(), String> {
+fn compile(
+    lean: &Path,
+    dir: &Path,
+    src: &str,
+    out: &str,
+    olean: bool,
+    tune: Option<&str>,
+) -> Result<(), String> {
     let mut cmd = Command::new(lean);
     cmd.arg(format!("{src}.lean"))
         .arg("-o")
         .arg(out)
         .current_dir(dir)
-        .env_remove("SLEAN_OLEAN");
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_TUNE");
+    if let Some(t) = tune {
+        cmd.env("SLEAN_TUNE", t);
+    }
     if olean {
         cmd.env("SLEAN_OLEAN", "1");
     }
@@ -86,53 +104,40 @@ fn parts_of(dir: &Path, stem: &str) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-fn check(lean: &Path, dir: &Path) -> Result<(), String> {
+fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
     for (stem, text) in SOURCES {
         std::fs::write(dir.join(format!("{stem}.lean")), text).map_err(|e| e.to_string())?;
-        compile(lean, dir, stem, &format!("{stem}.olean"), false)?;
+        compile(lean, dir, stem, &format!("{stem}.olean"), false, tune)?;
         let oleans = parts_of(dir, stem);
         if oleans.is_empty() {
             return Err(format!("lean -o {stem}.olean wrote nothing"));
         }
         let native = format!("{stem}N");
-        compile(lean, dir, stem, &format!("{native}.slean"), false)?;
+        compile(lean, dir, stem, &format!("{native}.slean"), false, tune)?;
         if !parts_of(dir, &native).is_empty() {
             return Err(format!(
                 "lean -o {native}.slean left .olean files beside it"
             ));
         }
         let file = dir.join(format!("{native}.slean"));
-        let enc = slean_db::values::of_path(&file)
-            .map_err(|e| format!("{}: {e}", file.display()))?
-            .ok_or_else(|| format!("{}: not a value store", file.display()))?;
-        let modules = slean_db::values::modules(&enc).map_err(|e| e.to_string())?;
-        if modules.len() != 1 {
-            return Err(format!(
-                "{}: {} modules, not one",
-                file.display(),
-                modules.len()
-            ));
-        }
-        let rebuilt = dir.join(format!("{native}-rebuilt"));
-        slean_db::values::decode(&enc)
-            .and_then(|d| d.hydrate(&rebuilt))
-            .map_err(|e| format!("{}: {e}", file.display()))?;
-        let mut files = Vec::new();
-        crate::util::walk(&rebuilt, &mut files);
-        let mut got: Vec<(String, Vec<u8>)> = files
-            .iter()
-            .filter_map(|f| {
-                let name = f.file_name()?.to_str()?;
-                let ext = PARTS.iter().find(|x| name.ends_with(&format!(".{x}")))?;
-                // `.olean` also ends `.olean.server`'s name: the longest suffix names the part.
-                let ext = PARTS
-                    .iter()
-                    .filter(|x| name.ends_with(&format!(".{x}")))
-                    .max_by_key(|x| x.len())
-                    .unwrap_or(ext);
-                Some((ext.to_string(), std::fs::read(f).ok()?))
-            })
-            .collect();
+        let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+        let bytes = std::fs::read(&file).map_err(|e| at(&e))?;
+        let mut got = if slean_pack::raw::is_pack(&bytes) {
+            // spec 017 DEC-9 (`SLEAN_TUNE=slean-writer=pack`): a module pack, its files written
+            // back as Lean writes them.
+            let pack =
+                slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
+            slean_pack::adapter::module_files(&pack)
+                .map_err(|e| at(&e))?
+                .into_iter()
+                .filter_map(|(info, b)| {
+                    let s = slean_pack::adapter::part_suffix(info.level)?;
+                    Some((s.trim_start_matches('.').to_owned(), b))
+                })
+                .collect()
+        } else {
+            store_files(&file, &dir.join(format!("{native}-rebuilt")))?
+        };
         got.sort();
         let mut want = oleans.clone();
         want.sort();
@@ -157,7 +162,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         );
         // `SLEAN_OLEAN=1` keeps the `.olean` files, for stock Lean.
         let forced = format!("{stem}F");
-        compile(lean, dir, stem, &format!("{forced}.slean"), true)?;
+        compile(lean, dir, stem, &format!("{forced}.slean"), true, tune)?;
         let mut kept = parts_of(dir, &forced);
         kept.sort();
         if kept != want || dir.join(format!("{forced}.slean")).exists() {
@@ -226,4 +231,36 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         ));
     }
     Ok(())
+}
+
+/// spec 017 FR40, FR44: the files of the one-module value store at `file`, rebuilt into `rebuilt`.
+fn store_files(file: &Path, rebuilt: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let enc = slean_db::values::of_path(file)
+        .map_err(|e| format!("{}: {e}", file.display()))?
+        .ok_or_else(|| format!("{}: not a value store", file.display()))?;
+    let modules = slean_db::values::modules(&enc).map_err(|e| e.to_string())?;
+    if modules.len() != 1 {
+        return Err(format!(
+            "{}: {} modules, not one",
+            file.display(),
+            modules.len()
+        ));
+    }
+    slean_db::values::decode(&enc)
+        .and_then(|d| d.hydrate(rebuilt))
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut files = Vec::new();
+    crate::util::walk(rebuilt, &mut files);
+    Ok(files
+        .iter()
+        .filter_map(|f| {
+            let name = f.file_name()?.to_str()?;
+            // `.olean` also ends `.olean.server`'s name: the longest suffix names the part.
+            let ext = PARTS
+                .iter()
+                .filter(|x| name.ends_with(&format!(".{x}")))
+                .max_by_key(|x| x.len())?;
+            Some((ext.to_string(), std::fs::read(f).ok()?))
+        })
+        .collect())
 }

@@ -433,6 +433,9 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-omega",
     // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
     "slean-db",
+    // perf-kernel: the slean pack, the pointer-free storage format (spec 017 DEC-9): every
+    // reference checked where it is read, no unsafe code.
+    "slean-pack",
     // olean/db: the lean4export NDJSON codec and reader (Dec 15: its bulk expression writes go
     // through slean-term's `BulkWriter` and `Held`).
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.

@@ -329,6 +329,10 @@ pub fn module_files(held: &Held, name: &str, search: &dyn Fn() -> Vec<PathBuf>) 
             )?))
         }
         Held::Own(p) => {
+            let bytes = crate::map_file(p)?;
+            if slean_pack::raw::is_pack(bytes.as_ref()) {
+                return pack_files(p, bytes);
+            }
             let enc =
                 crate::values::of_path(p)?.ok_or_else(|| corrupt("not a .slean store".into()))?;
             let dec = crate::values::decode(&enc)?;
@@ -836,4 +840,21 @@ pub fn write_region_stats() {
         }
     }
     out.write(&format!("regions {mapped} {resident}\n"));
+}
+
+/// spec 017 DEC-9: a module pack's part files (what `lean -o M.slean` writes), written back as Lean
+/// writes them (slean-pack's stock adapter).
+fn pack_files(p: &Path, bytes: crate::Bytes) -> Result<Files> {
+    let corrupt = |m: String| Error::Corrupt(format!("{}: {m}", p.display()));
+    let pack = slean_pack::raw::Pack::open(Arc::new(bytes)).map_err(|e| corrupt(e.to_string()))?;
+    let files = slean_pack::adapter::module_files(&pack).map_err(|e| corrupt(e.to_string()))?;
+    files
+        .into_iter()
+        .map(|(info, b)| {
+            let suffix = slean_pack::adapter::part_suffix(info.level)
+                .ok_or_else(|| corrupt(format!("a part of level {}", info.level)))?;
+            Ok((suffix, b))
+        })
+        .collect::<Result<Vec<_>>>()
+        .map(Arc::new)
 }
