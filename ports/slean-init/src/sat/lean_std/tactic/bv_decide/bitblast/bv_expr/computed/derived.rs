@@ -41,58 +41,6 @@ pub fn std_tactic_bvdecide_inst_decidable_eq_bvbit(
         b: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit) -> bool {
     std_tactic_bvdecide_inst_decidable_eq_bvbit_dec_eq(a, b)
 }
-/// `Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash`: lean-types' `derive_hand::packed_bit_vec_hash`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash", boxed)]
-pub fn std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_hash(
-        x: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> u64 {
-    lean_types::derive_hand::packed_bit_vec_hash(&x)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec.hash`.
-    pap fn std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_closure() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_BVExpr_instHashablePackedBitVec_hash___boxed" / 1;
-}
-/// `Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec`: the closure over its one method.
-#[lean_obj::lean_export(
-    "Std.Tactic.BVDecide.BVExpr.instHashablePackedBitVec",
-    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
-)]
-pub fn std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec() -> lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> {
-    <lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec> as lean_types::init::prelude::HashableApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec>>::mk(
-        lean_obj::Value::into_obj(std_tactic_bvdecide_bvexpr_inst_hashable_packed_bit_vec_closure()))
-}
-/// `Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq`: lean-types' `derive_hand::packed_bit_vec_dec_eq`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec.decEq", boxed)]
-pub fn std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec_dec_eq(
-        a: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
-        b: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool {
-    lean_types::derive_hand::packed_bit_vec_dec_eq(&a, &b)
-}
-/// `Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec`: `fun a b => decEq a b`, the class being the function type.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVExpr.instDecidableEqPackedBitVec", boxed)]
-pub fn std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec(
-        a: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
-        b: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec) -> bool {
-    std_tactic_bvdecide_bvexpr_inst_decidable_eq_packed_bit_vec_dec_eq(a, b)
-}
-/// `Std.Tactic.BVDecide.instHashableBVPred.hash`: lean-types' `derive_hand::bv_pred_hash`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.instHashableBVPred.hash", boxed)]
-pub fn std_tactic_bvdecide_inst_hashable_bvpred_hash(
-        x: &lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred) -> u64 {
-    lean_types::derive_hand::bv_pred_hash(&x)
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Std.Tactic.BVDecide.instHashableBVPred.hash`.
-    pap fn std_tactic_bvdecide_inst_hashable_bvpred_closure() -> lean_obj::closure::Closure = "l_Std_Tactic_BVDecide_instHashableBVPred_hash___boxed" / 1;
-}
-/// `Std.Tactic.BVDecide.instHashableBVPred`: the closure over its one method.
-#[lean_obj::lean_export(
-    "Std.Tactic.BVDecide.instHashableBVPred",
-    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic"
-)]
-pub fn std_tactic_bvdecide_inst_hashable_bvpred() -> lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred> {
-    <lean_types::init::prelude::Hashable<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred> as lean_types::init::prelude::HashableApi<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred>>::mk(
-        lean_obj::Value::into_obj(std_tactic_bvdecide_inst_hashable_bvpred_closure()))
-}
 /// `Std.Tactic.BVDecide.instReprBVBit.repr`: lean-types' `derive_hand::bv_bit_repr`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.instReprBVBit.repr", boxed, red_arg(x0))]
 pub fn std_tactic_bvdecide_inst_repr_bvbit_repr(

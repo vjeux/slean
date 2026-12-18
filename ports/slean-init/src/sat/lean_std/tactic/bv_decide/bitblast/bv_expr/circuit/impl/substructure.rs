@@ -41,12 +41,6 @@ fn cache_empty() -> Cache {
     Cache::from_obj(slean_rt::containers::hash_map::raw::empty(8))
 }
 
-/// `BVLogicalExpr.bitblastWithCache expr aig cache`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache")]
-pub fn bitblast_with_cache(expr: BVLogicalExpr, aig: AIG<BVBit>, cache: Cache) -> Return {
-    go(aig, expr, cache)
-}
-
 /// What [`go`] does with the reference a subexpression comes to: Lean's recursion, its pending
 /// steps on a stack of their own (a formula nests as deep as the heap holds).
 enum Then {
@@ -64,9 +58,9 @@ enum Then {
     Gate(Gate, R),
 }
 
-/// `bitblastWithCache.go aig expr cache`: subexpressions left to right, each a reference into the
+/// `bitblast.go aig expr cache`: subexpressions left to right, each a reference into the
 /// AIG that the next one extends, the term-level cache threaded through.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblastWithCache.go")]
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.bitblast.go")]
 pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
     let (hash, deq) = instances();
     let (mut aig, mut cache) = (aig, cache);

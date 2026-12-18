@@ -230,7 +230,12 @@ impl<A: Eq + Hash + Clone> Aig<A> {
                         emit(&[(node, false)]);
                         marks[node as usize] = true;
                     }
-                    Decl::Atom(_) => marks[node as usize] = true,
+                    Decl::Atom(a) => {
+                        let atom = a as u64 + self.decls.len() as u64;
+                        emit(&[(node, true), (atom, false)]);
+                        emit(&[(node, false), (atom, true)]);
+                        marks[node as usize] = true;
+                    }
                     Decl::Gate(l, r) => match self.detect_ite(node) {
                         Some((c, t, f)) => stack.push(Frame {
                             node,
@@ -471,7 +476,8 @@ mod tests {
         assert_eq!(aig.decls[4], Decl::Gate(a.not(), b.not()));
     }
 
-    /// spec 028 FR9: `toCNF`'s clauses for a gate (inputs first, the unit clause last) and the
+    /// spec 028 FR9: `toCNF`'s clauses for a gate (inputs first, atom equivalence clauses for
+    /// `Decl.atom a` at `a + decls.size` as Lean v4.35.0 emits them, the unit clause last) and the
     /// `false` node's unit clause.
     #[test]
     fn cnf_of_a_gate_and_of_false() {
@@ -479,9 +485,14 @@ mod tests {
         let a = aig.mk_atom(0);
         let b = aig.mk_atom(1);
         let g = aig.mk_and(a, b.not());
+        assert_eq!(aig.len(), 4);
         assert_eq!(
             cnf(&aig, g),
             vec![
+                vec![(1, true), (4, false)],
+                vec![(1, false), (4, true)],
+                vec![(2, true), (5, false)],
+                vec![(2, false), (5, true)],
                 vec![(3, false), (1, true)],
                 vec![(3, false), (2, false)],
                 vec![(3, true), (1, false), (2, true)],
@@ -492,11 +503,19 @@ mod tests {
             cnf(&aig, Fanin::constant(true)),
             vec![vec![(0, false)], vec![(0, false)]]
         );
-        assert_eq!(cnf(&aig, a.not()), vec![vec![(1, false)]]);
+        assert_eq!(
+            cnf(&aig, a.not()),
+            vec![
+                vec![(1, true), (4, false)],
+                vec![(1, false), (4, true)],
+                vec![(1, false)],
+            ]
+        );
     }
 
     /// spec 028 FR9: `mkIfCached` makes the pattern `detectIte` reads back: one 4-clause node over
-    /// the condition and both branches, the two inner gates skipped.
+    /// the condition and both branches, the two inner gates skipped (after the three atoms' v4.35.0
+    /// equivalence clauses).
     #[test]
     fn cnf_of_an_if_then_else() {
         let mut aig: Aig<u32> = Aig::new();
@@ -510,6 +529,12 @@ mod tests {
         assert_eq!(
             cnf(&aig, r),
             vec![
+                vec![(1, true), (7, false)],
+                vec![(1, false), (7, true)],
+                vec![(2, true), (8, false)],
+                vec![(2, false), (8, true)],
+                vec![(3, true), (9, false)],
+                vec![(3, false), (9, true)],
                 vec![(1, false), (2, true), (6, true)],
                 vec![(1, false), (2, false), (6, false)],
                 vec![(1, true), (3, true), (6, true)],

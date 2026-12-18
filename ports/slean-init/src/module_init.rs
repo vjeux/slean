@@ -2853,7 +2853,6 @@ lean_obj::lean_module_init! {
             exported l_Std_Sat_AIG_instInhabitedFanin_default,
             exported l_Std_Sat_AIG_instInhabitedFanin,
         ];
-        meta_steps [exported l_Std_Sat_AIG_Cache_empty___auto__1];
     }
     "Std.Sat.AIG.CNF" {
         imports ["Init.Data.Hashable", "Init.Data.ToString.Name", "Std.Sat.AIG.Basic"];

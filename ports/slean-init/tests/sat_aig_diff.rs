@@ -1,28 +1,26 @@
-//! spec 002 FR29, spec 028 FR9: slean-init's ports of Std/Sat/AIG/CNF.lean (`toCNF`, `toCNF'`,
-//! `toCNF.State.empty`) and of `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean
-//! v4.36.0's compiled code does on AIGs that Lean's own cached builders make (atoms, and gates,
-//! XORs, equivalences, ors and if-then-elses of earlier nodes, so that `detectIte` meets its four
-//! shapes and misses): the same clauses in the same order, the same marks after a second entry
-//! (`toCNF'` from a state that already holds the first), and the same Graphviz text (the visited
-//! set's order included). Stock Lean (`$LEAN_SYSROOT`, skipped without it) builds every AIG and
-//! prints its nodes and its answers in one `lean --run`; `SLEAN_INIT_CASES=N` builds N AIGs.
+//! spec 002 FR29, spec 028 FR9: slean-init's ports of Std/Sat/AIG/CNF.lean (`toCNF`) and of
+//! `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean v4.35.0's compiled code does on
+//! AIGs that Lean's own cached builders make (atoms, and gates, XORs, equivalences, ors and
+//! if-then-elses of earlier nodes, so that `detectIte` meets its four shapes and misses): the same
+//! clauses in the same order (including v4.35.0's `atomToCNF` clauses at `a + decls.size`), and the
+//! same Graphviz text (the visited set's order included). Stock Lean (`$LEAN_SYSROOT`, skipped
+//! without it) builds every AIG and prints its nodes and its answers in one `lean --run`;
+//! `SLEAN_INIT_CASES=N` builds N AIGs.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LByteArray, LString, Nat, Obj, Value};
-use lean_types::BoxedApi;
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
     AIG, AIGApi, Decl, DeclApi, Entrypoint, EntrypointApi, Fanin, Ref, RefApi,
 };
-use lean_types::lean_std::sat::aig::cnf::{CacheApi, StateApi};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi, ClauseApi};
 use slean_init::sat::lean_std::sat::aig::{basic::to_graphviz, cnf};
 use std::path::PathBuf;
 
 /// Builds an AIG per input line with Lean's cached builders, from operations on earlier nodes'
 /// references (`a v`: an atom; `g|x|b|o|i ...`: and, xor, beq, or, ite of references `node:inv`),
-/// then prints, per AIG: its declarations, `toCNF` of the last two entries, the state's clauses and
-/// marks after `toCNF'` of both (the second from the first's state), and `toGraphviz` of the last.
+/// then prints, per AIG: its declarations, `toCNF` of the last two entries, and `toGraphviz` of
+/// the last.
 const DRIVER: &str = r#"import Std.Sat.AIG
 open Std.Sat Std.Sat.AIG
 
@@ -75,23 +73,20 @@ def main (args : List String) : IO Unit := do
     | some ⟨aig, r1, r2⟩ =>
       let e1 : Entrypoint Nat := ⟨aig, r1⟩
       let e2 : Entrypoint Nat := ⟨aig, r2⟩
-      let s := toCNF' e1 (toCNF.State.empty aig)
-      let s := toCNF' (⟨aig, r2⟩ : Entrypoint Nat) s
-      let marks := String.ofList (s.cache.marks.toList.map fun b => if b then '1' else '0')
-      out.putStrLn s!"{showDecls aig}|{r1.gate}:{r1.invert}|{r2.gate}:{r2.invert}|{showClauses (toCNF e1)}|{showClauses (toCNF e2)}|{showClauses s.cnf}|{marks}|{toGraphviz e1}"
+      out.putStrLn s!"{showDecls aig}|{r1.gate}:{r1.invert}|{r2.gate}:{r2.invert}|{showClauses (toCNF e1)}|{showClauses (toCNF e2)}|{toGraphviz e1}"
 "#;
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.35.0's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.35.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.35.0");
         return None;
     }
     Some(root)
@@ -117,8 +112,6 @@ impl Rng {
 fn program(rng: &mut Rng) -> String {
     let atoms = 1 + rng.below(5);
     let mut ops: Vec<String> = (0..atoms).map(|v| format!("a {v}")).collect();
-    // An operand `k:i` is entry `k`'s reference (0: the constant false), inverted when `i` is 1;
-    // the driver resolves it through the references Lean's builders returned.
     let n_ops = rng.below(12);
     let mut entries = atoms + 1;
     for _ in 0..n_ops {
@@ -137,12 +130,12 @@ fn program(rng: &mut Rng) -> String {
 }
 
 /// An AIG of the driver's `showDecls` text, its cache an empty map (the ports never read it).
-fn aig_of(decls: &str) -> AIG<Obj> {
-    let ds: Vec<Decl<Obj>> = decls
+fn aig_of(decls: &str) -> AIG<Nat> {
+    let ds: Vec<Decl<Nat>> = decls
         .split(' ')
         .map(|d| match d.as_bytes()[0] {
             b'F' => Decl::r#false(),
-            b'A' => Decl::atom(Nat::from_u64(d[1..].parse().unwrap()).into_obj()),
+            b'A' => Decl::atom(Nat::from_u64(d[1..].parse().unwrap())),
             _ => {
                 let (l, r) = d[1..].split_once(':').unwrap();
                 Decl::gate(
@@ -158,7 +151,7 @@ fn aig_of(decls: &str) -> AIG<Obj> {
     )
 }
 
-fn reference(s: &str) -> Ref<Obj> {
+fn reference<T: Value>(s: &str) -> Ref<T> {
     let (g, inv) = s.split_once(':').unwrap();
     Ref::mk(Nat::from_u64(g.parse().unwrap()), inv == "true")
 }
@@ -188,31 +181,17 @@ fn port(decls: &str, r1: &str, r2: &str) -> String {
     let aig = aig_of(decls);
     let e1 = Entrypoint::mk(aig.clone(), reference(r1));
     let e2 = Entrypoint::mk(aig.clone(), reference(r2));
-    let s = cnf::to_cnf_prime(
-        &hashable,
-        &deq,
-        e1.clone(),
-        cnf::empty(&hashable, &deq, &aig),
-    );
-    let s = cnf::to_cnf_prime(&hashable, &deq, e2.clone(), s);
-    let marks: String = s
-        .cache()
-        .marks()
-        .iter()
-        .map(|b| if b.get() { '1' } else { '0' })
-        .collect();
     let nat_to_string = Closure::from_fn(1, |args| {
         let n = Nat::from_obj(args.into_iter().next().unwrap());
         LString::new(&n.to_string()).into_obj()
     });
     let to_string =
         lean_types::init::data::to_string::basic::ToString::from_obj(nat_to_string.into_obj());
-    let gv = to_graphviz(&deq, to_string, &hashable, e1.clone());
+    let gv = to_graphviz(&deq, to_string, &hashable, lean_obj::retype(e1.clone()));
     format!(
-        "{decls}|{r1}|{r2}|{}|{}|{}|{marks}|{}",
-        show_clauses(&cnf::to_cnf(&hashable, &deq, e1)),
-        show_clauses(&cnf::to_cnf(&hashable, &deq, e2)),
-        show_clauses(s.cnf()),
+        "{decls}|{r1}|{r2}|{}|{}|{}",
+        show_clauses(&cnf::to_cnf(e1)),
+        show_clauses(&cnf::to_cnf(e2)),
         gv.as_str()
     )
 }
@@ -242,7 +221,6 @@ fn aig_cnf_and_graphviz_ports_match_lean() {
         String::from_utf8_lossy(&out.stderr)
     );
     let stdout = String::from_utf8(out.stdout).unwrap();
-    // `lean --run` warns about `mkRef`'s `sorry` (a proof, erased at run time) on stdout first.
     let lines: Vec<&str> = stdout
         .lines()
         .filter(|l| !l.starts_with("Driver.lean:"))
@@ -251,7 +229,7 @@ fn aig_cnf_and_graphviz_ports_match_lean() {
     let (mut differ, mut ites) = (0, 0);
     for (i, line) in lines.iter().enumerate() {
         assert_ne!(*line, "bad", "program {i} did not parse: {}", programs[i]);
-        let parts: Vec<&str> = line.splitn(8, '|').collect();
+        let parts: Vec<&str> = line.splitn(6, '|').collect();
         let ours = port(parts[0], parts[1], parts[2]);
         ites += usize::from(
             parts[3]

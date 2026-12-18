@@ -1,17 +1,14 @@
-//! Std/Sat/AIG/CNF.lean (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29, spec 028):
-//! an AIG turned into a Tseitin CNF from an entry node, node `i` the CNF's variable `i`, an
+//! Port of `Std/Sat/AIG/CNF.lean` (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29):
+//! an AIG over `Nat` atoms turned into a Tseitin CNF from an entry node, node `i` the CNF's
+//! variable `i`, atom `a` linked to `a + aig.decls.size` (`Decl.atomToCNF`, Lean v4.35.0), and an
 //! if-then-else (or XOR) shape of three gates encoded as one `ite`. The nodes are walked in
-//! `toCNF'.go`'s order on a stack of their own (an AIG is as deep as the heap holds), the cache's
+//! `toCNF.go`'s order on a stack of their own (an AIG is as deep as the heap holds), the cache's
 //! marks and the new clauses kept in Rust and written back as Lean's objects at the end.
 
-use lean_obj::{LArray, LByteArray, Nat, Obj, Value};
-use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::sat::aig::basic::{
-    AIG, AIGApi, DeclView, Entrypoint, EntrypointApi, RefApi,
-};
-use lean_types::lean_std::sat::aig::cnf::{Cache, CacheApi, State, StateApi};
+use lean_obj::{LArray, LByteArray, Nat, Value};
+use lean_types::ByteArray;
+use lean_types::lean_std::sat::aig::basic::{AIGApi, DeclView, Entrypoint, EntrypointApi, RefApi};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi, Clause, ClauseApi};
-use lean_types::{Boxed, BoxedApi, ByteArray};
 
 /// A `Fanin`'s packed value: the node's index twice, plus one when inverted.
 fn fanin(f: &lean_types::lean_std::sat::aig::basic::Fanin) -> u64 {
@@ -35,18 +32,34 @@ fn flip(f: u64) -> u64 {
 }
 
 /// The clauses `toCNF` adds, as (variable, polarity) lists.
-type Clauses = Vec<Vec<(usize, bool)>>;
+type Clauses = Vec<Vec<(Nat, bool)>>;
+
+fn nat(u: usize) -> Nat {
+    Nat::from_u64(u as u64)
+}
 
 /// `Decl.falseToCNF output`.
 fn false_to_cnf(out: &mut Clauses, output: usize) {
-    out.push(vec![(output, false)]);
+    out.push(vec![(nat(output), false)]);
+}
+
+/// `Decl.atomToCNF output (atom + aig.decls.size)` (Lean v4.35.0):
+/// `(output ∨ ¬var) ∧ (¬output ∨ var)`.
+fn atom_to_cnf(out: &mut Clauses, output: usize, atom: &Nat, num_decls: usize) {
+    let var = atom.add(&nat(num_decls));
+    out.push(vec![(nat(output), true), (var.clone(), false)]);
+    out.push(vec![(nat(output), false), (var, true)]);
 }
 
 /// `Decl.gateToCNF output lhs rhs linv rinv`: `output ↔ (lhs ⊕ linv) ∧ (rhs ⊕ rinv)`.
 fn gate_to_cnf(out: &mut Clauses, output: usize, lhs: usize, rhs: usize, linv: bool, rinv: bool) {
-    out.push(vec![(output, false), (lhs, !linv)]);
-    out.push(vec![(output, false), (rhs, !rinv)]);
-    out.push(vec![(output, true), (lhs, linv), (rhs, rinv)]);
+    out.push(vec![(nat(output), false), (nat(lhs), !linv)]);
+    out.push(vec![(nat(output), false), (nat(rhs), !rinv)]);
+    out.push(vec![
+        (nat(output), true),
+        (nat(lhs), linv),
+        (nat(rhs), rinv),
+    ]);
 }
 
 /// `Decl.iteToCNF output cond ifTrue ifFalse cinv tinv finv`.
@@ -61,15 +74,31 @@ fn ite_to_cnf(
     tinv: bool,
     finv: bool,
 ) {
-    out.push(vec![(cond, cinv), (if_true, tinv), (output, true)]);
-    out.push(vec![(cond, cinv), (if_true, !tinv), (output, false)]);
-    out.push(vec![(cond, !cinv), (if_false, finv), (output, true)]);
-    out.push(vec![(cond, !cinv), (if_false, !finv), (output, false)]);
+    out.push(vec![
+        (nat(cond), cinv),
+        (nat(if_true), tinv),
+        (nat(output), true),
+    ]);
+    out.push(vec![
+        (nat(cond), cinv),
+        (nat(if_true), !tinv),
+        (nat(output), false),
+    ]);
+    out.push(vec![
+        (nat(cond), !cinv),
+        (nat(if_false), finv),
+        (nat(output), true),
+    ]);
+    out.push(vec![
+        (nat(cond), !cinv),
+        (nat(if_false), !finv),
+        (nat(output), false),
+    ]);
 }
 
 /// The two fanins of node `i` if it is a gate.
 fn gate_inputs(
-    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Obj>>,
+    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Nat>>,
     i: usize,
 ) -> Option<(u64, u64)> {
     match decls.get(i)?.view() {
@@ -81,7 +110,7 @@ fn gate_inputs(
 /// `toCNF.detectIte root`: `root = ¬(l0 ∧ l1) ∧ ¬(r0 ∧ r1)` with one of `l0`, `l1` the negation of
 /// one of `r0`, `r1`: an if-then-else, as (condition, then, else).
 fn detect_ite(
-    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Obj>>,
+    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Nat>>,
     root: usize,
 ) -> Option<(u64, u64, u64)> {
     let (l, r) = gate_inputs(decls, root)?;
@@ -113,14 +142,15 @@ enum Step {
     Ite(usize, u64, u64, u64),
 }
 
-/// `toCNF'.go aig upper state`: the CNF of node `upper` and of the unmarked nodes below it, each
+/// `toCNF.go aig upper state`: the CNF of node `upper` and of the unmarked nodes below it, each
 /// node's inputs first (an if-then-else's condition, then, else; a gate's left, right).
 fn go(
-    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Obj>>,
+    decls: &LArray<lean_types::lean_std::sat::aig::basic::Decl<Nat>>,
     upper: usize,
     marks: &mut [bool],
     out: &mut Clauses,
 ) {
+    let num_decls = decls.len();
     let mut stack = vec![Step::Visit(upper)];
     while let Some(step) = stack.pop() {
         match step {
@@ -134,8 +164,10 @@ fn go(
                         false_to_cnf(out, u);
                         marks[u] = true;
                     }
-                    // `State.addAtom`: marked, no clauses.
-                    DeclView::Atom { .. } => marks[u] = true,
+                    DeclView::Atom { idx: a } => {
+                        atom_to_cnf(out, u, a, num_decls);
+                        marks[u] = true;
+                    }
                     DeclView::Gate { l, r } => match detect_ite(decls, u) {
                         Some((c, t, f)) => {
                             stack.push(Step::Ite(u, c, t, f));
@@ -175,8 +207,8 @@ fn go(
 }
 
 /// A clause of [`Clauses`] as `CNF.Clause Nat`: `Clause.empty`, then `add` of each literal.
-fn clause(lits: &[(usize, bool)]) -> Clause<Nat> {
-    let atoms: Vec<Nat> = lits.iter().map(|&(v, _)| Nat::from_u64(v as u64)).collect();
+fn clause(lits: &[(Nat, bool)]) -> Clause<Nat> {
+    let atoms: Vec<Nat> = lits.iter().map(|(v, _)| v.clone()).collect();
     let pols: Vec<u8> = lits.iter().map(|&(_, p)| u8::from(p)).collect();
     Clause::mk(
         LArray::from_vec(atoms),
@@ -189,45 +221,9 @@ fn push_clauses(clauses: LArray<Clause<Nat>>, new: &Clauses) -> LArray<Clause<Na
     new.iter().fold(clauses, |acc, c| acc.push(clause(c)))
 }
 
-fn marks_of(aig: &AIG<Obj>, marks: &[bool]) -> Cache<Obj> {
-    debug_assert_eq!(aig.decls().len(), marks.len());
-    Cache::mk(LArray::from_vec(
-        marks.iter().map(|&b| Boxed::new(b)).collect(),
-    ))
-}
-
-/// `toCNF.State.empty aig`: no clauses, no node marked.
-#[lean_obj::lean_export("Std.Sat.AIG.toCNF.State.empty", erased = [0], boxed, red_arg(x3 borrowed), red_arg_boxed)]
-pub fn empty(_inst1: &Hashable<Obj>, _inst2: &Obj, aig: &AIG<Obj>) -> State<Obj> {
-    let marks = vec![false; aig.decls().len()];
-    State::mk(CNF::mk(LArray::new()), marks_of(aig, &marks))
-}
-
-/// `toCNF' entry state`: `state` extended with the CNF of the nodes below `entry`'s.
-#[lean_obj::lean_export("Std.Sat.AIG.toCNF'", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3, x4), red_arg_boxed)]
-pub fn to_cnf_prime(
-    _inst1: &Hashable<Obj>,
-    _inst2: &Obj,
-    entry: Entrypoint<Obj>,
-    state: State<Obj>,
-) -> State<Obj> {
-    let aig = entry.aig();
-    let decls = aig.decls();
-    let mut marks: Vec<bool> = state.cache().marks().iter().map(|b| b.get()).collect();
-    let mut new = Clauses::new();
-    let root = entry
-        .r#ref()
-        .gate()
-        .to_u64()
-        .expect("an AIG reference is an array index") as usize;
-    go(decls, root, &mut marks, &mut new);
-    let clauses = push_clauses(state.cnf().clauses().clone(), &new);
-    State::mk(CNF::mk(clauses), marks_of(aig, &marks))
-}
-
 /// `toCNF entry`: the CNF of the nodes below `entry`'s, and the unit clause asserting it.
-#[lean_obj::lean_export("Std.Sat.AIG.toCNF", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3), red_arg_boxed)]
-pub fn to_cnf(_inst1: &Hashable<Obj>, _inst2: &Obj, entry: Entrypoint<Obj>) -> CNF<Nat> {
+#[lean_obj::lean_export("Std.Sat.AIG.toCNF")]
+pub fn to_cnf(entry: Entrypoint<Nat>) -> CNF<Nat> {
     let aig = entry.aig();
     let decls = aig.decls();
     let mut marks = vec![false; decls.len()];
@@ -238,25 +234,6 @@ pub fn to_cnf(_inst1: &Hashable<Obj>, _inst2: &Obj, entry: Entrypoint<Obj>) -> C
         .to_u64()
         .expect("an AIG reference is an array index") as usize;
     go(decls, root, &mut marks, &mut new);
-    new.push(vec![(root, !r.invert())]);
+    new.push(vec![(nat(root), !r.invert())]);
     CNF::mk(push_clauses(LArray::new(), &new))
-}
-
-/// `toCNF.Cache.cast cache hprefix` (Std/Sat/AIG/CNF.lean): the marks of the smaller AIG's nodes,
-/// then `false` for each node of `aig2` beyond them (a cache is its marks; an AIG's first field is
-/// its declarations).
-pub fn cache_cast(aig2: &Obj, cache: Obj) -> Obj {
-    let n = LArray::<Obj>::cast_ref(aig2.ctor().expect("an AIG").field(0)).len();
-    let mut marks = LArray::<Obj>::from_obj(cache);
-    while marks.len() < n {
-        marks = marks.push(Obj::boxed(0));
-    }
-    marks.into_obj()
-}
-
-/// `toCNF.State.cast state hprefix`: the clauses so far, the cache cast to `aig2`.
-pub fn state_cast(aig2: &Obj, state: Obj) -> Obj {
-    let c = state.ctor().expect("a toCNF.State");
-    let (cnf, cache) = (c.field(0).clone(), c.field(1).clone());
-    Obj::new_ctor(0, [cnf, cache_cast(aig2, cache)], 0).finish()
 }

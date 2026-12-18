@@ -109,9 +109,7 @@ def main (args : List String) : IO Unit := do
     let (e, rest) := parseBool ((line.splitOn " ").filter (· ≠ ""))
     unless rest.isEmpty do panic! "trailing tokens"
     let entry := BVLogicalExpr.bitblast e
-    let d1 := CNF.dimacs (AIG.toCNF entry)
-    let d2 := CNF.dimacs (AIG.toCNF entry.relabelNat)
-    unless d1 == d2 do panic! "relabelNat changed the CNF"
+    let d := CNF.dimacs (AIG.toCNF entry.relabelNat)
     out.putStrLn s!"{entry.aig.decls.size}"
-    out.putStr d1
+    out.putStr d
     out.putStrLn "===="
