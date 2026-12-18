@@ -75,7 +75,7 @@ _private.Lean.Meta.Sym.DSimp.Main.0.Lean.Meta.Sym.DSimp.dsimpStep  # re-ported i
 _private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore  # re-ported in bfc4aff63 (the v4.37 body)
 _private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm  # re-ported in 28a71fae1 (the v4.37 side of the version macros)
 _private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch  # re-ported in bfc4aff63 (the v4.37 body)
-_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore  # re-ported in bfc4aff63 (the v4.37 body)
+_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore  # re-ported in 62aff0896 (maxShiftLeft and isSafeBitVecWidth guards, evalBitVecShiftLeft, evalUSizeToNat)
 _private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.simpStep  # re-ported in 20b83d464 (an assigned metavariable head instantiated, with Eq.refl)
 _private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat  # re-ported in cd5f5fe18 (bv_decide's non-EPR paths at v4.37)
 _private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline  # re-ported in cd5f5fe18 (bv_decide's non-EPR paths at v4.37)
