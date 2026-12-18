@@ -651,14 +651,8 @@ pub(crate) struct Vk<
     uparams: LevelsId,
     uparam_names: Vec<NameId>,
     /// Answering a query (spec 014 FR29, [`Worker::query`]): universe parameters no declaration
-    /// declares are accepted (`Kernel.check`'s `check_ignore_undefined_universes`), and the
-    /// variables of `let`s a check opens keep their names ([`Vk::local_names`]), for the `let`s of
-    /// the type it gives back.
+    /// declares are accepted (`Kernel.check`'s `check_ignore_undefined_universes`).
     query: bool,
-    /// Under [`Vk::query`], the names of the `let` and binder variables opened, by local index,
-    /// and the binders' infos.
-    local_names: FxHashMap<u32, NameId>,
-    local_bis: FxHashMap<u32, BinderInfo>,
     /// A query's read-back state while it runs ([`Vk::answer`]), for the terms of its exceptions.
     query_rb: Option<terms::ReadBack>,
     /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
@@ -1031,8 +1025,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             uparams: LevelsId::EMPTY,
             uparam_names: Vec::new(),
             query: false,
-            local_names: FxHashMap::default(),
-            local_bis: FxHashMap::default(),
             query_rb: None,
             exceptions: false,
             block_defs: smallvec::SmallVec::new(),
@@ -2849,7 +2841,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         let i = self.lctx.len() as u32;
-        self.lctx.push(LocalDecl { ty, val });
+        self.lctx.push(LocalDecl {
+            ty,
+            val,
+            name: NameId::ANONYMOUS,
+            bi: BinderInfo::Default,
+        });
         self.in_scope.push(true);
         self.canon.entry((ty, val)).or_default().push(i);
         self.log(region::Undo::Canon(ty, val));
