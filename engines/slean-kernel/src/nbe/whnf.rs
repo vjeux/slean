@@ -469,21 +469,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
-        // Structure eta before reducing the major premise, as in Lean after lean4 PR #15351
-        // (the result is the same, and a major without a weak head normal form reduces).
-        if self.tag(major) != Tag::Str
+        // Lean v4.37's order (`inductive_reduce_rec`, src/kernel/inductive.h): a proof major
+        // premise left as it is, then structure eta for one that is not a literal.
+        let mt = self.type_of(major)?;
+        if !self.is_prop(mt)? {
+            if self.debug {
+                self.debug_ctx.push("iota-major");
+            }
+            let mw = self.whnf(major);
+            if self.debug {
+                self.debug_ctx.pop();
+            }
+            major = mw?;
+        }
+        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
             && let Some(induct) = self.major_induct(r)
         {
             major = self.ctor_when_structure(r, induct, major)?;
         }
-        if self.debug {
-            self.debug_ctx.push("iota-major");
-        }
-        let mw = self.whnf(major);
-        if self.debug {
-            self.debug_ctx.pop();
-        }
-        major = mw?;
         // A `Nat` literal's constructor and field are read off the literal, without making the
         // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
         let mut lit: Option<Option<V>> = None;
@@ -590,19 +593,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// `to_cnstr_when_structure`: eta-expands a major premise of a structure type. A
-    /// proposition is expanded too when the recursor eliminates into every universe (its
-    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
-    /// form (arena corner-cases/eta-struct-major-and-no-whnf), and by proof irrelevance it
-    /// is its expansion.
+    /// `to_cnstr_when_structure` (Lean v4.37, src/kernel/inductive.h): eta-expands a major premise
+    /// of a structure type, only for a recursor that eliminates into every universe, read off the
+    /// first type of its block (a nested auxiliary major's type may have as many universes as the
+    /// recursor), whatever the major's type.
     fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
+        let first = r.all.first().copied().unwrap_or(induct);
+        self.ensure_const(first)?;
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
         };
-        let large = match self.decl(induct) {
+        let large = match self.decl(first) {
             Some(ConstantInfo::Induct(v)) => r.cval.level_params.len() > v.cval.level_params.len(),
             _ => false,
         };
+        if !large {
+            return Ok(e);
+        }
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
         if let Some((c, _, _)) = self.const_head(e)
             && matches!(self.decl(c), Some(ConstantInfo::Ctor(_)))
@@ -615,9 +622,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(e);
         };
         if i != induct {
-            return Ok(e);
-        }
-        if !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         let targs = self.args(e_type);

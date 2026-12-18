@@ -316,9 +316,6 @@ pub struct Checker<'a, C = Kernel> {
     pub lparams: Option<Vec<NameId>>,
     /// Safety of the declaration being checked.
     pub safety: DefinitionSafety,
-    /// Lean v4.36.0's order in `inductive_reduce_rec`, the major premise reduced before structure
-    /// eta, for the terms a query returns (spec 014 FR29); otherwise eta first, as Lean's master.
-    pub v4_36_rec_order: bool,
     /// The checker's steps (one per `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
     /// Lean's kernel counts a heartbeat) and the budget past which a check declines with
     /// [`crate::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
@@ -476,7 +473,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             fvar_cache: FxHashMap::default(),
             lparams: None,
             safety: DefinitionSafety::Safe,
-            v4_36_rec_order: false,
             ticks: 0,
             max_ticks: 0,
             unfolds: None,
@@ -2149,12 +2145,20 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !self.is_non_rec_structure(induct) {
             return Ok(e);
         }
-        let large = match self.find_const(induct).as_deref() {
+        // Lean v4.37: eta only for a recursor that eliminates into all universes, one with more
+        // universe parameters than the first type of its block (the major's own type may be a
+        // nested auxiliary one), whatever the major's type.
+        let first = rec_val.all.first().copied().unwrap_or(induct);
+        self.ensure(first)?;
+        let large = match self.find_const(first).as_deref() {
             Some(ConstantInfo::Induct(v)) => {
                 rec_val.cval.level_params.len() > v.cval.level_params.len()
             }
             _ => false,
         };
+        if !large {
+            return Ok(e);
+        }
         self.ensure_head(e)?;
         let h = self.st.app_head(e);
         if let ExprView::Const(c, _) = self.view(h)
@@ -2165,9 +2169,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let t = self.infer(e)?;
         let e_type = self.whnf_major(t, cheap_rec, cheap_proj)?;
         if !self.is_const_named(self.st.app_head(e_type), induct) {
-            return Ok(e);
-        }
-        if !large && self.is_prop(e_type)? {
             return Ok(e);
         }
         Ok(self.expand_eta_struct(e_type, e))
@@ -2271,34 +2272,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit) && f.has_eta {
                 major = self.to_cnstr_when_eta(induct, major, cheap_rec, cheap_proj)?;
             }
-        } else if self.v4_36_rec_order {
-            // Lean v4.36.0 (`inductive_reduce_rec`, src/kernel/inductive.h): the major premise reduced
-            // first, then structure eta for one that is not a constructor application or a literal.
+        } else {
+            // Lean v4.37.0's order (`inductive_reduce_rec`, src/kernel/inductive.h): a proof major
+            // premise left as it is, then structure eta for one that is not a literal
+            // ([`Self::to_cnstr_when_structure`]).
             if rec_val.k {
                 major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
             }
-            major = self.whnf_major(major, cheap_rec, cheap_proj)?;
+            let mt = self.infer(major)?;
+            if !self.is_prop(mt)? {
+                major = self.whnf_major(major, cheap_rec, cheap_proj)?;
+            }
             if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit)
                 && let Some(induct) = self.major_induct(rec_val)
             {
                 major =
                     self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
             }
-        } else {
-            if rec_val.k {
-                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
-            }
-            // Structure eta comes before reducing the major premise, as in Lean's master
-            // (lean4 PR #15351, after v4.36.0): the recursor then fires on a major with no
-            // weak head normal form (arena corner-cases/eta-struct-major-*); v4.36.0 tries
-            // the reduction first and does not terminate there. The result is the same.
-            if self.kind(major) != ExprKind::StrLit
-                && let Some(induct) = self.major_induct(rec_val)
-            {
-                major =
-                    self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
-            }
-            major = self.whnf_major(major, cheap_rec, cheap_proj)?;
         }
         match self.kind(major) {
             // A literal stands for a constructor application only of the built-ins (spec 014
@@ -2872,19 +2862,40 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let fv = fv.clone();
             return self.try_eta_struct_renovated(t, s, &fv, f);
         }
-        if s_args.len() != (fv.num_params + fv.num_fields) as usize {
+        let num_ctor_args = (fv.num_params + fv.num_fields) as usize;
+        // Lean v4.37's `try_eta_struct_core` (src/kernel/type_checker.cpp) also takes a constructor
+        // applied to fewer than all its parameters and fields, in the kernel (Meta's own
+        // reductions keep theirs).
+        let partial = C::KERNEL_RECURSORS && s_args.len() < num_ctor_args;
+        if s_args.len() != num_ctor_args && !partial {
             return Ok(false);
         }
         if !self.is_non_rec_structure(fv.induct) {
             return Ok(false);
         }
         let tt = self.infer(t)?;
-        let ts = self.infer(s)?;
+        let mut ts = self.infer(s)?;
         if !self.is_def_eq(tt, ts)? {
             return Ok(false);
         }
         let np = fv.num_params as usize;
         let induct = fv.induct;
+        let (mut t, mut s_args) = (t, s_args);
+        if partial {
+            // Both sides applied to fresh free variables for the missing arguments: the binders of
+            // the constructor's type, `As -> fields -> I As`, read as written.
+            let mut fvars = Vec::new();
+            while let ExprView::Pi(x, d, b, bi) = self.view(ts) {
+                let v = self.mk_local_decl(x, d, bi);
+                fvars.push(v);
+                ts = instantiate1(&mut self.st, b, v);
+            }
+            t = self.st.mk_apps(t, &fvars);
+            s_args.extend(fvars);
+            if s_args.len() != num_ctor_args {
+                return Ok(false);
+            }
+        }
         for (i, &arg) in s_args.iter().enumerate().skip(np) {
             let proj = self.st.mk_proj(induct, (i - np) as u32, t);
             if !self.is_def_eq(proj, arg)? {
@@ -3279,6 +3290,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 return Ok(true);
             }
         }
+        // Lean v4.37's kernel: proof irrelevance on the terms themselves, before `whnf_core`
+        // (src/kernel/type_checker.cpp); Meta's own reductions keep theirs.
+        if C::KERNEL_RECURSORS
+            && let Some(r) = self.is_def_eq_proof_irrel(t, s)?
+        {
+            return Ok(r);
+        }
         let mut t_n = self.whnf_core(t, false, true)?;
         let mut s_n = self.whnf_core(s, false, true)?;
         if (t_n != t || s_n != s)
@@ -3290,7 +3308,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if self.mvar_head(t_n) || self.mvar_head(s_n) {
             return Self::mvar_decides();
         }
-        if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
+        if !C::KERNEL_RECURSORS
+            && let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)?
+        {
             return Ok(r);
         }
         if let Some(r) = self.lazy_delta_reduction(&mut t_n, &mut s_n)? {

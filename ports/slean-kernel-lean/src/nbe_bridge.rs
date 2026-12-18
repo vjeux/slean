@@ -2885,8 +2885,6 @@ pub(crate) fn kernel_query(
             tc.set_stack_room(room);
             tc.set_limits(crate::interrupt::heartbeat_budget().map(|h| h as u64));
             tc.begin_declaration(None, td::DefinitionSafety::Safe);
-            // The reference's terms: its order of reduction where the fast kernel's differs.
-            tc.v4_36_rec_order = true;
             let mut memo = Memo::default();
             let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Expr> = FxHashMap::default();

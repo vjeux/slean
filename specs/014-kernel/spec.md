@@ -203,3 +203,14 @@ Lean checks a file's asynchronously added declarations one after another: each c
 ### DEC-19 — The reference kernel is deleted
 
 Step 2A (spec 006 FR11, "Finish migrations"): slean-kernel's port of Lean's type checker took over every check slean-kernel-lean's port of the C++ kernel still made, one fallback at a time (Lean's exceptions, inductive blocks, the quotient package, `diagnostics`, unchecked additions, the queries, the recursion limit; v4.37's rules, spec 036 FR3), until the census over Lean's tests and library found no declaration or query left to it but `mkCasesOn`, which is construction code and stays. The port of the C++ kernel (`type_checker`, `inductive`, `quot`, the libstdc++ containers), `SLEAN_KERNEL` and the shadow mode (`SLEAN_DEBUG=fast-kernel-check`) were then deleted, together with the exact-heartbeat mode that `SLEAN_KERNEL=ref` kept: `lean` is not held to stock kernel heartbeats (FR39). Dec 15, 2026.
+
+### DEC-20 — Lean v4.37's kernel rules
+
+This branch's kernels follow Lean v4.37.0's rules where they differ from v4.36.0's (src/kernel/type_checker.cpp, inductive.h and environment.cpp; spec 036 FR3 and DEC-4: no version flag; kernel-perf's note slean/v4.37-kernel-rules-nbe.md):
+1. Structure eta also holds against a constructor applied to fewer than all its parameters and fields: both sides are applied to fresh free variables for the missing arguments, the binders of the constructor's type read as written (Lean's tests/elab/12520_1.lean).
+2. Proof irrelevance is tried on the terms themselves, before `whnf_core`, no longer after it.
+3. A recursor's major premise that is a proof is left as it is; another is brought to weak head normal form, then eta-expanded unless it is a literal.
+4. That expansion happens only for a recursor that eliminates into every universe (more universe parameters than the first type of its block, whatever the major's type), in place of DEC-13's.
+5. An inductive declaration whose types or constructors' types have loose bound variables is refused (`add_inductive`).
+
+The reference port follows them where it reduces as the kernel does (rules 1 and 2 in the kernel's contexts alone, `ReduceCtx::KERNEL_RECURSORS`: Meta's reductions keep theirs). The arena Mathlib export (v4.36) still checks under them: 721,845 declarations accepted, in 129.9 s of CPU at -j 8 against 142 s with v4.36's rules. Dec 17, 2026.

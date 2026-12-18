@@ -1627,4 +1627,131 @@ mod tests {
         let r = w.params_differ(&src, a, bad, 1, true, &[], BlockVis::Before);
         assert_eq!(r.expect("no failure"), Some(Some(0)));
     }
+
+    /// spec 036 FR3: Lean v4.37's structure eta against a partially applied constructor (Lean
+    /// v4.37's tests/elab/12520_1.lean): `T.mk (x True.intro).val =?= x` (`x : True → T`, `T`
+    /// a structure of a `Bool` and a proof of `True`) holds, both ways; `f =?= Box.mk`
+    /// (`f : Bool → Box`, `Box` a structure of one `Bool`) does not (12520_1's declarations that
+    /// must be rejected).
+    #[test]
+    fn a_partially_applied_constructor_is_eta_expanded() {
+        use slean_term::decl::{AxiomVal, ConstantVal, ConstructorVal, InductiveVal};
+        let store = slean_term::Store::new();
+        let (decls, lhs, x, f, box_mk) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, s: &str| b.mk_name_str(NameId::ANONYMOUS, s);
+            let sub = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let (t_true, t_bool, t_t, t_box) = (
+                n(&mut b, "True"),
+                n(&mut b, "Bool"),
+                n(&mut b, "T"),
+                n(&mut b, "Box"),
+            );
+            let (intro, bfalse, btrue, mk, bmk) = (
+                sub(&mut b, t_true, "intro"),
+                sub(&mut b, t_bool, "false"),
+                sub(&mut b, t_bool, "true"),
+                sub(&mut b, t_t, "mk"),
+                sub(&mut b, t_box, "mk"),
+            );
+            let (nx, nf, h) = (n(&mut b, "x"), n(&mut b, "f"), n(&mut b, "h"));
+            let one = b.mk_succ(LevelId::ZERO);
+            let (prop, ty) = (b.mk_sort(LevelId::ZERO), b.mk_sort(one));
+            let c = |b: &mut slean_term::Builder<'_>, n: NameId| b.mk_const(n, LevelsId::EMPTY);
+            let (e_true, e_bool, e_t, e_box) = (
+                c(&mut b, t_true),
+                c(&mut b, t_bool),
+                c(&mut b, t_t),
+                c(&mut b, t_box),
+            );
+            let pi = |b: &mut slean_term::Builder<'_>, d: ExprId, r: ExprId| {
+                b.mk_pi(h, d, r, BinderInfo::Default)
+            };
+            let true_t = pi(&mut b, e_true, e_t);
+            let mk_ty = {
+                let r = pi(&mut b, e_true, e_t);
+                pi(&mut b, e_bool, r)
+            };
+            let bool_box = pi(&mut b, e_bool, e_box);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
+                cval: cval(name, ty),
+                num_params: 0,
+                num_indices: 0,
+                all: vec![name],
+                ctors,
+                num_nested: 0,
+                is_rec: false,
+                is_unsafe: false,
+                is_reflexive: false,
+            };
+            let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
+                cval: cval(name, ty),
+                induct,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let block = |types, ctors| ExportDecl::Inductive {
+                types,
+                ctors,
+                recs: vec![],
+            };
+            let axiom = |name, ty| {
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(name, ty),
+                    is_unsafe: false,
+                }))
+            };
+            let decls = vec![
+                block(
+                    vec![ind(t_true, prop, vec![intro])],
+                    vec![ctor(intro, e_true, t_true, 0, 0)],
+                ),
+                block(
+                    vec![ind(t_bool, ty, vec![bfalse, btrue])],
+                    vec![
+                        ctor(bfalse, e_bool, t_bool, 0, 0),
+                        ctor(btrue, e_bool, t_bool, 1, 0),
+                    ],
+                ),
+                block(
+                    vec![ind(t_t, ty, vec![mk])],
+                    vec![ctor(mk, mk_ty, t_t, 0, 2)],
+                ),
+                block(
+                    vec![ind(t_box, ty, vec![bmk])],
+                    vec![ctor(bmk, bool_box, t_box, 0, 1)],
+                ),
+                axiom(nx, true_t),
+                axiom(nf, bool_box),
+            ];
+            // `T.mk (x True.intro).val`
+            let (e_x, e_intro, e_mk) = (c(&mut b, nx), c(&mut b, intro), c(&mut b, mk));
+            let app = b.mk_app(e_x, e_intro);
+            let val = b.mk_proj(t_t, 0, app);
+            let lhs = b.mk_app(e_mk, val);
+            let (e_f, e_bmk) = (c(&mut b, nf), c(&mut b, bmk));
+            (decls, lhs, e_x, e_f, e_bmk)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let mut eq = |a: ExprId, b: ExprId| {
+            let (a, b) = (
+                w.eval(a, EnvId::EMPTY, Sub::ID).expect("a value"),
+                w.eval(b, EnvId::EMPTY, Sub::ID).expect("a value"),
+            );
+            w.def_eq(a, b).expect("no failure")
+        };
+        assert!(eq(lhs, x));
+        assert!(eq(x, lhs));
+        assert!(!eq(f, box_mk));
+        assert!(!eq(box_mk, f));
+    }
 }
