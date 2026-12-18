@@ -48,3 +48,11 @@ run_meta do
   let Et := mkForall `w .default (mkConst ``W14576) (mkSort 1)
   let ct := mkForall `w .default (mkConst ``W14576) <| mkForall `l .default l (mkApp (mkConst `E14576) (mkBVar 1))
   addDecl <| .inductDecl [] 1 [{ name := `E14576, type := Et, ctors := [{ name := `E14576.mk, type := ct }] }] false
+-- the kind of a declaration's exception, as a program that matches on it sees it (Lean v4.37's
+-- tests/elab/12520_1)
+run_meta do
+  let decl : Declaration := .defnDecl { name := `bad14, levelParams := [], type := .const ``Nat [], value := .const ``Bool.true [], hints := .opaque, safety := .safe }
+  match (← getEnv).addDeclCore 0 0 decl none (doCheck := true) with
+  | .error (.declTypeMismatch _ _ givenType) => logInfo m!"declTypeMismatch, the value's type {givenType}"
+  | .error e => logInfo m!"another exception: {e.toMessageData {}}"
+  | .ok _ => logInfo "accepted"
