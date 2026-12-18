@@ -139,7 +139,7 @@ pub fn inst_inhabited_dependency() -> Obj {
 
 /// `Lake.instTypeNameDependency` (`deriving TypeName`, and its hygienic `instImpl`).
 #[lean_obj::lean_export(
-    "Lake.instImpl._@.Lake.Config.Dependency.35947708._hygCtx._hyg.24",
+    "Lake.instImpl._@.Lake.Config.Dependency.35947708._hygCtx._hyg.23",
     module = "Lake.Config.Dependency"
 )]
 #[lean_obj::lean_export("Lake.instTypeNameDependency", module = "Lake.Config.Dependency")]
