@@ -1,6 +1,6 @@
-//! Lean module `Init.Data.Nat.ExtendedGcd`: its structures and inductive types as Rust items (spec 016 FR68):
+//! Lean module `Init.Data.Nat.ExtendedGcd`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
-//! `#[derive(Lean..)]` writes Lean's derived instances (spec 016 FR69).
+//! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Nat.ExtendedGcdResult")]
 #[derive(LeanRepr, LeanInhabited, LeanDecidableEq)]
