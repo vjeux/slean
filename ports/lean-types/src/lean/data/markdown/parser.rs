@@ -5,8 +5,10 @@
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
 
+pub mod block;
 pub mod block_zipper;
 pub mod children;
+pub mod cursor;
 pub mod emphasis;
 pub mod html;
 pub mod inline;

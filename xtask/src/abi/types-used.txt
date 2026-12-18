@@ -1024,6 +1024,7 @@ Lean.Macro.Methods
 Lean.Macro.State
 Lean.MacroScopesView
 Lean.MapDeclarationExtension
+Lean.Markdown.Cursor
 Lean.Markdown.InlineSource
 Lean.Markdown.Lines
 Lean.MessageData
@@ -1982,6 +1983,12 @@ _private.Lean.Data.Html.Printer.0.Lean.Html.RenderWorkItemKind
 _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc
 _private.Lean.Data.Json.Printer.0.Lean.Json.CompressWorkItemKind
 _private.Lean.Data.Json.Printer.0.Lean.Json.CompressWorkItemQueue
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.AtxHeadingMatch
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ContState
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.IndentedLine
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.LineState
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ListMarkerMatch
+_private.Lean.Data.Markdown.Parser.Block.0.Lean.Markdown.ThematicBreakCheck
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocFrame
 _private.Lean.DocString.Formatter.0.Lean.Doc.Parser.ListKind
