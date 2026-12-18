@@ -1099,26 +1099,47 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
     let mut seen = std::collections::HashSet::new();
     // (pack, module row) of each module a pack holds, not built yet.
     let mut jobs: Vec<(PathBuf, u32)> = Vec::new();
+    // Each pack's content id, read once a walk: a module an earlier walk found in a pack replaced
+    // since is looked up again.
+    let mut ids: HashMap<PathBuf, Option<[u8; 32]>> = HashMap::new();
     while let Some(m) = todo.pop() {
         let Some(key) = crate::env::native_slean::dotted(&m) else {
             continue;
         };
-        if !seen.insert(key) {
+        if !seen.insert(key.clone()) {
             continue;
         }
-        let m_file = crate::data::util::path::find_olean(m.clone())?;
-        let olean = PathBuf::from(m_file.to_string().as_str());
-        let Some((path, row)) = locate(&m, &olean) else {
-            // Not held by a pack (an `.olean`, a store): its worker reads it.
-            continue;
+        let known = WALKED.with(|w| w.borrow().get(&key).cloned()).filter(|w| {
+            *ids.entry(w.path.clone())
+                .or_insert_with(|| pack_id(&w.path))
+                == Some(w.id)
+        });
+        let walked = match known {
+            Some(w) => w,
+            None => {
+                let m_file = crate::data::util::path::find_olean(m.clone())?;
+                let olean = PathBuf::from(m_file.to_string().as_str());
+                let Some((path, row)) = locate(&m, &olean) else {
+                    // Not held by a pack (an `.olean`, a store): its worker reads it.
+                    continue;
+                };
+                // Open once a pack, not once a module: a package pack's every module reads its
+                // part rows from the one opened.
+                let pack = PackMat::open(&path)?;
+                let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
+                let w = Walked {
+                    id: pack.pack.content_id,
+                    path,
+                    row,
+                    imports,
+                };
+                WALKED.with(|k| k.borrow_mut().insert(key, w.clone()));
+                w
+            }
         };
-        // Open once a pack, not once a module: a package pack's every module reads its part rows
-        // from the one opened.
-        let pack = PackMat::open(&path)?;
-        let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
-        todo.extend(imports);
-        if preloaded_parts(&path, row, false, 0).is_none() {
-            jobs.push((path, row));
+        todo.extend(walked.imports.iter().cloned());
+        if preloaded_parts(&walked.path, walked.row, false, 0).is_none() {
+            jobs.push((walked.path, walked.row));
         }
     }
     // The packs the closure was read from, let go of: the build threads open their own.
@@ -1176,6 +1197,23 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
         .unwrap_or_else(|e| e.into_inner())
         .push(done_key);
     Ok(n)
+}
+
+/// What a walk of [`preload_file`] learned of a module held by a pack: the pack, its content id
+/// then, the module's row and the modules it imports.
+#[derive(Clone)]
+struct Walked {
+    path: PathBuf,
+    id: [u8; 32],
+    row: u32,
+    imports: Vec<Name>,
+}
+
+thread_local! {
+    /// spec 042 FR3: the modules earlier walks found in packs, by name: a fork server's later
+    /// requests (a Lake worker's restarts, each with another module's header) walk again only
+    /// the modules they add.
+    static WALKED: std::cell::RefCell<HashMap<String, Walked>> = Default::default();
 }
 
 /// The number of the process's threads (`/proc/self/task`), 1 where it cannot be read.
