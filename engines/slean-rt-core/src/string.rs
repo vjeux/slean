@@ -90,21 +90,6 @@ pub fn push_unicode_scalar(s: &mut Vec<u8>, c: u32) {
 }
 
 /// # Safety
-/// `str` is a NUL-terminated byte string.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_utf8_strlen(str: *const c_char) -> usize {
-    unsafe {
-        let mut p = str as *const u8;
-        let mut r = 0;
-        while *p != 0 {
-            r += 1;
-            p = p.add(get_utf8_size(*p));
-        }
-        r
-    }
-}
-
-/// # Safety
 /// `str` points to `sz` readable bytes.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_utf8_n_strlen(str: *const c_char, sz: usize) -> usize {
@@ -454,7 +439,6 @@ unsafe extern "C-unwind" {
     // Ownership flipped in v4.36: borrowed (`b_lean_obj_arg`) in <= v4.35, owned (`lean_obj_arg`)
     // in >= v4.36 (spec 036 FR3).
     pub fn lean_string_to_utf8(s: lean_obj_arg) -> lean_obj_res;
-    pub fn lean_string_data(s: lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_push_cold(s: lean_obj_arg, c: u32) -> lean_obj_res;
     pub fn lean_string_append(s1: lean_obj_arg, s2: b_lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_eq_cold(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool;
