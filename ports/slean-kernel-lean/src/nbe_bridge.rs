@@ -1822,8 +1822,19 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     if count {
                         w.count_unfolds();
                     }
+                    // The declaration's metadata, by the markers its decoding gave them, for the
+                    // terms of its exception (spec 014 FR31).
+                    let mut kvs: Vec<Obj> = Vec::new();
                     let r = w.check_decoded(|local| {
-                        let (own, _) = decode_own_into(d, theorems, local, &depth);
+                        let mut dec = Dec::new(local, Memo::default(), theorems);
+                        dec.scratch = true;
+                        dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                        let (own, _) = decode_own(d, &mut dec);
+                        depth.set(depth.get().max(dec.max_depth));
+                        if let Some(why) = dec.unsupported {
+                            UNSUPPORTED.with(|c| c.set(Some(why)));
+                        }
+                        kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
                         let mut decls = vec![own[0].clone()];
                         decls.extend(own);
                         decls
@@ -1843,7 +1854,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         && e.failure == slean_kernel::Failure::Reject
                         && let Some(rej) = e.detail.as_deref()
                     {
-                        let parts = (FxHashMap::default(), Vec::new(), &known.kvt);
+                        let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
                         let lean = encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None);
                         REJECTION.with(|r| *r.borrow_mut() = lean);
                     }
