@@ -38,7 +38,6 @@ pub mod slean_files;
 pub mod toolchain;
 
 pub mod build;
-pub mod check;
 pub mod cli;
 pub mod config;
 pub mod dsl;
@@ -66,7 +65,6 @@ lean_obj::lean_ports! {
     module "Lake.Toml.Data";
     module "Lake.Toml.Elab";
     module "Lake.Build.Topological";
-    module "Lake.Check.Util";
     module "Lake.Config.ExternLibConfig";
     module "Lake.Config.InputFileConfig";
     module "Lake.Config.Opaque";
@@ -99,8 +97,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.Build.Common.0.Lake.instResolveOutputsXArtifact" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "_private.Lake.Build.Run.0.Lake.instCoeOutBuildResultMonitorResult" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "_private.Lake.Build.Trace.0.Lake.instComputeTraceIOMTimeOfGetMTime" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
-    unreferenced "_private.Lake.Check.Compare.0.Lake.Check.Compare.addWorklist" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
-    unreferenced "_private.Lake.Check.Compare.0.Lake.Check.Compare.addRelevantConsts" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "Lake.RegistryPkg.toJson" = "oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations";
     unreferenced "Lake.RegistrySrc.data" = "oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations";
     unreferenced "Lake.RegistrySrc.isGit" = "oracle refscan 54671572: no reference outside Lake.Reservoir's own On or replaced declarations";
@@ -182,8 +178,6 @@ lean_obj::lean_ports! {
     unreferenced "Lake.Target.instRepr._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.Target.instToString._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.Build.Target.Fetch.0.Lake.BuildKey.fetchCore" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.Check.Axioms.0.Lake.Check.Axioms.loop" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.Check.Compare.0.Lake.Check.Compare.loop" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Build.0.Lake.mkBuildSpec" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Build.0.Lake.resolveTargetInWorkspace" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Build.0.Lake.resolveTargetLikeSpec" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
@@ -305,9 +299,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.checkLint" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.clean" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.shake" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.CLI.Main.0.Lake.lake.comparator" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.CLI.Main.0.Lake.lake.checkExport" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.CLI.Main.0.Lake.lake.check" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.script" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.serve" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.env" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
@@ -669,7 +660,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::build::module::{"_private.Lake.Build.Module.0.Lake.ModuleDeps"} in "Lake.Build.Module";
     derived ::lean_types::lake::build::trace::{"Lake.BuildTrace"} in "Lake.Build.Trace";
     derived ::lean_types::lake::cli::builtin_lint::{"Lake.BuiltinLint.Mode", "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord"} in "Lake.CLI.BuiltinLint";
-    derived ::lean_types::lake::cli::check::{"Lake.Check.Config", "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind"} in "Lake.CLI.Check";
     derived ::lean_types::lake::cli::error::{"Lake.CliError"} in "Lake.CLI.Error";
     derived ::lean_types::lake::cli::init::{"Lake.InitTemplate"} in "Lake.CLI.Init";
     derived ::lean_types::lake::cli::main::{"_private.Lake.CLI.Main.0.Lake.lake.ReservoirConfig"} in "Lake.CLI.Main";

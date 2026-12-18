@@ -1,4 +1,4 @@
-//! Constants of `Lake/CLI/{Check,Error,Init}.lean` and `Lake/Load/{Manifest,Materialize,Lean/Elab}.lean`
+//! Constants of `Lake/CLI/{Error,Init}.lean` and `Lake/Load/{Manifest,Materialize,Lean/Elab}.lean`
 //! (spec 002 FR16): their `ToJson`/`FromJson`/`Repr`/`ToString` instances (closures of the
 //! instances' functions), the `Inhabited` defaults, the manifest version, the configuration
 //! module's name and the set of Lake's persistent extensions a configuration environment keeps.
@@ -15,9 +15,6 @@ lean_obj::global! {
 }
 
 lean_obj::import! {
-    pap fn check_config_from_json() -> Closure = "l_Lake_Check_instFromJsonConfig_fromJson" / 1;
-    pap fn check_config_repr() -> Closure = "l_Lake_Check_instReprConfig_repr___boxed" / 2;
-    pap fn check_config_to_json() -> Closure = "l_Lake_Check_instToJsonConfig_toJson" / 1;
     pap fn cli_error_to_string() -> Closure = "l_Lake_CliError_toString" / 1;
     pap fn cli_error_repr() -> Closure = "l_Lake_instReprCliError_repr___boxed" / 2;
     pap fn init_template_repr() -> Closure = "l_Lake_instReprInitTemplate_repr___boxed" / 2;
@@ -27,21 +24,6 @@ lean_obj::import! {
     pap fn package_entry_to_json() -> Closure = "l_Lake_PackageEntry_toJson" / 1;
     /// `NameSet.insert`.
     fn name_set_insert(s: Obj, n: Obj) -> Obj = "l_Lean_NameSet_insert";
-}
-
-/// `Lake.Check.instFromJsonConfig` (derived).
-pub fn check_inst_from_json_config() -> Obj {
-    check_config_from_json().into_obj()
-}
-
-/// `Lake.Check.instReprConfig` (derived).
-pub fn check_inst_repr_config() -> Obj {
-    check_config_repr().into_obj()
-}
-
-/// `Lake.Check.instToJsonConfig` (derived).
-pub fn check_inst_to_json_config() -> Obj {
-    check_config_to_json().into_obj()
 }
 
 /// `Lake.CliError.instToString`: `⟨CliError.toString⟩`.

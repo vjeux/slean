@@ -7,7 +7,6 @@ pub mod kinds {}
 
 pub mod all;
 pub mod build;
-pub mod check;
 pub mod cli;
 pub mod config;
 pub mod dsl;

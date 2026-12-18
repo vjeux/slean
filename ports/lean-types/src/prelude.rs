@@ -219,8 +219,6 @@ pub use crate::lake::build::trace::BuildTraceApi as _;
 #[cfg(feature = "lake")]
 pub use crate::lake::cli::builtin_lint::ExceptionRecordApi as _;
 #[cfg(feature = "lake")]
-pub use crate::lake::cli::check::ConfigApi as _;
-#[cfg(feature = "lake")]
 pub use crate::lake::cli::error::CliErrorApi as _;
 #[cfg(feature = "lake")]
 pub use crate::lake::cli::main::ReservoirConfigApi as _;
