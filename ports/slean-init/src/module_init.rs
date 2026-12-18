@@ -2117,7 +2117,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Grind_CommRing_instInhabitedExpr,
             exported l_Lean_Grind_CommRing_instInhabitedMon_default,
             exported l_Lean_Grind_CommRing_instInhabitedMon,
-            exported l_Lean_Grind_CommRing_hugeFuel,
             exported l_Lean_Grind_CommRing_instInhabitedPoly_default,
             exported l_Lean_Grind_CommRing_instInhabitedPoly,
         ];

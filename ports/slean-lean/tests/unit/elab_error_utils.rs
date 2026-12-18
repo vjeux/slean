@@ -3,7 +3,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Value};
 use lean_types::List;
-use lean_types::lean::elab::error_utils::HasOxfordStrings;
+use lean_types::lean::elab::error_utils::{HasOxfordStrings, HasOxfordStringsApi as _};
 use lean_types::prelude::*;
 use slean_lean::elab::error_utils::*;
 

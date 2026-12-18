@@ -1351,6 +1351,14 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_declRange__3 "Lean.Compiler.specializeAttr" DeclRange,
         ];
     }
+    "Lean.ConstMap" {
+        imports ["Lean.ConstTrie", "Lean.Declaration"];
+        steps [exported l_Lean_instInhabitedConstMap];
+        extern_boxed [
+            l___private_Lean_ConstMap_0__Lean_ImportedConsts_findConstModIdxCachedImpl___boxed = lean_imported_consts_find_mod_idx_cached(O borrowed, O borrowed, O borrowed) -> O;
+            l___private_Lean_ConstMap_0__Lean_ImportedConsts_findConstEntryCachedImpl___boxed = lean_imported_consts_find_entry_cached(O borrowed, O borrowed, O borrowed) -> O;
+        ];
+    }
     "Lean.ConstTrie" {
         imports [
             "Init.System.IO",
