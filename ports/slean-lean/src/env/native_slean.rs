@@ -317,6 +317,35 @@ pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, I
     Some(read_held(&held, &name, &olean, ir, usize::MAX))
 }
 
+/// spec 017 FR44: the file `lean --deps` names for module `m`, whose `.olean` `findOLean` resolved
+/// to `m_file`. That is the `.olean` when it is on disk, as stock prints it. Otherwise it is the
+/// file that holds the module natively, where `readModuleData` reads it: its directory's store,
+/// its own `.slean`, else the first search-path store holding it. A `make` rule built from the
+/// list (`leanmake`'s `.depend` files) then names a file that exists. A store-held module's
+/// `.olean` path answers `pathExists` in slean's runtime, which `make` does not see. `m_file` when
+/// nothing holds the module.
+pub fn deps_file(m: &Name, m_file: &FilePath) -> FilePath {
+    let olean = m_file.to_string();
+    let olean = olean.as_str();
+    if Path::new(olean).exists() {
+        return m_file.clone();
+    }
+    let holder = dotted(m).and_then(|name| {
+        // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
+        let rel = name.len() + ".olean".len();
+        let dir = olean.get(..olean.len().checked_sub(rel + 1)?)?;
+        slean_db::native::find(Path::new(dir), &name, &search).or_else(|| {
+            search()
+                .iter()
+                .find_map(|d| slean_db::native::find_in_store(d, &name, &search))
+        })
+    });
+    match holder {
+        Some(h) => FilePath::mk(lean_obj::LString::new(&h.path().to_string_lossy())),
+        None => m_file.clone(),
+    }
+}
+
 /// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
 /// in `.slean`): its path.
 pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
