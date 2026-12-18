@@ -156,9 +156,7 @@ pub fn eval_bv_check(
     warn: Obj,
 ) -> TacticResult<()> {
     use lean_obj::monad::Layer;
-    let pctx = crate::sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
-        ctx.clone(),
-    );
+    let pctx = crate::sym::bv_decide::normalize::basic::tactic_context_pre_process_context(&ctx);
     let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
         let p = &mut p.reborrow();
         let closed = crate::sym::bv_decide::normalize::entry_bv_normalize(p)?;

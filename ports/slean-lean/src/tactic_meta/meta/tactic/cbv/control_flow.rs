@@ -1,4 +1,4 @@
-//! `Lean.Meta.Tactic.Cbv.ControlFlow` (`Lean/Meta/Tactic/Cbv/ControlFlow.lean`): `cbv`'s simprocs for
+//! Port of Lean v4.34.1's `Lean/Meta/Tactic/Cbv/ControlFlow.lean` (`Lean.Meta.Tactic.Cbv.ControlFlow`): `cbv`'s simprocs for
 //! `ite`, `dite`, `cond`, `match`, `Decidable.rec` and `Decidable.decide`. Unlike `Sym.Simp`'s
 //! `simpIte`/`simpDIte`, they evaluate `Decidable.decide` on a condition that does not reduce to
 //! `True` or `False` and take the corresponding branch.
@@ -28,11 +28,8 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
 
 crate::name! {
-    DECIDABLE = "Decidable",
-    DECIDABLE_INTRO = "Decidable.intro",
-    BOOL_TRUE_N = "Bool.true",
-    BOOL_FALSE_N = "Bool.false",
-    EQ_REFL = "Eq.refl",
+    DECIDABLE_IS_TRUE = "Decidable.isTrue",
+    DECIDABLE_IS_FALSE = "Decidable.isFalse",
     ITE = "ite",
     DITE = "dite",
     DECIDABLE_DECIDE = "Decidable.decide",
@@ -40,10 +37,6 @@ crate::name! {
     SYM_ITE_FALSE = "Lean.Sym.ite_false",
     SYM_ITE_TRUE_CONGR = "Lean.Sym.ite_true_congr",
     SYM_ITE_FALSE_CONGR = "Lean.Sym.ite_false_congr",
-    SYM_ITE_OF_DECIDE_EQ_TRUE = "Lean.Sym.ite_of_decide_eq_true",
-    SYM_ITE_OF_DECIDE_EQ_FALSE = "Lean.Sym.ite_of_decide_eq_false",
-    SYM_ITE_OF_DECIDE_EQ_TRUE_CONGR = "Lean.Sym.ite_of_decide_eq_true_congr",
-    SYM_ITE_OF_DECIDE_EQ_FALSE_CONGR = "Lean.Sym.ite_of_decide_eq_false_congr",
     SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr",
     ITE_TRUE = "ite_true",
     ITE_FALSE = "ite_false",
@@ -63,12 +56,10 @@ crate::name! {
 }
 
 crate::const_exprs! {
-    DECIDE = "Decidable.decide",
-    BOOL = "Bool",
+    DECIDABLE_CONST = "Decidable",
+    DECIDABLE_OF_DECIDABLE_OF_EQ = "decidable_of_decidable_of_eq",
     EQ_MPR_PROP = "Eq.mpr_prop",
     EQ_MPR_NOT = "Eq.mpr_not",
-    OF_DECIDE_EQ_TRUE = "of_decide_eq_true",
-    OF_DECIDE_EQ_FALSE = "of_decide_eq_false",
     TRUE_INTRO = "True.intro",
     NOT_FALSE = "not_false",
     DECIDE_TRUE = "decide_true",
@@ -81,17 +72,7 @@ crate::const_exprs! {
     DECIDABLE_DECIDE_CONST = "Decidable.decide",
     SYM_DECIDE_IS_TRUE_CONGR = "Lean.Sym.decide_isTrue_congr",
     SYM_DECIDE_IS_FALSE_CONGR = "Lean.Sym.decide_isFalse_congr",
-    SYM_DECIDE_EQ_CONGR = "Lean.Sym.decide_eq_congr",
 }
-
-/// `Eq.refl.{1} Bool`, a closed term.
-static EQ_REFL_BOOL: lean_obj::statics::LeanLazy<Expr> = lean_obj::statics::LeanLazy::new(|| {
-    let one = Level::succ(Level::zero());
-    Expr::app(
-        Expr::r#const(EQ_REFL.get().clone(), List::cons(one, List::nil())),
-        BOOL.get().clone(),
-    )
-});
 
 /// `mkAppN f args`.
 fn app_n(f: Expr, args: &[Expr]) -> Expr {
@@ -120,22 +101,13 @@ fn rfl() -> SResult {
     SResult::rfl(false, false)
 }
 
-/// `match_expr e with | Decidable.intro _ bool hp => ...`, in a `do` block (`instantiateMVarsIfMVarApp`
-/// first): the boolean and the proof.
-fn match_decidable_intro(m: &mut MetaM<'_>, inst: &Expr) -> Option<(Expr, Expr)> {
-    let args = app_args_m(m, inst, DECIDABLE_INTRO.get(), 3)?;
-    Some((args[1].clone(), args[2].clone()))
-}
-
-/// `match_expr bool with | Bool.true => .. | Bool.false => ..`, in a `do` block.
-fn match_bool(m: &mut MetaM<'_>, b: &Expr) -> Option<bool> {
-    if app_args_m(m, b, BOOL_TRUE_N.get(), 0).is_some() {
-        Some(true)
-    } else if app_args_m(m, b, BOOL_FALSE_N.get(), 0).is_some() {
-        Some(false)
-    } else {
-        None
+/// `match_expr inst with | Decidable.isTrue _ hp => .. | Decidable.isFalse _ hnp => ..`, in a `do`
+/// block (`instantiateMVarsIfMVarApp` first): which constructor, and its proof.
+fn match_decidable(m: &mut MetaM<'_>, inst: &Expr) -> Option<(bool, Expr)> {
+    if let Some(args) = app_args_m(m, inst, DECIDABLE_IS_TRUE.get(), 2) {
+        return Some((true, args[1].clone()));
     }
+    app_args_m(m, inst, DECIDABLE_IS_FALSE.get(), 2).map(|args| (false, args[1].clone()))
 }
 
 /// `withCbvOpaqueGuard x`: `x` with `whnf` blocked from unfolding `@[cbv_opaque]` definitions, so
@@ -174,64 +146,52 @@ pub fn with_cbv_opaque_guard<R>(
     m.with_meta_ctx(&ctx2, x)
 }
 
-/// `rewriteDecidableInstance inst`: for `inst : Decidable p`, a result for `p = p'` and the instance
-/// for `Decidable p'`.
-pub fn rewrite_decidable_instance(d: &mut SimpM<'_>, inst: &Expr) -> Res<(SResult, Expr)> {
-    let f = inst.get_app_fn().clone();
-    let args = inst.get_app_args();
-    if args.is_empty() {
-        return Ok((rfl(), inst.clone()));
+/// `isCbvNoncomputable p`: `p` has no `@[cbv_eval]` rules and is `noncomputable`.
+pub fn is_cbv_noncomputable(
+    c: &mut lean_types::monad::CoreM<'_>,
+    p: &lean_types::init::prelude::Name,
+) -> Res<bool> {
+    use crate::core::rt::core_m::CoreOps;
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    let eval_lemmas = super::cbv_eval_ext::get_cbv_eval_lemmas(c, p)?;
+    if eval_lemmas.is_some() {
+        return Ok(false);
     }
-    let ty = meta(d).infer_type(f.clone())?;
-    let nargs = args.len();
-    // `return (.rfl, inst)` inside the telescope leaves the whole function.
-    let p = meta(d).forall_telescope_reducing(ty, false, true, |m, vars, body| {
-        let Some(a) = app_args(&body, DECIDABLE.get(), 1) else {
-            return Ok(None);
-        };
-        if vars.len() != nargs {
-            return Ok(None);
-        }
-        Ok(Some(crate::tactic::calls::mk_lambda_fvars(
-            m,
-            vars,
-            a[0].clone(),
-        )?))
-    })?;
-    let Some(p) = p else {
-        return Ok((rfl(), inst.clone()));
-    };
-    let p = share_common(sym(d), p)?;
-    let app = crate::sym::alpha_share_builder::mk_app_n_s(
-        sym(d),
-        p.clone(),
-        &LArray::from_vec(args.clone()),
+    // `isNoncomputable env p` at its default, `noncomputableExt.toEnvExtension.asyncMode`.
+    let ext = crate::lean_globals::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
+        .get()
+        .downcast::<lean_types::lean::environment::kinds::PersistentEnvExtension<Obj, Obj, Obj>>()
+        .expect("noncomputableExt is a PersistentEnvExtension");
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    Ok(
+        crate::compiler_ir::compiler::noncomputable_attr::is_noncomputable(
+            c.env(),
+            p.clone(),
+            &async_mode,
+        ),
+    )
+}
+
+/// `trySynthComputableInstance p`: a `Decidable p` instance, unless it uses a `noncomputable`
+/// constant with no `@[cbv_eval]` rules.
+pub fn try_synth_computable_instance(d: &mut SimpM<'_>, p: &Expr) -> Res<Option<Expr>> {
+    use lean_types::lean::data::l_option::LOptionView;
+    let ty = Expr::app(DECIDABLE_CONST.get().clone(), p.clone());
+    let r = crate::meta::synth_instance::exports::try_synth_instance(
+        meta(d),
+        ty,
+        lean_types::Option::none(),
     )?;
-    let res = crate::sym::simp::app::simp_app_arg_range(d, &app, 0, nargs)?;
-    match res.view() {
-        ResultView::Rfl { .. } => Ok((res.clone(), inst.clone())),
-        ResultView::Step {
-            e_prime,
-            proof,
-            done,
-            context_dependent,
-        } => {
-            // We assume that the function stayed the same.
-            let mut rev_args = e_prime.get_app_args();
-            rev_args.reverse();
-            let rev = LArray::from_vec(rev_args.clone());
-            let e2 = crate::sym::instantiate_s::beta_rev_s(sym(d), &p, &rev)?;
-            let inst2 = rev_args
-                .iter()
-                .rev()
-                .fold(f, |f, a| Expr::app(f, a.clone()));
-            Ok((
-                SResult::step(e2, proof.clone(), done, context_dependent),
-                inst2,
-            ))
+    let LOptionView::Some { a0 } = r.view() else {
+        return Ok(None);
+    };
+    let inst = a0.clone();
+    for c in crate::data::util::fold_consts::get_used_constants(inst.clone()).iter() {
+        if is_cbv_noncomputable(meta(d).inner_mut(), c)? {
+            return Ok(None);
         }
-        ResultView::_Phantom(..) => unreachable!(),
     }
+    Ok(Some(share_common(sym(d), inst)?))
 }
 
 type Fallback<'f> = &'f mut dyn FnMut(&mut SimpM<'_>) -> Res<SResult>;
@@ -250,7 +210,7 @@ pub fn match_ite_decidable(
     inst_to_match: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    let Some((bool_, hp)) = match_decidable_intro(meta(d), inst_to_match) else {
+    let Some((is_true, hp)) = match_decidable(meta(d), inst_to_match) else {
         return fallback(d);
     };
     let args = [
@@ -261,21 +221,21 @@ pub fn match_ite_decidable(
         b.clone(),
         hp,
     ];
-    match match_bool(meta(d), &bool_) {
-        Some(true) => Ok(SResult::step(
+    Ok(if is_true {
+        SResult::step(
             a.clone(),
             app_n(cst_at(SYM_ITE_TRUE.get(), f), &args),
             false,
             false,
-        )),
-        Some(false) => Ok(SResult::step(
+        )
+    } else {
+        SResult::step(
             b.clone(),
             app_n(cst_at(SYM_ITE_FALSE.get(), f), &args),
             false,
             false,
-        )),
-        None => fallback(d),
-    }
+        )
+    })
 }
 
 /// `matchIteDecidableCongr f α c inst a b c' h inst' fallback`: as [`match_ite_decidable`] when
@@ -294,7 +254,7 @@ pub fn match_ite_decidable_congr(
     inst2: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    let Some((bool_, hp)) = match_decidable_intro(meta(d), inst2) else {
+    let Some((is_true, hp)) = match_decidable(meta(d), inst2) else {
         return fallback(d);
     };
     let args = [
@@ -307,68 +267,21 @@ pub fn match_ite_decidable_congr(
         h.clone(),
         hp,
     ];
-    match match_bool(meta(d), &bool_) {
-        Some(true) => Ok(SResult::step(
+    Ok(if is_true {
+        SResult::step(
             a.clone(),
             app_n(cst_at(SYM_ITE_TRUE_CONGR.get(), f), &args),
             false,
             false,
-        )),
-        Some(false) => Ok(SResult::step(
+        )
+    } else {
+        SResult::step(
             b.clone(),
             app_n(cst_at(SYM_ITE_FALSE_CONGR.get(), f), &args),
             false,
             false,
-        )),
-        None => fallback(d),
-    }
-}
-
-/// `withImplicit <| project? inst 0` under the opaque guard.
-fn reduce_instance(d: &mut SimpM<'_>, inst: &Expr) -> Res<Option<Expr>> {
-    let inst = inst.clone();
-    with_cbv_opaque_guard(meta(d), |m| {
-        m.with_transparency(crate::meta::basic::TransparencyMode::Implicit, |m| {
-            crate::meta::whnf::project_q(m, inst, 0)
-        })
+        )
     })
-}
-
-/// The `decide c inst` reduction both `ite` cases share: `reduced` simplified, and the equation
-/// `decide c inst = bool` with its proof.
-fn decide_result(
-    d: &mut SimpM<'_>,
-    c: &Expr,
-    inst: &Expr,
-    reduced: Expr,
-) -> Res<(Expr, Expr, bool)> {
-    let decide = Expr::app(Expr::app(DECIDE.get().clone(), c.clone()), inst.clone());
-    let reduced = share(sym(d), reduced)?;
-    let refl = Expr::app(EQ_REFL_BOOL.get().clone(), reduced.clone());
-    let result = simp(d, reduced.clone())?;
-    let result = crate::sym::simp::result::mk_eq_trans_result(
-        sym(d),
-        &decide,
-        reduced,
-        refl,
-        &result,
-        false,
-    )?;
-    match result.view() {
-        ResultView::Step {
-            e_prime,
-            proof,
-            context_dependent,
-            ..
-        } => Ok((e_prime.clone(), proof.clone(), context_dependent)),
-        _ => {
-            // `let .step bool hbool _ cd := result | unreachable!`
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Meta.Sym.Simp.simpAndMatchIteDecidable Lean.Meta.Tactic.Cbv.ControlFlow:122:42: unreachable code has been reached",
-            );
-            crate::sym::simp::simp_m::throw_error(d, m!("<default>"))
-        }
-    }
 }
 
 /// `if cd && !r.isContextDependent then r.withContextDependent else r`.
@@ -380,8 +293,25 @@ fn propagate_cd(cd: bool, r: SResult) -> SResult {
     }
 }
 
+/// `match (← simp inst) with | .rfl _ cd => (inst, cd) | .step inst' _ _ cd => (inst', cd)`.
+fn simp_instance(d: &mut SimpM<'_>, inst: &Expr) -> Res<(Expr, bool)> {
+    let r = simp(d, inst.clone())?;
+    Ok(match r.view() {
+        ResultView::Rfl {
+            context_dependent, ..
+        } => (inst.clone(), context_dependent),
+        ResultView::Step {
+            e_prime,
+            context_dependent,
+            ..
+        } => (e_prime.clone(), context_dependent),
+        ResultView::_Phantom(..) => unreachable!(),
+    })
+}
+
 /// `simpAndMatchIteDecidable f α c inst a b fallback`: the instance simplified, then
-/// [`match_ite_decidable`].
+/// [`match_ite_decidable`] (the context dependency of `simp inst` propagated: in another context
+/// the instance might simplify differently).
 #[allow(clippy::too_many_arguments)]
 pub fn simp_and_match_ite_decidable(
     d: &mut SimpM<'_>,
@@ -393,52 +323,9 @@ pub fn simp_and_match_ite_decidable(
     b: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    match reduce_instance(d, inst)? {
-        Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c, inst, reduced)?;
-            let args = [
-                alpha.clone(),
-                c.clone(),
-                inst.clone(),
-                a.clone(),
-                b.clone(),
-                hbool,
-            ];
-            match match_bool(meta(d), &bool_) {
-                Some(true) => Ok(SResult::step(
-                    a.clone(),
-                    app_n(cst_at(SYM_ITE_OF_DECIDE_EQ_TRUE.get(), f), &args),
-                    false,
-                    cd,
-                )),
-                Some(false) => Ok(SResult::step(
-                    b.clone(),
-                    app_n(cst_at(SYM_ITE_OF_DECIDE_EQ_FALSE.get(), f), &args),
-                    false,
-                    cd,
-                )),
-                None => fallback(d),
-            }
-        }
-        None => {
-            // Propagate cd from `simp inst`: in another context the instance might simplify
-            // differently.
-            let r = simp(d, inst.clone())?;
-            let (inst2, cd) = match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => (inst.clone(), context_dependent),
-                ResultView::Step {
-                    e_prime,
-                    context_dependent,
-                    ..
-                } => (e_prime.clone(), context_dependent),
-                ResultView::_Phantom(..) => unreachable!(),
-            };
-            let r = match_ite_decidable(d, f, alpha, c, inst, a, b, &inst2, fallback)?;
-            Ok(propagate_cd(cd, r))
-        }
-    }
+    let (inst2, cd) = simp_instance(d, inst)?;
+    let r = match_ite_decidable(d, f, alpha, c, inst, a, b, &inst2, fallback)?;
+    Ok(propagate_cd(cd, r))
 }
 
 /// `simpAndMatchIteDecidableCongr f α c inst a b c' h inst' fallback`.
@@ -456,53 +343,9 @@ pub fn simp_and_match_ite_decidable_congr(
     inst2: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    match reduce_instance(d, inst2)? {
-        Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c2, inst2, reduced)?;
-            let args = [
-                alpha.clone(),
-                c.clone(),
-                inst.clone(),
-                a.clone(),
-                b.clone(),
-                c2.clone(),
-                h.clone(),
-                inst2.clone(),
-                hbool,
-            ];
-            match match_bool(meta(d), &bool_) {
-                Some(true) => Ok(SResult::step(
-                    a.clone(),
-                    app_n(cst_at(SYM_ITE_OF_DECIDE_EQ_TRUE_CONGR.get(), f), &args),
-                    false,
-                    cd,
-                )),
-                Some(false) => Ok(SResult::step(
-                    b.clone(),
-                    app_n(cst_at(SYM_ITE_OF_DECIDE_EQ_FALSE_CONGR.get(), f), &args),
-                    false,
-                    cd,
-                )),
-                None => fallback(d),
-            }
-        }
-        None => {
-            let r = simp(d, inst2.clone())?;
-            let (inst3, cd) = match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => (inst2.clone(), context_dependent),
-                ResultView::Step {
-                    e_prime,
-                    context_dependent,
-                    ..
-                } => (e_prime.clone(), context_dependent),
-                ResultView::_Phantom(..) => unreachable!(),
-            };
-            let r = match_ite_decidable_congr(d, f, alpha, c, inst, a, b, c2, h, &inst3, fallback)?;
-            Ok(propagate_cd(cd, r))
-        }
-    }
+    let (inst3, cd) = simp_instance(d, inst2)?;
+    let r = match_ite_decidable_congr(d, f, alpha, c, inst, a, b, c2, h, &inst3, fallback)?;
+    Ok(propagate_cd(cd, r))
 }
 
 /// `e.getBoundedAppFn n`.
@@ -523,6 +366,14 @@ fn get_bounded_app_fn(e: &Expr, n: usize) -> Expr {
 /// `e.replaceFn n`.
 fn replace_fn(e: &Expr, n: &lean_types::init::prelude::Name) -> Expr {
     crate::data::vocab::expr3::replace_fn(e.clone(), n.clone())
+}
+
+/// `mkApp4 (mkConst ``decidable_of_decidable_of_eq) c c' inst h`.
+fn decidable_of_decidable_of_eq(c: &Expr, c2: &Expr, inst: &Expr, h: &Expr) -> Expr {
+    app_n(
+        DECIDABLE_OF_DECIDABLE_OF_EQ.get().clone(),
+        &[c.clone(), c2.clone(), inst.clone(), h.clone()],
+    )
 }
 
 /// `simpIteCbv e`: `ite`, also evaluating `Decidable.decide` when the condition does not reduce to
@@ -548,7 +399,6 @@ pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 ..
             } => {
                 if is_true_expr(sym(d), c)? {
-                    // v4.35.0 (ControlFlow.lean:176): `ite_true`/`ite_false` applied to `α a b`.
                     let h = app_n(
                         cst_at(ITE_TRUE.get(), &f),
                         &[alpha.clone(), a.clone(), b.clone()],
@@ -580,51 +430,46 @@ pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     let p = Expr::app(replace_fn(e, ITE_EQ_RIGHT_OF_EQ_FALSE.get()), h);
                     Ok(SResult::step(b.clone(), p, false, cd))
                 } else {
-                    let (cond_res, inst2) = rewrite_decidable_instance(d, inst)?;
-                    match cond_res.view() {
-                        ResultView::Rfl {
-                            context_dependent: cd,
-                            ..
-                        } => simp_and_match_ite_decidable(d, &f, alpha, c, inst, a, b, &mut |_| {
-                            Ok(SResult::rfl(true, cd))
-                        }),
-                        ResultView::Step {
-                            e_prime: c3,
-                            proof: h3,
-                            context_dependent: cd,
-                            ..
-                        } => {
-                            let (c3, h3) = (c3.clone(), h3.clone());
-                            let (c3b, h3b, inst2b) = (c3.clone(), h3.clone(), inst2.clone());
-                            let (ab, bb) = (a.clone(), b.clone());
-                            simp_and_match_ite_decidable_congr(
-                                d,
-                                &f,
-                                alpha,
-                                c,
-                                inst,
-                                a,
-                                b,
-                                &c3,
-                                &h3,
-                                &inst2,
-                                &mut |d| {
-                                    let e2 = get_bounded_app_fn(e, 4);
-                                    let e2 = crate::sym::alpha_share_builder::mk_apps_s(
-                                        sym(d),
-                                        e2,
-                                        &[c3b.clone(), inst2b.clone(), ab.clone(), bb.clone()],
-                                    )?;
-                                    let h2 = app_n(
-                                        replace_fn(e, SYM_ITE_COND_CONGR.get()),
-                                        &[c3b.clone(), inst2b.clone(), h3b.clone()],
-                                    );
-                                    Ok(SResult::step(e2, h2, true, cd))
-                                },
-                            )
-                        }
-                        ResultView::_Phantom(..) => unreachable!(),
-                    }
+                    // Stuck simplifying `c`: the original instance evaluated first, then a
+                    // `Decidable c'` instance, else `c` rewritten to `c'`.
+                    let (fb, alphab, cb, instb, ab, bb) = (
+                        f.clone(),
+                        alpha.clone(),
+                        c.clone(),
+                        inst.clone(),
+                        a.clone(),
+                        b.clone(),
+                    );
+                    simp_and_match_ite_decidable(d, &f, alpha, c, inst, a, b, &mut |d| {
+                        let inst2 = decidable_of_decidable_of_eq(&cb, &c2, &instb, &h);
+                        let (c2b, hb, inst2b, ab2, bb2) =
+                            (c2.clone(), h.clone(), inst2.clone(), ab.clone(), bb.clone());
+                        simp_and_match_ite_decidable_congr(
+                            d,
+                            &fb,
+                            &alphab,
+                            &cb,
+                            &instb,
+                            &ab,
+                            &bb,
+                            &c2,
+                            &h,
+                            &inst2,
+                            &mut |d| {
+                                let e2 = get_bounded_app_fn(e, 4);
+                                let e2 = crate::sym::alpha_share_builder::mk_apps_s(
+                                    sym(d),
+                                    e2,
+                                    &[c2b.clone(), inst2b.clone(), ab2.clone(), bb2.clone()],
+                                )?;
+                                let h2 = app_n(
+                                    replace_fn(e, SYM_ITE_COND_CONGR.get()),
+                                    &[c2b.clone(), inst2b.clone(), hb.clone()],
+                                );
+                                Ok(SResult::step(e2, h2, true, cd))
+                            },
+                        )
+                    })
                 }
             }
             ResultView::_Phantom(..) => unreachable!(),
@@ -652,7 +497,7 @@ pub fn match_d_ite_decidable(
     inst_to_match: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    let Some((bool_, hp)) = match_decidable_intro(meta(d), inst_to_match) else {
+    let Some((is_true, hp)) = match_decidable(meta(d), inst_to_match) else {
         return fallback(d);
     };
     let args = [
@@ -663,26 +508,22 @@ pub fn match_d_ite_decidable(
         b.clone(),
         hp.clone(),
     ];
-    match match_bool(meta(d), &bool_) {
-        Some(true) => {
-            let a2 = beta_share(d, a, hp)?;
-            Ok(SResult::step(
-                a2,
-                app_n(cst_at(SYM_DITE_TRUE.get(), f), &args),
-                false,
-                false,
-            ))
-        }
-        Some(false) => {
-            let b2 = beta_share(d, b, hp)?;
-            Ok(SResult::step(
-                b2,
-                app_n(cst_at(SYM_DITE_FALSE.get(), f), &args),
-                false,
-                false,
-            ))
-        }
-        None => fallback(d),
+    if is_true {
+        let a2 = beta_share(d, a, hp)?;
+        Ok(SResult::step(
+            a2,
+            app_n(cst_at(SYM_DITE_TRUE.get(), f), &args),
+            false,
+            false,
+        ))
+    } else {
+        let b2 = beta_share(d, b, hp)?;
+        Ok(SResult::step(
+            b2,
+            app_n(cst_at(SYM_DITE_FALSE.get(), f), &args),
+            false,
+            false,
+        ))
     }
 }
 
@@ -701,7 +542,7 @@ pub fn match_d_ite_decidable_congr(
     inst2: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    let Some((bool_, hp)) = match_decidable_intro(meta(d), inst2) else {
+    let Some((is_true, hp)) = match_decidable(meta(d), inst2) else {
         return fallback(d);
     };
     let args = [
@@ -714,34 +555,30 @@ pub fn match_d_ite_decidable_congr(
         h.clone(),
         hp.clone(),
     ];
-    match match_bool(meta(d), &bool_) {
-        Some(true) => {
-            let hp2 = app_n(
-                EQ_MPR_PROP.get().clone(),
-                &[c.clone(), c2.clone(), h.clone(), hp],
-            );
-            let a2 = beta_share(d, a, hp2)?;
-            Ok(SResult::step(
-                a2,
-                app_n(cst_at(SYM_DITE_TRUE_CONGR.get(), f), &args),
-                false,
-                false,
-            ))
-        }
-        Some(false) => {
-            let hnp2 = app_n(
-                EQ_MPR_NOT.get().clone(),
-                &[c.clone(), c2.clone(), h.clone(), hp],
-            );
-            let b2 = beta_share(d, b, hnp2)?;
-            Ok(SResult::step(
-                b2,
-                app_n(cst_at(SYM_DITE_FALSE_CONGR.get(), f), &args),
-                false,
-                false,
-            ))
-        }
-        None => fallback(d),
+    if is_true {
+        let hp2 = app_n(
+            EQ_MPR_PROP.get().clone(),
+            &[c.clone(), c2.clone(), h.clone(), hp],
+        );
+        let a2 = beta_share(d, a, hp2)?;
+        Ok(SResult::step(
+            a2,
+            app_n(cst_at(SYM_DITE_TRUE_CONGR.get(), f), &args),
+            false,
+            false,
+        ))
+    } else {
+        let hnp2 = app_n(
+            EQ_MPR_NOT.get().clone(),
+            &[c.clone(), c2.clone(), h.clone(), hp],
+        );
+        let b2 = beta_share(d, b, hnp2)?;
+        Ok(SResult::step(
+            b2,
+            app_n(cst_at(SYM_DITE_FALSE_CONGR.get(), f), &args),
+            false,
+            false,
+        ))
     }
 }
 
@@ -757,74 +594,9 @@ pub fn simp_and_match_d_ite_decidable(
     b: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    match reduce_instance(d, inst)? {
-        Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c, inst, reduced)?;
-            match match_bool(meta(d), &bool_) {
-                Some(true) => {
-                    let h = app_n(
-                        OF_DECIDE_EQ_TRUE.get().clone(),
-                        &[c.clone(), inst.clone(), hbool],
-                    );
-                    let h = share_common(sym(d), h)?;
-                    let a2 = beta_share(d, a, h.clone())?;
-                    let args = [
-                        alpha.clone(),
-                        c.clone(),
-                        inst.clone(),
-                        a.clone(),
-                        b.clone(),
-                        h,
-                    ];
-                    Ok(SResult::step(
-                        a2,
-                        app_n(cst_at(SYM_DITE_TRUE.get(), f), &args),
-                        false,
-                        cd,
-                    ))
-                }
-                Some(false) => {
-                    let h = app_n(
-                        OF_DECIDE_EQ_FALSE.get().clone(),
-                        &[c.clone(), inst.clone(), hbool],
-                    );
-                    let h = share_common(sym(d), h)?;
-                    let b2 = beta_share(d, b, h.clone())?;
-                    let args = [
-                        alpha.clone(),
-                        c.clone(),
-                        inst.clone(),
-                        a.clone(),
-                        b.clone(),
-                        h,
-                    ];
-                    Ok(SResult::step(
-                        b2,
-                        app_n(cst_at(SYM_DITE_FALSE.get(), f), &args),
-                        false,
-                        cd,
-                    ))
-                }
-                None => fallback(d),
-            }
-        }
-        None => {
-            let r = simp(d, inst.clone())?;
-            let (inst2, cd) = match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => (inst.clone(), context_dependent),
-                ResultView::Step {
-                    e_prime,
-                    context_dependent,
-                    ..
-                } => (e_prime.clone(), context_dependent),
-                ResultView::_Phantom(..) => unreachable!(),
-            };
-            let r = match_d_ite_decidable(d, f, alpha, c, inst, a, b, &inst2, fallback)?;
-            Ok(propagate_cd(cd, r))
-        }
-    }
+    let (inst2, cd) = simp_instance(d, inst)?;
+    let r = match_d_ite_decidable(d, f, alpha, c, inst, a, b, &inst2, fallback)?;
+    Ok(propagate_cd(cd, r))
 }
 
 /// `simpAndMatchDIteDecidableCongr f α c inst a b c' h inst' fallback`.
@@ -842,90 +614,13 @@ pub fn simp_and_match_d_ite_decidable_congr(
     inst2: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    match reduce_instance(d, inst2)? {
-        Some(reduced) => {
-            let (bool_, hbool, cd) = decide_result(d, c2, inst2, reduced)?;
-            match match_bool(meta(d), &bool_) {
-                Some(true) => {
-                    let hc2 = app_n(
-                        OF_DECIDE_EQ_TRUE.get().clone(),
-                        &[c2.clone(), inst2.clone(), hbool],
-                    );
-                    let hc2 = share_common(sym(d), hc2)?;
-                    let hc = app_n(
-                        EQ_MPR_PROP.get().clone(),
-                        &[c.clone(), c2.clone(), h.clone(), hc2.clone()],
-                    );
-                    let a2 = beta_share(d, a, hc)?;
-                    let args = [
-                        alpha.clone(),
-                        c.clone(),
-                        inst.clone(),
-                        a.clone(),
-                        b.clone(),
-                        c2.clone(),
-                        h.clone(),
-                        hc2,
-                    ];
-                    Ok(SResult::step(
-                        a2,
-                        app_n(cst_at(SYM_DITE_TRUE_CONGR.get(), f), &args),
-                        false,
-                        cd,
-                    ))
-                }
-                Some(false) => {
-                    let hc2 = app_n(
-                        OF_DECIDE_EQ_FALSE.get().clone(),
-                        &[c2.clone(), inst2.clone(), hbool],
-                    );
-                    let hc2 = share_common(sym(d), hc2)?;
-                    let hc = app_n(
-                        EQ_MPR_NOT.get().clone(),
-                        &[c.clone(), c2.clone(), h.clone(), hc2.clone()],
-                    );
-                    let b2 = beta_share(d, b, hc)?;
-                    let args = [
-                        alpha.clone(),
-                        c.clone(),
-                        inst.clone(),
-                        a.clone(),
-                        b.clone(),
-                        c2.clone(),
-                        h.clone(),
-                        hc2,
-                    ];
-                    Ok(SResult::step(
-                        b2,
-                        app_n(cst_at(SYM_DITE_FALSE_CONGR.get(), f), &args),
-                        false,
-                        cd,
-                    ))
-                }
-                None => fallback(d),
-            }
-        }
-        None => {
-            let r = simp(d, inst2.clone())?;
-            let (inst3, cd) = match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => (inst2.clone(), context_dependent),
-                ResultView::Step {
-                    e_prime,
-                    context_dependent,
-                    ..
-                } => (e_prime.clone(), context_dependent),
-                ResultView::_Phantom(..) => unreachable!(),
-            };
-            let r =
-                match_d_ite_decidable_congr(d, f, alpha, c, inst, a, b, c2, h, &inst3, fallback)?;
-            Ok(propagate_cd(cd, r))
-        }
-    }
+    let (inst3, cd) = simp_instance(d, inst2)?;
+    let r = match_d_ite_decidable_congr(d, f, alpha, c, inst, a, b, c2, h, &inst3, fallback)?;
+    Ok(propagate_cd(cd, r))
 }
 
-/// `simpDIteCbv e`: as [`simp_ite_cbv`] for `dite`.
+/// `simpDIteCbv e`: `dite`, also evaluating `Decidable.decide` when the condition does not reduce
+/// to `True`/`False`.
 pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let num_args = e.get_app_num_args();
     if num_args < 5 {
@@ -947,7 +642,6 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             } => {
                 if is_true_expr(sym(d), c)? {
                     let a2 = beta_share(d, a, TRUE_INTRO.get().clone())?;
-                    // v4.35.0 (ControlFlow.lean:301): `dite_true`/`dite_false` applied to `α a b`.
                     let h = app_n(
                         cst_at(DITE_TRUE.get(), &f),
                         &[alpha.clone(), a.clone(), b.clone()],
@@ -986,94 +680,92 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     let p = Expr::app(replace_fn(e, DITE_EQ_RIGHT_OF_EQ_FALSE.get()), h);
                     Ok(SResult::step(b2, p, false, cd))
                 } else {
-                    let (cond_res, inst2) = rewrite_decidable_instance(d, inst)?;
-                    match cond_res.view() {
-                        ResultView::Rfl {
-                            context_dependent: cd,
-                            ..
-                        } => {
-                            simp_and_match_d_ite_decidable(d, &f, alpha, c, inst, a, b, &mut |_| {
-                                Ok(SResult::rfl(true, cd))
-                            })
-                        }
-                        ResultView::Step {
-                            e_prime: c3,
-                            proof: h3,
-                            context_dependent: cd,
-                            ..
-                        } => {
-                            let (c3, h3) = (c3.clone(), h3.clone());
-                            let (cb, c3b, h3b, inst2b) =
-                                (c.clone(), c3.clone(), h3.clone(), inst2.clone());
-                            let (ab, bb) = (a.clone(), b.clone());
-                            simp_and_match_d_ite_decidable_congr(
-                                d,
-                                &f,
-                                alpha,
-                                c,
-                                inst,
-                                a,
-                                b,
-                                &c3,
-                                &h3,
-                                &inst2,
-                                &mut |d| {
-                                    let e2 = get_bounded_app_fn(e, 4);
-                                    let h = share_common(sym(d), h3b.clone())?;
-                                    let bv0 = Expr::bvar(lean_obj::Nat::small(0));
-                                    let ha = app_n(
-                                        EQ_MPR_PROP.get().clone(),
-                                        &[cb.clone(), c3b.clone(), h.clone(), bv0.clone()],
-                                    );
-                                    let a_body = crate::data::vocab::expr2::beta_rev(
-                                        ab.clone(),
-                                        &LArray::from_vec(vec![ha]),
-                                        false,
-                                        false,
-                                    );
-                                    let a2 = share(
-                                        sym(d),
-                                        Expr::lam(
-                                            crate::sym::names::make("h"),
-                                            c3b.clone(),
-                                            a_body,
-                                            BinderInfo::Default,
-                                        ),
-                                    )?;
-                                    let hb = app_n(
-                                        EQ_MPR_NOT.get().clone(),
-                                        &[cb.clone(), c3b.clone(), h.clone(), bv0],
-                                    );
-                                    let b_body = crate::data::vocab::expr2::beta_rev(
-                                        bb.clone(),
-                                        &LArray::from_vec(vec![hb]),
-                                        false,
-                                        false,
-                                    );
-                                    let b2 = share(
-                                        sym(d),
-                                        Expr::lam(
-                                            crate::sym::names::make("h"),
-                                            crate::data::vocab::expr3::mk_not(c3b.clone()),
-                                            b_body,
-                                            BinderInfo::Default,
-                                        ),
-                                    )?;
-                                    let e2 = crate::sym::alpha_share_builder::mk_apps_s(
-                                        sym(d),
-                                        e2,
-                                        &[c3b.clone(), inst2b.clone(), a2, b2],
-                                    )?;
-                                    let h2 = app_n(
-                                        replace_fn(e, SYM_DITE_COND_CONGR.get()),
-                                        &[c3b.clone(), inst2b.clone(), h],
-                                    );
-                                    Ok(SResult::step(e2, h2, true, cd))
-                                },
-                            )
-                        }
-                        ResultView::_Phantom(..) => unreachable!(),
-                    }
+                    // Stuck after simplifying `c` to `c'`: the original instance evaluated first,
+                    // then a `Decidable c'` instance, else `c` rewritten to `c'`.
+                    let (fb, alphab, cb, instb, ab, bb) = (
+                        f.clone(),
+                        alpha.clone(),
+                        c.clone(),
+                        inst.clone(),
+                        a.clone(),
+                        b.clone(),
+                    );
+                    simp_and_match_d_ite_decidable(d, &f, alpha, c, inst, a, b, &mut |d| {
+                        let inst2 = decidable_of_decidable_of_eq(&cb, &c2, &instb, &h);
+                        let (cb2, c2b, hb, inst2b, ab2, bb2) = (
+                            cb.clone(),
+                            c2.clone(),
+                            h.clone(),
+                            inst2.clone(),
+                            ab.clone(),
+                            bb.clone(),
+                        );
+                        simp_and_match_d_ite_decidable_congr(
+                            d,
+                            &fb,
+                            &alphab,
+                            &cb,
+                            &instb,
+                            &ab,
+                            &bb,
+                            &c2,
+                            &h,
+                            &inst2,
+                            &mut |d| {
+                                let e2 = get_bounded_app_fn(e, 4);
+                                let h = share_common(sym(d), hb.clone())?;
+                                let bv0 = Expr::bvar(lean_obj::Nat::small(0));
+                                let ha = app_n(
+                                    EQ_MPR_PROP.get().clone(),
+                                    &[cb2.clone(), c2b.clone(), h.clone(), bv0.clone()],
+                                );
+                                let a_body = crate::data::vocab::expr2::beta_rev(
+                                    ab2.clone(),
+                                    &LArray::from_vec(vec![ha]),
+                                    false,
+                                    false,
+                                );
+                                let a2 = share(
+                                    sym(d),
+                                    Expr::lam(
+                                        crate::sym::names::make("h"),
+                                        c2b.clone(),
+                                        a_body,
+                                        BinderInfo::Default,
+                                    ),
+                                )?;
+                                let hnb = app_n(
+                                    EQ_MPR_NOT.get().clone(),
+                                    &[cb2.clone(), c2b.clone(), h.clone(), bv0],
+                                );
+                                let b_body = crate::data::vocab::expr2::beta_rev(
+                                    bb2.clone(),
+                                    &LArray::from_vec(vec![hnb]),
+                                    false,
+                                    false,
+                                );
+                                let b2 = share(
+                                    sym(d),
+                                    Expr::lam(
+                                        crate::sym::names::make("h"),
+                                        crate::data::vocab::expr3::mk_not(c2b.clone()),
+                                        b_body,
+                                        BinderInfo::Default,
+                                    ),
+                                )?;
+                                let e2 = crate::sym::alpha_share_builder::mk_apps_s(
+                                    sym(d),
+                                    e2,
+                                    &[c2b.clone(), inst2b.clone(), a2, b2],
+                                )?;
+                                let h2 = app_n(
+                                    replace_fn(e, SYM_DITE_COND_CONGR.get()),
+                                    &[c2b.clone(), inst2b.clone(), h],
+                                );
+                                Ok(SResult::step(e2, h2, true, cd))
+                            },
+                        )
+                    })
                 }
             }
             ResultView::_Phantom(..) => unreachable!(),
@@ -1089,27 +781,23 @@ pub fn match_decide_decidable(
     inst_to_match: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    let Some((bool_, hp)) = match_decidable_intro(meta(d), inst_to_match) else {
+    let Some((is_true, hp)) = match_decidable(meta(d), inst_to_match) else {
         return fallback(d);
     };
-    match match_bool(meta(d), &bool_) {
-        Some(true) => {
-            let t = get_bool_true_expr(sym(d))?;
-            let h = app_n(
-                SYM_DECIDE_IS_TRUE.get().clone(),
-                &[p.clone(), inst.clone(), hp],
-            );
-            Ok(SResult::step(t, h, false, false))
-        }
-        Some(false) => {
-            let t = get_bool_false_expr(sym(d))?;
-            let h = app_n(
-                SYM_DECIDE_IS_FALSE.get().clone(),
-                &[p.clone(), inst.clone(), hp],
-            );
-            Ok(SResult::step(t, h, false, false))
-        }
-        None => fallback(d),
+    if is_true {
+        let t = get_bool_true_expr(sym(d))?;
+        let h = app_n(
+            SYM_DECIDE_IS_TRUE.get().clone(),
+            &[p.clone(), inst.clone(), hp],
+        );
+        Ok(SResult::step(t, h, false, false))
+    } else {
+        let t = get_bool_false_expr(sym(d))?;
+        let h = app_n(
+            SYM_DECIDE_IS_FALSE.get().clone(),
+            &[p.clone(), inst.clone(), hp],
+        );
+        Ok(SResult::step(t, h, false, false))
     }
 }
 
@@ -1123,27 +811,23 @@ pub fn match_decide_decidable_congr(
     inst2: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    let Some((bool_, hp)) = match_decidable_intro(meta(d), inst2) else {
+    let Some((is_true, hp)) = match_decidable(meta(d), inst2) else {
         return fallback(d);
     };
-    match match_bool(meta(d), &bool_) {
-        Some(true) => {
-            let t = get_bool_true_expr(sym(d))?;
-            let pf = app_n(
-                SYM_DECIDE_IS_TRUE_CONGR.get().clone(),
-                &[p.clone(), p2.clone(), h.clone(), inst.clone(), hp],
-            );
-            Ok(SResult::step(t, pf, false, false))
-        }
-        Some(false) => {
-            let t = get_bool_false_expr(sym(d))?;
-            let pf = app_n(
-                SYM_DECIDE_IS_FALSE_CONGR.get().clone(),
-                &[p.clone(), p2.clone(), h.clone(), inst.clone(), hp],
-            );
-            Ok(SResult::step(t, pf, false, false))
-        }
-        None => fallback(d),
+    if is_true {
+        let t = get_bool_true_expr(sym(d))?;
+        let pf = app_n(
+            SYM_DECIDE_IS_TRUE_CONGR.get().clone(),
+            &[p.clone(), p2.clone(), h.clone(), inst.clone(), hp],
+        );
+        Ok(SResult::step(t, pf, false, false))
+    } else {
+        let t = get_bool_false_expr(sym(d))?;
+        let pf = app_n(
+            SYM_DECIDE_IS_FALSE_CONGR.get().clone(),
+            &[p.clone(), p2.clone(), h.clone(), inst.clone(), hp],
+        );
+        Ok(SResult::step(t, pf, false, false))
     }
 }
 
@@ -1154,29 +838,9 @@ pub fn simp_and_match_decide_decidable(
     inst: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    match reduce_instance(d, inst)? {
-        Some(reduced) => {
-            let reduced = share(sym(d), reduced)?;
-            let refl = Expr::app(EQ_REFL_BOOL.get().clone(), reduced.clone());
-            Ok(SResult::step(reduced, refl, false, false))
-        }
-        None => {
-            let r = simp(d, inst.clone())?;
-            let (inst2, cd) = match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => (inst.clone(), context_dependent),
-                ResultView::Step {
-                    e_prime,
-                    context_dependent,
-                    ..
-                } => (e_prime.clone(), context_dependent),
-                ResultView::_Phantom(..) => unreachable!(),
-            };
-            let r = match_decide_decidable(d, p, inst, &inst2, fallback)?;
-            Ok(propagate_cd(cd, r))
-        }
-    }
+    let (inst2, cd) = simp_instance(d, inst)?;
+    let r = match_decide_decidable(d, p, inst, &inst2, fallback)?;
+    Ok(propagate_cd(cd, r))
 }
 
 /// `simpAndMatchDecideDecidableCongr p p' h inst inst' fallback`.
@@ -1189,44 +853,14 @@ pub fn simp_and_match_decide_decidable_congr(
     inst2: &Expr,
     fallback: Fallback<'_>,
 ) -> Res<SResult> {
-    match reduce_instance(d, inst2)? {
-        Some(reduced) => {
-            let reduced = share(sym(d), reduced)?;
-            let refl = Expr::app(EQ_REFL_BOOL.get().clone(), reduced.clone());
-            let pf = app_n(
-                SYM_DECIDE_EQ_CONGR.get().clone(),
-                &[
-                    p.clone(),
-                    p2.clone(),
-                    h.clone(),
-                    inst.clone(),
-                    inst2.clone(),
-                    reduced.clone(),
-                    refl,
-                ],
-            );
-            Ok(SResult::step(reduced, pf, false, false))
-        }
-        None => {
-            let r = simp(d, inst2.clone())?;
-            let (inst3, cd) = match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => (inst2.clone(), context_dependent),
-                ResultView::Step {
-                    e_prime,
-                    context_dependent,
-                    ..
-                } => (e_prime.clone(), context_dependent),
-                ResultView::_Phantom(..) => unreachable!(),
-            };
-            let r = match_decide_decidable_congr(d, p, p2, h, inst, &inst3, fallback)?;
-            Ok(propagate_cd(cd, r))
-        }
-    }
+    let (inst3, cd) = simp_instance(d, inst2)?;
+    let r = match_decide_decidable_congr(d, p, p2, h, inst, &inst3, fallback)?;
+    Ok(propagate_cd(cd, r))
 }
 
-/// `simpDecideCbv e`: `Decidable.decide p`, the proposition simplified first, then the instance.
+/// `simpDecideCbv e`: `Decidable.decide p`, the proposition simplified first, then the instance;
+/// when `p` simplified to `p'` but no instance reduces, `decide p'` rebuilt with a congruence
+/// proof.
 pub fn simp_decide_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let num_args = e.get_app_num_args();
     if num_args < 2 {
@@ -1285,59 +919,36 @@ pub fn simp_decide_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     );
                     Ok(SResult::step(t, pf, false, cd))
                 } else {
-                    let (cond_res, inst2) = rewrite_decidable_instance(d, inst)?;
-                    match cond_res.view() {
-                        ResultView::Rfl {
-                            context_dependent: cd,
-                            ..
-                        } => simp_and_match_decide_decidable(d, p, inst, &mut |_| {
-                            Ok(SResult::rfl(true, cd))
-                        }),
-                        ResultView::Step {
-                            e_prime: p3,
-                            proof: hp3,
-                            context_dependent: cd,
-                            ..
-                        } => {
-                            let (p3, hp3) = (p3.clone(), hp3.clone());
-                            let (pb, p3b, hp3b, instb, inst2b) = (
-                                p.clone(),
-                                p3.clone(),
-                                hp3.clone(),
-                                inst.clone(),
-                                inst2.clone(),
-                            );
-                            simp_and_match_decide_decidable_congr(
-                                d,
-                                p,
-                                &p3,
-                                &hp3,
-                                inst,
-                                &inst2,
-                                &mut |d| {
-                                    let res =
-                                        share_common(sym(d), DECIDABLE_DECIDE_CONST.get().clone())?;
-                                    let res = crate::sym::alpha_share_builder::mk_apps_s(
-                                        sym(d),
-                                        res,
-                                        &[p3b.clone(), inst2b.clone()],
-                                    )?;
-                                    let pf = app_n(
-                                        DECIDABLE_DECIDE_CONGR_SIMP.get().clone(),
-                                        &[
-                                            pb.clone(),
-                                            p3b.clone(),
-                                            hp3b.clone(),
-                                            instb.clone(),
-                                            inst2b.clone(),
-                                        ],
-                                    );
-                                    Ok(SResult::step(res, pf, true, cd))
-                                },
-                            )
-                        }
-                        ResultView::_Phantom(..) => unreachable!(),
-                    }
+                    let inst2 = match try_synth_computable_instance(d, &p2)? {
+                        Some(i) => i,
+                        None => decidable_of_decidable_of_eq(p, &p2, inst, &hp),
+                    };
+                    let (pb, p2b, hpb, instb, inst2b) = (
+                        p.clone(),
+                        p2.clone(),
+                        hp.clone(),
+                        inst.clone(),
+                        inst2.clone(),
+                    );
+                    simp_and_match_decide_decidable_congr(d, p, &p2, &hp, inst, &inst2, &mut |d| {
+                        let res = share_common(sym(d), DECIDABLE_DECIDE_CONST.get().clone())?;
+                        let res = crate::sym::alpha_share_builder::mk_apps_s(
+                            sym(d),
+                            res,
+                            &[p2b.clone(), inst2b.clone()],
+                        )?;
+                        let pf = app_n(
+                            DECIDABLE_DECIDE_CONGR_SIMP.get().clone(),
+                            &[
+                                pb.clone(),
+                                p2b.clone(),
+                                hpb.clone(),
+                                instb.clone(),
+                                inst2b.clone(),
+                            ],
+                        );
+                        Ok(SResult::step(res, pf, true, cd))
+                    })
                 }
             }
             ResultView::_Phantom(..) => unreachable!(),
@@ -1428,14 +1039,14 @@ pub fn simproc_try_catch(
     lean_obj::except::try_catch(d, |d| f(d, e), |_, _| Ok(rfl()))
 }
 
-/// `simpDecidableRec`: `(simpInterlaced · #[false,false,false,true]) >> reduceRecMatcher`.
+/// `simpDecidableRec`: `(simpInterlaced · #[false,false,false,false,true]) >> reduceRecMatcher`.
 pub fn simp_decidable_rec(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     and_then(
         d,
         e,
         |d, e| {
             let mask = LArray::from_vec(
-                [false, false, false, true]
+                [false, false, false, false, true]
                     .iter()
                     .map(|&b| Boxed::new(b))
                     .collect(),
@@ -1538,7 +1149,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpIteCbv",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:167",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:95",
         keys = "c:ite:5 * * * * *",
         phase = "pre"
     )]
@@ -1553,7 +1164,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpDIteCbv",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:292",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:172",
         keys = "c:dite:5 * * * * *",
         phase = "pre"
     )]
@@ -1568,7 +1179,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpDecideCbv",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:396",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:255",
         keys = "c:Decidable.decide:2 * *",
         phase = "pre"
     )]
@@ -1583,7 +1194,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpCbvCond",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:431",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:305",
         keys = "c:cond:3 * * *",
         phase = "pre"
     )]
@@ -1604,8 +1215,8 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpDecidableRec",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:440",
-        keys = "c:Decidable.rec:4 * * * *",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:314",
+        keys = "c:Decidable.rec:5 * * * * *",
         phase = "pre"
     )]
     #[lean_obj::lean_export(

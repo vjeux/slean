@@ -482,11 +482,11 @@ pub fn entry_hyp_source_strip_flatten(s: &HypSource) -> HypSource {
 }
 
 /// `TacticContext.preProcessContext ctx`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.preProcessContext")]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.preProcessContext", boxed)]
 pub fn entry_tactic_context_pre_process_context(
-    ctx: lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
+    ctx: &lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext,
 ) -> PreProcessContext {
-    tactic_context_pre_process_context(&ctx)
+    tactic_context_pre_process_context(ctx)
 }
 
 /// `Hyp.applySimpResult hyp result`.
@@ -621,7 +621,7 @@ pub(crate) fn goal_m_run<R>(
 }
 
 /// `PreProcessM.dropFixpointCaches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dropFixpointCaches", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.dropFixpointCaches", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn entry_drop_fixpoint_caches(m: &mut PreProcessM<'_>) -> Res<()> {
     drop_fixpoint_caches(m)
 }
