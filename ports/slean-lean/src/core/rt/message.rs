@@ -123,6 +123,13 @@ impl ToMessageData for usize {
     }
 }
 
+impl ToMessageData for lean_obj::Nat {
+    /// Through `ToFormat Nat`: `Format.text (toString n)`.
+    fn to_message_data(&self) -> MessageData {
+        of_text(&self.to_string())
+    }
+}
+
 impl ToMessageData for bool {
     /// Through `ToFormat Bool`: `Format.text (toString b)`.
     fn to_message_data(&self) -> MessageData {
