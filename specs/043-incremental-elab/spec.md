@@ -71,4 +71,5 @@ Lean elaborates theorem bodies in tasks and lets later commands run before them 
 ## Open questions
 
 - **OQ1 — Which outputs carry positions?** Messages, info trees (the `.ilean`), `declRangeExt` and `moduleDocExt` move with the shift; spec 031 OQ1 asks which others do. FR9's byte comparison finds them.
+- **OQ3 — Stock's own `--incr-load` is not a clean run's on every edit.** An edit that adds a linter warning to the edited command (a `skip` with no goal left) makes stock Lean's `--incr-load` write a `.olean.server` (its lint log) and `.olean.private` that differ from its clean run's, by 162 bytes and 1 on Algebra/Field/Basic; slean's, with or without the cut-off, are stock's `--incr-load` outputs byte for byte. FR2's reference for such edits is stock's `--incr-load`, until upstream's difference is understood.
 - **OQ2 — The proof cache's cost.** spec 017 FR48's proof cache made these files slower (Field/Basic 1.47 s with it, 1.01 s without; Matrix/Basic 5.92 s, 5.19 s); whether the cut-off makes it unnecessary for edits, or it should stay for the edited command, is measured with FR9.

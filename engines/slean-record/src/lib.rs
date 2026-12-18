@@ -193,7 +193,148 @@ impl Read {
     }
 }
 
+impl Read {
+    /// The read [`Read::key_bytes`] wrote at the start of `input`, which it then moves past.
+    pub fn from_key_bytes(input: &mut &[u8]) -> Option<Read> {
+        let (&tag, rest) = input.split_first()?;
+        *input = rest;
+        let mut field = || -> Option<u128> {
+            let (b, rest) = input.split_first_chunk::<16>()?;
+            *input = rest;
+            Some(u128::from_le_bytes(*b))
+        };
+        let part = |p: u128| -> Option<ConstPart> {
+            Some(match p {
+                0 => ConstPart::Exists,
+                1 => ConstPart::Kind,
+                2 => ConstPart::Interface,
+                3 => ConstPart::Body,
+                _ => return None,
+            })
+        };
+        Some(match tag {
+            0 => Read::Const {
+                name: field()?,
+                part: part(field()?)?,
+            },
+            1 => Read::ConstSet { scope: field()? },
+            2 => Read::Ext { ext: field()? },
+            3 => Read::ExtKey {
+                ext: field()?,
+                key: field()?,
+            },
+            4 => Read::Index {
+                index: field()?,
+                path: field()?,
+                key: field()?,
+            },
+            5 => Read::IndexAll {
+                index: field()?,
+                path: field()?,
+            },
+            6 => Read::Option { name: field()? },
+            7 => Read::Realized {
+                for_const: field()?,
+                name: field()?,
+            },
+            8 => Read::TcCache { key: field()? },
+            9 => Read::Source,
+            10 => Read::Position,
+            11 => Read::FreshIdBase,
+            12 => Read::IoFile { path: field()? },
+            13 => Read::IoEnv { name: field()? },
+            14 => Read::Global {
+                ref_id: u64::try_from(field()?).ok()?,
+            },
+            15 => Read::Volatile,
+            _ => return None,
+        })
+    }
+}
+
 impl Recording {
+    /// spec 043 FR4: the recording as bytes, which [`Recording::decode`] reads back (a run with
+    /// `--incr-save` stores every command's beside its snapshot): each list's length (`u32`,
+    /// little-endian), then its items, reads and writes as [`Read::key_bytes`] writes them,
+    /// fingerprints as 16 little-endian bytes.
+    pub fn encode(&self, out: &mut Vec<u8>) {
+        let len = |out: &mut Vec<u8>, n: usize| {
+            out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes())
+        };
+        let fp = |out: &mut Vec<u8>, f: Fp| out.extend_from_slice(&f.to_le_bytes());
+        len(out, self.reads.len());
+        for (r, f) in &self.reads {
+            r.key_bytes(out);
+            fp(out, *f);
+        }
+        len(out, self.writes.len());
+        for r in &self.writes {
+            r.key_bytes(out);
+        }
+        len(out, self.added.len());
+        for f in &self.added {
+            fp(out, *f);
+        }
+        len(out, self.entries.len());
+        for (a, b) in &self.entries {
+            fp(out, *a);
+            fp(out, *b);
+        }
+        len(out, self.opaque.len());
+        for f in &self.opaque {
+            fp(out, *f);
+        }
+        len(out, self.key_writes.len());
+        for (a, b, c) in &self.key_writes {
+            fp(out, *a);
+            fp(out, *b);
+            fp(out, *c);
+        }
+        len(out, self.whole.len());
+        for f in &self.whole {
+            fp(out, *f);
+        }
+    }
+
+    /// The recording [`Recording::encode`] wrote at the start of `input`, which it then moves
+    /// past; `None` for bytes it did not write.
+    pub fn decode(input: &mut &[u8]) -> Option<Recording> {
+        fn len(input: &mut &[u8]) -> Option<usize> {
+            let (b, rest) = input.split_first_chunk::<4>()?;
+            *input = rest;
+            usize::try_from(u32::from_le_bytes(*b)).ok()
+        }
+        fn fp(input: &mut &[u8]) -> Option<Fp> {
+            let (b, rest) = input.split_first_chunk::<16>()?;
+            *input = rest;
+            Some(u128::from_le_bytes(*b))
+        }
+        let mut r = Recording::default();
+        for _ in 0..len(input)? {
+            let read = Read::from_key_bytes(input)?;
+            r.reads.push((read, fp(input)?));
+        }
+        for _ in 0..len(input)? {
+            r.writes.push(Read::from_key_bytes(input)?);
+        }
+        for _ in 0..len(input)? {
+            r.added.push(fp(input)?);
+        }
+        for _ in 0..len(input)? {
+            r.entries.push((fp(input)?, fp(input)?));
+        }
+        for _ in 0..len(input)? {
+            r.opaque.push(fp(input)?);
+        }
+        for _ in 0..len(input)? {
+            r.key_writes.push((fp(input)?, fp(input)?, fp(input)?));
+        }
+        for _ in 0..len(input)? {
+            r.whole.push(fp(input)?);
+        }
+        Some(r)
+    }
+
     /// Whether the recording forbids reuse.
     pub fn is_volatile(&self) -> bool {
         self.reads.iter().any(|(r, _)| *r == Read::Volatile)
@@ -1500,6 +1641,73 @@ pub fn entry_points() -> [*const (); 2] {
         slean_record_command_begin as *const (),
         slean_record_command_end as *const (),
     ]
+}
+
+#[cfg(test)]
+mod encoding_tests {
+    use super::*;
+
+    /// spec 043 FR4: a recording read back from its bytes is the recording, every kind of read
+    /// and every list included; bytes it did not write are refused.
+    #[test]
+    fn recordings_read_back_from_their_bytes() {
+        let reads = [
+            Read::Const {
+                name: 1,
+                part: ConstPart::Body,
+            },
+            Read::Const {
+                name: u128::MAX,
+                part: ConstPart::Exists,
+            },
+            Read::ConstSet { scope: 2 },
+            Read::Ext { ext: 3 },
+            Read::ExtKey { ext: 4, key: 5 },
+            Read::Index {
+                index: 6,
+                path: 7,
+                key: 8,
+            },
+            Read::IndexAll { index: 9, path: 10 },
+            Read::Option { name: 11 },
+            Read::Realized {
+                for_const: 12,
+                name: 13,
+            },
+            Read::TcCache { key: 14 },
+            Read::Source,
+            Read::Position,
+            Read::FreshIdBase,
+            Read::IoFile { path: 15 },
+            Read::IoEnv { name: 16 },
+            Read::Global { ref_id: 17 },
+            Read::Volatile,
+        ];
+        let rec = Recording {
+            reads: reads
+                .iter()
+                .enumerate()
+                .map(|(i, r)| (*r, i as Fp * 31))
+                .collect(),
+            writes: vec![Read::Ext { ext: 3 }, Read::ExtKey { ext: 4, key: 99 }],
+            added: vec![7, 8],
+            entries: vec![(3, 40)],
+            opaque: vec![41],
+            key_writes: vec![(4, 99, 42)],
+            whole: vec![43, 44],
+        };
+        let mut bytes = Vec::new();
+        rec.encode(&mut bytes);
+        Recording::default().encode(&mut bytes);
+        let mut input = &bytes[..];
+        assert_eq!(Recording::decode(&mut input), Some(rec));
+        assert_eq!(Recording::decode(&mut input), Some(Recording::default()));
+        assert!(input.is_empty());
+        let mut cut = &bytes[..bytes.len() / 2];
+        assert_eq!(Recording::decode(&mut cut), None);
+        let mut bad = &[1, 0, 0, 0, 99][..];
+        assert_eq!(Recording::decode(&mut bad), None);
+    }
 }
 
 #[cfg(test)]

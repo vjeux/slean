@@ -873,6 +873,17 @@ pub fn process_parse_cmd(
         let ps = old.parser_state().clone();
         return parse_cmd_unchanged(old.clone(), ps, &prom, sync, &rev_cmds, ctx);
     }
+    // spec 043 FR1: the later commands of a run loading a snapshot, from the snapshot when none
+    // of them reads what the edited commands changed.
+    if old_q.is_none()
+        && let Some(spliced) = crate::reuse::batch::try_splice(
+            parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
+            &cmd_state,
+        )
+    {
+        resolve(&prom, spliced);
+        return;
+    }
     let ictx = ctx.to_processing_context().to_input_context().clone();
     let begin_pos = parser_state.pos().clone();
     let scope = scope_head(&cmd_state);

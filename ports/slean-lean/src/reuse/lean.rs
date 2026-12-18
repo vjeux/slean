@@ -201,7 +201,7 @@ fn same_scopes(
 
 /// The constants a command added: those registered after the state before it (`constAddedGens`
 /// past its `constGen`).
-fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
+pub(crate) fn added_after(env: &LeanEnvironment, base_gen: &Nat) -> Vec<Name> {
     {
         let gens = PersistentHashMap::<Name, Nat>::cast_ref(env.const_added_gens());
         gens.foldl(Vec::new(), |mut acc, n, g| {

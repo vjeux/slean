@@ -691,6 +691,11 @@ pub fn run_frontend(
         ilean_file_name_q.get().is_some(),
         incr_save_file_name_q.get().is_none(),
     );
+    // spec 043 FR4: a run saving or loading a snapshot records every command's reads.
+    if incr_save_file_name_q.get().is_some() || incr_load_file_name_q.get().is_some() {
+        crate::reuse::batch::begin_recording();
+    }
+    let input_text = input.as_str().to_string();
     let start_time = {
         let n = lean_types::externs::init::system::io::mono_nanos_now();
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
@@ -769,6 +774,8 @@ pub fn run_frontend(
                 // `Language.Lean.process` needs it set. Restore it.
                 run_frontend_unsafe_7();
             }
+            // spec 043 FR1: the cut-off after the edit, with the recordings beside the snapshot.
+            crate::reuse::batch::arm(incr_file.to_string().as_str(), &snap, &input_text);
             LOption::some(snap)
         }
         None => LOption::none(),
@@ -891,8 +898,11 @@ pub fn run_frontend(
             lean_types::externs::init::system::io::forget(compactor);
             Ok(())
         };
-    // save full incremental snapshot for next invocation
-    if let Some(incr_file) = incr_save_file_name_q.get() {
+    // save full incremental snapshot for next invocation (spec 043: not after a splice whose
+    // commands the edit moved)
+    if let Some(incr_file) = incr_save_file_name_q.get()
+        && crate::reuse::batch::save_allowed()
+    {
         // Per-command `CancelToken`s are left unresolved on success; fire them all before save.
         resolve_cancel_tokens_for_save(&crate::elab::language::basic::to_snapshot_tree(
             Value::from_obj(
@@ -901,6 +911,8 @@ pub fn run_frontend(
             snap.clone().into_obj(),
         ));
         save_snap(incr_file, snap.clone())?;
+        // spec 043 FR4: the commands' recordings beside it.
+        crate::reuse::batch::save(incr_file.to_string().as_str(), &input_text, &snap);
     }
     // save header-only snapshot (skips elaborated command bodies)
     if let Some(incr_file) = incr_header_save_file_name_q.get() {

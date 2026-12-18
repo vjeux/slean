@@ -6644,3 +6644,217 @@ pub mod lean_consts {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "environment/derived.rs"]
 pub mod derived;
+
+// ----- spec 043: the state a batch run with `--incr-load` ends with, patched -----
+
+/// spec 043 FR3: `old` with the local constants `names` as `new` holds them, in every map that
+/// holds a local constant: the asynchronous constants (private and public), the base kernel
+/// environments (private and public) and the checked one. The state a run whose later commands
+/// come from its snapshot ends with is the snapshot's, with the edited commands' constants (a
+/// theorem's new proof) in place of the snapshot's. `Err` when a constant is not held by the same
+/// maps in both, or the checked environment of either is not computed.
+pub(crate) fn replace_local_constants(
+    old: LeanEnvironment,
+    new: &LeanEnvironment,
+    names: &[Name],
+) -> Result<LeanEnvironment, String> {
+    let mut env = old;
+    for n in names {
+        for public in [false, true] {
+            let pick = |e: &LeanEnvironment| -> AsyncConsts {
+                let m = e.async_consts_map();
+                if public {
+                    m.public().clone()
+                } else {
+                    m.private().clone()
+                }
+            };
+            let (oac, nac) = (pick(&env), pick(new));
+            match (
+                async_consts_find(&oac, n).is_some(),
+                async_consts_find(&nac, n),
+            ) {
+                (false, None) => {}
+                (true, Some(c)) => {
+                    let ac = async_consts_replace(oac, c.clone())?;
+                    env = env.update_async_consts_map(|m| {
+                        if public {
+                            m.with_public(ac)
+                        } else {
+                            m.with_private(ac)
+                        }
+                    });
+                }
+                _ => {
+                    return Err(format!(
+                        "{} is not an asynchronous constant of both runs",
+                        name_str_of(n)
+                    ));
+                }
+            }
+            let kpick = |e: &LeanEnvironment| -> KernelEnvironment {
+                if public {
+                    e.base().public().clone()
+                } else {
+                    e.base().private().clone()
+                }
+            };
+            let (ok, nk) = (kpick(&env), kpick(new));
+            match (
+                ok.constants().local().find(n).is_some(),
+                nk.constants().local().find(n).cloned(),
+            ) {
+                (false, None) => {}
+                (true, Some(c)) => {
+                    let k = kernel_add(ok, c);
+                    env = env.update_base(|b| {
+                        if public {
+                            b.with_public(k)
+                        } else {
+                            b.with_private(k)
+                        }
+                    });
+                }
+                _ => {
+                    return Err(format!(
+                        "{} is not in both runs' base environments",
+                        name_str_of(n)
+                    ));
+                }
+            }
+        }
+        let (Some(ok), Some(nk)) = (env.checked().try_get().cloned(), new.checked().try_get())
+        else {
+            return Err("a checked environment is still being computed".into());
+        };
+        match (
+            ok.constants().local().find(n).is_some(),
+            nk.constants().local().find(n).cloned(),
+        ) {
+            (false, None) => {}
+            (true, Some(c)) => {
+                let k = kernel_add(ok, c);
+                env = env.with_checked(Task::pure(k));
+            }
+            _ => {
+                return Err(format!(
+                    "{} is not in both runs' checked environments",
+                    name_str_of(n)
+                ));
+            }
+        }
+    }
+    Ok(env)
+}
+
+/// `aconsts` with the constant of `c`'s name replaced by `c`, in its map, its list (its place
+/// kept) and its trie of user names; `Err` when `aconsts` does not hold it directly.
+fn async_consts_replace(aconsts: AsyncConsts, c: AsyncConst) -> Result<AsyncConsts, String> {
+    let name = c.const_info().name().clone();
+    let mut prefix = Vec::new();
+    let mut rest = aconsts.rev_list().clone();
+    let tail = loop {
+        let next = match rest.view() {
+            lean_types::containers::ListView::Nil => {
+                return Err(format!(
+                    "{} is not in the asynchronous constants' list",
+                    name_str_of(&name)
+                ));
+            }
+            lean_types::containers::ListView::Cons { head, tail } => {
+                if quick_cmp(head.const_info().name(), &name) == std::cmp::Ordering::Equal {
+                    break tail.clone();
+                }
+                prefix.push(head.clone());
+                tail.clone()
+            }
+        };
+        rest = next;
+    };
+    let mut list = List::cons(c.clone(), tail);
+    for h in prefix.into_iter().rev() {
+        list = List::cons(h, list);
+    }
+    let map = NameMapOf::<AsyncConst>::cast_ref(aconsts.map())
+        .clone()
+        .insert(quick_cmp, name.clone(), c.clone());
+    let trie = crate::data::data::name_trie::insert(
+        aconsts.normalized_trie().clone(),
+        &private_to_user_name(&name),
+        c.into_obj(),
+    );
+    Ok(AsyncConsts::mk(
+        aconsts.size().clone(),
+        list,
+        map.into_obj(),
+        trie,
+    ))
+}
+
+/// spec 043 FR3: `old` with the keys `keys` of the declaration-keyed map extension at `idx`
+/// (`MapDeclarationExtension`, its state a `NameMap`) as `new` maps them (a key `new` does not map
+/// is removed), where the environment keeps that state: the checked environment for the `async`
+/// mode (`declRangeExt`'s, `mkMapDeclarationExtension`'s default), the private base one for
+/// `local`. `Err` when a state is not such a map.
+pub(crate) fn replace_map_keys(
+    old: LeanEnvironment,
+    new: &LeanEnvironment,
+    idx: usize,
+    keys: &[Name],
+) -> Result<LeanEnvironment, String> {
+    fn patch(os: Obj, ns: &Obj, keys: &[Name]) -> Obj {
+        let os = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&os).clone();
+        let ns = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(ns);
+        let nmap = TreeMap::<Name, Obj>::cast_ref(ns.state());
+        let mut omap = TreeMap::<Name, Obj>::cast_ref(os.state()).clone();
+        for k in keys {
+            omap = match nmap.get(quick_cmp, k) {
+                Some(v) => omap.insert(quick_cmp, k.clone(), v.clone()),
+                None => omap.erase(quick_cmp, k),
+            };
+        }
+        os.with_state(omap.into_obj()).into_obj()
+    }
+    let at = |exts: &LArray<Obj>| -> Option<Obj> {
+        let s = exts.get(idx)?.clone();
+        Some(crate::env::lazy_import::force(idx, s))
+    };
+    let mut env = old;
+    // The private base environment's state (`local`, `mainOnly`).
+    if let (Some(os), Some(ns)) = (
+        at(env.base().private().extensions()),
+        at(new.base().private().extensions()),
+    ) && !os.ptr_eq(&ns)
+    {
+        let patched = patch(os, &ns, keys);
+        env = env.update_base(|b| {
+            b.update_private(|k| {
+                k.update_extensions(|mut exts| {
+                    {
+                        let mut a = exts.make_mut();
+                        a.set(idx, patched);
+                    }
+                    exts
+                })
+            })
+        });
+    }
+    // The checked environment's state (`sync`, `async`).
+    let (Some(ok), Some(nk)) = (env.checked().try_get().cloned(), new.checked().try_get()) else {
+        return Err("a checked environment is still being computed".into());
+    };
+    if let (Some(os), Some(ns)) = (at(ok.extensions()), at(nk.extensions()))
+        && !os.ptr_eq(&ns)
+    {
+        let patched = patch(os, &ns, keys);
+        let k = ok.update_extensions(|mut exts| {
+            {
+                let mut a = exts.make_mut();
+                a.set(idx, patched);
+            }
+            exts
+        });
+        env = env.with_checked(Task::pure(k));
+    }
+    Ok(env)
+}
