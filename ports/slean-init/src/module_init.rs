@@ -32,7 +32,6 @@ lean_obj::lean_module_init! {
             "Init.Data.String.Modify",
             "Init.Data.String.TakeDrop",
             "Init.Data.String.Lemmas.SliceOrder",
-            "Init.Data.String.Slice",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
             "Init.Data.String.Hashable",
@@ -104,7 +103,6 @@ lean_obj::lean_module_init! {
             "Init.Data.String.Modify",
             "Init.Data.String.TakeDrop",
             "Init.Data.String.Lemmas.SliceOrder",
-            "Init.Data.String.Slice",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
             "Init.Data.String.Hashable",
@@ -1523,14 +1521,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Init.Data.String.Search" {
-        imports [
-            "Init.Data.String.Slice.Basic",
-            "Init.WFExtrinsicFix",
-            "Init.Data.String.Pattern.Pred",
-            "Init.Data.String.Pattern.String",
-            "Init.Data.String.Subslice",
-            "Init.Data.String.Iterate",
-        ];
+        imports ["Init.Data.String.Slice.Pattern", "Init.Data.String.Slice.Numeric"];
     }
     "Init.Data.String.Slice.Basic" {
         imports ["Init.Data.String.Basic", "Init.Data.String.FindPos", "Init.Data.String.Compare"];
@@ -1541,10 +1532,7 @@ lean_obj::lean_module_init! {
         imports [
             "Init.Data.String.Basic",
             "Init.Data.String.Iterate",
-            "Init.Data.String.Slice.Basic",
-            "Init.Data.String.Pattern.Pred",
-            "Init.Data.String.Pattern.String",
-            "Init.Data.String.Subslice",
+            "Init.Data.String.Slice.Pattern",
         ];
     }
     "Init.Data.String.Slice.Pattern" {
@@ -1560,14 +1548,7 @@ lean_obj::lean_module_init! {
         imports ["Init.Data.String.Basic", "Init.Data.String.OrderInstances"];
     }
     "Init.Data.String.Substring" {
-        imports [
-            "Init.Data.String.Slice.Basic",
-            "Init.WFExtrinsicFix",
-            "Init.Data.String.Pattern.Pred",
-            "Init.Data.String.Pattern.String",
-            "Init.Data.String.Subslice",
-            "Init.Data.String.Iterate",
-        ];
+        imports ["Init.Data.String.Slice.Pattern", "Init.Data.String.Iterate"];
     }
     "Init.Data.String.TakeDrop" {
         imports ["Init.Data.String.Substring"];
@@ -2826,11 +2807,7 @@ lean_obj::lean_module_init! {
     "Std.Internal.Parsec.String" {
         imports [
             "Std.Internal.Parsec.Basic",
-            "Init.Data.String.Slice.Basic",
-            "Init.WFExtrinsicFix",
-            "Init.Data.String.Pattern.Pred",
-            "Init.Data.String.Pattern.String",
-            "Init.Data.String.Subslice",
+            "Init.Data.String.Slice.Pattern",
             "Init.Data.String.Length",
         ];
     }
