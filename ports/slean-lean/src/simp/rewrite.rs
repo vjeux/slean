@@ -1074,27 +1074,97 @@ fn eqn_simp_theorem(m: &mut SimpM<'_>, n: &Name) -> R<SimpTheorem> {
     ))
 }
 
-/// `simpMatchCore matcherName e`.
-pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
-    // Held on v4.37 (it skips equations by the discriminants' values there): Rust callers reach the
-    // compiled original.
-    {
-        use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
-        let eqns = crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
-            m.meta_m(),
-            matcher_name.clone(),
-        )?;
-        for match_eq in eqns.eqn_names().iter() {
-            let thm = eqn_simp_theorem(m, match_eq)?;
-            let r = with_transparency(m, crate::meta::basic::TransparencyMode::Reducible, |m| {
-                try_theorem_q(m, e, &thm)
-            })?;
-            if let Some(r) = r {
-                return Ok(Step::visit(r));
-            }
-        }
-        Ok(step_continue())
+/// `matchValueKey? e` (private): a normal form of `e` if it is a `match` value (a `String` or `Nat`
+/// literal, …); two `match` values of the same type differ iff their normal forms are structurally
+/// different.
+fn match_value_key_q(m: &mut crate::meta::basic::MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
+    if !crate::meta_match::match_::value::is_match_value(m, e)? {
+        return Ok(None);
     }
+    let e = crate::meta::lit_values::norm_lit_value(m, e)?;
+    Ok(Some(crate::meta_match::match_::value::norm_match_value(
+        m, &e,
+    )?))
+}
+
+/// `skipMatchEqn info discrValues matchEq` (private): whether the match equation `matchEq` cannot
+/// rewrite a matcher application whose discriminants `discrValues` describe (`some v` for a value
+/// with normal form `v`): one discriminant is a value and the equation's pattern for it a different
+/// value.
+fn skip_match_eqn(
+    m: &mut crate::meta::basic::MetaM<'_>,
+    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    discr_values: &[Option<Expr>],
+    match_eq: &Name,
+) -> R<bool> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    let cval = crate::meta::imports::get_const_val(m, match_eq.clone())?;
+    let body = crate::data::vocab::expr::get_forall_body(cval.r#type());
+    let Some((_, lhs, _)) = crate::tactic::calls::eq_q(&body) else {
+        return Ok(false);
+    };
+    let args = crate::data::vocab::expr::get_app_args(lhs);
+    let start = info.num_params().to_small().unwrap_or(usize::MAX) + 1;
+    for (i, discr_value) in (start..).zip(discr_values.iter()) {
+        let Some(discr_value) = discr_value else {
+            continue;
+        };
+        let Some(pat) = args.get(i) else {
+            continue;
+        };
+        // A pattern with loose bound variables is not a value.
+        if crate::data::vocab::expr::has_loose_bvars(pat) {
+            continue;
+        }
+        let Some(pat_value) = match_value_key_q(m, pat)? else {
+            continue;
+        };
+        if pat_value != *discr_value {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `simpMatchCore matcherName e`: the matcher application `e` rewritten with the first match
+/// equation of `matcherName` that applies, skipping the equations whose value patterns differ from
+/// the discriminants' values (`skipMatchEqn`).
+pub fn simp_match_core(m: &mut SimpM<'_>, matcher_name: &Name, e: &Expr) -> R<Step> {
+    use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
+    use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+    let env = m.meta_m().env();
+    let Some(info) = crate::meta::imports::get_matcher_info_q(&env, matcher_name) else {
+        return Ok(step_continue());
+    };
+    let args = crate::data::vocab::expr::get_app_args(e.clone());
+    let start = info.num_params().to_small().unwrap_or(usize::MAX) + 1;
+    let num_discrs = info.num_discrs().to_small().unwrap_or(0);
+    let mut discr_values = Vec::with_capacity(num_discrs);
+    for i in start..start + num_discrs {
+        discr_values.push(match args.get(i) {
+            Some(discr) => match_value_key_q(m.meta_m(), discr)?,
+            None => None,
+        });
+    }
+    let has_value = discr_values.iter().any(Option::is_some);
+    let eqns = crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
+        m.meta_m(),
+        matcher_name.clone(),
+    )?;
+    for match_eq in eqns.eqn_names().iter() {
+        if has_value && skip_match_eqn(m.meta_m(), &info, &discr_values, match_eq)? {
+            continue;
+        }
+        let thm = eqn_simp_theorem(m, match_eq)?;
+        let r = with_transparency(m, crate::meta::basic::TransparencyMode::Reducible, |m| {
+            try_theorem_q(m, e, &thm)
+        })?;
+        if let Some(r) = r {
+            return Ok(Step::visit(r));
+        }
+    }
+    Ok(step_continue())
 }
 
 /// `simpMatch e`.

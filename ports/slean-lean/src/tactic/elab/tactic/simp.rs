@@ -692,9 +692,6 @@ fn resolve_simp_id_theorem_q(
     m: &mut lean_types::monad::TermM<'_>,
     simp_arg_term: &Syntax,
 ) -> TacticResult<lean_types::lean::elab::tactic::simp::ResolveSimpIdResult> {
-    // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
-    // original.
-
     use lean_types::lean::elab::tactic::simp::{ResolveSimpIdResult, ResolveSimpIdResultApi as _};
     let resolve_ext = |m: &mut lean_types::monad::TermM<'_>,
                        n: Name|
@@ -741,15 +738,45 @@ fn resolve_simp_id_theorem_q(
     if syntax::is_ident(simp_arg_term) {
         // `try ... catch _ =>` at `TermElabM`: no backtracking; runtime exceptions propagate.
         let r = (|m: &mut lean_types::monad::TermM<'_>| -> TacticResult<ResolveSimpIdResult> {
-            let e = crate::elab::term::term_elab_m::resolve_id_q(
-                m,
-                simp_arg_term.clone(),
-                lean_obj::LString::new("term"),
-                true,
-            )?;
+            // Deprecated constants are reported below, except for definitions.
+            let e = crate::elab::term::term_elab_m::without_check_deprecated(m, |m| {
+                crate::elab::term::term_elab_m::resolve_id_q(
+                    m,
+                    simp_arg_term.clone(),
+                    lean_obj::LString::new("term"),
+                    true,
+                )
+            })?;
+            let check_deprecated = |m: &mut lean_types::monad::TermM<'_>, n: &Name| {
+                crate::tactic::elab::tactic::rcases::with_ref_term_pub(m, simp_arg_term, |m| {
+                    crate::elab::term::term_elab_m::check_deprecated_core(
+                        m,
+                        n.clone(),
+                        lean_types::lean::linter::deprecated::DeprecationHint::ident(),
+                    )
+                })
+            };
             if let Some(e) = e.get() {
                 if let Some(n) = is_simproc_q(m.inner_mut(), e)? {
+                    check_deprecated(m, &n)?;
                     return Ok(ResolveSimpIdResult::simproc(n));
+                }
+                // Definitions are unfolded, acting on occurrences that are already in the goal.
+                if let lean_types::lean::expr::ExprView::Const { decl_name, .. } = e.view() {
+                    use lean_types::lean::environment::AsyncConstantInfoApi as _;
+                    let env = crate::meta::basic::MetaOps::env(m.inner_mut());
+                    let is_defn =
+                        crate::env::environment::find_async_q(env, decl_name.clone(), false)
+                            .get()
+                            .is_some_and(|info| {
+                                matches!(
+                                    info.kind(),
+                                    lean_types::lean::environment::ConstantKind::Defn
+                                )
+                            });
+                    if !is_defn {
+                        check_deprecated(m, decl_name)?;
+                    }
                 }
                 return Ok(ResolveSimpIdResult::expr(e.clone()));
             }

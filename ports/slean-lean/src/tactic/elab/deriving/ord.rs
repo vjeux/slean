@@ -630,15 +630,15 @@ pub fn mk_mutual_block(m: &mut MetaM<'_>, ctx: &Context) -> MetaResult<Syntax> {
 /// partial, `attribute [method_specs]` on the instance.
 pub fn mk_ord_instance_cmds(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Vec<Syntax>> {
     let ctx = u::mk_context(t, N_ORD_CLASS.get(), "ord", decl_name, false)?;
-    let m: &mut MetaM<'_> = t.inner_mut();
-    let mut cmds = vec![mk_mutual_block(m, &ctx)?];
+    let mut cmds = vec![mk_mutual_block(t.inner_mut(), &ctx)?];
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         &ctx,
         N_ORD_CLASS.get(),
         &[decl_name.clone()],
         true,
     )?);
+    let m: &mut MetaM<'_> = t.inner_mut();
     if !ctx.use_partial() {
         let q = mkq(m);
         let attr = q.node(
@@ -705,15 +705,15 @@ pub fn mk_ord_enum_fun(m: &mut MetaM<'_>, ctx: &Context, name: &Name) -> MetaRes
 /// `mkOrdEnumCmd name`.
 pub fn mk_ord_enum_cmd(t: &mut TermM<'_>, name: &Name) -> MetaResult<Vec<Syntax>> {
     let ctx = u::mk_context(t, N_ORD_CLASS.get(), "ord", name, true)?;
-    let m: &mut MetaM<'_> = t.inner_mut();
-    let mut cmds = vec![mk_ord_enum_fun(m, &ctx, name)?];
+    let mut cmds = vec![mk_ord_enum_fun(t.inner_mut(), &ctx, name)?];
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         &ctx,
         N_ORD_CLASS.get(),
         &[name.clone()],
         true,
     )?);
+    let m: &mut MetaM<'_> = t.inner_mut();
     super::refl_beq::trace_cmds(m, N_TRACE_ORD.get(), &cmds)?;
     Ok(cmds)
 }

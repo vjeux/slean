@@ -866,15 +866,15 @@ pub fn mk_aux_functions(m: &mut MetaM<'_>, ctx: &Context) -> MetaResult<Syntax> 
 pub fn mk_dec_eq_cmds(t: &mut TermM<'_>, ind_val: &InductiveVal) -> MetaResult<Vec<Syntax>> {
     let name = ind_val.to_constant_val().name().clone();
     let ctx = u::mk_context(t, N_DECIDABLE_EQ.get(), "decEq", &name, true)?;
-    let m: &mut MetaM<'_> = t.inner_mut();
-    let mut cmds = vec![mk_aux_functions(m, &ctx)?];
+    let mut cmds = vec![mk_aux_functions(t.inner_mut(), &ctx)?];
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         &ctx,
         N_DECIDABLE_EQ.get(),
         &[name],
         false,
     )?);
+    let m: &mut MetaM<'_> = t.inner_mut();
     super::refl_beq::trace_cmds(m, N_TRACE_DEC_EQ.get(), &cmds)?;
     Ok(cmds)
 }

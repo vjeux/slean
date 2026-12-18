@@ -1158,14 +1158,14 @@ pub fn mk_from_json_mutual_block(t: &mut TermM<'_>, ctx: &Context) -> MetaResult
 pub fn mk_to_json_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Vec<Syntax>> {
     let ctx = u::mk_context(t, N_TO_JSON_CLASS.get(), "toJson", decl_name, true)?;
     let mut cmds = vec![mk_to_json_mutual_block(t, &ctx)?];
-    let m: &mut MetaM<'_> = t.inner_mut();
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         &ctx,
         N_TO_JSON_CLASS.get(),
         &[decl_name.clone()],
         true,
     )?);
+    let m: &mut MetaM<'_> = t.inner_mut();
     super::refl_beq::trace_cmds(m, N_TRACE_TO_JSON.get(), &cmds)?;
     Ok(cmds)
 }
@@ -1174,14 +1174,14 @@ pub fn mk_to_json_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Ve
 pub fn mk_from_json_instance(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Vec<Syntax>> {
     let ctx = u::mk_context(t, N_FROM_JSON_CLASS.get(), "fromJson", decl_name, true)?;
     let mut cmds = vec![mk_from_json_mutual_block(t, &ctx)?];
-    let m: &mut MetaM<'_> = t.inner_mut();
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         &ctx,
         N_FROM_JSON_CLASS.get(),
         &[decl_name.clone()],
         true,
     )?);
+    let m: &mut MetaM<'_> = t.inner_mut();
     super::refl_beq::trace_cmds(m, N_TRACE_FROM_JSON.get(), &cmds)?;
     Ok(cmds)
 }

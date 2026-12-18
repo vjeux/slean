@@ -533,6 +533,20 @@ fn with_core_ctx<R>(
     )
 }
 
+/// `Term.withoutCheckDeprecated x` seen from `TacticM`: `x` with Core's `checkDeprecated := .none`
+/// (Lean v4.37's switch).
+pub(crate) fn without_check_deprecated<R>(
+    t: &mut TacticM<'_>,
+    f: impl FnOnce(&mut TacticM<'_>) -> R,
+) -> R {
+    use lean_types::lean::core_m::ContextApi as _;
+    let ctx = core(t)
+        .ctx()
+        .clone()
+        .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
+    with_core_ctx(t, &ctx, f)
+}
+
 /// `f` with `Term.Context` updated by `g`, seen from `TacticM`.
 pub(crate) fn with_term_ctx<R>(
     t: &mut TacticM<'_>,

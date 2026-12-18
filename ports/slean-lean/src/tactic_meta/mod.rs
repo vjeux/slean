@@ -14,8 +14,6 @@ pub mod helpers;
 pub mod meta;
 pub mod meta_startup;
 pub mod quote;
-// spec 036 FR4: Parser.Tactic.Doc's attribute initFns are held on v4.37 (their lambdas were renumbered there).
-
 pub mod tactic_doc_attrs;
 
 pub mod try_startup;

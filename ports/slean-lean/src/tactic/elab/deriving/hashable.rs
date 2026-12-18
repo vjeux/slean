@@ -352,15 +352,26 @@ pub fn mk_hash_funcs(m: &mut MetaM<'_>, ctx: &Context) -> MetaResult<Syntax> {
     ))
 }
 
-/// `mkHashableInstanceCmds declName`: the hash functions and the instance commands.
-pub fn mk_hashable_instance_cmds(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Vec<Syntax>> {
-    let ctx = u::mk_context(t, N_HASHABLE.get(), "hash", decl_name, true)?;
+/// `mkHashableInstanceCmds declNames`: one block of hash functions for the mutual block of
+/// `declNames`, and an instance for each.
+pub fn mk_hashable_instance_cmds(
+    t: &mut TermM<'_>,
+    decl_names: &[Name],
+) -> MetaResult<Vec<Syntax>> {
+    let first = match decl_names.first() {
+        Some(n) => n.clone(),
+        None => {
+            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::names::anonymous()
+        }
+    };
+    let ctx = u::mk_context(t, N_HASHABLE.get(), "hash", &first, true)?;
     let mut cmds = vec![mk_hash_funcs(meta(t), &ctx)?];
     cmds.extend(u::mk_instance_cmds(
-        meta(t),
+        t,
         &ctx,
         N_HASHABLE.get(),
-        &[decl_name.clone()],
+        decl_names,
         true,
     )?);
     crate::core::rt::trace::trace(meta(t), N_TRACE_HASHABLE.get(), || {
@@ -382,9 +393,7 @@ pub fn mk_hashable_instance_cmds(t: &mut TermM<'_>, decl_name: &Name) -> MetaRes
 pub fn mk_hashable_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaResult<bool> {
     u::cmd::with_exporting(c, false, |c| {
         if u::cmd::all_inductive(c, decl_names) {
-            for n in decl_names {
-                u::cmd::derive_each(c, n, mk_hashable_instance_cmds)?;
-            }
+            u::cmd::derive_blocks(c, decl_names, mk_hashable_instance_cmds)?;
             Ok(true)
         } else {
             Ok(false)
@@ -443,11 +452,12 @@ pub mod exports {
     )]
     pub fn mk_hashable_instance_cmds(
         t: &mut TermM<'_>,
-        decl_name: Name,
+        decl_names: &LArray<Name>,
     ) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
         Ok(LArray::from_vec(super::mk_hashable_instance_cmds(
-            t, &decl_name,
+            t, &names,
         )?))
     }
 }

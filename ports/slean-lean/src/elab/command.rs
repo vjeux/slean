@@ -40,6 +40,20 @@ pub fn get_main_module(m: &mut CommandM<'_>) -> CommandResult<Name> {
     Ok(m.with_state(|s| crate::env::environment::main_module(s.env())))
 }
 
+/// `Command.withoutCheckDeprecated x`: `x` with the command context's `checkDeprecated := .none`,
+/// so code it generates reports no deprecated constants or syntax.
+pub fn without_check_deprecated<R>(
+    m: &mut CommandM<'_>,
+    x: impl FnOnce(&mut CommandM<'_>) -> R,
+) -> R {
+    use lean_types::lean::elab::command::ContextApi as _;
+    let ctx = m
+        .ctx()
+        .clone()
+        .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
+    m.with_ctx(&ctx, x)
+}
+
 /// `Command.withFreshMacroScope x`: `x` under a fresh macro scope.
 #[lean_obj::lean_export("Lean.Elab.Command.withFreshMacroScope", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn with_fresh_macro_scope(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {

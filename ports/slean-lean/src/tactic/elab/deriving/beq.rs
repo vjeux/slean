@@ -790,23 +790,22 @@ pub fn mk_mutual_block(m: &mut MetaM<'_>, ctx: &Context) -> MetaResult<Syntax> {
     ))
 }
 
-/// `mkBEqInstanceCmds ctx declName`: the equality functions and the instance commands.
+/// `mkBEqInstanceCmds ctx declNames`: the equality functions and the instance commands of
+/// `declNames`.
 pub fn mk_beq_instance_cmds(
-    m: &mut MetaM<'_>,
+    t: &mut TermM<'_>,
     ctx: &Context,
-    decl_name: &Name,
+    decl_names: &[Name],
 ) -> MetaResult<Vec<Syntax>> {
-    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
-    // reached there and needs no `if_ge_4_37!` dispatch.
-    let mut cmds = vec![mk_mutual_block(m, ctx)?];
+    let mut cmds = vec![mk_mutual_block(t.inner_mut(), ctx)?];
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         ctx,
         N_BEQ_CLASS.get(),
-        &[decl_name.clone()],
+        decl_names,
         true,
     )?);
-    super::refl_beq::trace_cmds(m, N_TRACE_BEQ.get(), &cmds)?;
+    super::refl_beq::trace_cmds(t.inner_mut(), N_TRACE_BEQ.get(), &cmds)?;
     Ok(cmds)
 }
 
@@ -839,75 +838,96 @@ pub fn mk_beq_enum_fun(m: &mut MetaM<'_>, ctx: &Context, name: &Name) -> MetaRes
 }
 
 /// `mkBEqEnumCmd ctx name`.
-pub fn mk_beq_enum_cmd(m: &mut MetaM<'_>, ctx: &Context, name: &Name) -> MetaResult<Vec<Syntax>> {
-    let mut cmds = vec![mk_beq_enum_fun(m, ctx, name)?];
+pub fn mk_beq_enum_cmd(t: &mut TermM<'_>, ctx: &Context, name: &Name) -> MetaResult<Vec<Syntax>> {
+    let mut cmds = vec![mk_beq_enum_fun(t.inner_mut(), ctx, name)?];
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         ctx,
         N_BEQ_CLASS.get(),
         &[name.clone()],
         true,
     )?);
-    super::refl_beq::trace_cmds(m, N_TRACE_BEQ.get(), &cmds)?;
+    super::refl_beq::trace_cmds(t.inner_mut(), N_TRACE_BEQ.get(), &cmds)?;
     Ok(cmds)
 }
 
-/// `mkBEqInstance declName`: the commands, then `attribute [method_specs]` on the instance
-/// unless it is partial.
+/// `mkBEqInstance declNames`: `BEq` derived for `declNames`, which belong to the same mutual
+/// block: the commands, then `attribute [method_specs]` on each instance unless it is partial.
 pub fn mk_beq_instance(
     c: &mut lean_types::monad::CommandM<'_>,
-    decl_name: &Name,
+    decl_names: &[Name],
 ) -> MetaResult<()> {
-    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
-    // reached there and needs no `if_ge_4_37!` dispatch.
-    let n = decl_name.clone();
-    super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
-        let ctx: Context =
-            super::util::cmd::lift_term(c, vec![n.clone().into_obj()], |t, caps| {
-                u::mk_context(t, N_BEQ_CLASS.get(), "beq", Name::cast_ref(&caps[0]), true)
-            })?;
-        let is_enum = super::util::cmd::is_enum_type(c, &n);
-        let caps = vec![ctx.clone().into_obj(), n.clone().into_obj()];
-        let cmds = super::util::cmd::lift_term(c, caps, move |t, caps| {
-            let (ctx2, n3) = (Context::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
-            let m: &mut MetaM<'_> = t.inner_mut();
-            Ok(LArray::from_vec(if is_enum {
-                mk_beq_enum_cmd(m, ctx2, n3)?
-            } else {
-                mk_beq_instance_cmds(m, ctx2, n3)?
-            }))
-        })?;
-        super::util::cmd::elab_commands(c, &cmds)?;
-        if !ctx.use_partial() {
-            let q = Q::from_command(c);
-            let attr = q.node(
-                &K_ATTR_INSTANCE,
-                vec![
-                    q.node(&super::util::K_ATTR_KIND, vec![q.null(vec![])]),
-                    q.node(
-                        &K_ATTR_SIMPLE,
-                        vec![
-                            q.ident("method_specs", N_METHOD_SPECS.get(), vec![]),
-                            q.null(vec![]),
-                        ],
-                    ),
-                ],
-            );
-            let stx = q.node(
-                &K_ATTRIBUTE,
-                vec![
-                    q.atom("attribute"),
-                    q.atom("["),
-                    q.null(vec![attr]),
-                    q.atom("]"),
-                    q.null(vec![mk_ident(ctx.inst_name())]),
-                ],
-            );
-            crate::elab::command::elab_command(c, stx)?;
+    let names = LArray::from_vec(decl_names.to_vec());
+    let n = match decl_names.first() {
+        Some(n) => n.clone(),
+        None => {
+            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::names::anonymous()
         }
-        Ok(super::util::cmd::unit())
-    })
-    .map(drop)
+    };
+    let cont: std::rc::Rc<dyn Fn(&mut lean_types::monad::CommandM<'_>) -> MetaResult<Obj>> =
+        std::rc::Rc::new(move |c| {
+            let ctx: Context =
+                super::util::cmd::lift_term(c, vec![n.clone().into_obj()], |t, caps| {
+                    u::mk_context(t, N_BEQ_CLASS.get(), "beq", Name::cast_ref(&caps[0]), true)
+                })?;
+            let is_enum = super::util::cmd::is_enum_type(c, &n);
+            let caps = vec![
+                ctx.clone().into_obj(),
+                n.clone().into_obj(),
+                names.clone().into_obj(),
+            ];
+            let cmds = super::util::cmd::lift_term(c, caps, move |t, caps| {
+                let (ctx2, n3) = (Context::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
+                let names: Vec<Name> = LArray::<Name>::cast_ref(&caps[2]).iter().cloned().collect();
+                Ok(LArray::from_vec(if is_enum {
+                    mk_beq_enum_cmd(t, ctx2, n3)?
+                } else {
+                    mk_beq_instance_cmds(t, ctx2, &names)?
+                }))
+            })?;
+            // `mkInstName` picks names still free, so compute them before adding the instances.
+            let inst_names: LArray<Name> =
+                super::util::cmd::lift_term(c, vec![names.clone().into_obj()], |t, caps| {
+                    let mut out = Vec::new();
+                    for n in LArray::<Name>::cast_ref(&caps[0]).iter() {
+                        out.push(u::mk_inst_name(t, N_BEQ_CLASS.get(), n)?);
+                    }
+                    Ok(LArray::from_vec(out))
+                })?;
+            super::util::cmd::elab_commands(c, &cmds)?;
+            if !ctx.use_partial() {
+                for inst_name in inst_names.iter() {
+                    let q = Q::from_command(c);
+                    let attr = q.node(
+                        &K_ATTR_INSTANCE,
+                        vec![
+                            q.node(&super::util::K_ATTR_KIND, vec![q.null(vec![])]),
+                            q.node(
+                                &K_ATTR_SIMPLE,
+                                vec![
+                                    q.ident("method_specs", N_METHOD_SPECS.get(), vec![]),
+                                    q.null(vec![]),
+                                ],
+                            ),
+                        ],
+                    );
+                    let stx = q.node(
+                        &K_ATTRIBUTE,
+                        vec![
+                            q.atom("attribute"),
+                            q.atom("["),
+                            q.null(vec![attr]),
+                            q.atom("]"),
+                            q.null(vec![mk_ident(inst_name)]),
+                        ],
+                    );
+                    crate::elab::command::elab_command(c, stx)?;
+                }
+            }
+            Ok(super::util::cmd::unit())
+        });
+    super::util::cmd::without_expose_from_ctors_all(c, decl_names, cont).map(drop)
 }
 
 /// `mkBEqInstanceHandler declNames`.
@@ -918,8 +938,8 @@ pub fn mk_beq_instance_handler(
     if !super::util::cmd::all_inductive(c, decl_names) {
         return Ok(false);
     }
-    for n in decl_names {
-        mk_beq_instance(c, n)?;
+    for block in super::util::cmd::group_by_mutual_block(c, decl_names)? {
+        mk_beq_instance(c, &block)?;
     }
     Ok(true)
 }
@@ -946,10 +966,11 @@ pub mod exports {
     )]
     pub fn mk_beq_instance(
         c: &mut lean_types::monad::CommandM<'_>,
-        decl_name: Name,
+        decl_names: LArray<Name>,
     ) -> MetaResult<()> {
         crate::tactic::init_ports();
-        super::mk_beq_instance(c, &decl_name)
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        super::mk_beq_instance(c, &names)
     }
 
     fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
@@ -1054,14 +1075,13 @@ pub mod exports {
     )]
     pub fn mk_beq_instance_cmds(
         t: &mut TermM<'_>,
-        ctx: Context,
-        decl_name: Name,
+        ctx: &Context,
+        decl_names: &LArray<Name>,
     ) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
         Ok(LArray::from_vec(super::mk_beq_instance_cmds(
-            meta(t),
-            &ctx,
-            &decl_name,
+            t, ctx, &names,
         )?))
     }
 
@@ -1081,10 +1101,6 @@ pub mod exports {
         name: Name,
     ) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_beq_enum_cmd(
-            meta(t),
-            &ctx,
-            &name,
-        )?))
+        Ok(LArray::from_vec(super::mk_beq_enum_cmd(t, &ctx, &name)?))
     }
 }

@@ -1,5 +1,5 @@
 //! `Lean.Meta.Match.Value` (`Lean/Meta/Match/Value.lean`): which terms the match compiler
-//! splits on with `caseValues`.
+//! splits on with `caseValues`, and their normal forms.
 
 use crate::meta::basic::MetaM;
 use crate::meta::lit_values as lv;
@@ -56,9 +56,40 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     Ok(false)
 }
 
+crate::static_name! {
+    N_FLOAT_OF_BITS = "Float.ofBits";
+    N_FLOAT32_OF_BITS = "Float32.ofBits";
+}
+
+/// `normMatchValue e`: a normal form of the match value `e`, such that two match values denote the
+/// same value iff their normal forms are structurally equal. Distinct `Float`/`Float32` literals
+/// can denote the same value (`5` and `5.0`), so they become `Float.ofBits`/`Float32.ofBits` of
+/// their bit patterns, as their `DecidableEq` instances compare them. Other values are unchanged.
+pub fn norm_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
+    use crate::data::vocab::expr::{mk_const, mk_raw_nat_lit};
+    if let Some(x) = lv::get_float_value_q(m, e)? {
+        return Ok(Expr::app(
+            mk_const(N_FLOAT_OF_BITS.get().clone(), lean_types::List::nil()),
+            mk_raw_nat_lit(lean_obj::Nat::from_u64(x.to_bits())),
+        ));
+    }
+    if let Some(x) = lv::get_float32_value_q(m, e)? {
+        return Ok(Expr::app(
+            mk_const(N_FLOAT32_OF_BITS.get().clone(), lean_types::List::nil()),
+            mk_raw_nat_lit(lean_obj::Nat::from_u64(u64::from(x.to_bits()))),
+        ));
+    }
+    Ok(e.clone())
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
+
+    #[lean_obj::lean_export("Lean.Meta.normMatchValue", boxed)]
+    pub fn norm_match_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
+        super::norm_match_value(m, &e)
+    }
 
     #[lean_obj::lean_export("Lean.Meta.isMatchValue", boxed)]
     pub fn is_match_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {

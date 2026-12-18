@@ -13,7 +13,6 @@ use lean_types::prelude::*;
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `Lean.Doc.<s>`.
-#[allow(dead_code)] // v4.37 holds the extensions' initFns, its only users.
 fn doc_name(s: &str) -> Name {
     let n = Name::str(Name::anonymous(), lean_obj::LString::new("Lean"));
     let n = Name::str(n, lean_obj::LString::new("Doc"));
@@ -101,21 +100,18 @@ pub fn init_fn_builtin_code_block_suggestions() -> Result<Obj, IoError> {
 
 // ----- the scoped extensions (`registerSimpleScopedEnvExtension { addEntry, initial }`) -----
 
-// Up to v4.36: v4.37's scoped-extension descriptors have more lambdas (renumbered), so these
-// initFns and their lambdas are held there and the compiled originals register the extensions.
-
 use lean_obj::closure::Closure;
 
 lean_obj::import! {
     pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;
     pap fn export_entry_set_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2____boxed" / 2;
     pap fn finalize_import_id_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2____boxed" / 1;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_4269191401____hygCtx___hyg_2____boxed" / 1;
     pap fn add_entry_map_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2_" / 2;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__2_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2_" / 2;
     pap fn export_entry_map_pap() -> Closure =
-        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__1_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2____boxed" / 2;
+        "l___private_Lean_Elab_DocString_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_1180459801____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `registerSimpleScopedEnvExtension { name := decl_name%, addEntry, initial }`: the descriptor's
@@ -251,33 +247,55 @@ pub mod init_lams {
         OLeanEntries::<lean_types::Option<Obj>>::mk(s.clone(), s.clone(), s).into_obj()
     }
 
-    /// `initFn._lam_0` (`codeSuggestionExt`'s, shared by `codeBlockSuggestionExt`): the default
+    /// `initFn._lam_2` (`codeSuggestionExt`'s, shared by `codeBlockSuggestionExt`): the default
     /// `exportEntry?`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
+        boxed
+    )]
+    pub fn export_entry_set_lam_2(_level: &Obj, e: Obj) -> Obj {
+        export_all(e)
+    }
+
+    /// `initFn._lam_0` (`codeSuggestionExt`'s, shared by all six): the default `finalizeImport`,
+    /// `id`.
     #[lean_obj::lean_export(
         "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
         boxed
     )]
-    pub fn export_entry_set_lam_0(_level: &Obj, e: Obj) -> Obj {
-        export_all(e)
-    }
-
-    /// `initFn._lam_1` (`codeSuggestionExt`'s, shared by all six): the default `finalizeImport`,
-    /// `id`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
-        boxed
-    )]
-    pub fn finalize_import_lam_1(s: &Obj) -> Obj {
+    pub fn finalize_import_lam_0(s: &Obj) -> Obj {
         s.clone()
     }
 
-    /// `initFn._lam_0` (`docRoleExt`'s, shared by the code block, directive and command
+    /// `initFn._lam_1` (`codeSuggestionExt`'s, shared by `codeBlockSuggestionExt`): the default
+    /// `ofOLeanEntry`, `fun _ a => return a` at `ImportM`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
+        world,
+        boxed
+    )]
+    pub fn of_olean_entry_set_lam_1(_s: &Obj, a: Obj, _ctx: &Obj) -> Obj {
+        lean_obj::closure::est_out(Ok(a))
+    }
+
+    /// `initFn._lam_3` (`codeSuggestionExt`'s, shared by all six): the default `mkInitial`,
+    /// `return initial` (`initial` closed over).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_3._@.Lean.Elab.DocString.4269191401._hygCtx._hyg.2",
+        world,
+        boxed
+    )]
+    pub fn mk_initial_lam_3(initial: Obj) -> Obj {
+        lean_obj::closure::est_out(Ok(initial))
+    }
+
+    /// `initFn._lam_2` (`docRoleExt`'s, shared by the code block, directive and command
     /// extensions): `fun xs (roleName, expander) => xs.alter roleName fun v? => v?.getD #[] |>.push
     /// expander`.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2"
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_2._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2"
     )]
-    pub fn add_entry_map_lam_0(xs: Obj, p: Obj) -> Obj {
+    pub fn add_entry_map_lam_2(xs: Obj, p: Obj) -> Obj {
         use crate::data::data::name_map::basic::{name_map_find_q, name_map_insert};
         let c = p.ctor().expect("a pair");
         let role_name = Name::cast_ref(c.field(0)).clone();
@@ -289,13 +307,24 @@ pub mod init_lams {
         name_map_insert(xs, role_name, v.push(expander).into_obj()).into_obj()
     }
 
-    /// `initFn._lam_1` (`docRoleExt`'s, shared by the code block, directive and command
+    /// `initFn._lam_0` (`docRoleExt`'s, shared by the code block, directive and command
     /// extensions): the default `exportEntry?`.
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2",
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_0._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2",
         boxed
     )]
-    pub fn export_entry_map_lam_1(_level: &Obj, e: Obj) -> Obj {
+    pub fn export_entry_map_lam_0(_level: &Obj, e: Obj) -> Obj {
         export_all(e)
+    }
+
+    /// `initFn._lam_1` (`docRoleExt`'s, shared by the code block, directive and command
+    /// extensions): the default `ofOLeanEntry`, `fun _ a => return a` at `ImportM`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.DocString.0.Lean.Doc.initFn._lam_1._@.Lean.Elab.DocString.1180459801._hygCtx._hyg.2",
+        world,
+        boxed
+    )]
+    pub fn of_olean_entry_map_lam_1(_s: &Obj, a: Obj, _ctx: &Obj) -> Obj {
+        lean_obj::closure::est_out(Ok(a))
     }
 }

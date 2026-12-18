@@ -616,19 +616,26 @@ pub fn mk_mutual_block(m: &mut MetaM<'_>, ctx: &Context) -> MetaResult<Syntax> {
     ))
 }
 
-/// `mkReprInstanceCmd declName`: the `repr` functions and the instance commands.
-pub fn mk_repr_instance_cmd(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<Vec<Syntax>> {
-    let ctx = u::mk_context(t, N_REPR_CLASS.get(), "repr", decl_name, true)?;
-    let m: &mut MetaM<'_> = t.inner_mut();
-    let mut cmds = vec![mk_mutual_block(m, &ctx)?];
+/// `mkReprInstanceCmds declNames`: one block of `repr` functions for the mutual block of
+/// `declNames`, and an instance for each.
+pub fn mk_repr_instance_cmds(t: &mut TermM<'_>, decl_names: &[Name]) -> MetaResult<Vec<Syntax>> {
+    let first = match decl_names.first() {
+        Some(n) => n.clone(),
+        None => {
+            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::names::anonymous()
+        }
+    };
+    let ctx = u::mk_context(t, N_REPR_CLASS.get(), "repr", &first, true)?;
+    let mut cmds = vec![mk_mutual_block(t.inner_mut(), &ctx)?];
     cmds.extend(u::mk_instance_cmds(
-        m,
+        t,
         &ctx,
         N_REPR_CLASS.get(),
-        &[decl_name.clone()],
+        decl_names,
         true,
     )?);
-    super::refl_beq::trace_cmds(m, N_TRACE_REPR.get(), &cmds)?;
+    super::refl_beq::trace_cmds(t.inner_mut(), N_TRACE_REPR.get(), &cmds)?;
     Ok(cmds)
 }
 
@@ -640,9 +647,7 @@ pub fn mk_repr_instance_handler(
     if !super::util::cmd::all_inductive(c, decl_names) {
         return Ok(false);
     }
-    for n in decl_names {
-        super::util::cmd::derive_each(c, n, mk_repr_instance_cmd)?;
-    }
+    super::util::cmd::derive_blocks(c, decl_names, mk_repr_instance_cmds)?;
     Ok(true)
 }
 
@@ -733,13 +738,15 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.mkReprInstanceCmd",
+        "_private.Lean.Elab.Deriving.Repr.0.Lean.Elab.Deriving.Repr.mkReprInstanceCmds",
         boxed
     )]
-    pub fn mk_repr_instance_cmd(t: &mut TermM<'_>, decl_name: Name) -> MetaResult<LArray<Syntax>> {
+    pub fn mk_repr_instance_cmds(
+        t: &mut TermM<'_>,
+        decl_names: &LArray<Name>,
+    ) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_repr_instance_cmd(
-            t, &decl_name,
-        )?))
+        let names: Vec<Name> = decl_names.iter().cloned().collect();
+        Ok(LArray::from_vec(super::mk_repr_instance_cmds(t, &names)?))
     }
 }

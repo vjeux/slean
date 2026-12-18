@@ -944,9 +944,10 @@ pub(crate) fn observing<A>(
     }
 }
 
-/// `withOriginalHeartbeats x`: `x` under the `maxHeartbeats` recorded at `try?`'s start with a
-/// fresh budget; running out is a regular error.
-pub(crate) fn with_original_heartbeats<R>(
+/// `withCandidateLimits x`: a candidate tactic with its own resource limits: the `maxHeartbeats`
+/// recorded at `try?`'s start with a fresh budget, and a runtime exception (heartbeats, maximum
+/// recursion depth) turned into a regular error, so that `try?` moves on to the next candidate.
+pub(crate) fn with_candidate_limits<R>(
     t: &mut TacticM<'_>,
     ctx: &TryCtx,
     x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
@@ -967,10 +968,15 @@ pub(crate) fn with_original_heartbeats<R>(
         t.with_core_ctx_tactic(&c, x)
     });
     match r {
-        Err(ex) if crate::env::core_m::is_max_heartbeat(ex.clone()) => {
+        Err(ex) if crate::env::core_m::is_runtime(ex.clone()) => {
             crate::tactic::meta::tactic::util::throw_error(
                 meta(t),
-                crate::core::rt::message::of_str("tactic exceeded heartbeat limit"),
+                m!(
+                    "tactic exceeded a resource limit:",
+                    crate::core::rt::message::indent_d(
+                        crate::core::rt::imports::exception_to_message_data(ex)
+                    )
+                ),
             )
         }
         r => r,
@@ -1007,11 +1013,16 @@ fn eval_suggest_grind_trace(
     tac: &TSyntax,
 ) -> TacticResult<TSyntax> {
     use lean_types::lean::elab::tactic::r#try::CtxApi as _;
-    with_original_heartbeats(t, ctx, |t| {
+    with_candidate_limits(t, ctx, |t| {
         let Some(config_stx) = match_grind_trace(raw(tac)) else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         };
         let only = ctx.config().only();
+        let mvar_id = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
+        let saved = {
+            use crate::tactic::runtime::TacticOps as _;
+            t.save_state()?
+        };
         let tacs = crate::tactic_meta::grind_elab::main_::eval_grind_trace_core(
             t,
             raw(tac).clone(),
@@ -1029,7 +1040,18 @@ fn eval_suggest_grind_trace(
             })?;
         }
         if only {
-            if config_has_suggestions_or_locals(&tsyntax(config_stx)) {
+            let tacs: Vec<TSyntax> = crate::tactic_meta::grind_elab::main_::filter_closing_tactics(
+                t,
+                saved,
+                mvar_id,
+                &LArray::from_vec(tacs),
+                false,
+            )?
+            .iter()
+            .cloned()
+            .collect();
+            // With `+suggestions`, only the `only` version, not the original.
+            if config_has_suggestions_or_locals(&tsyntax(config_stx)) && !tacs.is_empty() {
                 mk_try_suggestions(t, &tacs)
             } else {
                 let mut all = vec![tac];
@@ -1085,7 +1107,7 @@ fn eval_suggest_simp_trace(
         let Some((config_stx, loc)) = matched else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
         };
-        with_original_heartbeats(t, ctx, |t| {
+        with_candidate_limits(t, ctx, |t| {
             let tac = simp_trace_to_simp(t, tac)?;
             let r = crate::tactic::elab::tactic::simp::exports::mk_simp_context(
                 t,
@@ -1175,7 +1197,7 @@ fn eval_suggest_simp_all_trace(
     };
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
     t.with_mvar_context_tactic(&g, |t| {
-        with_original_heartbeats(t, ctx, |t| {
+        with_candidate_limits(t, ctx, |t| {
             let has_suggestions_or_locals =
                 config_has_suggestions_or_locals(&tsyntax(config_stx.clone()));
             // `SimpKind.simpAll` = 1.
@@ -1578,7 +1600,7 @@ fn eval_suggest_attempt_all_go(
     }
 }
 
-/// The jobs of `attempt_all_par`/`first_par`: each sequence under `withOriginalHeartbeats`, as
+/// The jobs of `attempt_all_par`/`first_par`: each sequence under `withCandidateLimits`, as
 /// `TacticM` closures.
 /// The jobs run on other threads (`TacticM.par`), so what they capture is marked multi-threaded
 /// (`Shared`), as Lean marks a task closure's fields.
@@ -1594,7 +1616,7 @@ fn par_jobs(ctx: &TryCtx, tacs: &[Syntax]) -> List<lean_obj::Obj> {
                     lean_types::monad::TacticFamily,
                 >(0, move |t, _| {
                     let (ctx, seq) = (ctx.get(), seq.get());
-                    with_original_heartbeats(t, ctx, |t| eval_suggest_tactic_seq(t, ctx, seq))
+                    with_candidate_limits(t, ctx, |t| eval_suggest_tactic_seq(t, ctx, seq))
                         .map(lean_obj::Value::into_obj)
                         .map_err(lean_obj::Value::into_obj)
                 }))
@@ -1609,8 +1631,6 @@ fn eval_suggest_attempt_all_par(
     ctx: &TryCtx,
     tacs: &[Syntax],
 ) -> TacticResult<TSyntax> {
-    // v4.37 holds `try?`'s suggestion evaluators as a family, with every Rust caller
-    // (ports-compat.txt), so this port is not reached there and needs no `if_ge_4_37!` dispatch.
     use lean_types::ProdApi as _;
     use lean_types::lean::elab::tactic::r#try::CtxApi as _;
     if !ctx.terminal() {
@@ -1664,8 +1684,6 @@ fn eval_suggest_first_par(
     ctx: &TryCtx,
     tacs: &[Syntax],
 ) -> TacticResult<TSyntax> {
-    // v4.37 holds `try?`'s suggestion evaluators as a family, with every Rust caller
-    // (ports-compat.txt), so this port is not reached there and needs no `if_ge_4_37!` dispatch.
     use lean_types::lean::elab::tactic::r#try::CtxApi as _;
     if !ctx.terminal() {
         let msg = m!(
@@ -1808,21 +1826,19 @@ fn eval_suggest_exact_tac(
     ctx: &TryCtx,
     _tac: &TSyntax,
 ) -> TacticResult<TSyntax> {
-    with_original_heartbeats(t, ctx, eval_suggest_exact)
+    with_candidate_limits(t, ctx, eval_suggest_exact)
 }
 
 /// `evalSuggestImpl tac` (`evalSuggestCore`): `tac` through its `@[try_tactic]` handlers, or run
 /// as an atomic tactic.
 fn eval_suggest_impl(t: &mut TacticM<'_>, ctx: &TryCtx, tac: &TSyntax) -> TacticResult<TSyntax> {
-    // v4.37 holds `try?`'s suggestion evaluators as a family, with every Rust caller
-    // (ports-compat.txt), so this port is not reached there and needs no `if_ge_4_37!` dispatch.
     trace_try_debug(t, || {
         m!("", crate::core::rt::message::of_syntax(raw(tac)), "")
     })?;
     let eval_fns = get_eval_fns(meta(t).inner_mut(), &syntax::kind(raw(tac)));
     let eval_fns: Vec<AttributeEntry<lean_obj::Obj>> = eval_fns.iter().cloned().collect();
     if eval_fns.is_empty() {
-        let r = with_original_heartbeats(t, ctx, |t| eval_suggest_atomic(t, tac))?;
+        let r = with_candidate_limits(t, ctx, |t| eval_suggest_atomic(t, tac))?;
         check_terminal_goals(t, ctx)?;
         return Ok(r);
     }
@@ -2939,14 +2955,10 @@ pub fn elab_try_core(
 }
 
 /// `collectTryCoreSuggestions config`: `elabTryCore`'s suggestions as tactic syntax, not reported.
-#[allow(unreachable_code)]
 pub fn collect_try_core_suggestions(
     t: &mut TacticM<'_>,
     config: &Config,
 ) -> TacticResult<Vec<TSyntax>> {
-    // spec 036 FR4: try?'s evaluators changed in v4.37 and the family is held there; AutoTry's hook
-    // (not held) calls this from Rust, so on v4.37 it reaches the compiled original.
-
     crate::tactic::elab::tactic::basic::focus(t, |t| {
         crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
             let original_max_heartbeats = get_max_heartbeats(t);
@@ -3665,16 +3677,16 @@ pub mod exports {
         })
     }
 
-    /// `withOriginalHeartbeats x`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Try.withOriginalHeartbeats", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn with_original_heartbeats(
+    /// `withCandidateLimits x`.
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Try.withCandidateLimits", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    pub fn with_candidate_limits(
         m: &mut lean_types::monad::TryTacticM<'_>,
         x: Obj,
     ) -> TacticResult<Obj> {
         use lean_obj::monad::MonadHandle as _;
         crate::tactic_meta::init_ports();
         let ctx = m.ctx().clone();
-        super::with_original_heartbeats(m.inner_mut(), &ctx.clone(), |t| {
+        super::with_candidate_limits(m.inner_mut(), &ctx.clone(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
             super::call_try(&mut m, &x)
         })

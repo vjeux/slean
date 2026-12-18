@@ -1756,14 +1756,12 @@ fn no_fun_ind_theorem<T>(t: &mut TacticM<'_>, cases: bool, fn_name: &Name) -> Ta
 
 /// `elabFunTargetCall cases stx`: the call `f` stands for when it is unique in the goal, else the
 /// elaborated term.
-#[allow(unreachable_code)]
 pub fn elab_fun_target_call(t: &mut TacticM<'_>, cases: bool, stx: &Syntax) -> TacticResult<Expr> {
-    // `no_fun_ind_theorem`'s message is v4.35's wording or v4.34's (`if_else_ge_4_35!`).
-    // spec 036 FR4: held on v4.37 (its source changed there): Rust callers reach the compiled
-    // original.
-
     if !syntax::is_ident(stx) {
-        return crate::tactic::elab::tactic::elab_term::elab_term(t, stx, None, false);
+        // The call is one that is already in the goal, so deprecated constants are not reported.
+        return crate::tactic::elab::tactic::basic::without_check_deprecated(t, |t| {
+            crate::tactic::elab::tactic::elab_term::elab_term(t, stx, None, false)
+        });
     }
     let fn_name = crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
         meta(t).inner_mut(),

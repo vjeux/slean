@@ -353,16 +353,15 @@ pub fn mk_let(m: &MetaM<'_>, let_decls: &[Syntax], body: Syntax) -> Syntax {
     })
 }
 
-/// `mkInstanceCmds ctx className typeNames useAnonCtor`: the `instance` commands.
+/// `mkInstanceCmds ctx className typeNames useAnonCtor`: the `instance` commands, each instance
+/// named after its own type (`mkInstName`).
 pub fn mk_instance_cmds(
-    m: &mut MetaM<'_>,
+    t: &mut TermM<'_>,
     ctx: &Context,
     class_name: &Name,
     type_names: &[Name],
     use_anon_ctor: bool,
 ) -> MetaResult<Vec<Syntax>> {
-    // v4.37 holds this port together with every Rust caller (ports-compat.txt), so it is not
-    // reached there and needs no `if_ge_4_37!` dispatch.
     let mut instances = Vec::new();
     for (i, ind_val) in ctx.type_infos().iter().enumerate() {
         let name = ind_name(ind_val);
@@ -377,17 +376,22 @@ pub fn mk_instance_cmds(
             .get(i)
             .cloned()
             .unwrap_or_else(crate::tactic::names::anonymous);
-        let arg_names = mk_induct_arg_names(m, ind_val)?;
-        let mut binders = mk_implicit_binders(m, &arg_names);
+        let arg_names = mk_induct_arg_names(meta(t), ind_val)?;
+        let mut binders = mk_implicit_binders(meta(t), &arg_names);
         binders.extend(mk_inst_implicit_binders(
-            m, class_name, ind_val, &arg_names,
+            meta(t),
+            class_name,
+            ind_val,
+            &arg_names,
         )?);
-        let ind_type = mk_inductive_app(m, ind_val, &arg_names);
-        let ty = class_app(m, class_name, ind_type);
+        let ind_type = mk_inductive_app(meta(t), ind_val, &arg_names);
+        let ty = class_app(meta(t), class_name, ind_type);
         let mut val = mk_ident(&aux_fun_name);
         if use_anon_ctor {
-            val = anonymous_ctor(m, val);
+            val = anonymous_ctor(meta(t), val);
         }
+        let inst_name = mk_inst_name(t, class_name, &name)?;
+        let m = meta(t);
         let q = q(m);
         let nulls = |n: usize| (0..n).map(|_| q.null(vec![])).collect::<Vec<_>>();
         let cmd = q.node(
@@ -400,10 +404,9 @@ pub fn mk_instance_cmds(
                         q.node(&K_ATTR_KIND, vec![q.null(vec![])]),
                         q.atom("instance"),
                         q.null(vec![]),
-                        q.null(vec![q.node(
-                            &K_DECL_ID,
-                            vec![mk_ident(ctx.inst_name()), q.null(vec![])],
-                        )]),
+                        q.null(vec![
+                            q.node(&K_DECL_ID, vec![mk_ident(&inst_name), q.null(vec![])]),
+                        ]),
                         q.node(
                             &K_DECL_SIG,
                             vec![q.null(binders), q.node(&K_TYPE_SPEC, vec![q.atom(":"), ty])],
@@ -655,15 +658,15 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
     pub fn mk_instance_cmds(
         t: &mut TermM<'_>,
-        ctx: Context,
+        ctx: &Context,
         class_name: Name,
         type_names: &LArray<Name>,
         use_anon_ctor: bool,
     ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
         crate::tactic::init_ports();
         Ok(stx(super::mk_instance_cmds(
-            meta(t),
-            &ctx,
+            t,
+            ctx,
             &class_name,
             &names(type_names),
             use_anon_ctor,
@@ -894,6 +897,82 @@ pub(crate) mod cmd {
             Ok(unit())
         })
         .map(drop)
+    }
+
+    /// `withoutExposeFromCtorsAll typeNames cont`: `cont` under `withoutExposeFromCtors` for each of
+    /// `typeNames` (`typeNames.foldr withoutExposeFromCtors cont`).
+    pub fn without_expose_from_ctors_all<R: Value>(
+        c: &mut lean_types::monad::CommandM<'_>,
+        type_names: &[Name],
+        cont: std::rc::Rc<dyn Fn(&mut CommandM<'_>) -> MetaResult<R>>,
+    ) -> MetaResult<R> {
+        match type_names.split_first() {
+            None => cont(c),
+            Some((n, rest)) => {
+                let rest = rest.to_vec();
+                without_expose_from_ctors(c, n, move |c| {
+                    without_expose_from_ctors_all(c, &rest, cont.clone())
+                })
+            }
+        }
+    }
+
+    /// `groupByMutualBlock declNames`: the inductive type names grouped by mutual block, in the
+    /// given order.
+    pub fn group_by_mutual_block(
+        c: &mut CommandM<'_>,
+        decl_names: &[Name],
+    ) -> MetaResult<Vec<Vec<Name>>> {
+        use lean_types::lean::declaration::InductiveValApi as _;
+        use lean_types::prelude::*;
+        let mut blocks: Vec<Vec<Name>> = Vec::new();
+        // `idxOfBlock`: the index in `blocks` of each block's first type.
+        let mut idx_of_block: Vec<(Name, usize)> = Vec::new();
+        for n in decl_names {
+            let ind_val = super::get_const_info_induct_cmd(c, n)?;
+            let head = match ind_val.all().iter().next() {
+                Some(h) => h.clone(),
+                None => {
+                    crate::tactic::calls::lean_panic("head of empty list");
+                    crate::tactic::names::anonymous()
+                }
+            };
+            match idx_of_block
+                .iter()
+                .find(|(h, _)| crate::tactic::calls::name_beq(h, &head))
+            {
+                Some(&(_, i)) => blocks[i].push(n.clone()),
+                None => {
+                    idx_of_block.push((head, blocks.len()));
+                    blocks.push(vec![n.clone()]);
+                }
+            }
+        }
+        Ok(blocks)
+    }
+
+    /// `for block in ← liftCoreM <| groupByMutualBlock declNames do withoutExposeFromCtorsAll block
+    /// do let cmds ← liftTermElabM (mk block); cmds.forM elabCommand`.
+    pub fn derive_blocks(
+        c: &mut lean_types::monad::CommandM<'_>,
+        decl_names: &[Name],
+        mk: fn(&mut TermM<'_>, &[Name]) -> MetaResult<Vec<Syntax>>,
+    ) -> MetaResult<()> {
+        for block in group_by_mutual_block(c, decl_names)? {
+            let names = LArray::from_vec(block.clone());
+            let cont: std::rc::Rc<dyn Fn(&mut CommandM<'_>) -> MetaResult<Obj>> =
+                std::rc::Rc::new(move |c| {
+                    let cmds = lift_term(c, vec![names.clone().into_obj()], move |t, caps| {
+                        let names: Vec<Name> =
+                            LArray::<Name>::cast_ref(&caps[0]).iter().cloned().collect();
+                        Ok(LArray::from_vec(mk(t, &names)?))
+                    })?;
+                    elab_commands(c, &cmds)?;
+                    Ok(unit())
+                });
+            without_expose_from_ctors_all(c, &block, cont)?;
+        }
+        Ok(())
     }
 
     /// `isEnumType declName` (Lean/MonadEnv.lean): an inductive type without parameters or

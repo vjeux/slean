@@ -1,8 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/SimpTheorems.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/SimpTheorems.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: theorem origins, `rfl` theorems, building
-//! simp theorems from constants and proofs (`preprocess`, `mkSimpTheoremKeys`, `isPerm`), and the
-//! `SimpTheorems` sets. `mkSimpExt`, `getSimpExtension?` and `Simp.unfoldEvenWithEqns` stay
-//! compiled.
+//! simp theorems from constants and proofs (`preprocess`, `mkSimpTheoremKeys`, `isPerm`), the
+//! `SimpTheorems` sets, their module summaries and `mkSimpExt`. `getSimpExtension?` and
+//! `Simp.unfoldEvenWithEqns` stay compiled.
 
 use lean_obj::{HashEq, LArray, Nat, Value};
 use lean_types::init::prelude::Name;
@@ -14,7 +14,6 @@ use lean_types::lean::meta::basic::ConfigWithKey;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
 use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 
-// `addSimpTheorem`'s (held on v4.37).
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
 
 use crate::core::rt::message::{indent_expr, of_expr, of_name, of_syntax, of_text};
