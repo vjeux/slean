@@ -33,6 +33,7 @@ const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
+const NATIVE: &str = "fast_kernel_native.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -1120,4 +1121,28 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
             "{name}: {text}"
         );
     }
+}
+
+/// spec 014 FR43: Lean v4.34.1's in-kernel native reduction. The kernel on `addDecl` and
+/// `Kernel.isDefEq`/`Kernel.whnf` take `Lean.reduceBool c` and `Lean.reduceNat c` to the value of
+/// `c`'s compiled code, and print what stock v4.34.1 prints, with speculative checks and without.
+/// The bridge once passed the interpreter a boxed 0 for the kernel's `options()`, which v4.34.1's
+/// `Options` structure is not, and `Kernel.isDefEq` on `Lean.reduceBool c` panicked
+/// (tests/elab/kernel1).
+#[test]
+fn native_reduction_runs_the_constant_s_compiled_code() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let expected = expected(NATIVE);
+    assert_eq!(run(&lean, NATIVE, &[]), expected);
+    assert_eq!(
+        run(
+            &lean,
+            NATIVE,
+            &[("SLEAN_TUNE", "par-kernel-workers=0".into())]
+        ),
+        expected
+    );
 }

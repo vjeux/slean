@@ -124,7 +124,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 | FR40 | `runtime_reset_restarts_the_tick_count`; `oracle heartbeats` | unit, integration |
 | FR41 | `reads_must_all_match`; `take_spec_states`; `rebase_drops_abandoned_declarations`; `workers_from_the_switch`; `oracle lean-tests` and `oracle mathlib-modules` (speculation on by default; SLEAN_TUNE=par-kernel-workers=0 for the comparison) | unit, integration |
 | FR42 | `a_comparison_by_arguments_refuses_what_lean_s_evaluation_refuses`; `oracle lean-tests` (tests/elab/bitvec_huge_width) | unit |
-| FR43 | `reduce_bool_and_reduce_nat_take_the_compiled_code_s_value`, `native_reduction_fails_as_the_code_fails_and_declines_without_code` (slean-kernel tests/native_reduction.rs); `oracle lean-tests` (tests/elab/reduceBool, tests/elab/kernel1) | unit, integration |
+| FR43 | `reduce_bool_and_reduce_nat_take_the_compiled_code_s_value`, `native_reduction_fails_as_the_code_fails_and_declines_without_code` (slean-kernel tests/native_reduction.rs); `native_reduction_runs_the_constant_s_compiled_code` (slean-kernel-lean tests/fast_kernel.rs); `oracle lean-tests` (tests/elab/reduceBool, tests/elab/kernel1) | unit, integration |
 
 ## Decision log
 

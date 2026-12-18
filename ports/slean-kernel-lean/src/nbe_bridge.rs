@@ -1316,6 +1316,10 @@ lean_obj::import! {
     fn lean_eval_const(env: &Obj, opts: &Obj, c: &Obj) -> Obj = "lean_eval_const";
 }
 
+lean_obj::import! {
+    fn lean_options_get_empty(u: Obj) -> Obj = "lean_options_get_empty";
+}
+
 /// The tag of a big number's object (`LeanMPZ`).
 const MPZ_TAG: u8 = 250;
 
@@ -1331,8 +1335,9 @@ fn eval_native(
 ) -> Result<slean_kernel::NativeValue, slean_kernel::NativeError> {
     use slean_kernel::{NativeError, NativeValue};
     let elab = lean_elab_environment_of_kernel_env(env.obj().clone());
-    // `Options` (a `KVMap`, its entries' list): `options()` is the empty list.
-    let r = lean_eval_const(&elab, &Obj::boxed(0), c.obj());
+    // `options()`: `Options.empty`, by its export `lean_options_get_empty` (src/util/options.cpp).
+    let opts = lean_options_get_empty(Obj::boxed(0));
+    let r = lean_eval_const(&elab, &opts, c.obj());
     let Some(except) = r.ctor() else {
         return Err(NativeError::Refused(
             "lean_eval_const: not an `Except`".into(),
