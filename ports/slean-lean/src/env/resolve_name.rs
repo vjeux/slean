@@ -2285,17 +2285,207 @@ pub mod local_name {
 
     lean_obj::import! {
         pap fn quick_cmp_pap() -> Closure = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed" / 2;
-        pap fn lam_0_pap() -> Closure = "l_Lean_resolveLocalName___redArg___lam__0___boxed" / 2;
-        pap fn lam_1_pap(c1: Obj, given_name: Obj, skip: Obj, cmp: Obj, aux: Obj, ns: Obj, view: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__1___boxed" / 8;
-        pap fn lam_2_pap(none: Obj, c1: Obj, given_name: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__2___boxed" / 4;
-        pap fn lam_3_pap(lctx: Obj, c1: Obj, cmp: Obj, aux: Obj, ns: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__3___boxed" / 7;
-        pap fn lam_4_pap(n: Obj, lctx: Obj, c1: Obj, cmp: Obj, aux: Obj, monad: Obj, mrn: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__4" / 12;
-        pap fn lam_5_pap(mrn: Obj, n: Obj, lctx: Obj, c1: Obj, cmp: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__5" / 12;
-        pap fn lam_6_pap(mrn: Obj, n: Obj, c1: Obj, cmp: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj, get_lctx: Obj) -> Closure = "l_Lean_resolveLocalName___redArg___lam__6" / 12;
-        pap fn loop_lam_0_pap(filter: Obj, k: Obj, t: Obj, gdf: Obj) -> Closure = "l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___redArg___lam__0___boxed" / 5;
-        pap fn loop_lam_1_pap(s: Obj, projs: Obj, monad: Obj, mrn: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, view: Obj, fld: Obj, pre: Obj) -> Closure = "l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___redArg___lam__1___boxed" / 13;
         pap fn ffl_filter_pap() -> Closure = "l_Lean_filterFieldList___redArg___lam__0___boxed" / 1;
         fn list_filter(f: Obj, xs: Obj, acc: Obj) -> Obj = "l_List_filterTR_loop___redArg";
+    }
+
+    fn lam_0_pap() -> Closure {
+        Closure::from_fn(2, |a| lambdas::rln_lam_0(a[0].clone(), &a[1]))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn lam_1_pap(
+        c1: Obj,
+        given_name: Obj,
+        skip: Obj,
+        cmp: Obj,
+        aux: Obj,
+        ns: Obj,
+        view: Obj,
+    ) -> Closure {
+        Closure::from_fn_with(vec![c1, given_name, skip, cmp, aux, ns, view], 1, |c, a| {
+            lambdas::rln_lam_1(
+                c[0].clone(),
+                c[1].clone(),
+                c[2].unbox().unwrap_or(0) as u8,
+                c[3].clone(),
+                c[4].clone(),
+                c[5].clone(),
+                c[6].clone(),
+                a[0].clone(),
+            )
+        })
+    }
+    fn lam_2_pap(none_: Obj, c1: Obj, given_name: Obj) -> Closure {
+        Closure::from_fn_with(vec![none_, c1, given_name], 1, |c, a| {
+            lambdas::rln_lam_2(&c[0], c[1].clone(), c[2].clone(), a[0].clone())
+        })
+    }
+    fn lam_3_pap(lctx: Obj, c1: Obj, cmp: Obj, aux: Obj, ns: Obj) -> Closure {
+        Closure::from_fn_with(vec![lctx, c1, cmp, aux, ns], 2, |c, a| {
+            lambdas::rln_lam_3(
+                c[0].clone(),
+                c[1].clone(),
+                c[2].clone(),
+                c[3].clone(),
+                c[4].clone(),
+                a[0].clone(),
+                a[1].unbox().unwrap_or(0) as u8,
+            )
+        })
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn lam_4_pap(
+        n: Obj,
+        lctx: Obj,
+        c1: Obj,
+        cmp: Obj,
+        aux: Obj,
+        monad: Obj,
+        mrn: Obj,
+        menv: Obj,
+        mopts: Obj,
+        mlog: Obj,
+        amc: Obj,
+    ) -> Closure {
+        Closure::from_fn_with(
+            vec![n, lctx, c1, cmp, aux, monad, mrn, menv, mopts, mlog, amc],
+            1,
+            |c, a| {
+                lambdas::rln_lam_4(
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[2].clone(),
+                    c[3].clone(),
+                    c[4].clone(),
+                    c[5].clone(),
+                    c[6].clone(),
+                    c[7].clone(),
+                    c[8].clone(),
+                    c[9].clone(),
+                    c[10].clone(),
+                    a[0].clone(),
+                )
+            },
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn lam_5_pap(
+        mrn: Obj,
+        n: Obj,
+        lctx: Obj,
+        c1: Obj,
+        cmp: Obj,
+        monad: Obj,
+        menv: Obj,
+        mopts: Obj,
+        mlog: Obj,
+        amc: Obj,
+        bind_: Obj,
+    ) -> Closure {
+        Closure::from_fn_with(
+            vec![mrn, n, lctx, c1, cmp, monad, menv, mopts, mlog, amc, bind_],
+            1,
+            |c, a| {
+                lambdas::rln_lam_5(
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[2].clone(),
+                    c[3].clone(),
+                    c[4].clone(),
+                    c[5].clone(),
+                    c[6].clone(),
+                    c[7].clone(),
+                    c[8].clone(),
+                    c[9].clone(),
+                    c[10].clone(),
+                    a[0].clone(),
+                )
+            },
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn lam_6_pap(
+        mrn: Obj,
+        n: Obj,
+        c1: Obj,
+        cmp: Obj,
+        monad: Obj,
+        menv: Obj,
+        mopts: Obj,
+        mlog: Obj,
+        amc: Obj,
+        bind_: Obj,
+        get_lctx: Obj,
+    ) -> Closure {
+        Closure::from_fn_with(
+            vec![
+                mrn, n, c1, cmp, monad, menv, mopts, mlog, amc, bind_, get_lctx,
+            ],
+            1,
+            |c, a| {
+                lambdas::rln_lam_6(
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[2].clone(),
+                    c[3].clone(),
+                    c[4].clone(),
+                    c[5].clone(),
+                    c[6].clone(),
+                    c[7].clone(),
+                    c[8].clone(),
+                    c[9].clone(),
+                    c[10].clone(),
+                    a[0].clone(),
+                )
+            },
+        )
+    }
+    fn loop_lam_0_pap(filter: Obj, k: Obj, t: Obj, gdf: Obj) -> Closure {
+        Closure::from_fn_with(vec![filter, k, t, gdf], 1, |c, a| {
+            lambdas::rln_loop_lam_0(
+                c[0].clone(),
+                c[1].clone(),
+                c[2].unbox().unwrap_or(0) as u8,
+                c[3].unbox().unwrap_or(0) as u8,
+                a[0].clone(),
+            )
+        })
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn loop_lam_1_pap(
+        s: Obj,
+        projs: Obj,
+        monad: Obj,
+        mrn: Obj,
+        menv: Obj,
+        mopts: Obj,
+        mlog: Obj,
+        amc: Obj,
+        view: Obj,
+        fld: Obj,
+        pre: Obj,
+    ) -> Closure {
+        Closure::from_fn_with(
+            vec![s, projs, monad, mrn, menv, mopts, mlog, amc, view, fld, pre],
+            2,
+            |c, a| {
+                lambdas::rln_loop_lam_1(
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[2].clone(),
+                    c[3].clone(),
+                    c[4].clone(),
+                    c[5].clone(),
+                    c[6].clone(),
+                    c[7].clone(),
+                    c[8].clone(),
+                    c[9].clone(),
+                    c[10].clone(),
+                    a[0].clone(),
+                    a[1].unbox().unwrap_or(0) as u8,
+                )
+            },
+        )
     }
 
     /// `_closed_0`/`_closed_1`, `filterFieldList._closed_0`: built once.

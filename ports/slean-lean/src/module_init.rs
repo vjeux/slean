@@ -14709,6 +14709,14 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_delabSorry___regBuiltin_Lean_PrettyPrinter_Delaborator_delabSorry__1 "Lean.PrettyPrinter.Delaborator.delabSorry" Declare,
         ];
     }
+    "Lean.PrettyPrinter.Delaborator.DeclWithSig" {
+        imports ["Lean.Parser.Types", "Lean.Parser.Command"];
+        steps [
+            builtin l___private_Lean_PrettyPrinter_Delaborator_DeclWithSig_0__Lean_PrettyPrinter_Delaborator_declSigWithId___regBuiltin_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter__3 "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter" Declare,
+            builtin l___private_Lean_PrettyPrinter_Delaborator_DeclWithSig_0__Lean_PrettyPrinter_Delaborator_declSigWithId___regBuiltin_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer__7 "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer" Declare,
+            exported l_Lean_PrettyPrinter_Delaborator_declSigWithId,
+        ];
+    }
     "Lean.PrettyPrinter.Delaborator.FieldNotation" {
         imports [
             "Lean.Meta.WHNF",

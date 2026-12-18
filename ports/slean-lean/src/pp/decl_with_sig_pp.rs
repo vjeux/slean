@@ -123,6 +123,41 @@ macro_rules! pp_strs {
     };
 }
 
+/// `Lean.PrettyPrinter.Delaborator.declSigWithId`:
+/// `leading_parser termParser maxPrec >> declSig` (`Lean/PrettyPrinter/Delaborator/DeclWithSig.lean:18`).
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.declSigWithId",
+    module = "Lean.PrettyPrinter.Delaborator.DeclWithSig"
+)]
+pub fn decl_sig_with_id() -> lean_types::lean::parser::types::Parser {
+    let k = name(&["Lean", "PrettyPrinter", "Delaborator", "declSigWithId"]);
+    crate::parser::safe::entries::with_cache(
+        k.clone(),
+        crate::parser::safe::entries::with_antiquot(
+            crate::parser::safe::entries::mk_antiquot(
+                LString::new("declSigWithId"),
+                k.clone(),
+                true,
+                false,
+            ),
+            crate::parser::safe::entries::leading_node(
+                k,
+                Nat::small(1024),
+                crate::parser::safe::entries::andthen(
+                    crate::parser::safe::entries::term_parser(
+                        crate::lean_globals::lean::parser::types::MAX_PREC
+                            .get()
+                            .clone(),
+                    ),
+                    crate::lean_globals::lean::parser::command::DECL_SIG
+                        .get()
+                        .clone(),
+                ),
+            ),
+        ),
+    )
+}
+
 pp_fns! {
 /// `Lean.PrettyPrinter.Delaborator.declSigWithId.formatter`
 #[lean_obj::builtin_formatter("Lean.PrettyPrinter.Delaborator.declSigWithId",

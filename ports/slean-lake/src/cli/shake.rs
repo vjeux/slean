@@ -1968,10 +1968,18 @@ pub fn decode_import_port(
 lean_obj::import! {
     pap fn compare_on_pap(beta: Obj, alpha: Obj, ord: Obj, f: Obj) -> lean_obj::closure::Closure = "l_compareOn___boxed" / 6;
     pap fn ord_bool_pap() -> lean_obj::closure::Closure = "l_instOrdBool___lam__0___boxed" / 2;
-    pap fn string_compare_pap() -> lean_obj::closure::Closure = "l_String_compare___boxed" / 2;
     pap fn import_key_pap() -> lean_obj::closure::Closure = "l___private_Lake_CLI_Shake_0__Lake_Shake_instOrdImport__lake___lam__0" / 1;
     /// `lexOrd` (the order of pairs, its components' orders)
     fn lex_ord(a: Obj, b: Obj) -> Obj = "l_lexOrd___redArg";
+}
+
+fn string_compare_pap() -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn(2, |args| {
+        Obj::boxed(slean_rt::string::compare(
+            LString::cast_ref(&args[0]),
+            LString::cast_ref(&args[1]),
+        ) as usize)
+    })
 }
 
 /// `Lake.Shake.instInhabitedNeeds.default`: the derived `⟨0, 0, 0, 0⟩` (empty bitsets).

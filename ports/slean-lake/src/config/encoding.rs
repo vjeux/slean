@@ -111,6 +111,7 @@ lean_obj::import! {
     fn inst_coe_otc_of_coe_tc(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_instCoeOTCOfCoeTC";
     fn inst_coe_tc_of_coe_1(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_instCoeTCOfCoe__1";
     pap fn pap_bool_dec_eq_boxed() -> lean_obj::closure::Closure = "l_Bool_decEq___boxed" / 2;
+    pap fn pap_string_dec_eq_boxed() -> lean_obj::closure::Closure = "l_String_decEq___boxed" / 2;
     pap fn pap_lake_inst_decidable_eq_backend_boxed() -> lean_obj::closure::Closure = "l_Lake_instDecidableEqBackend___boxed" / 2;
     pap fn pap_lake_inst_decidable_eq_build_type_boxed() -> lean_obj::closure::Closure = "l_Lake_instDecidableEqBuildType___boxed" / 2;
     pap fn pap_lake_inst_decidable_eq_glob_boxed() -> lean_obj::closure::Closure = "l_Lake_instDecidableEqGlob___boxed" / 2;
@@ -181,7 +182,6 @@ lean_obj::global! {
     pub static LEAN_INST_QUOTE_NAME_MK_STR1: lean_obj::Obj = "l_Lean_instQuoteNameMkStr1";
     pub static LEAN_INST_QUOTE_STRING_STR_LIT_KIND: lean_obj::Obj = "l_Lean_instQuoteStringStrLitKind";
     pub static LEAN_STR_LIT_KIND: lean_obj::Obj = "l_Lean_strLitKind";
-    pub static STRING_INST_LINEAR_ORDER_PACKAGE: lean_obj::Obj = "l_String_instLinearOrderPackage";
     pub static LEAN_ENC_INST_BEQ_FILE_PATH_LAKE: lean_obj::Obj = "l___private_Lake_CLI_Translate_Lean_0__Lake_instBEqFilePath__lake";
     pub static LEAN_ENC_INST_TO_LEAN_BACKEND_MK_STR1: lean_obj::Obj = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanBackendMkStr1";
     pub static LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1: lean_obj::Obj = "l___private_Lake_CLI_Translate_Lean_0__Lake_instToLeanBoolMkStr1";
@@ -382,10 +382,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -397,10 +394,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -439,10 +433,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -454,10 +445,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -496,10 +484,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -511,10 +496,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -570,10 +552,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -585,10 +564,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -661,10 +637,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -676,10 +649,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -718,10 +688,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -733,10 +700,7 @@ struct LeanConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -982,10 +946,7 @@ struct LeanLibConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -994,10 +955,7 @@ struct LeanLibConfig {
                 &rt::name("libName"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -1235,10 +1193,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -1250,10 +1205,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -1299,10 +1251,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -1314,10 +1263,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -1363,10 +1309,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -1378,10 +1321,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -1451,10 +1391,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -1466,10 +1403,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -1563,10 +1497,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -1578,10 +1509,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -1627,10 +1555,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -1642,10 +1567,7 @@ struct LeanLibConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -1907,10 +1829,7 @@ struct LeanExeConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -1919,10 +1838,7 @@ struct LeanExeConfig {
                 &rt::name("exeName"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -2086,10 +2002,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2101,10 +2014,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -2150,10 +2060,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2165,10 +2072,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -2214,10 +2118,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2229,10 +2130,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -2302,10 +2200,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2317,10 +2212,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -2414,10 +2306,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2429,10 +2318,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -2478,10 +2364,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2493,10 +2376,7 @@ struct LeanExeConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -2953,10 +2833,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -2968,10 +2845,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -3207,10 +3081,7 @@ struct PackageConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -3219,10 +3090,7 @@ struct PackageConfig {
                 &rt::name("testDriver"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -3259,10 +3127,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -3274,10 +3139,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -3311,10 +3173,7 @@ struct PackageConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -3323,10 +3182,7 @@ struct PackageConfig {
                 &rt::name("lintDriver"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -3363,10 +3219,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -3378,10 +3231,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -3470,10 +3320,7 @@ struct PackageConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -3482,10 +3329,7 @@ struct PackageConfig {
                 &rt::name("description"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -3522,10 +3366,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -3537,10 +3378,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -3574,10 +3412,7 @@ struct PackageConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -3586,10 +3421,7 @@ struct PackageConfig {
                 &rt::name("homepage"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -3621,10 +3453,7 @@ struct PackageConfig {
                     ),
                 ),
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         toml = d(
             enc = toml_enc_inst_encode_field_of_to_toml(
@@ -3633,10 +3462,7 @@ struct PackageConfig {
                 &rt::name("license"),
                 &LAKE_INST_TO_TOML_STRING,
             ),
-            eq = rt::field(
-                &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                2,
-            ),
+            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
         ),
         decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
     )]
@@ -3945,10 +3771,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -3960,10 +3783,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -4009,10 +3829,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -4024,10 +3841,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -4073,10 +3887,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -4088,10 +3899,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -4161,10 +3969,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -4176,10 +3981,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -4273,10 +4075,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -4288,10 +4087,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =
@@ -4337,10 +4133,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         toml = d(
@@ -4352,10 +4145,7 @@ struct PackageConfig {
             ),
             eq = array_inst_beq(
                 _,
-                rt::field(
-                    &(rt::field(&(rt::field(&(STRING_INST_LINEAR_ORDER_PACKAGE), 0)), 0)),
-                    2,
-                ),
+                inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_string_dec_eq_boxed())),
             ),
         ),
         decode = set(dec =

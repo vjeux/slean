@@ -24,8 +24,8 @@ pub fn lean_inst_inhabited_attribute_impl_default_lam_1(x_1: lean_obj::Obj, _x_2
         i1_1.clone(), i1_2.clone(), i1_3.clone(),); let i2_5: lean_obj::Obj = st_ref_get(&i2_3);
         let i2_6: lean_obj::Obj = i2_2.ctor().expect("a constructor").field(0).clone();
         let i2_7: lean_obj::Obj = i2_5.ctor().expect("a constructor").field(0).clone();
-        let i2_8: lean_obj::Obj = i2_6.ctor().expect("a constructor").field(2).clone(); let i2_9: u8 = 0u8;
-        let i2_10: lean_obj::Obj = call_l_lean_environment_setrecordingdeps(i2_7.clone(), i2_9);
+        let i2_8: lean_obj::Obj = i2_6.ctor().expect("a constructor").field(2).clone();
+        let i2_10: lean_obj::Obj = i2_7.clone();
         let i2_11: lean_obj::Obj = K_L_LEAN_ADDMESSAGECONTEXTPARTIAL___AT___00LEAN_THROWERROR___AT___00LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT_SPEC__0_SPEC__0___CLOSED__2.get().clone();
         let i2_12: lean_obj::Obj = K_L_LEAN_ADDMESSAGECONTEXTPARTIAL___AT___00LEAN_THROWERROR___AT___00LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT_SPEC__0_SPEC__0___CLOSED__5.get().clone();
         let i2_13: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [i2_10.clone(), i2_11.clone(), i2_12.clone(), i2_8.clone()],
@@ -152,8 +152,6 @@ pub fn lean_inst_inhabited_tag_attribute_default_lam_1(x_1: &lean_obj::Obj, _x_2
 }
 }
 lean_obj::import! {
-    fn call_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj,
-        a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
     fn call_l_lean_messagedata_ofname(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofName";
     fn call_l_lean_stringtomessagedata(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_stringToMessageData";
     pap fn pap_l_lean_instinhabitedenumattributes_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instInhabitedEnumAttributes_default___redArg___lam__0___boxed" / 3;

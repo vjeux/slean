@@ -634,7 +634,7 @@ pub mod lean_consts {
     use lean_obj::cst::{ctor, obj};
     lean_obj::import! {
         pap fn p_l_insttostringprod_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringProd___redArg___lam__0" / 3;
-        pap fn p_l_lean_datavalue_str_0() -> lean_obj::closure::Closure = "l_Lean_DataValue_str" / 1;
+        pap fn p_l_lean_datavalue_str_0() -> lean_obj::closure::Closure = "lean_data_value_to_string" / 1;
         pap fn p_l_lean_instcoebooldatavalue_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeBoolDataValue___lam__0___boxed" / 1;
         pap fn p_l_lean_instcoeintdatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeIntDataValue___lam__0" / 1;
         pap fn p_l_lean_instcoenamedatavalue_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeNameDataValue___lam__0" / 1;
