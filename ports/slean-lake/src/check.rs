@@ -1,5 +1,5 @@
 //! Lake.Check: the axiom and challenge/solution checks over exported environments
-//! (`Lake/Check/Util.lean`, `Lake/Check/Axioms.lean`, `Lake/Check/Compare.lean`).
+//! (`Lake/Check/Util.lean`, `Lake/Check/Axioms.lean`, `Lake/Check/Compare.lean`, Lean v4.37.0).
 
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::{ListApi, OptionApi};
@@ -176,30 +176,50 @@ impl std::hash::Hash for NameKey {
     }
 }
 
-/// `Lake.Check.usedAxioms env`: each axiom some constant refers to (not itself), with its first
-/// referrer in export order.
+/// `Lake.Check.usedAxioms env` (`Lake/Check/Axioms.lean`, v4.37): the axioms some other constant
+/// refers to, sorted by name (`Name.lt`), each paired with the least constant (by `Name.lt`) that
+/// refers to it. Neither depends on the order of the export.
 pub fn used_axioms(env: &Obj) -> LArray<Obj> {
     let order = env.ctor().expect("an ExportedEnv").field(1);
-    let mut seen = std::collections::HashSet::new();
-    let mut used = Vec::new();
+    // The `HashMap Name Name` of the axioms met so far, each with its least referrer.
+    let mut used: std::collections::HashMap<NameKey, Name> = std::collections::HashMap::new();
     for name in LArray::<Obj>::cast_ref(order).iter() {
         let name = Name::cast_ref(name).clone();
         let Some(info) = find_const(env, &name).cloned() else {
             continue;
         };
         let _ = run_for_used_consts::<()>(&info, &mut |r: &Name| {
+            // `runForUsedConsts` reports the constant itself, which is not an incoming reference.
             if !lean_types::externs::init::prelude::name_beq(r, &name)
                 && find_const(env, r).is_some_and(is_axiom)
-                && seen.insert(NameKey(r.clone()))
             {
-                used.push(
-                    Obj::new_ctor(0, [r.clone().into_obj(), name.clone().into_obj()], 0).finish(),
-                );
+                // `used.alter ref fun | some r => some (if name.lt r then name else r)
+                //                     | none => some name`
+                used.entry(NameKey(r.clone()))
+                    .and_modify(|least| {
+                        if name_lt(&name, least) {
+                            *least = name.clone();
+                        }
+                    })
+                    .or_insert_with(|| name.clone());
             }
             Ok(())
         });
     }
-    LArray::from_vec(used)
+    // `.toArray.qsort (·.1.lt ·.1)`: the keys are distinct names, which `Name.lt` orders totally.
+    let mut pairs: Vec<(Name, Name)> = used.into_iter().map(|(ax, r)| (ax.0, r)).collect();
+    pairs.sort_by(|a, b| slean_rt::containers::name::cmp(&a.0, &b.0));
+    LArray::from_vec(
+        pairs
+            .into_iter()
+            .map(|(ax, r)| Obj::new_ctor(0, [ax.into_obj(), r.into_obj()], 0).finish())
+            .collect(),
+    )
+}
+
+/// `Lean.Name.lt x y`: `Name.cmp x y == .lt`.
+fn name_lt(x: &Name, y: &Name) -> bool {
+    slean_rt::containers::name::cmp(x, y) == std::cmp::Ordering::Less
 }
 
 /// `Lake.Check.checkAxioms solution theoremTargets definitionTargets legalAxioms`: the targets
@@ -262,8 +282,9 @@ pub fn definition_hole_matches(challenge: &Obj, solution: &Obj) -> bool {
 
 /// `Lake.Check.compareAt challenge solution theoremTargets definitionTargets primitive`: the
 /// theorem targets' statements (theorems or axioms on both sides) and the definition targets'
-/// holes compared, then every constant they reach checked equal between challenge and solution
-/// (only the types of the targets' solutions).
+/// holes compared (each challenge definition a `sorry` under its binders, v4.37), then every
+/// constant they reach checked equal between challenge and solution (only the types of the
+/// targets' solutions).
 #[lean_obj::lean_export("Lake.Check.compareAt", boxed)]
 pub fn compare_at(
     challenge: lean_types::lean_export::parse::ExportedEnv,
@@ -333,6 +354,20 @@ pub fn compare_at(
                     name_str(t)
                 ));
             };
+            // v4.37: `unless challengeConst.value.getLambdaBody.isAppOf ``sorryAx`.
+            use lean_types::lean::declaration::DefinitionValApi;
+            let challenge_value =
+                lean_types::lean::declaration::DefinitionVal::cast_ref(field(c, 0)).value();
+            let sorry_ax = Name::str(Name::anonymous(), LString::new("sorryAx"));
+            if !slean_lean::data::vocab::expr::is_app_of(
+                &slean_lean::data::vocab::expr2::get_lambda_body(challenge_value),
+                &sorry_ax,
+            ) {
+                return Err(format!(
+                    "Challenge definition is not sorried: '{}'",
+                    name_str(t)
+                ));
+            }
             if !definition_hole_matches(field(c, 0), field(s, 0)) {
                 return Err(format!(
                     "Const does not match between challenge and target '{}'",
