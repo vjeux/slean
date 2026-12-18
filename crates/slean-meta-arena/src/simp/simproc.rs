@@ -230,6 +230,15 @@ const IMPLEMENTED: &[&str] = &[
     "Lean.Meta.Grind.Arith.normIntOfNatInst",
     "Lean.Meta.Grind.simpForall",
     "Lean.Meta.Grind.simpExists",
+    "Nat.reduceDvd",
+    "Int.reduceDvd",
+    "Int.reduceNegSucc",
+    "Int.reduceOfNat",
+    "Int.reduceNatCast",
+    "Int.reduceNatCast'",
+    "Int.reduceAbs",
+    "Int.reduceToNat",
+    "List.reduceReplicate",
 ];
 
 /// A simproc of the context's arrays that the engine does not implement and that runs on every
@@ -346,6 +355,21 @@ fn run<C: SimpHost>(
         "Lean.Meta.Grind.Arith.normNatCastInst" => norm_inst(chk, s, e, 1, NormInst::IntNatCast)?,
         "Lean.Meta.Grind.Arith.normNatOfNatInst" => norm_of_nat_inst(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntOfNatInst" => norm_of_nat_inst(chk, e, true)?,
+        "Nat.reduceDvd" => reduce_dvd(chk, e, false)?,
+        "Int.reduceDvd" => reduce_dvd(chk, e, true)?,
+        "Int.reduceNegSucc" => int_of_ctor(chk, e, "Int.negSucc")?,
+        "Int.reduceOfNat" => int_of_ctor(chk, e, "Int.ofNat")?,
+        "Int.reduceNatCast" => int_nat_cast(chk, e, "NatCast.natCast")?,
+        "Int.reduceNatCast'" => int_nat_cast(chk, e, "Nat.cast")?,
+        "Int.reduceAbs" => int_to_nat_op(chk, e, "Int.natAbs", |v| v.magnitude().clone())?,
+        "Int.reduceToNat" => int_to_nat_op(chk, e, "Int.toNat", |v| {
+            if v.sign() == num_bigint::Sign::Minus {
+                BigUint::ZERO
+            } else {
+                v.magnitude().clone()
+            }
+        })?,
+        "List.reduceReplicate" => list_reduce_replicate(chk, e)?,
         "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
@@ -2201,4 +2225,136 @@ fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
         }
     }
     Ok(Step::Continue(None))
+}
+
+// ---------------------------------------------------------------------------------------------
+// More literal simprocs: `Nat.reduceDvd`, BuiltinSimprocs/Int.lean's `reduceDvd`,
+// `reduceNegSucc`, `reduceOfNat`, `reduceNatCast(')`, `reduceAbs`, `reduceToNat`, and
+// BuiltinSimprocs/List.lean's `reduceReplicate`.
+
+/// `Nat.reduceDvd` / `Int.reduceDvd`: two literals at the standard instance (`matchesInstance`)
+/// decide by the remainder (`eagerReflBoolTrue` proofs).
+fn reduce_dvd<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<Step> {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Dvd.dvd", 4) else {
+        return Ok(Step::Continue(None));
+    };
+    let (i, x, y) = (a[1], a[2], a[3]);
+    let inst = mk_const(chk, if int { "Int.instDvd" } else { "Nat.instDvd" }, &[]);
+    if !crate::offset::matches_instance(chk, i, inst)? {
+        return Ok(Step::Continue(None));
+    }
+    let divides = if int {
+        let Some(va) = int_from_expr(chk, x)? else {
+            return Ok(Step::Continue(None));
+        };
+        let Some(vb) = int_from_expr(chk, y)? else {
+            return Ok(Step::Continue(None));
+        };
+        int_ediv_emod(vb, va).1.sign() == num_bigint::Sign::NoSign
+    } else {
+        let Some(va) = from_expr(chk, x)? else {
+            return Ok(Step::Continue(None));
+        };
+        let Some(vb) = from_expr(chk, y)? else {
+            return Ok(Step::Continue(None));
+        };
+        let r = if va == BigUint::ZERO { vb } else { &vb % &va };
+        r == BigUint::ZERO
+    };
+    let (c, thm) = match (int, divides) {
+        (false, true) => ("True", "Nat.dvd_eq_true_of_mod_eq_zero"),
+        (false, false) => ("False", "Nat.dvd_eq_false_of_mod_ne_zero"),
+        (true, true) => ("True", "Int.dvd_eq_true_of_mod_eq_zero"),
+        (true, false) => ("False", "Int.dvd_eq_false_of_mod_ne_zero"),
+    };
+    let k = mk_const(chk, thm, &[]);
+    let refl = crate::simp_arith::eager_refl_bool_true(chk);
+    let proof = chk.st.mk_apps(k, &[x, y, refl]);
+    let expr = mk_const(chk, c, &[]);
+    Ok(Step::Done(Res {
+        expr,
+        proof: Some(proof),
+        cache: true,
+    }))
+}
+
+/// `Int.reduceNegSucc` / `Int.reduceOfNat`: a constructor of a literal is its value.
+fn int_of_ctor<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctor: &'static str) -> R<Step> {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, ctor, 1) else {
+        return Ok(Step::Continue(None));
+    };
+    let Some(n) = from_expr(chk, a[0])? else {
+        return Ok(Step::Continue(None));
+    };
+    let v = BigInt::from(n);
+    let v = if ctor == "Int.negSucc" {
+        -(v + BigInt::from(1u32))
+    } else {
+        v
+    };
+    Ok(done(int_to_expr(chk, &v)))
+}
+
+/// `Int.reduceNatCast` / `reduceNatCast'` (`reduceNatCastCore`): the cast of a literal at
+/// `instNatCastInt` is its value.
+fn int_nat_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, head: &'static str) -> R<Step> {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, head, 3) else {
+        return Ok(Step::Continue(None));
+    };
+    let (inst, x) = (a[1], a[2]);
+    let Some(n) = from_expr(chk, x)? else {
+        return Ok(Step::Continue(None));
+    };
+    if !is_const(chk, inst, "instNatCastInt") {
+        return Ok(Step::Continue(None));
+    }
+    Ok(done(int_to_expr(chk, &BigInt::from(n))))
+}
+
+/// `reduceNatCore declName op`: `Int.natAbs`/`Int.toNat` of a literal, a `Nat` literal.
+fn int_to_nat_op<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    head: &'static str,
+    op: impl Fn(&BigInt) -> BigUint,
+) -> R<Step> {
+    if !is_app_of_arity(chk, e, head, 1) {
+        return Ok(Step::Continue(None));
+    }
+    let ExprView::App(_, x) = chk.st.expr_view(e) else {
+        return Ok(Step::Continue(None));
+    };
+    let Some(v) = int_from_expr(chk, x)? else {
+        return Ok(Step::Continue(None));
+    };
+    Ok(done(nat_lit(chk, &op(&v))))
+}
+
+/// `List.reduceReplicate`: `replicate n x` of a literal `n` is the list literal
+/// (`mkListLit`, at `getDecLevel α`).
+fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "List.replicate", 3) else {
+        return Ok(Step::Continue(None));
+    };
+    let (alpha, n, x) = (a[0], a[1], a[2]);
+    let Some(n) = from_expr(chk, n)? else {
+        return Ok(Step::Continue(None));
+    };
+    let Some(count) = u64::try_from(&n).ok().filter(|&k| k <= 1 << 16) else {
+        return decline("simp: List.reduceReplicate of a long list");
+    };
+    // `getDecLevel α`: the level of `α`'s sort, normalized, minus one.
+    let l = get_level(chk, alpha)?;
+    let l = crate::level::normalize(chk, l);
+    let LevelView::Succ(u) = chk.st.level_view(l) else {
+        return decline("simp: getDecLevel of a level without a successor");
+    };
+    let nil_c = mk_const(chk, "List.nil", &[u]);
+    let mut list = chk.st.mk_app(nil_c, alpha);
+    let cons_c = mk_const(chk, "List.cons", &[u]);
+    let cons = chk.st.mk_app(cons_c, alpha);
+    for _ in 0..count {
+        list = chk.st.mk_apps(cons, &[x, list]);
+    }
+    Ok(done(list))
 }

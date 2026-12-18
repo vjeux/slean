@@ -113,6 +113,24 @@ example (xs : List Nat) (h : xs = [1, 2]) : xs.length = 2 := by grind
 example (f : Nat → Nat) (h : ∀ x, f x = x + 1) : f 2 = 3 := by grind
 
 example (p : Prop) (q : Nat → Prop) (h : p → ∀ x, q x) (hp : p) : q 5 := by grind
+
+example : (6 : Nat) ∣ 18 := by simp
+
+example : ¬ ((4 : Nat) ∣ 18) := by simp
+
+example : (-3 : Int) ∣ 12 := by simp
+
+example (f : Int → Nat) : f (Int.negSucc 4) = f (-5) := by simp
+
+example (f : Int → Nat) : f (Int.ofNat 3) = f 3 := by simp
+
+example (f : Int → Nat) : f ((3 : Nat) : Int) = f 3 := by simp
+
+example (f : Nat → Nat) : f (Int.natAbs (-7)) = f 7 := by simp
+
+example (f : Nat → Nat) : f (Int.toNat (-7)) = f 0 := by simp
+
+example (f : List Nat → Nat) : f (List.replicate 3 1) = f [1, 1, 1] := by simp
 "
 
 /-- The simp shadow's count on standard error, when it reports a differing call. -/

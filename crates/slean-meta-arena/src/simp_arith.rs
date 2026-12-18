@@ -1246,7 +1246,7 @@ fn mk_expected_prop_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: ExprId, e: Ex
 }
 
 /// `eagerReflBoolTrue`: `eagerReduce (Eq Bool true true) (Eq.refl Bool true)`.
-fn eager_refl_bool_true<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> ExprId {
+pub(crate) fn eager_refl_bool_true<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> ExprId {
     let one = level_one(chk);
     let er = cnst(chk, "eagerReduce", &[LevelId::ZERO]);
     let eq = cnst(chk, "Eq", &[one]);
