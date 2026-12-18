@@ -131,7 +131,7 @@ pub const INTERNAL_VARS: &[Entry] = &[
 pub const LOG_AREAS: &[Entry] = &[
     e(
         "zygote",
-        "The worker zygote: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time.",
+        "The worker zygote and fork server: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time; in a fork server run's `lean`, the CPU time and peak memory of the process forked for it (spec 042 FR4).",
     ),
     e(
         "import-census",
@@ -427,6 +427,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "region-cache-max-gb",
         "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 017 FR49).",
+    ),
+    e(
+        "fork-server",
+        "`on`: a `lean FILE.lean` run is forked from the per-user fork server of its environment (spec 042 FR4), until the benchmark of every use case (vjeux, Dec 17) picks; then this key goes (spec 006 FR11).",
     ),
     e(
         "slean-writer",

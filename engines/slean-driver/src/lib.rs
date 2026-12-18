@@ -27,6 +27,9 @@ mod build_cli;
 /// slean-lean's port at startup.
 mod cadical_search;
 mod export;
+/// spec 042 FR4: the per-user fork server of `lean FILE.lean` runs.
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod fork_server;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
@@ -343,6 +346,17 @@ pub fn main() {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         if let Some(code) = worker_zygote::shim(&rest) {
+            std::process::exit(code);
+        }
+    }
+    // spec 042 FR4: a run of a file, forked from the fork server of its environment.
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    {
+        let rest: Vec<String> = args[1..]
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if let Some(code) = fork_server::client(&rest) {
             std::process::exit(code);
         }
     }

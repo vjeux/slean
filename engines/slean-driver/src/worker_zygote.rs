@@ -34,15 +34,26 @@ pub const FLAG: &str = "--slean-worker-zygote";
 /// The variable that makes `lean --worker` a shim: the zygote's socket.
 pub const ENV: &str = "SLEAN_INTERNAL_WORKER_ZYGOTE";
 
-/// `lean --slean-worker-zygote <socket>`; returns the exit code.
+/// `lean --slean-worker-zygote <socket> --idle <seconds>`: a fork server (spec 042 FR4), kept
+/// while it is used instead of while its parent lives.
+pub const IDLE_FLAG: &str = "--idle";
+
+/// `lean --slean-worker-zygote <socket> [--idle <seconds>]`; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
-    let [socket] = args else {
-        eprintln!("usage: lean {FLAG} <socket>");
-        return 2;
+    let (socket, idle) = match args {
+        [socket] => (socket, None),
+        [socket, flag, secs] if flag == IDLE_FLAG && secs.parse::<u64>().is_ok() => (
+            socket,
+            secs.parse().ok().map(std::time::Duration::from_secs),
+        ),
+        _ => {
+            eprintln!("usage: lean {FLAG} <socket> [{IDLE_FLAG} <seconds>]");
+            return 2;
+        }
     };
     // spec 011 FR32: its preloads, then each worker's import, in processes forked from it
     slean_olean_abi::reader::share_regions();
-    match serve(Path::new(socket)) {
+    match serve(Path::new(socket), idle) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("slean worker zygote: {e}");
@@ -68,9 +79,12 @@ struct Zygote {
     workers: Vec<Worker>,
 }
 
-fn serve(socket: &Path) -> Result<(), String> {
+/// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
+/// server (`idle`), until it served none for that long.
+fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String> {
     // The watchdog that started the zygote: the zygote ends once it is gone.
     let parent = nix::unistd::getppid();
+    let mut active = std::time::Instant::now();
     slean_rt::startup::init_fork_server()?;
     // spec 042 FR2: the zygote's imports validate their files on its own thread: worker threads would
     // outlive them and refuse every later fork.
@@ -112,9 +126,16 @@ fn serve(socket: &Path) -> Result<(), String> {
                 Err(nix::errno::Errno::EINTR) => continue,
                 Err(e) => return Err(format!("poll: {e}")),
             }
-            if nix::unistd::getppid() != parent {
+            let done = match idle {
+                None => nix::unistd::getppid() != parent,
+                Some(idle) => z.workers.is_empty() && active.elapsed() > idle,
+            };
+            if done {
                 let _ = std::fs::remove_file(socket);
                 return Ok(());
+            }
+            if !z.workers.is_empty() {
+                active = std::time::Instant::now();
             }
             let ready = |f: &PollFd| f.revents().is_some_and(|r| !r.is_empty());
             let hung_up: Vec<nix::unistd::Pid> = z
@@ -135,6 +156,7 @@ fn serve(socket: &Path) -> Result<(), String> {
         }
         z.reap();
         if accept {
+            active = std::time::Instant::now();
             match z.listener.accept() {
                 Ok((conn, _)) => {
                     if let Some(w) = z.start_worker(conn) {
@@ -189,7 +211,7 @@ impl Zygote {
         };
         // spec 042 FR3: the modules the worker's file imports, built ahead from their packs here,
         // where every later worker shares them (pure data: no environment, no initializer).
-        if let Some(file) = args.last().and_then(|u| file_of_uri(u)) {
+        if let Some(file) = args.last().and_then(|u| file_of_arg(u, Path::new(cwd))) {
             let t = std::time::Instant::now();
             match slean_lean::env::pack_read::preload_file(&file) {
                 Ok(n) => slean_base::logln!(
@@ -239,11 +261,15 @@ impl Zygote {
         }
     }
 
-    /// Answers the requests whose workers exited with their status.
+    /// Answers the requests whose workers exited with their status, and what they used (spec 042
+    /// FR4: the CPU time and peak memory of the worker, `SLEAN_LOG=zygote` in its shim).
     fn reap(&mut self) {
+        use nix::sys::resource::{UsageWho, getrusage};
         use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
         loop {
-            let (pid, v) = match waitpid(None, Some(WaitPidFlag::WNOHANG)) {
+            // The children's usage before and after one is reaped: that child's.
+            let before = getrusage(UsageWho::RUSAGE_CHILDREN).ok();
+            let (pid, mut v) = match waitpid(None, Some(WaitPidFlag::WNOHANG)) {
                 Ok(WaitStatus::Exited(pid, code)) => (pid, serde_json::json!({ "code": code })),
                 Ok(WaitStatus::Signaled(pid, sig, _)) => {
                     (pid, serde_json::json!({ "signal": sig as i32 }))
@@ -255,6 +281,12 @@ impl Zygote {
                     return;
                 }
             };
+            if let (Some(b), Ok(a)) = (before, getrusage(UsageWho::RUSAGE_CHILDREN)) {
+                let us = |t: nix::sys::time::TimeVal| t.tv_sec() * 1_000_000 + t.tv_usec();
+                v["user_us"] = (us(a.user_time()) - us(b.user_time())).into();
+                v["sys_us"] = (us(a.system_time()) - us(b.system_time())).into();
+                v["maxrss_kb"] = a.max_rss().into();
+            }
             if let Some(k) = self.workers.iter().position(|w| w.pid == pid) {
                 let w = self.workers.swap_remove(k);
                 answer(&w.conn, v);
@@ -329,8 +361,8 @@ pub fn shim(args: &[String]) -> Option<i32> {
     shim_with(Path::new(&zygote), args)
 }
 
-/// [`shim`] with the zygote's socket `zygote`.
-fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
+/// [`shim`] with the zygote's socket `zygote` (a fork server's too, spec 042 FR4).
+pub fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
     let cwd = std::env::current_dir().ok()?;
     let sock = own_socket_path(zygote);
     let _ = std::fs::remove_file(&sock);
@@ -364,12 +396,17 @@ fn run_fresh(args: &[String], input: &[u8]) -> i32 {
     let Ok(exe) = std::env::current_exe() else {
         return 1;
     };
-    let Ok(mut child) = Command::new(exe)
-        .args(args)
-        .env_remove(ENV)
-        .stdin(Stdio::piped())
-        .spawn()
-    else {
+    let mut cmd = Command::new(exe);
+    cmd.args(args).env_remove(ENV).stdin(Stdio::piped());
+    // spec 042 FR4: a fork server's run that runs fresh runs without the server.
+    if let Ok(tune) = std::env::var("SLEAN_TUNE") {
+        let kept: Vec<&str> = tune
+            .split(',')
+            .filter(|kv| !kv.starts_with("fork-server="))
+            .collect();
+        cmd.env("SLEAN_TUNE", kept.join(","));
+    }
+    let Ok(mut child) = cmd.spawn() else {
         return 1;
     };
     let Some(mut stdin) = child.stdin.take() else {
@@ -474,6 +511,16 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> (i32, Op
                 }
                 Ok(_) => {
                     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) {
+                        if let Some(u) = v.get("user_us").and_then(|u| u.as_i64()) {
+                            let n = |k: &str| v.get(k).and_then(|x| x.as_i64()).unwrap_or(0);
+                            slean_base::logln!(
+                                "zygote",
+                                "worker used {:.3} s user, {:.3} s system, peak {} KB",
+                                u as f64 / 1e6,
+                                n("sys_us") as f64 / 1e6,
+                                n("maxrss_kb")
+                            );
+                        }
                         if let Some(c) = v.get("code").and_then(|c| c.as_i64()) {
                             status = Some(c as i32);
                         } else if let Some(s) = v.get("signal").and_then(|s| s.as_i64()) {
@@ -604,6 +651,16 @@ pub(crate) fn preload(file: &Path) {
 
 /// The local path of a `file://` URI (percent-escapes decoded), as the watchdog names a worker's
 /// file.
+/// The file a worker's last argument names: a language server worker's `file://` URI, or a
+/// fork server run's `.lean` path (spec 042 FR4) relative to its directory `cwd`.
+fn file_of_arg(arg: &str, cwd: &Path) -> Option<PathBuf> {
+    if arg.starts_with("file://") {
+        return file_of_uri(arg);
+    }
+    let path = cwd.join(arg);
+    (arg.ends_with(".lean") && path.is_file()).then_some(path)
+}
+
 fn file_of_uri(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
     let bytes = rest.as_bytes();

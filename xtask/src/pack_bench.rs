@@ -3,10 +3,13 @@
 //! tradeoff shown). Each scenario runs with each configuration on the same machine:
 //! - `stock`: Lean v4.36.0 (elan's toolchain) on its `.olean` files;
 //! - `slean`: slean's toolchain (`cargo xtask slean`) on the same `.olean` files;
-//! - `pack`: the same slean binary on module packs (`cargo xtask pack-convert` of the core and of
-//!   every package: spec 017 FR50), read through the stock adapter (P1a: every imported module
-//!   written back to regions as it is read);
-//! - `pack-lazy`: P1b's lazy fields, "n/a" until it is built.
+//! - `pack`: the same slean binary on package packs (`cargo xtask pack-convert` of the core and of
+//!   every package, merged by `pack-package`: the core's `lib/lean/core.slean`, each package's
+//!   `<pkg>.package.slean`; spec 017 FR53, FR54), each module built from the pack's rows;
+//! - `slean + server`, `pack + server`: the same, each `lean FILE.lean` forked from the fork
+//!   server of the configuration's environment (spec 042 FR4); its cells add the CPU time and
+//!   peak memory of the forked process, which `perf stat` of the `lean` that asked for it does
+//!   not count. Scenarios that run no `lean FILE.lean` (1, 6, 7, 10) are as without the server.
 //!
 //! Every row reports wall time, `instructions:u`, `instructions:k` and peak RSS (`perf stat` of
 //! the command, its children included; RSS from `wait4`), and the disk each configuration holds.
@@ -22,8 +25,8 @@ pub const USAGE: &str =
       spec 017 DEC-9: the slean pack's benchmark of every use case (vjeux, Dec 17): scenarios
       (2) warm `import Lean` / `import Mathlib`, (3) a one-file `lean -o` (write cost, size,
       reload), (7) the stock `.olean` edge (foreign `.olean` files read cold, `SLEAN_OLEAN=1`
-      export), each with stock Lean v4.36.0, slean, slean on module packs (P1a) and P1b (n/a
-      until built): wall, instructions:u, instructions:k, peak RSS, and disk. DIR is a Lake
+      export), each with stock Lean v4.36.0, slean, slean on package packs, and both with the
+      fork server: wall, instructions:u, instructions:k, peak RSS, and disk. DIR is a Lake
       workspace's `.lake/packages` holding mathlib and its dependencies, built (`.olean`
       files); the packs are made once under the work directory (default
       target/pack-bench). Scenario (1): the download of the core and of the packages (stock and
@@ -41,6 +44,54 @@ pub const USAGE: &str =
       closure, its expression rows read in place), on RAYON_NUM_THREADS threads (default 24).
 ";
 
+/// spec 042 FR4: the environment of a fork server configuration: the fork server on, a runtime
+/// directory of its own under `work` (its server's socket), and the log its runs' usage goes to.
+fn server_env(work: &Path, n: &str) -> Vec<(String, String)> {
+    vec![
+        ("SLEAN_TUNE".into(), "fork-server=on".into()),
+        (
+            "XDG_RUNTIME_DIR".into(),
+            work.join(format!("run-{n}")).to_string_lossy().into_owned(),
+        ),
+        (
+            "SLEAN_LOG".into(),
+            format!("zygote={}", work.join(format!("zygote-{n}.log")).display()),
+        ),
+    ]
+}
+
+/// Whether a configuration runs its files forked from a fork server.
+fn served(c: &Config) -> bool {
+    c.name.ends_with("+ server")
+}
+
+/// Stops the fork servers the configurations' runs started (their sockets under `work`'s
+/// runtime directories), by their pids.
+fn stop_servers(work: &Path) {
+    let Ok(procs) = std::fs::read_dir("/proc") else {
+        return;
+    };
+    for p in procs.flatten() {
+        let Ok(pid) = p.file_name().to_string_lossy().parse::<i32>() else {
+            continue;
+        };
+        let Ok(cmd) = std::fs::read(p.path().join("cmdline")) else {
+            continue;
+        };
+        let args: Vec<String> = cmd
+            .split(|&b| b == 0)
+            .map(|a| String::from_utf8_lossy(a).into_owned())
+            .collect();
+        let ours = args.iter().any(|a| a == "--slean-worker-zygote")
+            && args
+                .iter()
+                .any(|a| Path::new(a).starts_with(work) && a.ends_with(".sock"));
+        if ours {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+        }
+    }
+}
+
 /// One measured run.
 #[derive(Clone, Copy, Debug, Default)]
 struct Run {
@@ -48,6 +99,9 @@ struct Run {
     instr_u: u64,
     instr_k: u64,
     rss_mb: f64,
+    /// A fork server configuration's run: the CPU seconds (user, system) and peak MB of the
+    /// process forked for it (spec 042 FR4, its `lean`'s `SLEAN_LOG=zygote`).
+    forked: Option<(f64, f64, f64)>,
 }
 
 /// A configuration: a `lean` binary and the search path it imports from.
@@ -100,7 +154,7 @@ fn measure_program(
 ) -> Result<Run, String> {
     use wait4::Wait4;
     let mut cmd = Command::new("perf");
-    // A run past the limit is stopped and reported as such (P1a's eager import of Mathlib).
+    // A run past the limit is stopped and reported as such.
     cmd.args([
         "stat",
         "-x,",
@@ -121,6 +175,18 @@ fn measure_program(
     for (k, v) in env {
         cmd.env(k, v);
     }
+    // spec 042 FR4: a fork server configuration's `lean` logs what the process forked for the
+    // run used; what it logs during this run is read after it.
+    let zygote_log = env.iter().find_map(|(k, v)| {
+        (k == "SLEAN_LOG")
+            .then(|| v.split(',').find_map(|a| a.strip_prefix("zygote=")))
+            .flatten()
+            .map(PathBuf::from)
+    });
+    let log_at = zygote_log
+        .as_ref()
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map_or(0, |m| m.len());
     let start = Instant::now();
     let mut child = cmd.spawn().map_err(|e| format!("perf stat: {e}"))?;
     let mut err = String::new();
@@ -145,11 +211,26 @@ fn measure_program(
             err.lines().rev().take(12).collect::<Vec<_>>().join("\n")
         ));
     }
+    let forked = zygote_log.and_then(|p| {
+        let text = std::fs::read(&p).ok()?;
+        let text = String::from_utf8_lossy(text.get(log_at as usize..)?).into_owned();
+        // "worker used U s user, S s system, peak K KB"
+        let line = text.lines().rev().find(|l| l.contains("worker used "))?;
+        let nums: Vec<f64> = line
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .filter_map(|w| w.parse().ok())
+            .collect();
+        match nums[..] {
+            [u, k, kb, ..] => Some((u, k, kb / 1024.0)),
+            _ => None,
+        }
+    });
     Ok(Run {
         wall_s,
         instr_u: count_of(&err, "instructions:u").unwrap_or(0),
         instr_k: count_of(&err, "instructions:k").unwrap_or(0),
         rss_mb: usage.rusage.maxrss as f64 / (1024.0 * 1024.0),
+        forked,
     })
 }
 
@@ -305,13 +386,21 @@ fn package_libs(packages: &Path) -> Vec<(String, PathBuf)> {
 /// A table row's cell: the run, or why there is none.
 fn cell(r: &Result<Run, String>) -> String {
     match r {
-        Ok(r) => format!(
-            "{:.2} s, {:.2} G u, {:.2} G k, {:.0} MB",
-            r.wall_s,
-            r.instr_u as f64 / 1e9,
-            r.instr_k as f64 / 1e9,
-            r.rss_mb
-        ),
+        Ok(r) => {
+            let mut c = format!(
+                "{:.2} s, {:.2} G u, {:.2} G k, {:.0} MB",
+                r.wall_s,
+                r.instr_u as f64 / 1e9,
+                r.instr_k as f64 / 1e9,
+                r.rss_mb
+            );
+            if let Some((u, k, mb)) = r.forked {
+                c.push_str(&format!(
+                    "; forked: {u:.2} s user, {k:.2} s system, {mb:.0} MB"
+                ));
+            }
+            c
+        }
         Err(e) => format!(
             "n/a ({})",
             e.lines()
@@ -421,12 +510,22 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             env: cache("pack"),
             missing: None,
         },
+        // spec 042 FR4: each `lean FILE.lean` forked from the fork server of the configuration's
+        // environment (a runtime directory of its own, its runs' usage logged), started by its
+        // first run.
         Config {
-            name: "pack-lazy (P1b)",
-            lean: PathBuf::new(),
-            lean_path: vec![],
-            env: vec![],
-            missing: Some("P1b not built".into()),
+            name: "slean + server",
+            lean: slean_tc.join("bin/lean"),
+            lean_path: olean_path.clone(),
+            env: [cache("slean"), server_env(&work, "slean")].concat(),
+            missing: (!slean_tc.join("bin/lean").exists()).then(|| "run cargo xtask slean".into()),
+        },
+        Config {
+            name: "pack + server",
+            lean: pack_tc.join("bin/lean"),
+            lean_path: pack_path.clone(),
+            env: [cache("pack"), server_env(&work, "pack")].concat(),
+            missing: None,
         },
     ];
     // `--configs stock,slean`: the others skipped (their cells say so).
@@ -449,11 +548,17 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     table.push_str(" |\n|---|");
     table.push_str(&"---|".repeat(configs.len()));
     table.push('\n');
+    // The scenarios that run no `lean FILE.lean` (the download, the language server, the stock
+    // `.olean` edge, the kernel's check) are as without the fork server.
+    let unserved = ["1.", "6.", "7.", "10."];
     let row = |label: &str, f: &dyn Fn(&Config) -> Result<Run, String>| -> String {
         let cells: Vec<String> = configs
             .iter()
             .map(|c| match &c.missing {
                 Some(m) => format!("n/a ({m})"),
+                None if served(c) && unserved.iter().any(|p| label.starts_with(p)) => {
+                    "n/a (as without the server)".into()
+                }
                 None => cell(&f(c)),
             })
             .collect();
@@ -504,12 +609,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                 "BenchMod.slean"
             }
         };
-        let tune = |c: &Config| {
-            if c.name.starts_with("pack") {
-                "slean-writer=pack"
-            } else {
-                ""
-            }
+        let tune = |c: &Config| match (c.name.starts_with("pack"), served(c)) {
+            (true, true) => "fork-server=on,slean-writer=pack",
+            (true, false) => "slean-writer=pack",
+            (false, true) => "fork-server=on",
+            (false, false) => "",
         };
         table.push_str(&row("3. `lean -o` Mathlib.Order.Basic", &|c| {
             let env: Vec<(&str, &str)> = if tune(c).is_empty() {
@@ -646,7 +750,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let pack_core = module_bytes(&pack_tc.join("lib/lean"));
     let pack_pkgs = module_bytes(&pack_libs);
     table.push_str(&format!(
-        "| disk: module files (core + packages) + caches | {} + {} | {} + {} + caches {} | {} + {} + caches {} | n/a |\n",
+        "| disk: module files (core + packages) + caches | {} + {} | {} + {} + caches {} | {} + {} + caches {} | as slean | as the pack |\n",
         mb(olean_core),
         mb(olean_pkgs),
         mb(module_bytes(&slean_tc.join("lib/lean"))),
@@ -658,6 +762,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     ));
     println!("\n{table}");
     std::fs::write(work.join("table.md"), &table).map_err(|e| e.to_string())?;
+    stop_servers(&work);
     Ok(())
 }
 
@@ -939,6 +1044,9 @@ fn scenario_6(configs: &[Config]) -> String {
         .map(|c| {
             if let Some(m) = &c.missing {
                 return format!("n/a ({m})");
+            }
+            if served(c) {
+                return "n/a (as without the server)".into();
             }
             let lp = match std::env::join_paths(&c.lean_path) {
                 Ok(p) => p.to_string_lossy().into_owned(),

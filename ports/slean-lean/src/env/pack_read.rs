@@ -1113,9 +1113,11 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
     }
     let n = jobs.len();
     let before = task_count();
+    // At most 8: each thread's memo of a package pack builds again the rows its modules share
+    // with another thread's modules (more threads, more copies of the shared rows).
     let threads = std::thread::available_parallelism()
         .map_or(1, |p| p.get())
-        .clamp(1, 32);
+        .clamp(1, 8);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failed = std::sync::Mutex::new(None);
     std::thread::scope(|scope| {
@@ -1142,7 +1144,7 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
                     }
                 }
                 // This thread's packs, opened for the build, go with it.
-                forget_open();
+                release_open();
             });
         }
     });
@@ -1214,8 +1216,10 @@ impl PackMat {
     }
 }
 
-/// Drops this thread's open packs (their objects stay alive through the parts that hold them).
-fn forget_open() {
+/// spec 017 FR54: drops this thread's open packs (an import that has read every part, a
+/// zygote's build thread at its end): their memos, whose objects stay alive through the parts
+/// that hold them (kept for the process's later imports), and their mappings.
+pub fn release_open() {
     OPEN.with(|o| {
         for (_, p) in o.borrow_mut().drain() {
             if let Ok(p) = Rc::try_unwrap(p) {

@@ -2453,6 +2453,9 @@ fn import_modules_body(
             false,
             &st_ref,
         )?;
+        // spec 017 FR54: every part is read: the packs opened for it are let go of (their memos
+        // and mappings), the parts built from them kept for later imports of the process.
+        crate::env::pack_read::release_open();
         let s = ImportState::from_obj(
             lean_types::externs::init::system::st::r_ref_get_(&st_ref).into_obj(),
         );
