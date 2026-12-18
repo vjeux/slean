@@ -1336,12 +1336,13 @@ pub fn test_toolchain(
     src: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let mut k = KeyBuilder::new("test-toolchain");
+    // 9: a directory of the merged `lib` is a directory of hard links (pkg/lean-beam copies one).
     // 8: merge slean's `lib/lean` & `include/lean` with the reference's C++/LLVM runtime files so
     // a `--no-stock` toolchain's staged `bin/clang` still finds `lib/libc++.so.1` and `include/lean/lean.h`
     // is slean's. 7: slean's side takes slean's own `lib` when slean's toolchain has one (spec 035 FR10).
     // 6: slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
     // linked lake is a relative link, as shipped. 4: one directory per binary.
-    k.u64(8).str(&ctx.reference.dir.to_string_lossy());
+    k.u64(9).str(&ctx.reference.dir.to_string_lossy());
     // spec 035 FR10: slean's toolchain carries Lean's libraries of its own (its `libleanshared`,
     // under the stock shared names: `libLake_shared.so` a link to it; for the default Lean version
     // `libslean_rt_static.a` and no stock C++ library), which slean's tools load and link programs
@@ -1400,8 +1401,15 @@ pub fn test_toolchain(
                 } else {
                     le.path()
                 };
-                crate::fetch::symlink_any(&src_entry, &dst_lib.join(&lname))
-                    .map_err(|e| e.to_string())?;
+                // A directory is made again of hard links: a test that copies it gets files, not a
+                // link out of its copy (Lean's tests/pkg/lean-beam copies `lib/lean-beam` and refuses
+                // a component whose path escapes the copy, Dec 18).
+                if src_entry.is_dir() {
+                    crate::fetch::link_tree(&src_entry, &dst_lib.join(&lname))?;
+                } else {
+                    crate::fetch::symlink_any(&src_entry, &dst_lib.join(&lname))
+                        .map_err(|e| e.to_string())?;
+                }
             }
             continue;
         }
