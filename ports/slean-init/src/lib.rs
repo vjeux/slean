@@ -37,11 +37,9 @@
 //!   table.
 //! - **Instance closed terms and instance builders** (`instHashableName`, `Name.instBEq`, ...):
 //!   never as a Rust closure (`Closure::from_fn`, an external object). Reachable from Init's
-//!   environment, such an object keeps `lean` from saving its import image ("external objects
-//!   cannot be compacted"), so every run imports again (the gate's startup check, +70% on
-//!   frontend's first batch). The closed ones are their modules' `lean_consts` constants (spec 016
-//!   FR70), partial applications of their lambdas' symbols. Check: `SLEAN_DEBUG=image-sync
-//!   SLEAN_LOG=image=/tmp/img.log lean empty.lean` logs a save, then a hit on the next run.
+//!   environment, such an object cannot be compacted ("external objects cannot be compacted":
+//!   `--incr-save` snapshots, a fork server's frozen environment). The closed ones are their
+//!   modules' `lean_consts` constants, partial applications of their lambdas' symbols.
 //! - **No `.ir`** (spec 002 FR30, DEC-15): every Init and Std declaration Rust reaches is ported to
 //!   Rust here; nothing of Lean's compiled `.ir` stands in for it, linked or resolved at run time.
 //!

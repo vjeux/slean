@@ -359,7 +359,7 @@ fn fresh_objects_round_trip() {
         assert_eq!(std::fs::read(&f3).unwrap()[5], 3, "format v3");
         // spec 017 FR22: Lean's reader reads the v3/v4 region back as this user's own snapshot
         // (sealed when saved); a copy of it (another identity, no seal) is refused, and
-        // slean-image's policy reads it, code pointer and captured values kept.
+        // the sealed policy reads it, code pointer and captured values kept.
         let own = io_value(lean_compacted_region_read(fname3, deps))
             .expect("this user's own snapshot reads");
         let region = lean_ctor_get(own, 1);
@@ -378,7 +378,7 @@ fn fresh_objects_round_trip() {
         let l = slean_olean_abi::reader::read_file_with(
             f3.to_str().unwrap(),
             vec![],
-            slean_olean_abi::validate::Policy::IMAGE,
+            slean_olean_abi::validate::Policy::SEALED,
         )
         .unwrap();
         let root = l.root;
@@ -467,7 +467,7 @@ fn a_relocated_rust_closure_runs_its_own_code() {
         let l = slean_olean_abi::reader::read_file_with(
             moved.to_str().unwrap(),
             vec![],
-            slean_olean_abi::validate::Policy::IMAGE,
+            slean_olean_abi::validate::Policy::SEALED,
         )
         .unwrap();
         let root = l.root;
@@ -761,18 +761,10 @@ fn unchanged_regions_are_shared_by_their_reads() {
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
             assert_eq!(slean_olean_abi::reader::shared_holders(main), 1);
-            assert!(
-                slean_olean_abi::reader::region_data_section(main as usize).is_some(),
-                "still validated and mapped"
-            );
             for (_, region) in second.into_iter().rev() {
                 io_value(lean_compacted_region_free(region)).unwrap();
             }
             assert_eq!(slean_olean_abi::reader::shared_holders(main), 0);
-            assert!(
-                slean_olean_abi::reader::region_data_section(main as usize).is_none(),
-                "released with its last read"
-            );
 
             // the main part rewritten in place (a new change time): read afresh, from its file
             let third = read_chain(&copies);

@@ -243,21 +243,24 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +2 (windows-port, spec 035 FR11): COFF `.slean$m` pointer-table Sync impl and slice walk.
     // (perf-jit, spec 002 FR30, DEC-15: B0's ffi::null_global_filler, which called slean-ir's filler
     // by its symbol, is deleted with B0: -1.)
-    // +3 (runtime, spec 011 FR19): the exported slots' walk (dynsym::object_slots), an object
+    // +3 (runtime, the import images' initializers' state, deleted Dec 18): the exported slots' walk (dynsym::object_slots), an object
     // global's value (dynsym::slot_obj) and the recorded cells handed over (init_snapshot::stop).
     // -6 (runtime, vjeux's Dec 15 ask to shrink the budgets): LString's size and capacity read in one
     // helper, copy_nonlinear and LScalarArray::from_slice through the functions that
     // already do the same, and the array builder's push through LArray::push.
-    // +2 (runtime, spec 011 FR19): graph::with_fields, the shallow copies (a constructor's and a
+    // +2 (runtime, the import images' initializers' state, deleted Dec 18): graph::with_fields, the shallow copies (a constructor's and a
     // closure's) through which an import image's initializers' state refers to older objects.
     // +3 (Dec 16, frontend, spec 003 FR13, spec 006 FR13): a zero-sized Rust closure's Lean
     // closure, made by `from_fn` and its siblings with no external object or box: its
     // allocation, its trampolines' body (one macro) and its entry's conjuring of the closure.
     // +1 (Dec 16, frontend, spec 003 FR8): `Obj::make_mut` makes a multi-threaded object it holds
     // the only reference to single-threaded (its count set to 1) before updating it in place.
-    // +1 (runtime, Dec 17, spec 011 FR34): dynsym::slot_word, the word an exported 8-byte slot
+    // +1 (runtime, Dec 17, the import images' initializers' state, deleted Dec 18): dynsym::slot_word, the word an exported 8-byte slot
     // holds, for the initializers' state on macOS and Windows (Linux reads it from the ELF table).
-    ("lean-obj", 155),
+    // -6 (perf-db, Dec 18, spec 011 DEC-4: import images deleted): init_snapshot::stop's
+    // hand-over of the recorded cells (the watch half stays, init_watch), dynsym's exported slots'
+    // walk, slot_obj and slot_word, graph::with_fields, and dynsym::own_symbols.
+    ("lean-obj", 149),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
@@ -323,21 +326,6 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // module-initializer call, moved from slean-frontend's `cpp::dynlib` with their 7 blocks
     // unchanged (the native code `lean_run_init`'s siblings load and run).
     ("slean-ir-capi", 23),
-    // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
-    // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
-    // the background, Linux-only, with every other thread known to hold nothing.
-    // +2 (runtime, spec 011 FR19): the initializers' state: slean-ir's `[init]` values as objects, and
-    // a saved global's cell on restore.
-    // +2 (perf-snapshot, Dec 15, runtime-reviewed, spec 011 FR10, FR22): the `flock` of a key's
-    // `.saving` lock, and `sysconf(_SC_CLK_TCK)` for the Lake build's start time.
-    // +1 (runtime, spec 011 FR19): slean_import_image_init_end_skipping borrows the environment.
-    // +3 (perf-snapshot, Dec 16, spec 011 FR31): the base image an import extends, loaded with its
-    // key's files checked and its references into the import's regions; an extended import without
-    // the walk: the manifest written from the walk's regions (their roots and buffer offsets), and
-    // the regions mapped as it says, rebuilt as the walk made them, with the base image loaded.
-    // +1 (runtime, Dec 17, spec 011 FR34): init_state::own_slots reads the words of the exported
-    // data symbols' slots on macOS and Windows (lean-obj's slot_word).
-    ("slean-image", 22),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
     // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
     // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt
@@ -348,7 +336,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // FR14); +2 runtime (Dec 13): a heap's sweep and `alloc::collect`, which give back what other
     // threads freed into it (spec 010 FR16).
     // +1 runtime (Dec 13, coordinator-approved): `freeze_shared`, thread-shared graphs frozen
-    // sticky (spec 010 FR17); +2 runtime (Dec 13, coordinator-approved, spec 011 FR15):
+    // sticky (spec 010 FR17); +2 runtime (Dec 13, coordinator-approved, spec 010 FR27):
     // `alloc::fork_with_allocator` and `task::with_workers_parked`, an image saved by a child
     // process with every other thread known to hold nothing.
     // +1 runtime (Dec 13, coordinator-approved, spec 010 FR19): `alloc::trim_system_heap`, glibc's
@@ -377,7 +365,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // +8 (runtime, spec 010 FR35): the reference-count census: its sampled object header read, the
     // unwinder (backtrace), its exit report's registration (atexit) and the loader's symbol names
     // (dladdr, twice), and its test's object.
-    // +2 (runtime, spec 011 FR19): the reference-cell write barrier's references to the cells and
+    // +2 (runtime, the import images' initializers' state, deleted Dec 18): the reference-cell write barrier's references to the cells and
     // values it notes, and its test's cells.
     // -2 (runtime, spec 010 FR37): the task manager's state behind its lock as proof
     // (TaskManager::locked, one block) instead of three blocks of their own.
@@ -390,16 +378,19 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // -3 (runtime): get_stream is safe.
     // +1 (runtime): obj_exports! keeps its block, which b08a144fa removed as unnecessary for one
     // expansion (a constructor) when every other expansion needs it.
-    // +1 (runtime, spec 011 FR19): init_snapshot's producer test; ratcheted to the count.
+    // +1 (runtime, the import images' initializers' state, deleted Dec 18): init_snapshot's producer test; ratcheted to the count.
     // -24 (runtime, spec 003 FR19): `#[abi(frame)]` entries over safe frame types (frame.rs: 4
     // blocks), mutex.rs rewritten over atomics and std parking (27 blocks to 0).
     // -8 (runtime, spec 003 FR19): IO's file-system and environment entries over the frame.
     // -18 (runtime, spec 003 FR19): libuv's system entries (uv/system.rs) over the frame.
     // -10 (runtime, spec 003 FR19): Std.Net's address entries and conversions over the frame.
     // -2 (runtime, spec 003 FR19): realPath and the profiler's name printing over the frame.
-    // +1 (runtime, Dec 17, spec 011 FR33): os::process_symbol_table, Windows: the in-process
+    // +1 (runtime, Dec 17, deleted Dec 18 with import images): os::process_symbol_table, Windows: the in-process
     // symbol table read whole, which an import image's save names closure code from.
-    ("slean-rt-core", 944),
+    // -4 (perf-db, Dec 18, spec 011 DEC-4: import images deleted): init_snapshot's recording (a
+    // noted cell's and value's references, its tests' cells), init_watch keeping the watch, and
+    // os::process_symbol_table.
+    ("slean-rt-core", 940),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust

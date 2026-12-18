@@ -19,6 +19,3 @@ slean-lean = { path = "../slean-lean" }
 slean-rt = { path = "../../engines/slean-rt" }
 # The Init ports the entry points call directly (Lean.Name.mkStr, mkNum).
 slean-init = { path = "../slean-init" }
-# `Lean.Dynlib.load` tells import images that a native library is loaded (`note_native_library`:
-# its modules' initializers run when an import runs them, also after an image hit).
-slean-image = { path = "../../engines/slean-image" }

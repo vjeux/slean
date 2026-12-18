@@ -125,9 +125,8 @@ pub fn ensure_frontend() {
     }
     // The meta phases of the modules `import Lake` brings in, as its `runModInit` runs them
     // (`builtin = 0`): their constants, Lake's DSL syntax among them (`Lake.DSL.leanExeCommand`).
-    // lake's startup runs its imports' runtime phases only, as Lean's `LakeMain` does, and an
-    // import image's hit restores the imports' state without `runModInit`: run here, before any
-    // import is recorded or restored, they belong to the process on a miss and on a hit alike.
+    // lake's startup runs its imports' runtime phases only, as Lean's `LakeMain` does: run here,
+    // before any import, they belong to the process whatever its imports.
     for init in [
         initialize_lake_cli_main,
         initialize_lake_dsl,

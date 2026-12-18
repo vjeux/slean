@@ -44,16 +44,17 @@ fn private_mode(opts: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
 /// What a region may hold besides data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Policy {
-    /// Closures, thunks, tasks, references and promises (code pointers, mutable state): only in
-    /// slean-image's own heap images, which it authenticates before reading.
+    /// Closures, thunks, tasks, references and promises (code pointers, mutable state): only in a
+    /// region this user's slean sealed when it wrote it ([`seal_snapshot`]: Lean's `--incr-save`
+    /// snapshots), unchanged since.
     pub allow_code: bool,
 }
 
 impl Policy {
     /// Data only: every `.olean`, `.ir`, REPL pickle and exact-index region.
     pub const DATA: Policy = Policy { allow_code: false };
-    /// Heap images (slean-image), authenticated by their reader.
-    pub const IMAGE: Policy = Policy { allow_code: true };
+    /// A region this user's slean sealed ([`snapshot_sealed`]), vouched for by its seal.
+    pub const SEALED: Policy = Policy { allow_code: true };
 }
 
 /// One entry: the identity's seven words and the policy word, the digest of the file's bytes
@@ -99,7 +100,7 @@ pub const NO_DIGEST: [u8; 32] = [0; 32];
 
 type Words = [u64; 8];
 
-/// The identity, with the policy the region was validated under (a heap image's record never
+/// The identity, with the policy the region was validated under (a sealed region's record never
 /// vouches for a data region).
 fn words(id: &FileId, policy: Policy) -> Words {
     [
@@ -257,7 +258,7 @@ struct Record {
     index_checks: usize,
     index_whole: Whole,
     /// Identities checked or noted in this process, with the digest their entry records
-    /// ([`NO_DIGEST`]: none; spec 011 FR27: an import key's region files by their bytes).
+    /// ([`NO_DIGEST`]: none; spec 017 FR22: a file whose change time alone moved is checked by it).
     known: FxHashMap<Words, [u8; 32]>,
 }
 
@@ -353,7 +354,7 @@ pub enum Seen {
     /// digest recorded): walked, and recorded with the digest of its bytes, so that its next move
     /// (a file a cache links and unlinks) is checked by them.
     Moved,
-    /// Not validated before: walked, and recorded with the digest of its bytes (spec 011 FR27).
+    /// Not validated before: walked, and recorded with the digest of its bytes (spec 017 FR22).
     New,
 }
 
@@ -574,7 +575,7 @@ pub fn known_archive(whole: &FileId, archive: &Path) -> bool {
 pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     let w = words(id, policy);
     let mut r = record(shard_of(&w)).lock().unwrap();
-    // noted again with a digest when its entry has none (spec 011 FR27: [`digest_of`])
+    // noted again with a digest when its entry has none (spec 017 FR22: [`digest_of`])
     let before = r.known.get(&w).copied();
     let digested = *digest != NO_DIGEST && before.is_none_or(|d| d == NO_DIGEST);
     if before.is_some() && !digested {
@@ -594,7 +595,7 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     append(&path, &entry, &keyed);
 }
 
-/// spec 011 FR27: records each digest of `items` (an identity validated under `policy` before, the
+/// spec 017 FR22: records each digest of `items` (an identity validated under `policy` before, the
 /// digest of its bytes) with the identity's entry, a shard's entries in one append: an import key's
 /// region files hashed once (Mathlib's 55,627 entries one write each cost an `open` each). An
 /// identity not validated before (nothing to vouch for), or whose digest is recorded, is skipped.
@@ -632,7 +633,7 @@ pub fn note_digests(items: &[(FileId, [u8; 32])], policy: Policy) {
     }
 }
 
-/// spec 011 FR27: the digest the record holds for the identity `id` validated under `policy` (its
+/// spec 017 FR22: the digest the record holds for the identity `id` validated under `policy` (its
 /// entry's, or noted in this process), computing none; and whether it was validated before.
 pub fn recorded_digest(id: &FileId, policy: Policy) -> (bool, Option<[u8; 32]>) {
     let w = words(id, policy);
@@ -681,7 +682,7 @@ fn append(path: &Path, entries: &[u8], keyed: &Keyed) {
     }
 }
 
-/// spec 011 FR27: the digest of the bytes of the region file `path` of identity `id` ([`digest`]): the
+/// spec 017 FR22: the digest of the bytes of the region file `path` of identity `id` ([`digest`]): the
 /// one the record holds for the identity under `policy`, else the file's, read through the page
 /// cache ([`digest_file`]) and, for a file validated before, recorded with its entry (an entry
 /// written by a first walk holds none). `None` when the file at `path` is no longer the one of
@@ -1035,7 +1036,7 @@ pub fn seal_snapshot(path: &str) {
     let (Some(id), Some(key)) = (FileId::of_path(path.as_bytes()), key()) else {
         return;
     };
-    let w = words(&id, Policy::IMAGE);
+    let w = words(&id, Policy::SEALED);
     let mut entry = Vec::with_capacity(SNAPSHOT_ENTRY);
     entry.extend_from_slice(&bytes_of(&w));
     entry.extend_from_slice(&Keyed::new(&key).seal_identity(&w));
@@ -1051,7 +1052,7 @@ pub fn snapshot_sealed(path: &str, id: &FileId) -> bool {
     let Ok(e) = std::fs::read(seal_path(path)) else {
         return false;
     };
-    let w = words(id, Policy::IMAGE);
+    let w = words(id, Policy::SEALED);
     e.len() == SNAPSHOT_ENTRY
         && e[..64] == bytes_of(&w)
         && same(
@@ -1239,7 +1240,7 @@ mod tests {
             }
             *h.finalize().as_bytes()
         };
-        for w in [words(&id(), Policy::DATA), words(&id(), Policy::IMAGE)] {
+        for w in [words(&id(), Policy::DATA), words(&id(), Policy::SEALED)] {
             let expected = mac(&[&VERSION.to_le_bytes(), &bytes_of(&w), &d]);
             assert_eq!(keyed.seal(&w, &d), expected);
             assert_eq!(keyed.seal(&w, &d), expected, "the key is not consumed");
@@ -1267,7 +1268,7 @@ mod tests {
         ));
         assert!(!same(
             &seal(&k1, &a, &d),
-            &seal(&k1, &words(&id(), Policy::IMAGE), &d)
+            &seal(&k1, &words(&id(), Policy::SEALED), &d)
         ));
         assert!(!same(&seal(&k1, &a, &d), &seal(&k1, &a, &d2)));
         assert!(same(&seal(&k1, &a, &d), &seal(&k1, &a, &d)));

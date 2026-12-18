@@ -26,8 +26,8 @@ env:
   #   (`initialize_Init_Meta`, ...), which only slean-cli's binary PROVIDEs as no-ops;
   #   slean-lake's tests/core_state.rs too (its other C entries come from its dev-dependencies);
   # - slean-lean (lib test), slean-leanexport (lib test), slean-leanchecker (lib test,
-  #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s, slean-image's
-  #   and slean-frontend's symbols (`lean_eval_const`, `slean_import_image_fast`, ...);
+  #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s and
+  #   slean-frontend's symbols (`lean_eval_const`, ...);
   # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs): their own
   #   `lean_io_eprintln`, which slean-init now defines too.
   REST: >-
@@ -37,7 +37,7 @@ env:
     --exclude slean-lake --exclude slean-lean --exclude slean-leanexport --exclude slean-olean-abi
   # The tests that read Lean v4.36.0's own toolchain (`LEAN_SYSROOT`, or `lean` on PATH: its
   # `.olean` files, its `lean`), which CI does not install: xtask's abi module's (6), slean-cli's (1),
-  # slean-db's (41), slean-image's (8), slean-ir's (33), slean-olean's (11) and slean-pack's (3).
+  # slean-db's (41), slean-ir's (33), slean-olean's (11) and slean-pack's (3).
   # A test leaves the list once it reads what slean builds instead.
   STOCK_LEAN_TESTS: >-
     --skip module_packs_give_back_the_module_files
@@ -91,14 +91,6 @@ env:
     --skip the_same_closure_gives_the_same_store
     --skip value_store_unpacks_to_the_module_files
     --skip version_4_parts_round_trip
-    --skip an_image_never_overlaps_its_dependency_regions
-    --skip census_counts_without_forcing
-    --skip every_cut_and_flip_of_an_image_is_refused
-    --skip graph_round_trips_mapped_and_relocated
-    --skip images_of_unlisted_code_are_not_saved
-    --skip import_cache_hits_only_identical_keys
-    --skip markers_certify_only_the_identity_they_name
-    --skip tampered_images_are_refused
     --skip aot_libraries_bind_lazily_and_interpose
     --skip literals_are_built_at_first_use_without_the_initializer
     --skip compile_pile
@@ -209,7 +201,6 @@ jobs:
         --skip cache_keys_cover_the_environment_and_the_harness_version
         --skip checks_run_in_the_clients_directory
         --skip daemons_exit_over_budget_or_when_their_binary_changes
-        --skip daemons_read_images_without_writing_them
         --skip daemons_stop_and_exit_when_idle
         --skip executables_plan_as_lake_does
         --skip lake_command_lines_reach_a_lake_daemon

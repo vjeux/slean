@@ -1713,10 +1713,9 @@ impl Linker {
 }
 
 /// spec 035 FR11: the source of `win_symtab.c` for the sorted symbol names `syms`: the table
-/// `slean_win_syms` of each name and its address, the lookup by name
-/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls) and, for an import image's save, the whole
-/// table and its length (`slean_win_symtab_all`, spec 011 FR33: the closure code an image names),
-/// both exported by their own object (`__declspec(dllexport)`).
+/// `slean_win_syms` of each name and its address, and the lookup by name
+/// (`slean_win_symtab_lookup`, which `dlsym_addr` calls), exported by its own object
+/// (`__declspec(dllexport)`).
 fn win_symtab_source(syms: &BTreeSet<String>) -> String {
     let mut src = String::with_capacity(syms.len() * 64 + 1024);
     src.push_str("#include <stddef.h>\n#include <string.h>\n");
@@ -1741,10 +1740,6 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
            if (c < 0) lo = mid + 1; else hi = mid;\n\
          }\n\
          return NULL;\n\
-         }\n\
-         __declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {\n\
-         *n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);\n\
-         return slean_win_syms;\n\
          }\n",
     );
     src
@@ -1850,11 +1845,10 @@ mod tests {
         assert_eq!(libs.len(), super::TOOLCHAIN_LIBRARIES.len());
     }
 
-    /// spec 011 FR33: the Windows symbol table exports its lookup and, for an import image's save
-    /// (which names closure code by address), the whole table with its length; the table holds each
-    /// name with its address, in order.
+    /// spec 035 FR11: the Windows symbol table exports its lookup; the table holds each name with
+    /// its address, in order.
     #[test]
-    fn the_windows_symbol_table_is_exported_whole() {
+    fn the_windows_symbol_table_exports_its_lookup() {
         let syms: std::collections::BTreeSet<String> =
             ["l_List_map", "lean_alloc_small"].map(String::from).into();
         let src = super::win_symtab_source(&syms);
@@ -1865,11 +1859,7 @@ mod tests {
         assert!(
             src.contains("__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)")
         );
-        let all = &src[src
-            .find("__declspec(dllexport) const slean_sym_t *slean_win_symtab_all(size_t *n) {")
-            .expect("the whole table")..];
-        assert!(all.contains("*n = sizeof(slean_win_syms) / sizeof(slean_win_syms[0]);"));
-        assert!(all.contains("return slean_win_syms;"));
+        assert!(!src.contains("slean_win_symtab_all"));
     }
 
     /// spec 002 FR30 (DEC-15): no build path links Lean's compiled `.ir`: `cargo xtask slean` refuses the

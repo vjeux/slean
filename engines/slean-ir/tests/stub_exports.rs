@@ -1,5 +1,5 @@
-//! spec 003 FR14 (spec 011 FR11): the interpreter's stub closures point at exported functions
-//! under Lean C names, the only code an import image may name.
+//! spec 003 FR14: the interpreter's stub closures point at exported functions under Lean C names,
+//! the only code a region file's closures may name.
 
 use std::ffi::c_void;
 
@@ -11,10 +11,9 @@ use slean_ir::interp::{
     l_slean_ir_stub_n,
 };
 
-/// spec 003 FR14 (spec 011 FR11): every stub closure's code (`l_slean_ir_stub_4` to `_16`, then
-/// `_n`) is exported under that name, so that an import image can hold closures over interpreted
-/// functions: Mathlib's environment holds ~500k, and with the stubs local symbols no Mathlib image
-/// could be saved (Dec 12).
+/// spec 003 FR14: every stub closure's code (`l_slean_ir_stub_4` to `_16`, then `_n`) is exported
+/// under that name, so that a region file (an `--incr-save` snapshot) can hold closures over
+/// interpreted functions, named by their code's symbols: Mathlib's environment holds ~500k.
 #[test]
 fn stub_closures_point_at_exported_lean_named_functions() {
     assert_eq!(

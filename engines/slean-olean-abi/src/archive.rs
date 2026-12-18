@@ -34,15 +34,6 @@ thread_local! {
     static LAST: std::cell::RefCell<Option<(Vec<u8>, Serving)>> = const { std::cell::RefCell::new(None) };
 }
 
-/// spec 011 FR26: the archive holding the content-addressed region `path` (a region cache entry's):
-/// its file and its identity.
-pub fn content_archive(path: &str) -> Option<(Vec<u8>, FileId)> {
-    let (a, _) = archived(path).filter(|(a, _)| a.content_addressed())?;
-    let dir = std::path::Path::new(path).parent()?;
-    let file = dir.join(slean_olean::archive::FILE_NAME);
-    Some((file.as_os_str().as_encoded_bytes().to_vec(), a.id()))
-}
-
 static HITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Counts a region mapped from an archive (see [`hits`]).
@@ -193,7 +184,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// spec 011 FR17: whether a region is a content-addressed archive's is answered from the archive
+    /// spec 017 DEC-7: whether a region is a content-addressed archive's is answered from the archive
     /// alone: yes for a region cache entry's part (no file of its own), no for a path no archive
     /// holds.
     #[test]

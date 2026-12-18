@@ -43,9 +43,9 @@ pub enum Node<'a, Id> {
     /// Sign and little-endian 64-bit limbs (GMP layout).
     Mpz(bool, Vec<u64>),
     Thunk(Child<Id>),
-    /// An unevaluated thunk (heap images only; Lean's compactor forces thunks): its closure,
-    /// written as `m_closure` with `m_value` null and never deduplicated, since evaluating it
-    /// is observable.
+    /// An unevaluated thunk (as a region read back holds one; Lean's compactor forces thunks): its
+    /// closure, written as `m_closure` with `m_value` null and never deduplicated, since evaluating
+    /// it is observable.
     LazyThunk(Child<Id>),
     Task(Child<Id>),
     Ref(Child<Id>),

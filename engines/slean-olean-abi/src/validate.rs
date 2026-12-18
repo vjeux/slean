@@ -9,7 +9,7 @@
 //! a bignum's digits right after it), and every pointer it holds: a scalar, or the start of an
 //! earlier object of the region, or of an object of a dependency region (an earlier part). A
 //! closure, thunk, task, reference or promise holds code or mutable state: it is refused unless
-//! the caller allows code (only slean-image's own authenticated heap images do).
+//! the caller allows code (only a snapshot this user's slean sealed, spec 017 FR22).
 //!
 //! The walk records where objects start ([`Starts`]), which later regions read with this one as
 //! a dependency check their pointers against.
@@ -61,8 +61,8 @@ impl Starts {
 pub struct Dep {
     pub base: u64,
     pub size: u64,
-    /// Its object starts; `None` for a region whose reader vouches for it without a walk (a heap
-    /// image's): a pointer into it is only checked to be aligned and inside it.
+    /// Its object starts; `None` for a region whose reader vouches for it without a walk (a sealed
+    /// snapshot): a pointer into it is only checked to be aligned and inside it.
     pub starts: Option<std::sync::Arc<Starts>>,
 }
 
@@ -497,7 +497,7 @@ mod tests {
     }
 
     /// spec 017 FR22: an unknown tag, a counted object and a closure are refused in a data region;
-    /// the closure is allowed under the image policy.
+    /// the closure is allowed under the sealed policy.
     #[test]
     fn invalid_tags_counts_and_closures_are_refused() {
         let mut r = Region::new();
@@ -523,7 +523,7 @@ mod tests {
                 .reason
                 .contains("code or mutable state")
         );
-        assert!(validate(&data, BASE, &[], Policy::IMAGE).is_ok());
+        assert!(validate(&data, BASE, &[], Policy::SEALED).is_ok());
     }
 
     /// spec 017 FR22: a bignum whose digits pointer leaves the object, a string without its

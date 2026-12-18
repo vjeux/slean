@@ -239,8 +239,8 @@ pub fn utc(secs: u64) -> String {
     )
 }
 /// A measured command's environment on one side, as the oracle's check gives it
-/// (corpus::run_cmd_side): slean's own (its `--slean-env` switches, SLEAN_IMAGES=0 for timing, its
-/// padding), or the reference's padding.
+/// (corpus::run_cmd_side): slean's own (its `--slean-env` switches, its padding), or the
+/// reference's padding.
 fn side_env(
     slean: Option<&crate::slean::Slean>,
     reference_padding: &[(String, String)],
@@ -288,8 +288,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             let (bin, _) = corpus::cmd_side(ctx, slean_side)?;
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
             // The environment the oracle's check gives each side (corpus::run_cmd_side): slean's
-            // switches (`--slean-env`, SLEAN_IMAGES=0 for timing) and both sides' padding.
-            // Without it a measured slean ran with import images on, whatever --slean-env said.
+            // switches (`--slean-env`) and both sides' padding.
             let padding = corpus::reference_padding(ctx, true);
             let side_env = |spec: Spec| side_env(ctx.slean.as_ref(), &padding, spec, slean_side);
             let setup = t

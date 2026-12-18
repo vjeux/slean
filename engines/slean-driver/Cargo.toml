@@ -13,7 +13,6 @@ path = "src/lib.rs"
 # spec 002 FR29: the Init ports slean-init holds, called directly.
 slean-init = { path = "../../ports/slean-init" }
 slean-base = { path = "../slean-base" }
-slean-image = { path = "../slean-image" }
 # CaDiCaL's command-line application, the multi-call `cadical` (spec 028 DEC-3).
 slean-cadical = { path = "../slean-cadical" }
 # Lean data structures' Rust ports, called directly (spec 016).

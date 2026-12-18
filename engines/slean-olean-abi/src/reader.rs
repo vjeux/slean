@@ -192,8 +192,8 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
 }
 
 /// spec 011 FR32: notes the region a read of `path` loaded (its file then `source`, its dependencies
-/// `deps`) for later reads of the file to share, when it was read as data (not as a snapshot whose
-/// closures made it an image's).
+/// `deps`) for later reads of the file to share, when it was read as data (not as a sealed
+/// snapshot with closures).
 fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded) {
     let data = validated()
         .lock()
@@ -307,7 +307,7 @@ fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
 
 /// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
 /// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
-/// [`Policy::IMAGE`] only for slean-image's own heap images). Errors carry the exact messages of
+/// [`Policy::SEALED`] only for a snapshot this user's slean sealed). Errors carry the exact messages of
 /// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
 /// message. A file this process already read as data, unchanged since and with the same `deps`, is
 /// that read's region, held once more until each read frees it (spec 011 FR32).
@@ -320,7 +320,7 @@ pub unsafe fn read_file_with(
     policy: Policy,
 ) -> Result<Loaded, String> {
     // spec 011 FR32: an unchanged file a read of this process loaded as data is that read's region
-    // (heap images and snapshots with closures are read each time: slean-image releases its own)
+    // (snapshots with closures are read each time)
     let shareable = !policy.allow_code && SHARING.load(std::sync::atomic::Ordering::Relaxed);
     if shareable && let Some(l) = shared_read(path, &deps) {
         return Ok(l);
@@ -541,93 +541,6 @@ pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<
     paths.map(|p| ids.get(p).copied()).collect()
 }
 
-/// spec 011 FR26: the data section (its offset in the region, its size) of the region this process
-/// read at `begin` and validated, for an import image's manifest; `None` for any other address.
-pub fn region_data_section(begin: usize) -> Option<(u64, u64)> {
-    let v = validated().lock().unwrap();
-    let r = v.get(&begin)?;
-    Some(((r.data_at.checked_sub(begin)?) as u64, r.data_size))
-}
-
-/// spec 011 FR26: room for `n` more regions [`map_vouched`] notes, made once rather than as they come.
-pub fn reserve_vouched(n: usize) {
-    identities().lock().unwrap().reserve(n);
-    validated().lock().unwrap().reserve(n);
-}
-
-/// spec 011 FR26: maps the region file `path` (identity `id`) at its base address `base`, its `size`
-/// bytes, from its directory's archive or else from the file, without reading its header or
-/// looking it up in the record of validated files, and notes it as [`read_file_with`] notes a region
-/// it read (its identity, its data section `data_off`, `data_size` for the regions read later with it
-/// as a dependency, an IR file's range). `None` when it cannot be mapped there (nothing then mapped).
-///
-/// # Safety
-/// The caller has checked, against an import image's authenticated record (spec 003 FR14), that the
-/// file at `path` has the identity `id` of a file the process that saved the image read validated
-/// (spec 017 FR22): the record vouches for its bytes, which are mapped unread.
-pub unsafe fn map_vouched(
-    path: &str,
-    id: FileId,
-    base: u64,
-    size: u64,
-    data_off: u64,
-    data_size: u64,
-) -> Option<()> {
-    if data_off.checked_add(data_size)? > size || size == 0 {
-        return None;
-    }
-    let buffer = match crate::archive::archived(path) {
-        Some((a, e)) => {
-            let same =
-                e.base_addr == base && e.size == size && (a.content_addressed() || e.source == id);
-            if !same {
-                return None;
-            }
-            a.map_at_base(&e)?
-        }
-        None => {
-            let file = std::fs::File::open(path).ok()?;
-            let meta = file.metadata().ok()?;
-            if FileId::of_metadata(&meta) != id || meta.len() != size {
-                return None;
-            }
-            #[cfg(unix)]
-            let fd = std::os::fd::AsRawFd::as_raw_fd(&file);
-            #[cfg(windows)]
-            let fd = std::os::windows::io::AsRawHandle::as_raw_handle(&file) as isize;
-            slean_olean::archive::map_at(fd, 0, size as usize, base, false)
-                .filter(|&p| p as u64 == base)?
-        }
-    };
-    identities()
-        .lock()
-        .unwrap()
-        .insert(path.as_bytes().into(), id);
-    validated().lock().unwrap().insert(
-        buffer as usize,
-        Validated {
-            data_base: base + data_off,
-            data_size,
-            data_at: buffer as usize + data_off as usize,
-            policy: Policy::DATA,
-            starts: StartsOf::Cached,
-        },
-    );
-    if path.ends_with(".ir") || path.ends_with(".ir.sig") {
-        slean_olean::archive::note_ir_region(buffer as usize, size as usize, path.as_bytes(), id);
-    }
-    crate::archive::note_hit();
-    note_read(true, false);
-    Some(())
-}
-
-/// spec 011 FR26: forgets what [`map_vouched`] noted of the region `path` mapped at `base` (a hit
-/// without the walk that cannot finish), before the caller releases it ([`release`]).
-pub fn forget_vouched(path: &str, base: u64) {
-    identities().lock().unwrap().remove(path.as_bytes());
-    slean_olean::archive::forget_region(base as usize);
-}
-
 /// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
 /// checks of a file, then the same processing. `None` when the mapped bytes are not the region
 /// the entry describes (the caller reads the file instead).
@@ -778,13 +691,13 @@ fn data_section(bytes: &[u8], version: u8) -> Result<std::ops::Range<usize>, Str
                 .ok_or("a truncated closure table")?;
             if closures != 0 {
                 return Err(format!(
-                    "a version 4 region with {closures} closures outside slean's own heap images"
+                    "a version 4 region with {closures} closures outside a snapshot slean sealed"
                 ));
             }
             Ok(start..end)
         }
         v => Err(format!(
-            "a version {v} region outside slean's own heap images"
+            "a version {v} region outside a snapshot slean sealed"
         )),
     }
 }
@@ -815,8 +728,8 @@ enum StartsOf {
     /// Validated in an earlier process (by file identity, [`crate::valid_cache`]): its starts are
     /// computed when a dependent region first needs them.
     Cached,
-    /// Vouched for without a walk (a heap image, which slean-image authenticates): a pointer into
-    /// it is only checked to be aligned and inside it.
+    /// Vouched for without a walk (a snapshot this user's slean sealed, unchanged since): a
+    /// pointer into it is only checked to be aligned and inside it.
     Vouched,
 }
 
@@ -931,7 +844,7 @@ unsafe fn finish(
     let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
     let mut data_off = HEADER_SIZE;
     let mut data_sz = size - HEADER_SIZE;
-    // The closure table (8-byte offsets), read in place: a heap image has one entry per closure.
+    // The closure table (8-byte offsets), read in place: one entry per closure.
     let mut closure_table: &[u8] = &[];
     let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
     let mut has_closures = version == 3;
@@ -1005,7 +918,7 @@ unsafe fn finish(
             .as_ref()
             .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
     {
-        Policy::IMAGE
+        Policy::SEALED
     } else {
         policy
     };
@@ -1033,8 +946,8 @@ unsafe fn finish(
     };
     let cached = seen == crate::valid_cache::Seen::Known;
     let starts = if policy.allow_code {
-        // A heap image: slean-image authenticates it before reading it (spec 003 FR14's image
-        // gap, runtime's), and no region is read with an image as a dependency.
+        // A sealed snapshot (spec 017 FR22): its seal vouches for its bytes, and no region is read
+        // with a snapshot as a dependency.
         StartsOf::Vouched
     } else if cached {
         StartsOf::Cached
@@ -1054,8 +967,8 @@ unsafe fn finish(
         }
     };
     // Recorded once walked, with the digest of the bytes (taken before the reader relocates them, a
-    // region mapped away from its base address): its next move of change time is checked by them,
-    // and an import key names the file by them (spec 011 FR27). A first walk hashes the bytes it just
+    // region mapped away from its base address): its next move of change time is checked by them
+    // (spec 017 FR22). A first walk hashes the bytes it just
     // walked (resident); a file whose change time moved, through the page cache when mapped.
     let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| {
         if seen == crate::valid_cache::Seen::Moved {
@@ -1082,7 +995,7 @@ unsafe fn finish(
             }),
     };
     // Counted for `SLEAN_LOG=region-stats` ([`read_counts`]): whether it and its dependencies sit at
-    // their base addresses (else the reader fixes its every pointer; a heap image's closures moved
+    // their base addresses (else the reader fixes its every pointer; a snapshot's closures moved
     // with their library are fixed through its offset table alone), and how it was vouched for.
     let at_base = r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr);
     note_read(at_base, matches!(starts, StartsOf::Walked(_)));
@@ -1340,7 +1253,7 @@ impl Reader {
                         let t = &*lean_to_thunk(o);
                         let v = t.m_value.load(std::sync::atomic::Ordering::Relaxed);
                         if v.is_null() {
-                            // an unevaluated thunk (heap images): its closure
+                            // an unevaluated thunk (a snapshot's): its closure
                             let c = t.m_closure.load(std::sync::atomic::Ordering::Relaxed);
                             t.m_closure
                                 .store(self.fix(c)?, std::sync::atomic::Ordering::Relaxed);

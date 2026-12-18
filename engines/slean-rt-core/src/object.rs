@@ -1297,7 +1297,7 @@ pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res 
         let o = lean_alloc_small_object(16);
         lean_set_st_header(o, LeanRef as u32, 0);
         (*lean_to_ref(o)).m_value = a;
-        crate::init_snapshot::note_create(o);
+        crate::init_watch::note_create(o);
         o
     }
 }
@@ -1397,11 +1397,11 @@ pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_
     unsafe {
         if ref_maybe_mt(r) {
             let v = mt_take(mt_ref_val(r));
-            crate::init_snapshot::note_write(r, v);
+            crate::init_watch::note_write(r);
             v
         } else {
             let v = (*lean_to_ref(r)).m_value;
-            crate::init_snapshot::note_write(r, v);
+            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = core::ptr::null_mut();
             v
         }
@@ -1419,13 +1419,13 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
-            crate::init_snapshot::note_write(r, old);
+            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
         } else {
             let old = (*lean_to_ref(r)).m_value;
-            crate::init_snapshot::note_write(r, old);
+            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1456,7 +1456,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
                     .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
                     .is_ok()
                 {
-                    crate::init_snapshot::note_write(r, old);
+                    crate::init_watch::note_write(r);
                     return old;
                 }
             }
@@ -1465,7 +1465,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
             if old.is_null() {
                 internal_panic(b"null reference read");
             }
-            crate::init_snapshot::note_write(r, old);
+            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = a;
             old
         }

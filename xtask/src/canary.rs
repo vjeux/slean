@@ -1,6 +1,6 @@
 //! spec 004 FR49: the default-path canary. Three lean-bench programs run the way users run them,
-//! with the fork server on (spec 042 FR4: no `SLEAN_INTERNAL_NO_FORK_SERVER`) and the JIT, the
-//! kernel's threads and import images as slean defaults them. Each run is watched whole
+//! with the fork server on (spec 042 FR4: no `SLEAN_INTERNAL_NO_FORK_SERVER`) and the JIT and
+//! the kernel's threads as slean defaults them. Each run is watched whole
 //! (slean_oracle::tree): its wall time, the CPU time of its tree (the fork server it starts and
 //! the runs that serve it included) and the tree's peak `Pss_Anon`. FR48's measurements count a
 //! `lean` that runs by itself, so they could not see what the default path does: Dec 18, a zygote
@@ -37,7 +37,7 @@ pub const PARITY: f64 = 1.15;
 pub const REV: &str = "3cd70c85a6030e7a87ebf4180351b192bebe9b6b";
 
 /// Rounds per item, interleaved; each measure keeps its best (the first round of a new binary
-/// builds its import images).
+/// fills its caches).
 pub const ROUNDS: u32 = 3;
 
 /// The Mathlib module kernel-check replays, with its imports.
@@ -191,8 +191,8 @@ fn item_spec(
             "PATH".into(),
             Some(std::env::join_paths(dirs).unwrap_or_default()),
         ),
-        // Its own caches: import images kept from run to run (warm after a binary's first
-        // round), early cut-off snapshots (spec 043) dropped before each run.
+        // Its own caches: kept from run to run (warm after a binary's first round), early cut-off
+        // snapshots (spec 043) dropped before each run.
         ("XDG_CACHE_HOME".into(), Some(cache_home.into())),
         (
             "SLEAN_INTERNAL_NO_FORK_SERVER".into(),

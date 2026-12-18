@@ -1074,7 +1074,7 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
     }
 }
 
-/// spec 011 FR15: `fork(2)` with this allocator's process-wide locks held across it, so that the
+/// spec 010 FR27: `fork(2)` with this allocator's process-wide locks held across it, so that the
 /// child, in which only the calling thread lives on, finds none of them held forever by a thread
 /// that is gone. The child allocates from the calling thread's heap (its own copy); blocks of other
 /// threads' heaps it frees are only ever pushed onto their pages' remote lists.

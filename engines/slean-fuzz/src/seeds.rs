@@ -2,7 +2,7 @@
 //! mutation starts from what a reader really meets: two small modules compiled by the toolchain's
 //! `lean` (one with no imports, so that its closure is itself; one with big numbers, strings,
 //! arrays, floats and derived instances), and from them region archives, value stores, a
-//! database, heap image sections and sealed images; and JSON and REPL texts.
+//! database; and JSON and REPL texts.
 
 use std::path::{Path, PathBuf};
 
@@ -37,9 +37,6 @@ structure FuzzS where
   deriving Repr
 theorem fuzzThm (n : Nat) : n + 0 = n := rfl
 "#;
-
-/// The key heap images are sealed with in the image targets.
-pub const IMAGE_KEY: [u8; 32] = *b"slean-fuzz image key, not secret";
 
 /// The modules [`TINY`] and [`BIG`], compiled by the `lean` of the toolchain at `sysroot` into
 /// `dir`: their directory, holding `FuzzTiny.olean` and `FuzzBig.olean`.
@@ -151,50 +148,6 @@ pub fn databases(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
     )
     .map_err(|e| e.to_string())?;
     Ok(vec![bytes])
-}
-
-/// Heap image data sections as [`crate::targets::image_section`] takes them: the address the
-/// section was written at, then the section (the compiled modules' regions, which an image's
-/// format extends).
-pub fn image_sections(oleans: &[Vec<u8>]) -> Vec<Vec<u8>> {
-    use slean_olean::header::HEADER_SIZE;
-    oleans
-        .iter()
-        .filter(|o| o.len() > HEADER_SIZE)
-        .map(|o| {
-            let base = u64::from_le_bytes(o[80..88].try_into().unwrap()) + HEADER_SIZE as u64;
-            let mut v = base.to_le_bytes().to_vec();
-            v.extend_from_slice(&o[HEADER_SIZE..]);
-            v
-        })
-        .collect()
-}
-
-/// Image files' tails as `slean_image::verify` reads them: a region followed by its closure code
-/// table, as written; and the same sealed under [`IMAGE_KEY`].
-pub fn image_trailers(oleans: &[Vec<u8>]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
-    let names = [
-        "l_Lean_Elab_Term_elabTerm".to_string(),
-        "l_List_map___rarg".to_string(),
-    ];
-    let tables: Vec<Vec<u8>> = oleans
-        .iter()
-        .take(2)
-        .map(|o| {
-            let mut b = o.clone();
-            slean_image::verify::append_code_names(&mut b, &names);
-            b
-        })
-        .collect();
-    let sealed = tables
-        .iter()
-        .map(|t| {
-            let mut s = t.clone();
-            slean_image::verify::seal(&mut s, &IMAGE_KEY);
-            s
-        })
-        .collect();
-    (tables, sealed)
 }
 
 /// JSON texts: a language server's messages and REPL commands.

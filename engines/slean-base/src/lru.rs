@@ -41,20 +41,17 @@ fn measure(p: &Path) -> (u64, SystemTime) {
 }
 
 /// spec 007 FR9: the caches' shares of their total budget, in 100ths: regions 51, library-search
-/// indexes 20, images 8, proof terms 12, unpacked compact databases 4, CDN objects 2, plugin shims 2,
-/// module summaries 1 (of the default 25 GiB: 12.75, 5, 2, 3, 1, 0.5, 0.5 and 0.25 GiB; the module
+/// indexes 20, proof terms 12, unpacked compact databases 4, CDN objects 2, plugin shims 2, module
+/// summaries 1 (of the default 25 GiB: 12.75, 5, 3, 1, 0.5, 0.5 and 0.25 GiB; the module
 /// summaries, slean-olean's records of the module files a region import maps, take their share from
 /// the regions'; it also holds the `lean --version` answers, [`lean_version_budget`]). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
 /// and a second toolchain's core, so that the bound bites across toolchains and projects, never
-/// within one closure; images 2 GiB (spec 011 FR29: about 7 `import Mathlib` sets of 0.26 GB, bases
-/// that the imports around them extend in memory); proof terms
-/// most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib` index sets with their
-/// slices (about 4 GB each, the first never read again once the import image exists: elaborator
-/// core).
+/// within one closure; proof terms most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two
+/// `import Mathlib` index sets with their slices (about 4 GB each: elaborator core). The 8 parts
+/// import images had are no cache's since their deletion (spec 011 DEC-4).
 pub const SHARES: &[(&str, u64)] = &[
     ("regions", 51),
     ("exact-index", 20),
-    ("images", 8),
     ("proofs", 12),
     ("unpacked-db", 4),
     ("cdn", 2),
@@ -196,7 +193,11 @@ pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec
             && !name
                 .strip_prefix(validated)
                 .is_some_and(|s| s.starts_with('.'));
-        if name == "db" || name == "hydrated" || name.starts_with("lean-version-") || old_validated
+        if name == "db"
+            || name == "hydrated"
+            || name == "images"
+            || name.starts_with("lean-version-")
+            || old_validated
         {
             out.push(e.path());
         }
@@ -245,16 +246,16 @@ mod tests {
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
     }
 
-    /// spec 007 FR9: the shares split the total budget whole: 25 GiB gives regions 12.75, indexes 5,
-    /// images 2 (spec 011 FR29), proof terms 3, unpacked databases 1, CDN objects and shims 0.5 GiB
-    /// each; an unknown cache gets none.
+    /// spec 007 FR9: the shares split the total budget, within it: 25 GiB gives regions 12.75,
+    /// indexes 5, proof terms 3, unpacked databases 1, CDN objects and shims 0.5 GiB each (the 2 GiB
+    /// import images had, unused since their deletion); an unknown cache gets none.
     #[test]
     fn the_default_budgets_add_up_to_the_total() {
         let total = 25u64 << 30;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
-        assert_eq!(sum, total);
+        assert_eq!(sum, total - (2 << 30));
         assert_eq!(budget_of("regions", total), 51 << 28);
-        assert_eq!(budget_of("images", total), 2 << 30);
+        assert_eq!(budget_of("images", total), 0);
         assert_eq!(budget_of("proofs", total), 3 << 30);
         assert_eq!(budget_of("exact-index", total), 5 << 30);
         assert_eq!(budget_of("unpacked-db", total), 1 << 30);
@@ -270,8 +271,9 @@ mod tests {
         assert_eq!(lean_version_budget(), budget("module-summaries") / 256);
     }
 
-    /// spec 007 FR9: `slean gc` removes the dead directories, the root's old `lean --version`
-    /// answers, other formats' validated-olean records and the old secrets, nothing else.
+    /// spec 007 FR9: `slean gc` removes the dead directories (import images' among them, spec 011
+    /// DEC-4), the root's old `lean --version` answers, other formats' validated-olean records and
+    /// the old secrets, nothing else.
     #[test]
     fn stale_entries_are_the_dead_ones_only() {
         let d = std::env::temp_dir().join(format!("slean-config-stale-{}", std::process::id()));
@@ -308,6 +310,7 @@ mod tests {
             [
                 "cache/db",
                 "cache/hydrated",
+                "cache/images",
                 "cache/lean-version-1-2",
                 "cache/olean-validated-v1",
                 "cache/olean-validated-v1.idx",

@@ -13,7 +13,6 @@ slean-ir = { path = "../../engines/slean-ir" }
 # code runs (`interpreter_entry_points`).
 slean-ir-capi = { path = "../slean-ir-capi" }
 slean-leanobj = { path = "../slean-leanobj" }
-slean-image = { path = "../../engines/slean-image" }
 slean-lean = { path = "../slean-lean" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 # perf-sat: Std code replaced by slean-sat (spec 002 DEC-14, spec 028).

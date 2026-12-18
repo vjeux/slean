@@ -26,7 +26,6 @@ mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
 mod ide_smoke;
-mod images_aot_check;
 mod incr_check;
 mod ir;
 mod ir_skeleton;
@@ -126,7 +125,6 @@ fn usage() -> String {
         fast_gate::USAGE,
         post_merge::USAGE,
         perf_tests::USAGE,
-        images_aot_check::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
@@ -208,7 +206,6 @@ fn main() {
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
         Some("core-modules") => core_modules::run(args),
-        Some("images-aot-check") => images_aot_check::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),

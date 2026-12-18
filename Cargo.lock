@@ -1117,7 +1117,6 @@ dependencies = [
  "slean-cadical",
  "slean-db",
  "slean-frontend",
- "slean-image",
  "slean-init",
  "slean-ir",
  "slean-kernel",
@@ -1143,7 +1142,6 @@ dependencies = [
  "rustc-hash",
  "slean-base",
  "slean-db",
- "slean-image",
  "slean-init",
  "slean-ir",
  "slean-ir-capi",
@@ -1168,29 +1166,11 @@ dependencies = [
  "lean-types",
  "slean-db",
  "slean-driver",
- "slean-image",
  "slean-lean",
  "slean-olean",
  "slean-olean-abi",
  "slean-rt",
  "slean-term",
-]
-
-[[package]]
-name = "slean-image"
-version = "0.0.0"
-dependencies = [
- "blake3",
- "lean-obj",
- "libc",
- "slean-base",
- "slean-init",
- "slean-ir",
- "slean-olean",
- "slean-olean-abi",
- "slean-rt",
- "slean-term",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1245,7 +1225,6 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-image",
  "slean-init",
  "slean-ir",
  "slean-lean",
@@ -1304,7 +1283,6 @@ dependencies = [
  "slean-base",
  "slean-cadical",
  "slean-db",
- "slean-image",
  "slean-init",
  "slean-ir",
  "slean-ir-capi",
