@@ -634,16 +634,14 @@ pub(crate) fn with_saved_context_r<T>(
     })
 }
 
-/// `withPushMacroExpansionStack beforeStx afterStx x`: `x` with that expansion on the macro stack.
-#[lean_obj::lean_export("Lean.Elab.Term.withPushMacroExpansionStack", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+/// `withPushMacroExpansionStack beforeStx afterStx x` in `TermElabM`: `x` with that expansion on
+/// the macro stack.
 pub fn with_push_macro_expansion_stack(
     m: &mut TermM<'_>,
     before_stx: Syntax,
     after_stx: Syntax,
     x: Obj,
 ) -> TermResult<Obj> {
-    // version-diff 4.36..4.37 (V4_37): v4.37 generalizes the monad, with the same behavior in
-    // TermElabM.
     use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
     let elem = MacroStackElem::mk(before_stx, after_stx);
     with_reader(
@@ -654,6 +652,34 @@ pub fn with_push_macro_expansion_stack(
         },
         &x,
     )
+}
+
+/// `withPushMacroExpansionStack beforeStx afterStx x` (v4.37: in any `MonadWithReaderOf Context
+/// m`): `withTheReader Context` pushing `{ before := beforeStx, after := afterStx }` on the
+/// context's macro stack, around `x`.
+#[lean_obj::lean_export("Lean.Elab.Term.withPushMacroExpansionStack", erased = [0, 1], red_arg(x2, x3, x4, x5))]
+pub fn with_push_macro_expansion_stack_entry(
+    inst: lean_types::init::prelude::MonadWithReaderOf<Obj>,
+    before_stx: Syntax,
+    after_stx: Syntax,
+    x: Obj,
+) -> Obj {
+    use lean_types::init::prelude::MonadWithReaderOfApi as _;
+    let push = lean_obj::closure::Closure::from_fn_with(
+        [before_stx.into_obj(), after_stx.into_obj()],
+        1,
+        |caps, args| {
+            use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
+            let elem = MacroStackElem::mk(
+                Syntax::from_obj(caps[0].clone()),
+                Syntax::from_obj(caps[1].clone()),
+            );
+            let ctx = TermContext::from_obj(args.into_iter().next().expect("the context"));
+            let stack = List::cons(elem, ctx.macro_stack().clone());
+            ctx.with_macro_stack(stack).into_obj()
+        },
+    );
+    Closure::cast_ref(inst.with_reader()).apply(vec![Obj::boxed(0), push.into_obj(), x])
 }
 
 /// `throwErrorIfErrors`: Lean's "Error(s)" when errors were logged (for testing).

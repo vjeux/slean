@@ -44,10 +44,11 @@ pub fn init_fn_env_linter_options_ref()
 }
 
 /// `builtin_initialize addBuiltinLinterSet `linter.coreInternal <| NameSet.empty |>.insert
-/// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn`. v4.37
-/// (v4.37.0-rc2) inserts `linter.csimpNoncomputable` and `linter.redundantVisibility` after it.
+/// `linter.coreInternal.internalModule` (src/Lean/Linter/CoreInternal.lean): its `initFn` (hash
+/// 1474010344 in Lean v4.37.0), which also inserts `linter.csimpNoncomputable` and
+/// `linter.redundantVisibility`.
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2",
+    "_private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1474010344._hygCtx._hyg.2",
     io,
     boxed
 )]

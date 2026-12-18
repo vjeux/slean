@@ -1114,20 +1114,16 @@ lean_obj::import! {
     pap fn push_go_left_pap(f: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_categoryFormatterCore___lam__1___boxed" / 6;
 }
 
-/// `categoryFormatterCore cat`: the antiquotation formatter, else the node kind's formatter.
+/// `categoryFormatterCore cat`: the antiquotation formatter, else the node kind's formatter, with
+/// `cat` recorded in the context (`withReader ({ · with cat })`) for `trailingNode.formatter`'s
+/// leading term.
 pub fn category_formatter_core(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Obj> {
-    // v4.37: `withReader ({ · with cat })`, the category `trailingNode.formatter` formats its
-    // leading term in (spec 036 FR4).
-
     let ctx = m.ctx().clone().with_cat(cat.clone());
     let mut m2 = m.rebind(&ctx);
-    return category_formatter_core_body(&mut m2, cat);
-
-    #[allow(unreachable_code)]
-    category_formatter_core_body(m, cat)
+    category_formatter_core_body(&mut m2, cat)
 }
 
-/// `categoryFormatterCore cat`'s body (under v4.37's `withReader`).
+/// `categoryFormatterCore cat`'s body (under its `withReader`).
 fn category_formatter_core_body(m: &mut FormatterM<'_>, cat: &Name) -> FResult<Obj> {
     m.state()
         .update(|st| st.with_must_be_grouped(true).with_is_ungrouped(false));

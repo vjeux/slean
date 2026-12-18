@@ -87,6 +87,7 @@ lean_obj::lean_ports! {
     module "Lean.Elab.Tactic.Conv";
     module "Lean.Elab.Tactic.Omega";
     module "Lean.Elab.Deriving";
+    module "Lean.Elab.DeprecatedSyntax";
     module "Lean.Meta.Tactic";
     module "Lean.Meta.Tactic.AC";
     module "Lean.Elab.Tactic.Grind.LintExceptions";

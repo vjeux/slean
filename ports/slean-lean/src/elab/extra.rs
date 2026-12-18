@@ -829,20 +829,6 @@ pub fn elab_bin_rel_no_prop(
     elab_bin_rel_core(m, true, stx, expected_type_q)
 }
 
-/// A `MacroM` action from a Rust function of its context and state, run before the callee returns
-/// (a scoped closure, spec 003 FR13: valid while the guard lives).
-fn macro_action(
-    f: impl Fn(&lean_types::init::prelude::Context, lean_types::init::prelude::State) -> Obj + 'static,
-) -> (Obj, crate::elab::scoped::ScopeGuard) {
-    let (c, g) = crate::elab::scoped::scoped_fn(2, move |args| {
-        let mut it = args.into_iter();
-        let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
-        let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        f(&ctx, st)
-    });
-    (c.into_obj(), g)
-}
-
 /// `Op.toTree s`: the operator tree of `binop%`/`binop_lazy%`/`leftact%`/`rightact%`/`unop%`
 /// notation (macros expanded by hand so the expansions are recorded), then the synthetic
 /// metavariables synthesized with postponement.

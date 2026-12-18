@@ -1234,11 +1234,12 @@ fn elab_declaration_body(
 #[lean_obj::lean_export("Lean.Elab.Command.elabAttr", boxed)]
 pub fn elab_attr(
     m: &mut lean_types::monad::CommandM<'_>,
-    stx: &Syntax,
+    stx: Syntax,
 ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
     use lean_obj::Value as _;
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::monad::TermFamily;
+    let stx = &stx;
     let mut attr_insts: Vec<Syntax> = Vec::new();
     let mut to_erase: Vec<Name> = Vec::new();
     for attr_kind_stx in
